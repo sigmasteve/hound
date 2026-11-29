@@ -1,3 +1,4 @@
+import { stepsWord } from '../challenges/scoring';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
@@ -146,9 +147,9 @@ export function StepRacePinned({ challenge, board, userId, onOpen }: PinnedProps
     ? null
     : myIdx === 0
       ? board[1]
-        ? `You lead ${first(board[1].name)} by ${(me.totalSteps - board[1].totalSteps).toLocaleString()} steps.`
+        ? `You lead ${first(board[1].name)} by ${(me.totalSteps - board[1].totalSteps).toLocaleString()} ${stepsWord(challenge)}.`
         : 'You’re out in front.'
-      : `You’re ${ordinal(myIdx + 1)}, ${(leader.totalSteps - me.totalSteps).toLocaleString()} steps behind ${first(leader.name)}.`;
+      : `You’re ${ordinal(myIdx + 1)}, ${(leader.totalSteps - me.totalSteps).toLocaleString()} ${stepsWord(challenge)} behind ${first(leader.name)}.`;
   const left = daysLeftOf(challenge);
   return (
     <Frame challenge={challenge} meta={`${board.length} people · ${left} ${left === 1 ? 'day' : 'days'} left`} button="Open the race" onOpen={onOpen}>

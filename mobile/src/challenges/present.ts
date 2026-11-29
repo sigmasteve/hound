@@ -2,7 +2,7 @@ import { botToLeaderboardEntry, botToParticipant, daysElapsedFraction } from './
 import { buildBoard, headStartDaysLeft, isChallengeFinished, withHuntCatches } from './board';
 import { BINGO_SQUARE_COUNT } from './bingo';
 import { cardSizeForDays, isHoundCard } from './houndBingo';
-import { boardSortFor } from './scoring';
+import { boardSortFor, stepsWord } from './scoring';
 import { challengeDayNumber } from './challengeDays';
 import { CHALLENGE_TYPES, type ChallengeCard } from '../data/sampleData';
 import { TINT_A, TINT_N } from '../theme/tokens';
@@ -286,7 +286,7 @@ export function toChallengeCard(
       const mine = board[myRank];
       stat = ordinal(myRank + 1);
       statLabel = `of ${board.length} · ${
-        sortBy === 'distance' ? `${mine.totalDistanceMi.toFixed(1)} mi` : `${mine.totalSteps.toLocaleString()} steps`
+        sortBy === 'distance' ? `${mine.totalDistanceMi.toFixed(1)} mi` : `${mine.totalSteps.toLocaleString()} ${stepsWord(challenge)}`
       }`;
     } else {
       stat = String(board.length);

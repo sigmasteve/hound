@@ -50,6 +50,7 @@ export function StepRace({
   finishLabel = 'FINISH',
   clock,
   onDone,
+  unit = 'steps',
 }: {
   runners: RaceRunner[];
   course: number;
@@ -64,6 +65,8 @@ export function StepRace({
   // The chip in the corner as it plays (t 0 → 1).
   clock?: (t: number) => string;
   onDone?: () => void;
+  // What the numbers are: "steps", or "Move points" (0270).
+  unit?: string;
 }) {
   const v = useMemo(() => perspective(width, height, { stand: height * 0.17, gap: height * 0.01, near: height * 0.02, botW: width * 0.98, a: 0.5, b: 0.7 }), [width, height]);
   const crowd = useMemo(() => crowdDots(width, v.stand, true), [width, v.stand]);
@@ -168,7 +171,7 @@ export function StepRace({
             key={r.id}
             onPress={() => setPicked(sel ? null : r.id)}
             accessibilityRole="button"
-            accessibilityLabel={`${r.name}, ${Math.round(at[i]).toLocaleString()} steps`}
+            accessibilityLabel={`${r.name}, ${Math.round(at[i]).toLocaleString()} ${unit}`}
             style={{ position: 'absolute', left: q.x - size / 2, top: q.y - size + bob - (above ? TAG_H : 0), width: size, alignItems: 'center', overflow: 'visible' }}
           >
             {/* Every other lane's tag sits above its hound, so neighbours
@@ -194,7 +197,7 @@ export function StepRace({
       )}
       {(clock || pk) && (
         <Text style={[styles.chip, { left: 10 }]} pointerEvents="none">
-          {pk ? `${pk.name} · ${Math.round(pk.to).toLocaleString()} steps` : clock?.(t)}
+          {pk ? `${pk.name} · ${Math.round(pk.to).toLocaleString()} ${unit}` : clock?.(t)}
         </Text>
       )}
       {pass && (
