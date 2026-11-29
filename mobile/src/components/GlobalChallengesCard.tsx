@@ -178,7 +178,7 @@ export function GlobalChallengesCard({
               <View style={styles.metaRow}>
                 <UsersThreeIcon size={12} color={withAlpha(colors.text, 0.55)} />
                 <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1}>
-                  {typeName} · {globalTimingLine(c)} · {c.participantCount.toLocaleString()} joined
+                  {typeName}{c.countsMove ? ' · Move points' : ''} · {globalTimingLine(c)} · {c.participantCount.toLocaleString()} joined
                 </Text>
               </View>
               {c.prizes && (

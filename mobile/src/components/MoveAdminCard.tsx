@@ -1,3 +1,4 @@
+import { CHALLENGE_TYPES } from '../data/sampleData';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -10,6 +11,8 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
   getMoveOverview,
+  getMoveGamesOverview,
+  type MoveGameRow,
   getMoveHrConfig,
   getMoveRates,
   getMoveSocialOverview,
@@ -38,11 +41,16 @@ export function MoveAdminCard({ onLoaded }: { onLoaded?: (d: MoveOverview) => vo
   const [error, setError] = useState<string | null>(null);
   // Movement snacks and Move together (0275); null before it's run.
   const [social, setSocial] = useState<MoveSocialOverview | null>(null);
+  // Move points challenges by game (0289); null before it's run.
+  const [games, setGames] = useState<MoveGameRow[] | null>(null);
   const loaded = useRef(onLoaded);
   loaded.current = onLoaded;
 
   useFocusEffect(
     useCallback(() => {
+      getMoveGamesOverview()
+        .then(setGames)
+        .catch(() => setGames(null));
       getMoveOverview()
         .then((d) => {
           setData(d);
@@ -97,6 +105,16 @@ export function MoveAdminCard({ onLoaded }: { onLoaded?: (d: MoveOverview) => vo
             .join(' · ') || 'None yet (2 to start)',
         ],
         ['Move points challenges', `${data.moveChallengesLive} live · ${data.moveChallenges} ever`],
+        ...(games && games.length > 0
+          ? ([
+              [
+                'Move points challenges by game',
+                games
+                  .map((g) => `${CHALLENGE_TYPES.find((t) => t.id === g.kind)?.name ?? g.kind} ${g.challenges}${g.live ? ` (${g.live} live)` : ''} · ${g.people} people${g.global ? ` · ${g.global} Global` : ''}`)
+                  .join('\n'),
+              ],
+            ] as [string, string][])
+          : []),
         ['By hand, per day', `${data.handCapMin} min: the limit for Log a workout, and what counts for Move points (Bones → Move points)`],
         ...(social
           ? ([

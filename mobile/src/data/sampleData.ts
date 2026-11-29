@@ -93,6 +93,8 @@ export type ChallengeKind =
 
 export interface ChallengeCard {
   id: string;
+  // Counts Move points (0289).
+  countsMove?: boolean;
   name: string;
   kind: ChallengeKind;
   kindLabel: string;

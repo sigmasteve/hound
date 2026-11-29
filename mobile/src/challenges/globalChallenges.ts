@@ -314,6 +314,8 @@ export function startsLabel(daysFromToday: number, now: Date = new Date()): stri
 
 export interface GlobalChallenge {
   id: string;
+  // Counts Move points (0289): steps plus workouts.
+  countsMove?: boolean;
   name: string;
   kind: ChallengeKind;
   durationDays: number;
@@ -452,12 +454,14 @@ export async function listGlobalChallenges(includeEnded = false): Promise<Global
   // challenge's row). Missing before 0107 has run: no prizes shown.
   const { data: prizeRows } = await requireClient()
     .from('challenges')
-    .select('id, prize_bones')
+    .select('id, prize_bones, counts')
     .in(
       'id',
       list.map((c) => c.id),
     );
   const prizes = new Map(((prizeRows ?? []) as { id: string; prize_bones: number[] | null }[]).map((r) => [r.id, r.prize_bones]));
+  // Counts Move points (0289).
+  const moveIds = new Set(((prizeRows ?? []) as { id: string; counts?: string | null }[]).filter((r) => r.counts === 'move').map((r) => r.id));
   // And their sponsors, in a read of their own so the prizes still show
   // before 0111 has run.
   const sponsors = await readSponsors(list.map((c) => c.id));
@@ -467,6 +471,7 @@ export async function listGlobalChallenges(includeEnded = false): Promise<Global
       ...c,
       prizes: p && p.length === 3 ? [p[0], p[1], p[2]] : null,
       sponsor: sponsors.get(c.id) ?? null,
+      countsMove: moveIds.has(c.id),
     };
   });
 }
@@ -754,6 +759,13 @@ export interface PublishGlobalInput {
   bingoSize?: 3 | 4 | 5;
   courseId?: string;
   distanceSource?: DistanceSource;
+}
+
+// Count Move points on a Global (0289): an admin turns it on before it
+// starts.
+export async function setGlobalCountsMove(challengeId: string, on: boolean): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_challenge_counts', { p_challenge: challengeId, p_counts: on ? 'move' : 'steps' });
+  if (error) throw new Error(error.message);
 }
 
 export async function publishGlobalChallenge(input: PublishGlobalInput): Promise<string> {

@@ -285,6 +285,27 @@ export async function getMoveOverview(): Promise<MoveOverview> {
   };
 }
 
+// Admin → Move points: Move points challenges by game (0289).
+export interface MoveGameRow {
+  kind: string;
+  challenges: number;
+  live: number;
+  people: number;
+  global: number;
+}
+
+export async function getMoveGamesOverview(): Promise<MoveGameRow[] | null> {
+  const { data, error } = await client().rpc('admin_move_games_overview');
+  if (error) return null;
+  return ((data ?? []) as any[]).map((x) => ({
+    kind: String(x.kind),
+    challenges: num(x.challenges),
+    live: num(x.live),
+    people: num(x.people),
+    global: num(x.global),
+  }));
+}
+
 // Whether a challenge counts Move points (0270), read on its own so the
 // shared challenge reads still work before 0270 is run.
 const countsCache = new Map<string, Promise<'steps' | 'move'>>();

@@ -666,7 +666,7 @@ function ChallengeRow({
   // "Group distance · Day 3/60" rather than "Group Distance Target ·
   // Day 3 of 60", so the line fits beside the standing.
   const day = firstPart(c.sub).replace(/^Day (\d+) of (\d+)$/, 'Day $1/$2');
-  const details = [SHORT_KIND[c.kind] ?? c.kindLabel, day, c.headStartDaysLeft ? `head start ${c.headStartDaysLeft}d` : null]
+  const details = [SHORT_KIND[c.kind] ?? c.kindLabel, c.countsMove ? 'Move points' : null, day, c.headStartDaysLeft ? `head start ${c.headStartDaysLeft}d` : null]
     .filter(Boolean)
     .join(' · ');
   return (

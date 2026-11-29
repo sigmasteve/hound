@@ -3274,7 +3274,7 @@ export function ChallengeDetailScreen({
           )}
 
           {/* 0270: a Most steps challenge that counts Move points says so. */}
-          {challenge.kind === 'steps' && <MoveChallengeNote challengeId={challenge.id} />}
+          <MoveChallengeNote challenge={challenge} />
           {/* 0233: Most steps' race, rival, bounty, yesterday and the
               finish; the Distance pool's trail. Above the Leaderboard. */}
           {challenge.kind === 'steps' && stepOptions && new Date(challenge.startsAt) <= new Date() && board.length > 0 && (

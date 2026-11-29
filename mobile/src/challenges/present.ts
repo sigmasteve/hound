@@ -300,6 +300,7 @@ export function toChallengeCard(
     name: challenge.name,
     kind: challenge.kind,
     kindLabel,
+    countsMove: challenge.counts === 'move',
     sub,
     stat,
     statLabel,

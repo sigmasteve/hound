@@ -218,10 +218,24 @@ Move points), a minute with no heart rate the 'other' rate. Unlike rates,
 the levels apply to every recent workout when the phone next syncs. A workout's own steps come off its points, never below 0
 (0277, Steve: they're already in the day's steps): `steps_during`, sent
 by the phone from Health for the last 3 days' workouts when Today syncs
-them, or a hand log's `phone_steps`. A Most steps challenge with `counts = 'move'` gets the
+them, or a hand log's `phone_steps`. A challenge with `counts = 'move'` gets the
 day's points added server-side (`progress_snapshots.raw_steps` +
 `move_pts` = `steps`), so its board, results and prizes need nothing
-special. Strength goals (1 to 5 a week) are each person's own.
+special. Since 0289 that's every kind whose day is its own snapshot
+(`move_counts_kind_ok`, `canCountMove` in `challenges/scoring.ts`: Most
+steps, Streak, a steps Distance pool, a steps Hunt, Tag/Chase, Rally,
+Soccer, Cricket, Baseball, Hoops, H-O-R-S-E, Golf, the Derby, the
+Shootout, Bout, Title Bout), off unless the creator turns it on (Steve:
+"intentional"), and an admin's switch for a Global before it starts
+(`admin_set_challenge_counts`). In those, workout bonuses are off
+because the workout is already in the Move points, except the game's own
+sport (Steve): games call `game_sport_bonus` / `game_cardio_min` with
+their challenge, Golf's `golf_workouts` keeps only golf. Anything that
+reads steps across challenges must use `coalesce(raw_steps, steps)`
+(`chess_steps`, `roulette_progress`), or a Move race leaks into it.
+Numbers say "Move points" via `stepsWord(challenge)`. Still steps-only,
+for the next batch: Chess, Slots, Long Shot, Bullseye (per-person-day
+steps, `chess_steps`), Houndopoly, Daily Doors, Pack Wars, Roulette. Strength goals (1 to 5 a week) are each person's own.
 
 Movement snacks and Move together (0275, the second batch). A snack is
 "250 steps in 10 minutes" (`MoveSnackScreen.tsx`), counted by the phone's

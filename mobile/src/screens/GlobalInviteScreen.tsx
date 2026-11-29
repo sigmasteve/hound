@@ -74,7 +74,7 @@ export function GlobalInviteScreen({
         <>
           <ScrollView contentContainerStyle={styles.scroll}>
             <View style={{ gap: 2 }}>
-              <Text style={styles.kicker}>GLOBAL HOUND CHALLENGE · {globalTimingLine(c).toUpperCase()}</Text>
+              <Text style={styles.kicker}>GLOBAL HOUND CHALLENGE · {globalTimingLine(c).toUpperCase()}{c.countsMove ? ' · MOVE POINTS' : ''}</Text>
               <Text style={styles.title}>{c.name}</Text>
               <Text style={styles.small}>
                 {c.participantCount.toLocaleString()} in{deadline ? ` · ${deadline.charAt(0).toLowerCase()}${deadline.slice(1)}` : ''}

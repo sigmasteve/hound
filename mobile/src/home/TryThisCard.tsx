@@ -99,6 +99,7 @@ export function TryThisCard({
                 <Text style={styles.meta} numberOfLines={2}>
                   {c.participantCount > 0 ? `${c.participantCount.toLocaleString()} playing · ` : ''}
                   {globalTimingLine(c)}
+                  {c.countsMove ? ' · Counts Move points' : ''}
                   {prizes.length > 0 ? ` · Top ${prizes.length} win ${prizes.join(' / ')} ${currencyName}` : ''}
                 </Text>
                 {deadline && <Text style={styles.deadline}>{deadline}</Text>}
