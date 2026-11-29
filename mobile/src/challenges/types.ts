@@ -104,6 +104,9 @@ export interface Challenge {
   distanceGoalMi: number | null;
   distanceGoalSteps: number | null;
   distanceGoalUnit: DistanceGoalUnit | null;
+  // A Most steps challenge that counts Move points (0270): its numbers
+  // are steps plus Move points, so it says "Move points" (stepsWord).
+  counts?: 'steps' | 'move';
   // Kind 'tag': how long It has to pick and catch someone before It
   // passes on, in minutes (60, 90 or 120; empty means 60). 0168.
   tagRoundMinutes?: number | null;

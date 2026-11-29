@@ -91,6 +91,13 @@ export function usesDistanceRanking(challenge: Challenge): boolean {
   );
 }
 
+// What a step count is called on this challenge: "Move points" when a
+// Most steps challenge counts them (0270; Steve, Nov 2026: the board said
+// "steps"), else "steps".
+export function stepsWord(challenge: Pick<Challenge, 'counts'> | null | undefined): string {
+  return challenge?.counts === 'move' ? 'Move points' : 'steps';
+}
+
 export function boardSortFor(challenge: Challenge): 'steps' | 'distance' {
   return usesDistanceRanking(challenge) ? 'distance' : 'steps';
 }
