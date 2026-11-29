@@ -9,7 +9,8 @@ import type { HealthProvider, WorkoutSample } from '../health/types';
 //   - otherwise its heart rate above resting, rounded down to 5 bpm;
 //   - no heart rate that minute: counted as such (the server uses the
 //     workout's rate).
-// The server turns the summary into points with Admin's levels.
+// The server turns the summary into points with Admin's levels: its
+// own levels for a ride (Cycling, Spin class; 0292).
 
 export interface WorkoutEffort {
   rest: number;

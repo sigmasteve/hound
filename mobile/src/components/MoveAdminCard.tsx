@@ -14,6 +14,8 @@ import {
   getMoveGamesOverview,
   type MoveGameRow,
   getMoveHrConfig,
+  getMoveHrOverview,
+  type MoveHrOverview,
   getMoveRates,
   getMoveSocialOverview,
   setMoveConfig,
@@ -180,7 +182,9 @@ export function MoveRatesCard() {
   // Movement snacks and Move together (0275): null before it's run.
   const [social, setSocial] = useState<Record<string, string> | null>(null);
   // A workout with no type, by heart rate (0280): null before it's run.
-  const [hr, setHr] = useState<{ walk: string; bands: { from: string; perMin: string }[] } | null>(null);
+  const [hr, setHr] = useState<{ walk: string; bands: BandInput[]; cardio: BandInput[] | null } | null>(null);
+  // Rides by heart rate (0292): null before it's run.
+  const [hrOv, setHrOv] = useState<MoveHrOverview | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -196,8 +200,13 @@ export function MoveRatesCard() {
         })
         .catch((e) => setError(e instanceof Error && /move_rates/.test(e.message) ? 'Run 0270_move_points.sql to set these.' : 'Could not load the rates.'));
       getMoveHrConfig()
-        .then((c) => setHr(c ? { walk: String(c.walkSpm), bands: c.bands.map((b) => ({ from: String(b.from), perMin: String(b.perMin) })) } : null))
+        .then((c) =>
+          setHr(c ? { walk: String(c.walkSpm), bands: toInput(c.bands), cardio: c.cardioBands ? toInput(c.cardioBands) : null } : null),
+        )
         .catch(() => setHr(null));
+      getMoveHrOverview()
+        .then(setHrOv)
+        .catch(() => setHrOv(null));
       getMoveSocialOverview()
         .then((o) =>
           setSocial({
@@ -246,28 +255,24 @@ export function MoveRatesCard() {
         socialOut[k] = n;
       }
     }
-    let hrOut: { hrWalkSpm: number; hrBands: HrBand[] } | null = null;
+    let hrOut: { hrWalkSpm: number; hrBands: HrBand[]; hrCardioBands?: HrBand[] } | null = null;
     if (hr) {
       const w = Number(hr.walk);
       if (!Number.isInteger(w) || w < 20 || w > 200) {
         setError('Steps a minute for walking: a whole number, 20 to 200.');
         return;
       }
-      const bands: HrBand[] = [];
-      for (const b of hr.bands) {
-        const from = Number(b.from);
-        const perMin = Number(b.perMin);
-        if (!Number.isInteger(from) || from < 0 || from > 150 || !Number.isInteger(perMin) || perMin < 0 || perMin > 1000) {
-          setError('Each heart-rate level: whole bpm above resting (0 to 150) and points a minute (0 to 1,000).');
-          return;
-        }
-        if (bands.length > 0 && from <= bands[bands.length - 1].from) {
-          setError('Heart-rate levels go up: each starts above the one before.');
-          return;
-        }
-        bands.push({ from, perMin });
+      const bands = parseBands(hr.bands, 'Each heart-rate level', 'Heart-rate levels');
+      if (typeof bands === 'string') {
+        setError(bands);
+        return;
       }
-      hrOut = { hrWalkSpm: w, hrBands: bands };
+      const cardio = hr.cardio ? parseBands(hr.cardio, 'Each cycling level', 'Cycling levels') : undefined;
+      if (typeof cardio === 'string') {
+        setError(cardio);
+        return;
+      }
+      hrOut = { hrWalkSpm: w, hrBands: bands, ...(cardio ? { hrCardioBands: cardio } : {}) };
     }
     setSaving(true);
     setError(null);
@@ -332,32 +337,36 @@ export function MoveRatesCard() {
                 }}
                 keyboardType="number-pad"
               />
-              {hr.bands.map((b, i) => (
-                <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <TextField
-                      label={`Level ${i + 1}: bpm above resting`}
-                      value={b.from}
-                      onChangeText={(v) => {
-                        setHr({ ...hr, bands: hr.bands.map((x, j) => (j === i ? { ...x, from: v } : x)) });
-                        setSaved(false);
-                      }}
-                      keyboardType="number-pad"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <TextField
-                      label="Points a minute"
-                      value={b.perMin}
-                      onChangeText={(v) => {
-                        setHr({ ...hr, bands: hr.bands.map((x, j) => (j === i ? { ...x, perMin: v } : x)) });
-                        setSaved(false);
-                      }}
-                      keyboardType="number-pad"
-                    />
-                  </View>
-                </View>
-              ))}
+              <BandsEditor
+                bands={hr.bands}
+                onChange={(bands) => {
+                  setHr({ ...hr, bands });
+                  setSaved(false);
+                }}
+              />
+              {hr.cardio && (
+                <>
+                  <Text style={[text.h4, { marginTop: 6 }]}>Rides, by heart rate</Text>
+                  <AdminNote
+                    short="Cycling and Spin class from a watch or Health, minute by minute on these levels instead of the flat rate."
+                    more="On a bike the heart rate follows the effort as it does walking, so these start where a brisk walk's heart rate (40 above resting) earns a brisk walk's 100 a minute. Walking minutes earn nothing more, and a minute with no heart rate earns the activity's rate above. A ride with no heart rate at all (no watch or strap, or Android until a build adds heart rate) keeps that rate. iPhone only for now. Changes apply to recent rides when the phone next syncs."
+                  />
+                  {hrOv && (
+                    <Text style={styles.footNote}>
+                      {hrOv.rides7d === 0
+                        ? 'No rides this week.'
+                        : `This week: ${hrOv.rides7d} ${hrOv.rides7d === 1 ? 'ride' : 'rides'} by ${hrOv.people7d} ${hrOv.people7d === 1 ? 'person' : 'people'}, ${hrOv.byHr7d} by heart rate${hrOv.ptsMinHr != null ? ` (${hrOv.ptsMinHr} a minute)` : ''}${hrOv.ptsMinFlat != null ? `, ${hrOv.rides7d - hrOv.byHr7d} at the flat rate (${hrOv.ptsMinFlat} a minute)` : ''}.`}
+                    </Text>
+                  )}
+                  <BandsEditor
+                    bands={hr.cardio}
+                    onChange={(cardio) => {
+                      setHr({ ...hr, cardio });
+                      setSaved(false);
+                    }}
+                  />
+                </>
+              )}
             </>
           )}
           {social && (
@@ -399,6 +408,52 @@ export function MoveRatesCard() {
         </>
       )}
     </Card>
+  );
+}
+
+type BandInput = { from: string; perMin: string };
+const toInput = (bands: HrBand[]): BandInput[] => bands.map((b) => ({ from: String(b.from), perMin: String(b.perMin) }));
+
+function parseBands(list: BandInput[], each: string, all: string): HrBand[] | string {
+  const out: HrBand[] = [];
+  for (const b of list) {
+    const from = Number(b.from);
+    const perMin = Number(b.perMin);
+    if (!Number.isInteger(from) || from < 0 || from > 150 || !Number.isInteger(perMin) || perMin < 0 || perMin > 1000) {
+      return `${each}: whole bpm above resting (0 to 150) and points a minute (0 to 1,000).`;
+    }
+    if (out.length > 0 && from <= out[out.length - 1].from) return `${all} go up: each starts above the one before.`;
+    out.push({ from, perMin });
+  }
+  return out;
+}
+
+// Heart-rate levels: from this many bpm above resting, this many points a
+// minute.
+function BandsEditor({ bands, onChange }: { bands: BandInput[]; onChange: (b: BandInput[]) => void }) {
+  return (
+    <>
+      {bands.map((b, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label={`Level ${i + 1}: bpm above resting`}
+              value={b.from}
+              onChangeText={(v) => onChange(bands.map((x, j) => (j === i ? { ...x, from: v } : x)))}
+              keyboardType="number-pad"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label="Points a minute"
+              value={b.perMin}
+              onChangeText={(v) => onChange(bands.map((x, j) => (j === i ? { ...x, perMin: v } : x)))}
+              keyboardType="number-pad"
+            />
+          </View>
+        </View>
+      ))}
+    </>
   );
 }
 
