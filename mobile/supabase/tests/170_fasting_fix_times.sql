@@ -26,7 +26,7 @@ select tests.sign_in(:'ann');
 set local role authenticated;
 select throws_ok(format($$select public.fasting_fix(%L, now() - interval '48 hours', now() + interval '2 hours', %L)$$, :'f1', :'today'),
   'That time hasn''t happened yet.', 'No end in the future');
-select throws_ok(format($$select public.fasting_fix(%L, now() - interval '30 hours', now() - interval '31 hours', %L)$$, :'f1', :'today'),
+select throws_ok(format($$select public.fasting_fix(%L, now() - interval '30 hours', now() - interval '31 hours', %L)$$, :'f1', (((now() - interval '31 hours') at time zone 'utc')::date)::text),
   'It has to end after it starts.', 'The end comes after the start');
 select throws_ok(format($$select public.fasting_fix(%L, now() - interval '61 hours', now() - interval '30 hours', %L)$$, :'f1', :'today'),
   'A fast can start up to 12 hours before you pressed Start.', 'A start goes back 12 hours before Start at most');

@@ -13,6 +13,7 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
   TrashIcon,
+  UserPlusIcon,
 } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
@@ -117,6 +118,9 @@ import { SportBonusAdminCard } from '../components/SportBonusAdminCard';
 import { LoggedWorkoutsAdminCard } from '../components/LoggedWorkoutsAdminCard';
 import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
+import { PowerUsersPanel } from '../components/PowerUsersPanel';
+import { PowerUsersAdminCard } from '../components/PowerUsersAdminCard';
+import { getPowerOverview, powerSummary } from '../admin/powerUsers';
 import { autoJoinSummary, getAutoJoinOverview } from '../challenges/autoJoinApi';
 import { getBonesGrantsOverview, healthZeroSummary } from '../admin/adminApi';
 import { getWorkoutLogOverview, workoutLogSummary } from '../workouts/loggedWorkouts';
@@ -313,6 +317,8 @@ export function AdminScreen({
   const [bullseyeLine, setBullseyeLine] = useState<string | null>(null);
   const [prizeLine, setPrizeLine] = useState<string | null>(null);
   const [chessLine, setChessLine] = useState<string | null>(null);
+  // Power users added to Globals (0288).
+  const [powerLine, setPowerLine] = useState<string | null>(null);
   const [needsYouLine, setNeedsYouLine] = useState<string | null>(null);
   const [doorsSummary, setDoorsSummary] = useState<string | null>(null);
   const [packsSummary, setPacksSummary] = useState<string | null>(null);
@@ -452,6 +458,9 @@ export function AdminScreen({
         .catch(() => {});
       getChessOverview()
         .then((o) => setChessLine(chessSummary(o)))
+        .catch(() => {});
+      getPowerOverview()
+        .then((o) => setPowerLine(powerSummary(o)))
         .catch(() => {});
       getNeedsYouOverview()
         .then((o) => setNeedsYouLine(needsYouSummary(o)))
@@ -605,6 +614,8 @@ export function AdminScreen({
   // Its sponsor (0111_sponsored_challenges.sql), edited in place: one
   // challenge at a time. A blank name takes the sponsor off.
   const [sponsorFor, setSponsorFor] = useState<string | null>(null);
+  // The Global challenge whose Add power users panel is open (0288).
+  const [powerFor, setPowerFor] = useState<string | null>(null);
   const [sponsorDraft, setSponsorDraft] = useState({ name: '', message: '', url: '' });
   const [savingSponsor, setSavingSponsor] = useState(false);
   const editSponsor = (c: GlobalChallenge) => {
@@ -1109,6 +1120,9 @@ export function AdminScreen({
                   <AdminFold title="Challenges" summary={challengesSummary ?? 'What’s running, by game'}>
                     <ChallengesAdminCard />
                   </AdminFold>
+                  <AdminFold title="Power users" summary={powerLine ?? 'Added to Global challenges, and who stayed'}>
+                    <PowerUsersAdminCard onChanged={(o) => setPowerLine(powerSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Hound Chess" summary={chessLine ?? 'Games, the bot, and the puzzle of the day'}>
                     <ChessAdminCard onChanged={(o) => setChessLine(chessSummary(o))} />
                   </AdminFold>
@@ -1365,6 +1379,16 @@ export function AdminScreen({
                             </View>
                             {!ended && (
                               <Pressable
+                                onPress={() => setPowerFor(powerFor === c.id ? null : c.id)}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Add power users to ${c.name}`}
+                              >
+                                <UserPlusIcon size={17} color={powerFor === c.id ? colors.accent : withAlpha(colors.text, 0.5)} />
+                              </Pressable>
+                            )}
+                            {!ended && (
+                              <Pressable
                                 onPress={() => (sponsorFor === c.id ? setSponsorFor(null) : editSponsor(c))}
                                 hitSlop={8}
                                 accessibilityRole="button"
@@ -1392,6 +1416,16 @@ export function AdminScreen({
                               <TrashIcon size={17} color={withAlpha(colors.text, 0.5)} />
                             </Pressable>
                           </View>
+                          {powerFor === c.id && !ended && (
+                            <PowerUsersPanel
+                              challengeId={c.id}
+                              challengeName={c.name}
+                              onAdded={() => {
+                                setPowerFor(null);
+                                loadGlobal();
+                              }}
+                            />
+                          )}
                           {sponsorFor === c.id && (
                             <View style={{ gap: 8 }}>
                               <TextField
