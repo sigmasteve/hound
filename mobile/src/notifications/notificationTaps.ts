@@ -74,6 +74,10 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   if ((data.type === 'hoops' || data.type === 'horse' || data.type === 'golf' || data.type === 'derby' || data.type === 'shootout' || data.type === 'bout' || data.type === 'titlebout') && typeof data.challengeId === 'string') {
     return () => ['ChallengeDetail', { challengeId: data.challengeId }];
   }
+  // Added to a Global by Hound (0288, power users).
+  if (data.type === 'global_added' && typeof data.challengeId === 'string') {
+    return () => ['ChallengeDetail', { challengeId: data.challengeId }];
+  }
   if (data.type === 'broadcast') {
     if (typeof data.challengeId === 'string') return () => ['GlobalInvite', { challengeId: data.challengeId }];
     return () => ['Main', { tab: 'home' }];

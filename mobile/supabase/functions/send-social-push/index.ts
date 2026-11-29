@@ -67,7 +67,8 @@ type Kind =
   | 'club_closed'
   | 'pack_fun'
   | 'fasting'
-  | 'move';
+  | 'move'
+  | 'global_added';
 
 interface RequestBody {
   kind: Kind;
@@ -137,6 +138,7 @@ Deno.serve(async (req) => {
   if (body?.kind === 'pack_fun') return packFun(supabase, body);
   if (body?.kind === 'fasting') return fasting(supabase, body);
   if (body?.kind === 'move') return move(supabase, body);
+  if (body?.kind === 'global_added') return globalAdded(supabase, body);
   if (
     !body?.from_user ||
     !body?.to_user ||
@@ -365,6 +367,37 @@ async function fasting(supabase: SupabaseClient, body: RequestBody): Promise<Res
   const messages = ((tokenRows ?? []) as { user_id: string; expo_push_token: string }[])
     .filter((t) => allowed.has(t.user_id))
     .map((t) => ({ to: t.expo_push_token, title: 'Fasting', body: text, sound: 'default', data }));
+  for (let i = 0; i < messages.length; i += 100) {
+    await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(messages.slice(i, i + 100)),
+    }).catch(() => {});
+  }
+  return new Response(JSON.stringify({ sent: messages.length > 0, recipients: messages.length }));
+}
+
+// Admin added power users to a Global challenge (0288). No sender; opens
+// the challenge.
+async function globalAdded(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
+  const text = (body.message ?? '').trim();
+  const toUsers = (body.to_users ?? []).filter((id) => typeof id === 'string');
+  if (!text || toUsers.length === 0 || !body.challenge_id) {
+    return new Response(JSON.stringify({ error: 'Missing or invalid fields' }), { status: 400 });
+  }
+  const data = { type: 'global_added', challengeId: body.challenge_id };
+  const [{ data: recipients }, { data: tokenRows }] = await Promise.all([
+    supabase.from('profiles').select('id, alert_social_push_enabled').in('id', toUsers),
+    supabase.from('device_push_tokens').select('user_id, expo_push_token').in('user_id', toUsers),
+  ]);
+  const allowed = new Set(
+    ((recipients ?? []) as { id: string; alert_social_push_enabled: boolean }[])
+      .filter((r) => r.alert_social_push_enabled)
+      .map((r) => r.id),
+  );
+  const messages = ((tokenRows ?? []) as { user_id: string; expo_push_token: string }[])
+    .filter((t) => allowed.has(t.user_id))
+    .map((t) => ({ to: t.expo_push_token, title: 'You’re in', body: text, sound: 'default', data }));
   for (let i = 0; i < messages.length; i += 100) {
     await fetch(EXPO_PUSH_URL, {
       method: 'POST',
