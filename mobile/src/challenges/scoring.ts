@@ -98,6 +98,45 @@ export function stepsWord(challenge: Pick<Challenge, 'counts'> | null | undefine
   return challenge?.counts === 'move' ? 'Move points' : 'steps';
 }
 
+// The kinds that can count Move points (0289; the same list as the
+// server's move_counts_kind_ok): every game whose day is its own steps.
+// Off unless the creator turns it on.
+const MOVE_KINDS = new Set(['steps', 'streak', 'tag', 'rally', 'soccer', 'cricket', 'baseball', 'hoops', 'horse', 'golf', 'derby', 'shootout', 'bout', 'titlebout']);
+export function canCountMove(c: { kind: string; distanceGoalUnit?: string | null; scoringMethod?: string | null }): boolean {
+  return (
+    MOVE_KINDS.has(c.kind) ||
+    (c.kind === 'distance' && c.distanceGoalUnit === 'steps') ||
+    (c.kind === 'hunt' && c.scoringMethod === 'device_steps')
+  );
+}
+
+// In a Move points challenge a workout already counts, so its separate
+// bonuses are off, except a workout of the game's own sport (0289).
+export function moveBonusSport(kind: string): string | null {
+  switch (kind) {
+    case 'soccer':
+    case 'shootout':
+      return 'soccer';
+    case 'hoops':
+    case 'horse':
+      return 'basketball';
+    case 'baseball':
+    case 'derby':
+      return 'baseball or softball';
+    case 'cricket':
+      return 'cricket';
+    case 'rally':
+      return 'racquet sports';
+    case 'golf':
+      return 'golf';
+    case 'bout':
+    case 'titlebout':
+      return 'boxing';
+    default:
+      return null;
+  }
+}
+
 export function boardSortFor(challenge: Challenge): 'steps' | 'distance' {
   return usesDistanceRanking(challenge) ? 'distance' : 'steps';
 }

@@ -1,35 +1,31 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { challengeCounts } from './moveApi';
+import { moveBonusSport } from '../challenges/scoring';
+import type { Challenge } from '../challenges/types';
 import { ActivityIcon } from './MoveParts';
 
-// On a Most steps challenge that counts Move points (0270): says so, so
-// the board's numbers read right (steps plus workouts).
-export function MoveChallengeNote({ challengeId }: { challengeId: string }) {
+// On a challenge that counts Move points (0270; every game since 0289):
+// says so, so its numbers read right (steps plus workouts), and which
+// workouts still give the game's own bonus.
+export function MoveChallengeNote({ challenge }: { challenge: Challenge }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [move, setMove] = useState(false);
-  useEffect(() => {
-    let live = true;
-    challengeCounts(challengeId)
-      .then((c) => live && setMove(c === 'move'))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [challengeId]);
-  if (!move) return null;
+  if (challenge.counts !== 'move') return null;
+  const sport = moveBonusSport(challenge.kind);
+  const race = challenge.kind === 'steps' || challenge.kind === 'streak' || challenge.kind === 'distance' || challenge.kind === 'hunt';
   return (
     <View style={styles.card}>
       <ActivityIcon activity="strength_light" size={34} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.strong}>This one counts Move points</Text>
         <Text style={styles.small}>
-          Steps plus every workout, by how hard it is: strength, yoga, classes, sports. The numbers here are Move points. Start a routine or log
-          strength from Move (Goals).
+          Steps plus every workout, by how hard it is: strength, yoga, classes, sports.{' '}
+          {race ? 'The numbers here are Move points.' : 'Your steps in the game are Move points.'}
+          {!race && (sport ? ` Workouts don’t give extra bonuses here, except ${sport}.` : ' Workouts don’t give extra bonuses here.')} No watch? Start a
+          routine or log an activity from Move.
         </Text>
       </View>
     </View>

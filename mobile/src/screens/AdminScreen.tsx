@@ -1372,7 +1372,7 @@ export function AdminScreen({
                                 {c.name}
                               </Text>
                               <Text style={styles.footNote}>
-                                {globalTimingLine(c)} · {c.durationDays} days · {c.participantCount} joined
+                                {globalTimingLine(c)} · {c.durationDays} days · {c.participantCount} joined{c.countsMove ? ' · Move points' : ''}
                               </Text>
                               {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
                               {c.sponsor?.url && <Text style={styles.footNote}>{sponsorClicksLine(sponsorClicks.get(c.id))}</Text>}

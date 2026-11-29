@@ -1,3 +1,4 @@
+import { canCountMove, moveBonusSport } from '../challenges/scoring';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
@@ -139,6 +140,7 @@ import {
   globalStartDate,
   joinClosesAt,
   publishGlobalChallenge,
+  setGlobalCountsMove,
   setChallengeSponsor,
   setChallengeSponsorV2,
   deleteGlobalChallenge,
@@ -957,6 +959,9 @@ export function CreateScreen({
     draftType === 'tag' ||
     (draftType === 'distance' && distanceGoalUnit === 'steps');
 
+  // Count Move points (0289): every game whose day is its own steps.
+  const moveEligible = canCountMove({ kind: draftType, distanceGoalUnit: draftType === 'tag' ? 'steps' : distanceGoalUnit, scoringMethod });
+
   const start = async (allowDuplicate = false) => {
     // The Hunt screen still reads static sample data unconditionally —
     // see mobile/README.md "What's not implemented" for why that's a
@@ -1042,6 +1047,16 @@ export function CreateScreen({
           courseId: isJourney ? course.id : isDistance && distanceGoalUnit === 'miles' ? (poolCourseId ?? undefined) : undefined,
           distanceSource: isDistance && distanceGoalUnit === 'miles' ? distanceSource : undefined,
         });
+        // Count Move points (0289), when it's on: right away, before
+        // anyone joins. A failure takes it back down.
+        if (moveEligible && stepCountsMove) {
+          try {
+            await setGlobalCountsMove(globalId, true);
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
         // The Hound Open: its course, right away. Without it nobody could
         // join, so a failure takes it back down.
         if (draftType === 'golf') {
@@ -1347,7 +1362,7 @@ export function CreateScreen({
         stepRivals: draftType === 'steps' ? stepRivals : undefined,
         stepBounties: draftType === 'steps' ? stepBounties : undefined,
         blackoutLastDay: draftType === 'steps' ? stepBlackout : undefined,
-        countsMove: draftType === 'steps' ? stepCountsMove : undefined,
+        countsMove: moveEligible ? stepCountsMove : undefined,
         distanceSource: draftType === 'distance' && distanceGoalUnit === 'miles' ? distanceSource : undefined,
         bingoCardType: draftType === 'bingo' ? bingoCardType : undefined,
         bingoSize: draftType === 'bingo' ? bingoSize : undefined,
@@ -2301,6 +2316,22 @@ export function CreateScreen({
                   </Text>
                 </View>
                 <Switch value={baseballHandsOn} onValueChange={setBaseballHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+              </View>
+            </View>
+          )}
+
+          {draftType !== 'steps' && moveEligible && (
+            <View style={styles.huntBlock}>
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.friendName}>Count Move points</Text>
+                  <Text style={styles.footNote}>
+                    {stepCountsMove
+                      ? `Steps plus every workout, by how hard it is: strength, yoga, classes, sports. Good for friends without a watch or who lift. By hand, up to 2 hours a day. Workouts don’t give extra bonuses${moveBonusSport(draftType) ? `, except ${moveBonusSport(draftType)}` : ''}.`
+                      : 'Off: steps only, from a phone or watch.'}
+                  </Text>
+                </View>
+                <Switch value={stepCountsMove} onValueChange={setStepCountsMove} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
               </View>
             </View>
           )}
