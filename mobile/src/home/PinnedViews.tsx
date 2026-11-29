@@ -219,7 +219,7 @@ export function TagPinned({ challenge, userId, onOpen }: PinnedProps) {
           : caught.length
             ? `If the day ended now, ${name(it.id)} would tag ${caught.map((p) => name(p.id)).join(', ')}.`
             : `If the day ended now, everyone would get away from ${name(it.id)}.`}
-        {myLead != null && myLead > 0 ? ` You're clear by ${myLead.toLocaleString()} steps.` : ''}
+        {myLead != null && myLead > 0 ? ` You're clear by ${myLead.toLocaleString()} ${stepsWord(challenge)}.` : ''}
       </Text>
       <Text style={styles.small}>Settles at 6am.</Text>
     </Frame>
@@ -340,7 +340,7 @@ export function StreakPinned({
     return { bg: withAlpha(colors.text, 0.06), fg: colors.text, mark: '' };
   };
   return (
-    <Frame challenge={challenge} meta={goal ? `${goal.toLocaleString()} steps a day` : null} button="Open the challenge" onOpen={onOpen}>
+    <Frame challenge={challenge} meta={goal ? `${goal.toLocaleString()} ${stepsWord(challenge)} a day` : null} button="Open the challenge" onOpen={onOpen}>
       <Text style={styles.big}>
         {stillIn} of {board.length} still in
       </Text>
@@ -704,7 +704,7 @@ export function SlotsPinned({ challenge, userId, onOpen }: PinnedProps) {
           </Text>
           <Text style={styles.small}>
             {team ? `The ${teamName(game.me.team)} · ` : ''}
-            {game.today.nextAt != null ? `${Math.max(0, game.today.nextAt - game.today.steps).toLocaleString('en-US')} steps to the next spin` : 'All of today’s spins from steps are in'}
+            {game.today.nextAt != null ? `${Math.max(0, game.today.nextAt - game.today.steps).toLocaleString('en-US')} ${stepsWord(challenge)} to the next spin` : 'All of today’s spins from steps are in'}
           </Text>
         </View>
       </View>
@@ -752,7 +752,7 @@ export function BullseyePinned({ challenge, userId, onOpen }: PinnedProps) {
             {game.me.points.toLocaleString('en-US')} points · {ordinal(game.me.rank)}
           </Text>
           <Text style={styles.small}>
-            {game.today.nextAt != null ? `${Math.max(0, game.today.nextAt - game.today.steps).toLocaleString('en-US')} steps to 3 more arrows` : 'All of today’s arrows are in'}
+            {game.today.nextAt != null ? `${Math.max(0, game.today.nextAt - game.today.steps).toLocaleString('en-US')} ${stepsWord(challenge)} to 3 more arrows` : 'All of today’s arrows are in'}
           </Text>
         </View>
       </View>
@@ -796,7 +796,7 @@ export function LongShotPinned({ challenge, userId, onOpen }: PinnedProps) {
             {game.me.points.toLocaleString('en-US')} points · {ordinal(game.me.rank)}
           </Text>
           <Text style={styles.small}>
-            {game.today.nextAt != null ? `${Math.max(0, game.today.nextAt - game.today.steps).toLocaleString('en-US')} steps to the next round` : 'All of today’s rounds are in'}
+            {game.today.nextAt != null ? `${Math.max(0, game.today.nextAt - game.today.steps).toLocaleString('en-US')} ${stepsWord(challenge)} to the next round` : 'All of today’s rounds are in'}
           </Text>
         </View>
       </View>
@@ -862,7 +862,7 @@ export function ChessPinned({ challenge, onOpen }: PinnedProps) {
           <Text style={styles.kicker}>{game.status === 'final' ? 'GAME OVER' : game.myTurn ? 'YOUR MOVE' : 'HOUND CHESS'}</Text>
           <Text style={styles.big}>{chessHeadline(challenge.name, game)}</Text>
           <Text style={styles.small}>
-            {game.steps.toLocaleString('en-US')} steps today · {free.length ? `${free.join(', ')} free` : 'pawns and king only'}
+            {game.steps.toLocaleString('en-US')} {stepsWord(challenge)} today · {free.length ? `${free.join(', ')} free` : 'pawns and king only'}
           </Text>
         </View>
       </View>
@@ -904,7 +904,7 @@ export function PacksPinned({ challenge, onOpen }: PinnedProps) {
           <Text style={[styles.small, styles.bold]}>{heldBy(game, p.id)} blocks</Text>
         </View>
       ))}
-      {live && voted && <Text style={styles.small}>You&rsquo;ve voted. Your pack&rsquo;s steps tonight decide the move.</Text>}
+      {live && voted && <Text style={styles.small}>You&rsquo;ve voted. Your pack&rsquo;s {stepsWord(challenge)} tonight decide the move.</Text>}
     </Frame>
   );
 }

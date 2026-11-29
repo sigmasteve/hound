@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useEffect, useMemo, useState } from 'react';
 import { errorText } from '../offline/cache';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -31,6 +32,7 @@ export function BoutCard({
   onRing: (mode: 'throw' | 'slip') => void;
   onChanged: () => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [guard, setGuardState] = useState<BoutGuard | null>(null);
@@ -229,7 +231,7 @@ export function BoutCard({
       )}
       {active && (
         <Text style={styles.small}>
-          {live.day.steps.toLocaleString()} steps today · {live.day.earned} actions · {live.day.used} used
+          {live.day.steps.toLocaleString()} {sw} today · {live.day.earned} actions · {live.day.used} used
           {live.day.nextAt != null ? ` · next at ${live.day.nextAt.toLocaleString()}` : ''}
         </Text>
       )}

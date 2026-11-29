@@ -1,3 +1,4 @@
+import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -637,6 +638,7 @@ export function RootNavigator() {
             <Stack.Screen name="GolfPlay" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Golf: your ball on the course, from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <GolfPlayScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -644,11 +646,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="HoopsShoot" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Hoops: take your own shots, from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <HoopsShootScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -656,11 +660,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="BaseballBat" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Baseball: take your own at-bats, from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <BaseballBatScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -668,11 +674,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="CricketPlay" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Cricket: bat and bowl yourself (0234), from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <CricketPlayScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -680,6 +688,7 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="Chess" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
@@ -750,6 +759,7 @@ export function RootNavigator() {
             <Stack.Screen name="HorseShoot" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* H-O-R-S-E: call your shot and take it, from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <HorseShootScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -757,11 +767,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="DerbyBat" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* The Home Run Derby: step up to the plate, from the Derby's board. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <DerbyBatScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -769,11 +781,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="ShootoutKick" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* The Hound Shootout: step up to the spot, from the Shootout's board. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <ShootoutKickScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -781,11 +795,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="BoutRing" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Hound Bout: in the ring, from the fight's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <BoutRingScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -795,6 +811,7 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="StartClub" options={{ animation: 'slide_from_bottom' }}>

@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient as SvgLinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -518,6 +519,7 @@ export function BaseballCard({
   live?: BaseballLive | null;
   onBat?: () => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [busy, setBusy] = useState<BaseballPickField | null>(null);
@@ -636,7 +638,7 @@ export function BaseballCard({
     if (!me) return '';
     const where = done === 0 ? 'First pitch tomorrow morning' : `The ${inningLabel(game.inning, game.innings)} inning`;
     const roles = me.positions.map((x) => POSITION_NAMES[x]).join(', ') || 'No position yet';
-    const steps = stepsToday == null ? 'steps loading' : `${formatSteps(stepsToday)} today`;
+    const steps = stepsToday == null ? `${sw} loading` : `${formatSteps(stepsToday, sw)} today`;
     return `${where} · ${roles} · bats ${ordinal(me.seat)} · ${steps}`;
   };
   // Your picks, short, for the row: "Swinging left · shift right · stealing"
@@ -773,7 +775,7 @@ export function BaseballCard({
           busy={busy !== null}
           note={`For the ${inningLabel(game.inning, game.innings)}, played tomorrow morning`}
           sheetTitle={`Picks for the ${inningLabel(game.inning, game.innings)}`}
-          sheetNote="Your steps today count for every at-bat and play you're in. Picks stay hidden from the other side until it's played."
+          sheetNote={`Your ${sw} today count for every at-bat and play you're in. Picks stay hidden from the other side until it's played.`}
         >
           {(close) => (
             <>
@@ -814,7 +816,7 @@ export function BaseballCard({
                 <View style={[styles.toggle, picks.steal && styles.toggleOn]}>
                   <View style={[styles.knob, picks.steal && styles.knobOn]} />
                 </View>
-                <Text style={styles.note}>Steal when you're on base (your steps against the catcher's)</Text>
+                <Text style={styles.note}>Steal when you're on base (your {sw} against the catcher's)</Text>
               </Pressable>
               <View style={styles.doneRow}>
                 {busy ? <ActivityIndicator color={colors.accent} /> : <View />}

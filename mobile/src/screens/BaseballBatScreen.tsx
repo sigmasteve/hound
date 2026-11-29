@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -252,6 +253,7 @@ export function BaseballBatScreen({ challengeId, onBack }: { challengeId: string
 // At bat (0207, and 0231's real swing): Pitch, a quick 3-2-1, the wind-up
 // with the grip showing, then tap where the ball crosses as it gets there.
 function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boolean) => void }) {
+  const { sw, SW } = useStepsWord();
   const { colors } = useTheme();
   const { user } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -549,7 +551,7 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
               <Text style={styles.bankValue}>{live.pitcher ? live.pitcher.steps.toLocaleString() : '–'}</Text>
             </View>
             <Text style={styles.bankNote} numberOfLines={2}>
-              {!live.pitcher ? 'Steps decide the speed' : pressure > 0 ? 'More steps: a quicker fastball' : 'Fewer steps than you: hittable'}
+              {!live.pitcher ? `${SW} decide the speed` : pressure > 0 ? `More ${sw}: a quicker fastball` : `Fewer ${sw} than you: hittable`}
               {live.power.strength > 0 ? ` · your power ×${live.power.pw.toFixed(2)}` : ''}
             </Text>
           </View>

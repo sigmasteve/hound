@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -127,6 +128,7 @@ function bannerFor(o: string, how: string): { text: string; tone: 'gold' | 'good
 }
 
 export function CricketPlayScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const { user } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -459,7 +461,7 @@ export function CricketPlayScreen({ challengeId, onBack }: { challengeId: string
               <Text style={styles.bankValue}>{hand.ready}</Text>
             </View>
             <Text style={styles.bankNote} numberOfLines={2}>
-              {hand.steps.toLocaleString()} steps today{hand.nextAt != null ? ` · next at ${hand.nextAt.toLocaleString()}` : ' · all 6 earned'}
+              {hand.steps.toLocaleString()} {sw} today{hand.nextAt != null ? ` · next at ${hand.nextAt.toLocaleString()}` : ' · all 6 earned'}
             </Text>
           </View>
           <View style={styles.bank}>
@@ -470,7 +472,7 @@ export function CricketPlayScreen({ challengeId, onBack }: { challengeId: string
               <Text style={styles.bankValue}>{hand.opponent ? hand.opponent.steps.toLocaleString() : '–'}</Text>
             </View>
             <Text style={styles.bankNote} numberOfLines={2}>
-              {!hand.opponent ? '' : hand.opponent.steps > hand.steps ? 'More steps than you: tougher' : 'Fewer steps than you: you have the edge'}
+              {!hand.opponent ? '' : hand.opponent.steps > hand.steps ? `More ${sw} than you: tougher` : `Fewer ${sw} than you: you have the edge`}
             </Text>
           </View>
         </View>

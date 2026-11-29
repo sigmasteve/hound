@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText } from '../offline/cache';
 import { ActivityIndicator, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -77,6 +78,7 @@ export function ShootoutBoard({
   // Share my finish as a picture (the share card); without it, text.
   onShare?: (content: ChallengeShare) => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currency = useCurrencyName();
@@ -382,7 +384,7 @@ export function ShootoutBoard({
                         ]
                           .filter(Boolean)
                           .join(' · ')
-                      : 'Your steps today buy the kicks: one every 1,000.'}
+                      : `Your ${sw} today buy the kicks: one every 1,000.`}
                   </Text>
                 </View>
               </View>
@@ -413,7 +415,7 @@ export function ShootoutBoard({
               )}
               {live && live.joined && board.status === 'live' && (
                 <Text style={styles.placeLine}>
-                  {live.steps.toLocaleString()} steps today · {live.kicksEarned} of {live.cap} kicks earned
+                  {live.steps.toLocaleString()} {sw} today · {live.kicksEarned} of {live.cap} kicks earned
                   {live.nextKickAt != null ? ` · next at ${live.nextKickAt.toLocaleString()}` : ''}
                 </Text>
               )}

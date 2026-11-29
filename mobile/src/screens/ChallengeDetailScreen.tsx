@@ -1,3 +1,4 @@
+import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { offlineOr } from '../offline/cache';
 import { OfflineStrip } from '../offline/OfflineStrip';
@@ -2378,6 +2379,7 @@ export function ChallengeDetailScreen({
   }));
 
   return (
+    <StepsWordProvider counts={challenge.counts === 'move' ? 'move' : 'steps'}>
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
     {sharingInvite && community?.code && (
       <ShareSheet
@@ -3804,6 +3806,7 @@ export function ChallengeDetailScreen({
     {tab === 'board' && <PinnedActionBar action={pinnedAction} />}
     {pinToast && <Toast key={pinToast.id} message={pinToast} onDone={() => setPinToast(null)} />}
     </SafeAreaView>
+    </StepsWordProvider>
   );
 }
 

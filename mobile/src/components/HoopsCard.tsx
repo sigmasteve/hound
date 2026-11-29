@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -54,6 +55,7 @@ export function HoopsCard({
   // A hands-on game (0206): opens the shooting screen.
   onShoot?: () => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [play, setPlay] = useState<{ event: HoopsEvent; n: number } | null>(null);
@@ -300,7 +302,7 @@ export function HoopsCard({
           <Text style={styles.kicker}>YOUR {nextLabel ?? 'DAY'}</Text>
           <View style={styles.rowBetween}>
             <Text style={styles.big}>
-              {formatSteps(myStepsToday)} <Text style={styles.small}>steps</Text>
+              {formatSteps(myStepsToday)} <Text style={styles.small}>{sw}</Text>
             </Text>
             <Text style={[styles.shotsCount, { color: HOOPS_TEAM_TEXT[me.team] }]}>
               {myShots} {myShots === 1 ? 'shot' : 'shots'}
@@ -318,7 +320,7 @@ export function HoopsCard({
             })}
           </View>
           <Text style={styles.small}>
-            A shot every {formatSteps(game.shotSteps)} steps, up to {HOOPS_MAX_SHOTS_A_DAY} a day.
+            A shot every {formatSteps(game.shotSteps)} {sw}, up to {HOOPS_MAX_SHOTS_A_DAY} a day.
             {toNext != null ? ` Your next at ${formatSteps(myStepsToday + toNext)}.` : ' All five earned.'}
           </Text>
           <SportBonusRow challengeId={challengeId} kind="hoops" userId={me.userId} />

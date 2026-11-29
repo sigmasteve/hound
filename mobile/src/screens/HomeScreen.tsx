@@ -92,7 +92,7 @@ import {
   isWorthSyncing,
   sharedHealthReads,
 } from '../challenges/deviceSync';
-import { boardSortFor } from '../challenges/scoring';
+import { boardSortFor, stepsWord } from '../challenges/scoring';
 import { huntKindName, ordinal } from '../challenges/present';
 import { getTagRound } from '../challenges/tagApi';
 import { computePendingActions, needsManualEntry, type PendingAction } from '../challenges/pendingActions';
@@ -474,7 +474,7 @@ function golfHeadline(name: string, game: GolfGame | null): string {
 }
 
 // A pinned H-O-R-S-E: who's setting what, and the letters.
-function horseHeadline(name: string, game: HorseGame | null): string {
+function horseHeadline(name: string, game: HorseGame | null, sw = 'steps'): string {
   if (!game) return `Getting ${name} ready.`;
   const me = game.players.find((p) => p.userId === game.me);
   const them = game.players.find((p) => p.userId !== game.me);
@@ -488,8 +488,8 @@ function horseHeadline(name: string, game: HorseGame | null): string {
   }
   const letters = `You ${me?.letters || 'none yet'}, ${themName} ${them?.letters || 'none yet'}`;
   return game.setter === game.me
-    ? `You’re setting in ${name}: ${game.shot.name}, ${game.shot.target.toLocaleString()} steps. ${letters}.`
-    : `Match the ${game.shot.name.toLowerCase()} in ${name}: ${game.shot.target.toLocaleString()} steps. ${letters}.`;
+    ? `You’re setting in ${name}: ${game.shot.name}, ${game.shot.target.toLocaleString()} ${sw}. ${letters}.`
+    : `Match the ${game.shot.name.toLowerCase()} in ${name}: ${game.shot.target.toLocaleString()} ${sw}. ${letters}.`;
 }
 
 function soccerHeadline(name: string, days: number, game: SoccerGame | null, userId: string | null): string {
@@ -553,7 +553,7 @@ function houndopolyHeadline(name: string, game: HoundopolyGame | null, userId: s
 // field, or nobody having logged anything yet.
 // The Derby's line on Today: where you stand, your longest, and the swings
 // waiting (0211).
-function derbyHeadline(name: string, derby: { board: DerbyBoard | null; live: DerbyLive | null } | null): string {
+function derbyHeadline(name: string, derby: { board: DerbyBoard | null; live: DerbyLive | null } | null, sw = 'steps'): string {
   const b = derby?.board;
   const ready = derby?.live?.swingsLeft ?? 0;
   const swings = ready > 0 ? ` ${ready} ${ready === 1 ? 'swing' : 'swings'} ready.` : '';
@@ -565,12 +565,12 @@ function derbyHeadline(name: string, derby: { board: DerbyBoard | null; live: De
   if (b?.me && b.me.hrs > 0 && b.me.pos != null) {
     return `You're ${derbyPos(b.me.pos, b.me.tied)} of ${b.field.toLocaleString()} with ${b.me.hrs} home ${b.me.hrs === 1 ? 'run' : 'runs'}, longest ${b.me.longestFt} ft.${swings}`;
   }
-  return `Step up to the plate in ${name}: your steps buy the swings.${swings}`;
+  return `Step up to the plate in ${name}: your ${sw} buy the swings.${swings}`;
 }
 
 // The Shootout's line on Today: where you stand, how far behind the
 // leader, and the kicks waiting (0221).
-function shootoutHeadline(name: string, so: { board: ShootoutBoard | null; live: ShootoutLive | null } | null): string {
+function shootoutHeadline(name: string, so: { board: ShootoutBoard | null; live: ShootoutLive | null } | null, sw = 'steps'): string {
   const b = so?.board;
   const ready = so?.live && so.live.canKick ? so.live.kicksLeft : 0;
   const kicks = ready > 0 ? ` ${ready} ${ready === 1 ? 'kick' : 'kicks'} ready.` : '';
@@ -584,11 +584,11 @@ function shootoutHeadline(name: string, so: { board: ShootoutBoard | null; live:
     const behind = leader && b.me.pos > 1 ? `, ${leader.points - b.me.points} behind ${leader.name.split(' ')[0]}` : '';
     return `You're ${shootoutPos(b.me.pos, b.me.tied)} with ${b.me.points} ${b.me.points === 1 ? 'goal' : 'goals'}${behind}.${kicks}`;
   }
-  return `Step up to the spot in ${name}: your steps buy the kicks.${kicks}`;
+  return `Step up to the spot in ${name}: your ${sw} buy the kicks.${kicks}`;
 }
 
 // A Hound Bout's line on Today: the score, the last round, what's waiting (0225).
-function boutHeadline(name: string, b: BoutLive | null): string {
+function boutHeadline(name: string, b: BoutLive | null, sw = 'steps'): string {
   if (!b) return `${name}: the first bell rings soon.`;
   const opp = b.opponent?.name.split(' ')[0] ?? 'your opponent';
   const t = b.card.reduce((x, r) => ({ m: x.m + r.mine, o: x.o + r.theirs }), { m: 0, o: 0 });
@@ -601,7 +601,7 @@ function boutHeadline(name: string, b: BoutLive | null): string {
   }
   const waiting = b.combos > 0 ? ` ${b.combos} combinations to face.` : b.day.left > 0 && b.canAct ? ` ${b.day.left} exchanges ready.` : '';
   if (!b.opponent) return `Waiting for your opponent to accept ${name}.`;
-  if (b.card.length === 0) return `Round 1 against ${opp}: every 1,500 steps is an exchange.${waiting}`;
+  if (b.card.length === 0) return `Round 1 against ${opp}: every 1,500 ${sw} is an exchange.${waiting}`;
   const lead = t.m > t.o ? `You lead ${opp} ${t.m}–${t.o}` : t.m < t.o ? `${opp} leads you ${t.o}–${t.m}` : `Level with ${opp}, ${t.m}–${t.o}`;
   return `${lead} after ${b.card.length} ${b.card.length === 1 ? 'round' : 'rounds'}.${waiting}`;
 }
@@ -706,19 +706,19 @@ function heroCopy(
     return { eyebrow, headline: hoopsHeadline(challenge.name, hoopsGame) };
   }
   if (challenge.kind === 'horse') {
-    return { eyebrow, headline: horseHeadline(challenge.name, horseGame) };
+    return { eyebrow, headline: horseHeadline(challenge.name, horseGame, stepsWord(challenge)) };
   }
   if (challenge.kind === 'golf') {
     return { eyebrow, headline: golfHeadline(challenge.name, golfGame) };
   }
   if (challenge.kind === 'derby') {
-    return { eyebrow, headline: derbyHeadline(challenge.name, derby) };
+    return { eyebrow, headline: derbyHeadline(challenge.name, derby, stepsWord(challenge)) };
   }
   if (challenge.kind === 'shootout') {
-    return { eyebrow, headline: shootoutHeadline(challenge.name, shootout) };
+    return { eyebrow, headline: shootoutHeadline(challenge.name, shootout, stepsWord(challenge)) };
   }
   if (challenge.kind === 'bout') {
-    return { eyebrow, headline: boutHeadline(challenge.name, bout) };
+    return { eyebrow, headline: boutHeadline(challenge.name, bout, stepsWord(challenge)) };
   }
   if (challenge.kind === 'titlebout') {
     return { eyebrow, headline: titleBoutHeadline(challenge.name, titleBout) };
@@ -4706,7 +4706,7 @@ function HoopsPreview({ primary, game, onOpen, styles }: { primary: PrimaryChall
             {game.teams.home.name} {game.teams.home.score} · {game.teams.away.name} {game.teams.away.score}
           </Text>
           <HoopsCourt game={game} compact />
-          <Text style={styles.tileSub}>{game.status === 'final' ? hoopsHeadline(challenge.name, game) : 'Every 2,000 or so steps today is a shot. Pick a drive, a mid-range or a three.'}</Text>
+          <Text style={styles.tileSub}>{game.status === 'final' ? hoopsHeadline(challenge.name, game) : `Every 2,000 or so ${stepsWord(primary.challenge)} today is a shot. Pick a drive, a mid-range or a three.`}</Text>
         </>
       ) : (
         <Text style={styles.tileSub}>Loading the score…</Text>
@@ -4933,7 +4933,7 @@ function BoutPreview({ primary, bout, onOpen, styles, colors }: { primary: Prima
           <Text style={[styles.raceSteps, { color: colors.accentActive }]}>{bout.card.map((r) => `${r.mine}-${r.theirs}`).join(' · ')}</Text>
         </View>
       ) : (
-        <Text style={styles.tileSub}>{bout?.opponent ? `You vs ${bout.opponent.name}. Every 1,500 steps is an exchange or a defense.` : 'Waiting for your opponent.'}</Text>
+        <Text style={styles.tileSub}>{bout?.opponent ? `You vs ${bout.opponent.name}. Every 1,500 ${stepsWord(primary.challenge)} is an exchange or a defense.` : 'Waiting for your opponent.'}</Text>
       )}
       <Button label={label} variant="ghost" small onPress={onOpen} />
     </Card>
@@ -5018,12 +5018,12 @@ function HorsePreview({ primary, game, onOpen, styles }: { primary: PrimaryChall
           <HoopsCourt game={horseCourt(game)} compact />
           <Text style={styles.tileSub}>
             {game.status === 'final'
-              ? horseHeadline(challenge.name, game)
+              ? horseHeadline(challenge.name, game, stepsWord(challenge))
               : live
                 ? live.last
                   ? `Last: ${live.last.by === game.me ? 'you' : them}, ${live.last.description}${live.last.made ? ', made' : ', missed'}. ${live.tries} ${live.tries === 1 ? 'try' : 'tries'} ready.`
-                  : `${live.tries} ${live.tries === 1 ? 'try' : 'tries'} ready (1 per 2,000 steps).`
-                : horseHeadline(challenge.name, game)}
+                  : `${live.tries} ${live.tries === 1 ? 'try' : 'tries'} ready (1 per 2,000 ${stepsWord(primary.challenge)}).`
+                : horseHeadline(challenge.name, game, stepsWord(challenge))}
           </Text>
         </>
       ) : (
@@ -5067,7 +5067,7 @@ function BaseballPreview({
           <BaseballLineScore game={game} innings={innings} people={board} userId={userId} />
           <BaseballField game={game} people={board} userId={userId} moment={{ battingTeam: awayTeam(game), onFirst: null, onSecond: null, onThird: null }} compact />
           <Text style={styles.tileSub}>
-            {game.status === 'final' ? baseballHeadline(challenge.name, game, userId) : 'Aim your swing today: your steps tonight bat, pitch and field.'}
+            {game.status === 'final' ? baseballHeadline(challenge.name, game, userId) : `Aim your swing today: your ${stepsWord(primary.challenge)} tonight bat, pitch and field.`}
           </Text>
         </>
       ) : (

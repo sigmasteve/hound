@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -90,6 +91,7 @@ export function BoutRingScreen({
   kind?: BoutKind;
   onBack: () => void;
 }) {
+  const { sw } = useStepsWord();
   const gameName = kind === 'titlebout' ? 'Title Bout' : 'Hound Bout';
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -661,7 +663,7 @@ export function BoutRingScreen({
         </View>
         <Text style={styles.msg}>{msg}</Text>
         <Text style={styles.small}>
-          {live.day.steps.toLocaleString()} steps today · {live.day.earned} actions
+          {live.day.steps.toLocaleString()} {sw} today · {live.day.earned} actions
           {live.day.nextAt != null ? ` · next at ${live.day.nextAt.toLocaleString()}` : ''}. Scored tomorrow morning.
         </Text>
       </ScrollView>

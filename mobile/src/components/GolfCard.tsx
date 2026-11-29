@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -25,6 +26,7 @@ export function GolfCard({
   game: GolfGame | null;
   onPlay: () => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [watch, setWatch] = useState<{ player: GolfPlayer; hole: number; shots: { from: GolfSpot; to: GolfSpot; putt: boolean }[]; at: number } | null>(null);
@@ -184,7 +186,7 @@ export function GolfCard({
           <View style={styles.banks}>
             <View style={styles.bank}>
               <Text style={styles.big}>{game.banks.yards.toLocaleString()}</Text>
-              <Text style={styles.small}>yards, from {game.banks.steps.toLocaleString()} steps</Text>
+              <Text style={styles.small}>yards, from {game.banks.steps.toLocaleString()} {sw}</Text>
             </View>
             <View style={styles.bank}>
               <Text style={styles.big}>{game.banks.power}</Text>
