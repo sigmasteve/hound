@@ -26,7 +26,9 @@ export type UseId = Extract<HoundUse, 'steps' | 'fasting' | 'workouts' | 'activi
 export const USE_CHOICES: { id: UseId; name: string; detail: string; sets: string }[] = [
   { id: 'steps', name: 'Steps', detail: 'A step goal, and races and chases', sets: 'Step goal on Today' },
   { id: 'fasting', name: 'Intermittent fasting', detail: 'A live clock, stages and streaks', sets: 'Fasting on Today' },
-  { id: 'workouts', name: 'Workouts', detail: 'From your watch, toward your goals', sets: 'Workout goal: 3 a week' },
+  // Ticking it puts Move in Your day (home/pillars.ts): a Peloton ride or a
+  // gym class from Health earns Move points (Steve, Nov 2026).
+  { id: 'workouts', name: 'Workouts and rides', detail: 'Peloton, the gym or your watch: Move points', sets: 'Move points on Today · workout goal: 3 a week' },
   { id: 'activities', name: 'Activities, no watch needed', detail: 'Log a class, yoga or a game: Move points', sets: 'Log it from Goals for Move points' },
   { id: 'strength', name: 'Strength training', detail: 'Routines, a lifting log and your bests', sets: 'Weekly strength goal' },
   { id: 'water', name: 'Water', detail: 'A glass at a time toward a daily goal', sets: 'Water goal' },

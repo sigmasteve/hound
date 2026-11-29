@@ -282,7 +282,8 @@ The welcome wizard (`src/onboarding/SetupWizardScreen.tsx`) is Connect
 Health, About you (name and username, only when missing), "What will you
 use Hound for?" (0272), Jump in, notifications and Meet your hound. The
 checkboxes (`src/onboarding/UsesStep.tsx`: Steps, Intermittent fasting,
-Workouts, Activities with no watch, Strength training with its days a
+Workouts and rides (Peloton, the gym or a watch; it's the one that puts
+Move points on Today for them), Activities with no watch, Strength training with its days a
 week, Water, Games with friends) save in `profiles.hound_uses` and set
 each part up on "Set up": a step goal if missing, a workout goal (3 a
 week), Move's strength goal, a water goal; Intermittent fasting puts the
