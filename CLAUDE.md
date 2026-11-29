@@ -261,6 +261,21 @@ finished and no one who joined is still going, each who finished gets the
 bonus. Invites are in Needs you; pushes are `send-social-push`'s 'move'
 kind. All the numbers are Admin's (Bones → Move points).
 
+## Step sync
+
+Steps reach every running challenge through `syncAllChallenges`
+(`challenges/appSync.ts`): the phone's daily steps into
+`progress_snapshots` for each challenge, plus today's total into
+`daily_step_totals`. Main runs it (`useAppSync`) when Hound opens, every
+time it comes back to the front (whatever tab or screen is showing; Main
+draws only the current tab, so Today can't be relied on) and every 10
+minutes while it's open; Today calls it too and waits for it before
+reading the boards. One at a time, at most once a minute, and never with
+the sample provider on a phone. Screens that show steps listen with
+`onAppSynced` and read again (Today, the Challenges tab, a challenge's
+page). With Hound closed, `background/backgroundSync.ts` does the same
+when the phone allows.
+
 ## Welcome wizard: what you'll use Hound for
 
 The welcome wizard (`src/onboarding/SetupWizardScreen.tsx`) is Connect

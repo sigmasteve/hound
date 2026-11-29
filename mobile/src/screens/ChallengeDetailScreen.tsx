@@ -152,6 +152,7 @@ import { getDerbyLive, type DerbyLive, type DerbyBoard as DerbyBoardData } from 
 import { getGolfGame, type GolfGame } from '../challenges/golfApi';
 import { toParText, golfCourseName } from '../challenges/golf';
 import { useFocusEffect } from '@react-navigation/native';
+import { onAppSynced } from '../challenges/appSync';
 import { BaseballCard, BaseballField, BaseballLineScore } from '../components/BaseballCard';
 import { awayTeam as baseballAwayTeam } from '../challenges/baseballApi';
 import { SoccerPitch, SoccerScore } from '../components/SoccerCard';
@@ -1539,6 +1540,10 @@ export function ChallengeDetailScreen({
     await syncChallengeProgressFromDevice(challenge, health);
     await load();
   }, [challenge, health, load]);
+
+  // Coming back to Hound on this page: Main brings every challenge up to
+  // date (appSync.ts), this one included, then the page reads it again.
+  useEffect(() => onAppSynced(() => void load().catch(() => {})), [load]);
 
   // Auto-sync once whenever a challenge that draws from the device
   // finishes loading — keyed on id/kind/scoringMethod (not the whole

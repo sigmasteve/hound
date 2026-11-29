@@ -84,14 +84,7 @@ import { getFeatureNewest } from '../challenges/todayFeature';
 import { getMyEquippedCosmetics, type EquippedCosmetics } from '../cosmetics/cosmeticsApi';
 import { readTodayCache, writeTodayCache } from '../home/todayCache';
 import { daysElapsedFraction } from '../challenges/botSimulation';
-import {
-  syncChallengeProgressFromDevice,
-  syncBingoProgressFromDevice,
-  syncSeventyFiveFromDevice,
-  syncChecklistFromDevice,
-  isWorthSyncing,
-  sharedHealthReads,
-} from '../challenges/deviceSync';
+import { onAppSynced, syncAllChallenges } from '../challenges/appSync';
 import { boardSortFor, stepsWord } from '../challenges/scoring';
 import { huntKindName, ordinal } from '../challenges/present';
 import { getTagRound } from '../challenges/tagApi';
@@ -2067,9 +2060,21 @@ export function HomeScreen({
     return () => subscription.remove();
   }, [refreshAll]);
 
+  // A sync Today wasn't waiting for (Main's every 10 minutes, or the
+  // phone's health data coming in just after launch): read again.
+  const waitingOnSync = useRef(false);
+  useEffect(
+    () =>
+      onAppSynced(() => {
+        if (!waitingOnSync.current) refreshAll();
+      }),
+    [refreshAll],
+  );
+
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
+    waitingOnSync.current = true;
     (async () => {
       // pickPrimaryChallenge is the single source of truth for "which
       // challenge does Today show" — ChallengesScreen calls the exact
@@ -2088,33 +2093,15 @@ export function HomeScreen({
       ]);
       const primaryId = pickPrimaryChallenge(challenges, highlighted, featureNewest)?.id ?? null;
 
-      // Best-effort background sync — every device-scored challenge this
-      // user has joined gets its progress backfilled here, not just
-      // whichever one they happen to open next (see deviceSync.ts's own
-      // comment: before this, a participant who joined a challenge but
-      // never opened its own detail screen individually stayed at 0
-      // forever despite their device logging real steps the whole
-      // time). Fire-and-forget: never awaited, so a slow sync for one
-      // challenge can't delay Home's own render, and
-      // syncChallengeProgressFromDevice already swallows its own
-      // failures — there's nothing here to catch.
-      //
-      // Only challenges still running or just ended (late steps still
-      // count until settlement, a day after the end), all reading the
-      // phone's health data once between them instead of once each.
-      const toSync = challenges.filter(isWorthSyncing);
-      const sharedHealth = sharedHealthReads(health, toSync);
-      const stepSyncs = toSync.map((c) => {
-        syncBingoProgressFromDevice(c, sharedHealth);
-        syncSeventyFiveFromDevice(c, sharedHealth);
-        syncChecklistFromDevice(c, sharedHealth);
-        return syncChallengeProgressFromDevice(c, sharedHealth);
-      });
+      // Every running challenge's steps (appSync.ts, which Main also runs
+      // on every open and comeback, whatever tab is showing): one at a
+      // time, so if Main's is already going this waits for that one.
       // Wait for the steps to land before reading the boards below (a few
       // seconds at most): read at the same time, the boards came back
       // from before the sync, so Today showed 0 steps until a challenge
       // was opened (that screen already waits for its own sync).
-      await Promise.race([Promise.allSettled(stepSyncs), new Promise((r) => setTimeout(r, 4000))]);
+      await Promise.race([syncAllChallenges(health, { challenges }), new Promise((r) => setTimeout(r, 4000))]);
+      waitingOnSync.current = false;
       if (cancelled) return;
 
       // One board per challenge, not just the primary one — needed for
@@ -2724,6 +2711,7 @@ export function HomeScreen({
         // Stay on the sample fallback on any failure.
       })
       .finally(() => {
+        waitingOnSync.current = false;
         if (!cancelled) setLoadingPrimary(false);
       });
     return () => {
