@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Rect, Text as SvgText } from 'react-native-svg';
@@ -63,6 +64,7 @@ export function TitleBoutCard({
   onRing: (mode: 'throw' | 'slip') => void;
   onChanged: () => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [guard, setGuardState] = useState<BoutGuard | null>(null);
@@ -306,7 +308,7 @@ export function TitleBoutCard({
               )}
             </View>
           )}
-          {!lastLine && <Text style={styles.body}>Every 1,500 steps is an action, up to 10: throw an exchange or face one of their combinations.</Text>}
+          {!lastLine && <Text style={styles.body}>Every 1,500 {sw} is an action, up to 10: throw an exchange or face one of their combinations.</Text>}
         </Card>
       )}
 
@@ -401,7 +403,7 @@ export function TitleBoutCard({
       )}
       {fighting && (
         <Text style={styles.small}>
-          {live.day.steps.toLocaleString()} steps today · {live.day.earned} actions · {live.day.used} used
+          {live.day.steps.toLocaleString()} {sw} today · {live.day.earned} actions · {live.day.used} used
           {live.day.nextAt != null ? ` · next at ${live.day.nextAt.toLocaleString()}` : ''}
           {live.day.strength ? ` · power: ${live.day.kdNeeds} for a knockdown` : ''}
           {live.day.camp ? ' · fight camp: a wider green' : ''}

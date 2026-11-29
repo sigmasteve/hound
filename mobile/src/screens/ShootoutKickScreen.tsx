@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -125,6 +126,7 @@ function leanLine(live: ShootoutLive): string | null {
 }
 
 export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const { user } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -309,7 +311,7 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
       ? 'Kick!'
       : canKick
         ? 'Tap where to aim'
-        : live.reason || (live.nextKickAt != null ? `No kicks ready: your next comes at ${live.nextKickAt.toLocaleString()} steps` : 'That’s 20 kicks today. Back tomorrow.');
+        : live.reason || (live.nextKickAt != null ? `No kicks ready: your next comes at ${live.nextKickAt.toLocaleString()} ${sw}` : 'That’s 20 kicks today. Back tomorrow.');
   const actOn = phase === 'power';
   // Auto (0257): every kick left, at the low spots, on the server.
   const autoOn = phase === 'aim' && canKick && !autoBusy;
@@ -488,7 +490,7 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
           </View>
         )}
         <Text style={styles.small}>
-          {live.steps.toLocaleString()} steps today · {live.kicksEarned} of {live.cap} kicks earned
+          {live.steps.toLocaleString()} {sw} today · {live.kicksEarned} of {live.cap} kicks earned
           {live.nextKickAt != null ? ` · next at ${live.nextKickAt.toLocaleString()}` : ''}
         </Text>
         <Text style={styles.small}>

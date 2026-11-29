@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useId, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
@@ -367,6 +368,7 @@ export function CricketCard({
   hand?: CricketHand | null;
   onPlay?: () => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // The report shows the last three overs until asked for the rest.
@@ -397,7 +399,7 @@ export function CricketCard({
   const ballsLeft = game.overs * 6 - chaseBalls;
   const iBat = !!onStrike && onStrike.batterId === userId;
   const iBowl = !!onStrike && onStrike.bowlerId === userId;
-  const mySteps = stepsToday == null ? 'steps loading' : `${formatSteps(stepsToday)} today`;
+  const mySteps = stepsToday == null ? `${sw} loading` : `${formatSteps(stepsToday, sw)} today`;
 
   // Overs, newest first, each with its balls.
   const overs = Array.from(

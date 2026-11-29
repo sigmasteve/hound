@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -168,6 +169,7 @@ function shotLine(s: HoopsLiveShot): string {
 }
 
 export function HoopsShootScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [game, setGame] = useState<HoopsGame | null>(null);
@@ -218,7 +220,7 @@ export function HoopsShootScreen({ challengeId, onBack }: { challengeId: string;
     setMsg(
       `Pick a shot, tap Shoot, then Release as the marker crosses the green. ${
         defName && pressure > 0
-          ? `${defName} has more steps today, so the window is tighter.`
+          ? `${defName} has more ${sw} today, so the window is tighter.`
           : defName
             ? `You've out-walked ${defName} today: the window's as wide as it gets.`
             : 'Nobody guards you today: open looks.'
@@ -443,7 +445,7 @@ export function HoopsShootScreen({ challengeId, onBack }: { challengeId: string;
             ? live.reason || 'No shots to take right now'
             : live.ready <= 0
               ? live.nextAt != null
-                ? `No shots ready: next at ${formatSteps(live.nextAt)} steps`
+                ? `No shots ready: next at ${formatSteps(live.nextAt)} ${sw}`
                 : "That's all your shots today."
               : 'Shoot';
   const actOn = phase === 'meter' || (phase === 'aim' && canShoot);
@@ -479,7 +481,7 @@ export function HoopsShootScreen({ challengeId, onBack }: { challengeId: string;
               <Text style={styles.bankValue}>{live.ready}</Text>
             </View>
             <Text style={styles.bankNote} numberOfLines={2}>
-              {formatSteps(live.steps)} steps today
+              {formatSteps(live.steps)} {sw} today
               {live.nextAt != null ? ` · next at ${formatSteps(live.nextAt)}` : ` · all ${live.earned} earned`}
             </Text>
           </View>
@@ -491,7 +493,7 @@ export function HoopsShootScreen({ challengeId, onBack }: { challengeId: string;
               <Text style={styles.bankValue}>{defName ? formatSteps(theirs) : '–'}</Text>
             </View>
             <Text style={styles.bankNote} numberOfLines={2}>
-              {!defName ? 'Open looks today' : pressure > 0 ? 'More steps: tighter window' : 'Fewer steps than you: full window'}
+              {!defName ? 'Open looks today' : pressure > 0 ? `More ${sw}: tighter window` : `Fewer ${sw} than you: full window`}
             </Text>
           </View>
         </View>

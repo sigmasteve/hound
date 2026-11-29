@@ -22,8 +22,9 @@ export function oversPerInnings(days: number): number {
   return Math.floor(days / 2);
 }
 
-export function formatSteps(n: number): string {
-  return `${Math.round(n).toLocaleString()} steps`;
+// word: "steps", or "Move points" in a challenge that counts them (useStepsWord).
+export function formatSteps(n: number, word = 'steps'): string {
+  return `${Math.round(n).toLocaleString()} ${word}`;
 }
 
 // What a ball reads as in an over: a dot for no run.

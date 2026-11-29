@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -182,6 +183,7 @@ function pillText(r: DerbySwingRow): string {
 }
 
 export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const { user } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -262,7 +264,7 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
           ? 'Tap Pitch, then Swing! as the marker crosses the middle of the meter.'
           : 'Tap Pitch, then tap the ball where it crosses the plate, as it gets there.'
       } Barrel it and it’s gone.${
-        extra > 0 ? ` Your steps and workouts add ${extra} feet today.` : ''
+        extra > 0 ? ` Your ${sw} and workouts add ${extra} feet today.` : ''
       }`,
     );
   }, [live, msg, mode]);
@@ -448,7 +450,7 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
           ? live.pending
             ? 'Next pitch'
             : 'Pitch'
-          : live.reason || (live.nextSwingAt != null ? `No swings ready: your next comes at ${live.nextSwingAt.toLocaleString()} steps` : 'That’s 20 swings today. Back tomorrow.');
+          : live.reason || (live.nextSwingAt != null ? `No swings ready: your next comes at ${live.nextSwingAt.toLocaleString()} ${sw}` : 'That’s 20 swings today. Back tomorrow.');
   const actOn = (phase === 'ready' && canPitch) || (mode === 'meter' && phase === 'pitch' && swingAt == null);
   // Auto (0257): every swing left, at ordinary timing, on the server.
   const autoOn = phase === 'ready' && !live?.pending && !!live?.canSwing && (live?.swingsLeft ?? 0) > 0 && !autoBusy;
@@ -490,7 +492,7 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
       : `Golden balls today: ${Math.min(2, live.goldens.shown)} of 2`;
   const powerChip =
     live.power.stepsFt + live.power.workoutFt > 0
-      ? [live.power.stepsFt > 0 ? `+${live.power.stepsFt} ft steps` : null, live.power.workoutFt > 0 ? `+${live.power.workoutFt} ft workout` : null].filter(Boolean).join(' · ')
+      ? [live.power.stepsFt > 0 ? `+${live.power.stepsFt} ft ${sw}` : null, live.power.workoutFt > 0 ? `+${live.power.workoutFt} ft workout` : null].filter(Boolean).join(' · ')
       : null;
 
   const swings = mine.length ? [...mine, ...live.recent].slice(0, 8) : live.recent;
@@ -624,7 +626,7 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
           </View>
         )}
         <Text style={styles.small}>
-          {live.steps.toLocaleString()} steps today · {live.swingsEarned} of {live.cap} swings earned
+          {live.steps.toLocaleString()} {sw} today · {live.swingsEarned} of {live.cap} swings earned
           {live.nextSwingAt != null ? ` · next at ${live.nextSwingAt.toLocaleString()}` : ''}
           {live.goldens.shown < 2 && live.steps < live.goldens.secondUnlocksAt ? ` · a second golden ball after ${live.goldens.secondUnlocksAt.toLocaleString()}` : ''}
         </Text>

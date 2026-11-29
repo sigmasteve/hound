@@ -57,6 +57,7 @@ export const SOCCER_PICK_PROMPT: Record<SoccerPosition, string> = {
   defender: 'Pick a forward to mark. Your steps go up against theirs alone.',
 };
 
-export function formatSteps(n: number): string {
-  return `${Math.round(n).toLocaleString()} steps`;
+// word: "steps", or "Move points" in a challenge that counts them (useStepsWord).
+export function formatSteps(n: number, word = 'steps'): string {
+  return `${Math.round(n).toLocaleString()} ${word}`;
 }

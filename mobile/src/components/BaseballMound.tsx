@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '../offline/cache';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -45,6 +46,7 @@ function moundView(w: number, h: number): Perspective {
 }
 
 export function BaseballMoundMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boolean) => void }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [m, setM] = useState<BaseballMound | null>(null);
@@ -271,7 +273,7 @@ export function BaseballMoundMode({ challengeId, onBusy }: { challengeId: string
               <Text style={styles.bankValue}>{m.batter ? m.batter.steps.toLocaleString() : '–'}</Text>
             </View>
             <Text style={styles.bankNote} numberOfLines={2}>
-              {!m.batter ? 'Their next batter' : m.batter.steps > m.steps ? 'More steps than you: hits better' : 'Fewer steps than you: you have the edge'}
+              {!m.batter ? 'Their next batter' : m.batter.steps > m.steps ? `More ${sw} than you: hits better` : `Fewer ${sw} than you: you have the edge`}
             </Text>
           </View>
         </View>

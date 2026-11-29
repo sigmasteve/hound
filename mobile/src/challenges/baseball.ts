@@ -154,8 +154,9 @@ export const PLAY_SHORT: Record<BaseballPlayKind, string> = {
   caught_stealing: 'CS',
 };
 
-export function formatSteps(n: number): string {
-  return `${Math.round(n).toLocaleString()} steps`;
+// word: "steps", or "Move points" in a challenge that counts them (useStepsWord).
+export function formatSteps(n: number, word = 'steps'): string {
+  return `${Math.round(n).toLocaleString()} ${word}`;
 }
 
 // A small stable number from a string, for wording that shouldn't change

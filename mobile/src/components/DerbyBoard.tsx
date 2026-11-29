@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText } from '../offline/cache';
 import { ActivityIndicator, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -54,6 +55,7 @@ export function DerbyBoard({
   // Share my finish as a picture (the share card); without it, text.
   onShare?: (content: ChallengeShare) => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currency = useCurrencyName();
@@ -367,7 +369,7 @@ export function DerbyBoard({
                         ]
                           .filter(Boolean)
                           .join(' · ') || `of ${board.field.toLocaleString()}`
-                      : 'Your steps today buy the swings: one every 1,000.'}
+                      : `Your ${sw} today buy the swings: one every 1,000.`}
                   </Text>
                 </View>
               </View>
@@ -398,7 +400,7 @@ export function DerbyBoard({
               )}
               {live && live.joined && board.status === 'live' && (
                 <Text style={styles.placeLine}>
-                  {live.steps.toLocaleString()} steps today · {live.swingsEarned} of {live.cap} swings earned
+                  {live.steps.toLocaleString()} {sw} today · {live.swingsEarned} of {live.cap} swings earned
                   {live.nextSwingAt != null ? ` · next at ${live.nextSwingAt.toLocaleString()}` : ''}
                 </Text>
               )}

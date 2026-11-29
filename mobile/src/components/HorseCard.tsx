@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -41,6 +42,7 @@ export function HorseCard({
   // A hands-on game (0209): opens the shooting screen.
   onShoot?: () => void;
 }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [shot, setShot] = useState<HorseShotId | null>(null);
@@ -100,7 +102,7 @@ export function HorseCard({
         <Card style={styles.card} elevated={false}>
           <Text style={styles.kicker}>TODAY’S SHOT</Text>
           <Text style={styles.big}>
-            {current.name} · {formatSteps(current.target)} steps
+            {current.name} · {formatSteps(current.target)} {sw}
           </Text>
           <Text style={styles.note}>
             {iSet

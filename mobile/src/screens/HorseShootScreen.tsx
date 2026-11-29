@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -106,6 +107,7 @@ function quad(a: Pt, b: Pt, peak: number, t: number): Pt {
 }
 
 export function HorseShootScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const win = useWindowDimensions();
@@ -477,7 +479,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
       : busy
         ? '…'
         : !live.handsOn
-          ? 'Your steps play this game day by day'
+          ? `Your ${sw} play this game day by day`
           : !myTurn || !live.canShoot
             ? live.reason || (live.status === 'final' ? 'This game is over.' : `${themName}’s turn.`)
             : spotLocked && far
@@ -692,7 +694,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
               Last shot: {live.last.by === myId ? 'you' : themName} {live.last.made ? 'made' : 'missed'} {live.last.description.replace(/\.$/, '').replace(/^From/, 'from')} {starText(live.last.stars)}
             </Text>
           )}
-          <Text style={[styles.small, { textAlign: 'center', opacity: 0.7 }]}>Tries come from steps: 1 per 2,000.</Text>
+          <Text style={[styles.small, { textAlign: 'center', opacity: 0.7 }]}>Tries come from {sw}: 1 per 2,000.</Text>
         </ScrollView>
 
         {/* Pinned: the meter, Shoot and the message. */}

@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, Image, Linking, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -64,6 +65,7 @@ function windArrow(deg: number): string {
 }
 
 export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [game, setGame] = useState<GolfGame | null>(null);
@@ -135,7 +137,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
             ? fringeWords(Math.hypot(h.pin.d - mine.ball.d, h.pin.lat - mine.ball.lat))
             : mine?.lie === 'green' && h
             ? `On the green, ${Math.round(Math.hypot(h.pin.d - mine.ball.d, h.pin.lat - mine.ball.lat) * 3)} ft to the cup: pull sideways to set the line (it breaks ${h.green.break > 0 ? 'right' : 'left'}), then Putt.`
-            : `Your ${g.banks.steps.toLocaleString()} steps since your last shot are ${g.banks.yards.toLocaleString()} yards. Pull down on the course: further is longer. The caddie picks the club.`,
+            : `Your ${g.banks.steps.toLocaleString()} ${sw} since your last shot are ${g.banks.yards.toLocaleString()} yards. Pull down on the course: further is longer. The caddie picks the club.`,
         );
       }
     } catch (e) {
@@ -466,7 +468,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               <View style={[styles.barFill, { backgroundColor: colors.green, width: `${Math.round(Math.min(1, banks.yards / yardsFull) * 100)}%` }]} />
             </View>
             <Text style={styles.bankNote} numberOfLines={1}>
-              {(banks.yards * GOLF_STEPS_PER_YARD).toLocaleString()} steps banked
+              {(banks.yards * GOLF_STEPS_PER_YARD).toLocaleString()} {sw} banked
             </Text>
           </View>
           <View style={styles.bank}>
@@ -547,7 +549,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
                 {plan.capped ? ' · all your yards' : ''}
               </Text>
               <Text style={[styles.pullText, { color: '#a6e3b8' }]}>
-                {(plan.yd * GOLF_STEPS_PER_YARD).toLocaleString()} steps{pick && plan.club !== 'putter' ? ` + ${pick} power` : ''}
+                {(plan.yd * GOLF_STEPS_PER_YARD).toLocaleString()} {sw}{pick && plan.club !== 'putter' ? ` + ${pick} power` : ''}
               </Text>
             </View>
           )}

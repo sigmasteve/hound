@@ -1,3 +1,4 @@
+import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { PauseIcon, PlayIcon } from 'phosphor-react-native';
@@ -164,6 +165,7 @@ export function SoccerCard({
   matchDays: SoccerDay[];
   shots: SoccerShot[];
 }) {
+  const { sw } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -307,11 +309,11 @@ export function SoccerCard({
   // "Day 5 · Defender · 764 steps today"
   const statusLine = () => {
     if (!me) return '';
-    if (dayNo == null) return 'Starts soon · your steps count from day 1';
-    const steps = stepsToday == null ? 'steps loading' : `${formatSteps(stepsToday)} today`;
+    if (dayNo == null) return `Starts soon · your ${sw} count from day 1`;
+    const steps = stepsToday == null ? `${sw} loading` : `${formatSteps(stepsToday, sw)} today`;
     const extra =
       me.position === 'forward' && todaysShots != null
-        ? ` = ${todaysShots} shot${todaysShots === 1 ? '' : 's'} · next at ${formatSteps(game.shotSteps * (todaysShots + 1)).replace(' steps', '')}`
+        ? ` = ${todaysShots} shot${todaysShots === 1 ? '' : 's'} · next at ${Math.round(game.shotSteps * (todaysShots + 1)).toLocaleString()}`
         : '';
     return `Day ${dayNo} · ${SOCCER_POSITION_NAME[me.position]} · ${steps}${extra}`;
   };
@@ -326,11 +328,11 @@ export function SoccerCard({
   const roleLine = () => {
     if (!me) return null;
     if (game.status === 'final') return null;
-    if (dayNo == null) return 'The match hasn’t started yet. Your steps count from day 1.';
-    const steps = stepsToday == null ? 'your steps so far' : formatSteps(stepsToday);
+    if (dayNo == null) return `The match hasn’t started yet. Your ${sw} count from day 1.`;
+    const steps = stepsToday == null ? `your ${sw} so far` : formatSteps(stepsToday, sw);
     switch (me.position) {
       case 'forward':
-        return `Day ${dayNo}: ${steps} today${todaysShots != null ? ` = ${todaysShots} shot${todaysShots === 1 ? '' : 's'} so far` : ''}. Next shot at ${formatSteps(game.shotSteps * ((todaysShots ?? 0) + 1))}.`;
+        return `Day ${dayNo}: ${steps} today${todaysShots != null ? ` = ${todaysShots} shot${todaysShots === 1 ? '' : 's'} so far` : ''}. Next shot at ${formatSteps(game.shotSteps * ((todaysShots ?? 0) + 1), sw)}.`;
       case 'defender':
         return `Day ${dayNo}: ${steps} today, on the back line. The more the defense walks, the more of their shots miss.`;
       case 'keeper':
