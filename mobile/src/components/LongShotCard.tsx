@@ -7,6 +7,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { usePinnedAction } from './PinnedAction';
 import { LongShotRangeArt } from './LongShotRange';
 import { longshotWaiting, PLACE_NAMES, yd, type LongShotGame } from '../challenges/longshotApi';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Long Shot (0247) on the challenge page: today's range in miniature and
 // its conditions, the gold plate, the standings, the prizes. "To the
@@ -16,6 +17,7 @@ const ord = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export function LongShotCard({ game, onPlay }: { game: LongShotGame | null; onPlay: () => void }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const ready = longshotWaiting(game);
@@ -115,8 +117,10 @@ export function LongShotCard({ game, onPlay }: { game: LongShotGame | null; onPl
       )}
 
       <Text style={styles.small}>
-        Rounds: 1 per {fmt(game.settings.stepsPerRound)} steps, up to {game.settings.maxRounds} a day, plus 1 for every {game.settings.workoutRoundMin} minutes of
-        workouts (up to {Math.floor(game.settings.workoutMaxMin / game.settings.workoutRoundMin)} more). A {game.settings.workoutMin}-minute workout also steadies your hold.
+        Rounds: 1 per {fmt(game.settings.stepsPerRound)} {sw}, up to {game.settings.maxRounds} a day
+        {move
+          ? '. Your workouts are in the Move points.'
+          : `, plus 1 for every ${game.settings.workoutRoundMin} minutes of workouts (up to ${Math.floor(game.settings.workoutMaxMin / game.settings.workoutRoundMin)} more). A ${game.settings.workoutMin}-minute workout also steadies your hold.`}
         {moon ? '' : ' Moon days have ⅙ gravity.'}
       </Text>
 

@@ -7,6 +7,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { usePinnedAction } from './PinnedAction';
 import { BullseyeFieldArt } from './BullseyeField';
 import { bullseyeWaiting, type BullseyeGame } from '../challenges/bullseyeApi';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Bullseye (0249) on the challenge page: today's field in miniature, the
 // gold balloon, the standings (points and best end), Robin Hoods, the
@@ -16,6 +17,7 @@ const ord = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPlay: () => void }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const ready = bullseyeWaiting(game);
@@ -101,8 +103,8 @@ export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPl
       </View>
 
       <Text style={styles.small}>
-        A round of {game.settings.arrowsPerEnd} arrows for every {fmt(game.settings.stepsPerEnd)} steps, up to {game.settings.maxEnds} a day. A {game.settings.workoutMin}-minute
-        workout steadies your hold.
+        A round of {game.settings.arrowsPerEnd} arrows for every {fmt(game.settings.stepsPerEnd)} {sw}, up to {game.settings.maxEnds} a day. A {game.settings.workoutMin}-minute
+        {move ? 'archery session' : 'workout'} steadies your hold.
       </Text>
 
       {!pinned && live && game.me.joined && (

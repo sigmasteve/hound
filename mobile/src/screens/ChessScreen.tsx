@@ -45,6 +45,7 @@ import {
   type ChessClock,
 } from '../challenges/chessApi';
 import { BoardLink } from '../components/BoardLink';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Hound Chess (0238; mockup claude.ai/artifact/HfDqdw7FaXZmCeDy68pJcX). The
 // board in 2.5D, seen from behind your side with the stand past the far
@@ -306,6 +307,7 @@ export function ChessBoardPicture({ fen, me, last, inCheck, width }: { fen: stri
 }
 
 export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeId?: string; mode?: 'game' | 'puzzle'; onBack: () => void }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const health = useHealthProvider();
@@ -540,7 +542,7 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
       const n = hit.type === 'Q' ? game.needs.queen : hit.type === 'R' ? game.needs.rook : game.needs.knightBishop;
       setSel(null);
       setMsg(
-        `Your ${PIECE_NAME[hit.type]} is resting: it moves at ${n.toLocaleString('en-US')} steps${hit.type === 'Q' ? `, or after a ${game.needs.queenWorkout}-minute workout` : ''}. You’re ${Math.max(0, n - game.steps).toLocaleString('en-US')} away.`,
+        `Your ${PIECE_NAME[hit.type]} is resting: it moves at ${n.toLocaleString('en-US')} ${sw}${hit.type === 'Q' && !move ? `, or after a ${game.needs.queenWorkout}-minute workout` : ''}. You’re ${Math.max(0, n - game.steps).toLocaleString('en-US')} away.`,
       );
       return;
     }
@@ -670,7 +672,7 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
         ? resultLine(game.result, game.method, game.me)
         : game?.allFree && game.myTurn
           ? `${game.inCheck ? 'You’re in check: ' : 'Nothing free could move: '}every piece is free this move.`
-          : lastLine ?? `You’re White. Your steps today free your pieces: walk more and the rest join in.`);
+          : lastLine ?? `You’re White. Your ${sw} today free your pieces: ${move ? 'move' : 'walk'} more and the rest join in.`);
   const rows = game ? unlockRows(game.free, game.steps, game.needs, game.freeToday) : [];
   const actOn = mode === 'puzzle' ? canAct : !!game?.myTurn;
 
@@ -709,12 +711,12 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
           />
           {!showClock && (
             <Text style={[styles.chip, { left: 10 }]} pointerEvents="none">
-              {mode === 'puzzle' ? 'You’re White · find mate' : `${(game?.steps ?? 0).toLocaleString('en-US')} steps today${(game?.workoutMin ?? 0) >= (game?.needs.queenWorkout ?? 20) ? ' · workout done' : ''}`}
+              {mode === 'puzzle' ? 'You’re White · find mate' : `${(game?.steps ?? 0).toLocaleString('en-US')} ${sw} today${(game?.workoutMin ?? 0) >= (game?.needs.queenWorkout ?? 20) ? ' · workout done' : ''}`}
             </Text>
           )}
           {!showClock && mode === 'game' && game && them && (
             <Text style={[styles.chip, { right: 10, color: '#d6d0ff' }]} pointerEvents="none" numberOfLines={1}>
-              {game.bot ? `Hound bot · ${BOT_NAME[game.bot]}` : `${themName} · ${(game.theirSteps ?? 0).toLocaleString('en-US')} steps`}
+              {game.bot ? `Hound bot · ${BOT_NAME[game.bot]}` : `${themName} · ${(game.theirSteps ?? 0).toLocaleString('en-US')} ${sw}`}
             </Text>
           )}
           {mode === 'puzzle' && puzzle && (
@@ -741,8 +743,8 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
               myLook={game.me === 'w' ? looks.w : looks.b}
               theirLook={game.me === 'w' ? looks.b : looks.w}
               bot={!!game.bot}
-              myLabel={['You', `${(game.steps ?? 0).toLocaleString('en-US')} steps${(game.workoutMin ?? 0) >= (game.needs.queenWorkout ?? 20) ? ' · workout' : ''}`]}
-              theirLabel={game.bot ? ['Hound bot', BOT_NAME[game.bot]] : [themName, `${(game.theirSteps ?? 0).toLocaleString('en-US')} steps`]}
+              myLabel={['You', `${(game.steps ?? 0).toLocaleString('en-US')} ${sw}${(game.workoutMin ?? 0) >= (game.needs.queenWorkout ?? 20) ? ' · workout' : ''}`]}
+              theirLabel={game.bot ? ['Hound bot', BOT_NAME[game.bot]] : [themName, `${(game.theirSteps ?? 0).toLocaleString('en-US')} ${sw}`]}
               themName={themName}
             />
           )}

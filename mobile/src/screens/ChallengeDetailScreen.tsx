@@ -268,6 +268,7 @@ import {
 } from '../social/social';
 import { useHealthProvider } from '../health/HealthContext';
 import { useLabels } from '../labels/LabelsContext';
+import { getMyMove } from '../move/moveApi';
 
 // The generic detail view for a real, Supabase-backed challenge of any
 // kind — there's no per-kind template yet (the old Hunt demo was one specific
@@ -543,6 +544,14 @@ export function ChallengeDetailScreen({
   // plus today's steps for "your move tonight".
   const [houndopoly, setHoundopoly] = useState<HoundopolyGame | null>(null);
   const [houndopolySteps, setHoundopolySteps] = useState<number | null>(null);
+  // Hound'opoly, Doors and Pack Wars read the phone's steps; a challenge
+  // that counts Move points adds today's (0291), as the server does.
+  const countsMove = challenge?.counts === 'move';
+  const withMove = useCallback(
+    async (steps: number | null): Promise<number | null> =>
+      steps == null || !countsMove ? steps : steps + ((await getMyMove().catch(() => null))?.pts ?? 0),
+    [countsMove],
+  );
   const [houndopolyDeciding, setHoundopolyDeciding] = useState(false);
   // Daily Doors (0172): the calendar, and the hound's name for its tasks.
   const [doors, setDoors] = useState<DoorsGame | null>(null);
@@ -1142,14 +1151,15 @@ export function ChallengeDetailScreen({
     let cancelled = false;
     health
       .getSnapshot()
-      .then((s) => {
-        if (!cancelled) setHoundopolySteps(s.stepsToday);
+      .then((s) => withMove(s.stepsToday))
+      .then((n) => {
+        if (!cancelled) setHoundopolySteps(n);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [challenge?.kind, health]);
+  }, [challenge?.kind, health, withMove]);
 
   // Daily Doors: the calendar, today's steps (the same count Hound'opoly
   // uses) and the hound's name.
@@ -1168,9 +1178,10 @@ export function ChallengeDetailScreen({
       .catch(() => {});
     health
       .getSnapshot()
-      .then((s) => setHoundopolySteps(s.stepsToday))
+      .then((s) => withMove(s.stepsToday))
+      .then(setHoundopolySteps)
       .catch(() => {});
-  }, [challenge?.kind, challenge?.id, loadDoors, health]);
+  }, [challenge?.kind, challenge?.id, loadDoors, health, withMove]);
   // A steps door done on the phone's own count.
   useEffect(() => {
     if (!doors || houndopolySteps == null) return;
@@ -1193,9 +1204,10 @@ export function ChallengeDetailScreen({
     loadPackWars();
     health
       .getSnapshot()
-      .then((s) => setHoundopolySteps(s.stepsToday))
+      .then((s) => withMove(s.stepsToday))
+      .then(setHoundopolySteps)
       .catch(() => {});
-  }, [challenge?.kind, challenge?.id, loadPackWars, health]);
+  }, [challenge?.kind, challenge?.id, loadPackWars, health, withMove]);
   useEffect(() => {
     if (!packWars || packWars.myVote == null || houndopolySteps == null || packDayNo(packWars) == null) return;
     claimPackSteps(challengeId, houndopolySteps).catch(() => {});

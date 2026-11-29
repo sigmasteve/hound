@@ -26,6 +26,7 @@ import {
   type LongShotRifle,
 } from '../challenges/longshotApi';
 import { BoardLink } from '../components/BoardLink';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Long Shot (0247): the range, the scope and the shot. The server flies
 // every round; this screen draws the day's range (2.5D, LongShotRange),
@@ -41,6 +42,7 @@ const sideOf = (x: number) => (x >= 0 ? 'R' : 'L');
 const upOf = (y: number) => (y >= 0 ? 'up' : 'down');
 
 export function LongShotScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const health = useHealthProvider();
@@ -225,7 +227,7 @@ export function LongShotScreen({ challengeId, onBack }: { challengeId: string; o
         <View style={styles.fixed}>
           {header}
           <View style={styles.stats}>
-            <Stat label="ROUNDS" tone="#8fd8a8" value={String(left)} sub={`${toNext != null ? `${fmt(toNext)} steps to the next` : `all ${game.settings.maxRounds} from steps`}${game.today.fromWorkout ? ` · +${game.today.fromWorkout} from workouts` : ''}`} styles={styles} />
+            <Stat label="ROUNDS" tone="#8fd8a8" value={String(left)} sub={`${toNext != null ? `${fmt(toNext)} ${sw} to the next` : `all ${game.settings.maxRounds} from ${sw}`}${game.today.fromWorkout ? ` · +${game.today.fromWorkout} from workouts` : ''}`} styles={styles} />
             <Stat
               label="HOLD"
               tone="#f0c27a"
@@ -285,9 +287,12 @@ export function LongShotScreen({ challengeId, onBack }: { challengeId: string; o
               : `Today’s range is the same for everyone. ${cond.bounty ? (game.goldTaker ? `The gold plate went to ${game.goldTaker.me ? 'you' : game.goldTaker.name} today.` : `The gold plate at ${yd(cond.gold)} pays ${game.settings.bountyBones} Bones to the first to ring it.`) : ''}`}
           </Text>
           <Text style={styles.small}>
-            A center hit doubles. The day’s first round, if it hits, adds {game.settings.coldBore}. Rounds: 1 per {fmt(game.settings.stepsPerRound)} steps, up to{' '}
-            {game.settings.maxRounds} a day, plus 1 for every {game.settings.workoutRoundMin} minutes of workouts (up to{' '}
-            {Math.floor(game.settings.workoutMaxMin / game.settings.workoutRoundMin)} more), and they carry over a day.
+            A center hit doubles. The day’s first round, if it hits, adds {game.settings.coldBore}. Rounds: 1 per {fmt(game.settings.stepsPerRound)} {sw}, up to{' '}
+            {game.settings.maxRounds} a day
+            {move
+              ? ' (your workouts are in the Move points)'
+              : `, plus 1 for every ${game.settings.workoutRoundMin} minutes of workouts (up to ${Math.floor(game.settings.workoutMaxMin / game.settings.workoutRoundMin)} more)`}
+            , and they carry over a day.
           </Text>
           {game.card.length > 0 && <DataCard game={game} highlight={dist} styles={styles} />}
           {game.recent.length > 0 && (
@@ -332,7 +337,7 @@ export function LongShotScreen({ challengeId, onBack }: { challengeId: string; o
                     ? 'It hasn’t started yet'
                     : 'Join to shoot'
                 : left < 1
-                  ? `No rounds: ${fmt(game.today.nextAt != null ? game.today.nextAt - game.today.steps : 0)} steps to the next`
+                  ? `No rounds: ${fmt(game.today.nextAt != null ? game.today.nextAt - game.today.steps : 0)} ${sw} to the next`
                   : `Take aim at ${yd(dist ?? 0)}`}
             </Text>
           </Pressable>
@@ -691,6 +696,7 @@ function RifleRack({
   onClose: () => void;
   onPick: (r: LongShotRifle, barrel: number) => void;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const [pick, setPick] = useState(game.me.caliber);
   const [barrel, setBarrel] = useState(game.me.barrel);
   useEffect(() => {
@@ -727,7 +733,7 @@ function RifleRack({
                   <Text style={[styles.rackName, !x.unlocked && { color: withAlpha(colors.text, 0.6) }]}>
                     {!x.unlocked && <LockSimpleIcon size={11} color={withAlpha(colors.text, 0.6)} />} {x.name}
                   </Text>
-                  <Text style={styles.small}>{x.unlocked ? x.bullet : `${fmt(game.me.gameSteps)} / ${fmt(x.unlockSteps)} steps`}</Text>
+                  <Text style={styles.small}>{x.unlocked ? x.bullet : `${fmt(game.me.gameSteps)} / ${fmt(x.unlockSteps)} ${sw}`}</Text>
                 </View>
                 <Text style={styles.rackCell}>{x.at1000.drop.toFixed(1)}</Text>
                 <Text style={styles.rackCell}>{x.at1000.wind10.toFixed(1)}</Text>

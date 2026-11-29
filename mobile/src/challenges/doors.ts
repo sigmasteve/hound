@@ -45,10 +45,10 @@ export const DOOR_POINTS = { open: 1, done: 2, run: 1 } as const;
 // The run bonus starts on this many done doors in a row.
 export const RUN_FROM = 3;
 
-export function taskTitle(t: DoorTask, houndName: string): string {
+export function taskTitle(t: DoorTask, houndName: string, sw = 'steps'): string {
   switch (t.kind) {
     case 'steps':
-      return `Walk ${(t.steps ?? 0).toLocaleString()} steps`;
+      return `${sw === 'steps' ? 'Walk' : 'Get'} ${(t.steps ?? 0).toLocaleString()} ${sw}`;
     case 'workout':
       return 'Log any workout';
     case 'water':
@@ -84,10 +84,10 @@ export function taskShort(t: DoorTask): string {
   }
 }
 
-export function taskHint(t: DoorTask): string {
+export function taskHint(t: DoorTask, move = false): string {
   switch (t.kind) {
     case 'steps':
-      return 'A little over your average this past week.';
+      return move ? 'A little over your average this past week, in Move points.' : 'A little over your average this past week.';
     case 'workout':
       return 'Any workout your phone or watch records counts.';
     case 'water':
