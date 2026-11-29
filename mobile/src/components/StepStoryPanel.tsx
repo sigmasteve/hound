@@ -1,3 +1,4 @@
+import { stepsWord } from '../challenges/scoring';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -177,6 +178,7 @@ export function StepStoryPanel({
         </View>
         {raceW > 0 && rows && (
           <StepRace
+            unit={stepsWord(challenge)}
             runners={runnersBetween(lastStart, now)}
             course={Math.max(course, ...final.map((r) => r.totalSteps))}
             checkpoints={cps}
@@ -209,7 +211,7 @@ export function StepStoryPanel({
           <Pressable
             onPress={() =>
               Share.share({
-                message: `I finished ${myPlace < 3 ? ORD[myPlace] : `#${myPlace + 1}`} in “${challenge.name}” on Hound, with ${final[myPlace].totalSteps.toLocaleString()} steps.`,
+                message: `I finished ${myPlace < 3 ? ORD[myPlace] : `#${myPlace + 1}`} in “${challenge.name}” on Hound, with ${final[myPlace].totalSteps.toLocaleString()} ${stepsWord(challenge)}.`,
               }).catch(() => {})
             }
             style={styles.share}
@@ -262,6 +264,7 @@ export function StepStoryPanel({
           </Pressable>
           {showYesterday && raceW > 0 && (
             <StepRace
+              unit={stepsWord(challenge)}
               runners={runnersBetween(totalsAt[story.day - 1], totalsAt[story.day])}
               course={course}
               checkpoints={cps}
@@ -299,6 +302,7 @@ export function StepStoryPanel({
         </View>
         {raceW > 0 && rows && (
           <StepRace
+            unit={stepsWord(challenge)}
             runners={runnersBetween(startOfToday, now)}
             course={course}
             checkpoints={cps}
@@ -306,7 +310,7 @@ export function StepStoryPanel({
             durationMs={2600}
             blackout={dark ? { title: 'BLACKOUT', line: 'The standings are hidden for the last day. Every step counts until the finish.' } : null}
             finishLabel={`DAY ${D} FINISH`}
-            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} steps · ${course.toLocaleString()} to the finish`)}
+            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} ${stepsWord(challenge)} · ${course.toLocaleString()} to the finish`)}
           />
         )}
         <View style={styles.chips}>

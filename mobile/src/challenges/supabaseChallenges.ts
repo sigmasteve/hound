@@ -110,7 +110,7 @@ function challengeRowToInviteWindowInput(row: {
 }
 
 const CHALLENGE_COLUMNS =
-  'id, name, kind, created_by, duration_days, starts_at, start_day, created_at, ends_at, daily_goal_steps, scoring_method, head_start_days, distance_goal_mi, distance_goal_steps, distance_goal_unit, tag_round_minutes, tag_mode, tag_head_start, race_scene, distance_source, bingo_card_type, bingo_size, course_id, organization_id';
+  'id, name, kind, created_by, duration_days, starts_at, start_day, created_at, ends_at, daily_goal_steps, scoring_method, head_start_days, distance_goal_mi, distance_goal_steps, distance_goal_unit, counts, tag_round_minutes, tag_mode, tag_head_start, race_scene, distance_source, bingo_card_type, bingo_size, course_id, organization_id';
 
 interface ChallengeRow {
   id: string;
@@ -128,6 +128,7 @@ interface ChallengeRow {
   distance_goal_mi: number | null;
   distance_goal_steps: number | null;
   distance_goal_unit: Challenge['distanceGoalUnit'];
+  counts?: string | null;
   tag_round_minutes?: number | null;
   tag_mode?: 'chase' | 'rounds' | null;
   tag_head_start?: number | null;
@@ -174,6 +175,7 @@ function rowToChallenge(row: ChallengeRow): Challenge {
     // distance_goal_mi with no unit at all, in miles — read that
     // exactly as it already meant, rather than as "no goal."
     distanceGoalUnit: row.distance_goal_unit ?? (row.distance_goal_mi != null ? 'miles' : null),
+    counts: row.counts === 'move' ? 'move' : 'steps',
     tagRoundMinutes: row.tag_round_minutes ?? null,
     tagMode: row.tag_mode ?? null,
     tagHeadStart: row.tag_head_start ?? null,

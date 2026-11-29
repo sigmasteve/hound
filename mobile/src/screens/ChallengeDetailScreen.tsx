@@ -181,7 +181,7 @@ import { SponsorBanner } from '../components/SponsorLine';
 import { ChallengePotCard } from '../components/ChallengePotCard';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import type { WorkoutSample } from '../health/types';
-import { boardSortFor, usesDeviceSteps, usesDistanceRanking, usesWorkoutDistance } from '../challenges/scoring';
+import { boardSortFor, stepsWord, usesDeviceSteps, usesDistanceRanking, usesWorkoutDistance } from '../challenges/scoring';
 import { formatStartsLabel, hasStarted, huntKindName, huntRoleLabel, HUNT_ROLE_TAG_VARIANT } from '../challenges/present';
 import type { Challenge, ChallengeBot, Participant, LeaderboardEntry, TagRound } from '../challenges/types';
 import {
@@ -1905,7 +1905,7 @@ export function ChallengeDetailScreen({
   // lower than they'd expect from their real day.
   const hunterRow = board.find((r) => r.role === 'hunter');
   const formatMetric = (value: number) =>
-    scoredByDistance ? `${value.toFixed(1)} mi` : `${Math.round(value).toLocaleString()} steps`;
+    scoredByDistance ? `${value.toFixed(1)} mi` : `${Math.round(value).toLocaleString()} ${stepsWord(challenge)}`;
   const hunterEffectiveNote =
     challenge.kind === 'hunt' && !!challenge.headStartDays && headStartDaysLeft === 0 && hunterRow
       ? `Head start credit applied — steps the ${labels.hunter} logged before it ended don't count toward catching up.`
@@ -2064,7 +2064,7 @@ export function ChallengeDetailScreen({
         }
         const metric = scoredByDistance
           ? `${mine.totalDistanceMi.toFixed(1)} mi`
-          : `${mine.totalSteps.toLocaleString()} steps`;
+          : `${mine.totalSteps.toLocaleString()} ${stepsWord(challenge)}`;
         return { type: 'ranked', rank: idx + 1, of: board.length, metric };
       }
       case 'streak': {
@@ -3497,7 +3497,7 @@ export function ChallengeDetailScreen({
                             <Text style={styles.boardSteps}>{displayMi.toFixed(1)} mi</Text>
                           ) : (
                             <>
-                              <Text style={styles.boardSteps}>{displaySteps.toLocaleString()} steps</Text>
+                              <Text style={styles.boardSteps}>{displaySteps.toLocaleString()} {stepsWord(challenge)}</Text>
                               {displayMi > 0 && <Text style={styles.boardDistance}>{displayMi.toFixed(1)} mi</Text>}
                             </>
                           )}
