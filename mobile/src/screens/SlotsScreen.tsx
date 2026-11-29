@@ -168,8 +168,35 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
   }, [spinning, flashAt, stopReel, load]);
 
   const cost = lines * bet;
+
   const left = game?.today.left ?? 0;
   const live = !!game && !game.over && game.me.joined && game.dayNo >= 1 && game.dayNo <= game.days;
+
+  // The picks are each checked with the lowest of the other, and the other
+  // comes down to fit (Steve, Nov 2026: with 1 spin left on 5 lines × 2,
+  // neither 1 line nor ×1 fit the other's pick, so nothing could change).
+  const pickLines = (n: SlotLines) => {
+    setLines(n);
+    if (n * bet > left) setBet([...BET_CHOICES].reverse().find((b) => n * b <= left) ?? BET_CHOICES[0]);
+  };
+  const pickBet = (n: SlotBet) => {
+    setBet(n);
+    if (n * lines > left) setLines([...LINE_CHOICES].reverse().find((l) => l * n <= left) ?? LINE_CHOICES[0]);
+  };
+  // Fewer spins left than the picks cost: the biggest that fits, lines
+  // kept before the bet, so the last spins can still be played.
+  useEffect(() => {
+    if (spinning || busy || auto || !live || left <= 0 || cost <= left) return;
+    let best: [SlotLines, SlotBet] = [LINE_CHOICES[0], BET_CHOICES[0]];
+    for (const l of LINE_CHOICES) {
+      for (const b of BET_CHOICES) {
+        const c = l * b;
+        if (c <= left && (c > best[0] * best[1] || (c === best[0] * best[1] && l > best[0]))) best = [l, b];
+      }
+    }
+    setLines(best[0]);
+    setBet(best[1]);
+  }, [spinning, busy, auto, live, left, cost]);
 
   const spin = async () => {
     if (!game || busy || spinning || !live || left < cost) return;
@@ -503,9 +530,10 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {LINE_CHOICES.map((n) => {
                 const on = n === lines;
-                const off = spinning || (left < n * bet && !on);
+                // Off only if it can't fit even at ×1; picking it lowers the bet to fit.
+                const off = spinning || (left < n && !on);
                 return (
-                  <Pressable key={n} onPress={() => !off && setLines(n)} disabled={off} style={pill(on, off)} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? 'line' : 'lines'}`} accessibilityState={{ selected: on }}>
+                  <Pressable key={n} onPress={() => !off && pickLines(n)} disabled={off} style={pill(on, off)} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? 'line' : 'lines'}`} accessibilityState={{ selected: on }}>
                     <Text style={[styles.pillText, on && { color: '#ffd2a6' }]}>{n}</Text>
                   </Pressable>
                 );
@@ -517,9 +545,10 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {BET_CHOICES.map((n) => {
                 const on = n === bet;
-                const off = spinning || (left < n * lines && !on);
+                // Off only if it can't fit even on 1 line; picking it lowers the lines to fit.
+                const off = spinning || (left < n && !on);
                 return (
-                  <Pressable key={n} onPress={() => !off && setBet(n)} disabled={off} style={pill(on, off)} accessibilityRole="button" accessibilityLabel={`Bet ${n} a line`} accessibilityState={{ selected: on }}>
+                  <Pressable key={n} onPress={() => !off && pickBet(n)} disabled={off} style={pill(on, off)} accessibilityRole="button" accessibilityLabel={`Bet ${n} a line`} accessibilityState={{ selected: on }}>
                     <Text style={[styles.pillText, on && { color: '#ffd2a6' }]}>×{n}</Text>
                   </Pressable>
                 );
