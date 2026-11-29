@@ -1,3 +1,4 @@
+import { canCountMove } from '../challenges/scoring';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -172,6 +173,7 @@ import {
   sponsorSummary,
   listGlobalChallenges,
   setChallengeSponsor,
+  setGlobalCountsMove,
   type GlobalChallenge,
   type SponsorClicks,
 } from '../challenges/globalChallenges';
@@ -1375,6 +1377,36 @@ export function AdminScreen({
                                 {globalTimingLine(c)} · {c.durationDays} days · {c.participantCount} joined{c.countsMove ? ' · Move points' : ''}
                               </Text>
                               {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
+                              {/* Count Move points (0289): a switch until it starts. */}
+                              {Date.now() < new Date(c.startsAt).getTime() && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
+                                <Pressable
+                                  onPress={() => {
+                                    const on = !c.countsMove;
+                                    Alert.alert(
+                                      on ? `Count Move points in ${c.name}?` : `Back to steps only in ${c.name}?`,
+                                      on
+                                        ? 'Steps plus every workout, by how hard it is. You can change it until it starts.'
+                                        : 'Only steps will count. You can change it until it starts.',
+                                      [
+                                        { text: 'Cancel', style: 'cancel' },
+                                        {
+                                          text: on ? 'Count Move points' : 'Steps only',
+                                          onPress: () =>
+                                            setGlobalCountsMove(c.id, on)
+                                              .then(loadGlobal)
+                                              .catch((e) => Alert.alert('Couldn’t change it', e instanceof Error ? e.message : 'Try again.')),
+                                        },
+                                      ],
+                                    );
+                                  }}
+                                  hitSlop={6}
+                                  accessibilityRole="button"
+                                >
+                                  <Text style={[styles.footNote, { color: colors.accentActive }]}>
+                                    {c.countsMove ? 'Counts Move points · change' : 'Steps only · count Move points'}
+                                  </Text>
+                                </Pressable>
+                              )}
                               {c.sponsor?.url && <Text style={styles.footNote}>{sponsorClicksLine(sponsorClicks.get(c.id))}</Text>}
                             </View>
                             {!ended && (
