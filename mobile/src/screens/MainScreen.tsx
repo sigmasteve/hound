@@ -12,6 +12,8 @@ import { FriendsScreen } from './FriendsScreen';
 import { ClubsScreen } from './ClubsScreen';
 import { YouScreen } from './YouScreen';
 import { startBackgroundSync } from '../background';
+import { useAppSync } from '../challenges/appSync';
+import { useHealthProvider } from '../health/HealthContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
 
@@ -38,6 +40,9 @@ export function MainScreen({ route, navigation }: Props) {
   useEffect(() => {
     startBackgroundSync();
   }, []);
+  // And while it's open, steps reach every challenge whichever tab or
+  // screen is showing (appSync.ts), not only from Today.
+  useAppSync(useHealthProvider());
 
   // Today links to a tab, or to a screen that used to be one.
   const goFromHome = (dest: HomeDestination) => {

@@ -1,0 +1,102 @@
+import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
+import { supabaseChallengesProvider } from './supabaseChallenges';
+import {
+  isWorthSyncing,
+  sharedHealthReads,
+  syncBingoProgressFromDevice,
+  syncChallengeProgressFromDevice,
+  syncChecklistFromDevice,
+  syncSeventyFiveFromDevice,
+} from './deviceSync';
+import { recordDailyStepTotal } from '../leaderboard/supabaseStepsRank';
+import { isSupabaseConfigured, signedInUserId } from '../lib/supabase';
+import type { Challenge } from './types';
+import type { HealthProvider } from '../health/types';
+
+// Steps to every running challenge, from wherever Hound is (Steve, Nov
+// 2026). This used to run only on Today, and Main draws only the tab
+// you're on, so coming back to Hound left on Challenges, Clubs, Friends
+// or You sent nothing until you went to Today or opened that challenge.
+// Now Main runs it (useAppSync) when Hound opens, every time it comes
+// back to the front and every 10 minutes while it's open; Today calls the
+// same function and waits for it before reading the boards.
+
+const MIN_GAP_MS = 60_000;
+const EVERY_MS = 10 * 60_000;
+
+let running: Promise<void> | null = null;
+let lastAt = 0;
+let lastHealth: HealthProvider | null = null;
+const listeners = new Set<() => void>();
+
+// The provider is sample data until the phone's own is resolved
+// (HealthContext): never send that from a phone. Web only has sample data.
+function usable(health: HealthProvider): boolean {
+  return health.platform !== 'mock' || Platform.OS === 'web';
+}
+
+// Brings every running challenge (and ones ended in the last two days,
+// whose late steps still count) up to date from the phone's health data,
+// plus today's total (Step rank, and Hound'opoly, Doors and Pack Wars on
+// the server). One at a time: a call while one is running gets that one;
+// a call within a minute of the last does nothing, unless the health
+// provider changed. `challenges` saves a fetch when the caller has them.
+export function syncAllChallenges(health: HealthProvider, opts: { challenges?: Challenge[] } = {}): Promise<void> {
+  if (running) return running;
+  if (!isSupabaseConfigured || !usable(health)) return Promise.resolve();
+  if (health === lastHealth && Date.now() - lastAt < MIN_GAP_MS) return Promise.resolve();
+  lastAt = Date.now();
+  lastHealth = health;
+  running = (async () => {
+    const userId = await signedInUserId().catch(() => null);
+    if (!userId) return;
+    const challenges = opts.challenges ?? (await supabaseChallengesProvider.listMyChallenges().catch(() => [] as Challenge[]));
+    const toSync = challenges.filter((c) => isWorthSyncing(c));
+    const shared = sharedHealthReads(health, toSync);
+    const work: Promise<unknown>[] = toSync.flatMap((c) => [
+      syncChallengeProgressFromDevice(c, shared),
+      syncBingoProgressFromDevice(c, shared),
+      syncSeventyFiveFromDevice(c, shared),
+      syncChecklistFromDevice(c, shared),
+    ]);
+    work.push(
+      health
+        .getSnapshot()
+        .then((s) => recordDailyStepTotal(userId, s.stepsToday))
+        .catch(() => {}),
+    );
+    await Promise.allSettled(work);
+  })().finally(() => {
+    running = null;
+    listeners.forEach((l) => l());
+  });
+  return running;
+}
+
+// Called after each sync, so a screen showing steps can read them again.
+export function onAppSynced(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+// Main's: when Hound opens (and when the phone's health provider is
+// ready), each time it comes back to the front, and every 10 minutes
+// while it's in front.
+export function useAppSync(health: HealthProvider): void {
+  useEffect(() => {
+    syncAllChallenges(health);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') syncAllChallenges(health);
+    });
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') syncAllChallenges(health);
+    }, EVERY_MS);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [health]);
+}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { offlineOr } from '../offline/cache';
 import { getNetState } from '../offline/network';
 import { offlineEnabled } from '../offline/offlineConfig';
@@ -6,6 +6,7 @@ import { OfflineStrip } from '../offline/OfflineStrip';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
+import { onAppSynced } from '../challenges/appSync';
 import {
   CaretRightIcon,
   EnvelopeOpenIcon,
@@ -318,6 +319,17 @@ export function ChallengesScreen({
       });
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.id]),
+  );
+  // Steps just reached the challenges (appSync.ts, on a comeback to this
+  // tab too): read them again.
+  const loadRef = useRef(loadChallenges);
+  loadRef.current = loadChallenges;
+  useEffect(
+    () =>
+      onAppSynced(() => {
+        if (isSupabaseConfigured) loadRef.current().catch(() => {});
+      }),
+    [],
   );
 
   const respondToInvite = async (invite: ChallengeInvite, accept: boolean) => {
