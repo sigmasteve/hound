@@ -15,6 +15,7 @@ import {
   type RouletteGame,
   type RouletteRow,
 } from '../challenges/rouletteApi';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Hound Roulette on the challenge page (0236): your ride and banked
 // points, a Duel call to answer, the standings (with Raid and Duel on
@@ -34,6 +35,7 @@ export function RouletteCard({
   onSpin: () => void;
   onChanged: (g: RouletteGame) => void;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [busy, setBusy] = useState(false);
@@ -64,7 +66,7 @@ export function RouletteCard({
             const d = waiting.duel!;
             Alert.alert(
               `${d.other.split(' ')[0]} called you out`,
-              `${d.stake} points each, on tomorrow’s steps against your own averages. Most above their average takes both.`,
+              `${d.stake} points each, on tomorrow’s ${sw} against your own averages. Most above their average takes both.`,
               [
                 { text: 'Turn it down', style: 'destructive', onPress: () => answer(d, false) },
                 { text: 'Not yet', style: 'cancel' },
@@ -102,11 +104,11 @@ export function RouletteCard({
   const todayChip = (r: RouletteRow): { text: string; tone: 'done' | 'live' | 'wait' | 'out' } => {
     const t = r.today;
     if (!t) return { text: live ? 'Not spun yet' : '–', tone: 'wait' };
-    if (t.status === 'done') return { text: `${stakeName(t.stake)} · ${t.task === 'free' ? 'Free Day' : taskTitle(t.task, t.target)} · done`, tone: 'done' };
+    if (t.status === 'done') return { text: `${stakeName(t.stake)} · ${t.task === 'free' ? 'Free Day' : taskTitle(t.task, t.target, false, sw)} · done`, tone: 'done' };
     if (t.status === 'missed') return { text: 'Missed', tone: 'out' };
     if (!t.task) return { text: `${stakeName(t.stake)} · picking`, tone: 'live' };
     const prog = t.progress != null && t.target ? ` · ${Math.min(100, Math.round((100 * t.progress) / t.target))}%` : '';
-    return { text: `${stakeName(t.stake)} · ${taskTitle(t.task, t.target)}${prog}`, tone: 'live' };
+    return { text: `${stakeName(t.stake)} · ${taskTitle(t.task, t.target, false, sw)}${prog}`, tone: 'live' };
   };
 
   return (
@@ -153,7 +155,7 @@ export function RouletteCard({
       )}
       {!waiting.spin && live && (
         <Pressable onPress={onSpin} style={[styles.btn, styles.btnQuiet]} accessibilityRole="button">
-          <Text style={styles.btnQuietText}>{game.spin ? `Today: ${game.spin.task ? taskTitle(game.spin.task, game.spin.target, game.spin.double) : 'pick yours'}` : 'Open the wheel'}</Text>
+          <Text style={styles.btnQuietText}>{game.spin ? `Today: ${game.spin.task ? taskTitle(game.spin.task, game.spin.target, game.spin.double, sw) : 'pick yours'}` : 'Open the wheel'}</Text>
         </Pressable>
       )}
 

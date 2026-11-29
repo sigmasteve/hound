@@ -8,6 +8,7 @@ import { usePinnedAction } from './PinnedAction';
 import { BOT_NAME, moveLine, resultLine } from '../challenges/chess';
 import type { ChessGame } from '../challenges/chessApi';
 import { ChessBoardPicture } from '../screens/ChessScreen';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Hound Chess on the challenge page (0238): whose move, both sides' steps
 // and the pieces they've freed today, the last few moves, and the puzzle
@@ -28,6 +29,7 @@ export function ChessCard({
   // Over: the same two again, a new game.
   onRematch?: () => void;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [boardW, setBoardW] = useState(0);
@@ -119,7 +121,7 @@ export function ChessCard({
           <View style={styles.side}>
             <Text style={styles.sideLabel} numberOfLines={1}>
               {first.toUpperCase()}
-              {game.theirSteps != null ? ` · ${game.theirSteps.toLocaleString('en-US')} STEPS` : ''}
+              {game.theirSteps != null ? ` · ${game.theirSteps.toLocaleString('en-US')} ${SW.toUpperCase()}` : ''}
             </Text>
             <Text style={styles.sideValue}>{pieces(game.theirFree)}</Text>
           </View>
@@ -146,9 +148,10 @@ export function ChessCard({
       </Pressable>
 
       <Text style={styles.small}>
-        Your steps free your pieces: knights and bishops at {game.needs.knightBishop.toLocaleString('en-US')}, rooks at{' '}
-        {game.needs.rook.toLocaleString('en-US')}, the queen at {game.needs.queen.toLocaleString('en-US')} or after a {game.needs.queenWorkout}-minute workout,
-        on today’s steps or yesterday’s, whichever is more. In check, everything’s free. {game.needs.moveHours} hours a move: miss it and Hound moves for you; miss two in a row and the game’s lost.
+        Your {sw} free your pieces: knights and bishops at {game.needs.knightBishop.toLocaleString('en-US')}, rooks at{' '}
+        {game.needs.rook.toLocaleString('en-US')}, the queen at {game.needs.queen.toLocaleString('en-US')}
+        {move ? '' : ` or after a ${game.needs.queenWorkout}-minute workout`},
+        on today’s {sw} or yesterday’s, whichever is more. In check, everything’s free. {game.needs.moveHours} hours a move: miss it and Hound moves for you; miss two in a row and the game’s lost.
       </Text>
     </Card>
   );

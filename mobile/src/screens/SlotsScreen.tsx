@@ -29,6 +29,7 @@ import {
 import { buySlots, getSlots, spinSlots, spinSlotsAuto, type SlotsGame } from '../challenges/slotsApi';
 import { SlotSymbolArt } from '../components/SlotSymbol';
 import { BoardLink } from '../components/BoardLink';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Paw Slots' machine (0242; mockup claude.ai/artifact/PQ5Sv4xveiiTj5T9o39Jzh).
 // Spins come from steps (and a workout, and Paw Coins); pick 1, 3 or 5
@@ -71,6 +72,7 @@ function lineD(rows: [number, number, number]): string {
 }
 
 export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const health = useHealthProvider();
@@ -305,12 +307,12 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
   let msgText: string;
   if (!live) {
     msgTitle = game.over ? 'It’s over' : game.dayNo < 1 ? 'Starts soon' : 'Join to play';
-    msgText = game.over ? 'The Bones are paid by place when it’s settled.' : 'Every 500 steps on the day is a spin.';
+    msgText = game.over ? 'The Bones are paid by place when it’s settled.' : `Every 500 ${sw} on the day is a spin.`;
   } else if (spinning) {
     msgTitle = 'Spinning…';
     msgText = 'Tap a reel to stop it, or let them stop on their own. Where they land was set when you pressed Spin.';
   } else if (!last) {
-    msgTitle = `Every ${fmt(s.stepsPerSpin)} steps is a spin`;
+    msgTitle = `Every ${fmt(s.stepsPerSpin)} ${sw} is a spin`;
     msgText = `Play 1, 3 or 5 lines and bet up to ×5 a line. A press uses lines × bet spins, and every line pays on its own. Three Golden Hounds pays 250.`;
   } else if (won) {
     const tail = `${last.bet > 1 ? ` × ${last.bet} = ${fmt(last.won)}` : ''} Paw Coins.`;
@@ -340,7 +342,7 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
             ? buyN > 0
               ? 'Out of spins: buy more above'
               : 'Out of spins: back tomorrow'
-            : `Walk ${fmt(toNext ?? s.stepsPerSpin)} steps, or buy spins above`;
+            : `${move ? 'Move' : 'Walk'} ${fmt(toNext ?? s.stepsPerSpin)} ${sw}, or buy spins above`;
   const canAct = live && (spinning || left >= cost);
 
   const pill = (on: boolean, off: boolean) => [styles.pill, on && styles.pillOn, off && !on && { opacity: 0.45 }];
@@ -389,7 +391,7 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
           </View>
           <View style={{ flex: 1, gap: 5 }}>
             <Text style={styles.spinsLine}>
-              {game.today.fromSteps} from {fmt(game.today.steps)} steps
+              {game.today.fromSteps} from {fmt(game.today.steps)} {sw}
               {game.today.workoutSpins ? `, ${game.today.workoutSpins} for your workout` : ''}
               {game.today.carried ? `, ${game.today.carried} carried` : ''}
               {game.today.bought ? `, ${game.today.bought} bought` : ''}
@@ -400,8 +402,8 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
             </View>
             <Text style={styles.small}>
               {capped
-                ? `All ${s.maxStepSpins} from steps today. More with Paw Coins: ${s.buyPrice} a spin, up to ${s.buyCap}.`
-                : `${fmt(toNext ?? 0)} steps to the next · up to ${s.maxStepSpins} a day from steps`}
+                ? `All ${s.maxStepSpins} from ${sw} today. More with Paw Coins: ${s.buyPrice} a spin, up to ${s.buyCap}.`
+                : `${fmt(toNext ?? 0)} ${sw} to the next · up to ${s.maxStepSpins} a day from ${sw}`}
             </Text>
           </View>
           <Pressable

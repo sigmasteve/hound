@@ -21,6 +21,7 @@ import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import { DOOR_POINTS, RUN_FROM, taskHint, taskShort, taskTitle, type Door, type DoorTaskKind } from '../challenges/doors';
 import { todaysDoor, type DoorsGame } from '../challenges/doorsApi';
 import type { Participant } from '../challenges/types';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Door colours are fixed, not themed, like the Hound'opoly board's: a
 // row of painted doors reads the same in both themes.
@@ -65,6 +66,7 @@ export function DoorsCard({
   // A cheer for someone on the board (counts for a cheer door).
   onCheer?: (userId: string) => Promise<void>;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const doors = game.doors;
@@ -76,7 +78,7 @@ export function DoorsCard({
   const t = today?.task;
   const progress =
     t?.kind === 'steps' && t.steps
-      ? { now: Math.max(stepsToday ?? 0, game.stepsToday ?? 0), of: t.steps, unit: 'steps' }
+      ? { now: Math.max(stepsToday ?? 0, game.stepsToday ?? 0), of: t.steps, unit: sw }
       : t?.kind === 'water'
         ? { now: Math.round(game.waterMl / 236.6), of: Math.max(1, Math.round(game.waterTargetMl / 236.6)), unit: 'cups' }
         : null;
@@ -230,6 +232,7 @@ function TodayDoor({
   onOpen: (no: number) => Promise<boolean>;
   styles: Styles;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors } = useTheme();
   const swing = useRef(new Animated.Value(0)).current;
   const glow = useRef(new Animated.Value(0)).current;
@@ -280,8 +283,8 @@ function TodayDoor({
               <View style={[styles.taskIcon, done && { backgroundColor: colors.green }]}>
                 {done ? <CheckIcon size={26} color="#ffffff" weight="bold" /> : <Icon size={26} color="#5a3d1e" weight="fill" />}
               </View>
-              <Text style={styles.taskTitle}>{taskTitle(t, houndName)}</Text>
-              <Text style={styles.taskHint}>{taskHint(t)}</Text>
+              <Text style={styles.taskTitle}>{taskTitle(t, houndName, sw)}</Text>
+              <Text style={styles.taskHint}>{taskHint(t, move)}</Text>
               {progress && !done && (
                 <View style={{ width: '100%', gap: 4 }}>
                   <View style={styles.bar}>

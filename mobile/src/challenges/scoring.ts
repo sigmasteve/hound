@@ -101,7 +101,9 @@ export function stepsWord(challenge: Pick<Challenge, 'counts'> | null | undefine
 // The kinds that can count Move points (0289; the same list as the
 // server's move_counts_kind_ok): every game whose day is its own steps.
 // Off unless the creator turns it on.
-const MOVE_KINDS = new Set(['steps', 'streak', 'tag', 'rally', 'soccer', 'cricket', 'baseball', 'hoops', 'horse', 'golf', 'derby', 'shootout', 'bout', 'titlebout']);
+const MOVE_KINDS = new Set(['steps', 'streak', 'tag', 'rally', 'soccer', 'cricket', 'baseball', 'hoops', 'horse', 'golf', 'derby', 'shootout', 'bout', 'titlebout',
+  // The second batch (0291).
+  'chess', 'slots', 'longshot', 'bullseye', 'houndopoly', 'doors', 'packs', 'roulette']);
 export function canCountMove(c: { kind: string; distanceGoalUnit?: string | null; scoringMethod?: string | null }): boolean {
   return (
     MOVE_KINDS.has(c.kind) ||
@@ -132,6 +134,8 @@ export function moveBonusSport(kind: string): string | null {
     case 'bout':
     case 'titlebout':
       return 'boxing';
+    case 'bullseye':
+      return 'archery';
     default:
       return null;
   }

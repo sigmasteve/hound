@@ -24,6 +24,7 @@ import {
 } from '../challenges/roulette';
 import { bankRoulette, claimRouletteSteps, getRoulette, pickRouletteTask, spinRoulette, type RouletteGame } from '../challenges/rouletteApi';
 import { BoardLink } from '../components/BoardLink';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Hound Roulette's wheel (0236; mockup claude.ai/artifact/HfDqdw7FaXZmCeDy68pJcX).
 // Bank the ride (before you spin), pick a stake, spin: the server has
@@ -41,6 +42,7 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number): string 
 }
 
 export function RouletteScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const health = useHealthProvider();
@@ -306,7 +308,7 @@ export function RouletteScreen({ challengeId, onBack }: { challengeId: string; o
         {!shown && (
           <Text style={styles.msg}>
             {game.reason ??
-              `Pick your stake, then spin: the wheel picks today’s task, sized from your own average (${game.avg.toLocaleString('en-US')} steps a day). Do it by midnight and it’s scored from Health, nothing to tick. Bank the ride before you spin to keep it safe.`}
+              `Pick your stake, then spin: the wheel picks today’s task, sized from your own average (${game.avg.toLocaleString('en-US')} ${sw} a day). Do it by midnight and it’s scored from Health, nothing to tick. Bank the ride before you spin to keep it safe.`}
           </Text>
         )}
 
@@ -317,7 +319,7 @@ export function RouletteScreen({ challengeId, onBack }: { challengeId: string; o
             {PICKABLE.map((t) => (
               <Pressable key={t} onPress={() => pick(t)} disabled={busy} style={styles.pickRow} accessibilityRole="button">
                 <Text style={styles.pickText} numberOfLines={2}>
-                  {taskTitle(t, game.picks[t])}
+                  {taskTitle(t, game.picks[t], false, sw)}
                 </Text>
               </Pressable>
             ))}
@@ -333,8 +335,8 @@ export function RouletteScreen({ challengeId, onBack }: { challengeId: string; o
               </Text>
               {shown.task !== 'free' && <Text style={styles.small}>{worthLine(shown.stake, game.ride - (shown.status === 'done' ? shown.points : 0), shown.double, game.settings)}</Text>}
             </View>
-            <Text style={styles.taskTitle}>{taskTitle(shown.task, shown.target, shown.double)}</Text>
-            <Text style={styles.small}>{taskHow(shown.task)}</Text>
+            <Text style={styles.taskTitle}>{taskTitle(shown.task, shown.target, shown.double, sw)}</Text>
+            <Text style={styles.small}>{taskHow(shown.task, move)}</Text>
             {line && shown.status !== 'done' && (
               <View style={{ gap: 4 }}>
                 <View style={styles.bar}>

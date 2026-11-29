@@ -233,9 +233,19 @@ sport (Steve): games call `game_sport_bonus` / `game_cardio_min` with
 their challenge, Golf's `golf_workouts` keeps only golf. Anything that
 reads steps across challenges must use `coalesce(raw_steps, steps)`
 (`chess_steps`, `roulette_progress`), or a Move race leaks into it.
-Numbers say "Move points" via `stepsWord(challenge)`. Still steps-only,
-for the next batch: Chess, Slots, Long Shot, Bullseye (per-person-day
-steps, `chess_steps`), Houndopoly, Daily Doors, Pack Wars, Roulette. Strength goals (1 to 5 a week) are each person's own.
+Numbers say "Move points" via `stepsWord(challenge)` (or `useStepsWord()`
+under a `StepsWordProvider`: the challenge's page and each game's own
+screen). Since 0291 the games that read steps per person and day can
+count them too: Chess, Slots, Long Shot, Bullseye, Houndopoly, Daily
+Doors, Pack Wars and Roulette. They read through the challenge:
+`game_steps(ch, user, day)` (`chess_steps` plus Move points when it
+counts them), `game_day_steps` (`daily_step_totals` plus Move points:
+Houndopoly, Doors, Pack Wars) and `game_workout_min` (0 in a Move
+challenge, except archery in Bullseye), and the per-person helpers
+(`slots_granted`, `longshot_granted`, `bullseye_granted`,
+`chess_free_for`, `roulette_progress`, `doors_evidence`) have overloads
+taking the challenge. The challenge page adds today's Move points to the
+phone's count for Houndopoly, Doors and Pack Wars (`withMove`). Strength goals (1 to 5 a week) are each person's own.
 
 Movement snacks and Move together (0275, the second batch). A snack is
 "250 steps in 10 minutes" (`MoveSnackScreen.tsx`), counted by the phone's

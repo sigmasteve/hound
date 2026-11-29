@@ -9,6 +9,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { MAP_COLS, MAP_ROWS, PACKS, marchable, packOf } from '../challenges/packWars';
 import { heldBy, packDayNo, type PackWarsGame } from '../challenges/packWarsApi';
 import { localDayKey } from '../goals/goals';
+import { useStepsWord } from '../challenges/stepsWord';
 
 export function PackWarsCard({
   name,
@@ -23,6 +24,7 @@ export function PackWarsCard({
   // A territory to march on, or -1 to hold.
   onVote: (idx: number) => void;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const me = packOf(game.myPack);
@@ -107,7 +109,7 @@ export function PackWarsCard({
             )}
           </View>
           <Text style={styles.note}>
-            Tap a dashed territory to march on it, or Hold. Only members who vote add their steps today, and your pack goes where most
+            Tap a dashed territory to march on it, or Hold. Only members who vote add their {sw} today, and your pack goes where most
             of you voted. The march is overnight.
           </Text>
         </>
@@ -133,7 +135,7 @@ export function PackWarsCard({
                 <View style={[styles.dot, { backgroundColor: to.color }]} />
                 <Text style={styles.nightText}>
                   {l.to === game.myPack ? 'Your pack' : `The ${to.name}`} took {nameOf(l.idx)}
-                  {l.from ? ` from ${l.from === game.myPack ? 'you' : `the ${packOf(l.from).name}`}` : ''}: {l.avg.toLocaleString()} steps a member
+                  {l.from ? ` from ${l.from === game.myPack ? 'you' : `the ${packOf(l.from).name}`}` : ''}: {l.avg.toLocaleString()} {sw} a member
                   {l.vsAvg != null ? ` against ${l.vsAvg.toLocaleString()}` : ''}
                 </Text>
               </View>
@@ -145,7 +147,7 @@ export function PackWarsCard({
       <DayCard title="How it works">
         <Text style={styles.note}>
           Everyone’s in one of four packs, kept even. Each day, vote where your pack marches: a territory next to your ground, or Hold.
-          Your pack’s strength is the steps of the members who voted, shared over the whole pack, so every vote counts. Overnight, a
+          Your pack’s strength is the {sw} of the members who voted, shared over the whole pack, so every vote counts. Overnight, a
           territory goes to the strongest pack on it if it beats the owner’s defence: all of its strength on a Hold, half while it
           marches elsewhere. Most ground at the end wins: everyone in the winning pack gets {game.winBones + 5} Bones, everyone else{' '}
           {game.finishBones + 5}.

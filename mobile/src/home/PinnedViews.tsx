@@ -592,7 +592,7 @@ export function DoorsPinned({ challenge, board, userId, onOpen, houndName }: Pin
       {door && (
         <View style={styles.doorToday}>
           <Text style={styles.kicker}>{shut ? `DOOR ${door.no} IS WAITING` : `BEHIND DOOR ${door.no}`}</Text>
-          <Text style={styles.big}>{shut ? 'Knock to see today’s task.' : door.task ? taskTitle(door.task, houndName) : 'Done for today.'}</Text>
+          <Text style={styles.big}>{shut ? 'Knock to see today’s task.' : door.task ? taskTitle(door.task, houndName, stepsWord(challenge)) : 'Done for today.'}</Text>
           {door.state === 'done' && <Text style={styles.small}>Done. Come back tomorrow.</Text>}
         </View>
       )}

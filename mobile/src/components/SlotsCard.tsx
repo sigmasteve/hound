@@ -9,6 +9,7 @@ import { TEAM_COLOR, ordinal, teamName, winName, type SlotTeam } from '../challe
 import { slotsWaiting, type SlotsGame } from '../challenges/slotsApi';
 import { SlotsHowItWorks, SlotsMachinePicture } from './SlotsPromo';
 import { getPrizeCounter, type PrizeCounter } from '../kennel/prizeCounterApi';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Paw Slots on the challenge page (0242): the prize pool and what each
 // place (or team) would win, the standings (or the teams and your pack),
@@ -28,6 +29,7 @@ export function SlotsCard({
   // Over: the Kennel's Prize Counter, where the coins went (0243).
   onOpenPrizes: () => void;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const ready = slotsWaiting(game);
@@ -244,8 +246,8 @@ export function SlotsCard({
           <Text style={styles.openText}>{ready > 0 ? `Play · ${ready} ${ready === 1 ? 'spin' : 'spins'} ready` : 'Open the machine'}</Text>
           <Text style={styles.small}>
             {game.today.nextAt != null
-              ? `${fmt(Math.max(0, game.today.nextAt - game.today.steps))} steps to your next spin`
-              : 'All of today’s spins from steps are in'}
+              ? `${fmt(Math.max(0, game.today.nextAt - game.today.steps))} ${sw} to your next spin`
+              : `All of today’s spins from ${sw} are in`}
           </Text>
         </Pressable>
       )}

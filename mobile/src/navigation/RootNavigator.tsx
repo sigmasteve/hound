@@ -694,6 +694,7 @@ export function RootNavigator() {
             <Stack.Screen name="Chess" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Hound Chess (0238): the board, or the puzzle of the day. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <ChessScreen
                   key={`${route.params.challengeId ?? 'puzzle'}:${route.params.mode ?? 'game'}`}
                   challengeId={route.params.challengeId}
@@ -706,11 +707,13 @@ export function RootNavigator() {
                         : navigation.navigate('Main', { tab: 'home' })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="Roulette" options={{ animation: 'slide_from_right' }}>
               {/* Hound Roulette's wheel (0236), from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <RouletteScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -718,11 +721,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="Slots" options={{ animation: 'slide_from_right' }}>
               {/* Paw Slots' machine (0242), from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <SlotsScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -730,11 +735,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="Bullseye" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Bullseye's field (0249), from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <BullseyeScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -742,11 +749,13 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="LongShot" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Long Shot's range (0247), from the challenge's card. */}
               {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
                 <LongShotScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
@@ -754,6 +763,7 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
               )}
             </Stack.Screen>
             <Stack.Screen name="HorseShoot" options={{ animation: 'slide_from_right', gestureEnabled: false }}>

@@ -33,6 +33,7 @@ import {
   type HoundopolyGame,
 } from '../challenges/houndopoly';
 import { localDayKey } from '../goals/goals';
+import { useStepsWord } from '../challenges/stepsWord';
 
 const PIECE_COLORS = ['#e0b84f', '#7fd39b', '#4f8fe0', '#f2a7c3', '#e07b2a', '#8b6fd6', '#9aa0ab', '#d94a4a'];
 
@@ -58,6 +59,7 @@ export function HoundopolySection({
   deciding: boolean;
   onDecide: (buy: boolean) => void;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [deedIdx, setDeedIdx] = useState<number | null>(null);
@@ -211,14 +213,14 @@ export function HoundopolySection({
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.body}>
                 {turnSteps === null
-                  ? 'Checking today’s steps…'
+                  ? `Checking today’s ${sw}…`
                   : dice === 0
-                    ? `${turnSteps.toLocaleString()} steps this turn · no roll yet`
-                    : `${turnSteps.toLocaleString()} steps this turn · ${dice} ${dice === 1 ? 'die' : 'dice'}`}
+                    ? `${turnSteps.toLocaleString()} ${sw} this turn · no roll yet`
+                    : `${turnSteps.toLocaleString()} ${sw} this turn · ${dice} ${dice === 1 ? 'die' : 'dice'}`}
               </Text>
               <Text style={styles.footNote}>
                 {next
-                  ? `${next.steps.toLocaleString()} more steps for ${next.dice === 1 ? 'a roll' : `${next.dice} dice`}. `
+                  ? `${next.steps.toLocaleString()} more ${sw} for ${next.dice === 1 ? 'a roll' : `${next.dice} dice`}. `
                   : 'Top tier: three dice. '}
                 Rolls at about {rollsAt}
                 {upcoming.slot === 'night' ? ' tomorrow' : ''}.{counted > 0 ? ` Midday already counted ${counted.toLocaleString()}.` : ''}
@@ -301,7 +303,7 @@ export function HoundopolySection({
         <Text style={styles.footNote}>Cash plus what your squares are worth. Highest on the last day wins.</Text>
         <DayCard title="How it works">
           <Text style={styles.footNote}>
-            Two rolls a day: midday on the steps so far, overnight on the rest. Per roll, under {tiers[0].toLocaleString()} steps: no roll.{' '}
+            Two rolls a day: midday on the {sw} so far, overnight on the rest. Per roll, under {tiers[0].toLocaleString()} {sw}: no roll.{' '}
             {tiers[0].toLocaleString()} to {(tiers[1] - 1).toLocaleString()}: one die. {tiers[1].toLocaleString()} to {(tiers[2] - 1).toLocaleString()}:
             two. {tiers[2].toLocaleString()} and up: three. Passing Start pays {game.settings.passStartCash}; the Vet costs {game.settings.vetCost}.
             Rent is a tenth of the price, doubled with a whole colour group.

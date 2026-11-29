@@ -28,6 +28,7 @@ import {
   type BullseyeResult,
 } from '../challenges/bullseyeApi';
 import { BoardLink } from '../components/BoardLink';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Bullseye (0249): the field, drawing and aiming, the arrow's flight (the
 // fun part: a slow-motion chase behind the arrow, the target growing as
@@ -42,6 +43,7 @@ const ord = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10
 const SLOW = 3;
 
 export function BullseyeScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { sw, SW, move } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const health = useHealthProvider();
@@ -258,7 +260,7 @@ export function BullseyeScreen({ challengeId, onBack }: { challengeId: string; o
         <View style={styles.fixed}>
           {header}
           <View style={styles.stats}>
-            <Stat label="ARROWS" tone="#8fd8a8" value={String(left)} sub={toNext != null ? `${fmt(toNext)} steps to 3 more` : `all ${game.settings.maxEnds} rounds earned today`} styles={styles} />
+            <Stat label="ARROWS" tone="#8fd8a8" value={String(left)} sub={toNext != null ? `${fmt(toNext)} ${sw} to 3 more` : `all ${game.settings.maxEnds} rounds earned today`} styles={styles} />
             <Stat
               label="YOUR ARMS"
               tone="#f0c27a"
@@ -311,7 +313,7 @@ export function BullseyeScreen({ challengeId, onBack }: { challengeId: string; o
           <Text style={styles.small}>
             How it scores: each ring is 1 (outside) to 10 (the bullseye), times the target’s ×. The farther it is, the more it’s worth: a 9 at 70 m (×4) is {9 * 4}.
             The flag at 150 m is the longest shot: lob it high and land near the flag. Hit one of your own arrows already in the target this round and it splits: a Robin Hood, +
-            {game.settings.robinHood}. You get a round of {game.settings.arrowsPerEnd} arrows for every {fmt(game.settings.stepsPerEnd)} steps, up to {game.settings.maxEnds} rounds a day.
+            {game.settings.robinHood}. You get a round of {game.settings.arrowsPerEnd} arrows for every {fmt(game.settings.stepsPerEnd)} {sw}, up to {game.settings.maxEnds} rounds a day.
           </Text>
           {game.ends.length > 0 && <EndsToday game={game} styles={styles} />}
           <SightTape game={game} highlight={target} styles={styles} />
@@ -337,7 +339,7 @@ export function BullseyeScreen({ challengeId, onBack }: { challengeId: string; o
                     ? 'It hasn’t started yet'
                     : 'Join to shoot'
                 : left < 1
-                  ? `No arrows: ${fmt(game.today.nextAt != null ? game.today.nextAt - game.today.steps : 0)} steps to 3 more arrows`
+                  ? `No arrows: ${fmt(game.today.nextAt != null ? game.today.nextAt - game.today.steps : 0)} ${sw} to 3 more arrows`
                   : `Shoot · round ${endNo}, arrow ${arrowNo} of ${game.settings.arrowsPerEnd}`}
             </Text>
           </Pressable>
@@ -884,6 +886,7 @@ function BowRack({
   onClose: () => void;
   onPick: (bow: string, arrow: BullseyeArrow) => void;
 }) {
+  const { sw, SW, move } = useStepsWord();
   const [pick, setPick] = useState(game.me.bow);
   const [arrow, setArrow] = useState<BullseyeArrow>(game.me.arrow);
   useEffect(() => {
@@ -919,7 +922,7 @@ function BowRack({
                   {!x.unlocked && <LockSimpleIcon size={11} color={withAlpha(colors.text, 0.6)} />} {x.name}
                 </Text>
                 <Text style={styles.small}>
-                  {!x.unlocked ? `${fmt(game.me.gameSteps)} / ${fmt(x.unlockSteps)} steps` : !x.sight ? 'old-school, no aiming sight · ×1 more' : x.id === 'youth' ? 'light and easy to hold' : x.id === 'compound' ? 'wheels on the ends: fastest, but heavy' : 'the bow in the Olympics'}
+                  {!x.unlocked ? `${fmt(game.me.gameSteps)} / ${fmt(x.unlockSteps)} ${sw}` : !x.sight ? 'old-school, no aiming sight · ×1 more' : x.id === 'youth' ? 'light and easy to hold' : x.id === 'compound' ? 'wheels on the ends: fastest, but heavy' : 'the bow in the Olympics'}
                 </Text>
               </View>
               <Text style={styles.rackCell}>{Math.round(x.fps * 0.6818)} mph</Text>

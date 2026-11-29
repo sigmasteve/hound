@@ -43,11 +43,11 @@ function cups(ml: number): string {
 }
 
 // "9,000 steps", "A 20-minute workout"...
-export function taskTitle(task: RouletteTask | null, target: number | null, double = false): string {
+export function taskTitle(task: RouletteTask | null, target: number | null, double = false, sw = 'steps'): string {
   const t = target ?? 0;
   const base =
     task === 'steps'
-      ? `${fmt(t)} steps`
+      ? `${fmt(t)} ${sw}`
       : task === 'workout'
         ? `A ${t}-minute workout`
         : task === 'water'
@@ -64,10 +64,10 @@ export function taskTitle(task: RouletteTask | null, target: number | null, doub
   return double ? `${base}, worth double` : base;
 }
 
-export function taskHow(task: RouletteTask | null): string {
+export function taskHow(task: RouletteTask | null, move = false): string {
   switch (task) {
     case 'steps':
-      return 'Counted from your steps today.';
+      return move ? 'Counted from your Move points today: steps plus what you log or time in Hound.' : 'Counted from your steps today.';
     case 'workout':
       return 'Any workout your watch logs, or Log a workout on Today.';
     case 'water':
