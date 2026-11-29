@@ -215,7 +215,11 @@ Connect's heart rate) and sends `workout_history.effort`; a minute with
 `move_config.hr_walk_spm` steps is walking (nothing more, its steps
 count), any other earns `hr_bands` by bpm above resting (Admin → Bones →
 Move points), a minute with no heart rate the 'other' rate. Unlike rates,
-the levels apply to every recent workout when the phone next syncs. A workout's own steps come off its points, never below 0
+the levels apply to every recent workout when the phone next syncs. Rides (Cycling and Spin class; 0292, Steve, Nov 2026: a flat
+195 a minute was more than a run's own steps, and the same easy or hard)
+are scored the same way on their own levels (`move_config.hr_cardio_bands`,
+`move_hr_cardio`; 40 above resting earns a brisk walk's 100 a minute);
+with no heart rate at all a ride keeps its flat rate. A workout's own steps come off its points, never below 0
 (0277, Steve: they're already in the day's steps): `steps_during`, sent
 by the phone from Health for the last 3 days' workouts when Today syncs
 them, or a hand log's `phone_steps`. A challenge with `counts = 'move'` gets the
