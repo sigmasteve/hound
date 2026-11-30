@@ -16,6 +16,13 @@ export const ENDZONE = '#6a4fd0';
 export const ME = '#6a4fd0';
 export const THEM = '#c8283c';
 
+// The goalposts: the uprights' shares across, and the crossbar's and the
+// uprights' heights in the players' units (sizeAt's scale; a hound is ~45).
+export const UPRIGHT_LX = 0.4;
+export const UPRIGHT_RX = 0.6;
+export const GOAL_BAR = 60;
+export const GOAL_TOP = 160;
+
 export interface FieldView {
   v: Perspective;
   from: number;
@@ -59,10 +66,15 @@ export const FieldArt = React.memo(function FieldArt({ f, sponsor }: { f: FieldV
   const sideR = [at(f, f.from, 1), at(f, Math.min(f.to, 120), 1)];
   const ez = f.to > 110;
   const ezMid = at(f, 115, 0.5);
+  // The goalposts, at the players' scale (sizeAt, like the hounds) so a
+  // hound stands about 0.6 of the crossbar's height: the post up to the
+  // crossbar at 60, the uprights to 160 (GOAL_BAR, GOAL_TOP).
   const post = at(f, 120, 0.5);
-  const pl = at(f, 120, 0.43);
-  const pr = at(f, 120, 0.57);
-  const ph = 120 * post.s;
+  const pl = at(f, 120, UPRIGHT_LX);
+  const pr = at(f, 120, UPRIGHT_RX);
+  const ps = sizeAt(v, post.s, 100) / 100;
+  const bar = GOAL_BAR * ps;
+  const top = GOAL_TOP * ps;
   return (
     <G>
       <Rect x={0} y={0} width={v.w} height={v.stand + 6} fill="#1d2a3a" />
@@ -87,9 +99,9 @@ export const FieldArt = React.memo(function FieldArt({ f, sponsor }: { f: FieldV
       <Line x1={sideR[0].x} y1={sideR[0].y} x2={sideR[1].x} y2={sideR[1].y} stroke="#fff" strokeWidth={2} />
       {f.to >= 118 && (
         <Path
-          d={`M${post.x},${post.y} v${-ph * 0.4} M${pl.x},${post.y - ph * 0.4} H${pr.x} M${pl.x},${post.y - ph * 0.4} v${-ph * 0.6} M${pr.x},${post.y - ph * 0.4} v${-ph * 0.6}`}
+          d={`M${post.x},${post.y} v${-bar} M${pl.x},${post.y - bar} H${pr.x} M${pl.x},${post.y - bar} V${post.y - top} M${pr.x},${post.y - bar} V${post.y - top}`}
           stroke="#ffd24a"
-          strokeWidth={Math.max(1.5, 4 * post.s)}
+          strokeWidth={Math.max(1.5, 3.2 * ps)}
           fill="none"
           strokeLinecap="round"
         />
@@ -123,6 +135,49 @@ export function Hound({ f, yard, x, color = ME, num, ball = false, k = 1, helmet
       <Path d={`M${X - 9 * s},${Y - 40 * s} a${9 * s} ${9 * s} 0 0 1 ${18 * s} 0 z`} fill={helmet ?? color} />
       <Circle cx={X} cy={Y - 33 * s} r={2.4 * s} fill="#2a1a0e" />
       {ball ? <Football x={X + 11 * s} y={Y - 22 * s} size={s * 0.9} /> : null}
+    </G>
+  );
+}
+
+// An official under the posts: striped shirt and cap; arms down, both up
+// (good) or crossing and waving (no good; `wave` 0..1 swings them).
+export function Official({ f, yard, x, signal, wave = 0 }: { f: FieldView; yard: number; x: number; signal: 'none' | 'good' | 'no'; wave?: number }) {
+  const p = at(f, yard, x);
+  const s = (sizeAt(f.v, p.s, 100) / 100) * 1.05;
+  const X = p.x;
+  const Y = p.y;
+  const sh = Y - 28 * s; // shoulders
+  const arm = 16 * s;
+  const sw = Math.sin(wave * Math.PI * 4) * 0.6;
+  const arms =
+    signal === 'good'
+      ? [
+          [X - 7 * s, sh, X - 9 * s, sh - arm],
+          [X + 7 * s, sh, X + 9 * s, sh - arm],
+        ]
+      : signal === 'no'
+        ? [
+            [X - 7 * s, sh, X + arm * Math.cos(0.3 + sw) - 7 * s, sh + arm * Math.sin(0.3 + sw) * 0.4],
+            [X + 7 * s, sh, X - arm * Math.cos(0.3 + sw) + 7 * s, sh + arm * Math.sin(0.3 + sw) * 0.4],
+          ]
+        : [
+            [X - 7 * s, sh, X - 9 * s, sh + 13 * s],
+            [X + 7 * s, sh, X + 9 * s, sh + 13 * s],
+          ];
+  return (
+    <G>
+      <Ellipse cx={X + 3 * s} cy={Y} rx={10 * s} ry={3 * s} fill="#000" opacity={0.25} />
+      <Rect x={X - 5 * s} y={Y - 12 * s} width={4 * s} height={12 * s} rx={2 * s} fill="#222" />
+      <Rect x={X + 1 * s} y={Y - 12 * s} width={4 * s} height={12 * s} rx={2 * s} fill="#222" />
+      <Rect x={X - 8 * s} y={Y - 30 * s} width={16 * s} height={19 * s} rx={4 * s} fill="#f4f4f4" />
+      {[-5, -1, 3].map((dx) => (
+        <Rect key={dx} x={X + dx * s} y={Y - 30 * s} width={2 * s} height={19 * s} fill="#1a1a1a" />
+      ))}
+      {arms.map(([x1, y1, x2, y2], i) => (
+        <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f4f4f4" strokeWidth={4 * s} strokeLinecap="round" />
+      ))}
+      <Circle cx={X} cy={Y - 36 * s} r={7 * s} fill="#a8723f" />
+      <Path d={`M${X - 7 * s},${Y - 38 * s} a${7 * s} ${7 * s} 0 0 1 ${14 * s} 0 z`} fill="#1a1a1a" />
     </G>
   );
 }
