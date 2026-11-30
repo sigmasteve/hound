@@ -172,8 +172,10 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   other: 'Workout',
 };
 
+// A bootcamp (Cross Training) counts as strength too, as it does for the
+// strength goal (0294; Steve, Nov 2026: 25+ minutes of weights).
 export function isStrength(activity: string): boolean {
-  return activity === 'strength_light' || activity === 'strength_heavy';
+  return activity === 'strength_light' || activity === 'strength_heavy' || activity === 'cross_training';
 }
 
 export function fmtPts(n: number): string {

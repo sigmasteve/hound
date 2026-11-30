@@ -228,7 +228,12 @@ longer are the same, `move_dup_of` picks the one that counts (scored by
 heart rate, then longer, then the lower rate) and the other is kind 'dup'
 with no points; the phone drops the copy before saving too
 (`sameSession` in `health/dedupeWorkouts.ts`). Each workout keeps the app
-that recorded it (`workout_history.app`) and Move's list shows it. A workout's own steps come off its points, never below 0
+that recorded it (`workout_history.app`) and Move's list shows it: the phone
+still saves the other apps' copies (`copies` on a `WorkoutSample`, from
+`pickSessions`) so the counted-once one says WHOOP, Garmin or Strava, and
+Apple's own apps say "Apple Watch" or "iPhone" (`appLabel`). A bootcamp
+(Cross Training) counts toward the strength goal (0294, Steve: 25+ minutes
+of weights; `move_strength_days`, `isStrength`). A workout's own steps come off its points, never below 0
 (0277, Steve: they're already in the day's steps): `steps_during`, sent
 by the phone from Health for the last 3 days' workouts when Today syncs
 them, or a hand log's `phone_steps`. A challenge with `counts = 'move'` gets the

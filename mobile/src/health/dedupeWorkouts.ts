@@ -41,18 +41,37 @@ export function sameSession(a: DedupeCandidate, b: DedupeCandidate): boolean {
 }
 
 export function pickNonOverlapping<T>(items: readonly T[], keyOf: (item: T) => DedupeCandidate): T[] {
+  return pickSessions(items, keyOf).map((s) => s.item);
+}
+
+// The same, keeping the copies each kept workout stood in for, so they can
+// still be saved with their own app's name (counted once on the server;
+// Steve, Nov 2026: say WHOOP, not "Watch or Health").
+export function pickSessions<T>(items: readonly T[], keyOf: (item: T) => DedupeCandidate): { item: T; copies: T[] }[] {
   const withKeys = items
-    .map((item) => ({ item, key: keyOf(item) }))
+    .map((item) => ({ item, key: keyOf(item), copies: [] as T[] }))
     .sort((a, b) => a.key.startMs - b.key.startMs);
 
-  const kept: { item: T; key: DedupeCandidate }[] = [];
+  const kept: { item: T; key: DedupeCandidate; copies: T[] }[] = [];
   for (const candidate of withKeys) {
     const overlapIdx = kept.findIndex((k) => sameSession(k.key, candidate.key));
     if (overlapIdx === -1) {
       kept.push(candidate);
     } else if (candidate.key.richness > kept[overlapIdx].key.richness) {
-      kept[overlapIdx] = candidate;
+      const was = kept[overlapIdx];
+      kept[overlapIdx] = { ...candidate, copies: [...was.copies, was.item] };
+    } else {
+      kept[overlapIdx].copies.push(candidate.item);
     }
   }
-  return kept.map((k) => k.item);
+  return kept.map((k) => ({ item: k.item, copies: k.copies }));
+}
+
+// The app's name as Hound shows it: Apple's own apps by the device ("Steve's
+// Apple Watch" is just "Apple Watch").
+export function appLabel(name: string | null | undefined): string | undefined {
+  if (!name) return undefined;
+  if (/apple\s*watch/i.test(name)) return 'Apple Watch';
+  if (/iphone/i.test(name)) return 'iPhone';
+  return name;
 }
