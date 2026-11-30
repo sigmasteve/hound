@@ -33,7 +33,7 @@ import {
 
 const ORANGE = '#f08a24';
 
-function PushPreview({ title, message, colors }: { title: string; message: string; colors: Palette }) {
+export function PushPreview({ title, message, colors }: { title: string; message: string; colors: Palette }) {
   return (
     <View style={pv.box} accessible accessibilityLabel={`How it looks: ${title || 'Hound'}. ${message || 'Your message'}`}>
       <View style={pv.icon}>

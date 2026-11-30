@@ -141,7 +141,10 @@ import { getBoutLive, type BoutLive } from '../challenges/boutApi';
 import { getTitleBout, type TitleBout } from '../challenges/titleBoutApi';
 import { TitleBeltBadge } from '../components/TitleBoutCard';
 import { conversion, getShootoutBoard, getShootoutLive, shootoutPos, type ShootoutBoard, type ShootoutLive } from '../challenges/shootoutApi';
-import { getFootballState, playsLeft } from '../challenges/footballApi';
+import { EVENT_NAMES, getFootballBoard, getFootballState, playsLeft, type FootballBoard, type FootballState } from '../challenges/footballApi';
+import Svg from 'react-native-svg';
+import { perspective } from '../components/perspective';
+import { FieldArt, Football, Hound as FootballHound, type FieldView } from '../components/football/FootballArt';
 import { HorseBoard, horseCourt } from '../components/HorseCard';
 import {
   ChecklistPinned,
@@ -191,7 +194,7 @@ import { StarterCard } from '../home/StarterCard';
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
 import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
-import { getTryThis, tryThisNotNow, tryThisOrder, type TryThisState } from '../home/tryThis';
+import { getTryThis, isNewGlobal, tryThisNotNow, tryThisOrder, type TryThisState } from '../home/tryThis';
 import { HoundStrip, houndStripOnTop } from '../home/HoundStrip';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
@@ -581,6 +584,28 @@ function shootoutHeadline(name: string, so: { board: ShootoutBoard | null; live:
   return `Step up to the spot in ${name}: your ${sw} buy the kicks.${kicks}`;
 }
 
+// Punt, Pass & Kick's line on Today (0298): where you stand in points,
+// how far behind the leader, and what's left to play today.
+type PrimaryFootball = { state: FootballState | null; board: FootballBoard | null };
+function footballHeadline(name: string, f: PrimaryFootball | null, sw = 'steps'): string {
+  const st = f?.state;
+  const b = f?.board;
+  const left = st ? playsLeft(st) : 0;
+  const plays = left > 0 ? ` ${left} ${left === 1 ? 'try' : 'tries'} left today.` : '';
+  const me = b?.me ?? null;
+  if (st?.over) {
+    const top = b?.rows.find((r) => r.pos === 1);
+    const mine = me && me.total > 0 ? ` You finished ${ordinal(me.pos)}.` : '';
+    return top ? `${top.isMe ? 'You' : top.name} won ${name} with ${top.total.toLocaleString()} points.${top.isMe ? '' : mine}` : `${name} is over.${mine}`;
+  }
+  if (me && me.total > 0) {
+    const leader = b?.rows.find((r) => r.pos === 1 && !r.isMe);
+    const behind = leader && me.pos > 1 ? `, ${(leader.total - me.total).toLocaleString()} behind ${leader.name.split(' ')[0]}` : '';
+    return `You're ${me.tied ? 'tied ' : ''}${ordinal(me.pos)} with ${me.total.toLocaleString()} points${behind}.${plays}`;
+  }
+  return `Take your tries in ${name}: a punt, a pass, a field goal and Breakaway. Your ${sw} buy extra tries.${plays}`;
+}
+
 // A Hound Bout's line on Today: the score, the last round, what's waiting (0225).
 function boutHeadline(name: string, b: BoutLive | null, sw = 'steps'): string {
   if (!b) return `${name}: the first bell rings soon.`;
@@ -646,6 +671,7 @@ function heroCopy(
   slots: SlotsGame | null = null,
   longshot: LongShotGame | null = null,
   bullseye: BullseyeGame | null = null,
+  football: PrimaryFootball | null = null,
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
@@ -707,6 +733,9 @@ function heroCopy(
   }
   if (challenge.kind === 'derby') {
     return { eyebrow, headline: derbyHeadline(challenge.name, derby, stepsWord(challenge)) };
+  }
+  if (challenge.kind === 'football') {
+    return { eyebrow, headline: footballHeadline(challenge.name, football, stepsWord(challenge)) };
   }
   if (challenge.kind === 'shootout') {
     return { eyebrow, headline: shootoutHeadline(challenge.name, shootout, stepsWord(challenge)) };
@@ -1467,6 +1496,7 @@ export function HomeScreen({
   const [primaryGolf, setPrimaryGolf] = useState<GolfGame | null>(null);
   const [primaryDerby, setPrimaryDerby] = useState<{ board: DerbyBoard | null; live: DerbyLive | null } | null>(null);
   const [primaryShootout, setPrimaryShootout] = useState<{ board: ShootoutBoard | null; live: ShootoutLive | null } | null>(null);
+  const [primaryFootball, setPrimaryFootball] = useState<PrimaryFootball | null>(null);
   const [primaryBout, setPrimaryBout] = useState<BoutLive | null>(null);
   const [primaryTitleBout, setPrimaryTitleBout] = useState<{ live: BoutLive; tb: TitleBout } | null>(null);
   const [primaryCricket, setPrimaryCricket] = useState<{ game: CricketGame | null; onStrike: CricketOnStrike | null }>({
@@ -2382,6 +2412,14 @@ export function HomeScreen({
       } else {
         setPrimaryShootout(null);
       }
+      if (primaryResult?.challenge.kind === 'football') {
+        const fId = primaryResult.challenge.id;
+        Promise.all([getFootballState(fId).catch(() => null), getFootballBoard(fId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryFootball({ state, board });
+        });
+      } else {
+        setPrimaryFootball(null);
+      }
       if (primaryResult?.challenge.kind === 'bout') {
         getBoutLive(primaryResult.challenge.id)
           .then((b) => {
@@ -2811,6 +2849,7 @@ export function HomeScreen({
         slotsGames.get(primary.challenge.id) ?? null,
         longshotGames.get(primary.challenge.id) ?? null,
         bullseyeGames.get(primary.challenge.id) ?? null,
+        primaryFootball,
       )
     : null;
   // The one Tag-specific override of heroCopy's own headline — everyone
@@ -2864,11 +2903,15 @@ export function HomeScreen({
   const upcomingGlobals = globalChallenges.filter((c) => !c.joined && nowMs < new Date(c.startsAt).getTime());
   const openPrimary = primary ? () => onOpenChallenge(primary.challenge.id) : () => onGoTab('challenges');
   const inGlobals = globalChallenges.filter((c) => c.joined && nowMs < new Date(c.endsAt).getTime()).length;
-  const tryList = tryThisOrder([...upcomingGlobals, ...joinableGlobals], tryThis?.playedKinds ?? []);
+  // In two running Globals, Try this steps aside, except for a Global
+  // published in the last 3 days (Steve, Nov 2026: "how would folks know
+  // to join it"): those still show, once, to people already playing.
+  const tryCandidates = [...upcomingGlobals, ...joinableGlobals];
+  const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs));
+  const tryList = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
   const showTryThis =
     tryList.length > 0 &&
     !(youreIn?.show && youreIn.challenges.length > 0) &&
-    inGlobals < 2 &&
     !(tryThis?.hiddenUntil && new Date(tryThis.hiddenUntil).getTime() > nowMs) &&
     tryNotNowDay !== localDayKey(new Date());
   const tryNotNow = () => {
@@ -3922,6 +3965,8 @@ export function HomeScreen({
               <BoutPreview primary={primary} bout={primaryBout} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
             ) : primary.challenge.kind === 'titlebout' ? (
               <TitleBoutPreview primary={primary} t={primaryTitleBout} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
+            ) : primary.challenge.kind === 'football' ? (
+              <FootballPreview primary={primary} f={primaryFootball} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
             ) : primary.challenge.kind === 'shootout' ? (
               <ShootoutPreview primary={primary} so={primaryShootout} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
             ) : primary.challenge.kind === 'baseball' ? (
@@ -4887,6 +4932,75 @@ function ShootoutPreview({
         <Text style={styles.tileSub}>{b ? 'No goals yet. Be the first on the board.' : 'Loading the board…'}</Text>
       )}
       <Button label={ready > 0 ? `Step up to the spot · ${ready} ${ready === 1 ? 'kick' : 'kicks'}` : 'Open the Shootout'} variant="ghost" small onPress={onOpen} />
+    </Card>
+  );
+}
+
+// Punt, Pass & Kick pinned (0298): the field from behind your hound with
+// the ball, your best in each event today, the top of the board in points,
+// and one button for what's left to play.
+function FootballPreview({ primary, f, onOpen, styles, colors }: { primary: PrimaryChallenge; f: PrimaryFootball | null; onOpen: () => void; styles: HomeStyles; colors: Palette }) {
+  const { challenge } = primary;
+  const [w, setW] = useState(0);
+  const H = 130;
+  const fv: FieldView | null = useMemo(() => (w > 0 ? { v: perspective(w, H, { stand: H * 0.18, a: 0.3, b: 0.62 }), from: 24, to: 120 } : null), [w]);
+  const st = f?.state ?? null;
+  const b = f?.board ?? null;
+  const left = st ? playsLeft(st) : 0;
+  const top = (b?.rows ?? []).slice(0, 5);
+  const meBelow = b?.me && !top.some((r) => r.isMe) ? b.me : null;
+  const row = (key: string, pos: string, isMe: boolean, name: string, initials: string, iconId: string | null, frameId: string | null, backgroundId: string | null, total: number, bestRun: number | null) => (
+    <View key={key} style={styles.raceRow}>
+      <Text style={styles.raceRank}>{pos}</Text>
+      <Avatar initials={initials} tint={isMe ? TINT_A : TINT_N} size={24} fontSize={10} frameId={frameId} backgroundId={backgroundId} iconId={iconId} />
+      <Text style={[styles.raceName, { flex: 1 }]} numberOfLines={1}>
+        {isMe ? 'You' : name}
+      </Text>
+      <Text style={[styles.raceSteps, isMe && { color: colors.accentActive }]}>
+        {total.toLocaleString()} pts{bestRun != null ? ` · run ${bestRun}` : ''}
+      </Text>
+    </View>
+  );
+  return (
+    <Card style={styles.raceCard} elevated={false}>
+      <View style={styles.raceHeader}>
+        <TrophyIcon size={15} color={color.accent} />
+        <Text style={styles.raceTitle}>{challenge.name}</Text>
+        {st ? (
+          <Text style={styles.raceMeta}>
+            {(b?.players ?? st.players).toLocaleString()} playing · day {st.dayNo} of {st.days}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ height: H, borderRadius: 12, overflow: 'hidden', backgroundColor: '#1d2a3a' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {fv && (
+          <Svg width={w} height={H}>
+            <FieldArt f={fv} />
+            <FootballHound f={fv} yard={30} x={0.5} num="3" k={1.1} />
+            <Football x={fv.v.w * 0.5 + 18} y={H - 34} size={1.3} />
+          </Svg>
+        )}
+      </View>
+      {st && st.joined ? (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {st.events.map((e) => (
+            <View key={e} style={{ flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 10, backgroundColor: withAlpha(colors.green, 0.1) }}>
+              <Text style={styles.tileSub}>{EVENT_NAMES[e]}</Text>
+              <Text style={[styles.raceSteps, { fontSize: 16 }]}>{st.best[e] ?? '—'}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {b && top.length > 0 && top.some((r) => r.total > 0) ? (
+        <>
+          {top.map((r) => row(r.userId, r.tied ? `T${r.pos}` : String(r.pos), r.isMe, r.name, r.initials, r.iconId, r.frameId, r.backgroundId, r.total, r.bestRun))}
+          {meBelow ? row('me', String(meBelow.pos), true, 'You', meBelow.initials, meBelow.iconId, meBelow.frameId, meBelow.backgroundId, meBelow.total, meBelow.bestRun) : null}
+          <Text style={styles.tileSub}>Each event's best try counts every day. Most points at the end wins.</Text>
+        </>
+      ) : (
+        <Text style={styles.tileSub}>{b ? 'No points yet. Take your tries to get on the board.' : 'Loading the board…'}</Text>
+      )}
+      <Button label={left > 0 ? `Play today's tries · ${left} left` : 'Open Punt, Pass & Kick'} variant="ghost" small onPress={onOpen} />
     </Card>
   );
 }

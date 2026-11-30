@@ -470,7 +470,12 @@ Inside the scroll, in order:
    played first and a different one first each day (`tryThisOrder` in
    `home/tryThis.ts`). Not now hides it for the day on the phone and three
    of them step it aside for a week (`try_this_not_now`); it also steps
-   aside while you're in two running Globals. The full list is Challenges
+   aside while you're in two running Globals, except for a Global
+   published in the last 3 days (`isNewGlobal`), so people already
+   playing still hear about a new one. Admin → Publish → a Global's
+   megaphone announces it: Send a push (0228), filled in for it and sent
+   to everyone not in it (`AnnounceGlobalPanel`; its row shows sent,
+   opened and joined). The full list is Challenges
    → Join, grouped (`GLOBAL_GROUPS`: Step races, Sports, Board & casino
    games, Fitness habits; a new kind joins `GROUP_OF`). **Fixed: above the
    tiles, so it's seen without opening anything.**
