@@ -41,6 +41,7 @@ const ICONS: Record<string, React.ComponentType<{ size?: number; color?: string;
   rowing: HeartbeatIcon,
   tennis_soccer: TennisBallIcon,
   hiit: LightningIcon,
+  cross_training: LightningIcon,
   other: HeartbeatIcon,
 };
 

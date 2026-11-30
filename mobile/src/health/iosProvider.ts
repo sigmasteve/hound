@@ -308,6 +308,7 @@ export const iosHealthProvider: HealthProvider = {
           name: workoutActivityName(w.workoutActivityType),
           when: w.startDate,
           source: 'Apple Health',
+          app: w.sourceRevision?.source?.name || undefined,
           distanceMi: distanceStat?.sumQuantity?.quantity,
           // HKIndoorWorkout is only present when whatever logged the
           // workout actually recorded it (the Workout app does; a lot of

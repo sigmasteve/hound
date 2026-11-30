@@ -181,7 +181,8 @@ select is(array(select e.kind || ':' || e.made || ':' || e.pts || ':' || e.by_ha
                 where e.challenge_id = '00000000-0000-0000-0000-00000000b601' and e.shooter = :'ann_seat' and e.kind <> 'putback' order by e.seq),
   array(select l.kind || ':' || l.made || ':' || l.pts || ':true' from public.hoops_live_shots l where l.seat = :'ann_seat' order by l.n)
     || array(select e.kind || ':' || e.made || ':' || e.pts || ':false' from public.hoops_events e
-             where e.challenge_id = '00000000-0000-0000-0000-00000000b601' and e.shooter = :'ann_seat' and not e.by_hand order by e.seq),
+             where e.challenge_id = '00000000-0000-0000-0000-00000000b601' and e.shooter = :'ann_seat' and not e.by_hand
+               and e.kind <> 'putback' order by e.seq),
   'The live shots play first, as taken, by hand');
 select is((select count(*)::int from public.hoops_events e where e.challenge_id = '00000000-0000-0000-0000-00000000b601' and e.shooter = :'ann_seat'
            and e.kind <> 'putback' and not e.by_hand), 1, 'then the one shot left is rolled');
