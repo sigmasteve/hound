@@ -397,3 +397,27 @@ export async function getUserStepsRecent(userId: string): Promise<UserStepsRecen
     lastNonzeroDay: d.last_nonzero_day ?? null,
   };
 }
+
+// Who's in a Global challenge (0296), for Admin → Publish: each member as
+// the user list shows them (a tap opens their page), when and how they
+// joined, and what they've synced into it.
+export interface GlobalMember {
+  user: AdminUserSummary;
+  joinedAt: string;
+  how: 'self' | 'auto' | 'power';
+  total: number;
+  days: number;
+}
+
+export async function getGlobalMembers(challengeId: string): Promise<GlobalMember[]> {
+  const client = requireClient();
+  const { data, error } = await client.rpc('admin_global_members', { p_challenge: challengeId });
+  if (error) throw new Error(isMissingFunction(error) ? 'Run 0296_admin_global_members.sql to see the members.' : error.message);
+  return ((data ?? []) as (AdminUserRow & { joined_at: string; how: string; total: number | string; days: number | string })[]).map((r) => ({
+    user: rowToSummary(r),
+    joinedAt: r.joined_at,
+    how: r.how === 'auto' || r.how === 'power' ? r.how : 'self',
+    total: Number(r.total ?? 0),
+    days: Number(r.days ?? 0),
+  }));
+}
