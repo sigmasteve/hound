@@ -1,6 +1,6 @@
 -- 0296: Admin sees who's in a Global challenge: how each joined, and what
--- they've synced into it.
-select plan(7);
+-- they've synced into it; and adds one person by name.
+select plan(13);
 
 select tests.new_user('Boss', true) as boss \gset
 select tests.new_user('Ann') as ann \gset
@@ -38,6 +38,26 @@ select tests.sign_in(:'boss');
 set local role authenticated;
 select throws_ok($$select * from public.admin_global_members('00000000-0000-0000-0000-0000000009b1')$$,
   'That isn''t a Global challenge.', 'Only Globals');
+reset role;
+
+-- Add a person: Dan, an early tester never put in a Global.
+select tests.new_user('Dan') as dan \gset
+select tests.sign_in(:'ann');
+set local role authenticated;
+select throws_ok(format($$select public.admin_global_add_person(%L, %L, false)$$, :'g', :'dan'), 'not authorized', 'Adding is admins only');
+reset role;
+select tests.sign_in(:'boss');
+set local role authenticated;
+select is(public.admin_global_add_person(:'g', :'dan', false), '{"added": true}'::jsonb, 'An admin adds Dan');
+select is((select how from public.admin_global_members(:'g') where id = :'dan'), 'admin', 'He shows as added by an admin');
+select throws_ok(format($$select public.admin_global_add_person(%L, %L, false)$$, :'g', :'dan'), 'They''re already in it.', 'Not twice');
+select throws_ok(format($$select public.admin_global_add_person(%L, %L, false)$$, '00000000-0000-0000-0000-0000000009b1', :'dan'),
+  'That isn''t a Global challenge.', 'Only into Globals');
+reset role;
+update public.challenges set ends_at = now() - interval '1 minute' where id = :'g';
+select tests.sign_in(:'boss');
+set local role authenticated;
+select throws_ok(format($$select public.admin_global_add_person(%L, %L, false)$$, :'g', :'boss'), 'That challenge has ended.', 'Not into one that''s over');
 reset role;
 
 select * from finish();

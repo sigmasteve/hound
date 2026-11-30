@@ -1463,7 +1463,13 @@ export function AdminScreen({
                             </Pressable>
                           </View>
                           {membersFor === c.id && (
-                            <GlobalMembersPanel challengeId={c.id} word={c.countsMove ? 'Move points' : 'steps'} onOpenUser={onOpenUser} />
+                            <GlobalMembersPanel
+                              challengeId={c.id}
+                              word={c.countsMove ? 'Move points' : 'steps'}
+                              open={!ended}
+                              onOpenUser={onOpenUser}
+                              onChanged={loadGlobal}
+                            />
                           )}
                           {powerFor === c.id && !ended && (
                             <PowerUsersPanel

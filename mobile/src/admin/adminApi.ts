@@ -404,7 +404,7 @@ export async function getUserStepsRecent(userId: string): Promise<UserStepsRecen
 export interface GlobalMember {
   user: AdminUserSummary;
   joinedAt: string;
-  how: 'self' | 'auto' | 'power';
+  how: 'self' | 'auto' | 'power' | 'admin';
   total: number;
   days: number;
 }
@@ -416,8 +416,17 @@ export async function getGlobalMembers(challengeId: string): Promise<GlobalMembe
   return ((data ?? []) as (AdminUserRow & { joined_at: string; how: string; total: number | string; days: number | string })[]).map((r) => ({
     user: rowToSummary(r),
     joinedAt: r.joined_at,
-    how: r.how === 'auto' || r.how === 'power' ? r.how : 'self',
+    how: r.how === 'auto' || r.how === 'power' || r.how === 'admin' ? r.how : 'self',
     total: Number(r.total ?? 0),
     days: Number(r.days ?? 0),
   }));
+}
+
+// Add one person to a Global by name (0296), with or without the push a
+// power-user add sends. Throws the server's reason (already in it, the
+// game won't take them...).
+export async function addGlobalMember(challengeId: string, userId: string, push: boolean): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.rpc('admin_global_add_person', { p_challenge: challengeId, p_user: userId, p_push: push });
+  if (error) throw new Error(error.message);
 }
