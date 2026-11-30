@@ -1400,16 +1400,16 @@ export function AdminScreen({
                                 </Text>
                               </Pressable>
                               {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
-                              {/* Count Move points (0289): a switch until it starts. */}
-                              {Date.now() < new Date(c.startsAt).getTime() && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
+                              {/* Count Move points (0289): a switch until it starts, or (0299) until anyone joins. */}
+                              {(Date.now() < new Date(c.startsAt).getTime() || c.participantCount === 0) && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
                                 <Pressable
                                   onPress={() => {
                                     const on = !c.countsMove;
                                     Alert.alert(
                                       on ? `Count Move points in ${c.name}?` : `Back to steps only in ${c.name}?`,
                                       on
-                                        ? 'Steps plus every workout, by how hard it is. You can change it until it starts.'
-                                        : 'Only steps will count. You can change it until it starts.',
+                                        ? 'Steps plus every workout, by how hard it is. You can change it until it starts or anyone joins.'
+                                        : 'Only steps will count. You can change it until it starts or anyone joins.',
                                       [
                                         { text: 'Cancel', style: 'cancel' },
                                         {

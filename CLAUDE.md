@@ -263,8 +263,9 @@ special. Since 0289 that's every kind whose day is its own snapshot
 steps, Streak, a steps Distance pool, a steps Hunt, Tag/Chase, Rally,
 Soccer, Cricket, Baseball, Hoops, H-O-R-S-E, Golf, the Derby, the
 Shootout, Bout, Title Bout), off unless the creator turns it on (Steve:
-"intentional"), and an admin's switch for a Global before it starts
-(`admin_set_challenge_counts`). In those, workout bonuses are off
+"intentional"), and an admin's switch for a Global before it starts, or until
+anyone joins (`admin_set_challenge_counts`, 0299: a Global starting
+"Today" begins at midnight, so the morning's steps and workouts count). In those, workout bonuses are off
 because the workout is already in the Move points, except the game's own
 sport (Steve): games call `game_sport_bonus` / `game_cardio_min` with
 their challenge, Golf's `golf_workouts` keeps only golf. Anything that

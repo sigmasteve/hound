@@ -2,7 +2,7 @@
 -- workout bonuses (off, except the game's own sport), the leak into
 -- Chess / Slots / Long Shot / Bullseye / Roulette, a Global's switch, and
 -- Admin's numbers by game.
-select plan(16);
+select plan(17);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Boss', true) as boss \gset
@@ -62,7 +62,13 @@ reset role;
 update public.challenges set starts_at = now() - interval '1 hour' where id = :'g';
 select tests.sign_in(:'boss');
 set local role authenticated;
-select throws_ok(format($$select public.admin_set_challenge_counts(%L, 'steps')$$, :'g'), 'Only before it starts.', 'Not once it''s started');
+-- 0299: started today (at midnight) but nobody in yet: still allowed.
+select lives_ok(format($$select public.admin_set_challenge_counts(%L, 'move')$$, :'g'), 'Started, but nobody has joined: still allowed');
+reset role;
+insert into public.challenge_participants (challenge_id, user_id) values (:'g', :'ann');
+select tests.sign_in(:'boss');
+set local role authenticated;
+select throws_ok(format($$select public.admin_set_challenge_counts(%L, 'steps')$$, :'g'), 'Only before it starts or anyone joins.', 'Not once it''s started and someone''s in');
 reset role;
 select tests.sign_in(:'ann');
 set local role authenticated;
