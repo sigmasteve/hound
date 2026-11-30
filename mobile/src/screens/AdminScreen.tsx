@@ -12,6 +12,7 @@ import {
   GlobeHemisphereWestIcon,
   HandshakeIcon,
   MagnifyingGlassIcon,
+  MegaphoneIcon,
   PlusIcon,
   TrashIcon,
   UserPlusIcon,
@@ -123,6 +124,7 @@ import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
 import { PowerUsersPanel } from '../components/PowerUsersPanel';
 import { GlobalMembersPanel } from '../components/GlobalMembersPanel';
+import { AnnounceGlobalPanel, announceLine } from '../components/AnnounceGlobalPanel';
 import { PowerUsersAdminCard } from '../components/PowerUsersAdminCard';
 import { getPowerOverview, powerSummary } from '../admin/powerUsers';
 import { autoJoinSummary, getAutoJoinOverview } from '../challenges/autoJoinApi';
@@ -152,7 +154,7 @@ import { HoundopolyAdminCard } from '../components/HoundopolyAdminCard';
 import { endChallengeEarly } from '../challenges/supabaseChallenges';
 import { PushReachCard } from '../components/PushReachCard';
 import { BroadcastAdminCard } from '../components/BroadcastAdminCard';
-import { broadcastSummary, getBroadcastOverview } from '../admin/broadcastApi';
+import { broadcastSummary, getBroadcastOverview, type BroadcastRow } from '../admin/broadcastApi';
 import { SignupAlertsCard } from '../components/SignupAlertsCard';
 import { FindPeopleAdminCard } from '../components/FindPeopleAdminCard';
 import { TrashTalkAdminCard } from '../components/TrashTalkAdminCard';
@@ -605,7 +607,16 @@ export function AdminScreen({
   const [globalError, setGlobalError] = useState<string | null>(null);
   // Taps on each sponsored one's link (0111_sponsored_challenges.sql).
   const [sponsorClicks, setSponsorClicks] = useState<Map<string, SponsorClicks>>(new Map());
+  // Each Global's last announce (a Send a push invite to it, 0228), newest first.
+  const [announced, setAnnounced] = useState<Map<string, BroadcastRow>>(new Map());
   const loadGlobal = useCallback(() => {
+    getBroadcastOverview()
+      .then((o) => {
+        const m = new Map<string, BroadcastRow>();
+        for (const b of o.broadcasts) if (b.challengeId && !m.has(b.challengeId)) m.set(b.challengeId, b);
+        setAnnounced(m);
+      })
+      .catch(() => {});
     listGlobalChallenges(true)
       .then((list) => {
         setGlobalChallenges(list);
@@ -627,6 +638,8 @@ export function AdminScreen({
   const [membersFor, setMembersFor] = useState<string | null>(null);
   // The Global challenge whose Add power users panel is open (0288).
   const [powerFor, setPowerFor] = useState<string | null>(null);
+  // The Global challenge whose Announce panel is open.
+  const [announceFor, setAnnounceFor] = useState<string | null>(null);
   const [sponsorDraft, setSponsorDraft] = useState({ name: '', message: '', url: '' });
   const [savingSponsor, setSavingSponsor] = useState(false);
   const editSponsor = (c: GlobalChallenge) => {
@@ -1399,6 +1412,7 @@ export function AdminScreen({
                                   {c.participantCount} joined · {membersFor === c.id ? 'hide members' : 'see members'}
                                 </Text>
                               </Pressable>
+                              {announced.get(c.id) && <Text style={styles.footNote}>{announceLine(announced.get(c.id)!)}</Text>}
                               {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
                               {/* Count Move points (0289): a switch until it starts, or (0299) until anyone joins. */}
                               {(Date.now() < new Date(c.startsAt).getTime() || c.participantCount === 0) && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
@@ -1432,6 +1446,16 @@ export function AdminScreen({
                               )}
                               {c.sponsor?.url && <Text style={styles.footNote}>{sponsorClicksLine(sponsorClicks.get(c.id))}</Text>}
                             </View>
+                            {!ended && Date.now() < new Date(c.joinClosesAt).getTime() && (
+                              <Pressable
+                                onPress={() => setAnnounceFor(announceFor === c.id ? null : c.id)}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Announce ${c.name}: a push to everyone not in it`}
+                              >
+                                <MegaphoneIcon size={17} color={announceFor === c.id || announced.has(c.id) ? colors.accent : withAlpha(colors.text, 0.5)} />
+                              </Pressable>
+                            )}
                             {!ended && (
                               <Pressable
                                 onPress={() => setPowerFor(powerFor === c.id ? null : c.id)}
@@ -1478,6 +1502,15 @@ export function AdminScreen({
                               open={!ended}
                               onOpenUser={onOpenUser}
                               onChanged={loadGlobal}
+                            />
+                          )}
+                          {announceFor === c.id && !ended && (
+                            <AnnounceGlobalPanel
+                              challenge={c}
+                              onSent={() => {
+                                setAnnounceFor(null);
+                                loadGlobal();
+                              }}
                             />
                           )}
                           {powerFor === c.id && !ended && (

@@ -7,7 +7,9 @@ import { localDayKey } from '../fasting/fasting';
 // there to show what Hound can do, so Today shows one at a time as an
 // invitation, kinds you've never played first, rotating each day. Not now
 // three times and it steps aside for a week; in two Globals already, it
-// steps aside too. The full list is on Challenges → Join, grouped.
+// steps aside too, except for a Global published in the last 3 days
+// (isNewGlobal), so people already playing still hear about a new one.
+// The full list is on Challenges → Join, grouped.
 
 export type GlobalGroup = 'races' | 'sports' | 'games' | 'habits';
 
@@ -73,6 +75,14 @@ export async function tryThisNotNow(): Promise<{ hiddenUntil: string | null }> {
   const { data, error } = await supabase.rpc('try_this_not_now');
   if (error) throw new Error(error.message);
   return { hiddenUntil: (data as { hidden_until: string | null } | null)?.hidden_until ?? null };
+}
+
+// Published in the last 3 days: Try this shows it even to people already
+// in two running Globals.
+export const NEW_GLOBAL_DAYS = 3;
+export function isNewGlobal(c: Pick<GlobalChallenge, 'createdAt'>, now: number = Date.now()): boolean {
+  const at = new Date(c.createdAt).getTime();
+  return Number.isFinite(at) && now - at < NEW_GLOBAL_DAYS * 86_400_000;
 }
 
 function dayNumber(key: string): number {

@@ -70,6 +70,14 @@ const VERB: Record<KickEvent, string> = { punt: 'Punt', pass: 'Throw', kick: 'Ki
 
 // Where each event is seen from (field yards, near to far) and where the
 // ball starts.
+// A tab's tries: the event's own, and the shared extras apart, so three
+// tabs don't each count the same extras ("3 + 4 extra").
+function ownLeftLine(s: FootballState, e: KickEvent): string {
+  const own = Math.max(0, s.tries.perEvent - Math.min(s.tries.used[e], s.tries.perEvent));
+  const extra = Math.max(0, s.tries.extraTotal - s.tries.extraUsed);
+  return extra > 0 ? `${own} + ${extra} extra` : `${own} left`;
+}
+
 function viewFor(e: KickEvent, choice: number): { from: number; to: number; spot: number } {
   if (e === 'punt') return { from: 27, to: 120, spot: 35 };
   if (e === 'pass') return { from: 22, to: 80, spot: 30 };
@@ -259,7 +267,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
             accessibilityState={{ selected: tab === e }}
           >
             <Text style={[styles.tabText, tab === e && styles.tabTextOn]}>{EVENT_NAMES[e]}</Text>
-            <Text style={[styles.tabSub, tab === e && styles.tabTextOn]}>{e === 'run' ? `${runsLeft(s)} left` : `${triesLeft(s, e)} left`}</Text>
+            <Text style={[styles.tabSub, tab === e && styles.tabTextOn]}>{e === 'run' ? `${runsLeft(s)} left` : ownLeftLine(s, e)}</Text>
           </Pressable>
         ))}
       </View>
@@ -272,6 +280,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
           </Text>
           {msg ? <Text style={[styles.msg, styles.pad]}>{msg}</Text> : null}
           {s.run.field && runsLeft(s) > 0 ? (
+            <View style={[styles.pad, { flex: 1 }]}>
             <BreakawayRun
               key={`${s.run.runNo}-${s.run.runsUsed}`}
               field={s.run.field}
@@ -282,6 +291,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
               runsLeft={runsLeft(s)}
               onDone={(inputs) => onRunDone(inputs)}
             />
+            </View>
           ) : (
             <Text style={[styles.done, styles.pad]}>
               {s.over ? 'The game is over.' : `No runs left today. More ${sw} tomorrow means more juice and more runs.`}
