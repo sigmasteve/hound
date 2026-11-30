@@ -53,6 +53,9 @@ export interface WorkoutSample {
   durationMin?: number;
   // The app that recorded it (Peloton, WHOOP, Strava), from Health (0293).
   app?: string;
+  // Other apps' copies of the same session, left out of everything on
+  // the phone but saved so Move can name them (counted once).
+  copies?: WorkoutSample[];
 }
 
 export interface HealthSnapshot {

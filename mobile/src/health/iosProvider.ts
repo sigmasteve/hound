@@ -19,7 +19,7 @@ import type {
   StepBucket,
   WorkoutSample,
 } from './types';
-import { pickNonOverlapping } from './dedupeWorkouts';
+import { appLabel, pickSessions } from './dedupeWorkouts';
 import { nightsFromPieces, type SleepNight } from './sleep';
 
 // Real HealthKit integration via @kingstinct/react-native-healthkit (a Nitro
@@ -291,14 +291,14 @@ export const iosHealthProvider: HealthProvider = {
     // See dedupeWorkouts.ts's own comment — a Watch + companion-app pair
     // both writing the same session shows up here as two HKWorkout
     // records with the same activity type and overlapping start/end.
-    const workouts = pickNonOverlapping(rawWorkouts, (w) => ({
+    const sessions = pickSessions(rawWorkouts, (w) => ({
       activityKey: String(w.workoutActivityType),
       startMs: w.startDate.getTime(),
       endMs: w.endDate.getTime(),
       richness: (w.totalDistance?.quantity ? 1 : 0) + (w.totalEnergyBurned?.quantity ? 1 : 0),
     }));
     return Promise.all(
-      workouts.map(async (w) => {
+      sessions.map(async ({ item: w, copies }) => {
         const distanceStat = await orDefault(
           w.getStatistic('HKQuantityTypeIdentifierDistanceWalkingRunning', 'mi'),
           undefined,
@@ -308,7 +308,15 @@ export const iosHealthProvider: HealthProvider = {
           name: workoutActivityName(w.workoutActivityType),
           when: w.startDate,
           source: 'Apple Health',
-          app: w.sourceRevision?.source?.name || undefined,
+          app: appLabel(w.sourceRevision?.source?.name),
+          copies: copies.map((c) => ({
+            id: c.uuid,
+            name: workoutActivityName(c.workoutActivityType),
+            when: c.startDate,
+            source: 'Apple Health' as const,
+            app: appLabel(c.sourceRevision?.source?.name),
+            durationMin: c.duration?.quantity != null ? Math.round(c.duration.quantity / 60) : undefined,
+          })),
           distanceMi: distanceStat?.sumQuantity?.quantity,
           // HKIndoorWorkout is only present when whatever logged the
           // workout actually recorded it (the Workout app does; a lot of

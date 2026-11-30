@@ -18,7 +18,7 @@ import type {
   StepBucket,
   WorkoutSample,
 } from './types';
-import { pickNonOverlapping } from './dedupeWorkouts';
+import { appLabel, pickSessions } from './dedupeWorkouts';
 import { nightsFromPieces, type SleepNight } from './sleep';
 import { HAS_HEALTH_1_1 } from './nativeBuild';
 import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSourceSummary } from './dataSources';
@@ -274,14 +274,14 @@ export const androidHealthProvider: HealthProvider = {
     // its phone-side companion app can each write their own
     // ExerciseSession for the same real workout. Done after the distance
     // fetch above (not before) since richness needs it as a tiebreaker.
-    const deduped = pickNonOverlapping(withDistance, ({ session, distanceMi }) => ({
+    const deduped = pickSessions(withDistance, ({ session, distanceMi }) => ({
       activityKey: String(session.exerciseType ?? 'unknown'),
       startMs: new Date(session.startTime).getTime(),
       endMs: new Date(session.endTime).getTime(),
       richness: distanceMi > 0 ? 1 : 0,
     }));
 
-    return deduped.map(({ session: r, distanceMi }) => ({
+    return deduped.map(({ item: { session: r, distanceMi }, copies }) => ({
       // r.metadata?.id should always be set in practice (Health
       // Connect assigns one on insert) — the fallback is defensive,
       // and needs to be stable across fetches on its own: String(i)
@@ -295,7 +295,15 @@ export const androidHealthProvider: HealthProvider = {
       name: exerciseName(r.title, r.exerciseType),
       when: new Date(r.startTime),
       source: 'Health Connect',
-      app: r.metadata?.dataOrigin ? appName(r.metadata.dataOrigin) : undefined,
+      app: r.metadata?.dataOrigin ? appLabel(appName(r.metadata.dataOrigin)) : undefined,
+      copies: copies.map(({ session: c }) => ({
+        id: c.metadata?.id ?? `${c.startTime}_${c.exerciseType ?? 'unknown'}`,
+        name: exerciseName(c.title, c.exerciseType),
+        when: new Date(c.startTime),
+        source: 'Health Connect' as const,
+        app: c.metadata?.dataOrigin ? appLabel(appName(c.metadata.dataOrigin)) : undefined,
+        durationMin: Math.round((new Date(c.endTime).getTime() - new Date(c.startTime).getTime()) / 60_000),
+      })),
       distanceMi: distanceMi > 0 ? Math.round(distanceMi * 10) / 10 : undefined,
       // ExerciseSession carries its own [startTime, endTime] window
       // (unlike distance, there's no separate duration record type to

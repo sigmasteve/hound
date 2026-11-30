@@ -62,7 +62,9 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   // One upsert per set of columns, so a row never clears what it doesn't
   // send.
   const batches = new Map<string, Record<string, unknown>[]>();
-  for (const w of workouts) {
+  // Other apps' copies of a session are saved too, just as they are, so
+  // Move can name them; the server counts the session once (0293).
+  for (const w of [...workouts, ...workouts.flatMap((x) => x.copies ?? [])]) {
     const r = { ...row(w), ...(extra.get(w.id) ?? {}) };
     const key = Object.keys(r).sort().join(',');
     batches.set(key, [...(batches.get(key) ?? []), r]);
