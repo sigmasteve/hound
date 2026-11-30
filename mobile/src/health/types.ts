@@ -51,6 +51,8 @@ export interface WorkoutSample {
   // "missing means missing, not zero" convention distanceMi/avgHeartRate
   // already use.
   durationMin?: number;
+  // The app that recorded it (Peloton, WHOOP, Strava), from Health (0293).
+  app?: string;
 }
 
 export interface HealthSnapshot {

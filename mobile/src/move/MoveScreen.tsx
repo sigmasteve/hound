@@ -274,29 +274,45 @@ export function MoveScreen({
                 </View>
                 <Text style={styles.pts}>{steps === null ? '—' : fmtPts(steps)}</Text>
               </View>
-              {items.map((i) => (
-                <View key={i.sourceId} style={styles.row}>
-                  <ActivityIcon activity={i.activity} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.strong} numberOfLines={1}>
-                      {i.ref ? (routineById(i.ref)?.name ?? TEMPLATES.find((t) => t.id === i.ref)?.name ?? ACTIVITY_LABEL[i.activity]) : (ACTIVITY_LABEL[i.activity] ?? i.name)}
-                    </Text>
-                    <Text style={styles.small} numberOfLines={1}>
-                      {i.minutes} min · {itemTag(i)}
-                      {i.prs > 0 ? ` · ${i.prs} new best` : ''}
-                      {!i.effort && i.steps > 0 ? ` · ${fmtPts(i.steps)} steps already counted` : ''}
-                    </Text>
-                    {/* Scored by heart rate (0280): its own short line, so it
-                        isn't cut off (Steve, Nov 2026). */}
-                    {i.effort && (
-                      <Text style={styles.small} numberOfLines={1}>
-                        {i.effort.walk} min walking · {i.effort.hr} min by heart rate
+              {items.map((i) => {
+                // A watch or Health workout goes by its own name and the app
+                // that recorded it ("Cross Training · Peloton"), and says how
+                // it was scored on its own line, so nothing's cut off (0293).
+                const fromHealth = i.kind === 'device' || i.kind === 'dup';
+                const title = i.ref
+                  ? (routineById(i.ref)?.name ?? TEMPLATES.find((t) => t.id === i.ref)?.name ?? ACTIVITY_LABEL[i.activity])
+                  : fromHealth
+                    ? i.name
+                    : (ACTIVITY_LABEL[i.activity] ?? i.name);
+                const how =
+                  i.kind === 'dup'
+                    ? `Same session as ${i.countedAs ?? 'another app'}'s: counted once`
+                    : i.effort
+                      ? `By heart rate · ${i.effort.hr} min${i.effort.walk > 0 ? ` · ${i.effort.walk} min walking` : ''}`
+                      : fromHealth || i.kind === 'hand'
+                        ? `Scored as ${ACTIVITY_LABEL[i.activity] ?? 'Workout'}${i.steps > 0 ? ` · ${fmtPts(i.steps)} steps already counted` : ''}`
+                        : null;
+                return (
+                  <View key={i.sourceId} style={[styles.row, i.kind === 'dup' && { opacity: 0.55 }]}>
+                    <ActivityIcon activity={i.activity} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.strong} numberOfLines={1}>
+                        {title}
                       </Text>
-                    )}
+                      <Text style={styles.small} numberOfLines={1}>
+                        {i.minutes} min · {fromHealth ? (i.app ?? 'Watch or Health') : itemTag(i)}
+                        {i.prs > 0 ? ` · ${i.prs} new best` : ''}
+                      </Text>
+                      {how && (
+                        <Text style={styles.small} numberOfLines={2}>
+                          {how}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={styles.pts}>{fmtPts(i.pts)}</Text>
                   </View>
-                  <Text style={styles.pts}>{fmtPts(i.pts)}</Text>
-                </View>
-              ))}
+                );
+              })}
               {items.length === 0 && <Text style={[styles.small, { paddingVertical: 10 }]}>No workouts yet today. Start a routine or log one below.</Text>}
             </View>
 

@@ -15,6 +15,7 @@ import {
   type MoveGameRow,
   getMoveHrConfig,
   getMoveHrOverview,
+  getMoveDupsOverview,
   type MoveHrOverview,
   getMoveRates,
   getMoveSocialOverview,
@@ -185,6 +186,8 @@ export function MoveRatesCard() {
   const [hr, setHr] = useState<{ walk: string; bands: BandInput[]; cardio: BandInput[] | null } | null>(null);
   // Rides by heart rate (0292): null before it's run.
   const [hrOv, setHrOv] = useState<MoveHrOverview | null>(null);
+  // One session from two apps, counted once (0293): null before it's run.
+  const [dups, setDups] = useState<{ dups7d: number; people7d: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -207,6 +210,9 @@ export function MoveRatesCard() {
       getMoveHrOverview()
         .then(setHrOv)
         .catch(() => setHrOv(null));
+      getMoveDupsOverview()
+        .then(setDups)
+        .catch(() => setDups(null));
       getMoveSocialOverview()
         .then((o) =>
           setSocial({
@@ -295,6 +301,13 @@ export function MoveRatesCard() {
         short="Points a minute for each activity. 1 point = 1 step's worth."
         more="Started at 100 × MET ÷ 3.5, so a brisk walk earns what its steps do. Walking, running and hiking stay 0: their steps already count. A workout keeps the rate it was recorded with, so a change applies to what's recorded after it."
       />
+      {dups && (
+        <Text style={styles.footNote}>
+          {dups.dups7d === 0
+            ? 'No workout recorded by two apps this week.'
+            : `This week: ${dups.dups7d} ${dups.dups7d === 1 ? 'workout' : 'workouts'} recorded by a second app (${dups.people7d} ${dups.people7d === 1 ? 'person' : 'people'}), counted once.`}
+        </Text>
+      )}
       {error && <Text style={styles.loadError}>{error}</Text>}
       {!rates ? (
         !error && <ActivityIndicator color={colors.accent} />

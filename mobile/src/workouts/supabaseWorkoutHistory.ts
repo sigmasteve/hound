@@ -33,6 +33,8 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
     distance_mi: w.distanceMi ?? null,
     avg_heart_rate: w.avgHeartRate ?? null,
     duration_min: w.durationMin ?? null,
+    // 0293: the app that recorded it, when Health says.
+    ...(w.app ? { app: w.app } : {}),
   });
   // The steps taken during each recent workout (0277): they're already in
   // the day's steps, so Move points takes them off the workout's points.
@@ -67,11 +69,11 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   }
   for (const batch of batches.values()) {
     let { error } = await client.from('workout_history').upsert(batch, { onConflict: 'user_id,source_id' });
-    // Before 0280 is run there's no effort column: send the rest.
-    if (error && /effort/.test(error.message)) {
+    // Before 0280 (effort) or 0293 (app) is run: send the rest.
+    if (error && /'(effort|app)' column/.test(error.message)) {
       ({ error } = await client
         .from('workout_history')
-        .upsert(batch.map(({ effort: _e, ...rest }) => rest), { onConflict: 'user_id,source_id' }));
+        .upsert(batch.map(({ effort: _e, app: _a, ...rest }) => rest), { onConflict: 'user_id,source_id' }));
     }
     if (error) throw new Error(error.message);
   }

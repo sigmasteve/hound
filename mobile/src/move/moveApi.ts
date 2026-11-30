@@ -26,8 +26,14 @@ export interface MoveItem {
   name: string;
   activity: string;
   // 'device' (a watch or Health), 'hand' (logged by hand), 'hound' (timed
-  // in Hound), 'covered' (timed in Hound, but a watch workout covers it).
-  kind: 'device' | 'hand' | 'hound' | 'covered';
+  // in Hound), 'covered' (timed in Hound, but a watch workout covers it),
+  // 'dup' (another app recorded the same session, and that one counts;
+  // 0293).
+  kind: 'device' | 'hand' | 'hound' | 'covered' | 'dup';
+  // The app that recorded it (Peloton, WHOOP), and for a 'dup', the one
+  // that counts (0293).
+  app: string | null;
+  countedAs: string | null;
   occurredAt: string;
   minutes: number;
   countedMin: number;
@@ -94,6 +100,8 @@ export async function getMyMove(now = new Date()): Promise<MyMove | null> {
         name: String(i.name ?? 'Workout'),
         activity: String(i.activity ?? 'other'),
         kind: i.kind,
+        app: i.app ?? null,
+        countedAs: i.counted_as ?? null,
         occurredAt: String(i.occurred_at),
         minutes: num(i.minutes),
         countedMin: num(i.counted_min),
@@ -267,6 +275,15 @@ export interface MoveHrOverview {
   people7d: number;
   ptsMinHr: number | null;
   ptsMinFlat: number | null;
+}
+
+// Workouts in the last 7 days another app had already recorded, counted
+// once (0293). Null before 0293 is run.
+export async function getMoveDupsOverview(): Promise<{ dups7d: number; people7d: number } | null> {
+  const { data, error } = await client().rpc('admin_move_dups_overview');
+  if (error || !data) return null;
+  const d = data as Record<string, unknown>;
+  return { dups7d: num(d.dups_7d), people7d: num(d.people_7d) };
 }
 
 export async function getMoveHrOverview(): Promise<MoveHrOverview | null> {

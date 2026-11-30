@@ -219,7 +219,16 @@ the levels apply to every recent workout when the phone next syncs. Rides (Cycli
 195 a minute was more than a run's own steps, and the same easy or hard)
 are scored the same way on their own levels (`move_config.hr_cardio_bands`,
 `move_hr_cardio`; 40 above resting earns a brisk walk's 100 a minute);
-with no heart rate at all a ride keeps its flat rate. A workout's own steps come off its points, never below 0
+with no heart rate at all a ride keeps its flat rate. Cross Training
+(Peloton's bootcamps) is its own activity on those levels too (0293). One
+session recorded by two apps counts once (0293, Steve, Nov 2026: Peloton's
+"Cross Training" and WHOOP's "Functional Strength Training" for one hour
+earned 12,270): two watch or Health workouts overlapping for 80% of the
+longer are the same, `move_dup_of` picks the one that counts (scored by
+heart rate, then longer, then the lower rate) and the other is kind 'dup'
+with no points; the phone drops the copy before saving too
+(`sameSession` in `health/dedupeWorkouts.ts`). Each workout keeps the app
+that recorded it (`workout_history.app`) and Move's list shows it. A workout's own steps come off its points, never below 0
 (0277, Steve: they're already in the day's steps): `steps_during`, sent
 by the phone from Health for the last 3 days' workouts when Today syncs
 them, or a hand log's `phone_steps`. A challenge with `counts = 'move'` gets the

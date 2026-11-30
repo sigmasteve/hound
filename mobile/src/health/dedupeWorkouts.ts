@@ -28,6 +28,18 @@ export interface DedupeCandidate {
   richness: number;
 }
 
+// The same session: the same kind of workout overlapping at all, or two
+// apps calling it different things (Peloton's "Cross Training" and
+// WHOOP's "Functional Strength Training" for one class; Steve, Nov 2026)
+// overlapping for at least 80% of the longer one. A short set inside a
+// long ride isn't one.
+export function sameSession(a: DedupeCandidate, b: DedupeCandidate): boolean {
+  const overlap = Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs);
+  if (overlap <= 0) return false;
+  if (a.activityKey === b.activityKey) return true;
+  return overlap >= 0.8 * Math.max(a.endMs - a.startMs, b.endMs - b.startMs);
+}
+
 export function pickNonOverlapping<T>(items: readonly T[], keyOf: (item: T) => DedupeCandidate): T[] {
   const withKeys = items
     .map((item) => ({ item, key: keyOf(item) }))
@@ -35,12 +47,7 @@ export function pickNonOverlapping<T>(items: readonly T[], keyOf: (item: T) => D
 
   const kept: { item: T; key: DedupeCandidate }[] = [];
   for (const candidate of withKeys) {
-    const overlapIdx = kept.findIndex(
-      (k) =>
-        k.key.activityKey === candidate.key.activityKey &&
-        candidate.key.startMs < k.key.endMs &&
-        k.key.startMs < candidate.key.endMs,
-    );
+    const overlapIdx = kept.findIndex((k) => sameSession(k.key, candidate.key));
     if (overlapIdx === -1) {
       kept.push(candidate);
     } else if (candidate.key.richness > kept[overlapIdx].key.richness) {

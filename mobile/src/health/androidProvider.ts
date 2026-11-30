@@ -295,6 +295,7 @@ export const androidHealthProvider: HealthProvider = {
       name: exerciseName(r.title, r.exerciseType),
       when: new Date(r.startTime),
       source: 'Health Connect',
+      app: r.metadata?.dataOrigin ? appName(r.metadata.dataOrigin) : undefined,
       distanceMi: distanceMi > 0 ? Math.round(distanceMi * 10) / 10 : undefined,
       // ExerciseSession carries its own [startTime, endTime] window
       // (unlike distance, there's no separate duration record type to

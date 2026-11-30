@@ -168,6 +168,7 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   rowing: 'Rowing',
   tennis_soccer: 'Tennis or soccer',
   hiit: 'HIIT',
+  cross_training: 'Cross training',
   other: 'Workout',
 };
 
