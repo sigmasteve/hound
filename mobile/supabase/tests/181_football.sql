@@ -4,7 +4,7 @@
 -- joining, tries per event and the extras (from points and a touchdown),
 -- a 4th try refused, scoring through the RPCs, the board, the payout,
 -- Admin, and Move points.
-select plan(100);
+select plan(112);
 
 select tests.new_user('Ada', true) as ada \gset
 select tests.new_user('Ann') as ann \gset
@@ -49,15 +49,26 @@ $$;
 -- ── The numbers: punt, pass, kick ──
 
 select is(public.football_punt(66, 0, 1, 0),
-  '{"score": 70, "result": {"distance": 60, "landing": 95, "lateral": 0, "outcome": "inside10"}}'::jsonb,
-  'Punt: power 66 goes 60 yards, down at the 5: inside the 10, 70');
+  '{"score": 74, "result": {"distance": 64, "carry": 60, "landing": 95, "roll": 4, "spot": 99, "spin": 0, "lateral": 0, "outcome": "inside10"}}'::jsonb,
+  'Punt: power 66 carries 60, down at the 5, rolls 4 to the 1: inside the 10, 74');
 select is(public.football_punt(66, 0, 1.12, 1) -> 'result' ->> 'outcome', 'touchback', 'Punt: strong and lucky, into the end zone');
 select is((public.football_punt(66, 0, 1.12, 1) ->> 'score')::int, 45, 'a touchback is 45');
+select is((public.football_punt(66, 0, 1.12, 1) -> 'result' ->> 'roll')::int, 0, 'carried into the end zone: no roll');
 select is(public.football_punt(66, 90, 1, 0),
-  '{"score": 36, "result": {"distance": 36, "landing": 71, "lateral": 18, "outcome": "shank"}}'::jsonb,
-  'Punt: aim past 80 shanks it, 60% of the distance');
-select is(public.football_punt(20, 0, 1, 0) -> 'result', '{"distance": 25, "landing": 60, "lateral": 0, "outcome": "punt"}'::jsonb,
-  'Punt: way off the sweet spot, 25 yards');
+  '{"score": 40, "result": {"distance": 40, "carry": 36, "landing": 71, "roll": 4, "spot": 75, "spin": 0, "lateral": 18, "outcome": "shank"}}'::jsonb,
+  'Punt: aim past 80 shanks it, 60% of the carry');
+select is(public.football_punt(20, 0, 1, 0) -> 'result' ->> 'distance', '29', 'Punt: way off the sweet spot, 25 in the air and 4 on the ground');
+-- Spin (0300): backspin checks up, topspin rolls on, either costs carry.
+select is(public.football_punt(66, 0, 1.12, 0, -100) -> 'result',
+  '{"distance": 61, "carry": 64, "landing": 99, "roll": -3, "spot": 96, "spin": -100, "lateral": 0, "outcome": "inside10"}'::jsonb,
+  'Backspin: a big leg stops inside the 10 instead of a touchback');
+select is((public.football_punt(66, 0, 1.12, 0, -100) ->> 'score')::int, 71, '... worth 71, not 45');
+select is((public.football_punt(66, 0, 1.12, 0, 0) ->> 'score')::int, 45, 'The same punt with no spin goes in: 45');
+select is(public.football_punt(50, 0, 1, 0, 100) -> 'result' ->> 'outcome', 'inside10', 'Topspin: a short punt rolls inside the 10');
+select ok((public.football_punt(50, 0, 1, 0, 100) ->> 'score')::int > (public.football_punt(50, 0, 1, 0) ->> 'score')::int, '... more than with no spin');
+select is(public.football_punt(62, 0, 1, 0, 100) -> 'result' ->> 'outcome', 'rolled_in', 'Too much topspin rolls into the end zone');
+select is((public.football_punt(62, 0, 1, 0, 100) -> 'result' ->> 'roll')::int, 11, '... the roll to the goal line');
+select is(public.football_punt(66, 0, 1, 0, 300) -> 'result' ->> 'spin', '100', 'Spin is kept to -100..100');
 
 select is(public.football_pass(25, 62, 0, 1, 0),
   '{"score": 38, "result": {"depth": 25, "complete": true, "outcome": "complete"}}'::jsonb, 'Pass: 25 on 62, complete, 38');
@@ -243,7 +254,8 @@ select public.football_run(:'g', '[]');
 select throws_ok(format($q$select public.football_run(%L, '[]')$q$, :'g'), 'No runs left today. Back tomorrow.', 'Four runs a day at most');
 select is(public.football_state(:'g') -> 'run' -> 'field', 'null'::jsonb, 'No runs left: no field');
 -- The second game counts only its punt and run.
-select public.football_try(:'g2', 'punt', 0, 66, 0);
+select is((public.football_try(:'g2', 'punt', 0, 66, 0, -60) -> 'result' ->> 'spin')::int, -60, 'A punt takes its spin (0300)');
+select is((select spin from public.football_tries where challenge_id = :'g2' and event = 'punt' order by id desc limit 1), -60, '... and keeps it on the try');
 select is((public.football_state(:'g2') ->> 'today_score')::int, (public.football_state(:'g2') -> 'best' ->> 'punt')::int, 'Punt & Run: the punt counts');
 reset role;
 
@@ -313,6 +325,7 @@ select tests.sign_in(:'ada');
 set local role authenticated;
 select is(public.admin_football_overview() -> 'tries_7d', '{"punt": 6, "pass": 4, "kick": 2}'::jsonb, 'Admin sees the tries by event');
 select is((public.admin_football_overview() ->> 'tds_7d')::int, 1, 'and the touchdowns');
+select is(public.admin_football_overview() -> 'punt_spin_7d', '{"back": 1, "none": 5, "top": 0}'::jsonb, 'and how the punts were spun');
 reset role;
 
 -- ── Move points ──

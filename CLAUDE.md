@@ -197,7 +197,10 @@ Punt, Pass & Kick (0297/0298, `FootballScreen.tsx`, kind `football`,
 Global-first like the Shootout) has Breakaway built in. Each day: three
 tries each at a punt (from your 35), a pass (10/25/40 yards) and a field
 goal (30/40/50), stopping a meter twice (power, then aim; the server
-decides the try, `football_try`), and Breakaway runs
+decides the try, `football_try`; a punt rolls after it lands and
+its spin slider, `SpinSlider`, trades carry for roll, 0300; the pass is a
+play, receivers running routes while you stop the meters, drawn by
+`components/football/passPlay.ts`), and Breakaway runs
 (`components/football/BreakawayRun.tsx`): a kickoff return through 12
 tacklers in 5 lanes, seen from behind the runner, juke / spin / stiff-arm.
 The phone plays the run live with `challenges/breakaway.ts` and the server
