@@ -206,7 +206,8 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   let trail = -1;
   if (f && vw && event) {
     const start = at(f, vw.spot, 0.5);
-    ball = { x: start.x + 10 * start.s, y: start.y - 20 * start.s, s: start.s };
+    // In hand for a punt or a pass; on the tee at the holder's spot for a kick.
+    ball = event === 'kick' ? { x: start.x, y: start.y - 4 * start.s, s: start.s } : { x: start.x + 10 * start.s, y: start.y - 20 * start.s, s: start.s };
     if (last && last.event === event) {
       const r = last.result;
       let to: [number, number];
@@ -296,9 +297,9 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
                 {event === 'pass' &&
                   PASS_DEPTHS.map((d) => <Hound key={d} f={f} yard={vw.spot + d} x={receiverX(d)} num={String(80 + d / 5)} k={choice.pass === d ? 1 : 0.85} />)}
                 {event === 'pass' && <Hound f={f} yard={vw.spot + 12} x={0.4} color={THEM} helmet="#e8e8e8" />}
-                {event === 'kick' && <Hound f={f} yard={vw.spot - 0.5} x={0.46} color="#3a3f4a" />}
+                {event === 'kick' && <Hound f={f} yard={vw.spot + 0.5} x={0.4} color="#3a3f4a" k={0.9} />}
                 {path.slice(0, trail + 1).map((p, i) => (i % 2 === 0 ? <Circle key={i} cx={p.x} cy={p.y} r={1.2} fill="#fff" opacity={0.6} /> : null))}
-                <Hound f={f} yard={vw.spot - 2} x={0.5} num={event === 'pass' ? '7' : '3'} k={1.15} />
+                <Hound f={f} yard={vw.spot - (event === 'kick' ? 5 : 2)} x={event === 'kick' ? 0.64 : 0.5} num={event === 'pass' ? '7' : '3'} k={1.15} />
                 {ball && <Football x={ball.x} y={ball.y} size={Math.max(0.7, ball.s * 1.6)} rot={-40} />}
               </Svg>
             ) : null}

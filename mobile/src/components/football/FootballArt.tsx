@@ -1,6 +1,7 @@
 import React from 'react';
 import { Circle, Ellipse, G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { crowdDots, project, sizeAt, type Perspective } from '../perspective';
+import { font } from '../../theme/tokens';
 
 // Punt, Pass & Kick's field (0298), in 2.5D like every Hound sport: seen
 // from behind the near end, the far end narrower, a stand of fans past the
@@ -47,7 +48,7 @@ export const FieldArt = React.memo(function FieldArt({ f, sponsor }: { f: FieldV
       for (const x of [0.12, 0.88]) {
         const p = at(f, y, x);
         lines.push(
-          <SvgText key={`n${y}${x}`} x={p.x} y={p.y - 3 * p.s} fontSize={sizeAt(v, p.s, 15)} fontWeight="700" fill="#fff" opacity={0.85} textAnchor="middle">
+          <SvgText key={`n${y}${x}`} x={p.x} y={p.y - 3 * p.s} fontSize={sizeAt(v, p.s, 15)} fontFamily={font.headingSemibold} fontWeight="700" fill="#fff" opacity={0.85} textAnchor="middle">
             {n}
           </SvgText>,
         );
@@ -77,7 +78,7 @@ export const FieldArt = React.memo(function FieldArt({ f, sponsor }: { f: FieldV
       {stripes}
       {ez && <Polygon points={quad(f, 0, 110, 1, Math.min(120, f.to))} fill={ENDZONE} />}
       {ez && (
-        <SvgText x={ezMid.x} y={ezMid.y + 4 * ezMid.s} fontSize={sizeAt(v, ezMid.s, 16)} fontWeight="800" fill="#fff" textAnchor="middle" opacity={0.9}>
+        <SvgText x={ezMid.x} y={ezMid.y + 4 * ezMid.s} fontSize={sizeAt(v, ezMid.s, 16)} fontFamily={font.headingSemibold} fontWeight="800" fill="#fff" textAnchor="middle" opacity={0.9}>
           HOUND
         </SvgText>
       )}
@@ -101,7 +102,8 @@ export const FieldArt = React.memo(function FieldArt({ f, sponsor }: { f: FieldV
 // head, ears and helmet. `k` scales it up close.
 export function Hound({ f, yard, x, color = ME, num, ball = false, k = 1, helmet }: { f: FieldView; yard: number; x: number; color?: string; num?: string; ball?: boolean; k?: number; helmet?: string }) {
   const p = at(f, yard, x);
-  const s = sizeAt(f.v, p.s, 1) * 1.45 * k;
+  // sizeAt rounds, so scale from 100 for a smooth size.
+  const s = (sizeAt(f.v, p.s, 100) / 100) * 1.45 * k;
   const X = p.x;
   const Y = p.y;
   return (
@@ -111,7 +113,7 @@ export function Hound({ f, yard, x, color = ME, num, ball = false, k = 1, helmet
       <Rect x={X + 2 * s} y={Y - 12 * s} width={4 * s} height={12 * s} rx={2 * s} fill="#8a5a2b" />
       <Rect x={X - 10 * s} y={Y - 30 * s} width={20 * s} height={20 * s} rx={6 * s} fill={color} />
       {num ? (
-        <SvgText x={X} y={Y - 16 * s} fontSize={9 * s} fontWeight="800" fill="#fff" textAnchor="middle">
+        <SvgText x={X} y={Y - 16 * s} fontSize={9 * s} fontFamily={font.headingSemibold} fontWeight="800" fill="#fff" textAnchor="middle">
           {num}
         </SvgText>
       ) : null}

@@ -88,14 +88,21 @@ export function BreakawayRun({
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
-  // A new field (the next run) starts over.
+  // A new run (another field, kit or run number) starts over; keyed on
+  // the contents, so a parent re-creating the same field doesn't.
+  const setup = useRef({ field, kit });
+  setup.current = { field, kit };
+  const runKey = `${runNo}|${juice}|${spins}|${stiffArms}|${field.map((t) => `${t.y}.${t.lane}`).join(',')}`;
+  const firstKey = useRef(runKey);
   useEffect(() => {
-    run.current = startRun(field, kit);
+    if (firstKey.current === runKey) return;
+    firstKey.current = runKey;
+    run.current = startRun(setup.current.field, setup.current.kit);
     inputs.current = [];
     breakAt.current = {};
     shownLane.current = run.current.lane;
     setPhase('ready');
-  }, [field, kit]);
+  }, [runKey]);
 
   const posNow = useCallback(() => {
     const s = run.current;
@@ -263,7 +270,11 @@ export function BreakawayRun({
           </View>
         )}
         {end && (
-          <View pointerEvents="none" style={[styles.banner, { backgroundColor: end.end === 'td' ? '#ffd24a' : 'rgba(15,17,28,0.86)' }]}>
+          <View
+            pointerEvents="none"
+            // A touchdown's runner is far off in the end zone: the banner goes under it.
+            style={[styles.banner, end.end === 'td' ? { backgroundColor: '#ffd24a', top: '52%' } : { backgroundColor: 'rgba(15,17,28,0.86)' }]}
+          >
             <Text style={[styles.bannerText, end.end === 'td' && { color: '#161826' }]}>{runResultLine(end)}</Text>
             <Text style={[styles.bannerSub, end.end === 'td' && { color: '#161826' }]}>
               {end.end === 'td' ? `${LENGTH} yards + ${TD_BONUS} = ${end.score}` : `${end.score} points`}
