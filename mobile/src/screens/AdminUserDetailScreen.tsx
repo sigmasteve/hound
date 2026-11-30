@@ -248,8 +248,8 @@ export function AdminUserDetailScreen({
                 <Stat label="Last health sync" value={timeAgo(overview.lastHealthSyncAt)} styles={styles} />
               </View>
               <Text style={styles.footNote}>
-                Last health sync is approximate — the most recent day this account synced progress into any
-                challenge, not a direct read of their device connection. A sync with 0 steps still counts.
+                Last health sync is the last time their phone sent Health data: today&rsquo;s steps, a workout, or a
+                challenge&rsquo;s day. A sync with 0 steps still counts.
               </Text>
               {stepsRecent && stepsRecent.days.length > 0 && (
                 <View style={{ gap: 2 }}>
