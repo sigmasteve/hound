@@ -240,7 +240,7 @@ function toRow(r: any): FootballBoardRow {
 
 export async function getFootballBoard(challengeId: string, tab: 'top' | 'friends' | 'club' = 'top'): Promise<FootballBoard> {
   const d = await rpc('football_board', { p_challenge: challengeId, p_tab: tab });
-  return { rows: (d?.rows ?? []).map(toRow), me: d?.me ? toRow(d.me) : null, players: num(d?.players) };
+  return { rows: (d?.rows ?? []).map(toRow), me: d?.me ? { ...toRow(d.me), isMe: true } : null, players: num(d?.played ?? d?.field ?? d?.players) };
 }
 
 export const DEFAULT_FOOTBALL_PRIZES: FootballPrizes = { places: [500, 300, 200], top10: 100, longestRun: 150 };
