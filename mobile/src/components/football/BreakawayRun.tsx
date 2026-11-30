@@ -353,7 +353,10 @@ function RunScene({
   now: number;
 }) {
   const v = useMemo(() => perspective(w, h, { stand: h * 0.15, gap: h * 0.012, near: 0, botW: w * 1.1, a: 0.3, b: 0.3 }), [w, h]);
-  const cam = Math.min(pos, LENGTH + 2);
+  // The camera follows the runner until the end line (10 yards past the
+  // goal line) is just in view, then stays: the last stretch runs away
+  // from it, toward the posts.
+  const cam = Math.min(pos, LENGTH + 13 - AHEAD);
   const f: FieldView = { v, from: FIELD0 + cam - BEHIND, to: FIELD0 + cam + AHEAD };
   // px per figure unit at s = 1.
   const unit = h / 230;
