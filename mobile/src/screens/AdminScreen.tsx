@@ -111,6 +111,8 @@ import { getDerbyOverview, derbySummary } from '../challenges/derbyApi';
 import { DerbyAdminCard } from '../components/DerbyAdminCard';
 import { getShootoutOverview, shootoutSummary } from '../challenges/shootoutApi';
 import { ShootoutAdminCard } from '../components/ShootoutAdminCard';
+import { FootballAdminCard } from '../components/FootballAdminCard';
+import { footballSummary, getFootballOverview } from '../challenges/footballApi';
 import { BoutAdminCard } from '../components/BoutAdminCard';
 import { boutSummary, getBoutOverview } from '../challenges/boutApi';
 import { TitleBoutAdminCard } from '../components/TitleBoutAdminCard';
@@ -289,6 +291,7 @@ export function AdminScreen({
   const [golfLine, setGolfLine] = useState<string | null>(null);
   const [derbyLine, setDerbyLine] = useState<string | null>(null);
   const [shootoutLine, setShootoutLine] = useState<string | null>(null);
+  const [footballLine, setFootballLine] = useState<string | null>(null);
   const [boutLine, setBoutLine] = useState<string | null>(null);
   const [titleBoutLine, setTitleBoutLine] = useState<string | null>(null);
   const [broadcastLine, setBroadcastLine] = useState<string | null>(null);
@@ -425,6 +428,9 @@ export function AdminScreen({
         .catch(() => {});
       getShootoutOverview()
         .then((o) => setShootoutLine(shootoutSummary(o)))
+        .catch(() => {});
+      getFootballOverview()
+        .then((o) => o && setFootballLine(footballSummary(o)))
         .catch(() => {});
       getBoutOverview()
         .then((o) => setBoutLine(boutSummary(o)))
@@ -1176,6 +1182,9 @@ export function AdminScreen({
                   <AdminFold title="Hound Shootout" summary={shootoutLine ?? 'Kicks, goals and top bins'}>
                     <ShootoutAdminCard onChanged={(o) => setShootoutLine(shootoutSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Punt, Pass & Kick" summary={footballLine ?? 'Tries, Breakaway runs and touchdowns'}>
+                    <FootballAdminCard onChanged={(o) => setFootballLine(footballSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Hound Bout" summary={boutLine ?? 'Fights, punches, slips and knockdowns'}>
                     <BoutAdminCard onChanged={(o) => setBoutLine(boutSummary(o))} />
                   </AdminFold>
@@ -1391,16 +1400,16 @@ export function AdminScreen({
                                 </Text>
                               </Pressable>
                               {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
-                              {/* Count Move points (0289): a switch until it starts. */}
-                              {Date.now() < new Date(c.startsAt).getTime() && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
+                              {/* Count Move points (0289): a switch until it starts, or (0299) until anyone joins. */}
+                              {(Date.now() < new Date(c.startsAt).getTime() || c.participantCount === 0) && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
                                 <Pressable
                                   onPress={() => {
                                     const on = !c.countsMove;
                                     Alert.alert(
                                       on ? `Count Move points in ${c.name}?` : `Back to steps only in ${c.name}?`,
                                       on
-                                        ? 'Steps plus every workout, by how hard it is. You can change it until it starts.'
-                                        : 'Only steps will count. You can change it until it starts.',
+                                        ? 'Steps plus every workout, by how hard it is. You can change it until it starts or anyone joins.'
+                                        : 'Only steps will count. You can change it until it starts or anyone joins.',
                                       [
                                         { text: 'Cancel', style: 'cancel' },
                                         {
@@ -1706,7 +1715,7 @@ export function AdminScreen({
                       more="New players meet the core loop first and unlock the rest by sticking around. Bought Bones never count toward this. Leave a kind off to keep it always available."
                     />
                     <View style={{ gap: 12 }}>
-                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'titlebout').map((t) => {
+                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'football' && t.id !== 'titlebout').map((t) => {
                         const gated = gatedKinds.has(t.id);
                         return (
                           <View key={t.id} style={{ gap: 8 }}>

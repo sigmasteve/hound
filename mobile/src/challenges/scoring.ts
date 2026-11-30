@@ -35,6 +35,8 @@ export function usesDeviceSteps(challenge: Challenge): boolean {
     challenge.kind === 'derby' ||
     // So do the Hound Shootout's kicks (0221).
     challenge.kind === 'shootout' ||
+    // And Punt, Pass & Kick's extra tries and Breakaway's juice (0298).
+    challenge.kind === 'football' ||
     // So do a Hound Bout's actions (0225).
     challenge.kind === 'bout' ||
     // And the Title Bout's (0227).
@@ -101,7 +103,7 @@ export function stepsWord(challenge: Pick<Challenge, 'counts'> | null | undefine
 // The kinds that can count Move points (0289; the same list as the
 // server's move_counts_kind_ok): every game whose day is its own steps.
 // Off unless the creator turns it on.
-const MOVE_KINDS = new Set(['steps', 'streak', 'tag', 'rally', 'soccer', 'cricket', 'baseball', 'hoops', 'horse', 'golf', 'derby', 'shootout', 'bout', 'titlebout',
+const MOVE_KINDS = new Set(['steps', 'streak', 'tag', 'rally', 'soccer', 'cricket', 'baseball', 'hoops', 'horse', 'golf', 'derby', 'shootout', 'football', 'bout', 'titlebout',
   // The second batch (0291).
   'chess', 'slots', 'longshot', 'bullseye', 'houndopoly', 'doors', 'packs', 'roulette']);
 export function canCountMove(c: { kind: string; distanceGoalUnit?: string | null; scoringMethod?: string | null }): boolean {
@@ -119,6 +121,8 @@ export function moveBonusSport(kind: string): string | null {
     case 'soccer':
     case 'shootout':
       return 'soccer';
+    case 'football':
+      return 'american football';
     case 'hoops':
     case 'horse':
       return 'basketball';

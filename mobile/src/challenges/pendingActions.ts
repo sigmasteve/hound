@@ -25,6 +25,7 @@ export type PendingActionKind =
   | 'rouletteDuel'
   | 'derbySwing'
   | 'shootoutKick'
+  | 'footballPlay'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -66,6 +67,7 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'golf' &&
     challenge.kind !== 'derby' &&
     challenge.kind !== 'shootout' &&
+    challenge.kind !== 'football' &&
     challenge.kind !== 'bout' &&
     challenge.kind !== 'titlebout' &&
     challenge.kind !== 'roulette' &&
@@ -135,6 +137,8 @@ export interface PendingActionsInput {
   derbySwingsReady?: Map<string, number>;
   // The Hound Shootout (0221): kicks ready to take, for one you've joined.
   shootoutKicksReady?: Map<string, number>;
+  // Punt, Pass & Kick (0298): tries and runs left today, once you've joined.
+  footballReady?: Map<string, number>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -179,6 +183,7 @@ export function computePendingActions({
   chessYourMove = new Map(),
   derbySwingsReady = new Map(),
   shootoutKicksReady = new Map(),
+  footballReady = new Map(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -382,6 +387,16 @@ export function computePendingActions({
           challengeName: c.name,
           kind: 'boutPunches',
           label: `${b.actions} ${b.actions === 1 ? 'exchange' : 'exchanges'} ready in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'football') {
+      const ready = footballReady.get(c.id) ?? 0;
+      if (ready > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'footballPlay',
+          label: `${ready} ${ready === 1 ? 'try' : 'tries'} left in ${c.name}`,
         });
       }
     } else if (c.kind === 'shootout') {

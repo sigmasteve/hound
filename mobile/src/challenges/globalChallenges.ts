@@ -10,7 +10,7 @@ import type { BingoCardType, ChallengeKind, DistanceGoalUnit, DistanceSource } f
 // The kinds that work with an open-ended crowd — the same list
 // publish_global_challenge enforces server-side. Chase, Tag, and
 // Tic-Tac-Go all depend on a small, known group.
-export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'titlebout', 'slots', 'longshot', 'bullseye'];
+export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'titlebout', 'slots', 'longshot', 'bullseye'];
 
 // How long after the start people can still join. 'start' closes
 // joining the moment it begins (only offered for a future start); 'end'
@@ -148,6 +148,14 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     kind: 'shootout',
     durationDays: 7,
     blurb: 'A week of penalty kicks for everyone. Steps buy the kicks, top corners count 2, the keeper learns your habits. Most goals wins.',
+    joinWindow: '3',
+  },
+  {
+    id: 'punt-pass-kick',
+    name: 'Punt, Pass & Kick',
+    kind: 'football',
+    durationDays: 7,
+    blurb: 'A week of football for everyone: three tries a day at a punt, a pass and a field goal, plus Breakaway runs through the tacklers. Steps buy extra tries and juice. Most points wins.',
     joinWindow: '3',
   },
   {

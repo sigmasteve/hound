@@ -1,0 +1,445 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle } from 'react-native-svg';
+import { ArrowLeftIcon } from 'phosphor-react-native';
+import { Text } from '../components/Text';
+import { useTheme } from '../theme/ThemeContext';
+import { font, withAlpha, type Palette } from '../theme/tokens';
+import { useHealthProvider } from '../health/HealthContext';
+import { useStepsWord } from '../challenges/stepsWord';
+import { buzz } from '../celebrate/feedback';
+import { perspective } from '../components/perspective';
+import { FieldArt, Football, Hound, THEM, at, flight, type FieldView } from '../components/football/FootballArt';
+import { BreakawayRun } from '../components/football/BreakawayRun';
+import {
+  EVENT_NAMES,
+  KICK_DISTANCES,
+  PASS_DEPTHS,
+  footballRun,
+  footballTry,
+  getFootballState,
+  ordinal,
+  runsLeft,
+  triesLeft,
+  tryLine,
+  type FootballEvent,
+  type FootballState,
+  type KickEvent,
+} from '../challenges/footballApi';
+
+// Punt, Pass & Kick with Breakaway built in (0298). One tab per event this
+// game uses. Punt, Pass and Kick: pick the pass depth or the kick's
+// distance, then stop the meter twice, power then aim; the server decides
+// the try and the replay follows the ball. Breakaway: the run
+// (BreakawayRun), played live and replayed by the server.
+//
+// The field never scrolls away and the meter and button stay pinned at the
+// bottom (Steve's rule); only today's tries under the field scroll.
+
+type Phase = 'ready' | 'power' | 'aim' | 'waiting' | 'result';
+
+const SWEEP_MS = 1000;
+const AIM_MS = 1300;
+const FLIGHT_MS = 1000;
+
+const meterAt = (ms: number) => {
+  const p = (ms / SWEEP_MS) % 2;
+  return (p <= 1 ? p : 2 - p) * 100;
+};
+const aimAt = (ms: number) => Math.round(Math.sin((ms / AIM_MS) * Math.PI * 2) * 100);
+
+// The green on each meter, as 0298 scores it (power 0-100; aim ±100).
+function powerGreen(e: KickEvent, choice: number, strength: number): [number, number] {
+  if (e === 'punt') return [56, 76];
+  if (e === 'pass') {
+    const i = PASS_DEPTHS.indexOf(choice as (typeof PASS_DEPTHS)[number]);
+    const pt = [45, 62, 80][Math.max(0, i)];
+    const tol = [12, 9, 7][Math.max(0, i)] * strength;
+    return [pt - tol, pt + tol];
+  }
+  const i = KICK_DISTANCES.indexOf(choice as (typeof KICK_DISTANCES)[number]);
+  return [Math.min(100, [45, 60, 75][Math.max(0, i)] / strength), 100];
+}
+function aimGreen(e: KickEvent, choice: number): number {
+  if (e === 'punt') return 80;
+  if (e === 'pass') return 35;
+  return [45, 32, 22][Math.max(0, KICK_DISTANCES.indexOf(choice as (typeof KICK_DISTANCES)[number]))];
+}
+const VERB: Record<KickEvent, string> = { punt: 'Punt', pass: 'Throw', kick: 'Kick' };
+
+// Where each event is seen from (field yards, near to far) and where the
+// ball starts.
+function viewFor(e: KickEvent, choice: number): { from: number; to: number; spot: number } {
+  if (e === 'punt') return { from: 27, to: 120, spot: 35 };
+  if (e === 'pass') return { from: 22, to: 80, spot: 30 };
+  const spot = 110 - (choice - 17);
+  return { from: spot - 8, to: 120, spot };
+}
+
+export function FootballScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const health = useHealthProvider();
+  const { sw } = useStepsWord();
+  const [s, setS] = useState<FootballState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<FootballEvent>('punt');
+  const [choice, setChoice] = useState<Record<KickEvent, number>>({ punt: 0, pass: 25, kick: 40 });
+  const [phase, setPhase] = useState<Phase>('ready');
+  const [t0, setT0] = useState(0);
+  const [now, setNow] = useState(0);
+  const [power, setPower] = useState(0);
+  const [last, setLast] = useState<{ event: KickEvent; choice: number; accuracy: number; score: number; result: Record<string, any>; at: number } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const busy = useRef(false);
+
+  const load = useCallback(async () => {
+    try {
+      const steps = await health
+        .getSnapshot()
+        .then((x) => x.stepsToday)
+        .catch(() => null);
+      const st = await getFootballState(challengeId, steps);
+      setS(st);
+      setTab((t) => (st.events.includes(t) ? t : st.events[0] ?? 'punt'));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load the game.');
+    }
+  }, [challengeId, health]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // The meters and the ball's flight run on the frame clock.
+  useEffect(() => {
+    if (phase !== 'power' && phase !== 'aim' && !(phase === 'result' && last && Date.now() - last.at < FLIGHT_MS + 100)) return;
+    let raf = 0;
+    const tick = () => {
+      setNow(Date.now());
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, last]);
+
+  const event: KickEvent | null = tab === 'run' ? null : tab;
+  const left = s && event ? triesLeft(s, event) : 0;
+
+  const press = async () => {
+    if (!s || !event || busy.current) return;
+    if (phase === 'ready' || phase === 'result') {
+      if (left <= 0) return;
+      setLast(null);
+      setMsg(null);
+      setT0(Date.now());
+      setNow(Date.now());
+      setPhase('power');
+      return;
+    }
+    if (phase === 'power') {
+      setPower(meterAt(Date.now() - t0));
+      setT0(Date.now());
+      setPhase('aim');
+      buzz('light');
+      return;
+    }
+    if (phase === 'aim') {
+      const accuracy = aimAt(Date.now() - t0);
+      busy.current = true;
+      setPhase('waiting');
+      try {
+        const r = await footballTry(challengeId, event, choice[event], power, accuracy);
+        setS(r.state);
+        setLast({ event, choice: choice[event], accuracy, score: r.score, result: r.result, at: Date.now() });
+        setNow(Date.now());
+        setMsg(`${tryLine({ event, choice: choice[event], score: r.score, result: r.result })} · ${r.score} pts`);
+        buzz(r.score > 0 ? 'success' : 'light');
+      } catch (e) {
+        Alert.alert('That didn’t go through', e instanceof Error ? e.message : 'Try again.');
+      } finally {
+        busy.current = false;
+        setPhase('result');
+      }
+    }
+  };
+
+  const onRunDone = async (inputs: Parameters<typeof footballRun>[1]) => {
+    try {
+      const r = await footballRun(challengeId, inputs);
+      setS(r.state);
+      setMsg(
+        r.end === 'td'
+          ? `Touchdown! ${r.score} pts${r.tdBonusTry ? ' · +1 try for Punt, Pass & Kick today' : ''}`
+          : r.end === 'tired'
+            ? `Out of juice after ${r.yards} yds · ${r.score} pts`
+            : `Tackled after ${r.yards} yds · ${r.score} pts`,
+      );
+    } catch (e) {
+      Alert.alert('That run didn’t go through', e instanceof Error ? e.message : 'Try again.');
+      load();
+    }
+  };
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (Math.abs(width - size.w) > 1 || Math.abs(height - size.h) > 1) setSize({ w: width, h: height });
+  };
+
+  if (!s) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <Header styles={styles} colors={colors} title="Punt, Pass & Kick" onBack={onBack} />
+        {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
+      </SafeAreaView>
+    );
+  }
+
+  const tries = event ? s.today.filter((t) => t.event === event) : [];
+  const vw = event ? viewFor(event, choice[event]) : null;
+  const f: FieldView | null = vw && size.w > 0 ? { v: perspective(size.w, size.h, { stand: size.h * 0.16, a: 0.3, b: 0.62 }), from: vw.from, to: vw.to } : null;
+
+  // The ball: on the tee, or along its flight in the replay.
+  let ball: { x: number; y: number; s: number } | null = null;
+  let path: { x: number; y: number; s: number }[] = [];
+  let trail = -1;
+  if (f && vw && event) {
+    const start = at(f, vw.spot, 0.5);
+    // In hand for a punt or a pass; on the tee at the holder's spot for a kick.
+    ball = event === 'kick' ? { x: start.x, y: start.y - 4 * start.s, s: start.s } : { x: start.x + 10 * start.s, y: start.y - 20 * start.s, s: start.s };
+    if (last && last.event === event) {
+      const r = last.result;
+      let to: [number, number];
+      if (event === 'punt') to = [Math.min(118, vw.spot + Number(r.distance ?? 40)), 0.5 + Number(r.lateral ?? 0) / 100];
+      else if (event === 'pass') {
+        const d = last.choice;
+        const miss = r.outcome === 'short' ? -6 : r.outcome === 'overthrown' ? 9 : 0;
+        to = [vw.spot + d + miss, receiverX(d) + (r.outcome === 'wide' ? 0.14 : 0)];
+      } else {
+        const a = last.accuracy;
+        to = r.made ? [120, 0.5 + Math.max(-0.05, Math.min(0.05, a / 2000))] : r.outcome === 'short' ? [Math.min(118, vw.spot + last.choice - 6), 0.5] : [120, r.outcome === 'wide_left' ? 0.36 : 0.64];
+      }
+      path = flight(f, [vw.spot, 0.5], to, event === 'pass' ? 60 : 150);
+      const k = Math.min(1, (now - last.at) / FLIGHT_MS);
+      trail = Math.round(k * (path.length - 1));
+      ball = path[trail];
+    }
+  }
+
+  const pg = event ? powerGreen(event, choice[event], s.strength) : [0, 0];
+  const ag = event ? aimGreen(event, choice[event]) : 0;
+  const pMark = phase === 'power' ? meterAt(now - t0) : phase === 'ready' ? null : power;
+  const aMark = phase === 'aim' ? aimAt(now - t0) : null;
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <Header styles={styles} colors={colors} title="Punt, Pass & Kick" onBack={onBack} />
+      <View style={styles.strip}>
+        <Text style={styles.small}>
+          Day {s.dayNo} of {s.days} · today {s.todayScore} pts
+        </Text>
+        <Text style={styles.stripBold}>
+          {s.total} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
+        </Text>
+      </View>
+      <View style={styles.tabs}>
+        {s.events.map((e) => (
+          <Pressable
+            key={e}
+            onPress={() => {
+              if (phase === 'power' || phase === 'aim' || phase === 'waiting') return;
+              setTab(e);
+              setLast(null);
+              setMsg(null);
+              setPhase('ready');
+            }}
+            style={[styles.tab, tab === e && styles.tabOn]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === e }}
+          >
+            <Text style={[styles.tabText, tab === e && styles.tabTextOn]}>{EVENT_NAMES[e]}</Text>
+            <Text style={[styles.tabSub, tab === e && styles.tabTextOn]}>{e === 'run' ? `${runsLeft(s)} left` : `${triesLeft(s, e)} left`}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === 'run' ? (
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.small, styles.pad]}>
+            {s.points.toLocaleString()} {sw} today · juice {s.run.juice} yds · best run {s.run.bestYards ?? 0} yds
+            {s.run.tdToday ? ' · TD today!' : ''}
+          </Text>
+          {msg ? <Text style={[styles.msg, styles.pad]}>{msg}</Text> : null}
+          {s.run.field && runsLeft(s) > 0 ? (
+            <BreakawayRun
+              key={`${s.run.runNo}-${s.run.runsUsed}`}
+              field={s.run.field}
+              juice={s.run.juice}
+              spins={s.run.spins}
+              stiffArms={s.run.stiffArms}
+              runNo={s.run.runNo}
+              runsLeft={runsLeft(s)}
+              onDone={(inputs) => onRunDone(inputs)}
+            />
+          ) : (
+            <Text style={[styles.done, styles.pad]}>
+              {s.over ? 'The game is over.' : `No runs left today. More ${sw} tomorrow means more juice and more runs.`}
+            </Text>
+          )}
+        </View>
+      ) : (
+        <>
+          <View style={styles.field} onLayout={onLayout}>
+            {f && vw && event ? (
+              <Svg width={size.w} height={size.h}>
+                <FieldArt f={f} />
+                {event === 'pass' &&
+                  PASS_DEPTHS.map((d) => <Hound key={d} f={f} yard={vw.spot + d} x={receiverX(d)} num={String(80 + d / 5)} k={choice.pass === d ? 1 : 0.85} />)}
+                {event === 'pass' && <Hound f={f} yard={vw.spot + 12} x={0.4} color={THEM} helmet="#e8e8e8" />}
+                {event === 'kick' && <Hound f={f} yard={vw.spot + 0.5} x={0.4} color="#3a3f4a" k={0.9} />}
+                {path.slice(0, trail + 1).map((p, i) => (i % 2 === 0 ? <Circle key={i} cx={p.x} cy={p.y} r={1.2} fill="#fff" opacity={0.6} /> : null))}
+                <Hound f={f} yard={vw.spot - (event === 'kick' ? 5 : 2)} x={event === 'kick' ? 0.64 : 0.5} num={event === 'pass' ? '7' : '3'} k={1.15} />
+                {ball && <Football x={ball.x} y={ball.y} size={Math.max(0.7, ball.s * 1.6)} rot={-40} />}
+              </Svg>
+            ) : null}
+            {msg ? (
+              <View style={styles.banner}>
+                <Text style={styles.bannerText}>{msg}</Text>
+              </View>
+            ) : null}
+          </View>
+          {event && event !== 'punt' && (
+            <View style={styles.chips}>
+              {(event === 'pass' ? PASS_DEPTHS : KICK_DISTANCES).map((c) => (
+                <Pressable
+                  key={c}
+                  onPress={() => phase !== 'power' && phase !== 'aim' && phase !== 'waiting' && setChoice((x) => ({ ...x, [event]: c }))}
+                  style={[styles.chip, choice[event] === c && styles.chipOn]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: choice[event] === c }}
+                >
+                  <Text style={[styles.chipText, choice[event] === c && styles.tabTextOn]}>
+                    {event === 'pass' ? `${c} yds · ${Math.round(c * 1.5)} pts` : `${c} yd FG · ${c} pts`}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          <ScrollView style={styles.list} contentContainerStyle={{ gap: 4, paddingHorizontal: 14, paddingBottom: 6 }}>
+            <Text style={styles.small}>
+              {s.points.toLocaleString()} {sw} today
+              {s.tries.extraTotal > 0 ? ` · ${s.tries.extraTotal - s.tries.extraUsed} extra ${s.tries.extraTotal - s.tries.extraUsed === 1 ? 'try' : 'tries'} left` : ''}
+              {s.tries.nextExtraAt != null ? ` · next extra try at ${s.tries.nextExtraAt.toLocaleString()}` : ''}
+            </Text>
+            {tries.length === 0 ? (
+              <Text style={styles.small}>No {event ? EVENT_NAMES[event].toLowerCase() : ''} tries yet today. Your best one counts.</Text>
+            ) : (
+              tries.map((t) => (
+                <View key={t.n} style={styles.tryRow}>
+                  <Text style={[styles.small, { flex: 1 }]}>{tryLine(t)}</Text>
+                  <Text style={[styles.tryPts, s.best[t.event] === t.score && t.score > 0 && { color: colors.green }]}>{t.score}</Text>
+                </View>
+              ))
+            )}
+          </ScrollView>
+          <View style={styles.pin}>
+            <Meter label="Power" from={0} to={100} green={pg} mark={pMark} styles={styles} />
+            <Meter label="Aim" from={-100} to={100} green={[-ag, ag]} mark={aMark ?? (phase === 'result' ? (last?.accuracy ?? null) : null)} styles={styles} />
+            <Pressable
+              onPress={press}
+              disabled={phase === 'waiting' || ((phase === 'ready' || phase === 'result') && left <= 0) || !s.joined || s.over}
+              style={[styles.btn, (phase === 'waiting' || ((phase === 'ready' || phase === 'result') && left <= 0) || !s.joined || s.over) && styles.btnOff]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.btnText}>
+                {!s.joined
+                  ? 'Join to play'
+                  : s.over
+                    ? 'The game is over'
+                    : phase === 'power'
+                      ? 'Set the power'
+                      : phase === 'aim'
+                        ? 'Set the aim'
+                        : phase === 'waiting'
+                          ? '…'
+                          : left <= 0
+                            ? 'No tries left today'
+                            : `${event ? VERB[event] : ''}${phase === 'result' ? ' again' : ''} · ${left} left`}
+              </Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+
+// Receivers across the field by depth: short left, medium middle, deep right.
+const receiverX = (d: number) => (d === 10 ? 0.25 : d === 25 ? 0.55 : 0.78);
+
+function Meter({ label, from, to, green, mark, styles }: { label: string; from: number; to: number; green: [number, number] | number[]; mark: number | null; styles: Styles }) {
+  const pct = (v: number) => `${Math.max(0, Math.min(100, ((v - from) / (to - from)) * 100))}%` as const;
+  return (
+    <View style={styles.meterRow}>
+      <Text style={styles.meterLabel}>{label}</Text>
+      <View style={styles.meter}>
+        <View style={[styles.meterGreen, { left: pct(green[0]), width: `${Math.max(2, ((green[1] - green[0]) / (to - from)) * 100)}%` }]} />
+        {mark != null && <View style={[styles.meterMark, { left: pct(mark) }]} />}
+      </View>
+    </View>
+  );
+}
+
+function Header({ styles, colors, title, onBack }: { styles: Styles; colors: Palette; title: string; onBack: () => void }) {
+  return (
+    <View style={styles.header}>
+      <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+        <ArrowLeftIcon size={22} color={colors.accent} />
+      </Pressable>
+      <Text style={styles.title}>{title}</Text>
+      <View style={{ width: 22 }} />
+    </View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+function makeStyles(colors: Palette) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.bg },
+    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+    title: { flex: 1, textAlign: 'center', fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
+    error: { padding: 20, color: colors.amber },
+    pad: { paddingHorizontal: 14 },
+    strip: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 12, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.surface },
+    stripBold: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },
+    small: { fontSize: 12.5, color: withAlpha(colors.text, 0.65) },
+    tabs: { flexDirection: 'row', gap: 6, marginHorizontal: 12, marginTop: 8 },
+    tab: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.06) },
+    tabOn: { backgroundColor: colors.accent },
+    tabText: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },
+    tabSub: { fontSize: 11, color: withAlpha(colors.text, 0.6) },
+    tabTextOn: { color: '#fff' },
+    field: { flex: 1, marginTop: 8, minHeight: 220, overflow: 'hidden' },
+    banner: { position: 'absolute', left: 12, right: 12, bottom: 10, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10 },
+    bannerText: { color: '#fff', textAlign: 'center', fontFamily: font.headingSemibold, fontSize: 14 },
+    msg: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text, marginTop: 4 },
+    done: { marginTop: 30, textAlign: 'center', color: withAlpha(colors.text, 0.7) },
+    chips: { flexDirection: 'row', gap: 6, marginHorizontal: 12, marginTop: 8 },
+    chip: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.06) },
+    chipOn: { backgroundColor: colors.green },
+    chipText: { fontSize: 12, fontFamily: font.headingSemibold, color: colors.text },
+    list: { maxHeight: 92, marginTop: 6 },
+    tryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    tryPts: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },
+    pin: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 6, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.15) },
+    meterRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    meterLabel: { width: 44, fontSize: 12, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.7) },
+    meter: { flex: 1, height: 14, borderRadius: 7, backgroundColor: withAlpha(colors.text, 0.12), overflow: 'hidden' },
+    meterGreen: { position: 'absolute', top: 0, bottom: 0, backgroundColor: colors.green, opacity: 0.85 },
+    meterMark: { position: 'absolute', top: -2, bottom: -2, width: 4, marginLeft: -2, borderRadius: 2, backgroundColor: colors.text },
+    btn: { backgroundColor: colors.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+    btnOff: { opacity: 0.45 },
+    btnText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 16 },
+  });
+}

@@ -23,6 +23,7 @@ export type ChallengeKind =
   | 'packs'
   | 'derby'
   | 'shootout'
+  | 'football'
   | 'bout'
   | 'titlebout'
   | 'roulette'

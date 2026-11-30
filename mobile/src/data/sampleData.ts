@@ -83,6 +83,7 @@ export type ChallengeKind =
   | 'packs'
   | 'derby'
   | 'shootout'
+  | 'football'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -287,6 +288,14 @@ export const CHALLENGE_TYPES: {
     desc: 'Everyone steps up to the penalty spot for a week. Your steps buy the kicks, one every 1,000, up to 20 a day. Aim at one of six spots, then stop the power meter in the green. The top corners count 2. The keeper learns your habits, and a strength workout puts pace on your kicks. Most goals wins.',
     tint: '#1f5a3a',
     iconColor: '#cdebd6',
+  },
+  // Global only (0298_football.sql): Punt, Pass & Kick with Breakaway.
+  {
+    id: 'football',
+    name: 'Punt, Pass & Kick',
+    desc: 'Football for everyone for a week. Every day: three tries each at a punt, a pass and a field goal (stop the meter twice, power then aim), and Breakaway runs: your hound returns a kickoff through tacklers while you juke, spin and stiff-arm. Each event’s best counts. Steps (or Move points) buy extra tries and the run’s juice, and a touchdown earns one more try. Most points wins.',
+    tint: '#2f5a2a',
+    iconColor: '#d6f0c8',
   },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {

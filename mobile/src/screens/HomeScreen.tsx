@@ -141,6 +141,7 @@ import { getBoutLive, type BoutLive } from '../challenges/boutApi';
 import { getTitleBout, type TitleBout } from '../challenges/titleBoutApi';
 import { TitleBeltBadge } from '../components/TitleBoutCard';
 import { conversion, getShootoutBoard, getShootoutLive, shootoutPos, type ShootoutBoard, type ShootoutLive } from '../challenges/shootoutApi';
+import { getFootballState, playsLeft } from '../challenges/footballApi';
 import { HorseBoard, horseCourt } from '../components/HorseCard';
 import {
   ChecklistPinned,
@@ -2461,6 +2462,17 @@ export function HomeScreen({
             .filter((r) => r.challenge.kind === 'slots')
             .map(async (r): Promise<readonly [string, SlotsGame | null]> => [r.challenge.id, await getSlots(r.challenge.id).catch(() => null)]),
         );
+        // Punt, Pass & Kick (0298): tries and runs left today.
+        const footballEntriesP = Promise.all(
+          activeResults
+            .filter((r) => r.challenge.kind === 'football')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getFootballState(r.challenge.id)
+                .then(playsLeft)
+                .catch(() => 0),
+            ]),
+        );
         // Bullseye (0249): arrows ready to shoot.
         const bullseyeEntriesP = Promise.all(
           activeResults
@@ -2609,6 +2621,7 @@ export function HomeScreen({
         const chessMap = new Map((await chessEntriesP).filter((e): e is readonly [string, ChessGame] => e[1] !== null));
         const rouletteMap = new Map((await rouletteEntriesP).filter((e): e is readonly [string, RouletteGame] => e[1] !== null));
         const slotsMap = new Map((await slotsEntriesP).filter((e): e is readonly [string, SlotsGame] => e[1] !== null));
+        const footballMap = new Map((await footballEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
         const bullseyeMap = new Map((await bullseyeEntriesP).filter((e): e is readonly [string, BullseyeGame] => e[1] !== null));
         const packMap = new Map(packEntries.filter((e): e is readonly [string, PackWarsGame] => e[1] !== null));
@@ -2646,6 +2659,7 @@ export function HomeScreen({
               }),
             ),
             slotsReady: new Map([...slotsMap].map(([id, g]) => [id, slotsWaiting(g)] as const)),
+            footballReady: footballMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),
             bullseyeReady: new Map([...bullseyeMap].map(([id, g]) => [id, bullseyeWaiting(g)] as const)),
             cricketBallsReady: new Map(

@@ -193,6 +193,27 @@ square under them. The server holds the rules (`chess_legal`, a PL/pgSQL
 engine checked against the standard perft counts in test 128) and sends
 the moves you may make; the app never decides what's legal.
 
+Punt, Pass & Kick (0297/0298, `FootballScreen.tsx`, kind `football`,
+Global-first like the Shootout) has Breakaway built in. Each day: three
+tries each at a punt (from your 35), a pass (10/25/40 yards) and a field
+goal (30/40/50), stopping a meter twice (power, then aim; the server
+decides the try, `football_try`), and Breakaway runs
+(`components/football/BreakawayRun.tsx`): a kickoff return through 12
+tacklers in 5 lanes, seen from behind the runner, juke / spin / stiff-arm.
+The phone plays the run live with `challenges/breakaway.ts` and the server
+replays the inputs with `football_sim` (0298): the two are the same rules,
+so change them together. The day's tacklers are seeded per challenge, day
+and run, the same for everyone. Each event's best counts; an admin picks
+which events a Global uses in Create (`football_setup_global` `events`: the
+mix and match). The halves feed each other: a Breakaway TD is an extra try
+that day; steps (or Move points) buy extra tries (1 per 2,500, up to 3), the
+run's juice (15 + points / 200 yards) and more runs (2 + 1 per 5,000, up to
+4); workouts today add spins, strength days stiff-arms (both stay on in a
+Move points game, and each run starts with the full kit; Steve, Nov 2026,
+while testing). Fields through
+`components/football/FootballArt.tsx` (`FieldArt`, `Hound`, `Football`,
+`at()` over `project()`).
+
 ## Move points
 
 Move points (0270, `src/move/`) count every kind of movement: 1 point =
@@ -244,8 +265,9 @@ special. Since 0289 that's every kind whose day is its own snapshot
 steps, Streak, a steps Distance pool, a steps Hunt, Tag/Chase, Rally,
 Soccer, Cricket, Baseball, Hoops, H-O-R-S-E, Golf, the Derby, the
 Shootout, Bout, Title Bout), off unless the creator turns it on (Steve:
-"intentional"), and an admin's switch for a Global before it starts
-(`admin_set_challenge_counts`). In those, workout bonuses are off
+"intentional"), and an admin's switch for a Global before it starts, or until
+anyone joins (`admin_set_challenge_counts`, 0299: a Global starting
+"Today" begins at midnight, so the morning's steps and workouts count). In those, workout bonuses are off
 because the workout is already in the Move points, except the game's own
 sport (Steve): games call `game_sport_bonus` / `game_cardio_min` with
 their challenge, Golf's `golf_workouts` keeps only golf. Anything that
