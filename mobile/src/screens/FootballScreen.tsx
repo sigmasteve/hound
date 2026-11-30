@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Ellipse, Polyline } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Polyline } from 'react-native-svg';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
@@ -9,9 +9,10 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
 import { useStepsWord } from '../challenges/stepsWord';
 import { buzz } from '../celebrate/feedback';
-import { perspective } from '../components/perspective';
-import { FieldArt, Football, Hound, THEM, at, flight, type FieldView } from '../components/football/FootballArt';
+import { perspective, sizeAt } from '../components/perspective';
+import { FieldArt, Football, Hound, Official, THEM, at, flight, type FieldView } from '../components/football/FootballArt';
 import { SpinSlider, spinWord } from '../components/football/SpinSlider';
+import { APPROACH_S, POST_AFTER_S, kickBallAt, kickFrame, kickPath, type KickOutcome } from '../components/football/kickPlay';
 import { AFTER_CATCH_S, passFrame, routeLine, type PassOutcome } from '../components/football/passPlay';
 import { BreakawayRun } from '../components/football/BreakawayRun';
 import {
@@ -72,8 +73,6 @@ function aimGreen(e: KickEvent, choice: number): number {
 }
 const VERB: Record<KickEvent, string> = { punt: 'Punt', pass: 'Throw', kick: 'Kick' };
 
-// Where each event is seen from (field yards, near to far) and where the
-// ball starts.
 // A tab's tries: the event's own, and the shared extras apart, so three
 // tabs don't each count the same extras ("3 + 4 extra").
 function ownLeftLine(s: FootballState, e: KickEvent): string {
@@ -82,10 +81,12 @@ function ownLeftLine(s: FootballState, e: KickEvent): string {
   return extra > 0 ? `${own} + ${extra} extra` : `${own} left`;
 }
 
+// Where each event is seen from (field yards, near to far) and where the
+// ball starts. A field goal is held its distance from the posts (yard 120).
 function viewFor(e: KickEvent, choice: number): { from: number; to: number; spot: number } {
   if (e === 'punt') return { from: 27, to: 120, spot: 35 };
   if (e === 'pass') return { from: 22, to: 80, spot: 30 };
-  const spot = 110 - (choice - 17);
+  const spot = 120 - choice;
   return { from: spot - 8, to: 120, spot };
 }
 
@@ -130,7 +131,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
 
   // The meters and the ball's flight run on the frame clock.
   useEffect(() => {
-    if (phase !== 'power' && phase !== 'aim' && phase !== 'waiting' && !(phase === 'result' && last && Date.now() - last.at < FLIGHT_MS + Math.max(AFTER_CATCH_S * 1000, BOUNCE_MS) + 100)) return;
+    if (phase !== 'power' && phase !== 'aim' && phase !== 'waiting' && !(phase === 'result' && last && Date.now() - last.at < FLIGHT_MS + Math.max(AFTER_CATCH_S * 1000, BOUNCE_MS, (APPROACH_S + POST_AFTER_S) * 1000) + 100)) return;
     let raf = 0;
     const tick = () => {
       setNow(Date.now());
@@ -215,7 +216,26 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
 
   const tries = event ? s.today.filter((t) => t.event === event) : [];
   const vw = event ? viewFor(event, choice[event]) : null;
-  const f: FieldView | null = vw && size.w > 0 ? { v: perspective(size.w, size.h, { stand: size.h * 0.16, a: 0.3, b: 0.62 }), from: vw.from, to: vw.to } : null;
+  // The field goal (kickPlay): seconds since the snap, the kick once it's
+  // back, and the camera pushing in on the uprights as the ball flies.
+  const kickT = event === 'kick' && snapAt && phase !== 'ready' ? (now - snapAt) / 1000 : 0;
+  const kicked = event === 'kick' && last && last.event === 'kick' && snapAt ? { at: (last.at - snapAt) / 1000, made: !!last.result.made } : null;
+  const kickK = kicked ? Math.max(0, Math.min(1, (kickT - kicked.at - APPROACH_S) / (FLIGHT_MS / 1000))) : 0;
+  const zoom = kickK * kickK;
+  const f: FieldView | null =
+    vw && size.w > 0 ? { v: perspective(size.w, size.h, { stand: size.h * 0.16, a: 0.3, b: 0.62 }), from: vw.from, to: vw.to } : null;
+  // The camera: scale up around the uprights (between the crossbar and their
+  // tops) and bring them to the middle of the view.
+  let camera: string | undefined;
+  if (f && zoom > 0) {
+    const post = at(f, 120, 0.5);
+    const fx = post.x;
+    const fy = post.y - 50 * (sizeAt(f.v, post.s, 100) / 100);
+    const Z = 1 + 1.1 * zoom;
+    const cx = fx + (size.w / 2 - fx) * zoom;
+    const cy = fy + (size.h * 0.55 - fy) * zoom;
+    camera = `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${Z.toFixed(3)}) translate(${(-fx).toFixed(1)} ${(-fy).toFixed(1)})`;
+  }
 
   // The ball: on the tee, or along its flight in the replay.
   let ball: { x: number; y: number; s: number } | null = null;
@@ -224,12 +244,14 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   let ballRot = -40;
   // Under a bouncing punt, so the hops read.
   let ballShadow: { x: number; y: number; s: number } | null = null;
+  // The ball just hit an upright.
+  let kickClank = false;
   if (f && vw && event) {
     const start = at(f, vw.spot, 0.5);
     // In hand for a punt or a pass; on the tee at the holder's spot for a kick.
     ball = event === 'kick' ? { x: start.x, y: start.y - 4 * start.s, s: start.s } : { x: start.x + 10 * start.s, y: start.y - 20 * start.s, s: start.s };
-    if (event === 'pass') {
-      // The pass play draws its own ball (passPlay).
+    if (event === 'pass' || event === 'kick') {
+      // The pass and the field goal are plays that draw their own ball.
       ball = null;
     } else if (last && last.event === event) {
       const r = last.result;
@@ -274,6 +296,28 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
           FLIGHT_MS / 1000,
         )
       : null;
+  // The field goal as a play.
+  const kp = f && vw && event === 'kick' ? kickFrame(vw.spot, kickT, kicked, FLIGHT_MS / 1000) : null;
+  if (f && vw && kp) {
+    if (kp.ball.kind === 'snap') {
+      const p = at(f, kp.ball.at.yard, kp.ball.at.x);
+      ball = { x: p.x, y: p.y - (4 + kp.ball.lift * 28) * p.s, s: p.s };
+      ballRot = -90;
+    } else if (kp.ball.kind === 'tee') {
+      const p = at(f, kp.ball.at.yard, kp.ball.at.x);
+      ball = { x: p.x, y: p.y - 4 * p.s, s: p.s };
+      ballRot = -80;
+    } else if (last) {
+      const kpath = kickPath(vw.spot, last.choice, String(last.result.outcome ?? (last.result.made ? 'good' : 'short')) as KickOutcome, last.accuracy, aimGreen('kick', last.choice));
+      const after = kickT - kicked!.at - APPROACH_S - FLIGHT_MS / 1000;
+      const b = kickBallAt(vw.spot, kpath, kp.ball.k, Math.max(0, after));
+      const g = at(f, b.yard, b.x);
+      ball = { x: g.x, y: g.y - b.h * (sizeAt(f.v, g.s, 100) / 100), s: g.s };
+      ballShadow = b.h > 2 ? { x: g.x, y: g.y, s: g.s } : null;
+      ballRot = -60 + 720 * kp.ball.k + 360 * Math.max(0, after);
+      if (kpath.post !== 'none' && after >= 0 && after < 0.12) kickClank = true;
+    }
+  }
   if (f && play && play.flightK != null) {
     path = flight(f, [play.from.yard, play.from.x], [play.to.yard, play.to.x], 60);
     trail = Math.round(play.flightK * (path.length - 1));
@@ -348,6 +392,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
           <View style={styles.field} onLayout={onLayout}>
             {f && vw && event ? (
               <Svg width={size.w} height={size.h}>
+                <G transform={camera}>
                 <FieldArt f={f} />
                 {play && phase === 'ready' && (
                   <Polyline
@@ -374,15 +419,32 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
                   ]
                     .sort((a, b) => b.yard - a.yard)
                     .map((h) => h.node)}
-                {event === 'kick' && <Hound f={f} yard={vw.spot + 0.5} x={0.4} color="#3a3f4a" k={0.9} />}
+                {kp && (
+                  <>
+                    {[0.3, 0.7].map((x) => (
+                      <Official key={x} f={f} yard={119.6} x={x} signal={kp.signal} wave={kickT} />
+                    ))}
+                    {[
+                      ...kp.rush.map((r, i) => ({ yard: r.yard, node: <Hound key={`x${i}`} f={f} yard={r.yard} x={r.x} color={THEM} helmet="#e8e8e8" k={0.85} /> })),
+                      ...kp.line.map((r, i) => ({ yard: r.yard, node: <Hound key={`o${i}`} f={f} yard={r.yard} x={r.x} num={i === 2 ? '55' : String(60 + i)} k={0.85} /> })),
+                      { yard: kp.holder.yard, node: <Hound key="h" f={f} yard={kp.holder.yard} x={kp.holder.x} num="12" k={0.95} /> },
+                      { yard: kp.kicker.yard, node: <Hound key="k" f={f} yard={kp.kicker.yard} x={kp.kicker.x} num="3" k={1.15} /> },
+                    ]
+                      // Far to near, so nearer hounds stand in front.
+                      .sort((a, b) => b.yard - a.yard)
+                      .map((h) => h.node)}
+                    {kickClank && ball && <Circle cx={ball.x} cy={ball.y} r={14 * Math.max(0.6, ball.s * 1.6)} fill="none" stroke="#ffd24a" strokeWidth={3} opacity={0.9} />}
+                  </>
+                )}
                 {path.slice(0, trail + 1).map((p, i) => (i % 2 === 0 ? <Circle key={i} cx={p.x} cy={p.y} r={1.2} fill="#fff" opacity={0.6} /> : null))}
                 {play ? (
                   <Hound f={f} yard={play.qb.yard} x={play.qb.x} num="7" ball={!last || last.event !== 'pass'} k={1.15} />
-                ) : (
-                  <Hound f={f} yard={vw.spot - (event === 'kick' ? 5 : 2)} x={event === 'kick' ? 0.64 : 0.5} num="3" k={1.15} />
+                ) : kp ? null : (
+                  <Hound f={f} yard={vw.spot - 2} x={0.5} num="3" k={1.15} />
                 )}
                 {ballShadow && <Ellipse cx={ballShadow.x} cy={ballShadow.y} rx={7 * Math.max(0.5, ballShadow.s * 1.6)} ry={2.2 * Math.max(0.5, ballShadow.s * 1.6)} fill="#000" opacity={0.3} />}
                 {ball && <Football x={ball.x} y={ball.y} size={Math.max(0.7, ball.s * 1.6)} rot={ballRot} />}
+                </G>
               </Svg>
             ) : null}
             {msg ? (

@@ -200,7 +200,10 @@ goal (30/40/50), stopping a meter twice (power, then aim; the server
 decides the try, `football_try`; a punt rolls after it lands and
 its spin slider, `SpinSlider`, trades carry for roll, 0300; the pass is a
 play, receivers running routes while you stop the meters, drawn by
-`components/football/passPlay.ts`), and Breakaway runs
+`components/football/passPlay.ts`; the field goal too, `kickPlay.ts`: snap,
+hold, the lines and the rush, the kicker's steps, then the camera scales up
+on the uprights (posts at the players' scale, `GOAL_BAR` / `GOAL_TOP`) to
+show it through, off the post or wide, the officials signalling), and Breakaway runs
 (`components/football/BreakawayRun.tsx`): a kickoff return through 12
 tacklers in 5 lanes, seen from behind the runner, juke / spin / stiff-arm.
 The phone plays the run live with `challenges/breakaway.ts` and the server
