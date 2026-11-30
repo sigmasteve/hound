@@ -170,13 +170,15 @@ export interface FootballTryResult {
   state: FootballState;
 }
 
-export async function footballTry(challengeId: string, event: KickEvent, choice: number, power: number, accuracy: number): Promise<FootballTryResult> {
+// A punt's spin (0300): -100 backspin to 100 topspin; other events send 0.
+export async function footballTry(challengeId: string, event: KickEvent, choice: number, power: number, accuracy: number, spin = 0): Promise<FootballTryResult> {
   const d = await rpc('football_try', {
     p_challenge: challengeId,
     p_event: event,
     p_choice: choice,
     p_power: Math.round(power),
     p_accuracy: Math.round(accuracy),
+    ...(event === 'punt' && spin !== 0 ? { p_spin: Math.round(spin) } : {}),
   });
   return { score: num(d?.score), result: d?.result ?? {}, state: toFootballState(d?.state) };
 }
@@ -259,6 +261,8 @@ export interface FootballOverview {
   players: number;
   players7d: number;
   tries7d: Record<KickEvent, number>;
+  // How this week's punts were spun (0300).
+  puntSpin7d: { back: number; none: number; top: number };
   runs7d: number;
   tds7d: number;
   avgDayScore7d: number | null;
@@ -274,6 +278,7 @@ export async function getFootballOverview(): Promise<FootballOverview | null> {
     players: num(d.players),
     players7d: num(d.players_7d),
     tries7d: { punt: num(d.tries_7d?.punt), pass: num(d.tries_7d?.pass), kick: num(d.tries_7d?.kick) },
+    puntSpin7d: { back: num(d.punt_spin_7d?.back), none: num(d.punt_spin_7d?.none), top: num(d.punt_spin_7d?.top) },
     runs7d: num(d.runs_7d),
     tds7d: num(d.tds_7d),
     avgDayScore7d: numOrNull(d.avg_day_score_7d),
@@ -297,7 +302,20 @@ export function tryLine(t: { event: KickEvent; choice: number; score: number; re
   const r = t.result ?? {};
   if (t.event === 'punt') {
     const d = num(r.distance);
-    return r.outcome === 'touchback' ? `${d} yds · touchback` : r.outcome === 'inside10' ? `${d} yds · inside the 10` : r.outcome === 'shank' ? `${d} yds · shanked` : `${d} yds`;
+    const sp = num(r.spin);
+    const spun = sp > 0 ? ' · topspin' : sp < 0 ? ' · backspin' : '';
+    const roll = r.roll != null && r.outcome !== 'touchback' && r.outcome !== 'rolled_in' && num(r.roll) !== 0 ? ` (${num(r.roll) > 0 ? '+' : ''}${num(r.roll)} roll)` : '';
+    const base =
+      r.outcome === 'touchback'
+        ? `${d} yds · touchback`
+        : r.outcome === 'rolled_in'
+          ? `${d} yds · rolled into the end zone`
+          : r.outcome === 'inside10'
+            ? `${d} yds${roll} · inside the 10`
+            : r.outcome === 'shank'
+              ? `${d} yds${roll} · shanked`
+              : `${d} yds${roll}`;
+    return base + spun;
   }
   if (t.event === 'pass') {
     if (r.complete) return `Complete, ${t.choice} yds`;

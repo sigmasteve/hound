@@ -53,6 +53,11 @@ export function FootballAdminCard({ onChanged }: { onChanged?: (o: FootballOverv
             {stat('kicks', String(data.tries7d.kick))}
           </View>
           <View style={styles.grid}>
+            {stat('punts with backspin', String(data.puntSpin7d.back))}
+            {stat('no spin', String(data.puntSpin7d.none))}
+            {stat('topspin', String(data.puntSpin7d.top))}
+          </View>
+          <View style={styles.grid}>
             {stat('Breakaway runs', String(data.runs7d))}
             {stat('touchdowns', String(data.tds7d))}
             {stat('longest run', data.bestRun7d != null ? `${data.bestRun7d} yds` : '–')}
