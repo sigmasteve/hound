@@ -202,6 +202,10 @@ export function toChallengeCard(
     // The ladder and the title fight live in tb_players / tb_fights, on the detail screen.
     stat = '7';
     statLabel = 'days · then the top 2 fight for the belt';
+  } else if (challenge.kind === 'football') {
+    // The scores live in football_players, on the detail screen.
+    stat = '4';
+    statLabel = 'events a day · most points wins';
   } else if (challenge.kind === 'shootout') {
     // The goals live in shootout_players, on the detail screen.
     stat = '20';

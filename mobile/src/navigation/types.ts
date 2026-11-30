@@ -106,6 +106,8 @@ export type RootStackParamList = {
   DerbyBat: { challengeId: string };
   // The Hound Shootout, at the penalty spot (0221).
   ShootoutKick: { challengeId: string };
+  // Punt, Pass & Kick with Breakaway (0298).
+  Football: { challengeId: string };
   // Hound Bout, in the ring (0225): throwing, or slipping what's incoming.
   // kind 'titlebout': the Title Bout (0227), in the same ring.
   BoutRing: { challengeId: string; mode?: 'throw' | 'slip'; kind?: 'bout' | 'titlebout' };

@@ -50,6 +50,7 @@ import { ChessScreen } from '../screens/ChessScreen';
 import { HorseShootScreen } from '../screens/HorseShootScreen';
 import { DerbyBatScreen } from '../screens/DerbyBatScreen';
 import { ShootoutKickScreen } from '../screens/ShootoutKickScreen';
+import { FootballScreen } from '../screens/FootballScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
 import { useChallengeCodeLinks } from '../challenges/codeLinks';
@@ -315,6 +316,7 @@ export function RootNavigator() {
                   onShootHorse={() => navigation.navigate('HorseShoot', { challengeId: route.params.challengeId })}
                   onBatDerby={() => navigation.navigate('DerbyBat', { challengeId: route.params.challengeId })}
                   onKickShootout={() => navigation.navigate('ShootoutKick', { challengeId: route.params.challengeId })}
+                  onPlayFootball={() => navigation.navigate('Football', { challengeId: route.params.challengeId })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
               )}
@@ -799,6 +801,20 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <StepsWordProvider challengeId={route.params.challengeId}>
                 <ShootoutKickScreen
+                  key={route.params.challengeId}
+                  challengeId={route.params.challengeId}
+                  onBack={() =>
+                    navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                  }
+                />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Football" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Punt, Pass & Kick with Breakaway (0298), from the game's card. */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                <FootballScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
                   onBack={() =>

@@ -148,6 +148,8 @@ import { getBoutLive, type BoutLive } from '../challenges/boutApi';
 import { TitleBoutCard } from '../components/TitleBoutCard';
 import { getTitleBout, titlePrizeRows, type TitleBout } from '../challenges/titleBoutApi';
 import { getShootoutLive, type ShootoutLive, type ShootoutPrizes } from '../challenges/shootoutApi';
+import { getFootballState, type FootballPrizes, type FootballState } from '../challenges/footballApi';
+import { FootballCard, footballPrizeRows } from '../components/FootballCard';
 import { getDerbyLive, type DerbyLive, type DerbyBoard as DerbyBoardData } from '../challenges/derbyApi';
 import { getGolfGame, type GolfGame } from '../challenges/golfApi';
 import { toParText, golfCourseName } from '../challenges/golf';
@@ -301,6 +303,7 @@ export function ChallengeDetailScreen({
   onShootHorse,
   onBatDerby,
   onKickShootout,
+  onPlayFootball,
   onBoutRing,
 }: {
   challengeId: string;
@@ -330,6 +333,8 @@ export function ChallengeDetailScreen({
   onBatDerby?: () => void;
   // The Hound Shootout (0221): opens the penalty spot.
   onKickShootout?: () => void;
+  // Punt, Pass & Kick (0298): opens the field.
+  onPlayFootball?: () => void;
   // Hound Bout (0225): opens the ring, on Throw or on Incoming.
   // The Title Bout (0227) opens the same ring with kind 'titlebout'.
   onBoutRing?: (mode: 'throw' | 'slip', kind?: 'bout' | 'titlebout') => void;
@@ -595,6 +600,9 @@ export function ChallengeDetailScreen({
   const [derbyLive, setDerbyLive] = useState<DerbyLive | null>(null);
   const [derbyPrizes, setDerbyPrizes] = useState<DerbyBoardData['prizes'] | null>(null);
   const [shootoutLive, setShootoutLive] = useState<ShootoutLive | null>(null);
+  // Punt, Pass & Kick (0298): your day, and its prizes for the prizes card.
+  const [footballState, setFootballState] = useState<FootballState | null>(null);
+  const [footballPrizes, setFootballPrizes] = useState<FootballPrizes | null>(null);
   const [boutLive, setBoutLive] = useState<BoutLive | null>(null);
   const [titleBout, setTitleBout] = useState<TitleBout | null>(null);
   const [shootoutPrizes, setShootoutPrizes] = useState<ShootoutPrizes | null>(null);
@@ -1039,6 +1047,8 @@ export function ChallengeDetailScreen({
       setDerbyLive(await getDerbyLive(challengeId).catch(() => null));
     } else if (challenge?.kind === 'shootout') {
       setShootoutLive(await getShootoutLive(challengeId).catch(() => null));
+    } else if (challenge?.kind === 'football') {
+      setFootballState(await getFootballState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'bout') {
       setBoutLive(await getBoutLive(challengeId).catch(() => null));
     } else if (challenge?.kind === 'titlebout') {
@@ -1119,7 +1129,7 @@ export function ChallengeDetailScreen({
   );
   useFocusEffect(
     useCallback(() => {
-      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
+      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'football' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
       if (challenge?.kind === 'baseball') loadBaseball();
     }, [challenge?.kind, loadHoops, loadBaseball]),
   );
@@ -1878,6 +1888,7 @@ export function ChallengeDetailScreen({
     challenge.kind === 'golf' ||
     challenge.kind === 'derby' ||
     challenge.kind === 'shootout' ||
+    challenge.kind === 'football' ||
     challenge.kind === 'bout' ||
     challenge.kind === 'titlebout' ||
     challenge.kind === 'roulette' ||
@@ -2553,6 +2564,8 @@ export function ChallengeDetailScreen({
                 ? derbyPrizeRows(derbyPrizes, currencyName)
                 : challenge.kind === 'shootout' && shootoutPrizes
                   ? shootoutPrizeRows(shootoutPrizes, currencyName)
+                  : challenge.kind === 'football' && footballPrizes
+                  ? footballPrizeRows(footballPrizes, currencyName)
                   : challenge.kind === 'titlebout' && titleBout
                     ? titlePrizeRows(titleBout.prizes, titleBout.pickBones, currencyName)
                     : null
@@ -2562,6 +2575,8 @@ export function ChallengeDetailScreen({
                 ? 'Ties share the places they cover; ties at the top go to the longest home run. Paid by Hound when the Derby ends.'
                 : challenge.kind === 'shootout'
                   ? 'Ties on goals go to the best conversion; ties after that share the places they cover. Paid by Hound when the Shootout ends.'
+                  : challenge.kind === 'football'
+                  ? 'Ties share the places they cover. The longest Breakaway run of the game wins its own prize. Paid by Hound when it ends.'
                   : challenge.kind === 'titlebout'
                     ? 'The title fight decides 1st and 2nd; then the ladder, for everyone who fought. Paid by Hound the day after the Title Bout ends.'
                     : undefined
@@ -2818,6 +2833,9 @@ export function ChallengeDetailScreen({
               onRing={(mode) => onBoutRing?.(mode, 'titlebout')}
               onChanged={loadHoops}
             />
+          )}
+          {challenge.kind === 'football' && (
+            <FootballCard challengeId={challengeId} state={footballState} onPlay={() => onPlayFootball?.()} onPrizes={setFootballPrizes} />
           )}
           {challenge.kind === 'shootout' && (
             <ShootoutBoard challengeId={challengeId} name={challenge.name} live={shootoutLive} sponsor={sponsor} onKick={() => onKickShootout?.()} onPrizes={setShootoutPrizes} onShare={setBoardShare} />
@@ -3318,7 +3336,7 @@ export function ChallengeDetailScreen({
             />
           )}
 
-          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
+          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
             <Card style={{ gap: 12 }} elevated={false}>
               <View style={styles.leaderboardHeader}>
                 <TrophyIcon size={16} color={colors.accent} />

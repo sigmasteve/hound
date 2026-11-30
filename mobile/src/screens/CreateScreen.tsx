@@ -103,6 +103,7 @@ const HORSE_STAKES: { id: string | null; name: string }[] = [
 import { setupGlobalGolf, setupGolf } from '../challenges/golfApi';
 import { DEFAULT_DERBY_PRIZES, setupGlobalDerby } from '../challenges/derbyApi';
 import { DEFAULT_SHOOTOUT_PRIZES, setupGlobalShootout } from '../challenges/shootoutApi';
+import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, type FootballEvent } from '../challenges/footballApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { SponsorEditor, emptySponsorDraft, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
 import { GOLF_COURSES, GOLF_FORMAT_NAME, GOLF_FORMAT_NOTE, GOLF_HOLES_PER_DAY, golfDays, type GolfCourseId, type GolfFormat } from '../challenges/golf';
@@ -210,6 +211,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   packs: 'Four packs, one map. Vote your march; take the most ground.',
   derby: 'Every pitch a meatball: most home runs in a week wins.',
   shootout: 'Penalty kicks for a week: top corners count 2. Most goals wins.',
+  football: 'Punt, pass, kick and Breakaway runs every day. Most points wins.',
   bout: 'Boxing, one on one: punch, slip, set your guard. A round a day.',
   titlebout: 'Hound Bout for everyone: a ladder, then the top two fight for the belt.',
   roulette: 'Spin for today’s task. Bank it, ride it, or raid a friend.',
@@ -516,6 +518,11 @@ export function CreateScreen({
   const [shootTop10Text, setShootTop10Text] = useState(String(DEFAULT_SHOOTOUT_PRIZES.top10));
   const [shootStreakText, setShootStreakText] = useState(String(DEFAULT_SHOOTOUT_PRIZES.streak));
   const [shootFifteenText, setShootFifteenText] = useState(String(DEFAULT_SHOOTOUT_PRIZES.fifteen));
+  // Punt, Pass & Kick (0298): Bones past the top three, for the longest
+  // Breakaway run, and which events it uses (the mix and match).
+  const [fbTop10Text, setFbTop10Text] = useState(String(DEFAULT_FOOTBALL_PRIZES.top10));
+  const [fbLongestText, setFbLongestText] = useState(String(DEFAULT_FOOTBALL_PRIZES.longestRun));
+  const [fbEvents, setFbEvents] = useState<FootballEvent[]>(ALL_EVENTS);
   // The Title Bout (0227): most KOs, five days fought, and a right pick
   // (the champion, runner-up and 3rd-10th go in the top 3's boxes).
   const [tbKosText, setTbKosText] = useState(String(DEFAULT_TITLE_PRIZES.mostKos));
@@ -673,7 +680,7 @@ export function CreateScreen({
       setPrizeText(['500', '250', '100']);
     }
     // The Home Run Derby: a week, joining closes 3 days in, 500 / 300 / 200.
-    if (draftType === 'derby' || draftType === 'shootout') {
+    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football') {
       setLength('7');
       setJoinWindow('3');
       setPrizeText(['500', '300', '200']);
@@ -827,7 +834,7 @@ export function CreateScreen({
       setGolfHoles(t.durationDays >= 7 ? 18 : 9);
       setPrizeText(['500', '250', '100']);
     }
-    if (t.kind === 'derby' || t.kind === 'shootout') setPrizeText(['500', '300', '200']);
+    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football') setPrizeText(['500', '300', '200']);
     if (t.kind === 'titlebout') setPrizeText([String(DEFAULT_TITLE_PRIZES.champion), String(DEFAULT_TITLE_PRIZES.runnerUp), String(DEFAULT_TITLE_PRIZES.top10)]);
     setPoolCourseId(t.kind === 'distance' ? (t.courseId ?? null) : null);
     setNameError(null);
@@ -1105,6 +1112,20 @@ export function CreateScreen({
               streak: bonesOf(shootStreakText, 1000),
               fifteen: bonesOf(shootFifteenText, 200),
             });
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
+        // Punt, Pass & Kick: its prizes and its events, right away (as the
+        // Shootout's).
+        if (draftType === 'football') {
+          try {
+            await setupGlobalFootball(
+              globalId,
+              { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(fbTop10Text, 500), longestRun: bonesOf(fbLongestText, 1000) },
+              fbEvents.length > 0 ? fbEvents : ALL_EVENTS,
+            );
           } catch (e) {
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
@@ -1945,7 +1966,7 @@ export function CreateScreen({
             <Slider
               // A Hound'opoly game needs a week to go anywhere.
               minimumValue={
-                draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
+                draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
                   ? 3
                   : community
                   ? draftType === 'seventyfive'
@@ -1971,7 +1992,7 @@ export function CreateScreen({
                     draftType === 'roulette'
                   ? 21
                   : // A community challenge runs 3 to 30 days (75 Day: 75).
-                    community || draftType === 'packs' || draftType === 'derby' || draftType === 'shootout'
+                    community || draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football'
                   ? draftType === 'seventyfive'
                     ? 75
                     : 30
@@ -3074,6 +3095,10 @@ export function CreateScreen({
                 rows.push(['Fights', 'Days 1–5 on the ladder, then the top 2 for the belt']);
                 rows.push(['Also', `most KOs ${bonesOf(tbKosText, 5000)} · 5+ days ${bonesOf(tbFiveText, 5000)} · a right pick ${bonesOf(tbPickText, 500)} (double on the underdog)`]);
               }
+              if (draftType === 'football') {
+                rows.push(['Events', (fbEvents.length > 0 ? fbEvents : ALL_EVENTS).map((e) => EVENT_NAMES[e]).join(', ')]);
+                rows.push(['Also', `4th–10th ${bonesOf(fbTop10Text, 500)} · longest run ${bonesOf(fbLongestText, 1000)}`]);
+              }
               if (draftType === 'shootout') {
                 rows.push(['Kicks', '1 per 1,000 steps, up to 20 a day']);
                 rows.push(['Also', `4th–10th ${bonesOf(shootTop10Text, 500)} · longest streak ${bonesOf(shootStreakText, 1000)} · 15+ goals ${bonesOf(shootFifteenText, 200)}`]);
@@ -3117,6 +3142,8 @@ export function CreateScreen({
                   ? 'Most home runs wins; ties go to the longest home run, then share the Bones of the places they cover'
                   : draftType === 'shootout'
                   ? 'Most goals wins (top bins count 2); ties go to the best conversion, then share the Bones of the places they cover'
+                  : draftType === 'football'
+                  ? 'Most points wins; ties share the Bones of the places they cover'
                   : draftType === 'titlebout'
                   ? 'The title fight decides the champion and the runner-up; then the ladder'
                   : draftType === 'bingo'
@@ -3128,7 +3155,7 @@ export function CreateScreen({
                       : draftType === 'distance' && distanceGoalUnit === 'miles'
                         ? 'Most miles wins'
                         : 'Most steps wins'}
-                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
+                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
               </Text>
               {draftType === 'derby' && (
                 <>
@@ -3170,6 +3197,41 @@ export function CreateScreen({
                   <Text style={styles.footNote}>
                     The sign sits on the center-field wall and only shows with a sponsor. A center home run of 410 to 445 feet can hit it.
                   </Text>
+                </>
+              )}
+              {draftType === 'football' && (
+                <>
+                  <Text style={styles.footNote}>Events in this game (each day&rsquo;s score adds the ones on):</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {ALL_EVENTS.map((e) => {
+                      const on = fbEvents.includes(e);
+                      return (
+                        <Pressable
+                          key={e}
+                          onPress={() => setFbEvents((cur) => (on ? (cur.length > 1 ? cur.filter((x) => x !== e) : cur) : ALL_EVENTS.filter((x) => x === e || cur.includes(x))))}
+                          style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: on ? colors.accent : withAlpha(colors.text, 0.08) }}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: on }}
+                        >
+                          <Text style={{ fontSize: 13, color: on ? '#fff' : colors.text }}>{EVENT_NAMES[e]}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <TextField
+                    label={`${currencyName} each for 4th to 10th`}
+                    value={fbTop10Text}
+                    onChangeText={setFbTop10Text}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                  <TextField
+                    label={`${currencyName} for the longest Breakaway run`}
+                    value={fbLongestText}
+                    onChangeText={setFbLongestText}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                  />
                 </>
               )}
               {draftType === 'shootout' && (

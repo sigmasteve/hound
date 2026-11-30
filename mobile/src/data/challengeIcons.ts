@@ -1,5 +1,6 @@
 import type React from 'react';
 import {
+  FootballIcon,
   TargetIcon,
   CrosshairIcon,
   BaseballIcon,
@@ -56,6 +57,7 @@ export const CHALLENGE_KIND_ICON: Record<ChallengeKind, React.ComponentType<any>
   packs: FlagBannerIcon,
   derby: BaseballHelmetIcon,
   shootout: CrosshairSimpleIcon,
+  football: FootballIcon,
   bout: BoxingGloveIcon,
   titlebout: CrownIcon,
   roulette: SpinnerBallIcon,

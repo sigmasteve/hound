@@ -27,6 +27,7 @@ const GROUP_OF: Record<ChallengeKind, GlobalGroup> = {
   golf: 'sports',
   derby: 'sports',
   shootout: 'sports',
+  football: 'sports',
   bout: 'sports',
   titlebout: 'sports',
   soccer: 'sports',
