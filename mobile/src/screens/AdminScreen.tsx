@@ -120,6 +120,7 @@ import { LoggedWorkoutsAdminCard } from '../components/LoggedWorkoutsAdminCard';
 import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
 import { PowerUsersPanel } from '../components/PowerUsersPanel';
+import { GlobalMembersPanel } from '../components/GlobalMembersPanel';
 import { PowerUsersAdminCard } from '../components/PowerUsersAdminCard';
 import { getPowerOverview, powerSummary } from '../admin/powerUsers';
 import { autoJoinSummary, getAutoJoinOverview } from '../challenges/autoJoinApi';
@@ -616,6 +617,8 @@ export function AdminScreen({
   // Its sponsor (0111_sponsored_challenges.sql), edited in place: one
   // challenge at a time. A blank name takes the sponsor off.
   const [sponsorFor, setSponsorFor] = useState<string | null>(null);
+  // The Global challenge whose members list is open (0296).
+  const [membersFor, setMembersFor] = useState<string | null>(null);
   // The Global challenge whose Add power users panel is open (0288).
   const [powerFor, setPowerFor] = useState<string | null>(null);
   const [sponsorDraft, setSponsorDraft] = useState({ name: '', message: '', url: '' });
@@ -1374,8 +1377,19 @@ export function AdminScreen({
                                 {c.name}
                               </Text>
                               <Text style={styles.footNote}>
-                                {globalTimingLine(c)} · {c.durationDays} days · {c.participantCount} joined{c.countsMove ? ' · Move points' : ''}
+                                {globalTimingLine(c)} · {c.durationDays} days{c.countsMove ? ' · Move points' : ''}
                               </Text>
+                              {/* Who's in it (0296): tap to see the members. */}
+                              <Pressable
+                                onPress={() => setMembersFor(membersFor === c.id ? null : c.id)}
+                                hitSlop={6}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${c.participantCount} joined ${c.name}. ${membersFor === c.id ? 'Hide' : 'See'} the members`}
+                              >
+                                <Text style={[styles.footNote, { color: colors.accentActive }]}>
+                                  {c.participantCount} joined · {membersFor === c.id ? 'hide members' : 'see members'}
+                                </Text>
+                              </Pressable>
                               {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
                               {/* Count Move points (0289): a switch until it starts. */}
                               {Date.now() < new Date(c.startsAt).getTime() && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
@@ -1448,6 +1462,15 @@ export function AdminScreen({
                               <TrashIcon size={17} color={withAlpha(colors.text, 0.5)} />
                             </Pressable>
                           </View>
+                          {membersFor === c.id && (
+                            <GlobalMembersPanel
+                              challengeId={c.id}
+                              word={c.countsMove ? 'Move points' : 'steps'}
+                              open={!ended}
+                              onOpenUser={onOpenUser}
+                              onChanged={loadGlobal}
+                            />
+                          )}
                           {powerFor === c.id && !ended && (
                             <PowerUsersPanel
                               challengeId={c.id}
