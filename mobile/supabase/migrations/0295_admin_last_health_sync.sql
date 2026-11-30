@@ -20,6 +20,7 @@ begin
   return new;
 end;
 $$;
+revoke execute on function public.daily_step_totals_touch() from public, anon, authenticated;
 
 drop trigger if exists daily_step_totals_touch on public.daily_step_totals;
 create trigger daily_step_totals_touch
