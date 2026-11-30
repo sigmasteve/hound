@@ -208,7 +208,9 @@ which events a Global uses in Create (`football_setup_global` `events`: the
 mix and match). The halves feed each other: a Breakaway TD is an extra try
 that day; steps (or Move points) buy extra tries (1 per 2,500, up to 3), the
 run's juice (15 + points / 200 yards) and more runs (2 + 1 per 5,000, up to
-4); workouts today add spins, strength days stiff-arms. Fields through
+4); workouts today add spins, strength days stiff-arms (both stay on in a
+Move points game, and each run starts with the full kit; Steve, Nov 2026,
+while testing). Fields through
 `components/football/FootballArt.tsx` (`FieldArt`, `Hound`, `Football`,
 `at()` over `project()`).
 
