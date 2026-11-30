@@ -14,10 +14,12 @@ import { HolidayCorner } from '../holiday/HolidayDecor';
 
 // Your day (Steve, Nov 2026: "I love the proposed Your day card"): the
 // three things people come to Hound for, side by side at the top of
-// Today. Steps & workouts (synced from Health or a watch), Fasting, and
-// Move (what you log or time in Hound). Fasting and Move show for the
-// people who use them (the welcome wizard's checkboxes, or they already
-// do); each ring opens its own screen. Water, when there's a water goal,
+// Today. Steps (synced from Health or a watch), Fasting, and Move (your
+// workouts and what you log or time in Hound). Fasting and Move show for
+// the people who use them (the welcome wizard's checkboxes, or they
+// already do); each ring opens its own screen. Workouts go with Move,
+// which they earn (Steve, Nov 2026); without the Move ring they stay with
+// steps ("Steps & workouts"). Water, when there's a water goal,
 // is the row under the rings.
 
 export interface DayPillars {
@@ -66,6 +68,9 @@ export function YourDayCard({
   const done = counted.filter((p) => p.done).length;
   const stepGoal = progress.find((p) => p.goal.metric === 'steps' && p.goal.period === 'day');
   const stepPct = stepGoal ? Math.min(100, Math.round(stepGoal.pct)) : null;
+  // Move's ring fills toward the week's workout goal, if there is one.
+  const workoutGoal = progress.find((p) => p.goal.metric === 'workouts' && p.goal.period === 'week' && !p.goal.activity);
+  const workoutsText = workouts === 1 ? '1 workout' : `${workouts} workouts`;
 
   const o = fasting?.open ?? null;
   const h = o ? hoursSince(o.startedAt, now) : 0;
@@ -88,14 +93,22 @@ export function YourDayCard({
       </View>
       <View style={styles.rings}>
         <Pillar
-          label="Steps & workouts"
+          label={pillars.move ? 'Steps' : 'Steps & workouts'}
           ring={<Ring pct={stepPct ?? 0} color={stepPct !== null && stepPct >= 100 ? colors.green : blue} center={stepPct !== null ? `${stepPct}%` : '—'} styles={styles} colors={colors} />}
           big={steps === null ? '—' : steps0.toLocaleString()}
-          sub={`${workouts === 1 ? '1 workout' : `${workouts} workouts`}`}
+          sub={
+            !pillars.move
+              ? workoutsText
+              : stepGoal
+                ? stepGoal.done
+                  ? 'Goal hit'
+                  : `of ${stepGoal.goal.target.toLocaleString()}`
+                : 'steps today'
+          }
           onPress={onOpenSteps}
           styles={styles}
           wide={cols === 1}
-          a11y={`Steps and workouts: ${steps0} steps, ${workouts} workouts. Open`}
+          a11y={pillars.move ? `Steps: ${steps0} steps. Open` : `Steps and workouts: ${steps0} steps, ${workouts} workouts. Open`}
         />
         {pillars.fasting && (
           <Pillar
@@ -117,12 +130,26 @@ export function YourDayCard({
         {pillars.move && (
           <Pillar
             label="Move"
-            ring={<Ring pct={0} color={colors.green} icon={<PlusIcon size={18} color={colors.green} weight="bold" />} styles={styles} colors={colors} />}
+            ring={
+              workoutGoal ? (
+                <Ring
+                  pct={Math.min(100, workoutGoal.pct)}
+                  color={colors.green}
+                  center={workoutGoal.done ? '✓' : `${Math.round(workoutGoal.value)}/${workoutGoal.goal.target}`}
+                  styles={styles}
+                  colors={colors}
+                />
+              ) : (
+                <Ring pct={0} color={colors.green} icon={<PlusIcon size={18} color={colors.green} weight="bold" />} styles={styles} colors={colors} />
+              )
+            }
             big={movePts === null ? '—' : fmtPts(movePts)}
             sub={movePts ? 'Move points' : 'Log an activity'}
+            // Today's workouts; the ring is the week's against the goal.
+            sub2={workoutsText}
             onPress={onOpenMove}
             styles={styles}
-            a11y={`Move: ${movePts ?? 0} Move points today. Log an activity`}
+            a11y={`Move: ${movePts ?? 0} Move points today, ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
           />
         )}
       </View>
@@ -141,6 +168,7 @@ function Pillar({
   ring,
   big,
   sub,
+  sub2,
   onPress,
   styles,
   wide,
@@ -150,6 +178,8 @@ function Pillar({
   ring: React.ReactNode;
   big: string;
   sub: string;
+  // A third line (Move's workouts).
+  sub2?: string;
   onPress: () => void;
   styles: ReturnType<typeof makeStyles>;
   wide?: boolean;
@@ -168,6 +198,11 @@ function Pillar({
         <Text style={[styles.sub, wide && { textAlign: 'left' }]} numberOfLines={1}>
           {sub}
         </Text>
+        {sub2 ? (
+          <Text style={[styles.sub, wide && { textAlign: 'left' }]} numberOfLines={1} adjustsFontSizeToFit>
+            {sub2}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

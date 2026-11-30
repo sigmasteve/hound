@@ -443,12 +443,15 @@ Inside the scroll, in order:
 3. The tile grid:
    - Your day, full width across the top (Steve: "I love the proposed
      Your day card"; `src/home/YourDayCard.tsx`): a ring for each pillar
-     side by side. Steps & workouts (the step goal's ring, today's steps
-     and workouts; opens the Goals sheet) always; Fasting (the live clock
+     side by side. Steps (the step goal's ring, today's steps and "of
+     10,000" or "Goal hit"; opens the Goals sheet) always, called "Steps &
+     workouts" with today's workouts under it when there's no Move ring; Fasting (the live clock
      and what's left, or Start and your plan; opens Fasting) once you've
      started a fast, or before a first fast if you ticked Intermittent
-     fasting (0272), never for under-16s; Move (today's Move points;
-     opens Move) if you ticked Activities, Strength or Workouts, already
+     fasting (0272), never for under-16s; Move (today's Move points and
+     today's workouts, which earn them; its ring fills toward the weekly
+     workout goal, "2/3", or is a + without one; Steve, Nov 2026; opens
+     Move) if you ticked Activities, Strength or Workouts, already
      have Move points today, or answered before those checkboxes existed.
      Its header is "N of M goals" and the streak; water is the row under
      the rings. With the Goals card extra on it swipes sideways to the
@@ -538,8 +541,8 @@ What each sheet holds:
   log strength).
 - Your hound: no sheet; the strip opens the Kennel straight away.
 
-The You tab (`screens/YouScreen.tsx`) mirrors Today's pillars: Steps &
-workouts (Goals, Stats & records, Journeys, Health data), Fasting (Your
+The You tab (`screens/YouScreen.tsx`) mirrors Today's pillars: Steps
+("Steps & workouts" without Move) (Goals, Stats & records, Journeys, Health data), Fasting (Your
 fast, Fasting games board) and Move (Move points, Log an activity,
 Movement snack) by the same rule as Your day (`home/pillars.ts`), then Fun
 & friends (Kennel, Your look, Achievements, Pack Activities) and App.

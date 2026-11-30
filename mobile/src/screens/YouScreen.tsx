@@ -194,7 +194,8 @@ export function YouScreen({
       : 'Start your first fast';
   const groups: { title: string; rows: Row[] }[] = [
     {
-      title: 'Steps & workouts',
+      // Workouts go with Move when it's shown, as on Today's Your day.
+      title: moveOn ? 'Steps' : 'Steps & workouts',
       rows: [
         {
           label: 'Goals',
@@ -231,7 +232,7 @@ export function YouScreen({
               {
                 label: 'Move points',
                 Icon: LightningIcon,
-                detail: movePts ? `${fmtPts(movePts)} from activities today · routines & strength` : 'Routines & strength',
+                detail: movePts ? `${fmtPts(movePts)} from activities today · workouts, routines & strength` : 'Workouts, routines & strength',
                 onPress: onOpenMove,
               },
               { label: 'Log an activity', Icon: PlusCircleIcon, detail: 'Anything you did without a watch', onPress: onOpenMoveLog },
