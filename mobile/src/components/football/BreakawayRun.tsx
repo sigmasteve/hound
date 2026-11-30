@@ -41,6 +41,7 @@ const FIELD0 = 40;
 const BEHIND = 2.5; // yards of field shown behind the runner
 const AHEAD = 25; // and ahead
 const FRAME_MS = 32; // ~30 frames a second is plenty for 150 ms a yard
+const BURST_MS = 800; // a broken tackle's burst and word
 
 const laneX = (lane: number) => (lane + 0.5) / LANES;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -82,6 +83,8 @@ export function BreakawayRun({
   // The runner's lane on screen, eased toward the real one.
   const shownLane = useRef<number>(run.current.lane);
   const lastFrame = useRef(0);
+  // When each broken tackle happened (by tackler), for its burst.
+  const breakAt = useRef<Record<number, number>>({});
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
@@ -89,6 +92,7 @@ export function BreakawayRun({
   useEffect(() => {
     run.current = startRun(field, kit);
     inputs.current = [];
+    breakAt.current = {};
     shownLane.current = run.current.lane;
     setPhase('ready');
   }, [field, kit]);
@@ -111,9 +115,11 @@ export function BreakawayRun({
       const reached = Math.floor((now - t0.current) / MS_PER_YARD);
       const n = stepTo(s, reached, inputs.current);
       if (n !== s) {
-        const brokeNow = n.broken.length > s.broken.length;
+        n.tacklers.forEach((t, i) => {
+          if (t.broken && !s.tacklers[i].broken) breakAt.current[i] = now;
+        });
+        if (n.broken.length > s.broken.length) buzz('light');
         run.current = n;
-        if (brokeNow) buzz('light');
         if (n.end) {
           endAt.current = now;
           buzz(n.end.end === 'td' ? 'success' : 'warning');
@@ -197,6 +203,13 @@ export function BreakawayRun({
   const juiceShare = juice > 0 ? left / juice : 0;
   const end = s.end;
   const playing = phase === 'run' && !disabled;
+  const now = Date.now();
+  // The latest broken tackle's word, for a moment.
+  let word: { text: string; key: number } | null = null;
+  for (const [i, at0] of Object.entries(breakAt.current)) {
+    const t = s.tacklers[Number(i)];
+    if (t?.broken && now - at0 < BURST_MS && (!word || at0 > word.key)) word = { text: t.broken === 'spin' ? 'SPIN!' : 'STIFF-ARM!', key: at0 };
+  }
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -225,7 +238,24 @@ export function BreakawayRun({
 
       <View style={styles.field} onLayout={onLayout} {...pan.panHandlers}>
         {size.w > 0 && size.h > 0 && (
-          <RunScene w={size.w} h={size.h} pos={pos} runnerLane={shownLane.current} lane={s.lane} tacklers={s.tacklers} spinning={spinning} end={end} phase={phase} />
+          <RunScene
+            w={size.w}
+            h={size.h}
+            pos={pos}
+            runnerLane={shownLane.current}
+            lane={s.lane}
+            tacklers={s.tacklers}
+            breakAt={breakAt.current}
+            now={now}
+            spinning={spinning}
+            end={end}
+            phase={phase}
+          />
+        )}
+        {word && !end && (
+          <View pointerEvents="none" style={styles.word}>
+            <Text style={styles.wordText}>{word.text}</Text>
+          </View>
         )}
         {phase === 'ready' && (
           <View pointerEvents="none" style={styles.hint}>
@@ -279,7 +309,11 @@ export function BreakawayRun({
 function Btn({ label, onPress, enabled, styles, a11y, accent = false }: { label: string; onPress: () => void; enabled: boolean; styles: ReturnType<typeof makeStyles>; a11y: string; accent?: boolean }) {
   return (
     <Pressable
+      // On press-in, so a move lands on the yard it was meant for. The
+      // empty onPress matters: without one, react-native-web drops a quick
+      // tap's press-in.
       onPressIn={onPress}
+      onPress={() => {}}
       disabled={!enabled}
       accessibilityRole="button"
       accessibilityLabel={a11y}
@@ -302,6 +336,8 @@ function RunScene({
   spinning,
   end,
   phase,
+  breakAt,
+  now,
 }: {
   w: number;
   h: number;
@@ -313,8 +349,10 @@ function RunScene({
   spinning: boolean;
   end: BreakawayResult | null;
   phase: Phase;
+  breakAt: Record<number, number>;
+  now: number;
 }) {
-  const v = useMemo(() => perspective(w, h, { stand: h * 0.15, gap: h * 0.012, near: 0, botW: w * 1.3, a: 0.3, b: 0.3 }), [w, h]);
+  const v = useMemo(() => perspective(w, h, { stand: h * 0.15, gap: h * 0.012, near: 0, botW: w * 1.1, a: 0.3, b: 0.3 }), [w, h]);
   const cam = Math.min(pos, LENGTH + 2);
   const f: FieldView = { v, from: FIELD0 + cam - BEHIND, to: FIELD0 + cam + AHEAD };
   // px per figure unit at s = 1.
@@ -323,6 +361,7 @@ function RunScene({
 
   type Item = { yard: number; node: React.ReactNode };
   const items: Item[] = [];
+  const bursts: { i: number; x: number; how: 'spin' | 'stiff'; fade: number }[] = [];
   tacklers.forEach((t, i) => {
     const yard = FIELD0 + t.y;
     if (yard < f.from - 1 || yard > f.to) return;
@@ -337,12 +376,13 @@ function RunScene({
     }
     const p = at(f, yard, x);
     const k = p.s * unit;
+    const age = breakAt[i] != null ? now - breakAt[i] : Infinity;
+    if (t.broken && age < BURST_MS) bursts.push({ i, x: p.x, how: t.broken, fade: age / BURST_MS });
     items.push({
       yard,
       node: (
         <G key={`t${i}`}>
           <Player x={p.x} y={p.y} k={k} jersey={THEM} helmet="#e8e8e8" num={String(((i * 37) % 60) + 20)} fall={fall} arms={t === tackledBy ? 'wrap' : 'out'} lean={t === tackledBy ? 1 : 0} />
-          {t.broken && since >= 0 && since < 2.2 && <Burst x={p.x} y={p.y - 30 * k} k={k} how={t.broken} fade={since / 2.2} />}
         </G>
       ),
     });
@@ -375,6 +415,11 @@ function RunScene({
       <FieldArt f={f} />
       {guides}
       {items.map((it) => it.node)}
+      {/* Broken tackles on top: between the runner and the tackler, at the
+          runner's shoulder. */}
+      {bursts.map((b) => (
+        <Burst key={`b${b.i}`} x={(rp.x + b.x) / 2} y={rp.y - 28 * rk} k={rk} how={b.how} fade={b.fade} />
+      ))}
     </Svg>
   );
 }
@@ -412,7 +457,7 @@ function Player({
   const legA = stride * 4 * k;
   const armY = y - 26 * k;
   return (
-    <G opacity={1 - fall * 0.35}>
+    <G opacity={ball ? 1 : 1 - fall * 0.35}>
       <Ellipse cx={x + 3 * k} cy={y} rx={14 * k} ry={4 * k} fill="#000" opacity={0.28} />
       <G transform={`rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`}>
         <Rect x={x - 6 * k} y={y - 13 * k - Math.max(0, legA)} width={4.2 * k} height={12 * k} rx={2 * k} fill="#8a5a2b" />
@@ -437,7 +482,7 @@ function Player({
           </>
         )}
         <Rect x={x - 10 * k} y={y - 31 * k} width={20 * k} height={19 * k} rx={6 * k} fill={jersey} />
-        <SvgText x={x} y={y - 17 * k} fontSize={9 * k} fontWeight="800" fill="#fff" textAnchor="middle">
+        <SvgText x={x} y={y - 17 * k} fontSize={9 * k} fontFamily={font.headingSemibold} fontWeight="800" fill="#fff" textAnchor="middle">
           {num}
         </SvgText>
         <Ellipse cx={x - 9 * k} cy={y - 38 * k} rx={4 * k} ry={7 * k} fill="#6b4220" />
@@ -457,36 +502,25 @@ function Player({
   );
 }
 
-// A broken tackle: a swirl for a spin, a burst for a stiff-arm, with the
-// word, fading as the runner goes on.
+// A broken tackle: a swirl for a spin, a burst for a stiff-arm, fading
+// (the word is a chip over the field).
 function Burst({ x, y, k, how, fade }: { x: number; y: number; k: number; how: 'spin' | 'stiff'; fade: number }) {
   const o = 1 - fade;
-  const size = Math.max(11, 14 * k);
   if (how === 'spin') {
     return (
       <G opacity={o}>
-        <Swirl x={x} y={y + 6 * k} k={k} turn={fade * 540} />
-        <SvgText x={x} y={y - 18 * k} fontSize={size} fontWeight="800" fill="#ffd24a" stroke="#161826" strokeWidth={0.6} textAnchor="middle">
-          SPIN!
-        </SvgText>
+        <Swirl x={x} y={y + 6 * k} k={k * (1 + fade * 0.4)} turn={fade * 540} />
       </G>
     );
   }
-  const r1 = 16 * k * (1 + fade * 0.6);
+  const r1 = 13 * k * (1 + fade * 0.7);
   const r2 = r1 * 0.5;
   const pts = Array.from({ length: 16 }, (_, i) => {
     const r = i % 2 ? r2 : r1;
     const a = (i / 16) * Math.PI * 2;
     return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`;
   }).join(' ');
-  return (
-    <G opacity={o}>
-      <Polygon points={pts} fill="#ffd24a" stroke="#ff6a13" strokeWidth={1.2} />
-      <SvgText x={x} y={y - r1 - 4} fontSize={size} fontWeight="800" fill="#ffffff" stroke="#161826" strokeWidth={0.6} textAnchor="middle">
-        STIFF-ARM!
-      </SvgText>
-    </G>
-  );
+  return <Polygon points={pts} fill="#ffd24a" stroke="#ff6a13" strokeWidth={1.2} opacity={o} />;
 }
 
 function Swirl({ x, y, k, turn }: { x: number; y: number; k: number; turn: number }) {
@@ -512,6 +546,8 @@ function makeStyles(colors: Palette) {
     juiceFill: { height: '100%', borderRadius: 5 },
     juiceNum: { fontSize: 12, color: withAlpha(colors.text, 0.7), minWidth: 46, textAlign: 'right' },
     field: { flex: 1, minHeight: 240, borderRadius: 16, overflow: 'hidden', backgroundColor: '#2a6f37' },
+    word: { position: 'absolute', alignSelf: 'center', top: '22%', backgroundColor: '#ffd24a', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5 },
+    wordText: { fontFamily: font.headingSemibold, fontSize: 18, color: '#161826', letterSpacing: 0.5 },
     hint: { position: 'absolute', left: 12, right: 12, bottom: 12, backgroundColor: 'rgba(15,17,28,0.8)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
     hintText: { fontSize: 12.5, lineHeight: 17, color: '#ffffff', textAlign: 'center' },
     banner: { position: 'absolute', alignSelf: 'center', top: '24%', borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center' },
