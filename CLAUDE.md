@@ -261,8 +261,14 @@ knows about the last 3 days' workouts with miles and the mixed kinds in
 `getWorkoutSignals`; iPhone: statistics Hound may read, metadata,
 activities, HealthKit's total distance; Android: Health Connect's
 segments). A diagnostic, read only in the SQL Editor (the query is in
-0308's header); once it shows what differs, the rule goes in `isOnFoot`.
-Steve decided against a pace rule (Dec 2026).
+0308's header). Steve decided against a pace rule (Dec 2026). What it
+showed: Peloton saves each workout's top and average speed while moving
+(`HKMaximumSpeed` / `HKAverageSpeed` metadata; `maxSpeedMps` on a
+`WorkoutSample`), so `onFootWhy` in `milesCount.ts` calls a Peloton
+workout with a top speed past the Tread's 12.5 mph a ride, and a Peloton
+Cross Training within it, with miles, on foot (a tread bootcamp counts);
+without a speed, or from another app, the name decides as before. The
+card says why ("a bike, top speed 27 mph").
 
 ## Community challenges on the Clubs tab
 

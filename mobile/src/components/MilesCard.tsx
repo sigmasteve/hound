@@ -11,7 +11,7 @@ import { useHealthProvider } from '../health/HealthContext';
 import type { WorkoutSample } from '../health/types';
 import { getChallengeDays, localDayKey, workoutCounts } from '../challenges/challengeDays';
 import { syncChallengeProgressFromDevice } from '../challenges/deviceSync';
-import { hasMilesChoices, milesCount } from '../challenges/milesCount';
+import { hasMilesChoices, milesCount, mphText, onFootWhy } from '../challenges/milesCount';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import type { BoardEntry } from '../challenges/board';
@@ -38,6 +38,14 @@ import {
 //   count, and Don't count / Count again on each; the creator picks on
 //   foot (walks, runs, hikes) or rides too. After a change the phone
 //   counts again and the page reads the board.
+
+// Why Peloton's speed decided it (0308): "a bike, top speed 27 mph", "on
+// the Tread, top speed 6 mph".
+function speedNote(w: WorkoutSample): string {
+  const why = onFootWhy(w);
+  if (why.by === 'name' || w.maxSpeedMps == null) return '';
+  return why.by === 'speed_ride' ? ` · a bike, top speed ${mphText(w.maxSpeedMps)}` : ` · on the Tread, top speed ${mphText(w.maxSpeedMps)}`;
+}
 
 function dayLabel(key: string): string {
   const [y, m, d] = key.split('-').map(Number);
@@ -280,6 +288,7 @@ export function MilesCard({
                     <Text style={styles.wDay}>
                       {day}
                       {how === 'counts' ? ' · counts' : how === 'left_out' ? ' · left out' : ' · not on foot, doesn’t count'}
+                      {speedNote(w)}
                     </Text>
                   </View>
                   {how !== 'not_on_foot' &&

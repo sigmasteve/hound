@@ -43,6 +43,11 @@ export interface WorkoutSample {
   // actually carries it — plenty of older or manually-logged workouts
   // don't, so undefined is still the common case there too.
   isOutdoor?: boolean;
+  // The speeds the recording app saved with the workout, in m/s (iPhone:
+  // HealthKit's HKMaximumSpeed / HKAverageSpeed metadata; Peloton writes
+  // them, while moving). Tell a Tread class from a Bike one (0308/milesCount).
+  maxSpeedMps?: number;
+  avgSpeedMps?: number;
   avgHeartRate?: number;
   // Minutes, not a Quantity/unit pair like the platforms' own duration
   // fields — src/health/readiness.ts (training-load calculation) is the
