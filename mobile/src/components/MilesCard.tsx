@@ -1,16 +1,31 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { CaretRightIcon, CheckCircleIcon, PencilSimpleIcon, TargetIcon } from 'phosphor-react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { CaretRightIcon, CheckCircleIcon, PencilSimpleIcon, PersonSimpleRunIcon, TargetIcon } from 'phosphor-react-native';
 import { Text } from './Text';
 import { Card } from './Card';
 import { Avatar } from './Avatar';
 import { AddMilesSheet } from './AddMilesSheet';
 import { usePinnedAction } from './PinnedAction';
+import { SegmentedControl } from './SegmentedControl';
+import { useHealthProvider } from '../health/HealthContext';
+import type { WorkoutSample } from '../health/types';
+import { getChallengeDays, localDayKey, workoutCounts } from '../challenges/challengeDays';
+import { syncChallengeProgressFromDevice } from '../challenges/deviceSync';
+import { hasMilesChoices, milesCount } from '../challenges/milesCount';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import type { BoardEntry } from '../challenges/board';
 import type { Challenge } from '../challenges/types';
-import { getHandMiles, MILES_ACTIVITIES, milesText, type HandMilesEntry, type HandMilesState } from '../challenges/handMilesApi';
+import {
+  getHandMiles,
+  getWorkoutSkips,
+  MILES_ACTIVITIES,
+  milesText,
+  setMilesOnFoot,
+  skipWorkout,
+  type HandMilesEntry,
+  type HandMilesState,
+} from '../challenges/handMilesApi';
 
 // A miles challenge's own card (0304), on its page:
 // - With a goal for each person ("100 miles each"): everyone's bar to the
@@ -19,6 +34,10 @@ import { getHandMiles, MILES_ACTIVITIES, milesText, type HandMilesEntry, type Ha
 //   every action seen without scrolling), the sheet, and your entries:
 //   tap one to change its miles, day or activity, or delete it. Hand miles
 //   are marked ✎ on the bars.
+// - Counting logged workouts (0307): your phone's workouts in it, which
+//   count, and Don't count / Count again on each; the creator picks on
+//   foot (walks, runs, hikes) or rides too. After a change the phone
+//   counts again and the page reads the board.
 
 function dayLabel(key: string): string {
   const [y, m, d] = key.split('-').map(Number);
@@ -55,6 +74,64 @@ export function MilesCard({
   }, [challenge.id, joined]);
   useEffect(load, [load]);
 
+  // What counts (0307).
+  const health = useHealthProvider();
+  const choices = hasMilesChoices(challenge);
+  const isCreator = !!userId && challenge.createdBy === userId;
+  const [onFoot, setOnFoot] = useState(challenge.milesOnFoot !== false);
+  useEffect(() => setOnFoot(challenge.milesOnFoot !== false), [challenge.milesOnFoot]);
+  const [workouts, setWorkouts] = useState<WorkoutSample[] | null>(null);
+  const [skips, setSkips] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    if (!choices || !joined) return;
+    let cancelled = false;
+    (async () => {
+      const [days, all, sk] = await Promise.all([getChallengeDays(challenge), health.getRecentWorkouts(200), getWorkoutSkips(challenge.id)]);
+      if (cancelled) return;
+      setSkips(sk);
+      setWorkouts(
+        all.filter((w) => (w.distanceMi ?? 0) > 0 && workoutCounts(days, w.when)).sort((a, b) => b.when.getTime() - a.when.getTime()),
+      );
+    })().catch(() => !cancelled && setWorkouts([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [choices, joined, challenge, health]);
+
+  // Count again on the phone with the new choices, then read the board.
+  const recount = async (foot: boolean) => {
+    await syncChallengeProgressFromDevice({ ...challenge, milesOnFoot: foot }, health);
+    onChanged();
+  };
+  const toggle = async (w: WorkoutSample, skip: boolean) => {
+    setBusy(w.id);
+    try {
+      setSkips(await skipWorkout(challenge.id, w.id, skip));
+      await recount(onFoot);
+    } catch (e) {
+      Alert.alert('That didn’t save', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const pickFoot = async (foot: boolean) => {
+    if (foot === onFoot) return;
+    const was = onFoot;
+    setOnFoot(foot);
+    setBusy('foot');
+    try {
+      await setMilesOnFoot(challenge.id, foot);
+      await recount(foot);
+    } catch (e) {
+      setOnFoot(was);
+      Alert.alert('That didn’t save', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const canAdd = !!state && state.cap != null && !state.reason;
   const addNew = () => {
     setEditing(null);
@@ -72,7 +149,9 @@ export function MilesCard({
   const sorted = [...people].sort((a, b) => b.totalDistanceMi - a.totalDistanceMi);
   const mine = state?.entries ?? [];
 
-  if (!perPerson && !canAdd && mine.length === 0) return null;
+  const showCounting = choices && joined;
+  if (!perPerson && !canAdd && mine.length === 0 && !showCounting) return null;
+  const listed = workouts ? (showAll ? workouts : workouts.slice(0, 6)) : [];
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
@@ -158,6 +237,76 @@ export function MilesCard({
           )}
         </View>
       )}
+      {showCounting && (
+        <View style={{ gap: 8 }}>
+          <View style={styles.head}>
+            <PersonSimpleRunIcon size={16} color={colors.accent} />
+            <Text style={[text.h4, { flex: 1 }]}>Your workouts</Text>
+            {busy === 'foot' && <ActivityIndicator size="small" color={colors.accent} />}
+          </View>
+          {isCreator ? (
+            <View style={{ gap: 5 }}>
+              <Text style={styles.note}>What counts (yours to pick, for everyone)</Text>
+              <SegmentedControl
+                options={[
+                  { value: 'foot' as const, label: 'On foot' },
+                  { value: 'rides' as const, label: 'Rides too' },
+                ]}
+                value={onFoot ? 'foot' : 'rides'}
+                onChange={(v) => void pickFoot(v === 'foot')}
+              />
+            </View>
+          ) : null}
+          <Text style={styles.note}>
+            {onFoot
+              ? 'Walks, runs and hikes count. Rides and other workouts don’t.'
+              : 'Every workout’s miles count, rides too.'}{' '}
+            Leave out any of yours that shouldn&rsquo;t count.
+          </Text>
+          {workouts == null ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : workouts.length === 0 ? (
+            <Text style={styles.note}>No workouts with miles on your phone in this challenge yet.</Text>
+          ) : (
+            listed.map((w) => {
+              const how = milesCount({ milesOnFoot: onFoot }, w, skips);
+              const day = dayLabel(localDayKey(w.when));
+              return (
+                <View key={w.id} style={[styles.entry, how !== 'counts' && { opacity: 0.6 }]}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.entryText} numberOfLines={1}>
+                      {w.name} · <Text style={styles.entryMiles}>{milesText(Math.round((w.distanceMi ?? 0) * 100) / 100)} mi</Text>
+                    </Text>
+                    <Text style={styles.wDay}>
+                      {day}
+                      {how === 'counts' ? ' · counts' : how === 'left_out' ? ' · left out' : ' · not on foot, doesn’t count'}
+                    </Text>
+                  </View>
+                  {how !== 'not_on_foot' &&
+                    (busy === w.id ? (
+                      <ActivityIndicator size="small" color={colors.accent} />
+                    ) : (
+                      <Pressable
+                        onPress={() => void toggle(w, how === 'counts')}
+                        disabled={!!busy}
+                        style={[styles.wBtn, how === 'left_out' && styles.wBtnOn]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${how === 'counts' ? 'Don’t count' : 'Count again'}: ${w.name}, ${day}`}
+                      >
+                        <Text style={styles.wBtnText}>{how === 'counts' ? 'Don’t count' : 'Count again'}</Text>
+                      </Pressable>
+                    ))}
+                </View>
+              );
+            })
+          )}
+          {workouts && workouts.length > 6 && (
+            <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button">
+              <Text style={[styles.note, { color: colors.accentActive }]}>{showAll ? 'Show fewer' : `Show all ${workouts.length}`}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {state && canAdd && (
         <AddMilesSheet visible={open} challengeId={challenge.id} state={state} editing={editing} onClose={() => setOpen(false)} onChanged={changed} />
       )}
@@ -184,5 +333,9 @@ function makeStyles(colors: Palette) {
     entryMiles: { fontFamily: font.headingSemibold },
     add: { marginTop: 4, alignItems: 'center', paddingVertical: 11, borderRadius: 12, backgroundColor: withAlpha(colors.green, 0.14), borderWidth: 1, borderColor: colors.green },
     addText: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
+    wDay: { fontSize: 12, color: withAlpha(colors.text, 0.6) },
+    wBtn: { paddingVertical: 7, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25) },
+    wBtnOn: { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) },
+    wBtnText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
   });
 }

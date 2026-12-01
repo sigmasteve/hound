@@ -14,6 +14,8 @@ import { GALLON_ML } from '../water/water';
 import { isMindfulnessWorkout } from './checklist';
 import { listChecklistItems, recordDeviceTicks } from './checklistApi';
 import { getChallengeDays, localDayKey as dateKey, workoutCounts } from './challengeDays';
+import { hasMilesChoices, milesCount } from './milesCount';
+import { getWorkoutSkips, setMyMilesDays } from './handMilesApi';
 import type { Challenge } from './types';
 import type { DailyStepsWithDate, HealthProvider, WorkoutSample } from '../health/types';
 
@@ -103,6 +105,11 @@ export async function syncChallengeProgressFromDevice(challenge: Challenge, heal
       // moment on the first day, since a workout carries its own start
       // time (see workoutCounts).
       const inRange = workouts.filter((w) => workoutCounts(days, w.when));
+      // A miles challenge (0307): your own left-out workouts, and rides
+      // only when the creator lets them count. A failed read of what's
+      // left out stops the sync rather than counting them.
+      const choices = hasMilesChoices(challenge);
+      const skips = choices ? await getWorkoutSkips(challenge.id) : new Set<string>();
       // isOutdoor is a real per-workout signal where the platform can give
       // one (currently iOS only, from HealthKit's own indoor/outdoor
       // metadata — see health/types.ts) — trust it definitively, true or
@@ -121,7 +128,9 @@ export async function syncChallengeProgressFromDevice(challenge: Challenge, heal
                 const type = classifyWorkout(w.name, 'variety');
                 return type === 'run' || type === 'walk_hike';
               })
-            : inRange;
+            : choices
+              ? inRange.filter((w) => milesCount(challenge, w, skips) === 'counts')
+              : inRange;
 
       const byDay = new Map<string, number>();
       for (const w of relevant) {
@@ -137,6 +146,15 @@ export async function syncChallengeProgressFromDevice(challenge: Challenge, heal
         challenge.id,
         Array.from(byDay.entries()).map(([day, distanceMi]) => ({ day, steps: 0, distanceMi })),
       );
+      // Days the phone read workouts on but none counted (left out, or a
+      // ride on an on-foot challenge): 0 is real there, and a plain write
+      // of 0 keeps the old number (0115), so it goes through the server.
+      if (choices) {
+        const zero = [...new Set(inRange.filter((w) => (w.distanceMi ?? 0) > 0).map((w) => dateKey(w.when)))]
+          .filter((day) => day <= endCap && !((byDay.get(day) ?? 0) > 0))
+          .map((day) => ({ day, mi: 0 }));
+        await setMyMilesDays(challenge.id, zero);
+      }
     } else {
       // getDailyStepsSince is asked for history back to the
       // challenge's start, but still gets clamped to
