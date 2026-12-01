@@ -67,6 +67,10 @@ export function ClubsScreen({
   const [query, setQuery] = useState('');
   const [sport, setSport] = useState<ClubSport | null>(null);
   const [found, setFound] = useState<Club[] | null>(null);
+  // Bumped each time the Clubs tab comes back into view, so Find a club
+  // reads again: joining opens the club's page, and coming back used to
+  // show the old copy, Join and all (a tester, Dec 2026).
+  const [searchKey, setSearchKey] = useState(0);
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [community, setCommunity] = useState<{ featured: CommunityListing[]; popular: CommunityListing[]; newCount: number } | null>(null);
   // Opening Community challenges: its new ones are seen, and the tab's
@@ -112,6 +116,7 @@ export function ClubsScreen({
   useFocusEffect(
     useCallback(() => {
       load();
+      setSearchKey((k) => k + 1);
     }, [load]),
   );
 
@@ -124,7 +129,7 @@ export function ClubsScreen({
         .catch(() => setFound([]));
     }, 300);
     return () => clearTimeout(t);
-  }, [query, sport, status?.searchOn]);
+  }, [query, sport, status?.searchOn, searchKey]);
 
   const startClub = () => {
     // No username yet: pick one here, then on to Start a club.
@@ -150,6 +155,9 @@ export function ClubsScreen({
     setJoiningId(c.id);
     try {
       await joinClub(c.id);
+      // In now: every list on this tab says Open for it straight away.
+      setFound((f) => f?.map((x) => (x.id === c.id ? { ...x, role: 'member' } : x)) ?? f);
+      setHoundClubs((h) => h.map((x) => (x.id === c.id ? { ...x, role: 'member' } : x)));
       onOpenClub(c.id);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Try again in a moment.';
