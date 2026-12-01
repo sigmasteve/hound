@@ -282,6 +282,18 @@ N new") until you open it (`mark_community_seen`, `onClubsBadgeChanged`).
 Clubs → Publish your own opens Create on "Anyone with the code"; step 1's
 "Who can join" is two cards (People I invite / Anyone with the code).
 
+## Bigger games run on Move points
+
+Steve's rule (Dec 2026): the larger-scale games and challenges (a season,
+a league, packs over weeks, like Gridiron Season,
+claude.ai/artifact/SLvFP2QxMMQYzJfuWPQqw9) are built on Move points, not
+steps alone: steps plus every activity, what a Move points challenge
+counts (`counts = 'move'`), so walkers, riders and lifters all play. When
+a game gives people different roles, each role reads a different kind of
+Move points (all of them, cardio, strength, the day's biggest workout,
+the pack's added up), never a plain step count or a count of workouts.
+New game designs and mock-ups start this way.
+
 ## Move points
 
 Move points (0270, `src/move/`) count every kind of movement: 1 point =
