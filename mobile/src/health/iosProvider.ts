@@ -50,6 +50,23 @@ const READ_TYPES = [
   'HKWorkoutTypeIdentifier',
 ] as const;
 
+// The kinds 0308's diagnostic asks each workout for, with their units.
+// Only the ones Hound may read come back; the rest say nothing (or fail,
+// noted in stats_failed), which is itself worth knowing.
+const SIGNAL_STATS = [
+  ['HKQuantityTypeIdentifierDistanceWalkingRunning', 'mi'],
+  ['HKQuantityTypeIdentifierDistanceCycling', 'mi'],
+  ['HKQuantityTypeIdentifierStepCount', 'count'],
+  ['HKQuantityTypeIdentifierHeartRate', 'count/min'],
+  ['HKQuantityTypeIdentifierActiveEnergyBurned', 'kcal'],
+  ['HKQuantityTypeIdentifierCyclingCadence', 'count/min'],
+  ['HKQuantityTypeIdentifierCyclingPower', 'W'],
+  ['HKQuantityTypeIdentifierCyclingSpeed', 'mi/hr'],
+  ['HKQuantityTypeIdentifierRunningSpeed', 'mi/hr'],
+  ['HKQuantityTypeIdentifierRunningPower', 'W'],
+  ['HKQuantityTypeIdentifierFlightsClimbed', 'count'],
+] as const;
+
 // Not in READ_TYPES: asked for only once someone sets a water goal.
 const WATER_TYPE = 'HKQuantityTypeIdentifierDietaryWater' as const;
 // Not in READ_TYPES either: asked for by the Hound's bedtime (#494).
@@ -286,7 +303,20 @@ export const iosHealthProvider: HealthProvider = {
     const q = (x?: { quantity: number; unit: string }) => (x ? [cleanValue(x.quantity), x.unit] : null);
     const out: Record<string, WorkoutSignals> = {};
     for (const w of workouts) {
-      const stats = await orDefault(w.getAllStatistics(), {} as Awaited<ReturnType<typeof w.getAllStatistics>>);
+      // One kind at a time, each with its unit: getAllStatistics looks up
+      // the preferred unit of every kind attached, which fails for kinds
+      // Hound can't read, and one failure lost them all (0308's first
+      // rows: no statistics at all, even on a walk).
+      const stats: Record<string, { sumQuantity?: { quantity: number; unit: string }; averageQuantity?: { quantity: number; unit: string }; maximumQuantity?: { quantity: number; unit: string } }> = {};
+      const failed: string[] = [];
+      for (const [type, unit] of SIGNAL_STATS) {
+        try {
+          const st = await w.getStatistic(type, unit);
+          if (st) stats[type] = st;
+        } catch {
+          failed.push(shortType(type));
+        }
+      }
       out[w.uuid] = {
         v: 1,
         platform: 'ios',
@@ -311,6 +341,7 @@ export const iosHealthProvider: HealthProvider = {
           min: Math.round(a.duration / 60),
         })),
         events: w.events?.length ?? 0,
+        stats_failed: failed,
       };
     }
     return out;
