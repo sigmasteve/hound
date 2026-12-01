@@ -421,7 +421,7 @@ export function ClubsScreen({
             <MegaphoneIcon size={22} color={colors.accent} />
             <View style={{ flex: 1 }}>
               <Text style={styles.rowName}>Publish your own</Text>
-              <Text style={styles.rowMeta}>Anyone with its code can join. Pick &ldquo;Anyone with the code&rdquo; when you make it.</Text>
+              <Text style={styles.rowMeta}>A challenge anyone with its code or link can join, as they go.</Text>
             </View>
             <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
           </Pressable>

@@ -15,6 +15,8 @@ import {
   DevicesIcon,
   GlobeHemisphereWestIcon,
   LockSimpleIcon,
+  QrCodeIcon,
+  UsersThreeIcon,
   TrophyIcon,
   RobotIcon,
   XIcon,
@@ -239,7 +241,11 @@ export function CreateScreen({
   inviteUserIds,
   clubId,
   onOpenChallenge,
+  startCommunity = false,
 }: {
+  // Opened from Clubs → Community challenges → Publish your own: starts on
+  // "Anyone with the code" (Steve, Dec 2026), once the account may publish.
+  startCommunity?: boolean;
   // 0185: opened from a club's "Post a challenge": that club starts
   // ticked under Share with your clubs.
   clubId?: string;
@@ -753,6 +759,15 @@ export function CreateScreen({
     }
     turnOn();
   };
+  // Publish your own: pick "Anyone with the code" once its status is known
+  // (with the 13+ question or the "not yet" reason, as a tap would).
+  const startedCommunity = useRef(false);
+  useEffect(() => {
+    if (!startCommunity || startedCommunity.current || !communityStatus?.enabled) return;
+    startedCommunity.current = true;
+    pickCommunity(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [communityStatus, startCommunity]);
 
   // Whether a kind is still Bones-locked for this viewer — the picker
   // below disables locked rows, but a rematch skips the picker entirely,
@@ -1637,21 +1652,59 @@ export function CreateScreen({
       {step === 1 && (
         <View style={{ gap: 20 }} onLayout={(e) => setStep1Y(e.nativeEvent.layout.y)}>
           {!global && !rematch && communityStatus?.enabled && (
+            // Two clear choices (Steve, Dec 2026: "make that more prominent,
+            // the difference between invite with friends and anyone with a
+            // code"), not a small switch.
             <View style={{ gap: 8 }}>
               <Text style={styles.fieldLabel}>Who can join</Text>
-              <SegmentedControl
-                options={[
-                  { value: 'invite', label: 'People I invite' },
-                  { value: 'code', label: 'Anyone with the code' },
-                ]}
-                value={community ? 'code' : 'invite'}
-                onChange={(v) => pickCommunity(v === 'code')}
-              />
-              <Text style={styles.footNote}>
-                {community
-                  ? 'A community challenge: anyone with its code, link or QR code can join. It isn’t listed anywhere, and it’s people only.'
-                  : 'Friends you invite, and bots where they can play.'}
-              </Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {(
+                  [
+                    {
+                      on: !community,
+                      Icon: UsersThreeIcon,
+                      title: 'People I invite',
+                      body: 'Your friends, picked by you, and bots where they can play. Private.',
+                      press: () => pickCommunity(false),
+                    },
+                    {
+                      on: community,
+                      Icon: QrCodeIcon,
+                      title: 'Anyone with the code',
+                      body: communityStatus?.publishProblem
+                        ? communityStatus.publishProblem
+                        : 'Share a code or link: people join as they go. Great for a month-long goal.',
+                      press: () => pickCommunity(true),
+                      locked: !!communityStatus?.publishProblem,
+                    },
+                  ] as { on: boolean; Icon: typeof QrCodeIcon; title: string; body: string; press: () => void; locked?: boolean }[]
+                ).map((o) => (
+                  <Pressable
+                    key={o.title}
+                    onPress={o.press}
+                    style={[styles.joinCard, o.on && styles.joinCardOn]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: o.on }}
+                    accessibilityLabel={`${o.title}. ${o.body}`}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <o.Icon size={24} color={o.on ? colors.accent : withAlpha(colors.text, 0.6)} weight={o.on ? 'fill' : 'regular'} />
+                      {o.locked ? (
+                        <LockSimpleIcon size={15} color={withAlpha(colors.text, 0.45)} />
+                      ) : o.on ? (
+                        <CheckCircleIcon size={18} color={colors.accent} weight="fill" />
+                      ) : null}
+                    </View>
+                    <Text style={[styles.joinTitle, o.on && { color: colors.text }]}>{o.title}</Text>
+                    <Text style={styles.joinBody}>{o.body}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {community && (
+                <Text style={styles.footNote}>
+                  A community challenge: anyone with its code, link or QR code can join until the day you pick. It isn&rsquo;t listed anywhere, and it&rsquo;s people only.
+                </Text>
+              )}
             </View>
           )}
           {global && (
@@ -3863,6 +3916,18 @@ function makeStyles(colors: Palette) {
     typeIconLocked: { opacity: 0.6 },
     typeName: { fontFamily: font.heading, fontSize: 16, color: colors.text },
     typeDesc: { fontSize: 13, color: withAlpha(colors.text, 0.7) },
+    joinCard: {
+      flex: 1,
+      gap: 6,
+      padding: 14,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: withAlpha(colors.text, 0.14),
+      backgroundColor: colors.surface,
+    },
+    joinCardOn: { borderWidth: 2, borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) },
+    joinTitle: { fontFamily: font.headingSemibold, fontSize: 15.5, color: withAlpha(colors.text, 0.8) },
+    joinBody: { fontSize: 12.5, lineHeight: 17, color: withAlpha(colors.text, 0.6) },
     rematchNote: {
       flexDirection: 'row',
       gap: 8,
