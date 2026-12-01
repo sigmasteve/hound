@@ -120,6 +120,11 @@ export interface Challenge {
   raceScene?: 'track' | 'woods' | 'mountains' | 'beach' | null;
   // Only meaningful for a miles Distance pool — see DistanceSource.
   distanceSource: DistanceSource | null;
+  // A miles Distance challenge (0304): distanceGoalMi is each person's own
+  // goal ("100 miles each") instead of the group's, and miles can be added
+  // by hand up to handMilesCap a person a day (null: phone miles only).
+  distancePerPerson?: boolean;
+  handMilesCap?: number | null;
   // Only meaningful for kind 'bingo' — see BingoCardType's own comment.
   // Null means 'variety', the only type that existed before the picker
   // did.
@@ -271,6 +276,9 @@ export interface CreateChallengeInput {
   countsMove?: boolean;
   // Only meaningful for a miles Distance pool — see Challenge.distanceSource.
   distanceSource?: DistanceSource;
+  // A miles Distance challenge (0304): see Challenge.distancePerPerson.
+  distancePerPerson?: boolean;
+  handMilesCap?: number | null;
   // Only meaningful for kind 'bingo' — see Challenge.bingoCardType.
   bingoCardType?: BingoCardType;
   // A hound card's size (0179); leave out to size it by length.

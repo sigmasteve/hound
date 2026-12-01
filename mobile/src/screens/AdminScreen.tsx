@@ -113,6 +113,8 @@ import { DerbyAdminCard } from '../components/DerbyAdminCard';
 import { getShootoutOverview, shootoutSummary } from '../challenges/shootoutApi';
 import { ShootoutAdminCard } from '../components/ShootoutAdminCard';
 import { FootballAdminCard } from '../components/FootballAdminCard';
+import { MilesAdminCard } from '../components/MilesAdminCard';
+import { getMilesOverview, milesSummary } from '../challenges/handMilesApi';
 import { footballSummary, getFootballOverview } from '../challenges/footballApi';
 import { BoutAdminCard } from '../components/BoutAdminCard';
 import { boutSummary, getBoutOverview } from '../challenges/boutApi';
@@ -294,6 +296,8 @@ export function AdminScreen({
   const [derbyLine, setDerbyLine] = useState<string | null>(null);
   const [shootoutLine, setShootoutLine] = useState<string | null>(null);
   const [footballLine, setFootballLine] = useState<string | null>(null);
+  // Miles challenges (0304): a goal each, and miles by hand.
+  const [milesLine, setMilesLine] = useState<string | null>(null);
   const [boutLine, setBoutLine] = useState<string | null>(null);
   const [titleBoutLine, setTitleBoutLine] = useState<string | null>(null);
   const [broadcastLine, setBroadcastLine] = useState<string | null>(null);
@@ -433,6 +437,9 @@ export function AdminScreen({
         .catch(() => {});
       getFootballOverview()
         .then((o) => o && setFootballLine(footballSummary(o)))
+        .catch(() => {});
+      getMilesOverview()
+        .then((o) => o && setMilesLine(milesSummary(o)))
         .catch(() => {});
       getBoutOverview()
         .then((o) => setBoutLine(boutSummary(o)))
@@ -1197,6 +1204,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Punt, Pass & Kick" summary={footballLine ?? 'Tries, Breakaway runs and touchdowns'}>
                     <FootballAdminCard onChanged={(o) => setFootballLine(footballSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Miles challenges" summary={milesLine ?? 'A goal each, and miles added by hand'}>
+                    <MilesAdminCard onChanged={(o) => setMilesLine(milesSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Hound Bout" summary={boutLine ?? 'Fights, punches, slips and knockdowns'}>
                     <BoutAdminCard onChanged={(o) => setBoutLine(boutSummary(o))} />

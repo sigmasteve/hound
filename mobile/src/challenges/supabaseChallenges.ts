@@ -111,7 +111,7 @@ function challengeRowToInviteWindowInput(row: {
 }
 
 const CHALLENGE_COLUMNS =
-  'id, name, kind, created_by, duration_days, starts_at, start_day, created_at, ends_at, daily_goal_steps, scoring_method, head_start_days, distance_goal_mi, distance_goal_steps, distance_goal_unit, counts, tag_round_minutes, tag_mode, tag_head_start, race_scene, distance_source, bingo_card_type, bingo_size, course_id, organization_id';
+  'id, name, kind, created_by, duration_days, starts_at, start_day, created_at, ends_at, daily_goal_steps, scoring_method, head_start_days, distance_goal_mi, distance_goal_steps, distance_goal_unit, counts, tag_round_minutes, tag_mode, tag_head_start, race_scene, distance_source, bingo_card_type, bingo_size, course_id, organization_id, distance_per_person, hand_miles_cap';
 
 interface ChallengeRow {
   id: string;
@@ -137,6 +137,8 @@ interface ChallengeRow {
   bingo_card_type: Challenge['bingoCardType'];
   bingo_size: number | null;
   distance_source?: string | null;
+  distance_per_person?: boolean | null;
+  hand_miles_cap?: number | string | null;
   course_id: string | null;
   organization_id: string | null;
 }
@@ -184,6 +186,8 @@ function rowToChallenge(row: ChallengeRow): Challenge {
     bingoCardType: row.bingo_card_type,
     bingoSize: row.bingo_size === 3 || row.bingo_size === 4 || row.bingo_size === 5 ? row.bingo_size : null,
     distanceSource: (row.distance_source as Challenge['distanceSource'] | undefined) ?? null,
+    distancePerPerson: !!row.distance_per_person,
+    handMilesCap: row.hand_miles_cap == null ? null : Number(row.hand_miles_cap),
     courseId: row.course_id ?? null,
     organizationId: row.organization_id,
   };
@@ -343,6 +347,8 @@ export const supabaseChallengesProvider: ChallengesProvider = {
     blackoutLastDay,
     countsMove,
     distanceSource,
+    distancePerPerson,
+    handMilesCap,
     bingoCardType,
     bingoSize,
     courseId,
@@ -383,6 +389,9 @@ export const supabaseChallengesProvider: ChallengesProvider = {
             : { tag_round_minutes: tagRoundMinutes ?? 60 }
           : {}),
         distance_source: distanceSource ?? null,
+        // 0304: a miles challenge's goal for each person, and miles by hand.
+        ...(kind === 'distance' && distanceGoalUnit === 'miles' && distancePerPerson ? { distance_per_person: true } : {}),
+        ...(kind === 'distance' && distanceGoalUnit === 'miles' && handMilesCap ? { hand_miles_cap: handMilesCap } : {}),
         bingo_card_type: bingoCardType ?? null,
         ...(kind === 'bingo' && bingoSize ? { bingo_size: bingoSize } : {}),
         course_id: courseId ?? null,

@@ -220,6 +220,24 @@ while testing). Fields through
 `components/football/FootballArt.tsx` (`FieldArt`, `Hound`, `Football`,
 `at()` over `project()`).
 
+## Miles challenges
+
+A miles Distance challenge (kind 'distance', unit 'miles'; 0304, Steve, Dec
+2026: a friend's "100 miles in December") can give each person their own
+goal (`challenges.distance_per_person`: `distance_goal_mi` is each person's;
+`MilesCard` shows everyone's bar to it, the group pieces hide) and take
+miles by hand (`hand_miles_cap`, the creator's daily cap, off by default;
+friends' challenges, Create → Miles by hand). Hand miles (`hand_miles`:
+walk / jog / run, the day, the miles) go on any day from the first to
+today, so missed days can be caught up, and can be changed or deleted while
+it runs (`AddMilesSheet`, the same sheet filled in; Steve: "super easy and
+clean to set miles and modify if required"). They join the day's progress
+server-side: `progress_snapshots.raw_distance_mi` is the phone's,
+`hand_mi` the hand miles, `distance_mi` the two added
+(`progress_snapshots_miles_by_hand`, named to run after
+`progress_snapshots_keep_steps`), so the board needs nothing new. "Add
+miles" is pinned to the page. Admin → Overview → Games → Miles challenges.
+
 ## Move points
 
 Move points (0270, `src/move/`) count every kind of movement: 1 point =

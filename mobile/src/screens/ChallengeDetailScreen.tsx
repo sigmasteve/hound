@@ -40,6 +40,7 @@ import { raceSceneFor } from '../components/RaceCourse';
 import { HuntReplayCard, HuntStatusCard, type HuntRunner } from '../hunt/HuntTrack';
 import { getChallengeHounds } from '../hunt/huntApi';
 import { blackoutActive, PoolTrailCard, StepStoryPanel } from '../components/StepStoryPanel';
+import { MilesCard } from '../components/MilesCard';
 import { DEFAULT_STEP_OPTIONS, getStepOptions, type StepOptions } from '../challenges/stepStoryApi';
 import { houndFromCode } from '../tag/tagChaseApi';
 import { TagStatusCard } from '../components/TagStatusCard';
@@ -2038,8 +2039,11 @@ export function ChallengeDetailScreen({
   // (see 0045_tag_game_state.sql) — unlike a distance pool, reaching it
   // actually ends the game (isChallengeFinished/tagGroupGoalMet in
   // board.ts), not just a cosmetic badge.
+  // A goal for each person (0304) isn't the group's: MilesCard shows it.
   const distanceGoal =
-    challenge.kind === 'distance' || challenge.kind === 'tag'
+    challenge.kind === 'distance' && challenge.distancePerPerson
+      ? null
+      : challenge.kind === 'distance' || challenge.kind === 'tag'
       ? challenge.distanceGoalUnit === 'steps'
         ? challenge.distanceGoalSteps
         : challenge.distanceGoalMi
@@ -2653,6 +2657,11 @@ export function ChallengeDetailScreen({
                 </Card>
               );
             })()}
+
+          {/* A miles challenge (0304): a goal for each person, and miles by hand. */}
+          {challenge.kind === 'distance' && challenge.distanceGoalUnit !== 'steps' && (
+            <MilesCard challenge={challenge} board={board} userId={user?.id} onChanged={() => void load().catch(() => {})} />
+          )}
 
           {distanceGoal && (
             <Card style={[{ gap: 10 }, goalMet ? styles.goalMetCard : {}]} elevated={false}>
@@ -3355,6 +3364,8 @@ export function ChallengeDetailScreen({
                     ? isHuntConcluded(board)
                       ? 'The chase is over — nobody’s left to catch.'
                       : 'The chase’s clock ran out.'
+                    : challenge.kind === 'distance' && challenge.distancePerPerson && challenge.distanceGoalMi
+                      ? `${board.filter((r) => !r.isBot && r.totalDistanceMi >= (challenge.distanceGoalMi ?? 0)).length} of ${board.filter((r) => !r.isBot).length} reached ${formatMiles(challenge.distanceGoalMi)} miles.`
                     : challenge.kind === 'distance'
                       ? goalMet
                         ? 'The group hit its target — this pool is complete.'

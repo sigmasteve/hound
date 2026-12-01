@@ -360,6 +360,10 @@ export function CreateScreen({
   const course = courseById(courseId) ?? COURSES[0];
   // A miles pool: the course map to show the group's miles along, if any.
   const [poolCourseId, setPoolCourseId] = useState<string | null>(rematch?.kind === 'distance' ? (rematch.courseId ?? null) : null);
+  // A miles challenge (0304): a goal for each person instead of the group's,
+  // and miles by hand up to a cap a day (null: off). Friends' challenges.
+  const [milesEach, setMilesEach] = useState<boolean>(rematch?.kind === 'distance' ? !!rematch.distancePerPerson : false);
+  const [handCap, setHandCap] = useState<number | null>(rematch?.kind === 'distance' ? (rematch.handMilesCap ?? null) : null);
   const [length, setLength] = useState(rematch ? String(rematch.durationDays) : '7');
   // Bingo (0179): the card's size, picked or (until it's picked) by
   // length, and the creator's own card, dealt by the server to look at
@@ -968,6 +972,8 @@ export function CreateScreen({
 
   // Count Move points (0289): every game whose day is its own steps.
   const moveEligible = canCountMove({ kind: draftType, distanceGoalUnit: draftType === 'tag' ? 'steps' : distanceGoalUnit, scoringMethod });
+  // A friends' miles challenge: a goal each, and miles by hand (0304).
+  const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !crowd;
 
   const start = async (allowDuplicate = false) => {
     // The Hunt screen still reads static sample data unconditionally —
@@ -1385,6 +1391,8 @@ export function CreateScreen({
         blackoutLastDay: draftType === 'steps' ? stepBlackout : undefined,
         countsMove: moveEligible ? stepCountsMove : undefined,
         distanceSource: draftType === 'distance' && distanceGoalUnit === 'miles' ? distanceSource : undefined,
+        distancePerPerson: milesOnly ? milesEach : undefined,
+        handMilesCap: milesOnly ? handCap : undefined,
         bingoCardType: draftType === 'bingo' ? bingoCardType : undefined,
         bingoSize: draftType === 'bingo' ? bingoSize : undefined,
         checklistItems: draftType === 'checklist' ? checklistToSave : undefined,
@@ -2043,7 +2051,7 @@ export function CreateScreen({
           {draftType === 'distance' && (
             <View style={styles.huntBlock}>
               <View style={styles.huntBlockHeader}>
-                <Text style={styles.huntBlockLabel}>Group target</Text>
+                <Text style={styles.huntBlockLabel}>{milesOnly && milesEach ? 'Each person’s goal' : 'Group target'}</Text>
                 <Text style={styles.huntBlockValue}>
                   {distanceGoalUnit === 'miles' ? `${distanceGoalMi.toLocaleString()} mi` : `${distanceGoalSteps.toLocaleString()} steps`}
                 </Text>
@@ -2081,7 +2089,43 @@ export function CreateScreen({
                   thumbTintColor={colors.accent}
                 />
               )}
-              {draftType === 'distance' && distanceGoalUnit === 'miles' && (
+              {milesOnly && (
+                <View style={{ gap: 5 }}>
+                  <Text style={styles.fieldLabel}>Goal</Text>
+                  <SegmentedControl
+                    options={[
+                      { value: 'together' as const, label: 'Together' },
+                      { value: 'each' as const, label: 'Each person' },
+                    ]}
+                    value={milesEach ? 'each' : 'together'}
+                    onChange={(v) => {
+                      setMilesEach(v === 'each');
+                      if (v === 'each') setPoolCourseId(null);
+                    }}
+                  />
+                  <Text style={styles.footNote}>
+                    {milesEach
+                      ? `Everyone has their own ${distanceGoalMi.toLocaleString()} miles to cover; the board ranks the most miles.`
+                      : `Everyone’s miles add up to ${distanceGoalMi.toLocaleString()} together.`}
+                  </Text>
+                </View>
+              )}
+              {milesOnly && (
+                <View style={{ gap: 8 }}>
+                  <Text style={styles.fieldLabel}>Miles by hand</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {([null, 5, 10, 15, 20, 30] as (number | null)[]).map((c) => (
+                      <RadioPill key={String(c)} label={c == null ? 'Off' : `${c} a day`} selected={handCap === c} onPress={() => setHandCap(c)} />
+                    ))}
+                  </View>
+                  <Text style={styles.footNote}>
+                    {handCap == null
+                      ? 'Only the miles phones track count.'
+                      : `Anyone can add miles their phone missed (a walk without it, a treadmill), up to ${handCap} a day, on any day back to the start. They're marked on the board.`}
+                  </Text>
+                </View>
+              )}
+              {draftType === 'distance' && distanceGoalUnit === 'miles' && !(milesOnly && milesEach) && (
                 <View style={{ gap: 8 }}>
                   <Text style={styles.fieldLabel}>Show the miles on a map</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -3069,13 +3113,14 @@ export function CreateScreen({
               if (draftType === 'streak') rows.push(['Daily goal', `${dailyGoalSteps.toLocaleString()} steps`]);
               if (draftType === 'distance')
                 rows.push([
-                  'Group target',
+                  milesOnly && milesEach ? 'Each person' : 'Group target',
                   distanceGoalUnit === 'miles'
                     ? `${distanceGoalMi.toLocaleString()} mi`
                     : `${distanceGoalSteps.toLocaleString()} steps`,
                 ]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles')
                 rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : 'Logged workouts']);
+              if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${handCap} mi a day`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)
                 rows.push(['Map', courseById(poolCourseId)?.name ?? poolCourseId]);
               if (draftType === 'bingo') rows.push(['Card', bingoCardLabel(bingoSize)]);
