@@ -16,7 +16,8 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import type { DailySteps, DailyStepsWithDate, WorkoutSample } from '../health/types';
 import { isLoggedWorkout } from '../workouts/loggedWorkouts';
 import { computeReadiness, READINESS_COPY, type ReadinessResult } from '../health/readiness';
-import { MoveHistoryCard } from '../move/MoveHistoryCard';
+import { HistoryCard, type HistoryDay } from '../move/HistoryCard';
+import { localDayKey } from '../fasting/fasting';
 import { getMyMoveHistory, type MoveHistory } from '../move/moveApi';
 
 type MetricTab = 'steps' | 'distance' | 'workouts';
@@ -191,18 +192,40 @@ export function MetricsScreen() {
       cancelled = true;
     };
   }, [user?.id]);
-  // Move points over the last 30 days (0301); shown once there are any.
+  // The last 30 days (0301/0302): steps from the phone's Health (what the
+  // phone saved, where Health has none), Move points from the server, and
+  // the two added. Move points and Total show once there are any.
   const [moveHist, setMoveHist] = useState<MoveHistory | null>(null);
+  const [steps30, setSteps30] = useState<Map<string, number> | null>(null);
   useEffect(() => {
-    if (!isSupabaseConfigured || !user?.id) return;
     let cancelled = false;
-    getMyMoveHistory()
-      .then((h) => !cancelled && setMoveHist(h))
-      .catch(() => {});
+    const since = new Date();
+    since.setHours(0, 0, 0, 0);
+    since.setDate(since.getDate() - 29);
+    health
+      .getDailyStepsSince(since)
+      .then((rows) => !cancelled && setSteps30(new Map(rows.map((r) => [r.date, r.steps]))))
+      .catch(() => !cancelled && setSteps30(new Map()));
+    if (isSupabaseConfigured && user?.id) {
+      getMyMoveHistory()
+        .then((h) => !cancelled && setMoveHist(h))
+        .catch(() => {});
+    }
     return () => {
       cancelled = true;
     };
-  }, [user?.id]);
+  }, [health, user?.id]);
+  const history: HistoryDay[] | null = useMemo(() => {
+    if (!steps30) return null;
+    if (moveHist) return moveHist.days.map((d) => ({ ...d, steps: steps30.get(d.day) ?? d.steps }));
+    // No server: the phone's steps alone.
+    return Array.from({ length: 30 }, (_, i) => {
+      const day = new Date();
+      day.setDate(day.getDate() - (29 - i));
+      const key = localDayKey(day);
+      return { day: key, steps: steps30.get(key) ?? 0, pts: 0, workouts: 0, minutes: 0 };
+    });
+  }, [steps30, moveHist]);
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [tab, setTab] = useState<MetricTab>('steps');
@@ -234,14 +257,6 @@ export function MetricsScreen() {
     [allDayDistance, workouts, days],
   );
   const activitySummary = useMemo(() => groupWorkoutsByActivity(workouts, days), [workouts, days]);
-  const totalSteps = useMemo(() => weekly.reduce((sum, d) => sum + d.steps, 0), [weekly]);
-  const totalDistanceMi = useMemo(() => distanceByDay.reduce((sum, v) => sum + v, 0), [distanceByDay]);
-  // Today is still in progress, so averaging it in drags the number down
-  // every morning — average the finished days before it instead.
-  const fullDays = weekly.slice(0, -1);
-  const avgSteps = fullDays.length
-    ? Math.round(fullDays.reduce((sum, d) => sum + d.steps, 0) / fullDays.length)
-    : 0;
   const workoutCount = useMemo(() => countWorkoutsInWindow(workouts, days), [workouts, days]);
   const totalWorkoutMinutes = useMemo(
     () => activitySummary.reduce((sum, a) => sum + a.totalMinutes, 0),
@@ -369,37 +384,9 @@ export function MetricsScreen() {
         )}
       </Card>
 
-      {moveHist && moveHist.total > 0 && <MoveHistoryCard history={moveHist} />}
+      {history && <HistoryCard days={history} showMove={!!moveHist && moveHist.total > 0} />}
 
       {user?.id && <PersonalRecordsCard health={health} userId={user.id} />}
-
-      <Card style={{ gap: 14, padding: 18 }} elevated={false}>
-        {/* A rolling window like the chart above, not the calendar week —
-            Home's Monday recap is the one that covers Mon–Sun. */}
-        <Text style={text.h4}>Last 7 days</Text>
-        <View style={styles.weekGrid}>
-          <View style={styles.weekTile}>
-            <Text style={styles.weekTileLabel}>TOTAL STEPS</Text>
-            <Text style={styles.weekTileValue}>{totalSteps.toLocaleString()}</Text>
-          </View>
-          <View style={styles.weekTile}>
-            <Text style={styles.weekTileLabel}>TOTAL DISTANCE</Text>
-            <Text style={styles.weekTileValue}>{totalDistanceMi.toFixed(1)} mi</Text>
-          </View>
-          <View style={styles.weekTile}>
-            <Text style={styles.weekTileLabel}>DAILY AVG</Text>
-            <Text style={styles.weekTileValue}>{avgSteps.toLocaleString()}</Text>
-          </View>
-          <View style={styles.weekTile}>
-            <Text style={styles.weekTileLabel}>WORKOUTS</Text>
-            <Text style={styles.weekTileValue}>{workoutCount}</Text>
-          </View>
-        </View>
-        <Text style={styles.footNote}>
-          Distance is measured by your phone or watch, so it won&rsquo;t always line up with your steps — roughly 2,000
-          steps make a mile.
-        </Text>
-      </Card>
 
       {ranks && (
         <Card style={styles.rankCard} elevated={false}>

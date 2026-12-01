@@ -649,6 +649,8 @@ export interface MoveHistoryDay {
   pts: number;
   workouts: number;
   minutes: number;
+  // What the phone saved for the day (0302); null if it never synced.
+  steps: number | null;
 }
 export interface MoveHistory {
   days: MoveHistoryDay[];
@@ -660,7 +662,13 @@ export interface MoveHistory {
 }
 function toMoveHistory(d: any): MoveHistory {
   return {
-    days: ((d?.days ?? []) as any[]).map((x) => ({ day: String(x.day), pts: num(x.pts), workouts: num(x.workouts), minutes: num(x.minutes) })),
+    days: ((d?.days ?? []) as any[]).map((x) => ({
+      day: String(x.day),
+      pts: num(x.pts),
+      workouts: num(x.workouts),
+      minutes: num(x.minutes),
+      steps: x.steps == null ? null : num(x.steps),
+    })),
     total: num(d?.total),
     avg: num(d?.avg),
     best: d?.best ? { day: String(d.best.day), pts: num(d.best.pts) } : null,

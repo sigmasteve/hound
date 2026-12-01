@@ -18,7 +18,7 @@ import { banUser, deleteUser, getMemberItems, getUserOverview, giveItems, isBann
 import { PORCH_ITEMS, PORCH_UNLOCK } from '../kennel/yardItems';
 import { buildLabel, getUserApp, SOURCE_NAME, updateLabel, type ReportedApp } from '../admin/appVersions';
 import { getUserPushReach, REACH_LABEL, REACH_NOTE, type PushReach } from '../admin/pushReach';
-import { MoveHistoryCard } from '../move/MoveHistoryCard';
+import { HistoryCard } from '../move/HistoryCard';
 import { getUserMoveHistory, type MoveHistory } from '../move/moveApi';
 
 type BanDurationChoice = '1' | '7' | '30' | 'forever';
@@ -303,16 +303,9 @@ export function AdminUserDetailScreen({
           )}
         </Card>
 
-        {moveHist && (
-          <MoveHistoryCard
-            history={moveHist}
-            note={
-              moveHist.total > 0
-                ? `What ${name} earned each day from the workouts their phone has synced, scored the way Move scores them now. The dashed line is their daily average.`
-                : `No Move points in the last 30 days: no workouts synced, or only walks and runs, whose steps count instead.`
-            }
-          />
-        )}
+        {/* The last 30 days (0301/0302): the steps their phone saved, their
+            Move points, and the two added. */}
+        {moveHist && <HistoryCard days={moveHist.days} showMove whose="them" />}
 
         {/* Give Bones (0218): spendable, never earned. */}
         <GiveBonesCard userId={userId} name={name} />

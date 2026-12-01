@@ -1,6 +1,6 @@
 -- 0301: Move points over the last 30 days, for You → Stats & records and
 -- for Admin's page for a person; who has looked, for Admin.
-select plan(15);
+select plan(17);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -20,6 +20,9 @@ values
   (:'ann', 'w-3', 'Strength', now() - interval '3 days', 'Apple Health', 20, 'strength', 120, 0),
   (:'ann', 'w-40', 'Strength', now() - interval '40 days', 'Apple Health', 20, 'strength', 120, 0);
 
+-- Steps the phone saved (0302): today and 3 days ago.
+insert into public.daily_step_totals (user_id, day, steps) values (:'ann', :'today', 6400), (:'ann', :'today'::date - 3, 11200);
+
 select tests.sign_in(:'ann');
 set local role authenticated;
 select public.my_move_history(:'today') as h \gset
@@ -35,6 +38,8 @@ select is(((:'h'::jsonb) -> 'days' -> 29 ->> 'minutes')::int, 30, '... 30 minute
 select is(((:'h'::jsonb) ->> 'total')::int,
   public.move_points_day(:'ann', :'today') + public.move_points_day(:'ann', :'today'::date - 3), 'The total leaves out 40 days ago');
 select is(((:'h'::jsonb) ->> 'active_days')::int, 2, 'Two active days');
+select is(((:'h'::jsonb) -> 'days' -> 26 ->> 'steps')::int, 11200, 'Each day has the steps the phone saved (0302)');
+select is((:'h'::jsonb) -> 'days' -> 20 -> 'steps', 'null'::jsonb, '... none on a day it never synced');
 select is(((:'h'::jsonb) ->> 'avg')::int, round(public.move_points_day(:'ann', :'today'::date - 3) / 29.0)::int,
   'The average is over the finished days, not today');
 select is((select count(*)::int from public.move_history_views where user_id = :'ann'), 1, 'The look is noted for Admin');
