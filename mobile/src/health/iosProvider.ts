@@ -396,6 +396,8 @@ export const iosHealthProvider: HealthProvider = {
           // than defaulting to a guess; deviceSync.ts's name heuristic is
           // the fallback for that case.
           isOutdoor: w.metadata.HKIndoorWorkout == null ? undefined : !w.metadata.HKIndoorWorkout,
+          maxSpeedMps: speedMps(w.metadata.HKMaximumSpeed),
+          avgSpeedMps: speedMps(w.metadata.HKAverageSpeed),
           avgHeartRate: undefined,
           // w.duration is HKWorkout's own duration Quantity, always in
           // seconds (NSTimeInterval) — no unit param to request like the
@@ -491,6 +493,28 @@ export const iosHealthProvider: HealthProvider = {
 
 function dateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// A speed in a workout's metadata ({quantity, unit}, or that as text) in
+// m/s, or undefined when there's none or the unit isn't a speed.
+export function speedMps(v: unknown): number | undefined {
+  let x: unknown = v;
+  if (typeof x === 'string') {
+    try {
+      x = JSON.parse(x);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!x || typeof x !== 'object') return undefined;
+  const { quantity, unit } = x as { quantity?: unknown; unit?: unknown };
+  const n = Number(quantity);
+  if (!Number.isFinite(n) || n < 0) return undefined;
+  const u = String(unit ?? '').toLowerCase().replace(/\s/g, '');
+  if (u === 'm/s') return n;
+  if (u === 'km/hr' || u === 'km/h' || u === 'kph') return n / 3.6;
+  if (u === 'mi/hr' || u === 'mi/h' || u === 'mph') return n * 0.44704;
+  return undefined;
 }
 
 function workoutActivityName(type: WorkoutActivityType): string {
