@@ -386,7 +386,22 @@ export interface CommunityListing {
   joined: boolean;
 }
 
-export async function listCommunityChallenges(): Promise<{ featured: CommunityListing[]; popular: CommunityListing[] }> {
+// The Clubs tab's badge changed here (Community challenges opened): the tab
+// bar reads it again (0306).
+const badgeListeners = new Set<() => void>();
+export function onClubsBadgeChanged(fn: () => void): () => void {
+  badgeListeners.add(fn);
+  return () => {
+    badgeListeners.delete(fn);
+  };
+}
+// Opening Community challenges: the new ones are seen (0306).
+export async function markCommunitySeen(): Promise<void> {
+  await rpc('mark_community_seen');
+  badgeListeners.forEach((fn) => fn());
+}
+
+export async function listCommunityChallenges(): Promise<{ featured: CommunityListing[]; popular: CommunityListing[]; newCount: number }> {
   const d = await rpc('list_community_challenges');
   const row = (r: any): CommunityListing => ({
     id: r.id,
@@ -401,7 +416,12 @@ export async function listCommunityChallenges(): Promise<{ featured: CommunityLi
     code: r.code,
     joined: !!r.joined,
   });
-  return { featured: ((d?.featured ?? []) as any[]).map(row), popular: ((d?.popular ?? []) as any[]).map(row) };
+  return {
+    featured: ((d?.featured ?? []) as any[]).map(row),
+    popular: ((d?.popular ?? []) as any[]).map(row),
+    // New since Community challenges was last opened (0306).
+    newCount: Number(d?.new_count ?? 0),
+  };
 }
 
 // ── Admin ──
@@ -412,6 +432,8 @@ export interface ClubConfig {
   minAccountDays: number;
   searchOn: boolean;
   communityListOn: boolean;
+  // Popular this week: the fewest people a community challenge needs (0306).
+  communityPopularMin: number;
   maxOwned: number;
   maxJoined: number;
   maxMembers: number;
@@ -432,6 +454,8 @@ export interface ClubsOverview {
   // 0187
   invites30d: number;
   invitesAccepted30d: number;
+  // Opened Community challenges this week (0306: new ones flag the tab).
+  communityOpened7d: number;
   // 0252: club games in Needs you (null before 0252 is run).
   needs?: ClubNeedsOverview | null;
   bySport: Partial<Record<ClubSport, number>>;
@@ -449,6 +473,7 @@ export async function getClubsOverview(): Promise<ClubsOverview> {
       minAccountDays: n(c.min_account_days),
       searchOn: c.search_on !== false,
       communityListOn: c.community_list_on !== false,
+      communityPopularMin: Math.max(1, Number(c.community_popular_min ?? 1)),
       maxOwned: n(c.max_owned),
       maxJoined: n(c.max_joined),
       maxMembers: n(c.max_members),
@@ -465,6 +490,7 @@ export async function getClubsOverview(): Promise<ClubsOverview> {
     clubJoins30d: n(d.club_joins_30d),
     invites30d: n(d.invites_30d),
     invitesAccepted30d: n(d.invites_accepted_30d),
+    communityOpened7d: n(d.community_opened_7d),
     bySport: d.by_sport ?? {},
     newest: ((d.newest ?? []) as any[]).map((r) => ({
       id: r.id,
@@ -480,7 +506,7 @@ export async function getClubsOverview(): Promise<ClubsOverview> {
   };
 }
 
-export async function setClubConfig(patch: Partial<{ enabled: boolean; min_level: number; search_on: boolean; community_list_on: boolean }>): Promise<void> {
+export async function setClubConfig(patch: Partial<{ enabled: boolean; min_level: number; search_on: boolean; community_list_on: boolean; community_popular_min: number }>): Promise<void> {
   await rpc('admin_set_club_config', { p: patch });
 }
 

@@ -20,6 +20,7 @@ import {
   declineClubInvite,
   joinClub,
   listCommunityChallenges,
+  markCommunitySeen,
   searchClubs,
   type Club,
   type ClubInvite,
@@ -67,7 +68,15 @@ export function ClubsScreen({
   const [sport, setSport] = useState<ClubSport | null>(null);
   const [found, setFound] = useState<Club[] | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
-  const [community, setCommunity] = useState<{ featured: CommunityListing[]; popular: CommunityListing[] } | null>(null);
+  const [community, setCommunity] = useState<{ featured: CommunityListing[]; popular: CommunityListing[]; newCount: number } | null>(null);
+  // Opening Community challenges: its new ones are seen, and the tab's
+  // badge clears (0306). Kept in the list for this visit.
+  useEffect(() => {
+    if (part !== 'community' || !community || community.newCount === 0) return;
+    markCommunitySeen()
+      .then(() => setCommunity((c) => (c ? { ...c, newCount: 0 } : c)))
+      .catch(() => {});
+  }, [part, community]);
   // Hound clubs (0262): open to everyone, featured here until you join.
   const [houndClubs, setHoundClubs] = useState<HoundClub[]>([]);
   const askUsername = useUsernameAsk();
@@ -97,7 +106,7 @@ export function ClubsScreen({
       .catch(() => setHoundClubs([]));
     listCommunityChallenges()
       .then(setCommunity)
-      .catch(() => setCommunity({ featured: [], popular: [] }));
+      .catch(() => setCommunity({ featured: [], popular: [], newCount: 0 }));
   }, []);
 
   useFocusEffect(
@@ -225,7 +234,9 @@ export function ClubsScreen({
       <SegmentedControl
         options={[
           { value: 'clubs', label: 'Clubs' },
-          { value: 'community', label: 'Community challenges' },
+          // New community challenges since you last looked (0306), counted
+          // in the Clubs tab's badge too.
+          { value: 'community', label: community && community.newCount > 0 ? `Community · ${community.newCount} new` : 'Community challenges' },
         ]}
         value={part}
         onChange={setPart}
@@ -421,7 +432,7 @@ export function ClubsScreen({
             <MegaphoneIcon size={22} color={colors.accent} />
             <View style={{ flex: 1 }}>
               <Text style={styles.rowName}>Publish your own</Text>
-              <Text style={styles.rowMeta}>Anyone with its code can join. Pick &ldquo;Anyone with the code&rdquo; when you make it.</Text>
+              <Text style={styles.rowMeta}>A challenge anyone with its code or link can join, as they go.</Text>
             </View>
             <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
           </Pressable>

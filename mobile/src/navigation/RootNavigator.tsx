@@ -262,6 +262,8 @@ export function RootNavigator() {
                   global={route.params?.global}
                   inviteUserIds={route.params?.inviteUserIds}
                   clubId={route.params?.clubId}
+                  // Clubs → Community challenges → Publish your own.
+                  startCommunity={route.params?.community}
                   // Always lands on the Challenges tab, regardless of
                   // whether Create was opened from Home or Challenges —
                   // same "land somewhere fixed and meaningful" reasoning

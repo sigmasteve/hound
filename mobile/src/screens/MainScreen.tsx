@@ -93,7 +93,7 @@ export function MainScreen({ route, navigation }: Props) {
             onStartClub={() => navigation.navigate('StartClub')}
             onOpenChallenge={(challengeId) => navigation.navigate('ChallengeDetail', { challengeId })}
             onJoinCode={(code) => navigation.navigate('JoinCode', { code })}
-            onPublish={() => navigation.navigate('Create')}
+            onPublish={() => navigation.navigate('Create', { community: true })}
             onOpenPackFun={(packId) => navigation.navigate('PackFun', { packId })}
             onStartPackFun={() => navigation.navigate('PackFunStart')}
           />

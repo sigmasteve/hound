@@ -241,6 +241,18 @@ server-side: `progress_snapshots.raw_distance_mi` is the phone's,
 `progress_snapshots_keep_steps`), so the board needs nothing new. "Add
 miles" is pinned to the page. Admin → Overview → Games → Miles challenges.
 
+## Community challenges on the Clubs tab
+
+Clubs → Community challenges lists the featured ones (Admin → Social →
+Community challenges → Feature) and, while Admin's switch is on, Popular
+this week: listed ones with at least Admin's number of people
+(`club_config.community_popular_min`, default 1, 0306; it was a fixed 3),
+most joined this week first. New ones you could join flag the Clubs tab's
+badge (`community_new_count` in `clubs_badge`) and the sub-tab ("Community ·
+N new") until you open it (`mark_community_seen`, `onClubsBadgeChanged`).
+Clubs → Publish your own opens Create on "Anyone with the code"; step 1's
+"Who can join" is two cards (People I invite / Anyone with the code).
+
 ## Move points
 
 Move points (0270, `src/move/`) count every kind of movement: 1 point =
