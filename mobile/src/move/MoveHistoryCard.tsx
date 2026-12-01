@@ -27,6 +27,11 @@ function minutesLine(min: number): string {
   return m ? `${h} hr ${m} min` : `${h} hr`;
 }
 
+// A stat that fits its quarter of the row: 436,354 is "436K".
+function fit(n: number): string {
+  return n >= 100_000 ? `${Math.round(n / 1000).toLocaleString()}K` : n.toLocaleString();
+}
+
 export function dayDetail(d: MoveHistoryDay): string {
   if (d.pts === 0) return 'No Move points';
   const w = d.workouts > 0 ? ` · ${d.workouts} ${d.workouts === 1 ? 'workout' : 'workouts'}, ${minutesLine(d.minutes)}` : '';
@@ -49,26 +54,32 @@ export function MoveHistoryCard({ history, title = 'Move points · last 30 days'
       <Text style={text.h4}>{title}</Text>
       <View style={styles.statRow}>
         <View style={styles.stat}>
-          <Text style={styles.statValue}>{history.total.toLocaleString()}</Text>
-          <Text style={styles.statLabel}>TOTAL</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+            {fit(history.total)}
+          </Text>
+          <Text style={styles.statLabel} numberOfLines={1}>TOTAL</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statValue}>{history.avg.toLocaleString()}</Text>
-          <Text style={styles.statLabel}>A DAY</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+            {fit(history.avg)}
+          </Text>
+          <Text style={styles.statLabel} numberOfLines={1}>A DAY</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statValue}>{history.best ? history.best.pts.toLocaleString() : '–'}</Text>
-          <Text style={styles.statLabel}>BEST DAY</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+            {history.best ? fit(history.best.pts) : '–'}
+          </Text>
+          <Text style={styles.statLabel} numberOfLines={1}>BEST DAY</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statValue}>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
             {history.activeDays}/{n}
           </Text>
-          <Text style={styles.statLabel}>ACTIVE DAYS</Text>
+          <Text style={styles.statLabel} numberOfLines={1}>ACTIVE</Text>
         </View>
       </View>
       <View style={styles.callout}>
-        <Text style={styles.calloutText} numberOfLines={1}>
+        <Text style={styles.calloutText} numberOfLines={2}>
           {picked
             ? `${dayLabel(picked.day, 'long')}: ${dayDetail(picked)}`
             : history.best
@@ -138,7 +149,7 @@ function makeStyles(colors: Palette) {
     stat: { flex: 1, gap: 2 },
     statValue: { fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
     statLabel: { fontSize: 10.5, letterSpacing: 0.4, color: withAlpha(colors.text, 0.55), fontFamily: font.headingSemibold },
-    callout: { minHeight: 20, justifyContent: 'center' },
+    callout: { minHeight: 38, justifyContent: 'center' },
     calloutText: { fontSize: 13, color: colors.text },
     axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -4 },
     axisText: { fontSize: 11, color: withAlpha(colors.text, 0.55) },
