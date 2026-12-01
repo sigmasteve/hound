@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { BoneIcon, CalendarCheckIcon, FlagCheckeredIcon, FootprintsIcon, ShareNetworkIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
+import { BoneIcon, CalendarCheckIcon, FlagCheckeredIcon, FootprintsIcon, LightningIcon, ShareNetworkIcon, SigmaIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { stepsChangePct, type WeeklyRecap } from '../home/weeklyRecap';
+import { changePct, recapHasMove, recapTotal, stepsChangePct, type WeeklyRecap } from '../home/weeklyRecap';
 
 // Home's start-of-week recap card — four small stats for last week, the
 // steps one compared with the week before. Dismissible; HomeScreen
@@ -23,6 +23,11 @@ export function WeeklyRecapCard({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const change = stepsChangePct(recap);
+  // Move points and the Total (steps + Move points), once there are any.
+  const hasMove = recapHasMove(recap);
+  const total = recapTotal(recap);
+  const noteFor = (pct: number | null) =>
+    pct === null ? undefined : pct === 0 ? { text: 'Same as the week before', up: null } : { text: `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs week before`, up: pct > 0 };
 
   return (
     <View style={styles.card}>
@@ -51,6 +56,26 @@ export function WeeklyRecapCard({
           styles={styles}
           colors={colors}
         />
+        {hasMove && (
+          <Stat
+            Icon={LightningIcon}
+            value={(recap.moveLastWeek ?? 0).toLocaleString()}
+            label="Move points"
+            note={noteFor(changePct(recap.moveLastWeek, recap.moveWeekBefore))}
+            styles={styles}
+            colors={colors}
+          />
+        )}
+        {hasMove && (
+          <Stat
+            Icon={SigmaIcon}
+            value={total.last === null ? '—' : total.last.toLocaleString()}
+            label="steps + Move points"
+            note={noteFor(changePct(total.last, total.before))}
+            styles={styles}
+            colors={colors}
+          />
+        )}
         <Stat
           Icon={FlagCheckeredIcon}
           value={String(recap.challengesFinished)}

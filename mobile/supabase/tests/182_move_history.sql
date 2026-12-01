@@ -1,6 +1,6 @@
 -- 0301: Move points over the last 30 days, for You → Stats & records and
 -- for Admin's page for a person; who has looked, for Admin.
-select plan(17);
+select plan(19);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -43,6 +43,14 @@ select is((:'h'::jsonb) -> 'days' -> 20 -> 'steps', 'null'::jsonb, '... none on 
 select is(((:'h'::jsonb) ->> 'avg')::int, round(public.move_points_day(:'ann', :'today'::date - 3) / 29.0)::int,
   'The average is over the finished days, not today');
 select is((select count(*)::int from public.move_history_views where user_id = :'ann'), 1, 'The look is noted for Admin');
+-- The week in review reads quietly (0303): not a look at the card.
+delete from public.move_history_views where user_id = :'ann';
+select tests.sign_in(:'ann');
+set local role authenticated;
+select is((public.my_move_history(:'today', 21, true) ->> 'total')::int, ((:'h'::jsonb) ->> 'total')::int, 'A quiet read: the same numbers');
+reset role;
+select is((select count(*)::int from public.move_history_views where user_id = :'ann'), 0, '... and not counted as a look');
+insert into public.move_history_views (user_id, day) values (:'ann', :'today');
 
 -- Admin's view of someone: the same, on their own today.
 select tests.sign_in(:'bob');

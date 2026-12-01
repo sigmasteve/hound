@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { HealthProvider } from '../health/types';
+import { getMyMoveHistory } from '../move/moveApi';
 
 // Home's start-of-week recap: how last week (Mon–Sun, local time) went,
 // next to the week before it. Steps come straight from the device;
@@ -16,6 +17,11 @@ export interface WeeklyRecap {
   challengesFinished: number;
   scoreGained: number;
   bonesEarned: number;
+  // Move points (0301; Steve, Dec 2026: the week in review should have
+  // steps + Move points too), last week and the week before; null when
+  // the server couldn't say. Move points never include steps.
+  moveLastWeek: number | null;
+  moveWeekBefore: number | null;
 }
 
 // Shown from Monday morning until Tuesday at noon, on the phone's own
@@ -91,7 +97,23 @@ export async function fetchWeeklyRecap(
           .then(({ data, error }: { data: any[] | null; error: unknown }) => (error ? [] : data ?? []))
       : Promise.resolve([] as any[]);
 
-  const [steps, rows] = await Promise.all([stepsPromise, ledgerPromise]);
+  // The last three weeks of Move points, by day, summed by week.
+  const beforeKey = dateKey(weekBeforeStart);
+  const movePromise = userId
+    ? getMyMoveHistory(21, now, true)
+        .then((h) => {
+          let last = 0;
+          let before = 0;
+          for (const d of h.days) {
+            if (d.day >= lastKey && d.day < thisKey) last += d.pts;
+            else if (d.day >= beforeKey && d.day < lastKey) before += d.pts;
+          }
+          return { last, before };
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
+
+  const [steps, rows, move] = await Promise.all([stepsPromise, ledgerPromise, movePromise]);
   const finished = new Set<string>();
   let scoreGained = 0;
   let bonesEarned = 0;
@@ -111,7 +133,28 @@ export async function fetchWeeklyRecap(
     challengesFinished: finished.size,
     scoreGained,
     bonesEarned,
+    moveLastWeek: move ? move.last : null,
+    moveWeekBefore: move ? move.before : null,
   };
+}
+
+// Whether the recap shows Move points and the Total: once either week had any.
+export function recapHasMove(recap: WeeklyRecap): boolean {
+  return (recap.moveLastWeek ?? 0) > 0 || (recap.moveWeekBefore ?? 0) > 0;
+}
+
+// Steps + Move points (what a Move points challenge counts), each week.
+export function recapTotal(recap: WeeklyRecap): { last: number | null; before: number | null } {
+  if (recap.stepsLastWeek === null) return { last: null, before: null };
+  return {
+    last: recap.stepsLastWeek + (recap.moveLastWeek ?? 0),
+    before: recap.stepsWeekBefore === null ? null : recap.stepsWeekBefore + (recap.moveWeekBefore ?? 0),
+  };
+}
+
+export function changePct(last: number | null, before: number | null): number | null {
+  if (last === null || !before) return null;
+  return Math.round(((last - before) / before) * 100);
 }
 
 // "+12% vs the week before" style change, or null when there's nothing
