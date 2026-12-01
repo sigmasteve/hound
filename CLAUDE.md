@@ -241,6 +241,18 @@ server-side: `progress_snapshots.raw_distance_mi` is the phone's,
 `progress_snapshots_keep_steps`), so the board needs nothing new. "Add
 miles" is pinned to the page. Admin → Overview → Games → Miles challenges.
 
+What counts (0307, Steve, Dec 2026: a tester's bike miles counted): a
+miles Distance challenge that counts logged workouts takes walks, runs and
+hikes only (`challenges.miles_on_foot`, the default for new ones; the
+same rule as a Journey, `isOnFoot` in `challenges/milesCount.ts`) or rides
+too, the creator's pick in Create and on the challenge's card
+(`set_miles_on_foot`), and each person can leave out any of their own
+workouts (`challenge_workout_skips`, keyed by the workout's id;
+`skip_challenge_workout`). The phone does the counting (`deviceSync.ts`
+and `MilesCard` share `milesCount`); a day it read workouts on but none
+counted goes through `set_my_miles_days`, since an app write of 0 keeps
+the old number (0115).
+
 ## Community challenges on the Clubs tab
 
 Clubs → Community challenges lists the featured ones (Admin → Social →

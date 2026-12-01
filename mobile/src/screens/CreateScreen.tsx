@@ -126,6 +126,7 @@ import { addChecklistItems, getChecklistMaxItems, type NewChecklistItem } from '
 import { DEFAULT_HOUNDOPOLY_DAYS } from '../challenges/houndopoly';
 import { DEFAULT_GLOBAL_PRIZES, POT_CHOICES, POT_KINDS, setChallengePot, setGlobalPrizes } from '../challenges/potApi';
 import type { DistanceGoalUnit, DistanceSource, HuntRole, ScoringMethod } from '../challenges/types';
+import { setMilesOnFoot } from '../challenges/handMilesApi';
 import type { RematchDraft } from '../challenges/rematch';
 import { useAuth } from '../auth/AuthContext';
 import { getMyHoundScore } from '../challenges/scoreApi';
@@ -373,6 +374,8 @@ export function CreateScreen({
   // and miles by hand up to a cap a day (null: off). Friends' challenges.
   const [milesEach, setMilesEach] = useState<boolean>(rematch?.kind === 'distance' ? !!rematch.distancePerPerson : false);
   const [handCap, setHandCap] = useState<number | null>(rematch?.kind === 'distance' ? (rematch.handMilesCap ?? null) : null);
+  // 0307: which workouts' miles count, walks, runs and hikes (the default) or rides too.
+  const [milesOnFoot, setMilesOnFootDraft] = useState<boolean>(rematch?.milesOnFoot !== false);
   const [length, setLength] = useState(rematch ? String(rematch.durationDays) : '7');
   // Bingo (0179): the card's size, picked or (until it's picked) by
   // length, and the creator's own card, dealt by the server to look at
@@ -1056,6 +1059,10 @@ export function CreateScreen({
             Alert.alert('Published, but the list didn’t save', e.message),
           );
         }
+        // Rides too (0307): on foot is the server's default.
+        if (isDistance && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && !milesOnFoot) {
+          await setMilesOnFoot(published.id, false).catch(() => {});
+        }
         if (onOpenChallenge) onOpenChallenge(published.id);
         else onFinish();
       } catch (e) {
@@ -1100,6 +1107,9 @@ export function CreateScreen({
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
           }
+        }
+        if (isDistance && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && !milesOnFoot) {
+          await setMilesOnFoot(globalId, false).catch(() => {});
         }
         // The Hound Open: its course, right away. Without it nobody could
         // join, so a failure takes it back down.
@@ -1424,6 +1434,7 @@ export function CreateScreen({
         distanceSource: draftType === 'distance' && distanceGoalUnit === 'miles' ? distanceSource : undefined,
         distancePerPerson: milesOnly ? milesEach : undefined,
         handMilesCap: milesOnly ? handCap : undefined,
+        milesOnFoot: draftType === 'distance' && distanceGoalUnit === 'miles' && distanceSource === 'workouts' ? milesOnFoot : undefined,
         bingoCardType: draftType === 'bingo' ? bingoCardType : undefined,
         bingoSize: draftType === 'bingo' ? bingoSize : undefined,
         checklistItems: draftType === 'checklist' ? checklistToSave : undefined,
@@ -2240,6 +2251,25 @@ export function CreateScreen({
                     value={distanceSource}
                     onChange={setDistanceSource}
                   />
+                  {distanceSource === 'workouts' && (
+                    <>
+                      <Text style={[styles.fieldLabel, { marginTop: 6 }]}>Which workouts</Text>
+                      <SegmentedControl
+                        options={[
+                          { value: 'foot' as const, label: 'On foot' },
+                          { value: 'rides' as const, label: 'Rides too' },
+                        ]}
+                        value={milesOnFoot ? 'foot' : 'rides'}
+                        onChange={(v) => setMilesOnFootDraft(v === 'foot')}
+                      />
+                      <Text style={styles.huntBlockNote}>
+                        {milesOnFoot
+                          ? 'Walks, runs and hikes. A bike ride’s miles don’t count.'
+                          : 'Every workout’s miles, bike rides too.'}{' '}
+                        Anyone can leave out a workout of theirs, and you can change this later on the challenge.
+                      </Text>
+                    </>
+                  )}
                 </View>
               )}
               <Text style={styles.huntBlockNote}>
@@ -3198,7 +3228,7 @@ export function CreateScreen({
                     : `${distanceGoalSteps.toLocaleString()} steps`,
                 ]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles')
-                rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : 'Logged workouts']);
+                rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : milesOnFoot ? 'Walks, runs and hikes' : 'Workouts, rides too']);
               if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${handCap} mi a day`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)
                 rows.push(['Map', courseById(poolCourseId)?.name ?? poolCourseId]);

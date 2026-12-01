@@ -31,6 +31,7 @@ export interface RematchDraft {
   // A miles challenge's goal each and hand-miles cap (0304).
   distancePerPerson?: boolean;
   handMilesCap?: number | null;
+  milesOnFoot?: boolean;
   distanceGoalMi: number | null;
   distanceGoalSteps: number | null;
   dailyGoalSteps: number | null;
@@ -104,6 +105,7 @@ export function buildRematchDraft({
     distanceSource: challenge.distanceSource,
     distancePerPerson: challenge.distancePerPerson,
     handMilesCap: challenge.handMilesCap ?? null,
+    milesOnFoot: challenge.milesOnFoot,
     distanceGoalMi: challenge.distanceGoalMi,
     distanceGoalSteps: challenge.distanceGoalSteps,
     dailyGoalSteps: challenge.dailyGoalSteps,

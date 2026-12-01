@@ -110,6 +110,27 @@ export function milesText(n: number): string {
   return (Math.round(n * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
+// What counts (0307): your own workouts left out of a challenge, by the
+// workout's id, the creator's on foot / rides too, and the phone's miles for
+// days it read workouts on but none counted (an app write of 0 is kept
+// as the old number otherwise: 0115).
+export async function getWorkoutSkips(challengeId: string): Promise<Set<string>> {
+  return new Set((await rpc<string[]>('my_workout_skips', { p_challenge: challengeId })) ?? []);
+}
+
+export async function skipWorkout(challengeId: string, workoutId: string, skip: boolean): Promise<Set<string>> {
+  return new Set((await rpc<string[]>('skip_challenge_workout', { p_challenge: challengeId, p_key: workoutId, p_skip: skip })) ?? []);
+}
+
+export async function setMilesOnFoot(challengeId: string, on: boolean): Promise<boolean> {
+  return !!(await rpc<boolean>('set_miles_on_foot', { p_challenge: challengeId, p_on: on }));
+}
+
+export async function setMyMilesDays(challengeId: string, days: { day: string; mi: number }[]): Promise<void> {
+  if (days.length === 0) return;
+  await rpc('set_my_miles_days', { p_challenge: challengeId, p_days: days });
+}
+
 export interface MilesOverview {
   milesLive: number;
   perPersonLive: number;
@@ -125,6 +146,11 @@ export interface MilesOverview {
   edited7d: number;
   reachedEnded: number;
   inEnded: number;
+  onFootLive: number;
+  ridesLive: number;
+  switchedEver: number;
+  skipPeopleEver: number;
+  skips7d: number;
 }
 
 export async function getMilesOverview(): Promise<MilesOverview | null> {
@@ -146,6 +172,11 @@ export async function getMilesOverview(): Promise<MilesOverview | null> {
     edited7d: num(d.edited_7d),
     reachedEnded: num(d.reached_ended),
     inEnded: num(d.in_ended),
+    onFootLive: num(d.on_foot_live),
+    ridesLive: num(d.rides_live),
+    switchedEver: num(d.switched_ever),
+    skipPeopleEver: num(d.skip_people_ever),
+    skips7d: num(d.skips_7d),
   };
 }
 

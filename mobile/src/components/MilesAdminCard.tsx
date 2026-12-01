@@ -58,6 +58,14 @@ export function MilesAdminCard({ onChanged }: { onChanged?: (o: MilesOverview) =
             This week by hand: walk {milesText(data.handByActivity7d.walk)} · jog {milesText(data.handByActivity7d.jog)} · run{' '}
             {milesText(data.handByActivity7d.run)} mi. {data.backfilled7d} entries caught up an earlier day, {data.edited7d} were changed.
           </Text>
+          <View style={styles.grid}>
+            {stat('workouts: on foot · rides too', `${data.onFootLive} · ${data.ridesLive}`)}
+            {stat('left out a workout (ever)', String(data.skipPeopleEver))}
+            {stat('left out this week', String(data.skips7d))}
+          </View>
+          <Text style={styles.note}>
+            Running challenges that count logged workouts, by what counts. {data.switchedEver} had it changed after they were made.
+          </Text>
           <Text style={styles.note}>
             {data.inEnded > 0
               ? `Per-person challenges that ended: ${data.reachedEnded} of ${data.inEnded} people reached their goal.`
