@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import type { HealthProvider, WorkoutSample } from '../health/types';
 import { phoneStepsBetween } from './loggedWorkouts';
 import { wantsEffort, workoutEffort, type WorkoutEffort } from './workoutEffort';
+import { wantsSignals } from '../health/workoutSignals';
 
 // Persists WorkoutSample rows (read live from HealthKit/Health Connect
 // via getRecentWorkouts()) so there's a real history to analyze later —
@@ -42,14 +43,15 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   // from heart rate (0280). Only the last few days (a few Health reads
   // each), and only where Health could say, so an older workout keeps
   // what it was sent before.
-  const extra = new Map<string, { steps_during?: number; effort?: WorkoutEffort }>();
+  type Extra = { steps_during?: number; effort?: WorkoutEffort; signals?: Record<string, unknown> };
+  const extra = new Map<string, Extra>();
   if (health) {
     const since = Date.now() - STEPS_DAYS * 86400000;
     const recent = workouts.filter((w) => w.when.getTime() >= since && !!w.durationMin);
     const rest = recent.some(wantsEffort) && health.getRestingHeartRate ? await health.getRestingHeartRate().catch(() => null) : null;
     const walkSpm = rest ? await walkStepsPerMinute(client) : 60;
     for (const w of recent) {
-      const e: { steps_during?: number; effort?: WorkoutEffort } = {};
+      const e: Extra = {};
       const n = await phoneStepsBetween(health, w.when, new Date(w.when.getTime() + w.durationMin! * 60000));
       if (n !== null) e.steps_during = n;
       if (rest && wantsEffort(w)) {
@@ -57,6 +59,13 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
         if (effort) e.effort = effort;
       }
       if (e.steps_during !== undefined || e.effort) extra.set(w.id, e);
+    }
+    // 0308's diagnostic: what else Health knows about the recent ones
+    // with miles and the mixed kinds (is a bootcamp on a tread or a bike?).
+    const look = recent.filter(wantsSignals).map((w) => w.id);
+    if (look.length > 0 && health.getWorkoutSignals) {
+      const signals = await health.getWorkoutSignals(look).catch(() => ({}) as Record<string, Record<string, unknown>>);
+      for (const [id, sig] of Object.entries(signals)) extra.set(id, { ...(extra.get(id) ?? {}), signals: sig });
     }
   }
   // One upsert per set of columns, so a row never clears what it doesn't
@@ -71,11 +80,11 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   }
   for (const batch of batches.values()) {
     let { error } = await client.from('workout_history').upsert(batch, { onConflict: 'user_id,source_id' });
-    // Before 0280 (effort) or 0293 (app) is run: send the rest.
-    if (error && /'(effort|app)' column/.test(error.message)) {
+    // Before 0280 (effort), 0293 (app) or 0308 (signals) is run: send the rest.
+    if (error && /'(effort|app|signals)' column/.test(error.message)) {
       ({ error } = await client
         .from('workout_history')
-        .upsert(batch.map(({ effort: _e, app: _a, ...rest }) => rest), { onConflict: 'user_id,source_id' }));
+        .upsert(batch.map(({ effort: _e, app: _a, signals: _s, ...rest }) => rest), { onConflict: 'user_id,source_id' }));
     }
     if (error) throw new Error(error.message);
   }

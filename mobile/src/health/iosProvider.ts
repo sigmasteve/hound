@@ -20,6 +20,7 @@ import type {
   WorkoutSample,
 } from './types';
 import { appLabel, pickSessions } from './dedupeWorkouts';
+import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
 
 // Real HealthKit integration via @kingstinct/react-native-healthkit (a Nitro
@@ -274,6 +275,45 @@ export const iosHealthProvider: HealthProvider = {
       [],
     );
     return samples.map((s) => s.quantity);
+  },
+
+  // 0308's diagnostic: the workouts by id, with everything HealthKit
+  // hands over about each. Statistics only come back for the types Hound
+  // may read (READ_TYPES); nothing new is asked for.
+  async getWorkoutSignals(ids: string[]): Promise<Record<string, WorkoutSignals>> {
+    if (ids.length === 0) return {};
+    const workouts = await orDefault(queryWorkoutSamples({ limit: ids.length, filter: { uuids: ids } }), []);
+    const q = (x?: { quantity: number; unit: string }) => (x ? [cleanValue(x.quantity), x.unit] : null);
+    const out: Record<string, WorkoutSignals> = {};
+    for (const w of workouts) {
+      const stats = await orDefault(w.getAllStatistics(), {} as Awaited<ReturnType<typeof w.getAllStatistics>>);
+      out[w.uuid] = {
+        v: 1,
+        platform: 'ios',
+        type: Number(w.workoutActivityType),
+        type_name: workoutActivityName(w.workoutActivityType),
+        app: cleanValue(w.sourceRevision?.source?.name),
+        bundle: cleanValue(w.sourceRevision?.source?.bundleIdentifier),
+        device: w.device ? cleanMap({ name: w.device.name, model: w.device.model, manufacturer: w.device.manufacturer }) : null,
+        minutes: w.duration?.quantity != null ? Math.round(w.duration.quantity / 60) : null,
+        total_distance: q(w.totalDistance),
+        total_energy: q(w.totalEnergyBurned),
+        stats: Object.fromEntries(
+          Object.entries(stats ?? {}).map(([k, s]) => [
+            shortType(k),
+            { sum: q(s.sumQuantity), avg: q(s.averageQuantity), max: q(s.maximumQuantity) },
+          ]),
+        ),
+        metadata: cleanMap(w.metadata),
+        activities: (w.activities ?? []).slice(0, 20).map((a) => ({
+          type: Number(a.activityType),
+          name: workoutActivityName(a.activityType),
+          min: Math.round(a.duration / 60),
+        })),
+        events: w.events?.length ?? 0,
+      };
+    }
+    return out;
   },
 
   async getRecentWorkouts(limit: number): Promise<WorkoutSample[]> {

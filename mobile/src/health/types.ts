@@ -109,6 +109,9 @@ export interface HealthProvider {
   getHeartRateSamples?(start: Date, end: Date): Promise<{ at: number; bpm: number }[]>;
   // The latest resting heart rate Health has, or null.
   getRestingHeartRate?(): Promise<number | null>;
+  // What Health knows about these workouts beyond name, miles and minutes
+  // (0308, a diagnostic; see workoutSignals.ts), by workout id.
+  getWorkoutSignals?(ids: string[]): Promise<Record<string, Record<string, unknown>>>;
   // Whether health data can be read right now. Every read above returns
   // nothing instead of failing, which looks like 0 steps, so background
   // sync asks first: a locked iPhone can't read Apple Health, and Android
