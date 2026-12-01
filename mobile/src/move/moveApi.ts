@@ -641,3 +641,41 @@ export async function getMoveSocialOverview(): Promise<MoveSocialOverview> {
 export async function setMoveSocialConfig(p: Partial<Record<'snack_steps' | 'snack_minutes' | 'snack_bones' | 'snack_max_day' | 'together_bones', number>>): Promise<void> {
   await rpc('admin_set_move_social_config', { p });
 }
+
+// Move points over the last 30 days (0301): You → Stats & records, and
+// Admin's page for a person. Oldest day first, today last.
+export interface MoveHistoryDay {
+  day: string;
+  pts: number;
+  workouts: number;
+  minutes: number;
+}
+export interface MoveHistory {
+  days: MoveHistoryDay[];
+  total: number;
+  // The finished days' average (not today, still going).
+  avg: number;
+  best: { day: string; pts: number } | null;
+  activeDays: number;
+}
+function toMoveHistory(d: any): MoveHistory {
+  return {
+    days: ((d?.days ?? []) as any[]).map((x) => ({ day: String(x.day), pts: num(x.pts), workouts: num(x.workouts), minutes: num(x.minutes) })),
+    total: num(d?.total),
+    avg: num(d?.avg),
+    best: d?.best ? { day: String(d.best.day), pts: num(d.best.pts) } : null,
+    activeDays: num(d?.active_days),
+  };
+}
+export async function getMyMoveHistory(days = 30, now = new Date()): Promise<MoveHistory> {
+  return toMoveHistory(await rpc('my_move_history', { p_local_date: localDayKey(now), p_days: days }));
+}
+export async function getUserMoveHistory(userId: string, days = 30): Promise<MoveHistory> {
+  return toMoveHistory(await rpc('admin_move_history', { p_user: userId, p_days: days }));
+}
+export async function getMoveHistoryOverview(): Promise<{ viewers: number; viewers7d: number; views7d: number } | null> {
+  const { data, error } = await client().rpc('admin_move_history_overview');
+  if (error || !data) return null;
+  const d = data as any;
+  return { viewers: num(d.viewers), viewers7d: num(d.viewers_7d), views7d: num(d.views_7d) };
+}
