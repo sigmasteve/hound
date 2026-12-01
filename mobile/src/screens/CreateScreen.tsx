@@ -162,12 +162,15 @@ const SCORING_METHODS: { id: ScoringMethod; label: string }[] = [
   { id: 'device_steps', label: 'Device step count' },
 ];
 
-type StartOption = 'now' | 'tomorrow';
+// 'today' starts at midnight this morning (Steve, Dec 2026: "I need to be
+// able to start from this morning ... it's a December challenge"), so the
+// whole day counts, workouts and miles too; 'now' starts this minute.
+type StartOption = 'today' | 'now' | 'tomorrow';
 
 // The actual Challenge.startsAt this challenge gets created with — every
 // downstream read (ChallengeDetailScreen's syncFromDevice, daysElapsedFraction,
 // the head-start math) just works off whatever this resolves to, so this
-// is the one place the two choices below turn into a real Date.
+// is the one place the three choices below turn into a real Date.
 function startsAtFor(option: StartOption): Date {
   const d = new Date();
   if (option === 'now') return d;
@@ -972,6 +975,16 @@ export function CreateScreen({
 
   // Count Move points (0289): every game whose day is its own steps.
   const moveEligible = canCountMove({ kind: draftType, distanceGoalUnit: draftType === 'tag' ? 'steps' : distanceGoalUnit, scoringMethod });
+  // The days from the start picked to the end of its month ("To Dec 31").
+  const monthEnd = (() => {
+    const s0 = startsAtFor(startOption);
+    const first = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate());
+    const last = new Date(s0.getFullYear(), s0.getMonth() + 1, 0);
+    return {
+      days: Math.round((last.getTime() - first.getTime()) / 86_400_000) + 1,
+      label: last.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    };
+  })();
   // A friends' miles challenge: a goal each, and miles by hand (0304).
   const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !crowd;
 
@@ -1933,6 +1946,7 @@ export function CreateScreen({
             <Text style={styles.fieldLabel}>Starts</Text>
             <SegmentedControl
               options={[
+                { value: 'today', label: 'Today' },
                 { value: 'now', label: 'Now' },
                 { value: 'tomorrow', label: 'Tomorrow' },
               ]}
@@ -1940,7 +1954,9 @@ export function CreateScreen({
               onChange={setStartOption}
             />
             <Text style={styles.footNote}>
-              {startOption === 'tomorrow'
+              {startOption === 'today'
+                ? 'Starts at midnight this morning: everything from today counts, steps, miles and workouts.'
+                : startOption === 'tomorrow'
                 ? 'Starts fresh tomorrow. Nothing from today counts.'
                 : usesStepsOnly
                   ? 'Starts now. Today’s steps count, since phones report steps for the whole day.'
@@ -1966,6 +1982,11 @@ export function CreateScreen({
                   : [
                       { value: '7', label: '7 days' },
                       { value: '30', label: '30 days' },
+                      // To the month's end from the start picked: a
+                      // "December" challenge in one tap.
+                      ...(monthEnd.days !== 7 && monthEnd.days !== 30 && monthEnd.days >= 3
+                        ? [{ value: String(monthEnd.days), label: `To ${monthEnd.label}` }]
+                        : []),
                     ]
               }
               value={length}
