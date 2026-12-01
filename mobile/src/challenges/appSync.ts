@@ -9,7 +9,8 @@ import {
   syncChecklistFromDevice,
   syncSeventyFiveFromDevice,
 } from './deviceSync';
-import { recordDailyStepTotal } from '../leaderboard/supabaseStepsRank';
+import { recordDailyStepTotal, recordYesterdayStepTotal } from '../leaderboard/supabaseStepsRank';
+import { localDayKey } from '../goals/goals';
 import { isSupabaseConfigured, signedInUserId } from '../lib/supabase';
 import type { Challenge } from './types';
 import type { HealthProvider } from '../health/types';
@@ -64,6 +65,17 @@ export function syncAllChallenges(health: HealthProvider, opts: { challenges?: C
       health
         .getSnapshot()
         .then((s) => recordDailyStepTotal(userId, s.stepsToday))
+        .catch(() => {}),
+    );
+    // Yesterday's full count, for the days Hound wasn't open late.
+    const yesterday = new Date();
+    yesterday.setHours(0, 0, 0, 0);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yKey = localDayKey(yesterday);
+    work.push(
+      health
+        .getDailyStepsSince(yesterday)
+        .then((rows) => recordYesterdayStepTotal(userId, rows.find((r) => r.date === yKey)?.steps ?? 0))
         .catch(() => {}),
     );
     await Promise.allSettled(work);

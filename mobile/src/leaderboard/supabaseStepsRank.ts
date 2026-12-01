@@ -31,6 +31,26 @@ export async function recordDailyStepTotal(userId: string, steps: number): Promi
   if (error) throw new Error(error.message);
 }
 
+// Yesterday's final count (Steve, Dec 2026: Admin's 30 days showed fewer
+// steps than the person's own card). Today's total is saved only while
+// Hound is open, so a day kept whatever it was at the last open, and the
+// evening's steps never reached the server. On the next open the phone
+// saves yesterday's full count from Health. The server takes the day
+// before its own (UTC) date at the earliest (0090's guard), so a late
+// evening open in the US can be refused: the next morning's gets it.
+// Only ever a higher count than the one saved.
+export async function recordYesterdayStepTotal(userId: string, steps: number): Promise<void> {
+  if (!(steps > 0)) return;
+  const client = requireClient();
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  const day = localDayKey(d);
+  const { data } = await client.from('daily_step_totals').select('steps').eq('user_id', userId).eq('day', day).maybeSingle();
+  if (data && Number((data as { steps: number }).steps) >= steps) return;
+  const { error } = await client.from('daily_step_totals').upsert({ user_id: userId, day, steps }, { onConflict: 'user_id,day' });
+  if (error) throw new Error(error.message);
+}
+
 // The rank functions take the phone's date (0129); before that has run
 // they take no arguments, so a failure is retried without one.
 async function rpcForDay(fn: string): Promise<unknown> {
