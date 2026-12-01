@@ -253,6 +253,17 @@ and `MilesCard` share `milesCount`); a day it read workouts on but none
 counted goes through `set_my_miles_days`, since an app write of 0 keeps
 the old number (0115).
 
+Telling a Peloton tread bootcamp from a bike one (both reach Health as
+"Cross Training" with walking + running miles; a workout's
+`steps_during` only shows whether a watch was on): 0308 saves what Health
+knows about the last 3 days' workouts with miles and the mixed kinds in
+`workout_history.signals` (`health/workoutSignals.ts`, the providers'
+`getWorkoutSignals`; iPhone: statistics Hound may read, metadata,
+activities, HealthKit's total distance; Android: Health Connect's
+segments). A diagnostic, read only in the SQL Editor (the query is in
+0308's header); once it shows what differs, the rule goes in `isOnFoot`.
+Steve decided against a pace rule (Dec 2026).
+
 ## Community challenges on the Clubs tab
 
 Clubs → Community challenges lists the featured ones (Admin → Social →

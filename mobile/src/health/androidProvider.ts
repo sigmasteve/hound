@@ -19,6 +19,7 @@ import type {
   WorkoutSample,
 } from './types';
 import { appLabel, pickSessions } from './dedupeWorkouts';
+import { cleanValue, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
 import { HAS_HEALTH_1_1 } from './nativeBuild';
 import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSourceSummary } from './dataSources';
@@ -248,6 +249,39 @@ export const androidHealthProvider: HealthProvider = {
       timeRangeFilter: { operator: 'between', startTime: daysAgoIso(days - 1), endTime: new Date().toISOString() },
     }));
     return records.map((r) => Math.round(kgToLb(r.weight.inKilograms) * 10) / 10);
+  },
+
+  // 0308's diagnostic: each session's own type, title, segments (Health
+  // Connect has treadmill running and stationary biking segments) and laps.
+  async getWorkoutSignals(ids: string[]): Promise<Record<string, WorkoutSignals>> {
+    if (ids.length === 0) return {};
+    await ensureInitialized();
+    const { records } = await orEmpty(readRecords('ExerciseSession', {
+      timeRangeFilter: { operator: 'between', startTime: daysAgoIso(30), endTime: new Date().toISOString() },
+      ascendingOrder: false,
+      pageSize: 200,
+    }));
+    const want = new Set(ids);
+    const mins = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000);
+    const out: Record<string, WorkoutSignals> = {};
+    for (const r of records) {
+      const id = r.metadata?.id ?? `${r.startTime}_${r.exerciseType ?? 'unknown'}`;
+      if (!want.has(id)) continue;
+      out[id] = {
+        v: 1,
+        platform: 'android',
+        type: r.exerciseType ?? null,
+        title: cleanValue(r.title),
+        notes: cleanValue(r.notes),
+        origin: cleanValue(r.metadata?.dataOrigin),
+        device: cleanValue((r.metadata as { device?: unknown } | undefined)?.device),
+        minutes: mins(r.startTime, r.endTime),
+        segments: (r.segments ?? []).slice(0, 30).map((s) => ({ type: s.segmentType, min: mins(s.startTime, s.endTime), reps: s.repetitions ?? null })),
+        laps: (r.laps ?? []).slice(0, 30).map((l) => ({ min: mins(l.startTime, l.endTime), len: l.length ? [cleanValue(l.length.value), l.length.unit] : null })),
+        route: !!r.exerciseRoute,
+      };
+    }
+    return out;
   },
 
   async getRecentWorkouts(limit: number): Promise<WorkoutSample[]> {
