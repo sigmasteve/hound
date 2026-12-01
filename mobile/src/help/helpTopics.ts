@@ -526,6 +526,8 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'Your rival today is the person just ahead of you (or just behind, if you lead) when the day began: out-walk them that day for a rival badge. Today’s bounty is one small goal for everyone, like 10,000 steps or the biggest day; each one you hit is a star on the board. Stars don’t change the score.',
         'With Blackout the last day (an option at Create), the standings go dark for the last 24 hours: you see only your own steps until the finish, when the hounds cross the line in order and the podium appears.',
         'A Distance pool is a trail up a mountain, walked together: landmarks at each quarter of the goal, and who walked how much.',
+        'A miles challenge can give each person their own goal instead (Goal → Each person at Create, like 100 miles each in December): everyone has a bar to it, a check when they get there, and the board ranks the most miles.',
+        'If the creator turns on Miles by hand, tap Add miles to add what your phone missed (a walk without it, a treadmill): walk, jog or run, the day and the miles, up to the creator’s limit a day. Missed a few days? Pick any day back to the start. Tap an entry under Your miles by hand to change it or delete it. Hand miles are marked ✎.',
         'When a challenge ends, the result shows at the top of its leaderboard and your medal is added on the Challenges tab.',
         'Finished challenges show That’s a wrap: tap Rematch to start the same game with the same rules and friends, or Share result to post how you did with an invite link.',
       ],

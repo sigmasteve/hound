@@ -28,6 +28,9 @@ export interface RematchDraft {
   tagHeadStart?: number | null;
   raceScene?: 'track' | 'woods' | 'mountains' | 'beach' | null;
   distanceSource: DistanceSource | null;
+  // A miles challenge's goal each and hand-miles cap (0304).
+  distancePerPerson?: boolean;
+  handMilesCap?: number | null;
   distanceGoalMi: number | null;
   distanceGoalSteps: number | null;
   dailyGoalSteps: number | null;
@@ -99,6 +102,8 @@ export function buildRematchDraft({
     tagHeadStart: challenge.tagHeadStart ?? null,
     raceScene: challenge.raceScene ?? null,
     distanceSource: challenge.distanceSource,
+    distancePerPerson: challenge.distancePerPerson,
+    handMilesCap: challenge.handMilesCap ?? null,
     distanceGoalMi: challenge.distanceGoalMi,
     distanceGoalSteps: challenge.distanceGoalSteps,
     dailyGoalSteps: challenge.dailyGoalSteps,
