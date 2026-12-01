@@ -77,7 +77,7 @@ function detail(d: HistoryDay, m: HistoryMetric): string {
 }
 
 const NOTE: Record<HistoryMetric, { you: string; them: string }> = {
-  steps: { you: 'Your steps each day, from your phone.', them: 'The steps their phone saved each day. A day with no bar never synced.' },
+  steps: { you: 'Your steps each day, from your phone.', them: 'The steps their phone saved each day. Each day has its count at their last open that day, or the full day once they open Hound the next day. A day with no bar never synced.' },
   move: {
     you: 'Every workout and activity, by how hard it was. A workout’s own steps count as steps, not twice.',
     them: 'What they earned each day from the workouts their phone synced, scored the way Move scores them now.',
