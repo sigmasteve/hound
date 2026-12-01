@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -245,14 +245,37 @@ function HealthStep({ styles, onNext }: { styles: Styles; onNext: () => void }) 
   const [connecting, setConnecting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const android = Platform.OS === 'android';
+  const [missing, setMissing] = useState(false);
   const connect = async () => {
     setConnecting(true);
     const result = await health.requestAuthorization().catch(() => 'denied' as const);
     setConnecting(false);
     // Either way, the launch-time health prompt has been dealt with.
     AsyncStorage.setItem(CONNECT_PROMPT_SEEN_KEY, 'true').catch(() => {});
-    if (result === 'authorized') onNext();
-    else setProblem(`${health.platformLabel} didn’t allow it. You can turn it on later from You → Health data.`);
+    if (result === 'authorized') {
+      onNext();
+      return;
+    }
+    // Plain words, and no "You → Health data" (a tester read it as a typo
+    // for "your"): say the You tab.
+    setMissing(android && result === 'unavailable');
+    setProblem(
+      android && result === 'unavailable'
+        ? 'Health Connect isn’t set up on this phone yet. Get it (or update it) from Google Play, then tap Try again.'
+        : android
+          ? 'Health Connect didn’t share your steps with Hound. Tap Open Health Connect, then App permissions → Hound, and turn on Steps. Then come back and tap Try again. Or skip it for now and do it later from the You tab → Health data.'
+          : `${health.platformLabel} didn’t share your steps with Hound. You can turn it on later from the You tab → Health data.`,
+    );
+  };
+  const openHealthConnect = () => {
+    if (missing) {
+      Linking.openURL('market://details?id=com.google.android.apps.healthdata').catch(() =>
+        Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata').catch(() => {}),
+      );
+    } else {
+      health.openSettings?.();
+    }
   };
 
   return (
@@ -265,6 +288,16 @@ function HealthStep({ styles, onNext }: { styles: Styles; onNext: () => void }) 
       footer={
         <>
           {problem && <Text style={styles.problem}>{problem}</Text>}
+          {problem && android && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button label={missing ? 'Get Health Connect' : 'Open Health Connect'} variant="secondary" block onPress={openHealthConnect} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label={connecting ? 'Connecting…' : 'Try again'} variant="secondary" block disabled={connecting} onPress={connect} />
+              </View>
+            </View>
+          )}
           {problem ? (
             <Button label="Continue without it" variant="primary" block onPress={onNext} />
           ) : (

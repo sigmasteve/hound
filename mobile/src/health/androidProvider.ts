@@ -44,6 +44,13 @@ const PERMISSIONS = [
 ];
 
 let initialized = false;
+// Connected once Steps is allowed: Distance and Exercise are asked for too,
+// but someone who unticks one of those still has Hound working (Dec 2026:
+// a tester who unticked one was told Health Connect "didn't allow it").
+function hasSteps(granted: { recordType?: string; accessType?: string }[] | readonly object[]): boolean {
+  return (granted as { recordType?: string; accessType?: string }[]).some((g) => g.recordType === 'Steps' && g.accessType !== 'write');
+}
+
 async function ensureInitialized(): Promise<boolean> {
   if (initialized) return true;
   initialized = await initialize();
@@ -169,10 +176,7 @@ export const androidHealthProvider: HealthProvider = {
     try {
       if (!(await ensureInitialized())) return 'unavailable';
       const granted = await getGrantedPermissions();
-      const haveAll = PERMISSIONS.every((p) =>
-        granted.some((g) => 'recordType' in g && g.recordType === p.recordType),
-      );
-      return haveAll ? 'authorized' : 'not-determined';
+      return hasSteps(granted) ? 'authorized' : 'not-determined';
     } catch {
       return 'unavailable';
     }
@@ -182,10 +186,7 @@ export const androidHealthProvider: HealthProvider = {
     try {
       if (!(await ensureInitialized())) return 'unavailable';
       const granted = await requestPermission(PERMISSIONS);
-      const haveAll = PERMISSIONS.every((p) =>
-        granted.some((g) => 'recordType' in g && g.recordType === p.recordType),
-      );
-      return haveAll ? 'authorized' : 'denied';
+      return hasSteps(granted) ? 'authorized' : 'denied';
     } catch {
       return 'denied';
     }
