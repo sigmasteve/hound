@@ -10,7 +10,11 @@ insert into public.challenges (id, name, kind, created_by, duration_days, starts
   values ('00000000-0000-0000-0000-0000000009a1', 'Old race', 'steps', :'jake', 7, now() - interval '50 days', now() - interval '43 days');
 insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000009a1', :'jake');
 insert into public.progress_snapshots (challenge_id, user_id, day, steps, distance_mi, recorded_at)
-  values ('00000000-0000-0000-0000-0000000009a1', :'jake', (now() - interval '44 days')::date, 8000, 3, now() - interval '44 days');
+  -- A day inside the challenge's own days (start_day is local, so not
+  -- (now() - 44 days)::date, which near midnight UTC fell just past its end
+  -- and the snapshot was dropped).
+  values ('00000000-0000-0000-0000-0000000009a1', :'jake',
+    (select c.start_day + 3 from public.challenges c where c.id = '00000000-0000-0000-0000-0000000009a1'), 8000, 3, now() - interval '44 days');
 
 select tests.sign_in(:'boss');
 set local role authenticated;

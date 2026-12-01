@@ -10,6 +10,7 @@ import { AdminNote } from './AdminParts';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
+  getMoveHistoryOverview,
   getMoveOverview,
   getMoveGamesOverview,
   type MoveGameRow,
@@ -46,11 +47,16 @@ export function MoveAdminCard({ onLoaded }: { onLoaded?: (d: MoveOverview) => vo
   const [social, setSocial] = useState<MoveSocialOverview | null>(null);
   // Move points challenges by game (0289); null before it's run.
   const [games, setGames] = useState<MoveGameRow[] | null>(null);
+  // Who has looked at their last 30 days in Stats & records (0301).
+  const [hist, setHist] = useState<{ viewers: number; viewers7d: number; views7d: number } | null>(null);
   const loaded = useRef(onLoaded);
   loaded.current = onLoaded;
 
   useFocusEffect(
     useCallback(() => {
+      getMoveHistoryOverview()
+        .then(setHist)
+        .catch(() => setHist(null));
       getMoveGamesOverview()
         .then(setGames)
         .catch(() => setGames(null));
@@ -87,6 +93,7 @@ export function MoveAdminCard({ onLoaded }: { onLoaded?: (d: MoveOverview) => vo
           data.topRoutines.length ? data.topRoutines.map((r) => `${ROUTINES.find((x) => x.id === r.ref)?.short ?? r.ref} ${r.n}`).join(' · ') : '—',
         ],
         ['New bests, 7 days', `${data.prs7d}`],
+        ['Looked at their last 30 days (Stats & records)', hist ? `${hist.viewers} ever · ${hist.viewers7d} this week` : '—'],
         ['People with a workout that earns points, 7 days', `${data.peopleWithActivity7d}`],
         [
           'Workout minutes, 7 days',

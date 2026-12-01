@@ -290,7 +290,10 @@ Houndopoly, Doors, Pack Wars) and `game_workout_min` (0 in a Move
 challenge, except archery in Bullseye), and the per-person helpers
 (`slots_granted`, `longshot_granted`, `bullseye_granted`,
 `chess_free_for`, `roulette_progress`, `doors_evidence`) have overloads
-taking the challenge. The challenge page adds today's Move points to the
+taking the challenge. Move points over the last 30 days (0301,
+`move_history_json`: worked out per day, nothing stored) are a card in You →
+Stats & records (`my_move_history`, `MoveHistoryCard`, shown once there are
+any) and on Admin's page for a person (`admin_move_history`). The challenge page adds today's Move points to the
 phone's count for Houndopoly, Doors and Pack Wars (`withMove`). Strength goals (1 to 5 a week) are each person's own.
 
 Movement snacks and Move together (0275, the second batch). A snack is

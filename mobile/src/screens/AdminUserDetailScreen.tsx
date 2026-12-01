@@ -18,6 +18,8 @@ import { banUser, deleteUser, getMemberItems, getUserOverview, giveItems, isBann
 import { PORCH_ITEMS, PORCH_UNLOCK } from '../kennel/yardItems';
 import { buildLabel, getUserApp, SOURCE_NAME, updateLabel, type ReportedApp } from '../admin/appVersions';
 import { getUserPushReach, REACH_LABEL, REACH_NOTE, type PushReach } from '../admin/pushReach';
+import { MoveHistoryCard } from '../move/MoveHistoryCard';
+import { getUserMoveHistory, type MoveHistory } from '../move/moveApi';
 
 type BanDurationChoice = '1' | '7' | '30' | 'forever';
 
@@ -89,6 +91,11 @@ export function AdminUserDetailScreen({
   const [stepsRecent, setStepsRecent] = useState<UserStepsRecent | null>(null);
   useEffect(() => {
     getUserStepsRecent(userId).then(setStepsRecent).catch(() => setStepsRecent(null));
+  }, [userId]);
+  // Their Move points over the last 30 days (0301), on their own today.
+  const [moveHist, setMoveHist] = useState<MoveHistory | null>(null);
+  useEffect(() => {
+    getUserMoveHistory(userId).then(setMoveHist).catch(() => setMoveHist(null));
   }, [userId]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -295,6 +302,17 @@ export function AdminUserDetailScreen({
             </View>
           )}
         </Card>
+
+        {moveHist && (
+          <MoveHistoryCard
+            history={moveHist}
+            note={
+              moveHist.total > 0
+                ? `What ${name} earned each day from the workouts their phone has synced, scored the way Move scores them now. The dashed line is their daily average.`
+                : `No Move points in the last 30 days: no workouts synced, or only walks and runs, whose steps count instead.`
+            }
+          />
+        )}
 
         {/* Give Bones (0218): spendable, never earned. */}
         <GiveBonesCard userId={userId} name={name} />

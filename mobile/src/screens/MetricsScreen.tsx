@@ -16,6 +16,8 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import type { DailySteps, DailyStepsWithDate, WorkoutSample } from '../health/types';
 import { isLoggedWorkout } from '../workouts/loggedWorkouts';
 import { computeReadiness, READINESS_COPY, type ReadinessResult } from '../health/readiness';
+import { MoveHistoryCard } from '../move/MoveHistoryCard';
+import { getMyMoveHistory, type MoveHistory } from '../move/moveApi';
 
 type MetricTab = 'steps' | 'distance' | 'workouts';
 
@@ -189,6 +191,18 @@ export function MetricsScreen() {
       cancelled = true;
     };
   }, [user?.id]);
+  // Move points over the last 30 days (0301); shown once there are any.
+  const [moveHist, setMoveHist] = useState<MoveHistory | null>(null);
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user?.id) return;
+    let cancelled = false;
+    getMyMoveHistory()
+      .then((h) => !cancelled && setMoveHist(h))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [tab, setTab] = useState<MetricTab>('steps');
@@ -354,6 +368,8 @@ export function MetricsScreen() {
           </View>
         )}
       </Card>
+
+      {moveHist && moveHist.total > 0 && <MoveHistoryCard history={moveHist} />}
 
       {user?.id && <PersonalRecordsCard health={health} userId={user.id} />}
 

@@ -203,7 +203,7 @@ export function YouScreen({
           detail: `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'} · Reminders: ${HOUND_LEVELS.find((l) => l.id === houndLevel)?.name ?? ''}`,
           onPress: onOpenGoals,
         },
-        { label: 'Stats & records', Icon: ChartLineUpIcon, detail: 'Steps, miles, bests', onPress: onOpenStats },
+        { label: 'Stats & records', Icon: ChartLineUpIcon, detail: 'Steps, miles, Move points, bests', onPress: onOpenStats },
         {
           label: 'Journeys',
           Icon: MapTrifoldIcon,
