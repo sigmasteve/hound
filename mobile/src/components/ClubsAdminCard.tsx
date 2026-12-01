@@ -75,6 +75,7 @@ export function ClubsAdminCard({ onChanged }: { onChanged?: (o: ClubsOverview) =
         ['Posting (30 days)', `${data.posts30d} challenges posted · ${data.active30d} ${data.active30d === 1 ? 'club' : 'clubs'} posting`],
         ['Joined through a club (30 days)', `${data.clubJoins30d}`],
         ['Friends invited (30 days)', `${data.invites30d} invited · ${data.invitesAccepted30d} joined`],
+        ['Opened Community challenges (7 days)', `${data.communityOpened7d}`],
         ...(data.needs
           ? ([
               [
@@ -143,6 +144,34 @@ export function ClubsAdminCard({ onChanged }: { onChanged?: (o: ClubsOverview) =
               value={data.config.communityListOn}
               onChange={(v) => set({ community_list_on: v })}
             />
+            {data.config.communityListOn && (
+              <View style={styles.levelRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.value}>Popular: fewest people</Text>
+                  <Text style={styles.label}>
+                    A community challenge shows under Popular this week once {data.config.communityPopularMin}{' '}
+                    {data.config.communityPopularMin === 1 ? 'person is' : 'people are'} in it. Featured ones list whatever their size.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => set({ community_popular_min: Math.max(1, data.config.communityPopularMin - 1) })}
+                  style={styles.step}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fewer people"
+                >
+                  <MinusIcon size={14} color={colors.text} />
+                </Pressable>
+                <Text style={styles.level}>{data.config.communityPopularMin}</Text>
+                <Pressable
+                  onPress={() => set({ community_popular_min: Math.min(50, data.config.communityPopularMin + 1) })}
+                  style={styles.step}
+                  accessibilityRole="button"
+                  accessibilityLabel="More people"
+                >
+                  <PlusIcon size={14} color={colors.text} />
+                </Pressable>
+              </View>
+            )}
             <ToggleRow
               label="Clubs"
               note={data.config.enabled ? 'On' : 'Off: no new clubs or joins'}

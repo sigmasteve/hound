@@ -4,7 +4,7 @@ import { Text } from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { FlagCheckeredIcon, FlagPennantIcon, HouseIcon, UsersThreeIcon } from 'phosphor-react-native';
-import { getClubsBadge } from '../clubs/clubsApi';
+import { getClubsBadge, onClubsBadgeChanged } from '../clubs/clubsApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import type { MainTab } from '../navigation/types';
@@ -60,6 +60,8 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
   useEffect(() => {
     refreshClubs();
   }, [active, refreshClubs]);
+  // Opening Community challenges clears its new ones (0306).
+  useEffect(() => onClubsBadgeChanged(refreshClubs), [refreshClubs]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') refreshClubs();
