@@ -227,7 +227,10 @@ A miles Distance challenge (kind 'distance', unit 'miles'; 0304, Steve, Dec
 goal (`challenges.distance_per_person`: `distance_goal_mi` is each person's;
 `MilesCard` shows everyone's bar to it, the group pieces hide) and take
 miles by hand (`hand_miles_cap`, the creator's daily cap, off by default;
-friends' challenges, Create → Miles by hand). Hand miles (`hand_miles`:
+friends' and community challenges, Create → Miles by hand; a community one
+takes both through `publish_community_challenge`, 0305, and can run 31 days,
+a whole month: Steve, "makes more sense for a Community Challenge where folks
+can join as needed"). Hand miles (`hand_miles`:
 walk / jog / run, the day, the miles) go on any day from the first to
 today, so missed days can be caught up, and can be changed or deleted while
 it runs (`AddMilesSheet`, the same sheet filled in; Steve: "super easy and

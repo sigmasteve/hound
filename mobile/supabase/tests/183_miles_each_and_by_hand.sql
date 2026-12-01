@@ -1,7 +1,7 @@
 -- 0304: a miles challenge with a goal for each person, and miles added by
 -- hand: the creator's daily cap, any day back to the start, joined to the
 -- day's progress with the phone's own miles, undo for 15 minutes, Admin.
-select plan(28);
+select plan(34);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -116,6 +116,30 @@ set local role authenticated;
 select is(((public.hand_miles_state('00000000-0000-0000-0000-0000000010a1') -> 'by_user') ->> :'ann')::numeric, 3.1, 'Others see Ann''s miles by hand');
 reset role;
 
+-- A community challenge (0305): anyone with the code joins as needed.
+update public.profiles set xp_total = 350, created_at = now() - interval '30 days', username = 'cat_walks' where id = :'cat';
+update public.profiles set username = 'bob_b' where id = :'bob';
+select tests.sign_in(:'cat');
+set local role authenticated;
+select public.confirm_community_age();
+select id as comm, join_code as comm_code from public.publish_community_challenge('December 100 Miles', 'A hundred miles each, any way you like.',
+  'distance', 31, now() - interval '2 hours', now() + interval '30 days', false, null, 'miles', 100, null, null, null, 'all', null, true, 15) \gset
+reset role;
+select is((select distance_per_person from public.challenges where id = :'comm'), true, 'Community: a goal for each person');
+select is((select hand_miles_cap from public.challenges where id = :'comm'), 15::numeric, 'Community: miles by hand, 15 a day');
+update public.challenges set review_state = 'listed' where id = :'comm';
+select tests.sign_in(:'bob');
+set local role authenticated;
+select public.confirm_community_age();
+select is(public.join_by_code(:'comm_code'), :'comm'::uuid, 'Someone joins with the code');
+select is(((public.add_hand_miles(:'comm', :'today', 'run', 6.2) -> 'by_day') ->> :'today')::numeric, 6.2, '... and adds a 10K by hand');
+reset role;
+select tests.sign_in(:'cat');
+set local role authenticated;
+select is((select count(*)::int from public.publish_community_challenge('Plain pool', null, 'distance', 7, now(), now() + interval '3 days', false, null, 'miles', 50)), 1,
+  'Published without them: both off (the old call still works)');
+reset role;
+
 -- Admin.
 select tests.sign_in(:'ann');
 set local role authenticated;
@@ -123,6 +147,6 @@ select throws_ok('select public.admin_miles_overview()', 'not authorized', 'Admi
 reset role;
 select tests.sign_in(:'boss');
 set local role authenticated;
-select is((public.admin_miles_overview() ->> 'per_person_live')::int, 1, 'Admin: one per-person miles challenge running');
-select is((public.admin_miles_overview() ->> 'hand_people_ever')::int, 1, 'Admin: one person has added miles by hand');
+select is((public.admin_miles_overview() ->> 'per_person_live')::int, 2, 'Admin: two per-person miles challenges running (one community)');
+select is((public.admin_miles_overview() ->> 'hand_people_ever')::int, 2, 'Admin: two people have added miles by hand');
 reset role;
