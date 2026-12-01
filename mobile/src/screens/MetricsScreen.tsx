@@ -5,7 +5,6 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { CaretRightIcon, SunIcon, PencilSimpleIcon, TrophyIcon } from 'phosphor-react-native';
 import { Card } from '../components/Card';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { Tag } from '../components/Tag';
 import { useTheme } from '../theme/ThemeContext';
 import { font, toneColor, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
@@ -20,7 +19,9 @@ import { HistoryCard, type HistoryDay } from '../move/HistoryCard';
 import { localDayKey } from '../fasting/fasting';
 import { getMyMoveHistory, type MoveHistory } from '../move/moveApi';
 
-type MetricTab = 'steps' | 'distance' | 'workouts';
+// Steps moved to the Last 30 days card (Steve, Dec 2026: it replaces the
+// 7-day steps chart); this week's distance and workouts stay here.
+type MetricTab = 'distance' | 'workouts';
 
 const CHART_W = 320;
 const CHART_H = 150;
@@ -228,7 +229,7 @@ export function MetricsScreen() {
   }, [steps30, moveHist]);
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [tab, setTab] = useState<MetricTab>('steps');
+  const [tab, setTab] = useState<MetricTab>('distance');
   const [weekly, setWeekly] = useState<DailySteps[]>([]);
   const [workouts, setWorkouts] = useState<WorkoutSample[]>([]);
   const [allDayDistance, setAllDayDistance] = useState<DailyStepsWithDate[]>([]);
@@ -273,15 +274,16 @@ export function MetricsScreen() {
   );
 
   const headline =
-    tab === 'steps'
-      ? { value: `${(weekly.at(-1)?.steps ?? 0).toLocaleString()} steps`, sub: 'today' }
-      : tab === 'distance'
-        ? { value: `${(distanceByDay.at(-1) ?? 0).toFixed(1)} mi`, sub: 'today' }
-        : { value: formatDuration(totalWorkoutMinutes), sub: `${workoutCount} workouts · last 7 days` };
+    tab === 'distance'
+      ? { value: `${(distanceByDay.at(-1) ?? 0).toFixed(1)} mi`, sub: 'today' }
+      : { value: formatDuration(totalWorkoutMinutes), sub: `${workoutCount} workouts · last 7 days` };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={text.h2}>Stats &amp; records</Text>
+
+      {/* First: the last 30 days, steps, Move points and the two added. */}
+      {history && <HistoryCard days={history} showMove={!!moveHist && moveHist.total > 0} />}
 
       <Card style={{ padding: 0, overflow: 'hidden' }} elevated={false}>
         <Pressable
@@ -324,7 +326,6 @@ export function MetricsScreen() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'steps', label: 'Steps' },
           { value: 'distance', label: 'Distance' },
           { value: 'workouts', label: 'Workouts' },
         ]}
@@ -350,16 +351,7 @@ export function MetricsScreen() {
           </View>
         )}
 
-        {tab === 'steps' ? (
-          <BarChart
-            values={weekly.map((d) => d.steps)}
-            labels={weekly.map((d) => d.date)}
-            colors={colors}
-            styles={styles}
-            showTrend
-            formatValue={(v) => `${Math.round(v).toLocaleString()} steps`}
-          />
-        ) : tab === 'distance' ? (
+        {tab === 'distance' ? (
           <BarChart
             values={distanceByDay}
             labels={weekly.map((d) => d.date)}
@@ -377,14 +369,7 @@ export function MetricsScreen() {
           <ActivitySummaryList activities={activitySummary} colors={colors} styles={styles} />
         )}
 
-        {tab === 'steps' && (
-          <View style={styles.tagRow}>
-            <Tag label="↗ Trend" variant="amber" />
-          </View>
-        )}
       </Card>
-
-      {history && <HistoryCard days={history} showMove={!!moveHist && moveHist.total > 0} />}
 
       {user?.id && <PersonalRecordsCard health={health} userId={user.id} />}
 
@@ -680,7 +665,6 @@ function makeStyles(colors: Palette) {
     },
     chartCalloutLabel: { fontSize: 10, color: withAlpha(colors.text, 0.6) },
     chartCalloutValue: { fontSize: 12.5, fontFamily: font.heading, color: colors.text },
-    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     workoutsHeader: {
       flexDirection: 'row',
       alignItems: 'center',

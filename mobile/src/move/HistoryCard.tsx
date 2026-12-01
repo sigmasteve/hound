@@ -38,8 +38,10 @@ function minutesLine(min: number): string {
   const m = min % 60;
   return m ? `${h} hr ${m} min` : `${h} hr`;
 }
-// A stat that fits its quarter of the row: 436,354 is "436K".
+// A stat that fits its quarter of the row: 436,354 is "436K", 1,237,580
+// "1.24M".
 function fit(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
   return n >= 100_000 ? `${Math.round(n / 1000).toLocaleString()}K` : n.toLocaleString();
 }
 
