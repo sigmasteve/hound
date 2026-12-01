@@ -3349,7 +3349,12 @@ export function ChallengeDetailScreen({
             <Card style={{ gap: 12 }} elevated={false}>
               <View style={styles.leaderboardHeader}>
                 <TrophyIcon size={16} color={colors.accent} />
-                <Text style={text.h4}>Leaderboard</Text>
+                <Text style={[text.h4, { flex: 1 }]}>Leaderboard</Text>
+                {/* The unit once, over the numbers (Steve, Dec 2026: "73,116
+                    Move points" on every row squeezed the names). */}
+                {!isHound && challenge.kind !== 'bingo' && !scoredByDistance && (
+                  <Text style={styles.boardUnitHead}>{stepsWord(challenge) === 'steps' ? 'Steps' : stepsWord(challenge)}</Text>
+                )}
               </View>
               {!finished && board.some((r) => canInteractWith(r.userId, r.isBot)) && (
                 <Text style={styles.footNote}>Tap someone to cheer them on or nudge them.</Text>
@@ -3529,7 +3534,9 @@ export function ChallengeDetailScreen({
                           level={row.level}
                         />
                         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                          <Text style={styles.boardName}>{row.name}</Text>
+                          <Text style={styles.boardName} numberOfLines={1}>
+                            {row.name}
+                          </Text>
                           {row.isBot && <RobotIcon size={13} color={withAlpha(colors.text, 0.55)} />}
                           {row.role && <Tag label={huntRoleLabel(row.role, labels)} variant={HUNT_ROLE_TAG_VARIANT[row.role]} />}
                           {streakStatus && (
@@ -3545,7 +3552,9 @@ export function ChallengeDetailScreen({
                             <Text style={styles.boardSteps}>{displayMi.toFixed(1)} mi</Text>
                           ) : (
                             <>
-                              <Text style={styles.boardSteps}>{displaySteps.toLocaleString()} {stepsWord(challenge)}</Text>
+                              <Text style={styles.boardSteps} accessibilityLabel={`${displaySteps.toLocaleString()} ${stepsWord(challenge)}`}>
+                                {displaySteps.toLocaleString()}
+                              </Text>
                               {displayMi > 0 && <Text style={styles.boardDistance}>{displayMi.toFixed(1)} mi</Text>}
                             </>
                           )}
@@ -3970,6 +3979,7 @@ function makeStyles(colors: Palette) {
     },
     rulesHintText: { flex: 1, fontFamily: font.heading, fontSize: 13.5, color: colors.text },
     leaderboardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    boardUnitHead: { fontSize: 12, color: withAlpha(colors.text, 0.6), fontFamily: font.headingSemibold },
     // Same accent-wash spotlight as Home's hunt card — the first thing a
     // finished challenge shows is what to do next.
     wrapCard: {
