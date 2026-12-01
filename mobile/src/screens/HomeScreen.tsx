@@ -208,7 +208,7 @@ import {
   type GlobalChallenge,
   globalTimingLine,
 } from '../challenges/globalChallenges';
-import { fetchWeeklyRecap, isRecapWindow, recapEndsAt, recapWeekKey, stepsChangePct, type WeeklyRecap } from '../home/weeklyRecap';
+import { changePct, fetchWeeklyRecap, isRecapWindow, recapEndsAt, recapHasMove, recapTotal, recapWeekKey, stepsChangePct, type WeeklyRecap } from '../home/weeklyRecap';
 import {
   getLocalRemindersEnabled,
   getReminderPermission,
@@ -3118,6 +3118,7 @@ export function HomeScreen({
   };
 
   const recapPct = weeklyRecap ? stepsChangePct(weeklyRecap) : null;
+  const recapTotalPct = weeklyRecap ? changePct(recapTotal(weeklyRecap).last, recapTotal(weeklyRecap).before) : null;
   // Up or down from yesterday's rank: a smaller number is better.
   const rankDelta = stepRank?.yesterdayRank != null ? stepRank.yesterdayRank - stepRank.rank : null;
   const rankMove =
@@ -3238,9 +3239,18 @@ export function HomeScreen({
               <Tile label="Week in review" wide={wide} onPress={() => setOpenTile('week')} accessibilityLabel="Week in review. Open">
                 <TileValue
                   inline={wide}
-                  value={weeklyRecap.stepsLastWeek !== null ? weeklyRecap.stepsLastWeek.toLocaleString() : '—'}
+                  value={
+                    recapHasMove(weeklyRecap)
+                      ? (recapTotal(weeklyRecap).last ?? 0).toLocaleString()
+                      : weeklyRecap.stepsLastWeek !== null
+                        ? weeklyRecap.stepsLastWeek.toLocaleString()
+                        : '—'
+                  }
                   lines={[
-                    `steps${recapPct !== null ? ` · ${recapPct >= 0 ? '▲' : '▼'} ${Math.abs(recapPct)}%` : ''}`,
+                    // With Move points: the week's steps + Move points.
+                    recapHasMove(weeklyRecap)
+                      ? `steps + Move points${recapTotalPct !== null ? ` · ${recapTotalPct >= 0 ? '▲' : '▼'} ${Math.abs(recapTotalPct)}%` : ''}`
+                      : `steps${recapPct !== null ? ` · ${recapPct >= 0 ? '▲' : '▼'} ${Math.abs(recapPct)}%` : ''}`,
                     `${weeklyRecap.challengesFinished} ${weeklyRecap.challengesFinished === 1 ? 'challenge' : 'challenges'} finished`,
                   ]}
                 />

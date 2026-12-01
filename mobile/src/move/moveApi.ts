@@ -675,8 +675,10 @@ function toMoveHistory(d: any): MoveHistory {
     activeDays: num(d?.active_days),
   };
 }
-export async function getMyMoveHistory(days = 30, now = new Date()): Promise<MoveHistory> {
-  return toMoveHistory(await rpc('my_move_history', { p_local_date: localDayKey(now), p_days: days }));
+// `quiet` (0303): a read that isn't someone looking at the card (the week in
+// review), so Admin's "Looked at their last 30 days" doesn't count it.
+export async function getMyMoveHistory(days = 30, now = new Date(), quiet = false): Promise<MoveHistory> {
+  return toMoveHistory(await rpc('my_move_history', { p_local_date: localDayKey(now), p_days: days, ...(quiet ? { p_quiet: true } : {}) }));
 }
 export async function getUserMoveHistory(userId: string, days = 30): Promise<MoveHistory> {
   return toMoveHistory(await rpc('admin_move_history', { p_user: userId, p_days: days }));
