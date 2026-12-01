@@ -36,7 +36,7 @@ select throws_ok(format($q$select * from public.publish_community_challenge('Spr
 select throws_ok(format($q$select * from public.publish_community_challenge('Sprint', null, 'soccer', 7, now(), now() + interval '3 days')$q$),
   'That kind of challenge can''t be a community challenge.', 'Only the crowd-safe kinds');
 select throws_ok(format($q$select * from public.publish_community_challenge('Sprint', null, 'steps', 2, now(), now() + interval '1 day')$q$),
-  'A community challenge runs 3 to 30 days.', 'Three to 30 days');
+  'A community challenge runs 3 to 31 days.', 'Three to 30 days');
 select id as cid, join_code as code, review_state as state
   from public.publish_community_challenge('November Step Sprint', 'Most steps in two weeks wins.', 'steps', 14, now(), now() + interval '3 days') \gset
 select ok(:'code' ~ '^[A-HJ-NP-Z2-9]{7}$', 'It gets a 7-character code without look-alike letters');

@@ -86,6 +86,9 @@ export interface PublishCommunityInput {
   bingoSize?: 3 | 4 | 5;
   courseId?: string;
   distanceSource?: string;
+  // A miles challenge (0305): a goal for each person, and miles by hand.
+  distancePerPerson?: boolean;
+  handMilesCap?: number | null;
 }
 
 export interface Published {
@@ -113,6 +116,9 @@ export async function publishCommunityChallenge(input: PublishCommunityInput): P
       p_course_id: input.courseId ?? null,
       p_distance_source: input.distanceSource ?? null,
       ...(input.bingoSize ? { p_bingo_size: input.bingoSize } : {}),
+      // Only when on, so a server before 0305 still takes a plain one.
+      ...(input.distancePerPerson ? { p_distance_per_person: true } : {}),
+      ...(input.handMilesCap ? { p_hand_miles_cap: input.handMilesCap } : {}),
     })
     .single();
   if (error) throw new Error(error.message);

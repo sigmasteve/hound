@@ -977,7 +977,7 @@ export function CreateScreen({
   const moveEligible = canCountMove({ kind: draftType, distanceGoalUnit: draftType === 'tag' ? 'steps' : distanceGoalUnit, scoringMethod });
   // The days from the start picked to the end of its month ("To Dec 31").
   const monthEnd = (() => {
-    const s0 = startsAtFor(startOption);
+    const s0 = crowd ? globalStartsAt : startsAtFor(startOption);
     const first = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate());
     const last = new Date(s0.getFullYear(), s0.getMonth() + 1, 0);
     return {
@@ -985,8 +985,9 @@ export function CreateScreen({
       label: last.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
     };
   })();
-  // A friends' miles challenge: a goal each, and miles by hand (0304).
-  const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !crowd;
+  // A miles challenge: a goal each, and miles by hand (0304), for friends'
+  // and community challenges (0305), not Globals.
+  const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !global;
 
   const start = async (allowDuplicate = false) => {
     // The Hunt screen still reads static sample data unconditionally —
@@ -1032,6 +1033,8 @@ export function CreateScreen({
           bingoSize: draftType === 'bingo' ? bingoSize : undefined,
           courseId: isJourney ? course.id : isDistance && distanceGoalUnit === 'miles' ? (poolCourseId ?? undefined) : undefined,
           distanceSource: isDistance && distanceGoalUnit === 'miles' ? distanceSource : undefined,
+          distancePerPerson: milesOnly ? milesEach : undefined,
+          handMilesCap: milesOnly ? handCap : undefined,
         });
         if (draftType === 'checklist') {
           await addChecklistItems(published.id, checklistToSave).catch((e: Error) =>
@@ -2020,11 +2023,13 @@ export function CreateScreen({
                   : // Hound Roulette: 3 to 21 spins (0236).
                     draftType === 'roulette'
                   ? 21
-                  : // A community challenge runs 3 to 30 days (75 Day: 75).
-                    community || draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football'
+                  : // A community challenge runs 3 to 31 days, a whole month (0305; 75 Day: 75).
+                    community
                   ? draftType === 'seventyfive'
                     ? 75
-                    : 30
+                    : 31
+                  : draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football'
+                  ? 30
                   : draftType === 'seventyfive' || draftType === 'checklist'
                     ? 100
                     : draftType === 'journey'
