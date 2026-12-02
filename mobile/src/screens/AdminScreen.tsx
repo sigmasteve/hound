@@ -67,6 +67,8 @@ import { MoveAdminCard, MoveRatesCard, moveSummary } from '../components/MoveAdm
 import { OfflineAdminCard, offlineSummary } from '../components/OfflineAdminCard';
 import { UsesAdminCard, usesSummary } from '../components/UsesAdminCard';
 import { TodayAdminCard, todaySummary } from '../components/TodayAdminCard';
+import { TimeInAppAdminCard } from '../components/TimeInAppAdminCard';
+import { timeInAppSummary } from '../usage/timeInAppApi';
 import { UpNextAdminCard, upNextSummary } from '../components/UpNextAdminCard';
 import { TryThisAdminCard, tryThisSummary } from '../components/TryThisAdminCard';
 import { StarterAdminCard, starterSummary } from '../components/StarterAdminCard';
@@ -313,6 +315,7 @@ export function AdminScreen({
   const [offlineLine, setOfflineLine] = useState<string | null>(null);
   const [usesLine, setUsesLine] = useState<string | null>(null);
   const [todayLine, setTodayLine] = useState<string | null>(null);
+  const [timeInLine, setTimeInLine] = useState<string | null>(null);
   const [upNextLine, setUpNextLine] = useState<string | null>(null);
   const [tryThisLine, setTryThisLine] = useState<string | null>(null);
   const [starterLine, setStarterLine] = useState<string | null>(null);
@@ -1107,6 +1110,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="What people use Hound for" summary={usesLine ?? 'The welcome wizard’s checkboxes'}>
                     <UsesAdminCard onChanged={(o) => setUsesLine(usesSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Time in Hound" summary={timeInLine ?? 'How long people spend in Hound, and where'}>
+                    <TimeInAppAdminCard onChanged={(o) => setTimeInLine(timeInAppSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Customize Today" summary={todayLine ?? 'Your day and the extras on Today'}>
                     <TodayAdminCard onChanged={(o) => setTodayLine(todaySummary(o))} />

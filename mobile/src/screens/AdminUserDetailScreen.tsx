@@ -19,6 +19,8 @@ import { PORCH_ITEMS, PORCH_UNLOCK } from '../kennel/yardItems';
 import { buildLabel, getUserApp, SOURCE_NAME, updateLabel, type ReportedApp } from '../admin/appVersions';
 import { getUserPushReach, REACH_LABEL, REACH_NOTE, type PushReach } from '../admin/pushReach';
 import { HistoryCard } from '../move/HistoryCard';
+import { PersonTimeInAppCard } from '../components/TimeInAppAdminCard';
+import { getPersonTimeInApp, type PersonTime } from '../usage/timeInAppApi';
 import { getUserMoveHistory, type MoveHistory } from '../move/moveApi';
 
 type BanDurationChoice = '1' | '7' | '30' | 'forever';
@@ -96,6 +98,11 @@ export function AdminUserDetailScreen({
   const [moveHist, setMoveHist] = useState<MoveHistory | null>(null);
   useEffect(() => {
     getUserMoveHistory(userId).then(setMoveHist).catch(() => setMoveHist(null));
+  }, [userId]);
+  // Time in Hound (0310), their last 30 days.
+  const [timeIn, setTimeIn] = useState<PersonTime | null>(null);
+  useEffect(() => {
+    getPersonTimeInApp(userId).then(setTimeIn).catch(() => setTimeIn(null));
   }, [userId]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -306,6 +313,7 @@ export function AdminUserDetailScreen({
         {/* The last 30 days (0301/0302): the steps their phone saved, their
             Move points, and the two added. */}
         {moveHist && <HistoryCard days={moveHist.days} showMove whose="them" />}
+        {timeIn && <PersonTimeInAppCard data={timeIn} />}
 
         {/* Give Bones (0218): spendable, never earned. */}
         <GiveBonesCard userId={userId} name={name} />

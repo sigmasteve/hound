@@ -391,6 +391,22 @@ finished and no one who joined is still going, each who finished gets the
 bonus. Invites are in Needs you; pushes are `send-social-push`'s 'move'
 kind. All the numbers are Admin's (Bones → Move points).
 
+## Time in Hound
+
+How long people spend in Hound, and where (0310, Steve, Dec 2026): the
+phone times each visit, from Hound coming to the front to it going to the
+background (`usage/timeInApp.ts`, `useTimeInApp` in RootNavigator), and
+splits its seconds by area: Main's tab (Today, Challenges, Clubs, Friends,
+You; `noteTab` in MainScreen) or the screen opened over it, by its route
+name (`noteRoute`, the root navigator's focused route). Under 3 s dropped,
+over 30 min capped. Visits are kept on the phone per account and sent in a
+batch the next time Hound comes to the front (`record_app_visits`, each
+taken once by its id) into `app_visits` (90 days) and `app_time_days` (a
+person's day, kept). Admin → Overview → Status → Time in Hound
+(`admin_time_in_app_overview`) and a person's page
+(`admin_time_in_app_person`). A new screen shows up by its route name.
+The privacy policy says so (site/privacy.html, "How you use the app").
+
 ## Step sync
 
 Steps reach every running challenge through `syncAllChallenges`
