@@ -924,7 +924,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Appearance and username',
       summary: 'Make the app yours.',
       steps: [
-        'Appearance: Hound is dark by default — turn on Light mode for a bright background.',
+        'Dark or light: Hound is dark by default. Pick Light at the top of Customize Today (the link at the bottom of Today) for a bright background.',
         'Username: save a username, then turn on Use username in challenges to show it instead of your real name on leaderboards and invites.',
       ],
     },

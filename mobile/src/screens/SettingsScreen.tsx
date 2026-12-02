@@ -81,7 +81,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       ],
     );
   };
-  const { colors, text, mode, setMode } = useTheme();
+  const { colors, text } = useTheme();
   const { size: textSize, setSize: setTextSize } = useTextSize();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -548,12 +548,8 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
 
       <Card style={{ gap: 14 }} elevated={false}>
         <Text style={text.h4}>Appearance</Text>
-        <ToggleRow
-          label="Light mode"
-          note="Use a bright background with dark text instead of Hound's usual dark theme"
-          value={mode === 'light'}
-          onChange={(v) => setMode(v ? 'light' : 'dark')}
-        />
+        {/* Dark or light moved to Today → Customize Today (Steve, Dec 2026). */}
+        <Text style={styles.footNote}>Dark or light: Today → Customize Today, at the bottom of Today.</Text>
         {/* K-07: bigger, clearer text everywhere in the app. */}
         <View style={{ gap: 8 }}>
           <Text style={styles.sourceName}>Text size</Text>
