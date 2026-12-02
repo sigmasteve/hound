@@ -1,3 +1,4 @@
+import { noteRoute, useTimeInApp } from '../usage/timeInApp';
 import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -118,6 +119,8 @@ export function RootNavigator() {
   const [navReady, setNavReady] = useState(false);
   useNotificationTaps(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady);
   useChallengeCodeLinks(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady);
+  // Time in Hound (0310): each visit, split by tab and screen.
+  useTimeInApp(status === 'signedIn' ? user?.id : null);
 
   useEffect(() => {
     if (status !== 'signedIn') {
@@ -221,7 +224,15 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navTheme} ref={navigationRef} onReady={() => setNavReady(true)}>
+    <NavigationContainer
+      theme={navTheme}
+      ref={navigationRef}
+      onReady={() => {
+        setNavReady(true);
+        noteRoute(navigationRef.getCurrentRoute()?.name);
+      }}
+      onStateChange={() => noteRoute(navigationRef.getCurrentRoute()?.name)}
+    >
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
         initialRouteName={status === 'signedOut' ? 'Welcome' : showSetup ? 'Setup' : 'Main'}

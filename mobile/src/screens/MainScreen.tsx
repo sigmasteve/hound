@@ -1,3 +1,4 @@
+import { noteTab } from '../usage/timeInApp';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { HoundLadderSheet } from '../kennel/HoundLadderSheet';
@@ -34,6 +35,9 @@ export function MainScreen({ route, navigation }: Props) {
       navigation.setParams({ tab: undefined });
     }
   }, [route.params?.tab]);
+
+  // Time in Hound (0310) splits each visit by tab.
+  useEffect(() => noteTab(tab), [tab]);
 
   // Main only shows once someone is signed in: from here on the phone may
   // sync in the background.
