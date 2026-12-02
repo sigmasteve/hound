@@ -93,6 +93,8 @@ function CravingControl({ seed, accent, onFinish }: GameProps) {
   const [i, setI] = useState(0);
   const [frac, setFrac] = useState(1);
   const [flash, setFlash] = useState<null | boolean>(null);
+  // After a miss, the right answer, shown on the card for a moment.
+  const [rightWas, setRightWas] = useState<null | boolean>(null);
   const st = useRef({ i: 0, right: 0, streak: 0, best: 0, t0: 0, busy: false });
   const [hud, setHud] = useState({ right: 0, streak: 0 });
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -109,9 +111,11 @@ function CravingControl({ seed, accent, onFinish }: GameProps) {
       s.best = Math.max(s.best, s.streak);
     } else s.streak = 0;
     setFlash(ok);
+    if (!ok) setRightWas(deck[s.i].keeps);
     setHud({ right: s.right, streak: s.streak });
     setTimeout(() => {
       setFlash(null);
+      setRightWas(null);
       s.i += 1;
       s.busy = false;
       if (s.i >= CRAVING_CARDS) {
@@ -123,7 +127,7 @@ function CravingControl({ seed, accent, onFinish }: GameProps) {
       }
       setI(s.i);
       run();
-    }, 220);
+    }, ok ? 300 : 900);
   };
 
   const run = () => {
@@ -168,7 +172,7 @@ function CravingControl({ seed, accent, onFinish }: GameProps) {
       >
         {phase === "ready" ? (
           <Text style={styles.msg}>
-            20 cards. 2.4 seconds each at first, under a second by the end.
+            20 cards. 4.5 seconds each at first, about 2 by the end. Tap or swipe: breaks it on the left, keeps it on the right.
           </Text>
         ) : (
           <>
@@ -188,6 +192,11 @@ function CravingControl({ seed, accent, onFinish }: GameProps) {
               <Cup color={withAlpha(colors.text, 0.7)} />
               <Text style={styles.cardName}>{card.name}</Text>
               <Text style={styles.cardDetail}>{card.detail}</Text>
+              {rightWas !== null && (
+                <Text style={[styles.cardDetail, { fontWeight: "700", color: colors.text }]}>
+                  {rightWas ? "It keeps a fast" : "It breaks a fast"}
+                </Text>
+              )}
             </View>
             <View
               style={[

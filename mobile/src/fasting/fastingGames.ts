@@ -26,7 +26,7 @@ export const GAME_INFO: Record<
 > = {
   craving: {
     name: "Craving Control",
-    secs: "45 s",
+    secs: "about a minute",
     how: "Each card: does it keep your fast, or break it? Swipe or tap. Cards speed up.",
     teaser: "Sort what keeps a fast from what breaks it.",
   },
@@ -114,7 +114,11 @@ export function cravingDeck(seed: number): CravingCard[] {
   });
 }
 
-export const cravingMs = (i: number) => 2400 - i * 75;
+// Time for card i (0-19): 4.5 s at first, about 2.1 s by the last. It was
+// 2.4 s down to under a second (Steve, Dec 2026: a tester was "3 questions
+// deep" before they'd read the first). The server only checks a game isn't
+// impossibly fast (fasting_game_score), so slower needs nothing there.
+export const cravingMs = (i: number) => 4500 - i * 125;
 
 // ── Steady Pour ──
 
