@@ -250,10 +250,12 @@ function SnowCap({ w, light }: { w: number; light: boolean }) {
     d += ` Q ${(x0 + x1) / 2} ${(i % 2 ? 13 : 10) + 2} ${x1} 5`;
   }
   d += ` L ${w} 0 Z`;
+  // On a light page white snow vanishes into the white tile: an icy blue
+  // with a darker edge (Steve, Dec 2026: "don't see as well on light mode").
   return (
     <Svg width={w} height={16}>
-      <Path d={d} fill={light ? '#f2f6fc' : '#ffffff'} />
-      {light && <Path d={d} fill="none" stroke="#b9cae0" strokeWidth={1.2} />}
+      <Path d={d} fill={light ? '#dfe9f7' : '#ffffff'} />
+      {light && <Path d={d} fill="none" stroke="#7f9cc8" strokeWidth={1.4} />}
     </Svg>
   );
 }
@@ -362,18 +364,20 @@ export function HolidayParticles() {
   const { mode } = useTheme();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const id = h?.theme.id;
+  const light = mode === 'light';
   const flakes = useMemo<Flake[]>(() => {
     if (!id || size.w === 0) return [];
     return Array.from({ length: COUNT[id] }, (_, i) => ({
       x: rand(i, 1) * size.w,
-      size: id === 'thanksgiving' ? 12 + rand(i, 2) * 8 : id === 'christmas' ? 3 + rand(i, 2) * 4 : 6 + rand(i, 2) * 5,
+      // Snow on a light page is drawn as flakes, so they're a little bigger.
+      size: id === 'thanksgiving' ? 12 + rand(i, 2) * 8 : id === 'christmas' ? (light ? 8 + rand(i, 2) * 5 : 3 + rand(i, 2) * 4) : 6 + rand(i, 2) * 5,
       ms: (id === 'thanksgiving' ? 13000 : id === 'newyear' ? 9000 : 15000) + rand(i, 3) * 8000,
       phase: rand(i, 4),
       sway: 10 + rand(i, 5) * 22,
       spin: id === 'thanksgiving' || id === 'newyear' || id === 'lunarnewyear' ? (rand(i, 6) > 0.5 ? 1 : -1) : 0,
       kind: Math.floor(rand(i, 7) * 5),
     }));
-  }, [id, size.w]);
+  }, [id, size.w, light]);
   if (!h || !h.effects) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -408,7 +412,20 @@ function Drifter({ f, height, theme, light, still }: { f: Flake; height: number;
     <Animated.View style={{ position: 'absolute', left: f.x, top: 0, width: s, height: s, transform: [{ translateY }, { translateX }, { rotate }] }}>
       <Svg width={s} height={s} viewBox="0 0 20 20">
         {theme === 'christmas' ? (
-          <Circle cx={10} cy={10} r={9} fill={light ? '#9fb4d3' : '#ffffff'} opacity={light ? 0.75 : 0.8} />
+          light ? (
+            // White dots vanish on a light page, and pale blue ones read as
+            // specks: a six-armed flake in a winter blue.
+            <G stroke="#5f86c2" strokeWidth={2} strokeLinecap="round" opacity={0.8}>
+              {[0, 60, 120].map((a) => {
+                const r = (a * Math.PI) / 180;
+                const dx = Math.cos(r) * 8;
+                const dy = Math.sin(r) * 8;
+                return <Line key={a} x1={10 - dx} y1={10 - dy} x2={10 + dx} y2={10 + dy} />;
+              })}
+            </G>
+          ) : (
+            <Circle cx={10} cy={10} r={9} fill="#ffffff" opacity={0.8} />
+          )
         ) : theme === 'diwali' ? (
           <Path d={starPath(10, 10, 9)} fill={f.kind % 2 ? '#ffd23f' : '#f5b82e'} opacity={0.85} />
         ) : theme === 'thanksgiving' ? (
