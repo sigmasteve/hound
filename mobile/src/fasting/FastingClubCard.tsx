@@ -87,9 +87,9 @@ export function FastingClubCard({
       <Text style={[styles.body, { flex: 1 }, r.me && styles.strong]} numberOfLines={1}>
         {r.me ? 'You' : r.name}
       </Text>
-      <Text style={styles.num}>{r.numbers.weekDays}</Text>
-      <Text style={styles.num}>🔥{r.numbers.streak}</Text>
-      <LongestText hours={r.numbers.longest} style={styles.num} />
+      <Text style={[styles.num, styles.colWeek]}>{r.numbers.weekDays}</Text>
+      <Text style={[styles.num, styles.colStreak]}>🔥{r.numbers.streak}</Text>
+      <LongestText hours={r.numbers.longest} style={[styles.num, styles.colLong]} />
     </View>
   );
 
@@ -114,9 +114,11 @@ export function FastingClubCard({
       )}
       {top.length > 0 ? (
         <View style={{ gap: 6 }}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.label}>THIS WEEK · DAYS ON PLAN</Text>
-            <Text style={styles.small}>streak · longest</Text>
+          <View style={[styles.row, { minHeight: 0 }]}>
+            <Text style={[styles.label, { flex: 1 }]}>THIS WEEK</Text>
+            <Text style={[styles.colHead, styles.colWeek]}>Days on plan</Text>
+            <Text style={[styles.colHead, styles.colStreak]}>Streak</Text>
+            <Text style={[styles.colHead, styles.colLong]}>Longest</Text>
           </View>
           {top.map(row)}
           {mine && (
@@ -160,5 +162,9 @@ function makeStyles(colors: Palette) {
     small: { fontSize: 12.5, color: withAlpha(colors.text, 0.62), fontFamily: font.body },
     rank: { fontSize: 12.5, color: withAlpha(colors.text, 0.6), fontFamily: font.headingSemibold, fontVariant: ['tabular-nums'] },
     num: { fontSize: 13, color: colors.text, fontFamily: font.headingSemibold, fontVariant: ['tabular-nums'], minWidth: 28, textAlign: 'right' },
+    colHead: { fontSize: 10.5, lineHeight: 13, color: withAlpha(colors.text, 0.6), textAlign: 'right' },
+    colWeek: { width: 44 },
+    colStreak: { width: 44 },
+    colLong: { width: 54 },
   });
 }

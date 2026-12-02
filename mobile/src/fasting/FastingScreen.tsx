@@ -671,9 +671,14 @@ export function FastingScreen({
   // ── The board ──
   const board = friends && friends.board.length > 1 && (
     <View style={styles.card}>
-      <View style={styles.rowBetween}>
-        <Text style={styles.label}>THIS WEEK · DAYS ON PLAN</Text>
-        <Text style={styles.small}>streak · longest</Text>
+      {/* Each number labelled right above it (Steve, Dec 2026: the week's
+          "1" read as his streak, with "streak · longest" off to the side). */}
+      <View style={styles.row}>
+        <Text style={[styles.label, { flex: 1 }]}>THIS WEEK</Text>
+        <Text style={[styles.colHead, styles.colWeek]}>Days on plan</Text>
+        <Text style={[styles.colHead, styles.colStreak]}>Streak</Text>
+        <Text style={[styles.colHead, styles.colLong]}>Longest</Text>
+        <View style={{ width: 12 }} />
       </View>
       {friends.board.map((r, i) => (
         <Pressable
@@ -691,10 +696,10 @@ export function FastingScreen({
             {r.fasting ? ' ·' : ''}
             {r.fasting && <Text style={{ color: colors.green }}> fasting</Text>}
           </Text>
-          <Text style={styles.num}>{r.numbers.weekDays}</Text>
-          <Text style={styles.num}>🔥{r.numbers.streak}</Text>
-          <LongestText hours={r.numbers.longest} style={styles.num} />
-          {!r.me && <CaretRightIcon size={12} color={withAlpha(colors.text, 0.4)} />}
+          <Text style={[styles.num, styles.colWeek]}>{r.numbers.weekDays}</Text>
+          <Text style={[styles.num, styles.colStreak]}>🔥{r.numbers.streak}</Text>
+          <LongestText hours={r.numbers.longest} style={[styles.num, styles.colLong]} />
+          {r.me ? <View style={{ width: 12 }} /> : <CaretRightIcon size={12} color={withAlpha(colors.text, 0.4)} />}
         </Pressable>
       ))}
       <Text style={styles.small}>Ranked by days on plan, then streak. Tap a friend to compare.</Text>
@@ -1279,6 +1284,11 @@ function makeStyles(colors: Palette) {
     barLabel: { flex: 1, textAlign: 'center', fontSize: 10, color: withAlpha(colors.text, 0.55), fontFamily: font.body },
     rank: { fontSize: 12.5, color: withAlpha(colors.text, 0.6), fontFamily: font.headingSemibold, fontVariant: ['tabular-nums'] },
     num: { fontSize: 13, color: colors.text, fontFamily: font.headingSemibold, fontVariant: ['tabular-nums'], minWidth: 28, textAlign: 'right' },
+    // The board's columns, the same width in the header and every row.
+    colHead: { fontSize: 10.5, lineHeight: 13, color: withAlpha(colors.text, 0.6), textAlign: 'right' },
+    colWeek: { width: 44 },
+    colStreak: { width: 44 },
+    colLong: { width: 54 },
     stageRow: { flexDirection: 'row', gap: 10, paddingVertical: 6 },
     stageHours: { width: 54, fontSize: 13, color: colors.text, fontFamily: font.headingSemibold, fontVariant: ['tabular-nums'] },
     evidence: { fontSize: 11, color: colors.amber, fontFamily: font.headingSemibold },
