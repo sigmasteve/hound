@@ -39,8 +39,8 @@ export const GAME_INFO: Record<
   burn: {
     name: "Burn Zone",
     secs: "30 s",
-    how: "Hold anywhere to push the needle up; let go and it drifts down, faster at times. Keep it in the zone for 30 s.",
-    teaser: "Hold the needle in the zone for 30 seconds.",
+    how: "Hold anywhere to push the needle up; let go and it drifts down. The zone moves and narrows, and cravings, coffee, brain fog and heavy legs get in the way. Keep it in the zone for 30 s.",
+    teaser: "Hold the needle in a moving zone for 30 seconds.",
   },
   clarity: {
     name: "Clarity",
@@ -138,6 +138,75 @@ export const BURN_ZONE: [number, number] = [57, 75];
 export function burnDrag(seed: number): number[] {
   const r = rng(seed);
   return Array.from({ length: BURN_SECS + 1 }, () => 0.6 + r() * 1.0);
+}
+
+// Obstacles (Steve, Dec 2026: with holding it got too easy, 90% and a
+// 100 on the first try). From the day's seed, the same for everyone:
+//   - the zone moves: barely at first, wandering further as time runs
+//   - and narrows, 18 wide at the start to 10 at the end
+//   - four events, each announced just before it hits:
+//       craving  the needle drops hard     coffee  it jumps up
+//       fog      your thumb answers slowly heavy   holding pushes at half speed
+// BURN_ZONE is the zone at the start. The score is still the share of
+// the 30 s in the zone (fasting_game_score), just harder to get.
+export type BurnEventKind = "craving" | "coffee" | "fog" | "heavy";
+export interface BurnEvent {
+  at: number;
+  kind: BurnEventKind;
+  secs: number;
+}
+export interface BurnPlan {
+  phase: [number, number];
+  period: [number, number];
+  events: BurnEvent[];
+}
+
+export const BURN_EVENT_INFO: Record<BurnEventKind, { soon: string; now: string }> = {
+  craving: { soon: "A craving's coming", now: "Craving! Hold to climb back" },
+  coffee: { soon: "Coffee's kicking in", now: "Coffee! Let go to come down" },
+  fog: { soon: "Brain fog rolling in", now: "Brain fog: slow to answer" },
+  heavy: { soon: "Heavy legs coming", now: "Heavy legs: half the push" },
+};
+// Seconds of warning before an event.
+export const BURN_WARN = 1;
+
+export function burnPlan(seed: number): BurnPlan {
+  const r = rng(seed ^ 0x5bd1e995);
+  const kinds: BurnEventKind[] = ["craving", "coffee", "fog", "heavy"];
+  // Shuffled, so each run has one of each in its own order.
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  // One in each stretch of 5.5 s from 6 s on, so they never bunch up.
+  const events = kinds.map((kind, i) => ({
+    at: Math.round((6 + i * 5.5 + r() * 3) * 10) / 10,
+    kind,
+    secs: kind === "fog" || kind === "heavy" ? 3 : 0.35,
+  }));
+  return { phase: [r() * Math.PI * 2, r() * Math.PI * 2], period: [7 + r() * 3, 3.5 + r() * 1.5], events };
+}
+
+// The zone at t seconds: [low, high].
+export function burnZoneAt(plan: BurnPlan, t: number): [number, number] {
+  const f = Math.min(1, Math.max(0, t / BURN_SECS));
+  const width = 18 - 8 * f;
+  const amp = 3 + 14 * f;
+  const c =
+    66 +
+    amp * (0.65 * Math.sin((2 * Math.PI * t) / plan.period[0] + plan.phase[0]) +
+      0.35 * Math.sin((2 * Math.PI * t) / plan.period[1] + plan.phase[1]));
+  const lo = Math.max(18, Math.min(90 - width, c - width / 2));
+  return [lo, lo + width];
+}
+
+// The event on at t, or about to start (soon), if any.
+export function burnEventAt(plan: BurnPlan, t: number): { e: BurnEvent; soon: boolean } | null {
+  for (const e of plan.events) {
+    if (t >= e.at - BURN_WARN && t < e.at) return { e, soon: true };
+    if (t >= e.at && t < e.at + Math.max(e.secs, 1.2)) return { e, soon: false };
+  }
+  return null;
 }
 
 // ── Clarity ──
