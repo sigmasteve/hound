@@ -3,7 +3,11 @@ import { supabase } from '../lib/supabase';
 // Bounties (0102_bounties.sql): put Bones on a step target for your
 // friends; the first to reach it today gets them, and they come back if
 // nobody does. The server checks everything; every call throws its
-// message on failure.
+// message on failure. Since 0309 a bounty is on steps or on Move points
+// (steps plus today's Move points; the server adds the claimer's own).
+
+export type BountyCounts = 'steps' | 'move';
+export const bountyUnit = (c: BountyCounts) => (c === 'move' ? 'Move points' : 'steps');
 
 export interface Bounty {
   id: string;
@@ -21,6 +25,7 @@ export interface Bounty {
   claimedByMe: boolean;
   claimerName: string | null;
   settledAt: string | null;
+  counts: BountyCounts;
 }
 
 // What the poster can choose from. The server allows 2,000-60,000 steps
@@ -52,6 +57,7 @@ export async function listBounties(): Promise<Bounty[]> {
     claimedByMe: r.claimed_by_me,
     claimerName: r.claimer_name,
     settledAt: r.settled_at,
+    counts: r.counts === 'move' ? 'move' : 'steps',
   }));
 }
 
@@ -68,11 +74,12 @@ export function canPostToday(now = new Date()): boolean {
   return endOfLocalDay(now).getTime() - now.getTime() >= 60 * 60_000;
 }
 
-export async function postBounty(targetSteps: number, bones: number): Promise<string> {
+export async function postBounty(targetSteps: number, bones: number, counts: BountyCounts = 'steps'): Promise<string> {
   const { data, error } = await client().rpc('post_bounty', {
     p_target_steps: targetSteps,
     p_bones: bones,
     p_ends_at: endOfLocalDay().toISOString(),
+    p_counts: counts,
   });
   if (error) throw new Error(error.message);
   return data as string;
@@ -90,7 +97,39 @@ export async function claimBounty(id: string, steps: number): Promise<{ claimed:
   return { claimed: r.claimed, bones: r.bones };
 }
 
-// Friends' open bounties today's steps already reach.
-export function claimable(bounties: Bounty[], stepsToday: number): Bounty[] {
-  return bounties.filter((b) => !b.mine && b.status === 'open' && stepsToday >= b.targetSteps);
+// Admin → Engagement (0309): bounties by kind in the last 7 days. Null
+// before 0309 has run, or for anyone not an admin.
+export interface BountiesOverview {
+  steps7d: number;
+  move7d: number;
+  claimedSteps7d: number;
+  claimedMove7d: number;
+  postersMove7d: number;
+  moveEver: number;
+}
+
+export async function getBountiesOverview(): Promise<BountiesOverview | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('admin_bounties_overview');
+  if (error || !data) return null;
+  const d = data as Record<string, unknown>;
+  const n = (k: string) => Number(d[k] ?? 0);
+  return {
+    steps7d: n('steps_7d'),
+    move7d: n('move_7d'),
+    claimedSteps7d: n('claimed_steps_7d'),
+    claimedMove7d: n('claimed_move_7d'),
+    postersMove7d: n('posters_move_7d'),
+    moveEver: n('move_ever'),
+  };
+}
+
+// How far you are toward a bounty today: steps, or steps + Move points.
+export function bountyProgress(b: Pick<Bounty, 'counts'>, stepsToday: number, movePtsToday: number | null): number {
+  return stepsToday + (b.counts === 'move' ? (movePtsToday ?? 0) : 0);
+}
+
+// Friends' open bounties today's steps (and Move points) already reach.
+export function claimable(bounties: Bounty[], stepsToday: number, movePtsToday: number | null = null): Bounty[] {
+  return bounties.filter((b) => !b.mine && b.status === 'open' && bountyProgress(b, stepsToday, movePtsToday) >= b.targetSteps);
 }

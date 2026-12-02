@@ -234,7 +234,7 @@ import { digBone, getBoneDig, type BoneDigResult, type BoneDigState } from '../g
 import { BountiesCard } from '../components/BountiesCard';
 import { PostBountyModal } from '../components/PostBountyModal';
 import { useBounties } from '../bounties/useBounties';
-import { cancelBounty, canPostToday, postBounty, type Bounty } from '../bounties/bountiesApi';
+import { cancelBounty, canPostToday, postBounty, type Bounty, type BountyCounts } from '../bounties/bountiesApi';
 import { GoalSetupCard } from '../components/GoalSetupCard';
 import { GoalsTile, SheetLink, Tile, TileSheet, TileValue, tileGrid, tileRow } from '../home/TodayTiles';
 import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/todayPrefs';
@@ -1794,7 +1794,7 @@ export function HomeScreen({
 
   // Your bounty and your friends' (0102_bounties.sql). Reaching a
   // friend's target claims it.
-  const { bounties, refresh: refreshBounties } = useBounties(user?.id, snap?.stepsToday ?? null, refreshKey, (b) => {
+  const { bounties, refresh: refreshBounties } = useBounties(user?.id, snap?.stepsToday ?? null, movePts, refreshKey, (b) => {
     pushToast({
       id: `bounty-${b.id}`,
       text: `+${b.bones} ${currencyNameRef.current}: you got ${b.posterName}'s bounty`,
@@ -1802,9 +1802,9 @@ export function HomeScreen({
     });
   });
   const [bountyModal, setBountyModal] = useState<'closed' | 'open' | 'posting'>('closed');
-  const submitBounty = (targetSteps: number, bones: number) => {
+  const submitBounty = (targetSteps: number, bones: number, counts: BountyCounts) => {
     setBountyModal('posting');
-    postBounty(targetSteps, bones)
+    postBounty(targetSteps, bones, counts)
       .then(() => {
         setBountyModal('closed');
         refreshBounties();
@@ -3893,6 +3893,7 @@ export function HomeScreen({
           <BountiesCard
             bounties={bounties}
             stepsToday={snap?.stepsToday ?? null}
+            movePtsToday={movePts}
             currencyName={currencyName}
             onPost={
               onboarding?.hasFriend && canPostToday() && !bounties.some((b) => b.mine && b.status === 'open')

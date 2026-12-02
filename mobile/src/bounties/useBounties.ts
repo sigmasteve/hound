@@ -9,6 +9,8 @@ import { claimable, claimBounty, listBounties, type Bounty } from './bountiesApi
 export function useBounties(
   userId: string | null | undefined,
   stepsToday: number | null,
+  // Today's Move points (not steps), for a Move points bounty (0309).
+  movePtsToday: number | null,
   refreshKey: number,
   onWon: (bounty: Bounty) => void,
 ): { bounties: Bounty[] | null; refresh: () => void } {
@@ -33,9 +35,10 @@ export function useBounties(
 
   useEffect(() => {
     if (!enabled || !bounties || stepsToday == null) return;
-    const ready = claimable(bounties, stepsToday).filter((b) => !tried.current.has(`${b.id}:${stepsToday}`));
+    const key = `${stepsToday}:${movePtsToday ?? 0}`;
+    const ready = claimable(bounties, stepsToday, movePtsToday).filter((b) => !tried.current.has(`${b.id}:${key}`));
     if (ready.length === 0) return;
-    ready.forEach((b) => tried.current.add(`${b.id}:${stepsToday}`));
+    ready.forEach((b) => tried.current.add(`${b.id}:${key}`));
     (async () => {
       for (const b of ready) {
         try {
@@ -47,7 +50,7 @@ export function useBounties(
       }
       refresh();
     })();
-  }, [enabled, bounties, stepsToday, refresh]);
+  }, [enabled, bounties, stepsToday, movePtsToday, refresh]);
 
   return { bounties, refresh };
 }

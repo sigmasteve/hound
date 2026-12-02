@@ -7,7 +7,7 @@ import { Card } from './Card';
 import { ProgressBar } from './ProgressBar';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_N, withAlpha, type Palette } from '../theme/tokens';
-import type { Bounty } from '../bounties/bountiesApi';
+import { bountyProgress, bountyUnit, type Bounty } from '../bounties/bountiesApi';
 
 function n(v: number): string {
   return v.toLocaleString('en-US');
@@ -19,21 +19,22 @@ function timeLeft(iso: string, now = Date.now()): string {
   return `${Math.floor(mins / 60)}h left`;
 }
 
-// "10k", "12.5k": short enough for a one-line result.
-function k(steps: number): string {
-  return `${Math.round(steps / 100) / 10}k`;
+// "10k", "12.5k": short enough for a one-line result; "10k Move points"
+// for a Move points bounty (0309).
+function k(steps: number, b?: Pick<Bounty, 'counts'>): string {
+  return `${Math.round(steps / 100) / 10}k${b?.counts === 'move' ? ' Move points' : ''}`;
 }
 
 // One line on how a settled bounty went.
 function result(b: Bounty, currencyName: string): string {
   if (b.mine) {
     return b.status === 'claimed'
-      ? `${b.claimerName ?? 'A friend'} won your ${k(b.targetSteps)} bounty`
-      : `Nobody won your ${k(b.targetSteps)} bounty · ${b.bones} ${currencyName} back`;
+      ? `${b.claimerName ?? 'A friend'} won your ${k(b.targetSteps, b)} bounty`
+      : `Nobody won your ${k(b.targetSteps, b)} bounty · ${b.bones} ${currencyName} back`;
   }
   return b.claimedByMe
     ? `You won ${b.posterName}'s bounty · +${b.bones} ${currencyName}`
-    : `${b.claimerName ?? 'Someone'} won ${b.posterName}'s ${k(b.targetSteps)} bounty`;
+    : `${b.claimerName ?? 'Someone'} won ${b.posterName}'s ${k(b.targetSteps, b)} bounty`;
 }
 
 // Today: your bounty and your friends' (0102_bounties.sql). A friend's
@@ -44,12 +45,15 @@ function result(b: Bounty, currencyName: string): string {
 export function BountiesCard({
   bounties,
   stepsToday,
+  movePtsToday,
   currencyName,
   onPost,
   onCancel,
 }: {
   bounties: Bounty[];
   stepsToday: number | null;
+  // Today's Move points (not steps), for a Move points bounty.
+  movePtsToday: number | null;
   currencyName: string;
   // Null while you already have one out, or it's too late today.
   onPost: (() => void) | null;
@@ -73,7 +77,7 @@ export function BountiesCard({
         <View style={styles.slim}>
           <TargetIcon size={16} color={withAlpha(colors.text, 0.6)} weight="bold" />
           <Text style={styles.slimText} numberOfLines={1}>
-            {settled.length > 0 ? result(settled[0], currencyName) : `Bounties: put ${currencyName} on a step target`}
+            {settled.length > 0 ? result(settled[0], currencyName) : `Bounties: put ${currencyName} on steps or Move points`}
           </Text>
           {postLink}
         </View>
@@ -94,7 +98,7 @@ export function BountiesCard({
       {mine.map((b) => (
         <View key={b.id} style={styles.mine}>
           <Text style={styles.line}>
-            <Text style={styles.strong}>Your bounty:</Text> first to {n(b.targetSteps)} steps gets {b.bones}{' '}
+            <Text style={styles.strong}>Your bounty:</Text> first to {n(b.targetSteps)} {bountyUnit(b.counts)} gets {b.bones}{' '}
             {currencyName}
           </Text>
           <View style={styles.mineFoot}>
@@ -107,7 +111,7 @@ export function BountiesCard({
       ))}
 
       {friends.map((b) => {
-        const steps = stepsToday ?? 0;
+        const steps = bountyProgress(b, stepsToday ?? 0, movePtsToday);
         return (
           <View key={b.id} style={styles.row}>
             <Avatar
@@ -121,7 +125,7 @@ export function BountiesCard({
             />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.line} numberOfLines={2}>
-                <Text style={styles.strong}>{b.posterName}:</Text> first to {n(b.targetSteps)} steps gets {b.bones}{' '}
+                <Text style={styles.strong}>{b.posterName}:</Text> first to {n(b.targetSteps)} {bountyUnit(b.counts)} gets {b.bones}{' '}
                 {currencyName}
               </Text>
               <ProgressBar pct={Math.min(100, (steps / b.targetSteps) * 100)} height={5} />
