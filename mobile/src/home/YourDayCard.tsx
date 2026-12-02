@@ -10,7 +10,8 @@ import type { GoalStreak } from '../goals/goalStreakApi';
 import { clockText, leftText, planLabel } from '../fasting/fasting';
 import { hoursSince, type MyFasting } from '../fasting/fastingApi';
 import { fmtPts } from '../move/move';
-import { HolidayCorner } from '../holiday/HolidayDecor';
+import { HOLIDAY_CORNER, HolidayCorner } from '../holiday/HolidayDecor';
+import { useHoliday } from '../holiday/HolidayContext';
 
 // Your day (Steve, Nov 2026: "I love the proposed Your day card"): the
 // three things people come to Hound for, side by side at the top of
@@ -80,11 +81,13 @@ export function YourDayCard({
   const steps0 = steps ?? 0;
   const cols = 1 + (pillars.fasting ? 1 : 0) + (pillars.move ? 1 : 0);
   const blue = '#4f9fe0';
+  const holiday = useHoliday();
 
   return (
     <View style={styles.card}>
       <HolidayCorner />
-      <View style={styles.head}>
+      {/* Room for the corner piece, so it doesn't sit on the streak (Steve, Dec 2026). */}
+      <View style={[styles.head, holiday && { paddingRight: HOLIDAY_CORNER - 2 }]}>
         <Text style={styles.title}>Your day</Text>
         <Text style={styles.headRight}>
           {needsSetup ? '' : counted.length > 0 ? `${done} of ${counted.length} ${counted.length === 1 ? 'goal' : 'goals'}` : ''}
