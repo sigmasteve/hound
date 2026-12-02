@@ -12,11 +12,14 @@ import { useTheme } from "../theme/ThemeContext";
 import { font, withAlpha, type Palette } from "../theme/tokens";
 import {
   BURN_SECS,
-  BURN_ZONE,
   CLARITY_EARLY_MS,
   CRAVING_CARDS,
   REFEED_SECS,
   burnDrag,
+  burnEventAt,
+  burnPlan,
+  burnZoneAt,
+  BURN_EVENT_INFO,
   clarityRounds,
   cravingDeck,
   cravingMs,
@@ -363,7 +366,10 @@ function SteadyPour({ seed, onFinish }: GameProps) {
 // seeded drag, the same for everyone). The motion runs on elapsed time,
 // not frames, so every phone plays the same; the screen redraws at most
 // 30 times a second so touches stay quick. Score: the share of the 30 s
-// in the zone.
+// in the zone. Since Dec 2026 the zone moves and narrows, and four events
+// get in the way (burnPlan in fastingGames.ts: a craving drops the needle,
+// coffee kicks it up, brain fog slows your thumb, heavy legs halve the
+// push), each announced a second before it hits.
 const BURN_RISE = 36; // a second, held
 const BURN_FALL = [14, 12]; // a second, let go: 14 + 12 × the moment's drag
 const BURN_EASE = 0.18; // seconds for the needle to answer your thumb
@@ -371,10 +377,11 @@ const BURN_EASE = 0.18; // seconds for the needle to answer your thumb
 function BurnZone({ seed, accent, onFinish }: GameProps) {
   const { colors, styles } = useStyles();
   const drag = useMemo(() => burnDrag(seed), [seed]);
+  const plan = useMemo(() => burnPlan(seed), [seed]);
   const [phase, setPhase] = useState<"ready" | "play">("ready");
-  const [view, setView] = useState({ v: 20, left: BURN_SECS, pct: 0 });
+  const [view, setView] = useState({ v: 20, left: BURN_SECS, pct: 0, zone: burnZoneAt(plan, 0), note: null as null | { text: string; soon: boolean } });
   const [holding, setHolding] = useState(false);
-  const s = useRef({ v: 20, vel: 0, inZ: 0, tot: 0, t0: 0, last: 0, drawn: 0, held: false, done: false });
+  const s = useRef({ v: 20, vel: 0, inZ: 0, tot: 0, t0: 0, last: 0, drawn: 0, held: false, done: false, kicked: new Set<number>() });
   const raf = useRef<number | null>(null);
 
   const frame = (t: number) => {
@@ -384,16 +391,28 @@ function BurnZone({ seed, accent, onFinish }: GameProps) {
     g.last = t;
     const el = (t - g.t0) / 1000;
     const d = drag[Math.min(drag.length - 1, Math.floor(el))];
-    const target = g.held ? BURN_RISE : -(BURN_FALL[0] + BURN_FALL[1] * d);
-    g.vel += (target - g.vel) * (1 - Math.exp(-dt / BURN_EASE));
+    const ev = burnEventAt(plan, el);
+    const live = ev && !ev.soon ? ev.e : null;
+    // A craving or coffee hits once, as a shove; fog and heavy legs last.
+    plan.events.forEach((e, i) => {
+      if (el >= e.at && !g.kicked.has(i) && (e.kind === "craving" || e.kind === "coffee")) {
+        g.kicked.add(i);
+        g.vel += e.kind === "craving" ? -95 : 85;
+      }
+    });
+    const fog = live?.kind === "fog" && el < live.at + live.secs;
+    const heavy = live?.kind === "heavy" && el < live.at + live.secs;
+    const target = g.held ? BURN_RISE * (heavy ? 0.5 : 1) : -(BURN_FALL[0] + BURN_FALL[1] * d);
+    g.vel += (target - g.vel) * (1 - Math.exp(-dt / (fog ? 0.55 : BURN_EASE)));
     g.v = Math.max(0, Math.min(100, g.v + g.vel * dt));
-    if (g.v >= BURN_ZONE[0] && g.v <= BURN_ZONE[1]) g.inZ += dt;
+    const zone = burnZoneAt(plan, el);
+    if (g.v >= zone[0] && g.v <= zone[1]) g.inZ += dt;
     g.tot += dt;
     const pct = (g.inZ / Math.max(g.tot, 0.01)) * 100;
     if (el >= BURN_SECS) {
       g.done = true;
       const p = Math.round(pct * 10) / 10;
-      setView({ v: g.v, left: 0, pct });
+      setView({ v: g.v, left: 0, pct, zone, note: null });
       onFinish({ pct: p }, [
         [`${Math.round(p)}%`, "time in the zone"],
         [`${g.inZ.toFixed(1)} s`, "held"],
@@ -402,7 +421,13 @@ function BurnZone({ seed, accent, onFinish }: GameProps) {
     }
     if (t - g.drawn >= 33) {
       g.drawn = t;
-      setView({ v: g.v, left: Math.max(0, BURN_SECS - el), pct });
+      setView({
+        v: g.v,
+        left: Math.max(0, BURN_SECS - el),
+        pct,
+        zone,
+        note: ev ? { text: ev.soon ? BURN_EVENT_INFO[ev.e.kind].soon : BURN_EVENT_INFO[ev.e.kind].now, soon: ev.soon } : null,
+      });
     }
     raf.current = requestAnimationFrame(frame);
   };
@@ -417,7 +442,7 @@ function BurnZone({ seed, accent, onFinish }: GameProps) {
     s.current.held = on && phase === "play";
     setHolding(on && phase === "play");
   };
-  const inZone = view.v >= BURN_ZONE[0] && view.v <= BURN_ZONE[1];
+  const inZone = view.v >= view.zone[0] && view.v <= view.zone[1];
   return (
     <Pressable
       style={styles.flex}
@@ -444,8 +469,8 @@ function BurnZone({ seed, accent, onFinish }: GameProps) {
             style={[
               styles.zone,
               {
-                left: `${BURN_ZONE[0]}%`,
-                width: `${BURN_ZONE[1] - BURN_ZONE[0]}%`,
+                left: `${view.zone[0]}%`,
+                width: `${view.zone[1] - view.zone[0]}%`,
                 borderColor: accent,
                 backgroundColor: withAlpha(accent, 0.14),
               },
@@ -468,12 +493,20 @@ function BurnZone({ seed, accent, onFinish }: GameProps) {
             </Text>
           ))}
         </View>
-        <Text style={[styles.small, { textAlign: "center", marginTop: 14 }]}>
+        <Text
+          style={[
+            styles.small,
+            { textAlign: "center", marginTop: 14 },
+            phase === "play" && view.note && { color: colors.amber, fontFamily: font.headingSemibold, fontSize: 16 },
+          ]}
+        >
           {phase === "ready"
-            ? "Hold anywhere to push the needle up. Let go and it drifts down, faster at times. Keep it in the zone."
-            : inZone
+            ? "Hold anywhere to push the needle up. Let go and it drifts down. The zone moves and narrows, and cravings, coffee, brain fog and heavy legs get in the way: each is called a second before it hits."
+            : view.note
+              ? view.note.text
+              : inZone
               ? "In the zone. Keep it there."
-              : view.v < BURN_ZONE[0]
+              : view.v < view.zone[0]
                 ? "Hold to push it up"
                 : "Let go to bring it down"}
         </Text>
@@ -486,7 +519,7 @@ function BurnZone({ seed, accent, onFinish }: GameProps) {
             block
             onPress={() => {
               const now = performance.now();
-              s.current = { v: 20, vel: 0, inZ: 0, tot: 0, t0: now, last: now, drawn: 0, held: false, done: false };
+              s.current = { v: 20, vel: 0, inZ: 0, tot: 0, t0: now, last: now, drawn: 0, held: false, done: false, kicked: new Set<number>() };
               setPhase("play");
               raf.current = requestAnimationFrame(frame);
             }}
