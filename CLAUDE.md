@@ -510,7 +510,9 @@ before Your day, rings or hound trails, `GoalsTile` in
 your hound at the top (`hound_top`); the one line (`one_line`) is a
 switch there too, but on until turned off. A new extra joins `TODAY_EXTRAS`,
 `set_today_prefs`'s keys and `admin_today_overview` (Admin → Overview →
-Status → Customize Today, which also counts Your day's taps).
+Status → Customize Today, which also counts Your day's taps). Customize
+Today opens with Look: Dark / Light, for all of Hound on this phone (Steve,
+Dec 2026: moved from Settings, where people didn't find it).
 
 Above the scrolling grid, outside it, one notice at a time
 (`components/NoticeSlot.tsx`: the first of these that wants to show; the

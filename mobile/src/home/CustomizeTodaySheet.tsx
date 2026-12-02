@@ -11,8 +11,10 @@ import { setGoalsTileStyle, useGoalsTileStyle, type GoalsTileStyle } from './tod
 // Customize Today (0278): the extras Today can show, each off until it's
 // turned on, saved for the account. The three parts of Your day follow
 // what you use Hound for (Settings, the welcome wizard's checkboxes).
+// Dark or light is first (Steve, Dec 2026: moved here from Settings,
+// where people didn't find it); it's kept on the phone, as before.
 export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) {
-  const { colors } = useTheme();
+  const { colors, mode, setMode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const extras = useTodayExtras();
   const [saving, setSaving] = useState<TodayExtra | null>(null);
@@ -27,6 +29,18 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
 
   return (
     <View style={{ gap: 12 }}>
+      <View style={{ gap: 6 }}>
+        <Text style={styles.label}>Look</Text>
+        <SegmentedControl<'dark' | 'light'>
+          options={[
+            { value: 'dark', label: 'Dark' },
+            { value: 'light', label: 'Light' },
+          ]}
+          value={mode === 'light' ? 'light' : 'dark'}
+          onChange={setMode}
+        />
+        <Text style={styles.detail}>For all of Hound, on this phone.</Text>
+      </View>
       <Text style={styles.lead}>Today shows the basics. Turn on any extras you’d like to see too.</Text>
       <View style={styles.card}>
         {TODAY_EXTRAS.map((x, i) => (
