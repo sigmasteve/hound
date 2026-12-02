@@ -7,6 +7,7 @@ import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getEngagement, type Engagement } from '../admin/engagement';
+import { getBountiesOverview, type BountiesOverview } from '../bounties/bountiesApi';
 
 function pct(part: number, whole: number): number {
   return whole > 0 ? Math.round((part / whole) * 100) : 0;
@@ -26,9 +27,12 @@ export function EngagementAdminCard() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<Engagement | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bounties on steps or Move points (0309).
+  const [bountyKinds, setBountyKinds] = useState<BountiesOverview | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      getBountiesOverview().then(setBountyKinds);
       getEngagement()
         .then((d) => {
           setData(d);
@@ -125,6 +129,12 @@ export function EngagementAdminCard() {
                 </View>
               ))}
             </View>
+            {bountyKinds && (
+              <Text style={styles.footNote}>
+                Bounties this week: {bountyKinds.steps7d} on steps ({bountyKinds.claimedSteps7d} won) · {bountyKinds.move7d} on Move
+                points ({bountyKinds.claimedMove7d} won, {bountyKinds.postersMove7d} posting them)
+              </Text>
+            )}
           </View>
 
           {/* Which dog people picked (0133): the plain hound, and each

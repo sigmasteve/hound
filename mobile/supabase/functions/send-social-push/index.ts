@@ -83,6 +83,8 @@ interface RequestBody {
   // bounty_posted / bounty_claimed
   target_steps?: number;
   bones?: number;
+  // 0309: 'move' when the bounty is on Move points.
+  counts?: 'steps' | 'move';
   // journey_finished
   course_name?: string;
   miles?: number;
@@ -185,7 +187,7 @@ Deno.serve(async (req) => {
       : body.kind === 'yard_treat'
       ? `${name} tossed ${hound} a treat 🦴`
       : body.kind === 'bounty_claimed'
-      ? `${name} hit ${steps(body.target_steps)} steps and claimed your ${body.bones ?? ''}-Bone bounty 🎯`
+      ? `${name} hit ${steps(body.target_steps)} ${unit(body)} and claimed your ${body.bones ?? ''}-Bone bounty 🎯`
       : body.kind === 'nudge'
       ? challengeName
         ? `${name} nudged you in ${challengeName} 👋 Time to get moving!`
@@ -271,6 +273,11 @@ function steps(n: number | undefined): string {
   return (n ?? 0).toLocaleString('en-US');
 }
 
+// What a bounty counts (0309): steps, or Move points.
+function unit(body: RequestBody): string {
+  return body.counts === 'move' ? 'Move points' : 'steps';
+}
+
 // A new bounty, to the poster's friends post_bounty picked.
 async function bountyPosted(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
   if (!body.target_steps || !body.bones) {
@@ -279,7 +286,7 @@ async function bountyPosted(supabase: SupabaseClient, body: RequestBody): Promis
   return toFriends(
     supabase,
     body,
-    (name) => `${name} posted a bounty: first to ${steps(body.target_steps)} steps today gets ${body.bones} Bones 🎯`,
+    (name) => `${name} posted a bounty: first to ${steps(body.target_steps)} ${unit(body)} today gets ${body.bones} Bones 🎯`,
   );
 }
 

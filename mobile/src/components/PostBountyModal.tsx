@@ -4,10 +4,13 @@ import { Text } from './Text';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { BOUNTY_BONES_CHOICES, BOUNTY_STEP_CHOICES } from '../bounties/bountiesApi';
+import { SegmentedControl } from './SegmentedControl';
+import { BOUNTY_BONES_CHOICES, BOUNTY_STEP_CHOICES, bountyUnit, type BountyCounts } from '../bounties/bountiesApi';
 
-// Pick a step target and how many Bones go on it. The Bones come off
-// your balance now and come back if nobody hits it by midnight.
+// Pick steps or Move points (0309; Steve, Dec 2026: Move points count
+// every activity, steps plus workouts, so riders and lifters can win one
+// too), a target and how many Bones go on it. The Bones come off your
+// balance now and come back if nobody hits it by midnight.
 export function PostBountyModal({
   currencyName,
   posting,
@@ -16,13 +19,14 @@ export function PostBountyModal({
 }: {
   currencyName: string;
   posting: boolean;
-  onPost: (targetSteps: number, bones: number) => void;
+  onPost: (targetSteps: number, bones: number, counts: BountyCounts) => void;
   onClose: () => void;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [steps, setSteps] = useState(15000);
   const [bones, setBones] = useState(25);
+  const [counts, setCounts] = useState<BountyCounts>('move');
 
   const chips = <T extends number>(values: T[], selected: T, onPick: (v: T) => void, label: (v: T) => string) => (
     <View style={styles.chips}>
@@ -46,10 +50,24 @@ export function PostBountyModal({
         <View style={styles.card}>
           <Text style={text.eyebrow}>NEW BOUNTY</Text>
           <Text style={styles.title}>
-            First to {steps.toLocaleString('en-US')} steps today gets {bones} {currencyName}
+            First to {steps.toLocaleString('en-US')} {bountyUnit(counts)} today gets {bones} {currencyName}
           </Text>
 
-          <Text style={styles.label}>Steps</Text>
+          <SegmentedControl
+            options={[
+              { value: 'move' as const, label: 'Move points' },
+              { value: 'steps' as const, label: 'Steps' },
+            ]}
+            value={counts}
+            onChange={setCounts}
+          />
+          <Text style={styles.note}>
+            {counts === 'move'
+              ? 'Steps plus every workout and activity, so a ride or a lifting session counts too.'
+              : 'Steps only, from the phone or watch.'}
+          </Text>
+
+          <Text style={styles.label}>{counts === 'move' ? 'Move points' : 'Steps'}</Text>
           {chips(BOUNTY_STEP_CHOICES, steps, setSteps, (v) => `${v / 1000}k`)}
 
           <Text style={styles.label}>{currencyName}</Text>
@@ -65,7 +83,7 @@ export function PostBountyModal({
             <Button
               label={posting ? 'Posting…' : `Post for ${bones} ${currencyName}`}
               variant="primary"
-              onPress={() => onPost(steps, bones)}
+              onPress={() => onPost(steps, bones, counts)}
               disabled={posting}
             />
           </View>
