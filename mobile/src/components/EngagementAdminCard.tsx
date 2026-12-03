@@ -72,6 +72,8 @@ export function EngagementAdminCard() {
               ))}
             </View>
             <DailyBars daily={data.daily} styles={styles} />
+            {/* 0311: any visit on any screen, on each person's own calendar day. */}
+            <Text style={styles.footNote}>Anyone who opened Hound, on any screen, on their own calendar day (before Dec 3: who claimed the daily bonus).</Text>
           </View>
 
           <View style={{ gap: 8 }}>
