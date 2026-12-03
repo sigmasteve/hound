@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -63,6 +64,7 @@ export function PackFunHubScreen({ onBack, onOpen, onStart }: { onBack: () => vo
         <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
           <ArrowLeftIcon size={20} color={colors.accentActive} />
         </Pressable>
+        <HomeButton />
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={text.h2}>Pack Activities</Text>

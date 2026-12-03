@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Text } from '../components/Text';
@@ -29,7 +30,7 @@ export function JoinCodeScreen({
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Back" onBack={onBack} />
         {normCode(code).length === 6 ? (
           <>
             <Text style={text.h2}>Join a club</Text>

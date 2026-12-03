@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -278,6 +279,7 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
           <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
             <ArrowLeftIcon size={20} color={colors.accentActive} />
           </Pressable>
+          <HomeButton />
         </View>
         <View style={styles.center}>{error ? <Text style={styles.note}>{error}</Text> : <ActivityIndicator color={colors.accent} />}</View>
       </SafeAreaView>
@@ -382,6 +384,7 @@ export function SlotsScreen({ challengeId, onBack }: { challengeId: string; onBa
               {game.teams >= 2 ? 'Paw Coins' : `${ordinal(game.me.rank)} of ${fmt(game.players)}`}
             </Text>
           </View>
+          <HomeButton />
         </View>
 
         <View style={styles.spins}>

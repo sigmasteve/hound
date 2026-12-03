@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -67,7 +68,7 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <View style={styles.container}>
-          <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+          <BackRow label="Back" onBack={onBack} />
           {journey === undefined ? (
             <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
           ) : (
@@ -146,7 +147,7 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Back" onBack={onBack} />
 
         <View style={{ gap: 2 }}>
           <Text style={styles.eyebrow}>{finished ? 'FINISHED 🏅' : course.place.toUpperCase()}</Text>

@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -238,6 +239,7 @@ export function BaseballBatScreen({ challengeId, onBack }: { challengeId: string
             </Pressable>
           ))}
         </View>
+        <HomeButton />
       </View>
       {mode === 'bat' ? (
         <BatMode challengeId={challengeId} onBusy={setLock} />

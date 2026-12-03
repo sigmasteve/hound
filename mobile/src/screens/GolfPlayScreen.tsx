@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, Image, Linking, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -456,6 +457,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
             <Text style={styles.small}>Stroke</Text>
             <Text style={styles.title}>{phase === 'holed' ? strokes : strokes + 1}</Text>
           </View>
+          <HomeButton />
         </View>
 
         <View style={styles.banks}>
@@ -741,6 +743,7 @@ function TopBar({ onBack, styles, colors }: { onBack: () => void; styles: Return
       <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
         <ArrowLeftIcon size={20} color={colors.accentActive} />
       </Pressable>
+      <HomeButton />
     </View>
   );
 }

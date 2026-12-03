@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -248,6 +249,7 @@ export function BullseyeScreen({ challengeId, onBack }: { challengeId: string; o
           points · {ord(game.me.rank)} of {fmt(game.players)}
         </Text>
       </View>
+      <HomeButton />
     </View>
   );
 

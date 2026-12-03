@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -98,6 +99,7 @@ export function FastingGameScreen({
           {info?.name ?? "Fasting game"}
         </Text>
         <View style={{ width: 20 }} />
+        <HomeButton />
       </View>
       <View style={styles.body}>
         <View

@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -61,6 +62,7 @@ export function GlobalInviteScreen({
         <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
           <ArrowLeftIcon size={20} color={colors.accentActive} />
         </Pressable>
+        <HomeButton />
       </View>
       {c === undefined ? (
         <View style={styles.center}>

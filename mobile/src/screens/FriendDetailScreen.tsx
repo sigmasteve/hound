@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import { getMoonFormsOn } from '../kennel/moonApi';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -245,7 +246,7 @@ export function FriendDetailScreen({
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView scrollEnabled={!throwing} contentContainerStyle={styles.container}>
-        <Button label="Friends" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Friends" onBack={onBack} />
 
         <View style={styles.headerRow}>
           <Avatar

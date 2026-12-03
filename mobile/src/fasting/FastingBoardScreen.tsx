@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -74,6 +75,7 @@ export function FastingBoardScreen({ onBack }: { onBack: () => void }) {
           Fast Points
         </Text>
         <View style={{ width: 20 }} />
+        <HomeButton />
       </View>
       <View style={styles.body}>
         <View style={styles.tabs} accessibilityRole="tablist">

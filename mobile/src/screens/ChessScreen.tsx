@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -599,6 +600,7 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
           <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
             <ArrowLeftIcon size={20} color={colors.accentActive} />
           </Pressable>
+          <HomeButton />
         </View>
         <View style={styles.center}>{error ? <Text style={styles.note}>{error}</Text> : <ActivityIndicator color={colors.accent} />}</View>
       </SafeAreaView>
@@ -697,6 +699,7 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
             </Text>
             <Text style={styles.small}>{mode === 'puzzle' ? 'day streak' : 'material'}</Text>
           </View>
+          <HomeButton />
         </View>
 
         <View style={styles.field} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>

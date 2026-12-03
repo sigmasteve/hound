@@ -505,6 +505,19 @@ it to the bottom; the card then leaves its own copy out. New games do the
 same, and other screens keep their main action in view (pinned, or above
 anything that scrolls).
 
+## Home is one tap away
+
+Every screen opened over the tabs has a round house at the right of its
+Back row (`HomeButton` in `components/HomeButton.tsx`; Steve's pick, Dec
+2026, "A with a house" in claude.ai/artifact/MFQH25sJXatYLYKtAstFBT): it
+goes to Today with `popTo('Main', { tab: 'home' })`, clearing the screens
+above. A screen with a text Back ("← Back", "← Clubs") uses `BackRow`
+(the Back and the house in one row); an arrow-and-title header puts
+`<HomeButton />` last in the row (it keeps to the right end itself).
+New screens do the same. Never `navigate('Main')` from a screen on top of
+it: in React Navigation 7 that pushes a second Today; use `popTo('Main')`.
+Back goes to where you came from (`goBack`).
+
 ## Today screen layout
 
 Steve's agreed layout for Today (`mobile/src/screens/HomeScreen.tsx`,

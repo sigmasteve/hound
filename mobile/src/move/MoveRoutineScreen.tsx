@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -215,6 +216,7 @@ export function MoveRoutineScreen({
         </Pressable>
         <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>{routine.name}</Text>
         <View style={{ width: 20 }} />
+        <HomeButton />
       </View>
       {queued !== null ? (
         <View style={styles.body}>

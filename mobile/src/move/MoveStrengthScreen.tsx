@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -174,6 +175,7 @@ export function MoveStrengthScreen({ templateId, onBack }: { templateId: string;
         </Pressable>
         <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>{template.id === 'own' ? 'Strength' : template.name}</Text>
         <View style={{ width: 20 }} />
+        <HomeButton />
       </View>
       {queued !== null ? (
         <ScrollView contentContainerStyle={styles.body}>

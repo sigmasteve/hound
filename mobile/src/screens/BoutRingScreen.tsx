@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -421,6 +422,7 @@ export function BoutRingScreen({
           <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
             <ArrowLeftIcon size={20} color={colors.accentActive} />
           </Pressable>
+          <HomeButton />
         </View>
         <View style={styles.center}>{error ? <Text style={styles.note}>{error}</Text> : <ActivityIndicator color={colors.accent} />}</View>
       </SafeAreaView>
@@ -537,6 +539,7 @@ export function BoutRingScreen({
             </Text>
             <Text style={styles.small}>you – {oppName}, today</Text>
           </View>
+          <HomeButton />
         </View>
 
         <View style={styles.banks}>
