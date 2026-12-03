@@ -186,7 +186,7 @@ import { SponsorBanner } from '../components/SponsorLine';
 import { ChallengePotCard } from '../components/ChallengePotCard';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import type { WorkoutSample } from '../health/types';
-import { boardSortFor, stepsWord, usesDeviceSteps, usesDistanceRanking, usesWorkoutDistance } from '../challenges/scoring';
+import { boardSortFor, distanceKindLabel, stepsWord, usesDeviceSteps, usesDistanceRanking, usesWorkoutDistance } from '../challenges/scoring';
 import { formatStartsLabel, hasStarted, huntKindName, huntRoleLabel, HUNT_ROLE_TAG_VARIANT } from '../challenges/present';
 import type { Challenge, ChallengeBot, Participant, LeaderboardEntry, TagRound } from '../challenges/types';
 import {
@@ -2463,7 +2463,7 @@ export function ChallengeDetailScreen({
           <Text style={[text.h2, { fontSize: 24 }]}>{challenge.name}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Tag
-              label={challenge.kind === 'hunt' ? huntKindName() : (typeDef?.name ?? challenge.kind)}
+              label={challenge.kind === 'hunt' ? huntKindName() : distanceKindLabel(challenge, typeDef?.name ?? challenge.kind)}
               variant={challenge.kind === 'hunt' ? 'accent' : 'neutral'}
             />
             <Text style={styles.headerMeta}>
@@ -3638,7 +3638,7 @@ export function ChallengeDetailScreen({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <InfoIcon size={18} color={colors.accent} weight="fill" />
               <Text style={text.h4}>
-                How {challenge.kind === 'hunt' ? huntKindName() : (typeDef?.name ?? 'this challenge')} works
+                How {challenge.kind === 'hunt' ? huntKindName() : distanceKindLabel(challenge, typeDef?.name ?? 'this challenge')} works
               </Text>
             </View>
             {challenge.kind === 'tag' && challenge.tagMode === 'chase' ? (
@@ -3683,7 +3683,11 @@ export function ChallengeDetailScreen({
                 </Text>
               </>
             ) : (
-              <Text style={styles.footNote}>{typeDef?.desc}</Text>
+              <Text style={styles.footNote}>
+                {challenge.kind === 'distance' && challenge.distancePerPerson
+                  ? `Everyone has their own ${challenge.distanceGoalMi ?? 100} miles to cover. Your miles count only toward yours, and the board ranks the most miles.`
+                  : typeDef?.desc}
+              </Text>
             )}
           </Card>
 

@@ -226,9 +226,96 @@ export function TagPinned({ challenge, userId, onOpen }: PinnedProps) {
   );
 }
 
+// The Distance pinned view: a goal for each person or the group's.
+
+export function DistancePinned(props: PinnedProps) {
+  // A goal for each person (0304) is your own ring, not the group's.
+  if (props.challenge.distancePerPerson && props.challenge.distanceGoalUnit !== 'steps') return <MilesEachPinned {...props} />;
+  return <GroupDistancePinned {...props} />;
+}
+
+// ── Miles each: your ring against your own goal, and the field. ──
+
+function MilesEachPinned({ challenge, board, userId, onOpen }: PinnedProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const goal = challenge.distanceGoalMi ?? 0;
+  const people = board.filter((r) => !r.isBot);
+  const sorted = [...people].sort((a, b) => b.totalDistanceMi - a.totalDistanceMi);
+  const mine = userId ? sorted.find((r) => r.userId === userId) : undefined;
+  const have = mine?.totalDistanceMi ?? 0;
+  const share = goal > 0 ? Math.min(1, have / goal) : 0;
+  const day = challengeDayNumber(challenge);
+  const left = Math.max(0, challenge.durationDays - day + 1);
+  const need = goal > have && left > 0 ? (goal - have) / left : 0;
+  const reached = goal > 0 ? people.filter((r) => r.totalDistanceMi >= goal).length : 0;
+  const R = 50;
+  const C = 2 * Math.PI * R;
+  const top = sorted.slice(0, 5);
+  if (mine && !top.includes(mine)) top.push(mine);
+  return (
+    <Frame challenge={challenge} meta={`${people.length} people · ${reached} there · ${daysLeftOf(challenge)} days left`} button="Open the challenge" onOpen={onOpen}>
+      <View style={styles.rowCenter}>
+        <Svg width={124} height={124} viewBox="0 0 124 124">
+          <Circle cx={62} cy={62} r={R} stroke={withAlpha(colors.text, 0.1)} strokeWidth={13} fill="none" />
+          <Circle
+            cx={62}
+            cy={62}
+            r={R}
+            stroke={have >= goal ? colors.green : colors.accent}
+            strokeWidth={13}
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={`${C * share} ${C}`}
+            transform="rotate(-90 62 62)"
+          />
+          <SvgText x={62} y={60} textAnchor="middle" fontSize={22} fontFamily={font.headingSemibold} fill={colors.text}>
+            {formatMiles(have)}
+          </SvgText>
+          <SvgText x={62} y={80} textAnchor="middle" fontSize={11} fontFamily={font.body} fill={withAlpha(colors.text, 0.6)}>
+            {`of ${formatMiles(goal)} mi`}
+          </SvgText>
+        </Svg>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={styles.big}>{have >= goal ? 'You made it!' : `${formatMiles(goal - have)} mi to go`}</Text>
+          {have < goal && need > 0 && (
+            <Text style={styles.note}>
+              {formatMiles(need)} mi a day to finish. Everyone has their own {formatMiles(goal)}.
+            </Text>
+          )}
+        </View>
+      </View>
+      {top.length > 0 && (
+        <View style={{ gap: 6 }}>
+          {top.map((r) => (
+            <View key={r.userId} style={{ gap: 3 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={[styles.small, r.userId === userId && styles.bold]}>{r.userId === userId ? 'You' : first(r.name)}</Text>
+                <Text style={[styles.small, r.userId === userId && styles.bold]}>
+                  {formatMiles(r.totalDistanceMi)} / {formatMiles(goal)} mi
+                </Text>
+              </View>
+              <View style={{ height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: withAlpha(colors.text, 0.1) }}>
+                <View
+                  style={{
+                    width: `${goal > 0 ? Math.min(100, (r.totalDistanceMi / goal) * 100) : 0}%`,
+                    height: '100%',
+                    borderRadius: 3,
+                    backgroundColor: r.totalDistanceMi >= goal ? colors.green : r.userId === userId ? colors.accent : withAlpha(colors.accent, 0.5),
+                  }}
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+    </Frame>
+  );
+}
+
 // ── Group Distance Target: the group's ring, and who's carried it. ──
 
-export function DistancePinned({ challenge, board, userId, onOpen }: PinnedProps) {
+function GroupDistancePinned({ challenge, board, userId, onOpen }: PinnedProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const steps = challenge.distanceGoalUnit === 'steps';

@@ -148,3 +148,11 @@ export function moveBonusSport(kind: string): string | null {
 export function boardSortFor(challenge: Challenge): 'steps' | 'distance' {
   return usesDistanceRanking(challenge) ? 'distance' : 'steps';
 }
+
+// What a Distance challenge is called (Steve, Dec 2026: a "100 miles
+// each" challenge was labelled "Group Distance Target" and the list
+// added everyone's miles against the 100). A goal for each person
+// (0304) is "Miles each"; otherwise the type's own name.
+export function distanceKindLabel(challenge: Pick<Challenge, 'kind' | 'distancePerPerson'>, fallback: string): string {
+  return challenge.kind === 'distance' && challenge.distancePerPerson ? 'Miles each' : fallback;
+}

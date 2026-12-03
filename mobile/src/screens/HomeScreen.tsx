@@ -850,6 +850,18 @@ function heroCopy(
   // already had, just for a cooperative goal instead of a no-ranking
   // game. A finished pool never gets "X won" framing here either,
   // whether or not the group actually reached its target.
+  // A goal for each person (0304): how many reached it, not the group's total.
+  if (challenge.kind === 'distance' && finished && challenge.distancePerPerson && challenge.distanceGoalMi) {
+    const goalMi = challenge.distanceGoalMi;
+    const reached = board.filter((r) => r.totalDistanceMi >= goalMi).length;
+    return {
+      eyebrow,
+      headline:
+        reached > 0
+          ? `${challenge.name} wrapped up: ${reached} of ${board.length} reached ${goalMi} miles.`
+          : `${challenge.name} wrapped up. Nobody reached ${goalMi} miles this time.`,
+    };
+  }
   if (challenge.kind === 'distance' && finished) {
     const goal = challenge.distanceGoalUnit === 'steps' ? challenge.distanceGoalSteps : challenge.distanceGoalMi;
     const total = board.reduce(
