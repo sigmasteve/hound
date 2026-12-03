@@ -845,14 +845,19 @@ export function KennelScreen({
             <View style={styles.nameAvatar}>
               <HoundArt {...shownHound} rank={rank.id} mood="happy" variant="avatar" size={30} animate={false} />
             </View>
-            <Text style={styles.nameSmall} numberOfLines={1}>
-              {kennel.name}
-            </Text>
+            {/* The rank under the name, not a chip beside it: with the house
+                on the right (Home is one tap away) a chip left the name "Sc…"
+                and sat on top of it. */}
+            <View style={styles.nameStack}>
+              <Text style={styles.nameTop} numberOfLines={1}>
+                {kennel.name}
+              </Text>
+              <Text style={[styles.rankUnder, { color: rank.color }]} numberOfLines={1}>
+                {rank.name}
+              </Text>
+            </View>
             <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
           </Pressable>
-          <View style={[styles.rankChip, { backgroundColor: withAlpha(rank.color, 0.18) }]}>
-            <Text style={[styles.rankText, { color: rank.color }]}>{rank.name}</Text>
-          </View>
           <Pressable onPress={onOpenLocker} style={styles.bonesPill} accessibilityRole="button" accessibilityLabel={`${kennel.bonesBalance} ${currencyName}. Get more`}>
             <BoneIcon size={13} color={colors.amber} weight="fill" />
             <Text style={styles.bonesText}>{kennel.bonesBalance.toLocaleString()}</Text>
@@ -1791,7 +1796,10 @@ export function KennelScreen({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     chipRow: { flexDirection: 'row', gap: 8, paddingRight: 16 },
-    nameButton: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
+    nameButton: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, minWidth: 0 },
+    nameStack: { flexShrink: 1, minWidth: 0 },
+    nameTop: { fontFamily: font.headingSemibold, fontSize: 19, lineHeight: 23, color: colors.text },
+    rankUnder: { fontFamily: font.headingSemibold, fontSize: 12.5, lineHeight: 15 },
     nameAvatar: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden', backgroundColor: withAlpha(colors.accent, 0.15) },
     sceneWrap: { paddingHorizontal: 16, gap: 6 },
     tabsWrap: { backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 8 },
@@ -2031,8 +2039,6 @@ function makeStyles(colors: Palette) {
       borderBottomColor: colors.accent,
       paddingVertical: 2,
     },
-    rankChip: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
-    rankText: { fontFamily: font.headingSemibold, fontSize: 13.5 },
     mood: { fontSize: 14.5, color: colors.text, textAlign: 'center' },
     note: { fontSize: 12.5, color: withAlpha(colors.text, 0.6), textAlign: 'center' },
     whatsNext: { alignItems: 'center', gap: 2, marginTop: 4 },
