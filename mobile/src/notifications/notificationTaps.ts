@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
+import { StackActions, type NavigationContainerRefWithCurrent } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/types';
 import { markBroadcastOpened } from '../admin/broadcastApi';
 
@@ -142,6 +142,9 @@ export function useNotificationTaps(
     }
     if (!route) return;
     const [name, params] = route();
-    (navigationRef.navigate as (n: string, p?: unknown) => void)(name, params);
+    // Today or a tab: back to the one already there, not a second copy on
+    // top (React Navigation 7's navigate pushes; popTo returns to it).
+    if (name === 'Main') navigationRef.dispatch(StackActions.popTo('Main', params as object | undefined));
+    else (navigationRef.navigate as (n: string, p?: unknown) => void)(name, params);
   }, [response, signedIn, navReady, navigationRef]);
 }

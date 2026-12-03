@@ -1716,7 +1716,7 @@ export function ChallengeDetailScreen({
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.container}>
-          <Button label="All challenges" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+          <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
           <Text style={styles.loadError}>{loadError ?? 'This challenge could not be found.'}</Text>
         </ScrollView>
       </SafeAreaView>
@@ -2449,7 +2449,7 @@ export function ChallengeDetailScreen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <Button label="All challenges" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+      <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
 
       <View style={styles.headerRow}>
         <Pressable
