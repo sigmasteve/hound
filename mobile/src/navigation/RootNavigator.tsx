@@ -290,7 +290,7 @@ export function RootNavigator() {
                   onCancel={() =>
                     route.params?.global || route.params?.fromSetup
                       ? navigation.goBack()
-                      : navigation.navigate('Main', { tab: 'challenges' })
+                      : navigation.popTo('Main', { tab: 'challenges' })
                   }
                   // Used to always go to the static Hunt screen, regardless
                   // of what kind of challenge (or name) was actually
@@ -303,7 +303,7 @@ export function RootNavigator() {
                   onFinish={() =>
                     route.params?.global || route.params?.fromSetup
                       ? navigation.goBack()
-                      : navigation.navigate('Main', { tab: 'challenges' })
+                      : navigation.popTo('Main', { tab: 'challenges' })
                   }
                 />
               )}
@@ -314,8 +314,10 @@ export function RootNavigator() {
                   challengeId={route.params.challengeId}
                   initialTab={route.params.tab}
                   onRematch={(rematch) => navigation.navigate('Create', { rematch })}
-                  onBack={() => navigation.navigate('Main', { tab: 'challenges' })}
-                  onGoHome={() => navigation.navigate('Main', { tab: 'home' })}
+                  // Back goes where you came from (Today, a club, a game...); only with
+                  // nothing underneath does it fall back to the Challenges tab.
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'challenges' }))}
+                  onGoHome={() => navigation.popTo('Main', { tab: 'home' })}
                   onPlayGolf={() => navigation.navigate('GolfPlay', { challengeId: route.params.challengeId })}
                   onShootHoops={() => navigation.navigate('HoopsShoot', { challengeId: route.params.challengeId })}
                   onBatBaseball={() => navigation.navigate('BaseballBat', { challengeId: route.params.challengeId })}
@@ -346,7 +348,7 @@ export function RootNavigator() {
                   friendIconId={route.params.friendIconId}
                   // Back to wherever it was opened from (Friends, or the dog
                   // park in the Kennel); Friends when there's nothing behind.
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { tab: 'friends' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))}
                   onChallenge={() => navigation.navigate('Create', { inviteUserIds: [route.params.friendUserId] })}
                 />
               )}
@@ -511,7 +513,7 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <JoinCodeScreen
                   code={route.params.code}
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { tab: 'challenges' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'challenges' }))}
                   onJoined={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
                   onJoinedClub={(clubId) => navigation.replace('Club', { clubId })}
                 />
@@ -521,7 +523,7 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <ClubScreen
                   clubId={route.params.clubId}
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { tab: 'clubs' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'clubs' }))}
                   onOpenChallenge={(challengeId) => navigation.navigate('ChallengeDetail', { challengeId })}
                   onPostChallenge={() => navigation.navigate('Create', { clubId: route.params.clubId })}
                   onEdit={() => navigation.navigate('StartClub', { clubId: route.params.clubId })}
@@ -563,7 +565,7 @@ export function RootNavigator() {
             <Stack.Screen name="Fasting" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (
                 <FastingScreen
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { tab: 'home' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onOpenPack={(packId) => navigation.navigate('FastingPack', { packId })}
                   onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
                   onPlayGame={(fastId, slot) => navigation.navigate('FastingGame', { fastId, slot })}
@@ -593,7 +595,7 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <MoveScreen
                   openLog={!!route.params?.log}
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { tab: 'home' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onStartRoutine={(routineId) => navigation.navigate('MoveRoutine', { routineId })}
                   onStartStrength={(templateId) => navigation.navigate('MoveStrength', { templateId })}
                   onSnack={() => navigation.navigate('MoveSnack', { source: 'self' })}
@@ -719,7 +721,7 @@ export function RootNavigator() {
                       ? navigation.goBack()
                       : route.params.challengeId
                         ? navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
-                        : navigation.navigate('Main', { tab: 'home' })
+                        : navigation.popTo('Main', { tab: 'home' })
                   }
                 />
                 </StepsWordProvider>
@@ -868,7 +870,7 @@ export function RootNavigator() {
                 <GlobalInviteScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { tab: 'home' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onOpen={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
                 />
               )}
