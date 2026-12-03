@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { onSynced } from '../offline/outbox';
@@ -830,6 +831,7 @@ export function FastingScreen({
         <Pressable onPress={() => setSheet('plan')} disabled={!open} hitSlop={10} accessibilityRole={open ? 'button' : undefined}>
           <Text style={[styles.small, { minWidth: 20, textAlign: 'right' }, open && { color: colors.accentActive }]}>{open ? planLabel(open.goalHours) : ''}</Text>
         </Pressable>
+        <HomeButton />
       </View>
       <OfflineStrip cacheKeys={['fasting:my']} />
       <ScrollView contentContainerStyle={styles.body0}>

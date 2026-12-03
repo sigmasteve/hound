@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -236,7 +237,7 @@ export function AdminUserDetailScreen({
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Button label="Admin" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Admin" onBack={onBack} />
 
         <View style={styles.headerRow}>
           <Avatar initials={initials} tint={TINT_A} size={56} fontSize={18} frameId={frameId} backgroundId={backgroundId} iconId={iconId} />

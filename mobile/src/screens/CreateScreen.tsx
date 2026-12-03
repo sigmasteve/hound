@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import { canCountMove, moveBonusSport } from '../challenges/scoring';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
@@ -1651,7 +1652,7 @@ export function CreateScreen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <Button label="Cancel" variant="ghost" small icon={<XIcon size={13} color={colors.accent} />} onPress={onCancel} />
+      <BackRow label="Cancel" onBack={onCancel} icon="close" />
 
       <View style={styles.stepsBar}>
         {[1, 2, 3].map((n) => (

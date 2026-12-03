@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -548,7 +549,7 @@ function Header({ styles, colors, title, onBack }: { styles: Styles; colors: Pal
         <ArrowLeftIcon size={22} color={colors.accent} />
       </Pressable>
       <Text style={styles.title}>{title}</Text>
-      <View style={{ width: 22 }} />
+      <HomeButton />
     </View>
   );
 }

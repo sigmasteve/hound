@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -510,6 +511,7 @@ function TopBar({ onBack, colors, styles, right }: { onBack: () => void; colors:
         <ArrowLeftIcon size={20} color={colors.accentActive} />
       </Pressable>
       {right}
+      <HomeButton />
     </View>
   );
 }

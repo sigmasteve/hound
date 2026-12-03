@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -114,6 +115,7 @@ export function MoveTogetherScreen({
         </Pressable>
         <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Move together</Text>
         <View style={{ width: 20 }} />
+        <HomeButton />
       </View>
       {!pack ? (
         <View style={styles.center}>{error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} />}</View>

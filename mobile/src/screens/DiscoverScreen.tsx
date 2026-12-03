@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -64,7 +65,7 @@ export function DiscoverScreen({
         onStart={onStart}
         top={
           <>
-            <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+            <BackRow label="Back" onBack={onBack} />
             <Text style={text.h2}>Discover</Text>
           </>
         }

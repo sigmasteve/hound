@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
@@ -458,6 +459,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
           <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
             <ArrowLeftIcon size={20} color={colors.accentActive} />
           </Pressable>
+          <HomeButton />
         </View>
         <View style={styles.center}>{error ? <Text style={styles.note}>{error}</Text> : <ActivityIndicator color={colors.accent} />}</View>
       </SafeAreaView>
@@ -528,6 +530,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             <Text style={styles.tries}>{live.tries}</Text>
             <Text style={styles.small}>tries ready</Text>
           </View>
+          <HomeButton />
         </View>
 
         <View style={styles.lettersRow} accessible accessibilityLabel={`You have ${mine} letters, ${themName} has ${theirs}`}>

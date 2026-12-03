@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { offlineOr } from '../offline/cache';
@@ -1716,7 +1717,7 @@ export function ChallengeDetailScreen({
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.container}>
-          <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+          <BackRow label="Back" onBack={onBack} />
           <Text style={styles.loadError}>{loadError ?? 'This challenge could not be found.'}</Text>
         </ScrollView>
       </SafeAreaView>
@@ -2449,16 +2450,13 @@ export function ChallengeDetailScreen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+      <BackRow label="Back" onBack={onBack} />
 
       <View style={styles.headerRow}>
-        <Pressable
-          style={[styles.headerIcon, { backgroundColor: typeDef?.tint ?? TINT_N }]}
-          onPress={onGoHome}
-          hitSlop={8}
-        >
+        {/* It was a hidden way home; the house in the Back row is the way now. */}
+        <View style={[styles.headerIcon, { backgroundColor: typeDef?.tint ?? TINT_N }]}>
           <Icon size={22} color={typeDef?.iconColor ?? '#e9e9ed'} weight={challenge.kind === 'hunt' ? 'fill' : 'regular'} />
-        </Pressable>
+        </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[text.h2, { fontSize: 24 }]}>{challenge.name}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

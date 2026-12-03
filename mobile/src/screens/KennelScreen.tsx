@@ -1,3 +1,4 @@
+import { BackRow, HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import {
@@ -275,7 +276,7 @@ export function KennelScreen({
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <View style={styles.container}>
-          <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+          <BackRow label="Back" onBack={onBack} />
           {loadError ? <Text style={styles.note}>{loadError}</Text> : <ActivityIndicator color={colors.accent} />}
         </View>
       </SafeAreaView>
@@ -871,6 +872,7 @@ export function KennelScreen({
               <PencilSimpleIcon size={8} color="#fff" weight="bold" />
             </View>
           </Pressable>
+          <HomeButton />
         </View>
 
         <View style={styles.sceneWrap}>

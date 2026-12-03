@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -112,6 +113,7 @@ export function PackFunStartScreen({ clubId: initialClub, onBack, onStarted }: {
         <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
           <ArrowLeftIcon size={20} color={colors.accentActive} />
         </Pressable>
+        <HomeButton />
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={text.h2}>Pack Activities</Text>

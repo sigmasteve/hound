@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LONG_FORM_SCALE_CAP, Text } from '../components/Text';
@@ -62,7 +63,7 @@ export function HelpScreen({ onBack }: { onBack: () => void }) {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Back" onBack={onBack} />
         <View style={{ gap: 4 }}>
           <Text style={text.h2}>Help</Text>
           <Text style={styles.footNote}>How to use Hound, one topic at a time.</Text>

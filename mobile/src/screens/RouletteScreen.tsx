@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -173,6 +174,7 @@ export function RouletteScreen({ challengeId, onBack }: { challengeId: string; o
           <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
             <ArrowLeftIcon size={20} color={colors.accentActive} />
           </Pressable>
+          <HomeButton />
         </View>
         <View style={styles.center}>{error ? <Text style={styles.note}>{error}</Text> : <ActivityIndicator color={colors.accent} />}</View>
       </SafeAreaView>
@@ -222,6 +224,7 @@ export function RouletteScreen({ challengeId, onBack }: { challengeId: string; o
             <Text style={styles.title}>{game.banked}</Text>
             <Text style={styles.small}>points banked</Text>
           </View>
+          <HomeButton />
         </View>
 
         {game.raidOnMe && !shown?.status?.startsWith('done') && (

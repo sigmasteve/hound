@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import { canCountMove } from '../challenges/scoring';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -1042,7 +1043,7 @@ export function AdminScreen({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Back" onBack={onBack} />
         <Text style={text.h2}>Admin</Text>
 
         {!user?.isAdmin ? (

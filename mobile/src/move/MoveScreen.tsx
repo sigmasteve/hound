@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -193,6 +194,7 @@ export function MoveScreen({
         </Pressable>
         <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Move</Text>
         <View style={{ width: 20 }} />
+        <HomeButton />
       </View>
       <OfflineStrip cacheKeys={['move:my', 'move:rates']} />
       <ScrollView contentContainerStyle={styles.body}>

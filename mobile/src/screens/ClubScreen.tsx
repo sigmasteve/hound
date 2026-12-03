@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -267,7 +268,7 @@ export function ClubScreen({
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <View style={styles.bar}>
-        <Button label="Clubs" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Clubs" onBack={onBack} />
         <View style={{ flex: 1 }} />
         {member && (
           <Pressable onPress={toggleMute} hitSlop={8} style={styles.barIcon} accessibilityRole="button" accessibilityLabel={club?.muted ? 'Turn this club’s pushes on' : 'Mute this club’s pushes'}>

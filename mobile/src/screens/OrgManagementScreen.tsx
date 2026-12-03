@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -81,7 +82,7 @@ export function OrgManagementScreen({
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Back" onBack={onBack} />
         <Text style={text.h2}>Organizations</Text>
 
         {!user?.isAdmin ? (

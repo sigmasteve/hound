@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -116,6 +117,7 @@ export function FastingPackScreen({ packId, onBack, onOpenFasting }: { packId: s
         </Pressable>
         <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Pack fast</Text>
         <View style={{ width: 20 }} />
+        <HomeButton />
       </View>
       <ScrollView contentContainerStyle={styles.body0}>
         {!pack && !error && <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}

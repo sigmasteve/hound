@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { Fragment, useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -66,7 +67,7 @@ export function JourneyPickerScreen({ onBack, onStarted }: { onBack: () => void;
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Back" onBack={onBack} />
         <View style={{ gap: 6 }}>
           <Text style={styles.title}>Pick a Journey</Text>
           <Text style={styles.sub}>

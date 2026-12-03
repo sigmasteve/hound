@@ -1,3 +1,4 @@
+import { BackRow } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -283,7 +284,7 @@ export function LockerScreen({ onBack, onOpenGames }: { onBack: () => void; onOp
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView ref={scrollRef} contentContainerStyle={styles.container}>
-        <Button label="Back" variant="ghost" small icon={<ArrowLeftIcon size={13} color={colors.accent} />} onPress={onBack} />
+        <BackRow label="Back" onBack={onBack} />
 
         <View style={styles.headerRow}>
           <Avatar
