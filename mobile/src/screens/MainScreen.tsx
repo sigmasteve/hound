@@ -29,11 +29,16 @@ export function MainScreen({ route, navigation }: Props) {
   // { tab })` while it's already on the stack (e.g. Hunt's "All challenges"
   // button) only updates route.params — it doesn't remount the screen, so
   // the initial useState value above won't see it. Sync explicitly instead.
+  // The param is cleared every time, even when it names the tab already
+  // showing: left in place, the next `popTo('Main', { tab: 'home' })` (the
+  // house, HomeButton) sets the same value, the effect doesn't run, and
+  // Main stays on whatever tab was picked by hand since (You, in Steve's
+  // recording, Dec 2026).
   useEffect(() => {
-    if (route.params?.tab && route.params.tab !== tab) {
-      setTab(route.params.tab);
-      navigation.setParams({ tab: undefined });
-    }
+    const want = route.params?.tab;
+    if (!want) return;
+    if (want !== tab) setTab(want);
+    navigation.setParams({ tab: undefined });
   }, [route.params?.tab]);
 
   // Time in Hound (0310) splits each visit by tab.
