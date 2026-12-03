@@ -516,7 +516,10 @@ above. A screen with a text Back ("← Back", "← Clubs") uses `BackRow`
 `<HomeButton />` last in the row (it keeps to the right end itself).
 New screens do the same. Never `navigate('Main')` from a screen on top of
 it: in React Navigation 7 that pushes a second Today; use `popTo('Main')`.
-Back goes to where you came from (`goBack`).
+Back goes to where you came from (`goBack`). A screen opened from outside
+the app (a tapped push, a widget, a challenge or club link) opens with
+Today right under it (`openOverToday` in `navigation/openOverToday.ts`),
+keeping the Today already open, so Back from it is one tap home.
 
 ## Today screen layout
 

@@ -1,3 +1,4 @@
+import { openOverToday } from '../navigation/openOverToday';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
@@ -44,8 +45,9 @@ export function useChallengeCodeLinks(
     if (widget) {
       const fasting = widget[2].toLowerCase() === 'fasting';
       if (/[?&]from=widget/.test(url)) noteWidgetTap(fasting ? 'fasting' : 'activity');
-      if (fasting) navigationRef.navigate('Fasting');
-      else navigationRef.navigate('Move', { log: true });
+      // With Today right under it, so Back is one tap home.
+      if (fasting) openOverToday(navigationRef, 'Fasting');
+      else openOverToday(navigationRef, 'Move', { log: true });
       return;
     }
     if (/(^hound(-staging)?:\/\/f\/|houndchallenge\.net\/f\/)/i.test(url)) {
@@ -56,7 +58,7 @@ export function useChallengeCodeLinks(
     if (!/(^hound(-staging)?:\/\/c\/|houndchallenge\.net\/c\/)/i.test(url)) return;
     // A club's code is 6 characters (0185), a challenge's 7.
     const code = codeFrom(url) ?? clubCodeFrom(url);
-    if (code) navigationRef.navigate('JoinCode', { code });
+    if (code) openOverToday(navigationRef, 'JoinCode', { code });
   }, [link, signedIn, navReady, navigationRef]);
 }
 

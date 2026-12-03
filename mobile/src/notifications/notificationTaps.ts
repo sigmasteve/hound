@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { StackActions, type NavigationContainerRefWithCurrent } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/types';
+import { openOverToday } from '../navigation/openOverToday';
 import { markBroadcastOpened } from '../admin/broadcastApi';
 
 // Where tapping a push takes you. Pushes without one of these types just
@@ -145,6 +146,7 @@ export function useNotificationTaps(
     // Today or a tab: back to the one already there, not a second copy on
     // top (React Navigation 7's navigate pushes; popTo returns to it).
     if (name === 'Main') navigationRef.dispatch(StackActions.popTo('Main', params as object | undefined));
-    else (navigationRef.navigate as (n: string, p?: unknown) => void)(name, params);
+    // Anything else opens with Today right under it, so Back is one tap home.
+    else openOverToday(navigationRef, name, params as object | undefined);
   }, [response, signedIn, navReady, navigationRef]);
 }
