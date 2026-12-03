@@ -91,6 +91,17 @@ function viewFor(e: KickEvent, choice: number): { from: number; to: number; spot
   return { from: spot - 8, to: 120, spot };
 }
 
+// The field's view, the same object until the size or the event changes, so
+// FieldArt (memo: the stand, the crowd, the lines) isn't redrawn every frame.
+function useFieldView(vw: { from: number; to: number } | null, size: { w: number; h: number }): FieldView | null {
+  const from = vw?.from;
+  const to = vw?.to;
+  return useMemo(
+    () => (from != null && to != null && size.w > 0 ? { v: perspective(size.w, size.h, { stand: size.h * 0.16, a: 0.3, b: 0.62 }), from, to } : null),
+    [from, to, size.w, size.h],
+  );
+}
+
 export function FootballScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -130,13 +141,20 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
     load();
   }, [load]);
 
-  // The meters and the ball's flight run on the frame clock.
+  // The meters and the ball's flight run on the frame clock. After a try it
+  // runs only until the replay is over, then stops: it used to keep going
+  // for as long as the result showed (the deadline was checked once, when
+  // the loop started), redrawing the whole field every frame, and the
+  // screen stopped answering taps (Steve, Dec 2026: frozen after a kick).
   useEffect(() => {
-    if (phase !== 'power' && phase !== 'aim' && phase !== 'waiting' && !(phase === 'result' && last && Date.now() - last.at < FLIGHT_MS + Math.max(AFTER_CATCH_S * 1000, BOUNCE_MS, (APPROACH_S + POST_AFTER_S) * 1000) + 100)) return;
+    const replay = FLIGHT_MS + Math.max(AFTER_CATCH_S * 1000, BOUNCE_MS, (APPROACH_S + POST_AFTER_S) * 1000) + 100;
+    const until = phase === 'result' && last ? last.at + replay : phase === 'power' || phase === 'aim' || phase === 'waiting' ? Infinity : 0;
+    if (Date.now() >= until) return;
     let raf = 0;
     const tick = () => {
-      setNow(Date.now());
-      raf = requestAnimationFrame(tick);
+      const t = Date.now();
+      setNow(Math.min(t, until));
+      if (t < until) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -206,6 +224,9 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
     if (Math.abs(width - size.w) > 1 || Math.abs(height - size.h) > 1) setSize({ w: width, h: height });
   };
 
+  // Before the early return below: it's a hook.
+  const f = useFieldView(event ? viewFor(event, choice[event]) : null, size);
+
   if (!s) {
     return (
       <SafeAreaView style={styles.root}>
@@ -223,8 +244,6 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   const kicked = event === 'kick' && last && last.event === 'kick' && snapAt ? { at: (last.at - snapAt) / 1000, made: !!last.result.made } : null;
   const kickK = kicked ? Math.max(0, Math.min(1, (kickT - kicked.at - APPROACH_S) / (FLIGHT_MS / 1000))) : 0;
   const zoom = kickK * kickK;
-  const f: FieldView | null =
-    vw && size.w > 0 ? { v: perspective(size.w, size.h, { stand: size.h * 0.16, a: 0.3, b: 0.62 }), from: vw.from, to: vw.to } : null;
   // The camera: scale up around the uprights (between the crossbar and their
   // tops) and bring them to the middle of the view.
   let camera: string | undefined;
