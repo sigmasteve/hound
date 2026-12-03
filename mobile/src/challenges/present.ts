@@ -2,7 +2,7 @@ import { botToLeaderboardEntry, botToParticipant, daysElapsedFraction } from './
 import { buildBoard, headStartDaysLeft, isChallengeFinished, withHuntCatches } from './board';
 import { BINGO_SQUARE_COUNT } from './bingo';
 import { cardSizeForDays, isHoundCard } from './houndBingo';
-import { boardSortFor, stepsWord } from './scoring';
+import { boardSortFor, distanceKindLabel, stepsWord } from './scoring';
 import { challengeDayNumber } from './challengeDays';
 import { CHALLENGE_TYPES, type ChallengeCard } from '../data/sampleData';
 import { TINT_A, TINT_N } from '../theme/tokens';
@@ -88,7 +88,7 @@ export function toChallengeCard(
   labels: HuntLabels = DEFAULT_HUNT_LABELS,
 ): ChallengeCard {
   const typeDef = CHALLENGE_TYPES.find((t) => t.id === challenge.kind);
-  const kindLabel = challenge.kind === 'hunt' ? huntKindName() : (typeDef?.name ?? challenge.kind);
+  const kindLabel = challenge.kind === 'hunt' ? huntKindName() : distanceKindLabel(challenge, typeDef?.name ?? challenge.kind);
   const tint = typeDef?.tint ?? TINT_N;
   const iconColor = typeDef?.iconColor ?? '#e9e9ed';
 
@@ -242,6 +242,17 @@ export function toChallengeCard(
     // The board, cash and deeds live on the detail screen.
     stat = '24';
     statLabel = 'squares · richest wins';
+  } else if (challenge.kind === 'distance' && challenge.distancePerPerson && distanceGoal) {
+    // A goal for each person (0304): your own miles against it, not the
+    // group's added up.
+    const mine = currentUserId ? allLeaderboard.find((p) => p.userId === currentUserId) : undefined;
+    if (mine) {
+      stat = `${Math.floor((mine.totalDistanceMi / distanceGoal) * 100)}%`;
+      statLabel = `of ${compactNumber(distanceGoal)} mi · ${mine.totalDistanceMi.toFixed(1)} so far`;
+    } else {
+      stat = `${compactNumber(distanceGoal)} mi`;
+      statLabel = `each · ${peopleLabel}`;
+    }
   } else if (distanceGoal) {
     // A distance pool isn't a ranked leaderboard at all — everyone's
     // steps or miles (whichever unit its creator picked — see
