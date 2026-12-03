@@ -32,7 +32,8 @@ select throws_ok($q$select public.admin_time_in_app_overview()$q$, 'not authoriz
 reset role;
 
 select is((select sum(secs)::int from public.app_time_days where user_id = :'ann'), 210, '120 + 60 + 30 seconds on Ann''s days');
-select is((select (parts ->> 'Today')::int from public.app_time_days where user_id = :'ann' order by day desc limit 1) >= 20, true, 'Today''s seconds are added up');
+-- Summed across days: the visits fall on two days when this runs just after midnight UTC.
+select is((select sum((parts ->> 'Today')::int)::int from public.app_time_days where user_id = :'ann'), 100, 'Today''s seconds are added up (80 + 20)');
 select is((select parts from public.app_visits where id = '00000000-0000-0000-0000-0000000a0006'), '{}'::jsonb, '... the odd one''s areas left out');
 select is((select sum(visits)::int from public.app_time_days where user_id = :'ann'), 3, 'Three visits in all');
 
