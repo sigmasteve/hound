@@ -1,0 +1,155 @@
+import { supabase } from '../lib/supabase';
+import { localDayKey } from '../challenges/challengeDays';
+import { invalidateLoggedSamples } from '../workouts/loggedWorkouts';
+import type { RecordKind } from './track';
+
+// Recording a walk, run, hike or ride, and counting reps, on the server
+// (0317_record_and_reps.sql).
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  if (!supabase) throw new Error('Hound isn’t connected.');
+  const { data, error } = await supabase.rpc(fn, args ?? {});
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+const num = (v: unknown) => Number(v ?? 0) || 0;
+
+export async function startRecording(kind: RecordKind): Promise<{ id: string; startedAt: string }> {
+  const d = await rpc<any>('move_record_start', { p_kind: kind });
+  return { id: String(d.id), startedAt: String(d.started_at) };
+}
+
+export async function cancelRecording(id: string): Promise<void> {
+  await rpc('move_session_cancel', { p_id: id });
+}
+
+export interface RecordFinish {
+  minutes: number;
+  distanceMi: number;
+  pts: number;
+  today: number;
+}
+
+export async function finishRecording(p: {
+  id: string;
+  minutes: number;
+  distanceMi: number;
+  climbFt: number;
+  steps: number | null;
+  route: [number, number][];
+  healthSaved: boolean;
+  now?: Date;
+}): Promise<RecordFinish> {
+  const d = await rpc<any>('move_record_finish', {
+    p_id: p.id,
+    p_minutes: p.minutes,
+    p_distance_mi: Math.round(p.distanceMi * 100) / 100,
+    p_climb_ft: Math.round(p.climbFt),
+    p_steps: p.steps,
+    p_route: p.route,
+    p_health_saved: p.healthSaved,
+    p_local_date: localDayKey(p.now ?? new Date()),
+  });
+  invalidateLoggedSamples();
+  return { minutes: num(d?.minutes), distanceMi: num(d?.distance_mi), pts: num(d?.pts), today: num(d?.today) };
+}
+
+// ── Reps ──
+
+export interface RepConfig {
+  poseModelUrl: string;
+  cameraEnabled: boolean;
+}
+
+export async function getRepConfig(): Promise<RepConfig | null> {
+  try {
+    const d = await rpc<any>('my_rep_config');
+    return d ? { poseModelUrl: String(d.pose_model_url), cameraEnabled: d.camera_enabled !== false } : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface CountedSet {
+  exercise: string;
+  method: 'camera' | 'motion';
+  reps: number;
+  adjusted: number;
+}
+
+export async function noteRepCounts(sessionId: string | null, sets: CountedSet[]): Promise<void> {
+  if (!sets.length) return;
+  await rpc('note_rep_counts', { p_session: sessionId, p_sets: sets });
+}
+
+export function noteRepEvent(event: 'model_failed' | 'camera_denied' | 'no_pose' | 'motion_unavailable', detail?: string): void {
+  if (!supabase) return;
+  Promise.resolve(supabase.rpc('note_rep_event', { p_event: event, p_detail: detail ?? null })).catch(() => {});
+}
+
+// ── Admin ──
+
+export interface RecordRepsOverview {
+  record: {
+    tried: number;
+    people7d: number;
+    started7d: number;
+    cancelled7d: number;
+    healthSaved7d: number;
+    byKind: Record<string, { count: number; people: number; miles: number; minutes: number }>;
+  };
+  reps: {
+    tried: number;
+    people7d: number;
+    sets7d: number;
+    reps7d: number;
+    cameraSets7d: number;
+    motionSets7d: number;
+    adjustedSets7d: number;
+    exercises7d: { exercise: string; sets: number; reps: number }[];
+    events7d: Record<string, number>;
+  };
+  config: RepConfig;
+}
+
+export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null> {
+  try {
+    const d = await rpc<any>('admin_record_reps_overview');
+    const r = d?.record ?? {};
+    const p = d?.reps ?? {};
+    const byKind: RecordRepsOverview['record']['byKind'] = {};
+    for (const [k, v] of Object.entries<any>(r.by_kind ?? {})) byKind[k] = { count: num(v.count), people: num(v.people), miles: num(v.miles), minutes: num(v.minutes) };
+    return {
+      record: {
+        tried: num(r.tried),
+        people7d: num(r.people_7d),
+        started7d: num(r.started_7d),
+        cancelled7d: num(r.cancelled_7d),
+        healthSaved7d: num(r.health_saved_7d),
+        byKind,
+      },
+      reps: {
+        tried: num(p.tried),
+        people7d: num(p.people_7d),
+        sets7d: num(p.sets_7d),
+        reps7d: num(p.reps_7d),
+        cameraSets7d: num(p.camera_sets_7d),
+        motionSets7d: num(p.motion_sets_7d),
+        adjustedSets7d: num(p.adjusted_sets_7d),
+        exercises7d: (p.exercises_7d ?? []).map((e: any) => ({ exercise: String(e.exercise), sets: num(e.sets), reps: num(e.reps) })),
+        events7d: Object.fromEntries(Object.entries<any>(p.events_7d ?? {}).map(([k, v]) => [k, num(v)])),
+      },
+      config: { poseModelUrl: String(d?.config?.pose_model_url ?? ''), cameraEnabled: d?.config?.camera_enabled !== false },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function adminSetRepConfig(url: string | null, cameraEnabled: boolean | null): Promise<void> {
+  await rpc('admin_set_rep_config', { p_url: url, p_camera: cameraEnabled });
+}
+
+export function recordRepsSummary(o: RecordRepsOverview): string {
+  return `${o.record.people7d} recorded · ${o.reps.people7d} counted reps this week`;
+}

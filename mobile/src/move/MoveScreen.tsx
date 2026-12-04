@@ -27,6 +27,7 @@ import { isNetworkError } from '../offline/network';
 import { ActivityIcon, StrengthWeeks, activityColor } from './MoveParts';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { onSynced } from '../offline/outbox';
+import { RecordReps } from '../record/RecordReps';
 
 // Move (0270): today's Move points by where they came from (your phone's
 // steps, workouts from a watch, logged by hand, timed in Hound), what's
@@ -64,6 +65,8 @@ export function MoveScreen({
   onStartStrength,
   onSnack,
   onOpenTogether,
+  onRecord,
+  onReps,
   openLog = false,
 }: {
   onBack: () => void;
@@ -72,6 +75,9 @@ export function MoveScreen({
   // Movement snacks and Move together (0275).
   onSnack: () => void;
   onOpenTogether: (packId: string) => void;
+  // 0317: record a walk, run, hike or ride; count reps.
+  onRecord: () => void;
+  onReps: () => void;
   // Opened from a widget's "Log activity" (1.3.0): the log sheet first.
   openLog?: boolean;
 }) {
@@ -198,6 +204,7 @@ export function MoveScreen({
       </View>
       <OfflineStrip cacheKeys={['move:my', 'move:rates']} />
       <ScrollView contentContainerStyle={styles.body}>
+        <RecordReps onRecord={onRecord} onReps={onReps} />
         {me === undefined && !error && <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
         {error && <Text style={styles.small}>{error}</Text>}
         {noCopy && (

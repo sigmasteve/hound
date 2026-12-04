@@ -6,6 +6,7 @@ import {
   getGrantedPermissions,
   getSdkStatus,
   initialize,
+  insertRecords,
   openHealthConnectSettings,
   readRecords,
   requestPermission,
@@ -18,11 +19,12 @@ import type {
   HealthSnapshot,
   StepBucket,
   WorkoutSample,
+  WorkoutToSave,
 } from './types';
 import { appLabel, pickSessions } from './dedupeWorkouts';
 import { cleanValue, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
-import { HAS_HEALTH_1_1, HAS_HEART_RATE } from './nativeBuild';
+import { HAS_HEALTH_1_1, HAS_HEALTH_WRITE, HAS_HEART_RATE } from './nativeBuild';
 import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSourceSummary } from './dataSources';
 
 // Real Health Connect integration. Requires a custom dev client or a
@@ -402,6 +404,63 @@ export const androidHealthProvider: HealthProvider = {
         { accessType: 'read', recordType: 'RestingHeartRate' },
       ]);
       return granted.some((g) => 'recordType' in g && g.recordType === 'HeartRate' && g.accessType === 'read');
+    } catch {
+      return false;
+    }
+  },
+
+  // 0317 (1.3.0, which declares WRITE_EXERCISE, WRITE_EXERCISE_ROUTE and
+  // WRITE_DISTANCE): the session with its route, and a ride's distance (a
+  // walk's is already in Health Connect from the phone).
+  async saveWorkout(w: WorkoutToSave): Promise<boolean> {
+    if (!HAS_HEALTH_WRITE) return false;
+    try {
+      if (!(await ensureInitialized())) return false;
+      const granted = await requestPermission([
+        { accessType: 'write', recordType: 'ExerciseSession' },
+        { accessType: 'write', recordType: 'ExerciseRoute' },
+        { accessType: 'write', recordType: 'Distance' },
+      ]);
+      const may = (t: string) => granted.some((g) => 'recordType' in g && g.recordType === t && g.accessType === 'write');
+      if (!may('ExerciseSession')) return false;
+      const exerciseType =
+        w.kind === 'walk'
+          ? ExerciseType.WALKING
+          : w.kind === 'run'
+            ? ExerciseType.RUNNING
+            : w.kind === 'hike'
+              ? ExerciseType.HIKING
+              : w.kind === 'ride'
+                ? ExerciseType.BIKING
+                : ExerciseType.STRENGTH_TRAINING;
+      const route = (w.route ?? []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.at >= w.start.getTime() && p.at <= w.end.getTime());
+      const records: any[] = [
+        {
+          recordType: 'ExerciseSession',
+          exerciseType,
+          startTime: w.start.toISOString(),
+          endTime: w.end.toISOString(),
+          title: w.kind === 'strength' ? 'Strength (Hound)' : `${w.kind[0].toUpperCase()}${w.kind.slice(1)} (Hound)`,
+          ...(route.length >= 2 && may('ExerciseRoute')
+            ? {
+                exerciseRoute: {
+                  route: route.map((p) => ({
+                    time: new Date(p.at).toISOString(),
+                    latitude: p.lat,
+                    longitude: p.lng,
+                    ...(p.alt != null ? { altitude: { value: p.alt, unit: 'meters' } } : {}),
+                    ...(p.acc != null ? { horizontalAccuracy: { value: p.acc, unit: 'meters' } } : {}),
+                  })),
+                },
+              }
+            : {}),
+        },
+      ];
+      if (w.kind === 'ride' && (w.distanceM ?? 0) > 0 && may('Distance')) {
+        records.push({ recordType: 'Distance', startTime: w.start.toISOString(), endTime: w.end.toISOString(), distance: { value: w.distanceM, unit: 'meters' } });
+      }
+      await insertRecords(records);
+      return true;
     } catch {
       return false;
     }

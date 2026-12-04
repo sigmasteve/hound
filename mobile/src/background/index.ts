@@ -12,6 +12,12 @@ export function defineBackgroundSync(): void {
   } catch {
     // Nothing to define.
   }
+  // Recording a walk, run, hike or ride (0317), on the same location module.
+  try {
+    require('../record/recordTask');
+  } catch {
+    // Nothing to define.
+  }
 }
 
 export function startBackgroundSync(): void {
