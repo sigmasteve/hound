@@ -108,6 +108,9 @@ export type RootStackParamList = {
   ShootoutKick: { challengeId: string };
   // Punt, Pass & Kick with Breakaway (0298).
   Football: { challengeId: string };
+  // Kennel Lanes at the line (0313) and Ramp Roll at the lane (0314).
+  Lanes: { challengeId: string };
+  RampRoll: { challengeId: string };
   // Hound Bout, in the ring (0225): throwing, or slipping what's incoming.
   // kind 'titlebout': the Title Bout (0227), in the same ring.
   BoutRing: { challengeId: string; mode?: 'throw' | 'slip'; kind?: 'bout' | 'titlebout' };

@@ -13,7 +13,8 @@ import { placeYardItem } from './yardApi';
 import { PRIZE_NOTES, buyPrize, getPrizeCounter, type PrizeCounter, type PrizeItem } from './prizeCounterApi';
 
 // The Kennel's Prize Counter (0243): the Paw Coin wallet (every coin a
-// member finished a Paw Slots challenge with) and what it buys. Tap one
+// member finished a Paw Slots challenge with, and every Ramp Roll ball's
+// tickets, 0314) and what it buys. Tap one
 // to see it; Get it, then wear it or put it in the yard straight away.
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -137,8 +138,8 @@ export function PrizeCounterTab({ houndName, onChanged }: { houndName: string; o
           <Text style={styles.walletN}>{fmt(counter.balance)} Paw Coins</Text>
           <Text style={styles.walletSub}>
             {counter.earned > 0
-              ? `Won in finished Paw Slots challenges${counter.credits[0] ? `, ${fmt(counter.credits[0].amount)} from “${counter.credits[0].name}”` : ''}. Only here: never Bones, never bought.`
-              : 'Play a Paw Slots challenge: every Paw Coin you finish with comes here. Never Bones, never bought.'}
+              ? `Won in Paw Slots and Ramp Roll${counter.credits[0] ? `, ${fmt(counter.credits[0].amount)} from “${counter.credits[0].name}”` : ''}. Only here: never Bones, never bought.`
+              : 'Play Paw Slots or Ramp Roll: their Paw Coins come here. Never Bones, never bought.'}
           </Text>
         </View>
       </View>

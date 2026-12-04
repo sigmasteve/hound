@@ -13,7 +13,8 @@
 //                 Duels and morning spin (0236, 'roulette') and Hound Chess's moves and results
 //                 (0238, 'chess') and Paw Slots' evening spins (0242, 'slots') and Long Shot's rounds waiting (0247,
 //                 'longshot') and Bullseye's arrows waiting (0249, 'bullseye') and Punt, Pass & Kick's
-//                 end of game (0298, 'football'): worded by the server, sent to anyone in
+//                 end of game (0298, 'football') and Kennel Lanes' and Ramp Roll's (0313 'bowling',
+//                 0314 'ramproll'): worded by the server, sent to anyone in
 //                 the challenge (they have no golf seat)
 // Every push carries { type: 'golf', challengeId } so a tap opens the game.
 // A failure here never affects the game: the caller swallows it.
@@ -27,10 +28,10 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // 'derby' (0211) and 'shootout' (0221): the Home Run Derby's and the Hound
 // Shootout's pushes, worded by the server.
-type Kind = 'birdie' | 'ace' | 'reminder' | 'skin' | 'final' | 'top10' | 'derby' | 'shootout' | 'bout' | 'roulette' | 'chess' | 'slots' | 'longshot' | 'bullseye' | 'football';
-const KINDS: Kind[] = ['birdie', 'ace', 'reminder', 'skin', 'final', 'top10', 'derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football'];
+type Kind = 'birdie' | 'ace' | 'reminder' | 'skin' | 'final' | 'top10' | 'derby' | 'shootout' | 'bout' | 'roulette' | 'chess' | 'slots' | 'longshot' | 'bullseye' | 'football' | 'bowling' | 'ramproll';
+const KINDS: Kind[] = ['birdie', 'ace', 'reminder', 'skin', 'final', 'top10', 'derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football', 'bowling', 'ramproll'];
 // Kinds for games with no golf seat: anyone in the challenge gets them.
-const NOT_GOLF: Kind[] = ['derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football'];
+const NOT_GOLF: Kind[] = ['derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football', 'bowling', 'ramproll'];
 
 interface RequestBody {
   kind: Kind;
@@ -105,6 +106,8 @@ function message(body: RequestBody, me: string, game: string): { title: string; 
     case 'longshot':
     case 'bullseye':
     case 'football':
+    case 'bowling':
+    case 'ramproll':
       return { title: body.title ?? game, text: body.message ?? `Something happened in "${game}".` };
     case 'final': {
       const score = body.total != null && body.to_par != null ? ` You shot ${body.total} (${toPar(body.to_par)}).` : '';

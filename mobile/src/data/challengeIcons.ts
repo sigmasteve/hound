@@ -1,6 +1,8 @@
 import type React from 'react';
 import {
   FootballIcon,
+  BowlingBallIcon,
+  JoystickIcon,
   TargetIcon,
   CrosshairIcon,
   BaseballIcon,
@@ -58,6 +60,8 @@ export const CHALLENGE_KIND_ICON: Record<ChallengeKind, React.ComponentType<any>
   derby: BaseballHelmetIcon,
   shootout: CrosshairSimpleIcon,
   football: FootballIcon,
+  bowling: BowlingBallIcon,
+  ramproll: JoystickIcon,
   bout: BoxingGloveIcon,
   titlebout: CrownIcon,
   roulette: SpinnerBallIcon,

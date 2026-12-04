@@ -84,6 +84,8 @@ export type ChallengeKind =
   | 'derby'
   | 'shootout'
   | 'football'
+  | 'bowling'
+  | 'ramproll'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -296,6 +298,22 @@ export const CHALLENGE_TYPES: {
     desc: 'Football for everyone for a week. Every day: three tries each at a punt, a pass and a field goal (stop the meter twice, power then aim), and Breakaway runs: your hound returns a kickoff through tacklers while you juke, spin and stiff-arm. Each event’s best counts. Steps (or Move points) buy extra tries and the run’s juice, and a touchdown earns one more try. Most points wins.',
     tint: '#2f5a2a',
     iconColor: '#d6f0c8',
+  },
+  // Global only (0313_kennel_lanes.sql): bowling, a game a day.
+  {
+    id: 'bowling',
+    name: 'Kennel Lanes',
+    desc: 'Bowling for everyone for a week: a game of 10 frames every day. Drag your hound to your spot, then swipe up to roll: the way you swipe is the line, how fast is the speed, and a curve is the hook (or use the meters). The server knocks the pins down like the real thing. Move points open the frames, 3 to start and one every 1,000, and strength or cardio Move points give you the heavy ball or a steady hand. Each day’s game counts (or the best few). Most pins wins.',
+    tint: '#3a2f7a',
+    iconColor: '#d9d4ff',
+  },
+  // Global only (0314_ramp_roll.sql): an arcade lane, a ring target.
+  {
+    id: 'ramproll',
+    name: 'Ramp Roll',
+    desc: 'An arcade lane for everyone for a week: flick the ball up the ramp, over the hop and into the rings, 10 to 50, or a 100 pocket in the top corners. Nine balls a game; one game a day is free, and every 1,500 Move points opens another, up to 3. Your best game each day counts. Cardio Move points earn a hot ball (double points) and strength a big ball. Every ball pays Paw Coins for the Prize Counter.',
+    tint: '#2c1f5c',
+    iconColor: '#ffd24a',
   },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {

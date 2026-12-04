@@ -107,6 +107,8 @@ import { setupGlobalGolf, setupGolf } from '../challenges/golfApi';
 import { DEFAULT_DERBY_PRIZES, setupGlobalDerby } from '../challenges/derbyApi';
 import { DEFAULT_SHOOTOUT_PRIZES, setupGlobalShootout } from '../challenges/shootoutApi';
 import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, type FootballEvent } from '../challenges/footballApi';
+import { DEFAULT_LANES_PRIZES, setupGlobalLanes } from '../challenges/lanesApi';
+import { DEFAULT_RAMP_PRIZES, setupGlobalRamp } from '../challenges/rampApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { SponsorEditor, emptySponsorDraft, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
 import { GOLF_COURSES, GOLF_FORMAT_NAME, GOLF_FORMAT_NOTE, GOLF_HOLES_PER_DAY, golfDays, type GolfCourseId, type GolfFormat } from '../challenges/golf';
@@ -219,6 +221,8 @@ const TAGLINES: Record<ChallengeKind, string> = {
   derby: 'Every pitch a meatball: most home runs in a week wins.',
   shootout: 'Penalty kicks for a week: top corners count 2. Most goals wins.',
   football: 'Punt, pass, kick and Breakaway runs every day. Most points wins.',
+  bowling: 'A game of bowling every day: swipe to roll, Move points open the frames. Most pins wins.',
+  ramproll: 'An arcade lane: flick nine balls a game into the rings. Your best game a day counts.',
   bout: 'Boxing, one on one: punch, slip, set your guard. A round a day.',
   titlebout: 'Hound Bout for everyone: a ladder, then the top two fight for the belt.',
   roulette: 'Spin for today’s task. Bank it, ride it, or raid a friend.',
@@ -540,6 +544,14 @@ export function CreateScreen({
   const [fbTop10Text, setFbTop10Text] = useState(String(DEFAULT_FOOTBALL_PRIZES.top10));
   const [fbLongestText, setFbLongestText] = useState(String(DEFAULT_FOOTBALL_PRIZES.longestRun));
   const [fbEvents, setFbEvents] = useState<FootballEvent[]>(ALL_EVENTS);
+  // Kennel Lanes (0313): Bones past the top three, for the high game, and
+  // how the week is scored (null: every day; or the best few days).
+  const [lanesTop10Text, setLanesTop10Text] = useState(String(DEFAULT_LANES_PRIZES.top10));
+  const [lanesHighText, setLanesHighText] = useState(String(DEFAULT_LANES_PRIZES.highGame));
+  const [lanesBestDays, setLanesBestDays] = useState<number | null>(null);
+  // Ramp Roll (0314): Bones past the top three and for the high game.
+  const [rampTop10Text, setRampTop10Text] = useState(String(DEFAULT_RAMP_PRIZES.top10));
+  const [rampHighText, setRampHighText] = useState(String(DEFAULT_RAMP_PRIZES.highGame));
   // The Title Bout (0227): most KOs, five days fought, and a right pick
   // (the champion, runner-up and 3rd-10th go in the top 3's boxes).
   const [tbKosText, setTbKosText] = useState(String(DEFAULT_TITLE_PRIZES.mostKos));
@@ -697,7 +709,7 @@ export function CreateScreen({
       setPrizeText(['500', '250', '100']);
     }
     // The Home Run Derby: a week, joining closes 3 days in, 500 / 300 / 200.
-    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football') {
+    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll') {
       setLength('7');
       setJoinWindow('3');
       setPrizeText(['500', '300', '200']);
@@ -860,7 +872,7 @@ export function CreateScreen({
       setGolfHoles(t.durationDays >= 7 ? 18 : 9);
       setPrizeText(['500', '250', '100']);
     }
-    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football') setPrizeText(['500', '300', '200']);
+    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football' || t.kind === 'bowling' || t.kind === 'ramproll') setPrizeText(['500', '300', '200']);
     if (t.kind === 'titlebout') setPrizeText([String(DEFAULT_TITLE_PRIZES.champion), String(DEFAULT_TITLE_PRIZES.runnerUp), String(DEFAULT_TITLE_PRIZES.top10)]);
     setPoolCourseId(t.kind === 'distance' ? (t.courseId ?? null) : null);
     setNameError(null);
@@ -1174,6 +1186,28 @@ export function CreateScreen({
               { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(fbTop10Text, 500), longestRun: bonesOf(fbLongestText, 1000) },
               fbEvents.length > 0 ? fbEvents : ALL_EVENTS,
             );
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
+        // Kennel Lanes: its prizes and how the week is scored, right away.
+        if (draftType === 'bowling') {
+          try {
+            await setupGlobalLanes(
+              globalId,
+              { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(lanesTop10Text, 500), highGame: bonesOf(lanesHighText, 1000) },
+              lanesBestDays != null && lanesBestDays < Number(length) ? lanesBestDays : null,
+            );
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
+        // Ramp Roll: its prizes, right away.
+        if (draftType === 'ramproll') {
+          try {
+            await setupGlobalRamp(globalId, { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(rampTop10Text, 500), highGame: bonesOf(rampHighText, 1000) });
           } catch (e) {
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
@@ -2063,7 +2097,7 @@ export function CreateScreen({
             <Slider
               // A Hound'opoly game needs a week to go anywhere.
               minimumValue={
-                draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
+                draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
                   ? 3
                   : community
                   ? draftType === 'seventyfive'
@@ -2093,7 +2127,7 @@ export function CreateScreen({
                   ? draftType === 'seventyfive'
                     ? 75
                     : 31
-                  : draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football'
+                  : draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll'
                   ? 30
                   : draftType === 'seventyfive' || draftType === 'checklist'
                     ? 100
@@ -3254,6 +3288,15 @@ export function CreateScreen({
                 rows.push(['Events', (fbEvents.length > 0 ? fbEvents : ALL_EVENTS).map((e) => EVENT_NAMES[e]).join(', ')]);
                 rows.push(['Also', `4th–10th ${bonesOf(fbTop10Text, 500)} · longest run ${bonesOf(fbLongestText, 1000)}`]);
               }
+              if (draftType === 'bowling') {
+                rows.push(['Frames', '3 a day, then 1 per 1,000 Move points (all 10 at 7,000)']);
+                rows.push(['Week', lanesBestDays != null && lanesBestDays < Number(length) ? `Best ${lanesBestDays} days count` : 'Every day counts']);
+                rows.push(['Also', `4th–10th ${bonesOf(lanesTop10Text, 500)} · high game ${bonesOf(lanesHighText, 1000)}`]);
+              }
+              if (draftType === 'ramproll') {
+                rows.push(['Games', '1 a day, then 1 per 1,500 Move points, up to 3; the best counts']);
+                rows.push(['Also', `4th–10th ${bonesOf(rampTop10Text, 500)} · high game ${bonesOf(rampHighText, 1000)} · Paw Coins every ball`]);
+              }
               if (draftType === 'shootout') {
                 rows.push(['Kicks', '1 per 1,000 steps, up to 20 a day']);
                 rows.push(['Also', `4th–10th ${bonesOf(shootTop10Text, 500)} · longest streak ${bonesOf(shootStreakText, 1000)} · 15+ goals ${bonesOf(shootFifteenText, 200)}`]);
@@ -3299,6 +3342,10 @@ export function CreateScreen({
                   ? 'Most goals wins (top bins count 2); ties go to the best conversion, then share the Bones of the places they cover'
                   : draftType === 'football'
                   ? 'Most points wins; ties share the Bones of the places they cover'
+                  : draftType === 'bowling'
+                  ? 'Most pins over the week wins; ties go to the best game, then share the Bones of the places they cover'
+                  : draftType === 'ramproll'
+                  ? 'Most points (each day’s best game) wins; ties go to the best game, then share the Bones of the places they cover'
                   : draftType === 'titlebout'
                   ? 'The title fight decides the champion and the runner-up; then the ladder'
                   : draftType === 'bingo'
@@ -3310,7 +3357,7 @@ export function CreateScreen({
                       : draftType === 'distance' && distanceGoalUnit === 'miles'
                         ? 'Most miles wins'
                         : 'Most steps wins'}
-                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
+                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
               </Text>
               {draftType === 'derby' && (
                 <>
@@ -3352,6 +3399,62 @@ export function CreateScreen({
                   <Text style={styles.footNote}>
                     The sign sits on the center-field wall and only shows with a sponsor. A center home run of 410 to 445 feet can hit it.
                   </Text>
+                </>
+              )}
+              {draftType === 'bowling' && (
+                <>
+                  <Text style={styles.footNote}>The week&rsquo;s score: every day&rsquo;s game added up, or only the best few days (so a missed day doesn&rsquo;t sink anyone).</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {[null, 3, 5].map((n) => {
+                      const on = lanesBestDays === n;
+                      const fits = n == null || n < Number(length);
+                      return (
+                        <Pressable
+                          key={String(n)}
+                          onPress={() => fits && setLanesBestDays(n)}
+                          style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, opacity: fits ? 1 : 0.4, backgroundColor: on ? colors.accent : withAlpha(colors.text, 0.08) }}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: on, disabled: !fits }}
+                        >
+                          <Text style={{ fontSize: 13, color: on ? '#fff' : colors.text }}>{n == null ? 'Every day' : `Best ${n} of ${length}`}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <TextField
+                    label={`${currencyName} each for 4th to 10th`}
+                    value={lanesTop10Text}
+                    onChangeText={setLanesTop10Text}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                  <TextField
+                    label={`${currencyName} for the high game of the week`}
+                    value={lanesHighText}
+                    onChangeText={setLanesHighText}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                  />
+                  <Text style={styles.footNote}>A sponsor (below) goes on the sign over the pins, painted on the lane and on the frames board.</Text>
+                </>
+              )}
+              {draftType === 'ramproll' && (
+                <>
+                  <TextField
+                    label={`${currencyName} each for 4th to 10th`}
+                    value={rampTop10Text}
+                    onChangeText={setRampTop10Text}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                  <TextField
+                    label={`${currencyName} for the high game of the week`}
+                    value={rampHighText}
+                    onChangeText={setRampHighText}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                  />
+                  <Text style={styles.footNote}>Every ball also pays Paw Coins (1 per 10 points) for the Prize Counter.</Text>
                 </>
               )}
               {draftType === 'football' && (

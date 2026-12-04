@@ -10,7 +10,7 @@ import type { BingoCardType, ChallengeKind, DistanceGoalUnit, DistanceSource } f
 // The kinds that work with an open-ended crowd — the same list
 // publish_global_challenge enforces server-side. Chase, Tag, and
 // Tic-Tac-Go all depend on a small, known group.
-export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'titlebout', 'slots', 'longshot', 'bullseye'];
+export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'titlebout', 'slots', 'longshot', 'bullseye'];
 
 // How long after the start people can still join. 'start' closes
 // joining the moment it begins (only offered for a future start); 'end'
@@ -156,6 +156,22 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     kind: 'football',
     durationDays: 7,
     blurb: 'A week of football for everyone: three tries a day at a punt, a pass and a field goal, plus Breakaway runs through the tacklers. Steps buy extra tries and juice. Most points wins.',
+    joinWindow: '3',
+  },
+  {
+    id: 'kennel-lanes',
+    name: 'Kennel Lanes',
+    kind: 'bowling',
+    durationDays: 7,
+    blurb: 'A week of bowling for everyone: a game of 10 frames every day, rolled with a swipe. Move points open the frames. Most pins wins.',
+    joinWindow: '3',
+  },
+  {
+    id: 'ramp-roll',
+    name: 'Ramp Roll',
+    kind: 'ramproll',
+    durationDays: 7,
+    blurb: 'A week on the arcade lane: flick nine balls a game into the rings, your best game each day counts. Every ball pays Paw Coins.',
     joinWindow: '3',
   },
   {

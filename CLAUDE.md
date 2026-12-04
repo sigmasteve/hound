@@ -220,6 +220,38 @@ while testing). Fields through
 `components/football/FootballArt.tsx` (`FieldArt`, `Hound`, `Football`,
 `at()` over `project()`).
 
+Kennel Lanes (0312/0313, `LanesScreen.tsx`, kind `bowling`, Global-first
+like Punt, Pass & Kick; Steve, Dec 2026) is bowling, a game of 10 frames a
+day, scored like the real thing. The lane is seen from behind your hound
+at the line (`components/lanes/LaneArt.tsx`: lane inches, x from the
+middle and y to the head pin at 720, through `L()` over `project()`), the
+pins and the stand behind the far end; the camera pushes in on the pins
+as the ball arrives. A Global's sponsor is on the sign over the pins,
+painted on the lane and on the frames board on the wall, which shows
+who's leading and their frames today (`lanes_state`'s `leader`, Steve's
+ask). You drag along the line (the board), then swipe up the pinned pad
+(`challenges/lanesSwipe.ts`: the direction is the line, the speed at the
+end the speed, the bow the hook) or use the meters ("Roll with", kept on
+the phone). The server rolls it (`lanes_roll` → `lanes_lane`, then
+`lanes_deck`: a small physics run of the ball and the pins, so the pocket
+carries and the nose leaves splits) and the app only plays the result
+back. Move points open the frames (3, then 1 per 1,000); 1,500 strength
+Move points is the heavy ball, 1,500 cardio a steady hand. The week adds
+every day's game, or the best N days (`lanes_games.best_days`, Create's
+"Best 3 of 7"). Admin → Overview → Games → Kennel Lanes.
+
+Ramp Roll (0312/0314, `RampRollScreen.tsx`, kind `ramproll`, Global-first)
+is an arcade lane with a ring target: nine balls a game, flicked up the
+pad (`flickToRoll`) or rolled with the meters. The lane goes through
+`project()` up to the hop; the target stands behind it in the server's own
+numbers (u across, v up; `components/ramp/RampArt.tsx`'s `RINGS` and
+`POCKETS` mirror `ramp_land`, so change them together). One game a day is
+free, then 1 per 1,500 Move points up to 3, and the day's best game
+counts; cardio Move points earn a hot ball (×2), strength a big ball, one
+of each a game. Every ball pays Paw Coins (points / 10) into the Prize
+Counter's wallet (0243, the one Paw Slots fills): nothing in it takes
+Bones or money in. Admin → Overview → Games → Ramp Roll.
+
 ## Miles challenges
 
 A miles Distance challenge (kind 'distance', unit 'miles'; 0304, Steve, Dec
@@ -282,17 +314,22 @@ N new") until you open it (`mark_community_seen`, `onClubsBadgeChanged`).
 Clubs → Publish your own opens Create on "Anyone with the code"; step 1's
 "Who can join" is two cards (People I invite / Anyone with the code).
 
-## Bigger games run on Move points
+## Every new game runs on Move points
 
-Steve's rule (Dec 2026): the larger-scale games and challenges (a season,
-a league, packs over weeks, like Gridiron Season,
-claude.ai/artifact/SLvFP2QxMMQYzJfuWPQqw9) are built on Move points, not
-steps alone: steps plus every activity, what a Move points challenge
-counts (`counts = 'move'`), so walkers, riders and lifters all play. When
-a game gives people different roles, each role reads a different kind of
-Move points (all of them, cardio, strength, the day's biggest workout,
-the pack's added up), never a plain step count or a count of workouts.
-New game designs and mock-ups start this way.
+Steve's rule (Dec 2026, widened from the bigger games: "Move points should
+be the thing now"): every new game and challenge is built on Move points,
+not steps alone: steps plus every activity, what a Move points challenge
+counts (`counts = 'move'`), so walkers, riders and lifters all play. That
+goes for the big ones (a season, a league, packs over weeks, like
+Gridiron Season, claude.ai/artifact/SLvFP2QxMMQYzJfuWPQqw9) and the daily
+games alike (Kennel Lanes and Ramp Roll, 0313/0314, set `counts = 'move'`
+when they're set up). Whatever activity unlocks (tries, frames, games,
+runs) reads Move points, and the screens say "Move points"
+(`stepsWord`), never "steps". A perk or a role reads a kind of Move
+points (all of them, cardio, strength, the day's biggest workout, the
+pack's added up), never a plain step count or a count of workouts. New
+game designs, mock-ups and proposals start this way: don't write "steps"
+for a new game.
 
 ## Move points
 

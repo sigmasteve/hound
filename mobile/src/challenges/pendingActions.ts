@@ -26,6 +26,8 @@ export type PendingActionKind =
   | 'derbySwing'
   | 'shootoutKick'
   | 'footballPlay'
+  | 'lanesBowl'
+  | 'rampRoll'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -68,6 +70,8 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'derby' &&
     challenge.kind !== 'shootout' &&
     challenge.kind !== 'football' &&
+    challenge.kind !== 'bowling' &&
+    challenge.kind !== 'ramproll' &&
     challenge.kind !== 'bout' &&
     challenge.kind !== 'titlebout' &&
     challenge.kind !== 'roulette' &&
@@ -139,6 +143,9 @@ export interface PendingActionsInput {
   shootoutKicksReady?: Map<string, number>;
   // Punt, Pass & Kick (0298): tries and runs left today, once you've joined.
   footballReady?: Map<string, number>;
+  // Kennel Lanes (0313): frames open and not yet bowled; Ramp Roll (0314): balls ready.
+  lanesReady?: Map<string, number>;
+  rampReady?: Map<string, number>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -184,6 +191,8 @@ export function computePendingActions({
   derbySwingsReady = new Map(),
   shootoutKicksReady = new Map(),
   footballReady = new Map(),
+  lanesReady = new Map(),
+  rampReady = new Map(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -387,6 +396,26 @@ export function computePendingActions({
           challengeName: c.name,
           kind: 'boutPunches',
           label: `${b.actions} ${b.actions === 1 ? 'exchange' : 'exchanges'} ready in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'bowling') {
+      const ready = lanesReady.get(c.id) ?? 0;
+      if (ready > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'lanesBowl',
+          label: `${ready} ${ready === 1 ? 'frame' : 'frames'} to bowl in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'ramproll') {
+      const ready = rampReady.get(c.id) ?? 0;
+      if (ready > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'rampRoll',
+          label: `${ready} ${ready === 1 ? 'ball' : 'balls'} to roll in ${c.name}`,
         });
       }
     } else if (c.kind === 'football') {

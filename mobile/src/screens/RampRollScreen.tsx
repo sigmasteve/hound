@@ -1,0 +1,451 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ArrowLeftIcon, ArrowUpIcon, CoinsIcon, LockSimpleIcon } from 'phosphor-react-native';
+import { Text } from '../components/Text';
+import { HomeButton } from '../components/HomeButton';
+import { R, RampArt, T, rampView } from '../components/ramp/RampArt';
+import { useTheme } from '../theme/ThemeContext';
+import { font, withAlpha, type Palette } from '../theme/tokens';
+import { useHealthProvider } from '../health/HealthContext';
+import { useStepsWord } from '../challenges/stepsWord';
+import { buzz } from '../celebrate/feedback';
+import { flickToRoll, getRampState, rampLine, rampRoll, type RampMode, type RampPerk, type RampRollResult, type RampState } from '../challenges/rampApi';
+import { ordinal } from '../challenges/lanesApi';
+
+// Ramp Roll (0314), at the lane: the nine balls of the game, the arcade lane
+// seen from behind the ball (RampArt, through perspective.ts), and, pinned
+// at the bottom, the flick pad (or the meters). Flick up to roll: the way
+// you flick is the angle, how fast is the speed. The server lands it
+// (ramp_roll) and the lane plays it back: up the ramp, over the hop, into
+// a ring. The lane never scrolls away and the pad stays put (Steve's rule).
+
+type Phase = 'ready' | 'aim' | 'power' | 'waiting' | 'rolling' | 'result';
+
+const MODE_KEY = 'hound.ramp.rollWith';
+const UP_MS = 900;
+const FLY_MS = 480;
+const SETTLE_MS = 420;
+const RESULT_MS = 1300;
+const AIM_MS = 1500;
+const POWER_MS = 1100;
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const aimAt = (ms: number) => Math.round(Math.sin((ms / AIM_MS) * Math.PI * 2) * 100);
+const powerAt = (ms: number) => {
+  const p = (ms / POWER_MS) % 2;
+  return Math.round((p <= 1 ? p : 2 - p) * 100);
+};
+const replayMs = (r: RampRollResult) => (r.landing.outcome === 'short' ? UP_MS * 1.6 : UP_MS + FLY_MS + SETTLE_MS);
+
+type BallDraw = { lane?: [number, number]; target?: [number, number]; size?: number; hot?: boolean };
+
+// The replay at ms: the ball on the lane, in the air, or on the target.
+function ballAt(r: RampRollResult, angle: number, ms: number, w: number, h: number): BallDraw | null {
+  const hot = r.perk === 'hot';
+  const big = r.perk === 'big' ? 1.25 : 1;
+  const xh = 0.5 + (angle / 100) * 0.3;
+  if (r.landing.outcome === 'short') {
+    const k = ms / (UP_MS * 1.6);
+    const y = k < 0.55 ? 0.95 - (0.7 * k) / 0.55 : 0.25 + (0.7 * (k - 0.55)) / 0.45;
+    return { lane: [0.5 + (xh - 0.5) * Math.min(1, k * 1.4), clamp(y, 0, 0.95)], hot, size: big };
+  }
+  if (ms < UP_MS) {
+    const k = ms / UP_MS;
+    return { lane: [0.5 + (xh - 0.5) * k, 0.95 - 0.93 * k], hot, size: big };
+  }
+  // In the air: from the hop to where it hits the target, as screen points.
+  const v = rampView(w, h);
+  const from = R(v, xh, 0.02);
+  const firstV = r.landing.outcome === 'over' ? 1.02 : r.landing.outcome === 'bounce' ? Math.min(1, r.landing.v + 0.25) : r.landing.v;
+  const hit = T(v, r.landing.u, firstV);
+  if (ms < UP_MS + FLY_MS) {
+    const k = (ms - UP_MS) / FLY_MS;
+    const x = from.x + (hit.x - from.x) * k;
+    const y = from.y + (hit.y - from.y) * k - Math.sin(Math.PI * k) * 40;
+    // Back to target numbers so RampArt draws it.
+    const tv = rampView(w, h);
+    const base = T(tv, 0, 0);
+    const one = T(tv, 1, 1);
+    return { target: [(x - base.x) / (one.x - base.x), (y - base.y) / (one.y - base.y)], hot, size: 1.3 * big - 0.4 * k };
+  }
+  const k = clamp((ms - UP_MS - FLY_MS) / SETTLE_MS, 0, 1);
+  const vNow = firstV + (r.landing.v - firstV) * Math.min(1, k * 1.6);
+  if (r.ring === 0) return { target: [r.landing.u + Math.sign(r.landing.u || 1) * k * 0.3, vNow - k * 0.4], hot, size: 0.9 * (1 - k) };
+  return { target: [r.landing.u, vNow], hot, size: k < 0.6 ? 0.9 * big : 0.9 * big * (1 - (k - 0.6) / 0.4) };
+}
+
+export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challengeId: string; onBack: () => void; onOpenPrizes: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const health = useHealthProvider();
+  const { sw: swCtx } = useStepsWord();
+  const [s, setS] = useState<RampState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [mode, setModeState] = useState<RampMode>('flick');
+  const [perk, setPerk] = useState<RampPerk | null>(null);
+  const [phase, setPhase] = useState<Phase>('ready');
+  const [t0, setT0] = useState(0);
+  const [now, setNow] = useState(0);
+  const [aim, setAim] = useState(0);
+  const [roll, setRoll] = useState<RampRollResult | null>(null);
+  const [rollAngle, setRollAngle] = useState(0);
+  const [rollAt, setRollAt] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const busy = useRef(false);
+  const pending = useRef<RampState | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(MODE_KEY)
+      .then((m) => (m === 'flick' || m === 'meters') && setModeState(m))
+      .catch(() => {});
+  }, []);
+  const setMode = (m: RampMode) => {
+    setModeState(m);
+    setPhase('ready');
+    AsyncStorage.setItem(MODE_KEY, m).catch(() => {});
+  };
+
+  const load = useCallback(async () => {
+    try {
+      const steps = await health
+        .getSnapshot()
+        .then((x) => x.stepsToday)
+        .catch(() => null);
+      setS(await getRampState(challengeId, steps));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load Ramp Roll.');
+    }
+  }, [challengeId, health]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // The frame clock, only while something moves; it stops when it's done.
+  useEffect(() => {
+    let until = 0;
+    if (phase === 'aim' || phase === 'power') until = Infinity;
+    else if (phase === 'rolling' && roll) until = rollAt + replayMs(roll);
+    else if (phase === 'result' && roll) until = rollAt + replayMs(roll) + RESULT_MS;
+    if (Date.now() >= until) return;
+    let raf = 0;
+    const tick = () => {
+      const t = Date.now();
+      setNow(Math.min(t, until));
+      if (t < until) raf = requestAnimationFrame(tick);
+      else if (phase === 'rolling') {
+        if (pending.current) setS(pending.current);
+        pending.current = null;
+        setPhase('result');
+      }
+      else if (phase === 'result') setPhase('ready');
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, roll, rollAt]);
+
+  const game = s?.next.game ?? null;
+  const locked = !!s && game != null && game > s.gamesOpen;
+  const canRoll = !!s && s.joined && !s.over && s.started && !s.next.done && !locked && !s.reason;
+
+  // A perk you armed that's no longer there (used, or a new game) drops off.
+  useEffect(() => {
+    if (perk && s && !s.perks[perk]) setPerk(null);
+  }, [s, perk]);
+
+  const send = async (angle: number, speed: number, m: RampMode) => {
+    if (!s || busy.current || !canRoll) return;
+    busy.current = true;
+    setPhase('waiting');
+    buzz('light');
+    try {
+      const r = await rampRoll(challengeId, angle, speed, perk, m);
+      setRoll(r);
+      setRollAngle(angle);
+      setRollAt(Date.now());
+      setNow(Date.now());
+      setPhase('rolling');
+      // The new state waits for the replay: the score sheet shouldn't give it away.
+      pending.current = r.state;
+      setPerk(null);
+      buzz(r.ring >= 50 ? 'success' : 'light');
+    } catch (e) {
+      Alert.alert('That ball didn’t go', e instanceof Error ? e.message : 'Try again.');
+      setPhase('ready');
+      load();
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const points = useRef<{ x: number; y: number; t: number }[]>([]);
+  const ready = phase === 'ready' && canRoll && mode === 'flick';
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const pad = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => readyRef.current,
+        onMoveShouldSetPanResponder: () => readyRef.current,
+        onPanResponderGrant: (e) => {
+          points.current = [{ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() }];
+        },
+        onPanResponderMove: (e) => {
+          points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
+        },
+        onPanResponderRelease: (e) => {
+          points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
+          const r = flickToRoll(points.current);
+          if (r) sendRef.current(r.angle, r.speed, 'flick');
+        },
+      }),
+    [],
+  );
+
+  const pressMeters = () => {
+    if (!canRoll) return;
+    if (phase === 'ready') {
+      setT0(Date.now());
+      setNow(Date.now());
+      setPhase('aim');
+    } else if (phase === 'aim') {
+      setAim(aimAt(Date.now() - t0));
+      setT0(Date.now());
+      setPhase('power');
+      buzz('light');
+    } else if (phase === 'power') {
+      send(aim, powerAt(Date.now() - t0), 'meters');
+    }
+  };
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (Math.abs(width - size.w) > 1 || Math.abs(height - size.h) > 1) setSize({ w: width, h: height });
+  };
+
+  // Every new game counts Move points (setup turns it on).
+  const sw = s?.counts === 'move' ? 'Move points' : swCtx;
+
+  if (!s) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <Header styles={styles} colors={colors} onBack={onBack} />
+        {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
+      </SafeAreaView>
+    );
+  }
+
+  const playing = (phase === 'rolling' || phase === 'result') && roll;
+  const ms = playing ? Math.min(now - rollAt, replayMs(roll)) : 0;
+  const ball: BallDraw | null =
+    playing && size.w > 0 ? ballAt(roll, rollAngle, ms, size.w, size.h) : phase === 'ready' || phase === 'aim' || phase === 'power' ? { lane: [0.5, 0.95], hot: perk === 'hot', size: perk === 'big' ? 1.25 : 1 } : null;
+  // The game on show: the one being played, or the last one once the day's done.
+  const shownGame = s.next.done ? s.games[s.games.length - 1] : s.games.find((g) => g.game === game);
+  const shownNo = shownGame?.game ?? game ?? 1;
+  const shownScore = shownGame?.score ?? 0;
+  const flash = phase === 'result' && roll && roll.ring >= 50 ? (roll.perk === 'hot' ? `${roll.ring} × 2 = ${roll.points}!` : `${roll.ring}!`) : null;
+  const banner = phase === 'result' && roll ? `${rampLine(roll)}${roll.coins > 0 ? ` · +${roll.coins} Paw Coins` : ''}` : null;
+
+  const waitLine = !s.joined
+    ? 'Join Ramp Roll to play.'
+    : s.reason
+      ? s.reason
+      : s.next.done
+        ? `That’s all three games. Your best today: ${s.todayScore}.`
+        : locked && game != null
+          ? `Game ${game} opens at ${((game - 1) * 1500).toLocaleString()} ${sw}`
+          : null;
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <Header styles={styles} colors={colors} onBack={onBack} />
+      <View style={styles.strip}>
+        <Text style={styles.small}>
+          Day {s.dayNo} of {s.days} · best today {s.todayScore}
+        </Text>
+        <Text style={styles.stripBold}>
+          {s.total.toLocaleString()} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
+        </Text>
+      </View>
+      <View style={styles.balls}>
+        {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => {
+          const b = shownGame?.balls.find((x) => x.ball === n);
+          const now_ = !s.next.done && s.next.game === shownNo && s.next.ball === n;
+          return (
+            <View key={n} style={[styles.ballCell, b ? (b.ring === 100 || b.points >= 100 ? styles.ballBig : styles.ballDone) : now_ ? styles.ballNow : null]}>
+              <Text style={styles.ballText}>{b ? b.points : ''}</Text>
+            </View>
+          );
+        })}
+      </View>
+
+      <View style={styles.lane} onLayout={onLayout}>
+        {size.w > 0 && (
+          <RampArt
+            w={size.w}
+            h={size.h}
+            ball={ball}
+            lit={phase === 'result' && roll ? roll.ring : null}
+            score={shownScore}
+            ballNo={s.next.done ? null : s.next.ball}
+            flash={flash}
+          />
+        )}
+        {banner && (
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>{banner}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.controls}>
+        <View style={styles.row}>
+          <Text style={styles.small}>Roll with</Text>
+          <View style={styles.seg}>
+            {(['flick', 'meters'] as const).map((m) => (
+              <Pressable key={m} onPress={() => setMode(m)} style={[styles.segBtn, mode === m && styles.segOn]} accessibilityRole="button" accessibilityState={{ selected: mode === m }}>
+                <Text style={[styles.segText, mode === m && styles.segTextOn]}>{m === 'flick' ? 'Flick' : 'Meters'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable onPress={onOpenPrizes} style={styles.coins} accessibilityRole="button" accessibilityLabel={`${s.wallet} Paw Coins. Open the Prize Counter`}>
+            <CoinsIcon size={16} color="#7a4d00" weight="fill" />
+            <Text style={styles.coinsText}>{s.wallet.toLocaleString()}</Text>
+          </Pressable>
+        </View>
+        {(s.perks.hot || s.perks.big) && canRoll && (
+          <View style={styles.row}>
+            {s.perks.hot && (
+              <Pressable onPress={() => setPerk(perk === 'hot' ? null : 'hot')} style={[styles.perk, perk === 'hot' && styles.perkHot]} accessibilityRole="button" accessibilityState={{ selected: perk === 'hot' }}>
+                <Text style={[styles.perkText, perk === 'hot' && { color: '#fff' }]}>Hot ball ×2{perk === 'hot' ? ' · on' : ''}</Text>
+              </Pressable>
+            )}
+            {s.perks.big && (
+              <Pressable onPress={() => setPerk(perk === 'big' ? null : 'big')} style={[styles.perk, perk === 'big' && styles.perkBig]} accessibilityRole="button" accessibilityState={{ selected: perk === 'big' }}>
+                <Text style={[styles.perkText, perk === 'big' && { color: '#fff' }]}>Big ball{perk === 'big' ? ' · on' : ''}</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+        <Text style={styles.note}>
+          Game {Math.min(shownNo, 3)} · {s.gamesOpen} of 3 open
+          {s.nextGameAt != null ? ` · ${Math.max(0, s.nextGameAt - s.points).toLocaleString()} more ${sw} opens the next` : ''}
+        </Text>
+      </View>
+
+      <View style={styles.bottom}>
+        {waitLine ? (
+          <View style={[styles.pad, styles.padOff]}>
+            {locked && <LockSimpleIcon size={22} color={withAlpha(colors.text, 0.5)} />}
+            <Text style={styles.waitText}>{waitLine}</Text>
+          </View>
+        ) : mode === 'flick' ? (
+          <View style={[styles.pad, !ready && styles.padOff]} {...pad.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="Flick the ball up the lane">
+            <View style={[styles.padBall, perk === 'hot' && { backgroundColor: '#ff7a2f' }]}>
+              <ArrowUpIcon size={26} color="#fff" weight="bold" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.padTitle}>{phase === 'ready' ? `Flick it up · ball ${s.next.ball} of 9` : 'Rolling…'}</Text>
+              <Text style={styles.small}>Direction aims · speed sets the power</Text>
+            </View>
+          </View>
+        ) : (
+          <View style={{ gap: 8 }}>
+            <Meter label="Aim" value={phase === 'aim' ? aimAt(now - t0) : phase === 'ready' ? null : aim} min={-100} max={100} ticks={[-77, 0, 77]} styles={styles} colors={colors} />
+            <Meter label="Power" value={phase === 'power' ? powerAt(now - t0) : null} min={0} max={100} green={[49, 61]} ticks={[83]} styles={styles} colors={colors} />
+            <Pressable
+              onPress={pressMeters}
+              disabled={!(phase === 'ready' || phase === 'aim' || phase === 'power')}
+              style={[styles.button, !(phase === 'ready' || phase === 'aim' || phase === 'power') && { opacity: 0.5 }]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonText}>
+                {phase === 'ready' ? `Roll ball ${s.next.ball}` : phase === 'aim' ? 'Stop the aim' : phase === 'power' ? 'Stop the power' : 'Rolling…'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function Meter({ label, value, min, max, green, ticks, styles, colors }: { label: string; value: number | null; min: number; max: number; green?: [number, number]; ticks?: number[]; styles: Styles; colors: Palette }) {
+  const pct = (v: number) => `${((v - min) / (max - min)) * 100}%` as const;
+  return (
+    <View style={styles.meterRow}>
+      <Text style={styles.meterLabel}>{label}</Text>
+      <View style={styles.meter}>
+        {green && <View style={[styles.meterGreen, { left: pct(green[0]), width: `${((green[1] - green[0]) / (max - min)) * 100}%` }]} />}
+        {(ticks ?? []).map((t) => (
+          <View key={t} style={[styles.meterTick, { left: pct(t) }]} />
+        ))}
+        {value != null && <View style={[styles.needle, { left: pct(value), backgroundColor: colors.text }]} />}
+      </View>
+    </View>
+  );
+}
+
+function Header({ styles, colors, onBack }: { styles: Styles; colors: Palette; onBack: () => void }) {
+  return (
+    <View style={styles.header}>
+      <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+        <ArrowLeftIcon size={22} color={colors.accent} />
+      </Pressable>
+      <Text style={styles.title}>Ramp Roll</Text>
+      <HomeButton />
+    </View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+function makeStyles(colors: Palette) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.bg },
+    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
+    title: { flex: 1, textAlign: 'center', fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
+    error: { padding: 20, color: colors.amber },
+    strip: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 12, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface },
+    stripBold: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.text },
+    small: { fontSize: 12.5, color: withAlpha(colors.text, 0.65) },
+    note: { fontSize: 12.5, color: withAlpha(colors.text, 0.65), textAlign: 'center' },
+    balls: { flexDirection: 'row', gap: 4, marginHorizontal: 12, marginTop: 8 },
+    ballCell: { flex: 1, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
+    ballDone: { backgroundColor: colors.surface },
+    ballBig: { backgroundColor: '#ffd24a' },
+    ballNow: { backgroundColor: withAlpha(colors.accent, 0.18), borderWidth: 2, borderColor: colors.accent },
+    ballText: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },
+    lane: { flex: 1, marginTop: 8, overflow: 'hidden' },
+    banner: { position: 'absolute', alignSelf: 'center', bottom: '22%', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 14, backgroundColor: colors.accent },
+    bannerText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 18, textAlign: 'center' },
+    controls: { paddingHorizontal: 12, paddingTop: 8, gap: 6 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    seg: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.08) },
+    segBtn: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8 },
+    segOn: { backgroundColor: colors.surface },
+    segText: { fontSize: 13.5, color: colors.text },
+    segTextOn: { fontFamily: font.headingSemibold, color: colors.accentActive },
+    coins: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#fff4d6' },
+    coinsText: { fontFamily: font.headingSemibold, fontSize: 14, color: '#7a4d00' },
+    perk: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.08) },
+    perkHot: { backgroundColor: '#ff7a2f' },
+    perkBig: { backgroundColor: colors.accent },
+    perkText: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.text },
+    bottom: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
+    pad: { minHeight: 104, borderRadius: 20, borderWidth: 2, borderStyle: 'dashed', borderColor: withAlpha(colors.accent, 0.55), backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
+    padOff: { opacity: 0.6, justifyContent: 'center' },
+    padBall: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#c98a4a', alignItems: 'center', justifyContent: 'center' },
+    padTitle: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
+    waitText: { flexShrink: 1, fontSize: 14.5, color: colors.text, textAlign: 'center' },
+    meterRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    meterLabel: { width: 48, fontSize: 13.5, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.7) },
+    meter: { flex: 1, height: 16, borderRadius: 8, backgroundColor: withAlpha(colors.text, 0.12) },
+    meterGreen: { position: 'absolute', top: 0, bottom: 0, backgroundColor: withAlpha(colors.green, 0.55) },
+    meterTick: { position: 'absolute', top: 2, bottom: 2, width: 2, marginLeft: -1, backgroundColor: withAlpha(colors.text, 0.35) },
+    needle: { position: 'absolute', top: -3, width: 4, height: 22, marginLeft: -2, borderRadius: 2 },
+    button: { minHeight: 52, borderRadius: 16, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+    buttonText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 17 },
+  });
+}
