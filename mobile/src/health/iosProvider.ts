@@ -485,6 +485,31 @@ export const iosHealthProvider: HealthProvider = {
     return samples.map((s) => ({ at: s.startDate.getTime(), bpm: s.quantity }));
   },
 
+  async getHeartRateDayMax(days: number): Promise<number[]> {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+    const buckets = await orDefault(
+      queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierHeartRate', ['discreteMax'], start, { day: 1 }, {
+        filter: { date: { startDate: start, endDate: new Date() } },
+        unit: 'count/min',
+      }),
+      [],
+    );
+    return buckets.map((b) => b.maximumQuantity?.quantity ?? 0).filter((v) => v > 0);
+  },
+
+  // Heart rate is among READ_TYPES, asked for when Health was connected;
+  // asking again only shows anything for a type never asked about.
+  async requestHeartRateAccess(): Promise<boolean> {
+    try {
+      await requestAuthorization({ toRead: READ_TYPES, toShare: [] });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   async getRestingHeartRate(): Promise<number | null> {
     const s = await orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierRestingHeartRate', 'count/min'), undefined);
     return s ? Math.round(s.quantity) : null;

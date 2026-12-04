@@ -44,6 +44,7 @@ import { useWater } from '../water/WaterContext';
 import { DEFAULT_WATER_GOAL } from '../water/water';
 import { DEFAULT_STEPS_GOAL } from '../goals/GoalsContext';
 import type { GoalDraft } from '../goals/goals';
+import { setBreathless } from '../breathless/breathlessApi';
 import {
   CONNECT_PROMPT_SEEN_KEY,
   finishWelcome,
@@ -468,6 +469,7 @@ function UsesStep({
 }) {
   const { goals, addGoal } = useGoals();
   const water = useWater();
+  const health = useHealthProvider();
   const [picked, setPicked] = useState<UseId[]>(initialUses.filter((u): u is UseId => USE_CHOICES.some((c) => c.id === u)));
   const [days, setDays] = useState(2);
   const [saving, setSaving] = useState(false);
@@ -495,6 +497,13 @@ function UsesStep({
       }
       if (picked.includes('strength')) setStrengthTarget(days).catch(() => {});
       if (picked.includes('water') && !water.goal) water.setGoal(DEFAULT_WATER_GOAL).catch(() => {});
+      // Breathless minutes (0315): on, after asking for heart rate.
+      if (picked.includes('breathless') && !initialUses.includes('breathless')) {
+        Promise.resolve(health.requestHeartRateAccess?.())
+          .catch(() => {})
+          .then(() => setBreathless(true))
+          .catch(() => {});
+      }
       onNext(uses);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'Could not save that. Try again.');

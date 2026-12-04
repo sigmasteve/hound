@@ -37,6 +37,8 @@ import { getNewsPushEnabled, getSocialPushEnabled, setNewsPushEnabled, setSocial
 import { WatchSettings } from '../watch/WatchSettings';
 import { AvatarSheet } from '../dogPhotos/AvatarSheet';
 import { photoTokenFromIcon } from '../dogPhotos/dogPhotos';
+import { setBreathless } from '../breathless/breathlessApi';
+import { useHealthProvider } from '../health/HealthContext';
 import {
   askForPush,
   getPushPermission,
@@ -94,11 +96,18 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
   // interests folded into. Null until read.
   const myUses = useMyUses();
   const [usesSaving, setUsesSaving] = useState(false);
+  const health = useHealthProvider();
   const toggleUse = async (id: UseId) => {
     if (!myUses) return;
     setUsesSaving(true);
     try {
-      await saveMyUses(myUses.includes(id) ? myUses.filter((u) => u !== id) : [...myUses, id]);
+      const ticking = !myUses.includes(id);
+      await saveMyUses(ticking ? [...myUses, id] : myUses.filter((u) => u !== id));
+      // Breathless minutes (0315) goes on and off with its box.
+      if (id === 'breathless') {
+        if (ticking) await Promise.resolve(health.requestHeartRateAccess?.()).catch(() => {});
+        await setBreathless(ticking);
+      }
     } catch (e) {
       Alert.alert("Couldn't save that", e instanceof Error ? e.message : 'Try again.');
     } finally {

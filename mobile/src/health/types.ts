@@ -109,9 +109,16 @@ export interface HealthProvider {
   // at a time, scoring a workout (0280). Empty buckets may be left out.
   getStepBuckets?(start: Date, end: Date, minutes?: number): Promise<StepBucket[]>;
   // Heart rate readings between two moments, oldest first (0280: a
-  // workout with no type is scored by heart rate). Only where Hound can
-  // read heart rate (iPhone; Health Connect needs a new build).
+  // workout with no type is scored by heart rate; 0315: breathless
+  // minutes). iPhone, and Android from the 1.3.0 build (HAS_HEART_RATE).
   getHeartRateSamples?(start: Date, end: Date): Promise<{ at: number; bpm: number }[]>;
+  // Each of the last `days` days' highest heart rate (days with none left
+  // out), for a breathless-minutes max that one stray reading can't set.
+  getHeartRateDayMax?(days: number): Promise<number[]>;
+  // Ask for heart rate if it hasn't been allowed (Android's Health Connect
+  // asks per type; iPhone asked when Health was connected). False where
+  // this build can't.
+  requestHeartRateAccess?(): Promise<boolean>;
   // The latest resting heart rate Health has, or null.
   getRestingHeartRate?(): Promise<number | null>;
   // What Health knows about these workouts beyond name, miles and minutes

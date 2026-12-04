@@ -73,6 +73,8 @@ export type RootStackParamList = {
   // Phase games (0269).
   FastingGame: { fastId: string; slot: 'settling' | 'fatburn' | 'ketosis' | 'goal' };
   FastingBoard: undefined;
+  // Breathless minutes (0315): today, the week, and turning it on.
+  Breathless: undefined;
   // Move points (0270): the hub, a guided routine, a strength log.
   // log: open Log an activity straight away (a widget's link, 1.3.0).
   Move: { log?: boolean } | undefined;

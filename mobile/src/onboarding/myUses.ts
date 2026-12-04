@@ -61,7 +61,7 @@ export function interestsFromUses(uses: HoundUse[]): Interest[] {
   const out = new Set<Interest>();
   for (const u of uses) {
     if (u === 'steps' || u === 'water' || u === 'habits') out.add('general');
-    if (u === 'workouts' || u === 'cardio') out.add('athlete');
+    if (u === 'workouts' || u === 'cardio' || u === 'breathless') out.add('athlete');
     if (u === 'activities') {
       out.add('sports');
       out.add('general');

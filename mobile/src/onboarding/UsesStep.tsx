@@ -6,6 +6,7 @@ import {
   ClockCountdownIcon,
   DropIcon,
   FootprintsIcon,
+  HeartbeatIcon,
   PersonSimpleTaiChiIcon,
   SquareIcon,
   UsersThreeIcon,
@@ -21,7 +22,7 @@ import { font, radius, withAlpha, type Palette } from '../theme/tokens';
 
 import type { HoundUse } from './welcomeApi';
 
-export type UseId = Extract<HoundUse, 'steps' | 'fasting' | 'workouts' | 'activities' | 'strength' | 'water' | 'friends'>;
+export type UseId = Extract<HoundUse, 'steps' | 'fasting' | 'workouts' | 'activities' | 'strength' | 'water' | 'breathless' | 'friends'>;
 
 export const USE_CHOICES: { id: UseId; name: string; detail: string; sets: string }[] = [
   { id: 'steps', name: 'Steps', detail: 'A step goal, and races and chases', sets: 'Step goal on Today' },
@@ -32,6 +33,8 @@ export const USE_CHOICES: { id: UseId; name: string; detail: string; sets: strin
   { id: 'activities', name: 'Activities, no watch needed', detail: 'Log a class, yoga or a game: Move points', sets: 'Log it from Goals for Move points' },
   { id: 'strength', name: 'Strength training', detail: 'Routines, a lifting log and your bests', sets: 'Weekly strength goal' },
   { id: 'water', name: 'Water', detail: 'A glass at a time toward a daily goal', sets: 'Water goal' },
+  // 0315: a heart-rate watch's hard minutes, 10 a day (needs heart rate).
+  { id: 'breathless', name: 'Breathless minutes', detail: 'Hard minutes from your watch’s heart rate', sets: 'Breathless minutes on Today: 10 a day' },
   { id: 'friends', name: 'Games with friends', detail: 'Challenges, games, Pack Activities, clubs', sets: 'Challenges to join next' },
 ];
 
@@ -42,6 +45,7 @@ const ICONS: Record<UseId, React.ComponentType<any>> = {
   activities: PersonSimpleTaiChiIcon,
   strength: BarbellIcon,
   water: DropIcon,
+  breathless: HeartbeatIcon,
   friends: UsersThreeIcon,
 };
 
