@@ -12,12 +12,13 @@ import { HAS_HEART_RATE } from '../health/nativeBuild';
 import { useBreathless } from '../breathless/useBreathless';
 import { clockOf, DEFAULT_GOAL, pickMax, ZONE_SHARE } from '../breathless/breathless';
 import { BREATHLESS_ORANGE } from '../home/BreathlessRow';
+import { BreathlessHistory } from '../breathless/BreathlessHistory';
 
 // Breathless minutes (0315; mock-up claude.ai/artifact/XGCRUATvoAsk5hiAYNgFq6):
 // off, it's the turn-on page (does Hound see heart rate, your zone, your
 // age if you'd rather); on, today's minutes against the goal, your heart
 // rate through the day with the zone shaded, when the minutes came, the
-// week, and how it's counted (the max from your watch or your age, the
+// history (7, 30 or 90 days, 0316), and how it's counted (the max from your watch or your age, the
 // goal, Turn off).
 
 export function BreathlessScreen({ onBack }: { onBack: () => void }) {
@@ -147,6 +148,7 @@ function Setup({ b, styles, colors, onBack }: { b: B; styles: Styles; colors: Pa
 }
 
 function Detail({ b, styles, colors }: { b: B; styles: Styles; colors: Palette }) {
+  const health = useHealthProvider();
   const prefs = b.prefs!;
   const goal = prefs.goal;
   const today = b.today;
@@ -155,22 +157,6 @@ function Detail({ b, styles, colors }: { b: B; styles: Styles; colors: Palette }
   const [w, setW] = useState(0);
   const [age, setAge] = useState(prefs.age ? String(prefs.age) : '');
   const onLayout = (e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width));
-
-  // The week: the last 7 days, today live.
-  const week = useMemo(() => {
-    const out: { key: string; label: string; minutes: number; isToday: boolean }[] = [];
-    const now = new Date();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const found = b.days.find((x) => x.day === key);
-      out.push({ key, label: i === 0 ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' }), minutes: i === 0 ? minutes : found?.minutes ?? 0, isToday: i === 0 });
-    }
-    return out;
-  }, [b.days, minutes]);
-  const weekTotal = week.reduce((a, d) => a + d.minutes, 0);
-  const atGoal = week.filter((d) => d.minutes >= goal).length;
 
   const setGoal = (g: number) => b.update(null, { goal: Math.max(1, Math.min(120, g)) }).catch(() => {});
   const setMode = (mode: 'watch' | 'age') => {
@@ -261,33 +247,7 @@ function Detail({ b, styles, colors }: { b: B; styles: Styles; colors: Palette }
         </View>
       )}
 
-      <View style={styles.card}>
-        <View style={styles.spread}>
-          <Text style={styles.statusTitle}>This week</Text>
-          <Text style={styles.small}>
-            {weekTotal} min · {atGoal} {atGoal === 1 ? 'day' : 'days'} at {goal}
-          </Text>
-        </View>
-        <View style={styles.week}>
-          {week.map((d) => {
-            const hmax = Math.max(goal * 1.4, ...week.map((x) => x.minutes));
-            return (
-              <View key={d.key} style={styles.weekCol}>
-                <View style={styles.weekBarBox}>
-                  <View style={[styles.goalLine, { bottom: `${(goal / hmax) * 100}%` }]} />
-                  <View
-                    style={[
-                      styles.weekBar,
-                      { height: `${Math.max(2, (d.minutes / hmax) * 100)}%`, backgroundColor: d.minutes >= goal ? BREATHLESS_ORANGE : withAlpha(BREATHLESS_ORANGE, 0.35) },
-                    ]}
-                  />
-                </View>
-                <Text style={[styles.weekLabel, d.isToday && { fontFamily: font.headingSemibold, color: colors.text }]}>{d.label}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
+      <BreathlessHistory health={health} goal={goal} max={b.max} today={today} />
 
       <View style={styles.card}>
         <Text style={styles.statusTitle}>How it&rsquo;s counted</Text>
@@ -397,12 +357,6 @@ function makeStyles(colors: Palette) {
     whenWhat: { flex: 1, fontSize: 14, fontFamily: font.headingSemibold, color: colors.text },
     whenMin: { fontSize: 14, fontFamily: font.headingSemibold, color: orange },
     spread: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    week: { flexDirection: 'row', gap: 8, height: 110 },
-    weekCol: { flex: 1, alignItems: 'center', gap: 4 },
-    weekBarBox: { flex: 1, alignSelf: 'stretch', justifyContent: 'flex-end' },
-    weekBar: { borderRadius: 5, alignSelf: 'stretch' },
-    goalLine: { position: 'absolute', left: -4, right: -4, borderTopWidth: 1.5, borderStyle: 'dashed', borderTopColor: BREATHLESS_ORANGE },
-    weekLabel: { fontSize: 11, color: withAlpha(colors.text, 0.6) },
     seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.08) },
     segBtn: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
     segOn: { backgroundColor: colors.surface },

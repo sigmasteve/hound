@@ -486,6 +486,10 @@ export const iosHealthProvider: HealthProvider = {
   },
 
   async getHeartRateDayMax(days: number): Promise<number[]> {
+    return (await iosHealthProvider.getHeartRateDailyMax!(days)).map((d) => d.max);
+  },
+
+  async getHeartRateDailyMax(days: number): Promise<{ day: string; max: number }[]> {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     start.setDate(start.getDate() - (days - 1));
@@ -496,7 +500,13 @@ export const iosHealthProvider: HealthProvider = {
       }),
       [],
     );
-    return buckets.map((b) => b.maximumQuantity?.quantity ?? 0).filter((v) => v > 0);
+    return buckets
+      .map((b) => {
+        const d = b.startDate ? new Date(b.startDate) : null;
+        const day = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
+        return { day, max: b.maximumQuantity?.quantity ?? 0 };
+      })
+      .filter((d) => d.max > 0 && d.day !== '');
   },
 
   // Heart rate is among READ_TYPES, asked for when Health was connected;

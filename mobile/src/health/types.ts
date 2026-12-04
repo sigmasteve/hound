@@ -112,6 +112,9 @@ export interface HealthProvider {
   // workout with no type is scored by heart rate; 0315: breathless
   // minutes). iPhone, and Android from the 1.3.0 build (HAS_HEART_RATE).
   getHeartRateSamples?(start: Date, end: Date): Promise<{ at: number; bpm: number }[]>;
+  // Each day's highest heart rate over the last `days` days, by local
+  // day (YYYY-MM-DD); days with none are left out (Breathless history).
+  getHeartRateDailyMax?(days: number): Promise<{ day: string; max: number }[]>;
   // Each of the last `days` days' highest heart rate (days with none left
   // out), for a breathless-minutes max that one stray reading can't set.
   getHeartRateDayMax?(days: number): Promise<number[]>;

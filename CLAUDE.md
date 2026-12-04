@@ -450,7 +450,14 @@ yesterday to `record_breathless` (`useBreathless`). The max is the watch's
 165) or 220 minus your age (`pickMax`). Off until turned on: the
 "Breathless minutes" checkbox (wizard and Settings), or Goals → Count
 breathless minutes, which opens `BreathlessScreen` (turn on, then today's
-chart, when, the week, how it's counted, the goal, Turn off). Once on, it's
+chart, when, the history, how it's counted, the goal, Turn off). The
+history (0316, `breathless/BreathlessHistory.tsx`; Steve: tap the bars, a
+trend line) is 7, 30 or 90 days of bars against the goal with the 7-day
+average over them; tap or drag to read a day. Past days the server lacks
+are worked out from Health once and saved (`useBreathlessHistory`: a day
+whose highest heart rate never reached the zone is 0 without reading its
+samples, `getHeartRateDailyMax`; a day with no heart rate isn't saved, so
+a late sync still fills it; `record_breathless` takes 120 days back). Once on, it's
 a bar under Your day's rings (`home/BreathlessRow.tsx`). Android reads
 heart rate from 1.3.0 (`HAS_HEART_RATE` in `health/nativeBuild.ts`; the
 permissions are on `next-build-watch-fasting`). Admin → Overview → Fitness
