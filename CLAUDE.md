@@ -582,6 +582,12 @@ which get the same updates, never load them (a lazy `require` inside the
 gate, never a top-level import):
 
 - 3D (`HAS_3D`, issue #494): `expo-gl`, `three`, `@react-three/fiber`.
+  Pinned on purpose (Dec 2026, found with the 3D check on 1.3.0): three
+  stays at 0.186 until Hermes has `FinalizationRegistry` (0.187's WebGL
+  renderer needs it and `WeakRef`), and @react-three/fiber's bundled React
+  renderer must match React's minor (9.7.0 is built for React 19.2; 9.8
+  for 19.3 crashes on load with "undefined is not a function"). Bump them
+  with React, and run Admin → 1.3.0 checks → 3D check's three steps after.
 - Counting reps with the camera (`HAS_POSE`): VisionCamera 5 with its
   frame processors (`react-native-vision-camera-worklets`,
   `react-native-worklets` at Expo's 0.10.1; babel-preset-expo adds the
