@@ -3,6 +3,11 @@ import { registerRootComponent } from 'expo';
 import App from './App';
 import { defineBackgroundSync } from './src/background';
 import { registerWidgets } from './src/widgets/registerWidgets';
+import { installCrashCatcher } from './src/diagnostics/lastCrash';
+
+// A fatal JavaScript error is written down before the app closes, so Admin →
+// 1.3.0 checks can show it next time (Dec 2026).
+installCrashCatcher();
 
 // The background sync task has to be defined before the app starts, so
 // a background wake-up (with no screen open) can find it.

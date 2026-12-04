@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { noteStep } from '../diagnostics/lastCrash';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, useCameraDevice, useCameraPermission, useFrameOutput } from 'react-native-vision-camera';
@@ -21,7 +22,14 @@ export function CameraCheckScreen({ onBack }: { onBack: () => void }) {
   const permission = useCameraPermission();
   const device = useCameraDevice('front');
   const [seen, setSeen] = useState<{ frames: number; w: number; h: number } | null>(null);
-  const report = (frames: number, w: number, h: number) => setSeen({ frames, w, h });
+  // If the app closes here, the next 3D or camera check says so.
+  useEffect(() => {
+    noteStep('Camera check');
+  }, []);
+  const report = (frames: number, w: number, h: number) => {
+    if (frames >= 15) noteStep(null);
+    setSeen({ frames, w, h });
+  };
   const output = useFrameOutput({
     targetResolution: { width: 640, height: 480 },
     onFrame(frame) {
