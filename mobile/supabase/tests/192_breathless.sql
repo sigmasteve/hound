@@ -1,5 +1,5 @@
 -- 0315: Breathless minutes. Turning it on and off, the goal and how the
--- max is worked out, the phone's days (kept in range, the last 8 days,
+-- max is worked out, the phone's days (kept in range, 120 days back since 0316,
 -- yesterday sent again), reading them back, Admin, and the welcome
 -- wizard's new checkbox.
 select plan(18);
@@ -23,10 +23,10 @@ select is(public.set_breathless(null, 15, 'age', 50) -> 'prefs' -> 'goal', '15':
 select public.record_breathless(jsonb_build_array(
   jsonb_build_object('day', :'today', 'minutes', 7, 'zone', 133, 'max', 178, 'stretches', '[{"start":"06:42","min":5},{"start":"12:18","min":2}]'::jsonb),
   jsonb_build_object('day', (:'today'::date - 1), 'minutes', 12, 'zone', 133, 'max', 178),
-  jsonb_build_object('day', (:'today'::date - 30), 'minutes', 50, 'zone', 133, 'max', 178),
+  jsonb_build_object('day', (:'today'::date - 200), 'minutes', 50, 'zone', 133, 'max', 178),
   jsonb_build_object('day', (:'today'::date - 2), 'minutes', 99999, 'zone', 140, 'max', 0),
   jsonb_build_object('day', (:'today'::date - 3), 'minutes', 30, 'zone', 0, 'max', 0)));
-select is(jsonb_array_length(public.my_breathless(:'today') -> 'days'), 4, 'Four recent days kept; a month ago isn''t taken');
+select is(jsonb_array_length(public.my_breathless(:'today') -> 'days'), 4, 'Four recent days kept; 200 days ago isn''t taken');
 select is(public.my_breathless(:'today') -> 'days' -> 3 -> 'minutes', '7'::jsonb, 'Today: 7');
 select is(public.my_breathless(:'today') -> 'days' -> 3 -> 'stretches' -> 0 ->> 'start', '06:42', '... and when');
 select is(public.my_breathless(:'today') -> 'days' -> 1 -> 'minutes', '1440'::jsonb, 'Minutes kept to a day');
@@ -34,8 +34,8 @@ select is(public.my_breathless(:'today') -> 'days' -> 0 -> 'minutes', '0'::jsonb
 select is(public.my_breathless(:'today') -> 'prefs' -> 'max_bpm', '178'::jsonb, 'The max used is kept');
 select public.record_breathless(jsonb_build_array(jsonb_build_object('day', :'today', 'minutes', 11, 'zone', 133, 'max', 178)));
 select is(public.my_breathless(:'today') -> 'days' -> 3 -> 'minutes', '11'::jsonb, 'The day is sent again as it grows');
-select throws_ok(format($q$select public.record_breathless(%L)$q$, (select jsonb_agg(jsonb_build_object('day', :'today', 'minutes', 1)) from generate_series(1, 9))),
-  'Up to 8 days at a time.', 'At most 8 days at a time');
+select throws_ok(format($q$select public.record_breathless(%L)$q$, (select jsonb_agg(jsonb_build_object('day', :'today', 'minutes', 1)) from generate_series(1, 32))),
+  'Up to 31 days at a time.', 'At most 31 days at a time (0316)');
 select is(public.set_breathless(false) -> 'prefs' -> 'enabled', 'false'::jsonb, 'Turned off');
 select public.set_breathless(true);
 select public.save_hound_uses(array['steps', 'breathless']);

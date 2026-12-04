@@ -52,6 +52,14 @@ export async function getMyBreathless(today: string): Promise<MyBreathless | nul
   return toMine(data);
 }
 
+// Your days in a range, for the history (0316: 120 days at most).
+export async function getBreathlessDays(from: string, to: string): Promise<BreathlessDay[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('my_breathless_days', { p_from: from, p_to: to });
+  if (error) return null;
+  return toMine({ days: data }).days;
+}
+
 export async function setBreathless(enabled: boolean | null, opts: { goal?: number; maxMode?: MaxMode; age?: number } = {}): Promise<MyBreathless> {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.rpc('set_breathless', {

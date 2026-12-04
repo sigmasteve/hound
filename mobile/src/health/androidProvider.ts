@@ -418,6 +418,10 @@ export const androidHealthProvider: HealthProvider = {
   },
 
   async getHeartRateDayMax(days: number): Promise<number[]> {
+    return (await androidHealthProvider.getHeartRateDailyMax!(days)).map((d) => d.max);
+  },
+
+  async getHeartRateDailyMax(days: number): Promise<{ day: string; max: number }[]> {
     if (!HAS_HEART_RATE || !(await ensureInitialized())) return [];
     try {
       const groups = await aggregateGroupByPeriod({
@@ -425,7 +429,10 @@ export const androidHealthProvider: HealthProvider = {
         timeRangeFilter: { operator: 'between', startTime: daysAgoIso(days - 1), endTime: new Date().toISOString() },
         timeRangeSlicer: { period: 'DAYS', length: 1 },
       });
-      return groups.map((g) => Number((g.result as { BPM_MAX?: number }).BPM_MAX ?? 0)).filter((v) => v > 0);
+      // A day's slice starts at local midnight ("2026-12-03T00:00").
+      return groups
+        .map((g) => ({ day: String(g.startTime).slice(0, 10), max: Number((g.result as { BPM_MAX?: number }).BPM_MAX ?? 0) }))
+        .filter((d) => d.max > 0 && /^\d{4}-\d{2}-\d{2}$/.test(d.day));
     } catch {
       return [];
     }
