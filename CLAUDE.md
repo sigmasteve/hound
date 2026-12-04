@@ -528,6 +528,29 @@ native here needs a new build (a version bump; see "New app builds").
 so Android scores "Other" workouts by heart rate (0280) and counts
 Breathless minutes (`HAS_HEART_RATE` in `health/nativeBuild.ts`).
 
+1.3.0 also carries native modules for features that ship later by update
+(Steve, Dec 2026), each gated in `health/nativeBuild.ts` so 1.2.0 phones,
+which get the same updates, never load them (a lazy `require` inside the
+gate, never a top-level import):
+
+- 3D (`HAS_3D`, issue #494): `expo-gl`, `three`, `@react-three/fiber`.
+- Counting reps with the camera (`HAS_POSE`): VisionCamera 5 with its
+  frame processors (`react-native-vision-camera-worklets`,
+  `react-native-worklets` at Expo's 0.10.1; babel-preset-expo adds the
+  plugin), Nitro, and `react-native-fast-tflite` for a pose model
+  (MoveNet; a `.tflite` asset, so it can come by update: add `tflite` to
+  Metro's `assetExts` then). Counting from the phone's motion needs
+  nothing new (`expo-sensors`).
+- Starting a walk, run, hike or ride from Hound, saved to Health with its
+  route (`HAS_HEALTH_WRITE`): Health Connect's WRITE_EXERCISE,
+  WRITE_EXERCISE_ROUTE and WRITE_DISTANCE, and the iPhone's Health, location,
+  motion and camera wording. Location already had iPhone background mode
+  and Android's foreground service (Pack Activities). Health Connect's
+  declaration in the Play Console needs the writes added.
+
+Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
+cube) and the camera check (frames through a frame processor).
+
 ## Offline mode
 
 Offline mode (0271, `src/offline/`, Admin → Overview → Status → Offline

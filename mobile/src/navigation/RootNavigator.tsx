@@ -32,7 +32,7 @@ import { PackFunStartScreen } from '../packFun/PackFunStartScreen';
 import { PackFunScreen } from '../packFun/PackFunScreen';
 import { FastingScreen } from '../fasting/FastingScreen';
 import { BreathlessScreen } from '../screens/BreathlessScreen';
-import { HAS_3D } from '../health/nativeBuild';
+import { HAS_3D, HAS_POSE } from '../health/nativeBuild';
 import { FastingGameScreen } from '../fasting/FastingGameScreen';
 import { FastingBoardScreen } from '../fasting/FastingBoardScreen';
 import { MoveScreen } from '../move/MoveScreen';
@@ -416,6 +416,7 @@ export function RootNavigator() {
                   onNewGlobalChallenge={() => navigation.navigate('Create', { global: true })}
                   onOpenOrgs={() => navigation.navigate('OrgManagement')}
                   onOpenGLCheck={() => navigation.navigate('GLCheck')}
+                  onOpenCameraCheck={() => navigation.navigate('CameraCheck')}
                   onOpenUser={(u) =>
                     navigation.navigate('AdminUserDetail', {
                       userId: u.id,
@@ -577,6 +578,14 @@ export function RootNavigator() {
                 // eslint-disable-next-line @typescript-eslint/no-var-requires
                 const { GLCheckScreen } = require('../three/GLCheckScreen') as typeof import('../three/GLCheckScreen');
                 return <GLCheckScreen onBack={() => navigation.goBack()} />;
+              }}
+            </Stack.Screen>
+            <Stack.Screen name="CameraCheck" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => {
+                if (!HAS_POSE) return null;
+                // eslint-disable-next-line @typescript-eslint/no-var-requires
+                const { CameraCheckScreen } = require('../reps/CameraCheckScreen') as typeof import('../reps/CameraCheckScreen');
+                return <CameraCheckScreen onBack={() => navigation.goBack()} />;
               }}
             </Stack.Screen>
             <Stack.Screen name="Breathless" options={{ animation: 'slide_from_right' }}>

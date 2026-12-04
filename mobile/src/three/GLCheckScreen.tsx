@@ -10,8 +10,8 @@ import { withAlpha } from '../theme/tokens';
 
 // The 3D check (1.3.0, issue #494): a spinning cube through expo-gl,
 // three and @react-three/fiber, so we know GL works in the release build
-// before a 3D screen ships over the air. Admin → Overview → Status → 3D
-// check. Loaded only when HAS_3D (navigation/RootNavigator.tsx).
+// before a 3D screen ships over the air. Admin → Overview → Status → 1.3.0
+// checks. Loaded only when HAS_3D (navigation/RootNavigator.tsx).
 
 function Cube({ onFrame }: { onFrame: () => void }) {
   const ref = useRef<Mesh>(null);

@@ -15,7 +15,7 @@
       "associatedDomains": ["applinks:houndchallenge.net"],
       "infoPlist": {
         "NSHealthShareUsageDescription": "Hound reads your steps, distance, workouts, heart rate, weight, water and sleep to score challenges and goals with friends and look after your hound.",
-        "NSHealthUpdateUsageDescription": "Hound does not write to Health, but iOS requires this description to be present.",
+        "NSHealthUpdateUsageDescription": "Hound saves the walks, runs, hikes and rides you record in Hound to Health, with their route and distance, and the workouts you time in Hound, so your other apps and rings count them.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
@@ -53,6 +53,9 @@
         "android.permission.health.READ_HYDRATION",
         "android.permission.health.READ_HEART_RATE",
         "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.health.WRITE_EXERCISE_ROUTE",
+        "android.permission.health.WRITE_DISTANCE",
         "android.permission.ACTIVITY_RECOGNITION"
       ]
     },
@@ -90,7 +93,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Hound uses the camera to scan a friend's QR code, or to take a photo of your dog for your avatar.",
+          "cameraPermission": "Hound uses the camera to scan a friend's QR code, to take a photo of your dog for your avatar, or to count your reps when you ask it to. Counting happens on your phone; no video is saved or sent.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -99,9 +102,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Hound shows your pack on the Pack Activity map, only during a Pack Activity you join, and only to that pack.",
-          "locationAlwaysAndWhenInUsePermission": "Hound keeps your spot on your pack's Pack Activity map while your phone is locked, only until that Pack Activity ends.",
-          "locationAlwaysPermission": "Hound keeps your spot on your pack's Pack Activity map while your phone is locked, only until that Pack Activity ends.",
+          "locationWhenInUsePermission": "Hound maps the walks, runs, hikes and rides you start in Hound, and shows your pack on the Pack Activity map during one you join, only to that pack.",
+          "locationAlwaysAndWhenInUsePermission": "Hound keeps recording the walk, run, hike or ride you started while your phone is locked, and your spot on your pack's Pack Activity map until it ends.",
+          "locationAlwaysPermission": "Hound keeps recording the walk, run, hike or ride you started while your phone is locked, and your spot on your pack's Pack Activity map until it ends.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": true
@@ -110,7 +113,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "Hound counts your steps live during a Pack Activity, so your pack sees them right away."
+          "motionPermission": "Hound counts your steps live during a Pack Activity or a walk you start in Hound, and counts your reps from the phone's motion when you ask it to."
         }
       ],
       "react-native-maps",
@@ -118,7 +121,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Hound uses a photo of your dog for your avatar, if you choose one.",
-          "cameraPermission": "Hound uses the camera to scan a friend's QR code, or to take a photo of your dog for your avatar.",
+          "cameraPermission": "Hound uses the camera to scan a friend's QR code, to take a photo of your dog for your avatar, or to count your reps when you ask it to. Counting happens on your phone; no video is saved or sent.",
           "microphonePermission": false
         }
       ],

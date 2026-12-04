@@ -223,12 +223,14 @@ export function AdminScreen({
   onNewGlobalChallenge,
   onOpenOrgs,
   onOpenGLCheck,
+  onOpenCameraCheck,
 }: {
   onBack: () => void;
   onOpenUser: (user: AdminUserSummary) => void;
   onNewGlobalChallenge: () => void;
   onOpenOrgs: () => void;
   onOpenGLCheck: () => void;
+  onOpenCameraCheck: () => void;
 }) {
   const { user } = useAuth();
   const { text, colors } = useTheme();
@@ -1127,14 +1129,19 @@ export function AdminScreen({
                     <AppVersionsCard />
                   </AdminFold>
                   </View>
-                  {/* 1.3.0's 3D modules (issue #494): check GL works on this phone. */}
-                  <AdminFold title="3D check" summary={HAS_3D ? 'A spinning cube through expo-gl' : 'Needs 1.3.0 on this phone'}>
+                  {/* 1.3.0's new native modules: check each works on this phone. */}
+                  <AdminFold title="1.3.0 checks" summary={HAS_3D ? '3D (expo-gl) and the camera’s frame processor' : 'Needs 1.3.0 on this phone'}>
                     {HAS_3D ? (
-                      <Pressable onPress={onOpenGLCheck} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-                        <Text style={{ color: colors.accentActive, fontSize: 15 }}>Open the 3D check ›</Text>
-                      </Pressable>
+                      <>
+                        <Pressable onPress={onOpenGLCheck} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                          <Text style={{ color: colors.accentActive, fontSize: 15 }}>3D check: a spinning cube ›</Text>
+                        </Pressable>
+                        <Pressable onPress={onOpenCameraCheck} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                          <Text style={{ color: colors.accentActive, fontSize: 15 }}>Camera check: frames for counting reps ›</Text>
+                        </Pressable>
+                      </>
                     ) : (
-                      <Text style={{ color: colors.text, fontSize: 14 }}>This phone&rsquo;s build has no 3D modules. Install 1.3.0 to check.</Text>
+                      <Text style={{ color: colors.text, fontSize: 14 }}>This phone&rsquo;s build doesn&rsquo;t have 1.3.0&rsquo;s native modules. Install 1.3.0 to check.</Text>
                     )}
                   </AdminFold>
                   <AdminFold title="Your first week" summary={starterLine ?? 'The starter path for new accounts'}>

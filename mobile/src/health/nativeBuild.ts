@@ -20,3 +20,14 @@ export const HAS_HEART_RATE =
 // when this is true (a lazy require), so 1.2.0 phones, which get the same
 // over-the-air updates, never touch a native module they don't have.
 export const HAS_3D = APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.3.0') >= 0;
+
+// Whether this phone's build has the camera pose modules (VisionCamera 5,
+// react-native-worklets, Nitro, react-native-fast-tflite; 1.3.0, for
+// counting reps with the camera). Same rule as HAS_3D: a lazy require.
+export const HAS_POSE = HAS_3D;
+
+// Whether this phone's build can save walks, runs, hikes and rides to
+// Health (1.3.0): Health Connect's WRITE_EXERCISE, WRITE_EXERCISE_ROUTE
+// and WRITE_DISTANCE on Android, and the iPhone's "Hound saves..." Health
+// wording (1.2.0's said Hound doesn't write).
+export const HAS_HEALTH_WRITE = HAS_3D;
