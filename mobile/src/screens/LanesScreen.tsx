@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeftIcon, ArrowUpIcon, LockSimpleIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
+import { FlickSurface } from '../components/FlickSurface';
 import { LaneArt, type MovingPin } from '../components/lanes/LaneArt';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -28,10 +29,11 @@ import { recordSponsorViews, sponsorColor } from '../challenges/globalChallenges
 
 // Kennel Lanes (0313), at the line: the day's score sheet, the lane seen
 // from behind your hound (LaneArt, through perspective.ts), and, pinned at
-// the bottom, the swipe pad (or the meters). Drag across the lane, or tap
-// the arrows, to move along the line; swipe up to roll. The server rolls
+// the bottom, how to roll (or the meters). Drag across the lane, or tap
+// the arrows, to move along the line; swipe the ball up the lane to roll
+// (FlickSurface: Steve wanted his finger on the game itself). The server rolls
 // it (lanes_roll) and the lane plays it back: down the lane, the hook, the
-// pins. The lane never scrolls away and the pad stays put (Steve's rule).
+// pins. The lane never scrolls away and the controls stay put (Steve's rule).
 
 type Phase = 'ready' | 'aim' | 'speed' | 'waiting' | 'rolling' | 'result';
 
@@ -209,48 +211,15 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
     }
   };
 
-  // The pad: a swipe up rolls.
-  const points = useRef<SwipePoint[]>([]);
-  const ready = phase === 'ready' && canRoll && mode === 'swipe';
-  const readyRef = useRef(ready);
-  readyRef.current = ready;
-  const sendRef = useRef(send);
-  sendRef.current = send;
-  const pad = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => readyRef.current,
-        onMoveShouldSetPanResponder: () => readyRef.current,
-        onPanResponderGrant: (e) => {
-          points.current = [{ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() }];
-        },
-        onPanResponderMove: (e) => {
-          points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
-        },
-        onPanResponderRelease: (e) => {
-          points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
-          const r = swipeToRoll(points.current);
-          if (r) sendRef.current(r.aim, r.speed, r.hook, 'swipe');
-        },
-      }),
-    [],
-  );
-
-  // Across the lane: drag to move along the line.
+  // On the lane: a swipe up rolls (the ball follows your finger), a drag
+  // sideways moves you along the line (FlickSurface).
+  const ready = phase === 'ready' && canRoll;
+  const [holding, setHolding] = useState(false);
   const dragFrom = useRef(20);
-  const boardRef = useRef(board);
-  boardRef.current = board;
-  const lanePan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-        onPanResponderGrant: () => {
-          dragFrom.current = boardRef.current;
-        },
-        onPanResponderMove: (_, g) => setBoard(dragFrom.current - g.dx / 9),
-      }),
-    [setBoard],
-  );
+  const onFlick = (pts: SwipePoint[]) => {
+    const r = swipeToRoll(pts);
+    if (r) send(r.aim, r.speed, r.hook, 'swipe');
+  };
 
   // The meters: Start, stop the line, stop the speed.
   const pressMeters = () => {
@@ -324,7 +293,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
       </View>
       <ScoreSheet s={s} styles={styles} colors={colors} />
 
-      <View style={styles.lane} onLayout={onLayout} {...lanePan.panHandlers}>
+      <View style={styles.lane} onLayout={onLayout}>
         {size.w > 0 && (
           <LaneArt
             w={size.w}
@@ -340,8 +309,21 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
             zoom={zoom}
             sponsor={s.sponsor ? { name: s.sponsor.name, color: sponsorColor({ name: s.sponsor.name, message: null, url: null, color: s.sponsor.color }) } : null}
             leader={s.leader}
+            hideBall={holding}
           />
         )}
+        <FlickSurface
+          enabled={ready}
+          canFlick={mode === 'swipe'}
+          onFlick={onFlick}
+          onSidewaysStart={() => {
+            dragFrom.current = board;
+          }}
+          onSideways={(dx) => setBoard(dragFrom.current - dx / 9)}
+          onDragging={setHolding}
+          ballColor={s.perks.heavy ? '#1d1846' : '#3a2f7a'}
+          hint={`Swipe the ball up the lane · frame ${frame}`}
+        />
         {banner && (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>{banner}</Text>
@@ -390,19 +372,13 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
             <Text style={styles.waitText}>{waitLine}</Text>
           </View>
         ) : mode === 'swipe' ? (
-          <View
-            style={[styles.pad, !ready && styles.padOff]}
-            {...pad.panHandlers}
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel={`Swipe up to roll frame ${frame}`}
-          >
+          <View style={[styles.strip2, !ready && styles.padOff]} accessible accessibilityLabel={`Swipe the ball up the lane to roll frame ${frame}`}>
             <View style={styles.padBall}>
-              <ArrowUpIcon size={26} color="#fff" weight="bold" />
+              <ArrowUpIcon size={20} color="#fff" weight="bold" />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.padTitle}>{phase === 'ready' ? `Swipe up to roll · frame ${frame}` : 'Rolling…'}</Text>
-              <Text style={styles.small}>Aim: the way you swipe · Speed: how fast · Hook: curve it</Text>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={styles.padTitle}>{phase === 'ready' ? `Swipe the ball up the lane · frame ${frame}` : 'Rolling…'}</Text>
+              <Text style={styles.small}>Aim: the way you swipe · Speed: how fast · Hook: curve it · drag sideways to move</Text>
             </View>
           </View>
         ) : (
@@ -544,8 +520,9 @@ function makeStyles(colors: Palette) {
     bottom: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
     pad: { minHeight: 104, borderRadius: 20, borderWidth: 2, borderStyle: 'dashed', borderColor: withAlpha(colors.accent, 0.55), backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
     padOff: { opacity: 0.6, justifyContent: 'center' },
-    padBall: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#3a2f7a', alignItems: 'center', justifyContent: 'center' },
-    padTitle: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
+    strip2: { minHeight: 64, borderRadius: 16, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 },
+    padBall: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#3a2f7a', alignItems: 'center', justifyContent: 'center' },
+    padTitle: { fontFamily: font.headingSemibold, fontSize: 15.5, color: colors.text },
     waitText: { flexShrink: 1, fontSize: 14.5, color: colors.text, textAlign: 'center' },
     hookChip: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.08) },
     meterRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

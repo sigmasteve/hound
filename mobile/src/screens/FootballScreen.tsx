@@ -246,7 +246,10 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   const zoom = kickK * kickK;
   // The camera: scale up around the uprights (between the crossbar and their
   // tops) and bring them to the middle of the view.
-  let camera: string | undefined;
+  // Always a transform, never undefined: react-native-svg on a phone keeps
+  // the last one when the prop goes away, so the camera stayed zoomed in
+  // after a roll (Steve, Dec 2026).
+  let camera = 'translate(0 0) scale(1)';
   if (f && zoom > 0) {
     const post = at(f, 120, 0.5);
     const fx = post.x;

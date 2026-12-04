@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeftIcon, ArrowUpIcon, CoinsIcon, LockSimpleIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
+import { FlickSurface } from '../components/FlickSurface';
 import { R, RampArt, T, rampView } from '../components/ramp/RampArt';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -16,7 +17,8 @@ import { ordinal } from '../challenges/lanesApi';
 
 // Ramp Roll (0314), at the lane: the nine balls of the game, the arcade lane
 // seen from behind the ball (RampArt, through perspective.ts), and, pinned
-// at the bottom, the flick pad (or the meters). Flick up to roll: the way
+// at the bottom, how to roll (or the meters). Grab the ball on the lane
+// and flick it up to roll (FlickSurface): the way
 // you flick is the angle, how fast is the speed. The server lands it
 // (ramp_roll) and the lane plays it back: up the ramp, over the hop, into
 // a ring. The lane never scrolls away and the pad stays put (Steve's rule).
@@ -178,31 +180,14 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
     }
   };
 
-  const points = useRef<{ x: number; y: number; t: number }[]>([]);
+  // On the lane: grab the ball and flick it up (FlickSurface; Steve wanted
+  // his finger on the game itself).
   const ready = phase === 'ready' && canRoll && mode === 'flick';
-  const readyRef = useRef(ready);
-  readyRef.current = ready;
-  const sendRef = useRef(send);
-  sendRef.current = send;
-  const pad = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => readyRef.current,
-        onMoveShouldSetPanResponder: () => readyRef.current,
-        onPanResponderGrant: (e) => {
-          points.current = [{ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() }];
-        },
-        onPanResponderMove: (e) => {
-          points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
-        },
-        onPanResponderRelease: (e) => {
-          points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
-          const r = flickToRoll(points.current);
-          if (r) sendRef.current(r.angle, r.speed, 'flick');
-        },
-      }),
-    [],
-  );
+  const [holding, setHolding] = useState(false);
+  const onFlick = (pts: { x: number; y: number; t: number }[]) => {
+    const r = flickToRoll(pts);
+    if (r) send(r.angle, r.speed, 'flick');
+  };
 
   const pressMeters = () => {
     if (!canRoll) return;
@@ -240,7 +225,7 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   const playing = (phase === 'rolling' || phase === 'result') && roll;
   const ms = playing ? Math.min(now - rollAt, replayMs(roll)) : 0;
   const ball: BallDraw | null =
-    playing && size.w > 0 ? ballAt(roll, rollAngle, ms, size.w, size.h) : phase === 'ready' || phase === 'aim' || phase === 'power' ? { lane: [0.5, 0.95], hot: perk === 'hot', size: perk === 'big' ? 1.25 : 1 } : null;
+    playing && size.w > 0 ? ballAt(roll, rollAngle, ms, size.w, size.h) : holding ? null : phase === 'ready' || phase === 'aim' || phase === 'power' ? { lane: [0.5, 0.95], hot: perk === 'hot', size: perk === 'big' ? 1.25 : 1 } : null;
   // The game on show: the one being played, or the last one once the day's done.
   const shownGame = s.next.done ? s.games[s.games.length - 1] : s.games.find((g) => g.game === game);
   const shownNo = shownGame?.game ?? game ?? 1;
@@ -293,6 +278,14 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
             flash={flash}
           />
         )}
+        <FlickSurface
+          enabled={ready}
+          onFlick={onFlick}
+          onDragging={setHolding}
+          ballColor={perk === 'hot' ? '#ff7a2f' : '#c98a4a'}
+          ballRadius={perk === 'big' ? 18 : 14}
+          hint={`Flick the ball up the lane · ball ${s.next.ball ?? 1} of 9`}
+        />
         {banner && (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>{banner}</Text>
@@ -342,13 +335,13 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
             <Text style={styles.waitText}>{waitLine}</Text>
           </View>
         ) : mode === 'flick' ? (
-          <View style={[styles.pad, !ready && styles.padOff]} {...pad.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="Flick the ball up the lane">
+          <View style={[styles.strip2, !ready && styles.padOff]} accessible accessibilityLabel={`Flick the ball up the lane, ball ${s.next.ball} of 9`}>
             <View style={[styles.padBall, perk === 'hot' && { backgroundColor: '#ff7a2f' }]}>
-              <ArrowUpIcon size={26} color="#fff" weight="bold" />
+              <ArrowUpIcon size={20} color="#fff" weight="bold" />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.padTitle}>{phase === 'ready' ? `Flick it up · ball ${s.next.ball} of 9` : 'Rolling…'}</Text>
-              <Text style={styles.small}>Direction aims · speed sets the power</Text>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={styles.padTitle}>{phase === 'ready' ? `Flick the ball up the lane · ball ${s.next.ball} of 9` : 'Rolling…'}</Text>
+              <Text style={styles.small}>Grab it on the lane: direction aims, speed sets the power</Text>
             </View>
           </View>
         ) : (
@@ -436,8 +429,9 @@ function makeStyles(colors: Palette) {
     bottom: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
     pad: { minHeight: 104, borderRadius: 20, borderWidth: 2, borderStyle: 'dashed', borderColor: withAlpha(colors.accent, 0.55), backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
     padOff: { opacity: 0.6, justifyContent: 'center' },
-    padBall: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#c98a4a', alignItems: 'center', justifyContent: 'center' },
-    padTitle: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
+    strip2: { minHeight: 64, borderRadius: 16, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 },
+    padBall: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#c98a4a', alignItems: 'center', justifyContent: 'center' },
+    padTitle: { fontFamily: font.headingSemibold, fontSize: 15.5, color: colors.text },
     waitText: { flexShrink: 1, fontSize: 14.5, color: colors.text, textAlign: 'center' },
     meterRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     meterLabel: { width: 48, fontSize: 13.5, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.7) },
