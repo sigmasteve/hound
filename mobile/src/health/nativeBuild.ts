@@ -14,3 +14,9 @@ export const HAS_HEALTH_1_1 =
 // can't ask for them before that. iPhone always can.
 export const HAS_HEART_RATE =
   Platform.OS !== 'android' || APP_VERSION === 'unknown' || compareVersions(APP_VERSION, '1.3.0') >= 0;
+
+// Whether this phone's build has the 3D modules (expo-gl, for three and
+// @react-three/fiber; 1.3.0, issue #494). A 3D screen loads its code only
+// when this is true (a lazy require), so 1.2.0 phones, which get the same
+// over-the-air updates, never touch a native module they don't have.
+export const HAS_3D = APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.3.0') >= 0;

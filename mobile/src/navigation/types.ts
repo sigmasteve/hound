@@ -75,6 +75,8 @@ export type RootStackParamList = {
   FastingBoard: undefined;
   // Breathless minutes (0315): today, the week, and turning it on.
   Breathless: undefined;
+  // Admin's 3D check (1.3.0): a spinning cube through expo-gl.
+  GLCheck: undefined;
   // Move points (0270): the hub, a guided routine, a strength log.
   // log: open Log an activity straight away (a widget's link, 1.3.0).
   Move: { log?: boolean } | undefined;
