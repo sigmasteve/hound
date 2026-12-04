@@ -113,7 +113,8 @@ final class WatchModel: ObservableObject {
           name: today?.name,
           goals: today?.goals ?? [],
           water: WatchToday.Water(target_ml: w.target_ml, glass_ml: w.glass_ml, units: w.units, today_ml: total),
-          streak: today?.streak
+          streak: today?.streak,
+          fasting: today?.fasting
         )
       } else {
         await refresh()
