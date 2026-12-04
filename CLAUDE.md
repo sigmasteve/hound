@@ -518,25 +518,45 @@ Status → What people use Hound for).
 Phone widgets (`src/widgets/`, iPhone layouts in `ios/layouts.tsx`
 through expo-widgets, Android in `android/`): Hound (your hound and
 goals; the medium iPhone one and the wide Android one have "Log activity",
-`hound://move/log`, which opens Move's Log an activity) and Hound steps
-(Lock Screen). A widget's layout changes over the air; a new widget, or
-anything in `targets/` (the Apple Watch app, 0189, and its complications),
-needs a new native build. The app hands widgets everything
-(`updateWidgets`). Widget links go through `useChallengeCodeLinks`
-(`codeLinks.ts`), which notes each tap (`note_widget_tap`, 0274). Each
-watch call is `watch_*` acting as its person (`watch_act_as`). Admin →
-Overview → Status → Apple Watch & widgets has the numbers.
+`hound://move/log`, which opens Move's Log an activity), Hound steps (Lock
+Screen) and, from 1.3.0, Hound fasting (`hound://fasting`: the clock and
+bar run from the start time on iPhone; Android shows the hours as of its
+last draw, every 30 minutes). The app hands them everything
+(`updateWidgets`; fasting from `getMyFasting`). Widget links go through
+`useChallengeCodeLinks` (`codeLinks.ts`), which notes each tap
+(`note_widget_tap`, 0274). The Apple Watch (`targets/watch`, 0189) has
+Today, Fasting (start on your plan or pick one, the clock, End fast),
+Log activity (`log_workout`'s limits, Undo for 15 minutes) and Water;
+`targets/watch-widget` has the complications, Hound fasting among them.
+Each watch call is `watch_*` acting as its person (`watch_act_as`). Admin
+→ Overview → Status → Apple Watch & widgets has the numbers. Anything
+native here needs a new build (a version bump; see "New app builds").
+1.3.0 also declares Health Connect's heart rate and resting heart rate,
+so Android scores "Other" workouts by heart rate (0280) and counts
+Breathless minutes (`HAS_HEART_RATE` in `health/nativeBuild.ts`).
 
-Waiting for the next native build (Steve, Nov 2026: not yet), on the
-branch `next-build-watch-fasting`: the Hound fasting widget (iPhone home
-and Lock Screen, Android), the watch's Fasting and Log activity pages and
-its Hound fasting complication, and the version bump. Also for that
-build: Health Connect's heart rate and resting heart rate permissions, so
-Android scores "Other" workouts by heart rate too (0280; `getHeartRateSamples`
-and `getRestingHeartRate` in `androidProvider.ts`). Their server side
-(`watch_fasting_start` / `_end`, `watch_log_activity`, fasting in
-`watch_today`, 0274) is already in. Rebase that branch onto master and
-bring it in with the next build.
+1.3.0 also carries native modules for features that ship later by update
+(Steve, Dec 2026), each gated in `health/nativeBuild.ts` so 1.2.0 phones,
+which get the same updates, never load them (a lazy `require` inside the
+gate, never a top-level import):
+
+- 3D (`HAS_3D`, issue #494): `expo-gl`, `three`, `@react-three/fiber`.
+- Counting reps with the camera (`HAS_POSE`): VisionCamera 5 with its
+  frame processors (`react-native-vision-camera-worklets`,
+  `react-native-worklets` at Expo's 0.10.1; babel-preset-expo adds the
+  plugin), Nitro, and `react-native-fast-tflite` for a pose model
+  (MoveNet; a `.tflite` asset, so it can come by update: add `tflite` to
+  Metro's `assetExts` then). Counting from the phone's motion needs
+  nothing new (`expo-sensors`).
+- Starting a walk, run, hike or ride from Hound, saved to Health with its
+  route (`HAS_HEALTH_WRITE`): Health Connect's WRITE_EXERCISE,
+  WRITE_EXERCISE_ROUTE and WRITE_DISTANCE, and the iPhone's Health, location,
+  motion and camera wording. Location already had iPhone background mode
+  and Android's foreground service (Pack Activities). Health Connect's
+  declaration in the Play Console needs the writes added.
+
+Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
+cube) and the camera check (frames through a frame processor).
 
 ## Offline mode
 

@@ -63,6 +63,7 @@ import { DeveloperToolsCard } from '../components/DeveloperToolsCard';
 import { GoalsAdminCard } from '../components/GoalsAdminCard';
 import { WaterAdminCard } from '../components/WaterAdminCard';
 import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
+import { HAS_3D } from '../health/nativeBuild';
 import { breathlessSummary, getBreathlessOverview } from '../breathless/breathlessApi';
 import { FastingAdminCard, FastingBonesCard, fastingSummary } from '../components/FastingAdminCard';
 import { FastingGamesAdminCard, fastingGamesSummary } from '../components/FastingGamesAdminCard';
@@ -221,11 +222,15 @@ export function AdminScreen({
   onOpenUser,
   onNewGlobalChallenge,
   onOpenOrgs,
+  onOpenGLCheck,
+  onOpenCameraCheck,
 }: {
   onBack: () => void;
   onOpenUser: (user: AdminUserSummary) => void;
   onNewGlobalChallenge: () => void;
   onOpenOrgs: () => void;
+  onOpenGLCheck: () => void;
+  onOpenCameraCheck: () => void;
 }) {
   const { user } = useAuth();
   const { text, colors } = useTheme();
@@ -1124,6 +1129,21 @@ export function AdminScreen({
                     <AppVersionsCard />
                   </AdminFold>
                   </View>
+                  {/* 1.3.0's new native modules: check each works on this phone. */}
+                  <AdminFold title="1.3.0 checks" summary={HAS_3D ? '3D (expo-gl) and the camera’s frame processor' : 'Needs 1.3.0 on this phone'}>
+                    {HAS_3D ? (
+                      <>
+                        <Pressable onPress={onOpenGLCheck} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                          <Text style={{ color: colors.accentActive, fontSize: 15 }}>3D check: a spinning cube ›</Text>
+                        </Pressable>
+                        <Pressable onPress={onOpenCameraCheck} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                          <Text style={{ color: colors.accentActive, fontSize: 15 }}>Camera check: frames for counting reps ›</Text>
+                        </Pressable>
+                      </>
+                    ) : (
+                      <Text style={{ color: colors.text, fontSize: 14 }}>This phone&rsquo;s build doesn&rsquo;t have 1.3.0&rsquo;s native modules. Install 1.3.0 to check.</Text>
+                    )}
+                  </AdminFold>
                   <AdminFold title="Your first week" summary={starterLine ?? 'The starter path for new accounts'}>
                     <StarterAdminCard onChanged={(o) => setStarterLine(starterSummary(o))} />
                   </AdminFold>
