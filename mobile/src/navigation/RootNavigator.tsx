@@ -52,6 +52,8 @@ import { HorseShootScreen } from '../screens/HorseShootScreen';
 import { DerbyBatScreen } from '../screens/DerbyBatScreen';
 import { ShootoutKickScreen } from '../screens/ShootoutKickScreen';
 import { FootballScreen } from '../screens/FootballScreen';
+import { LanesScreen } from '../screens/LanesScreen';
+import { RampRollScreen } from '../screens/RampRollScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
 import { useChallengeCodeLinks } from '../challenges/codeLinks';
@@ -332,6 +334,8 @@ export function RootNavigator() {
                   onBatDerby={() => navigation.navigate('DerbyBat', { challengeId: route.params.challengeId })}
                   onKickShootout={() => navigation.navigate('ShootoutKick', { challengeId: route.params.challengeId })}
                   onPlayFootball={() => navigation.navigate('Football', { challengeId: route.params.challengeId })}
+                  onPlayLanes={() => navigation.navigate('Lanes', { challengeId: route.params.challengeId })}
+                  onPlayRamp={() => navigation.navigate('RampRoll', { challengeId: route.params.challengeId })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
               )}
@@ -836,6 +840,35 @@ export function RootNavigator() {
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }
                 />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Lanes" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Kennel Lanes (0313), from the game's card. */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <LanesScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
+                  />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="RampRoll" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Ramp Roll (0314), from the game's card. */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <RampRollScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
+                    onOpenPrizes={() => navigation.navigate('Kennel', { tab: 'prizes' })}
+                  />
                 </StepsWordProvider>
               )}
             </Stack.Screen>

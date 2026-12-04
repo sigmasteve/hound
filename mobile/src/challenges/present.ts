@@ -206,6 +206,14 @@ export function toChallengeCard(
     // The scores live in football_players, on the detail screen.
     stat = '4';
     statLabel = 'events a day · most points wins';
+  } else if (challenge.kind === 'bowling') {
+    // The games live in lanes_players and lanes_balls, on the detail screen.
+    stat = '10';
+    statLabel = 'frames a day · most pins wins';
+  } else if (challenge.kind === 'ramproll') {
+    // The games live in ramp_players and ramp_balls, on the detail screen.
+    stat = '9';
+    statLabel = 'balls a game · best game a day counts';
   } else if (challenge.kind === 'shootout') {
     // The goals live in shootout_players, on the detail screen.
     stat = '20';

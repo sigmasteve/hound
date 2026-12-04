@@ -145,6 +145,9 @@ import { EVENT_NAMES, getFootballBoard, getFootballState, playsLeft, type Footba
 import Svg from 'react-native-svg';
 import { perspective } from '../components/perspective';
 import { FieldArt, Football, Hound as FootballHound, type FieldView } from '../components/football/FootballArt';
+import { framesReady, getLanesBoard, getLanesState } from '../challenges/lanesApi';
+import { ballsReady, getRampBoard, getRampState } from '../challenges/rampApi';
+import { LanesPreview, RampPreview, lanesHeadline, rampHeadline, type PrimaryLanes, type PrimaryRamp } from '../home/LanesRampPreviews';
 import { HorseBoard, horseCourt } from '../components/HorseCard';
 import {
   ChecklistPinned,
@@ -672,6 +675,8 @@ function heroCopy(
   longshot: LongShotGame | null = null,
   bullseye: BullseyeGame | null = null,
   football: PrimaryFootball | null = null,
+  lanes: PrimaryLanes | null = null,
+  ramp: PrimaryRamp | null = null,
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
@@ -736,6 +741,12 @@ function heroCopy(
   }
   if (challenge.kind === 'football') {
     return { eyebrow, headline: footballHeadline(challenge.name, football, stepsWord(challenge)) };
+  }
+  if (challenge.kind === 'bowling') {
+    return { eyebrow, headline: lanesHeadline(challenge.name, lanes, stepsWord(challenge)) };
+  }
+  if (challenge.kind === 'ramproll') {
+    return { eyebrow, headline: rampHeadline(challenge.name, ramp, stepsWord(challenge)) };
   }
   if (challenge.kind === 'shootout') {
     return { eyebrow, headline: shootoutHeadline(challenge.name, shootout, stepsWord(challenge)) };
@@ -1509,6 +1520,8 @@ export function HomeScreen({
   const [primaryDerby, setPrimaryDerby] = useState<{ board: DerbyBoard | null; live: DerbyLive | null } | null>(null);
   const [primaryShootout, setPrimaryShootout] = useState<{ board: ShootoutBoard | null; live: ShootoutLive | null } | null>(null);
   const [primaryFootball, setPrimaryFootball] = useState<PrimaryFootball | null>(null);
+  const [primaryLanes, setPrimaryLanes] = useState<PrimaryLanes | null>(null);
+  const [primaryRamp, setPrimaryRamp] = useState<PrimaryRamp | null>(null);
   const [primaryBout, setPrimaryBout] = useState<BoutLive | null>(null);
   const [primaryTitleBout, setPrimaryTitleBout] = useState<{ live: BoutLive; tb: TitleBout } | null>(null);
   const [primaryCricket, setPrimaryCricket] = useState<{ game: CricketGame | null; onStrike: CricketOnStrike | null }>({
@@ -2432,6 +2445,22 @@ export function HomeScreen({
       } else {
         setPrimaryFootball(null);
       }
+      if (primaryResult?.challenge.kind === 'bowling') {
+        const lId = primaryResult.challenge.id;
+        Promise.all([getLanesState(lId).catch(() => null), getLanesBoard(lId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryLanes({ state, board });
+        });
+      } else {
+        setPrimaryLanes(null);
+      }
+      if (primaryResult?.challenge.kind === 'ramproll') {
+        const rId = primaryResult.challenge.id;
+        Promise.all([getRampState(rId).catch(() => null), getRampBoard(rId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryRamp({ state, board });
+        });
+      } else {
+        setPrimaryRamp(null);
+      }
       if (primaryResult?.challenge.kind === 'bout') {
         getBoutLive(primaryResult.challenge.id)
           .then((b) => {
@@ -2520,6 +2549,27 @@ export function HomeScreen({
               r.challenge.id,
               await getFootballState(r.challenge.id)
                 .then(playsLeft)
+                .catch(() => 0),
+            ]),
+        );
+        // Kennel Lanes (0313): frames open to bowl; Ramp Roll (0314): balls to roll.
+        const lanesEntriesP = Promise.all(
+          activeResults
+            .filter((r) => r.challenge.kind === 'bowling')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getLanesState(r.challenge.id)
+                .then(framesReady)
+                .catch(() => 0),
+            ]),
+        );
+        const rampEntriesP = Promise.all(
+          activeResults
+            .filter((r) => r.challenge.kind === 'ramproll')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getRampState(r.challenge.id)
+                .then(ballsReady)
                 .catch(() => 0),
             ]),
         );
@@ -2672,6 +2722,8 @@ export function HomeScreen({
         const rouletteMap = new Map((await rouletteEntriesP).filter((e): e is readonly [string, RouletteGame] => e[1] !== null));
         const slotsMap = new Map((await slotsEntriesP).filter((e): e is readonly [string, SlotsGame] => e[1] !== null));
         const footballMap = new Map((await footballEntriesP).filter(([, n]) => n > 0));
+        const lanesMap = new Map((await lanesEntriesP).filter(([, n]) => n > 0));
+        const rampMap = new Map((await rampEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
         const bullseyeMap = new Map((await bullseyeEntriesP).filter((e): e is readonly [string, BullseyeGame] => e[1] !== null));
         const packMap = new Map(packEntries.filter((e): e is readonly [string, PackWarsGame] => e[1] !== null));
@@ -2710,6 +2762,8 @@ export function HomeScreen({
             ),
             slotsReady: new Map([...slotsMap].map(([id, g]) => [id, slotsWaiting(g)] as const)),
             footballReady: footballMap,
+            lanesReady: lanesMap,
+            rampReady: rampMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),
             bullseyeReady: new Map([...bullseyeMap].map(([id, g]) => [id, bullseyeWaiting(g)] as const)),
             cricketBallsReady: new Map(
@@ -2862,6 +2916,8 @@ export function HomeScreen({
         longshotGames.get(primary.challenge.id) ?? null,
         bullseyeGames.get(primary.challenge.id) ?? null,
         primaryFootball,
+        primaryLanes,
+        primaryRamp,
       )
     : null;
   // The one Tag-specific override of heroCopy's own headline — everyone
@@ -3990,6 +4046,10 @@ export function HomeScreen({
               <TitleBoutPreview primary={primary} t={primaryTitleBout} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
             ) : primary.challenge.kind === 'football' ? (
               <FootballPreview primary={primary} f={primaryFootball} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
+            ) : primary.challenge.kind === 'bowling' ? (
+              <LanesPreview name={primary.challenge.name} f={primaryLanes} onOpen={sheetOpenPrimary} />
+            ) : primary.challenge.kind === 'ramproll' ? (
+              <RampPreview name={primary.challenge.name} f={primaryRamp} onOpen={sheetOpenPrimary} />
             ) : primary.challenge.kind === 'shootout' ? (
               <ShootoutPreview primary={primary} so={primaryShootout} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
             ) : primary.challenge.kind === 'baseball' ? (
