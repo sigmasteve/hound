@@ -436,6 +436,26 @@ finished and no one who joined is still going, each who finished gets the
 bonus. Invites are in Needs you; pushes are `send-social-push`'s 'move'
 kind. All the numbers are Admin's (Bones → Move points).
 
+## Breathless minutes
+
+Breathless minutes (0315, Steve, Dec 2026: a user asked for WHOOP's /
+Apple Watch's "10 breathless minutes a day"; mock-up
+claude.ai/artifact/XGCRUATvoAsk5hiAYNgFq6, version B): minutes your heart
+rate is at 75% of your max or more, all day, workouts or not. The phone
+counts them from Health's heart rate (`breathless/breathless.ts`:
+`countBreathless` fills gaps of up to 3 minutes between hot readings, since
+a watch reads every few minutes outside a workout) and sends today and
+yesterday to `record_breathless` (`useBreathless`). The max is the watch's
+(the second-highest of 90 days' daily highs, at least 4 days, never under
+165) or 220 minus your age (`pickMax`). Off until turned on: the
+"Breathless minutes" checkbox (wizard and Settings), or Goals → Count
+breathless minutes, which opens `BreathlessScreen` (turn on, then today's
+chart, when, the week, how it's counted, the goal, Turn off). Once on, it's
+a bar under Your day's rings (`home/BreathlessRow.tsx`). Android reads
+heart rate from 1.3.0 (`HAS_HEART_RATE` in `health/nativeBuild.ts`; the
+permissions are on `next-build-watch-fasting`). Admin → Overview → Fitness
+→ Breathless minutes (`admin_breathless_overview`).
+
 ## Time in Hound
 
 How long people spend in Hound, and where (0310, Steve, Dec 2026): the
@@ -475,9 +495,10 @@ use Hound for?" (0272), Jump in, notifications and Meet your hound. The
 checkboxes (`src/onboarding/UsesStep.tsx`: Steps, Intermittent fasting,
 Workouts and rides (Peloton, the gym or a watch; it's the one that puts
 Move points on Today for them), Activities with no watch, Strength training with its days a
-week, Water, Games with friends) save in `profiles.hound_uses` and set
+week, Water, Breathless minutes (0315: turns it on after asking for heart
+rate), Games with friends) save in `profiles.hound_uses` and set
 each part up on "Set up": a step goal if missing, a workout goal (3 a
-week), Move's strength goal, a water goal; Intermittent fasting puts the
+week), Move's strength goal, a water goal, Breathless minutes on; Intermittent fasting puts the
 Fasting ring in Today's Your day (Fasting asks the age question on the first open).
 Settings has the same checkboxes, and Discover ranks by them
 (`interestsFromUses` in `myUses.ts`; K-08's interests folded in). When a
@@ -663,8 +684,8 @@ Inside the scroll, in order:
      workout goal, "2/3", or is a + without one; Steve, Nov 2026; opens
      Move) if you ticked Activities, Strength or Workouts, already
      have Move points today, or answered before those checkboxes existed.
-     Its header is "N of M goals" and the streak; water is the row under
-     the rings. With the Goals card extra on it swipes sideways to the
+     Its header is "N of M goals" and the streak; under the rings,
+     Breathless minutes once it's on (0315), then water. With the Goals card extra on it swipes sideways to the
      Goals card (0287), then to the Fasting card if that's on too. With the
      Fasting card extra on, once you've started a fast
      it swipes sideways to the Fasting card

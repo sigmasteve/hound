@@ -10,7 +10,7 @@ export const CONNECT_PROMPT_SEEN_KEY = 'hound:connect-prompt-seen';
 
 // The wizard's checkboxes (0272), plus the chips from before it (cardio,
 // habits, other), which still save so nothing anyone picked is lost.
-export type HoundUse = 'steps' | 'fasting' | 'workouts' | 'activities' | 'strength' | 'water' | 'friends' | 'cardio' | 'habits' | 'other';
+export type HoundUse = 'steps' | 'fasting' | 'workouts' | 'activities' | 'strength' | 'water' | 'breathless' | 'friends' | 'cardio' | 'habits' | 'other';
 
 export interface WelcomeState {
   show: boolean;

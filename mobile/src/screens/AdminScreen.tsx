@@ -62,6 +62,8 @@ import { AppVersionsCard } from '../components/AppVersionsCard';
 import { DeveloperToolsCard } from '../components/DeveloperToolsCard';
 import { GoalsAdminCard } from '../components/GoalsAdminCard';
 import { WaterAdminCard } from '../components/WaterAdminCard';
+import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
+import { breathlessSummary, getBreathlessOverview } from '../breathless/breathlessApi';
 import { FastingAdminCard, FastingBonesCard, fastingSummary } from '../components/FastingAdminCard';
 import { FastingGamesAdminCard, fastingGamesSummary } from '../components/FastingGamesAdminCard';
 import { MoveAdminCard, MoveRatesCard, moveSummary } from '../components/MoveAdminCard';
@@ -264,6 +266,7 @@ export function AdminScreen({
   const [versionsOpen, setVersionsOpen] = useState(false);
   // The Water fold's line: how many have a water goal (0154).
   const [waterSummary, setWaterSummary] = useState<string | null>(null);
+  const [breathlessLine, setBreathlessLine] = useState<string | null>(null);
   // The Walks fold's line: who walked this week (0161).
   const [walksSummary, setWalksSummary] = useState<string | null>(null);
   // The Garden fold's line: gardens growing (0162).
@@ -360,6 +363,9 @@ export function AdminScreen({
         .catch(() => {});
       getWaterOverview()
         .then((w) => setWaterSummary(`${w.withGoal} with a water goal`))
+        .catch(() => {});
+      getBreathlessOverview()
+        .then((b) => b && setBreathlessLine(breathlessSummary(b)))
         .catch(() => {});
       getFastingOverview()
         .then((f) => setFastingLine(fastingSummary(f)))
@@ -1254,6 +1260,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Water" summary={waterSummary ?? 'Who tracks water'}>
                     <WaterAdminCard />
+                  </AdminFold>
+                  <AdminFold title="Breathless minutes" summary={breathlessLine ?? 'Hard minutes from heart rate'}>
+                    <BreathlessAdminCard onLoaded={(d) => setBreathlessLine(breathlessSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Fasting" summary={fastingLine ?? 'Who fasts, how long, and together'}>
                     <FastingAdminCard onLoaded={(d) => setFastingLine(fastingSummary(d))} />

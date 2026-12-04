@@ -8,3 +8,9 @@ import { compareVersions } from '../updates/versionGate';
 // iPhone asks for Health types at run time, so it always can.
 export const HAS_HEALTH_1_1 =
   Platform.OS !== 'android' || APP_VERSION === 'unknown' || compareVersions(APP_VERSION, '1.1.0') >= 0;
+
+// Whether this phone's build declares Health Connect's heart rate and
+// resting heart rate (1.3.0; 1.2.0's Play release left them out): Android
+// can't ask for them before that. iPhone always can.
+export const HAS_HEART_RATE =
+  Platform.OS !== 'android' || APP_VERSION === 'unknown' || compareVersions(APP_VERSION, '1.3.0') >= 0;

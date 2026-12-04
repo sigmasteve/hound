@@ -228,6 +228,8 @@ import { buyStreakShield } from '../goals/goalStreakApi';
 import { updateHound } from '../goals/hound';
 import { GoalsSheet } from '../home/GoalsSheet';
 import { WaterRow, WaterSheet } from '../water/WaterCards';
+import { BreathlessRow } from '../home/BreathlessRow';
+import { useBreathless } from '../breathless/useBreathless';
 import { useWater } from '../water/WaterContext';
 import { amountNumber, amountText, glassName, type WaterEntry } from '../water/water';
 import { getKennel, getNewGifts, type Kennel } from '../kennel/kennelApi';
@@ -991,6 +993,8 @@ export function HomeScreen({
 }) {
   const { user } = useAuth();
   const health = useHealthProvider();
+  // Breathless minutes (0315): the row under Your day's rings once it's on.
+  const breathless = useBreathless(health);
   const { colors, text } = useTheme();
   const { labelsForOrg } = useLabels();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -3491,6 +3495,19 @@ export function HomeScreen({
                   onOpenAction(['Move', undefined]);
                 }}
                 onSetGoals={() => setSetupOpen(true)}
+                breathless={
+                  breathless.prefs?.enabled ? (
+                    <BreathlessRow
+                      minutes={breathless.today ? breathless.today.minutes : null}
+                      goal={breathless.prefs.goal}
+                      noHeartRate={!!breathless.today && !breathless.today.hasHeartRate}
+                      onOpen={() => {
+                        noteTodayTap('breathless');
+                        onOpenAction(['Breathless', undefined]);
+                      }}
+                    />
+                  ) : null
+                }
                 water={
                   <WaterRow
                     compact
@@ -3681,6 +3698,16 @@ export function HomeScreen({
             onPress={() => {
               setOpenTile(null);
               onOpenAction(['Fasting', undefined]);
+            }}
+          />
+        )}
+        {/* Breathless minutes (0315): the way in, and back in once it's on. */}
+        {isSupabaseConfigured && breathless.prefs !== undefined && (
+          <SheetLink
+            label={breathless.prefs?.enabled ? 'Breathless minutes' : 'Count breathless minutes'}
+            onPress={() => {
+              setOpenTile(null);
+              onOpenAction(['Breathless', undefined]);
             }}
           />
         )}

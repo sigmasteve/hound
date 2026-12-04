@@ -39,6 +39,7 @@ export function YourDayCard({
   pillars,
   needsSetup,
   water,
+  breathless,
   onOpenSteps,
   onOpenFasting,
   onOpenMove,
@@ -54,6 +55,8 @@ export function YourDayCard({
   pillars: DayPillars;
   needsSetup: boolean;
   water?: React.ReactNode;
+  // Breathless minutes (0315), a bar above water's.
+  breathless?: React.ReactNode;
   onOpenSteps: () => void;
   onOpenFasting: () => void;
   onOpenMove: () => void;
@@ -161,6 +164,7 @@ export function YourDayCard({
           <Text style={styles.link}>Set your goals ›</Text>
         </Pressable>
       )}
+      {breathless}
       {water}
     </View>
   );

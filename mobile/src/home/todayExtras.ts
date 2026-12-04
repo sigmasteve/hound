@@ -136,7 +136,9 @@ export type TodayTap =
   | 'line_spoken'
   // 0287: the Goals card, showing (once a day) and tapped.
   | 'goals_card_seen'
-  | 'goals_card';
+  | 'goals_card'
+  // 0315: Your day's Breathless minutes row.
+  | 'breathless';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

@@ -1,5 +1,6 @@
 import {
   aggregateGroupByDuration,
+  aggregateGroupByPeriod,
   aggregateRecord,
   ExerciseType,
   getGrantedPermissions,
@@ -21,7 +22,7 @@ import type {
 import { appLabel, pickSessions } from './dedupeWorkouts';
 import { cleanValue, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
-import { HAS_HEALTH_1_1 } from './nativeBuild';
+import { HAS_HEALTH_1_1, HAS_HEART_RATE } from './nativeBuild';
 import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSourceSummary } from './dataSources';
 
 // Real Health Connect integration. Requires a custom dev client or a
@@ -34,10 +35,11 @@ import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSour
 
 // Only what Hound uses (Google Play's health declaration asks for a
 // reason for each): steps, distance and workouts here, water on its own
-// ask (requestWaterAccess). Heart rate, weight and sleep were taken out of
-// the manifest for 1.2.0's Play release; the reads below that touch them
-// come back empty without the permission. Put a type back (here and in
-// app.json's android.permissions) with the feature that uses it.
+// ask (requestWaterAccess), heart rate on its own from 1.3.0
+// (requestHeartRateAccess, HAS_HEART_RATE). Heart rate, weight and sleep
+// were taken out of the manifest for 1.2.0's Play release; the reads below
+// that touch them come back empty without the permission. Put a type back
+// (here and in app.json's android.permissions) with the feature that uses it.
 const PERMISSIONS = [
   { accessType: 'read' as const, recordType: 'Steps' as const },
   { accessType: 'read' as const, recordType: 'Distance' as const },
@@ -385,6 +387,57 @@ export const androidHealthProvider: HealthProvider = {
     } catch {
       return false;
     }
+  },
+
+  // Heart rate (0315, breathless minutes; 0280, workouts with no type):
+  // from the 1.3.0 build, which declares READ_HEART_RATE and
+  // READ_RESTING_HEART_RATE again. Asked for when breathless minutes are
+  // turned on.
+  async requestHeartRateAccess(): Promise<boolean> {
+    if (!HAS_HEART_RATE) return false;
+    try {
+      if (!(await ensureInitialized())) return false;
+      const granted = await requestPermission([
+        { accessType: 'read', recordType: 'HeartRate' },
+        { accessType: 'read', recordType: 'RestingHeartRate' },
+      ]);
+      return granted.some((g) => 'recordType' in g && g.recordType === 'HeartRate' && g.accessType === 'read');
+    } catch {
+      return false;
+    }
+  },
+
+  async getHeartRateSamples(start: Date, end: Date): Promise<{ at: number; bpm: number }[]> {
+    if (!HAS_HEART_RATE || !(await ensureInitialized())) return [];
+    const { records } = await orEmpty(
+      readRecords('HeartRate', { timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() } }),
+    );
+    return records
+      .flatMap((r) => r.samples.map((x) => ({ at: new Date(x.time).getTime(), bpm: x.beatsPerMinute })))
+      .sort((a, b) => a.at - b.at);
+  },
+
+  async getHeartRateDayMax(days: number): Promise<number[]> {
+    if (!HAS_HEART_RATE || !(await ensureInitialized())) return [];
+    try {
+      const groups = await aggregateGroupByPeriod({
+        recordType: 'HeartRate',
+        timeRangeFilter: { operator: 'between', startTime: daysAgoIso(days - 1), endTime: new Date().toISOString() },
+        timeRangeSlicer: { period: 'DAYS', length: 1 },
+      });
+      return groups.map((g) => Number((g.result as { BPM_MAX?: number }).BPM_MAX ?? 0)).filter((v) => v > 0);
+    } catch {
+      return [];
+    }
+  },
+
+  async getRestingHeartRate(): Promise<number | null> {
+    if (!HAS_HEART_RATE || !(await ensureInitialized())) return null;
+    const { records } = await orEmpty(
+      readRecords('RestingHeartRate', { timeRangeFilter: { operator: 'between', startTime: daysAgoIso(13), endTime: new Date().toISOString() } }),
+    );
+    const last = records.at(-1);
+    return last ? Math.round(last.beatsPerMinute) : null;
   },
 
   // Sleep (#494): nothing asks yet. READ_SLEEP left the manifest for

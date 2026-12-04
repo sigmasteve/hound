@@ -31,6 +31,7 @@ import { PackFunHubScreen } from '../packFun/PackFunHubScreen';
 import { PackFunStartScreen } from '../packFun/PackFunStartScreen';
 import { PackFunScreen } from '../packFun/PackFunScreen';
 import { FastingScreen } from '../fasting/FastingScreen';
+import { BreathlessScreen } from '../screens/BreathlessScreen';
 import { FastingGameScreen } from '../fasting/FastingGameScreen';
 import { FastingBoardScreen } from '../fasting/FastingBoardScreen';
 import { MoveScreen } from '../move/MoveScreen';
@@ -564,6 +565,11 @@ export function RootNavigator() {
                   myId={user?.id ?? ''}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PackFunHub'))}
                 />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Breathless" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => (
+                <BreathlessScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />
               )}
             </Stack.Screen>
             <Stack.Screen name="Fasting" options={{ animation: 'slide_from_right' }}>
