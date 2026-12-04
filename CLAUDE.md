@@ -463,6 +463,47 @@ heart rate from 1.3.0 (`HAS_HEART_RATE` in `health/nativeBuild.ts`; the
 permissions are on `next-build-watch-fasting`). Admin → Overview → Fitness
 → Breathless minutes (`admin_breathless_overview`).
 
+## Recording activities and counting reps
+
+Move → Start an activity / Count reps (0317, Steve, Dec 2026; mock-up
+claude.ai/artifact/We2rZ5xVdk5St2d8Yd7wSp; `record/RecordReps.tsx` at the
+top of Move, which becomes "Your walk is recording" while one is going).
+
+- A walk, run, hike or ride (`record/RecordScreen.tsx`): the GPS through
+  expo-location's background task (`record/recordTask.ts`, defined in
+  `background/index.ts`; iPhone's background mode and Android's foreground
+  service, as Pack Activities), the track kept on the phone
+  (`record/recorder.ts`, AsyncStorage) so it survives Hound closing, and
+  the distance and climb worked out in `record/track.ts` (fixes over 35 m
+  off, jumps faster than the activity, and drift under 2 m are left out;
+  no distance across a pause). `move_record_start` / `move_record_finish`
+  save it as a 'hound' workout (walk, run, hike: 'steps', so its steps are
+  its Move points; a ride: Cycling's rate) with its route (`move_routes`,
+  500 points at most) and caps its miles at the activity's top speed. A
+  watch or Health workout covering the same time counts instead, as for
+  every Hound session, so one saved to Health counts once. Saved to Health
+  with its route when the switch is on (`saveWorkout` in both providers,
+  `HAS_HEALTH_WRITE`, 1.3.0).
+- Counting reps (`reps/RepsScreen.tsx`): a strength session (ref 'reps')
+  finished with its sets, so Move points, bests and the strength goal come
+  from `move_session_finish`; `note_rep_counts` keeps how each set was
+  counted and what −1 / +1 fixed. The counters are pure
+  (`reps/repCount.ts`): the phone's motion (`motionStep`, the
+  acceleration along gravity, peaks 0.6 s apart) and the camera's pose
+  (`poseStep`: MoveNet's points, an angle at the elbow, knee or hip, or how
+  high the hands are, per exercise in `EXERCISES`). The camera
+  (`reps/PoseCamera.tsx`, VisionCamera 5's frame processor running MoveNet
+  through react-native-fast-tflite) and the model (`reps/poseModel.ts`,
+  downloaded once from `rep_config.pose_model_url`) load only behind
+  `HAS_POSE` (1.3.0), by require. Nothing from the camera is kept.
+  `move_session_start` no longer closes a recording, so reps can be counted
+  halfway round a walk.
+- Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
+  who recorded what, Health saves, sets by method, fixes, problems
+  (`rep_events`: the model didn't load, the camera was refused, no pose),
+  and the pose model's address and the camera's on/off
+  (`admin_set_rep_config`).
+
 ## Time in Hound
 
 How long people spend in Hound, and where (0310, Steve, Dec 2026): the

@@ -1,0 +1,428 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BicycleIcon, CheckIcon, LightningIcon, MountainsIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon } from 'phosphor-react-native';
+import { Text } from '../components/Text';
+import { BackRow, HomeButton } from '../components/HomeButton';
+import { useTheme } from '../theme/ThemeContext';
+import { font, withAlpha, type Palette } from '../theme/tokens';
+import { useHealthProvider } from '../health/HealthContext';
+import { HAS_HEALTH_WRITE } from '../health/nativeBuild';
+import { packFunModules, pedometerStepsSince } from '../packFun/packFunSensors';
+import { RouteMap } from './RouteMap';
+import { clock, metersToFeet, metersToMiles, mileSplits, paceText, type RecordKind } from './track';
+import {
+  beginRecording,
+  canRecord,
+  discardRecording,
+  finishActiveRecording,
+  getActiveRecording,
+  movingMs,
+  onRecording,
+  pauseRecording,
+  resumeRecording,
+  type ActiveRecording,
+  type FinishedRecording,
+} from './recorder';
+
+// Start a walk, run, hike or ride and record it with the GPS (0317; Steve's
+// mock-up claude.ai/artifact/We2rZ5xVdk5St2d8Yd7wSp): pick, then the live
+// view (keeps going with the phone locked), then the summary, saved to
+// Hound and, when you leave the switch on, to Health with its route.
+
+const KINDS: { kind: RecordKind; name: string; sub: string; Icon: React.ComponentType<any> }[] = [
+  { kind: 'walk', name: 'Walk', sub: 'Steps and miles', Icon: PersonSimpleWalkIcon },
+  { kind: 'run', name: 'Run', sub: 'Pace and splits', Icon: PersonSimpleRunIcon },
+  { kind: 'hike', name: 'Hike', sub: 'Climb and trail', Icon: MountainsIcon },
+  { kind: 'ride', name: 'Ride', sub: 'Speed and miles', Icon: BicycleIcon },
+];
+const kindName = (k: RecordKind) => KINDS.find((x) => x.kind === k)?.name ?? 'Walk';
+const DOING: Record<RecordKind, string> = { walk: 'Walking', run: 'Running', hike: 'Hiking', ride: 'Riding' };
+const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
+
+export function RecordScreen({ onBack }: { onBack: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const health = useHealthProvider();
+  const [active, setActive] = useState<ActiveRecording | null | undefined>(undefined);
+  const [done, setDone] = useState<FinishedRecording | null>(null);
+
+  useEffect(() => {
+    getActiveRecording().then(setActive);
+    return onRecording(setActive);
+  }, []);
+
+  if (done) return <Summary styles={styles} colors={colors} done={done} onDone={onBack} />;
+  if (active === undefined)
+    return (
+      <SafeAreaView style={styles.root}>
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 60 }} />
+      </SafeAreaView>
+    );
+  if (active) return <Recording styles={styles} colors={colors} r={active} health={health} onDone={setDone} onBack={onBack} />;
+  return <Pick styles={styles} colors={colors} health={health} onBack={onBack} />;
+}
+
+type P = { styles: Styles; colors: Palette };
+
+// For previews: the summary on its own.
+export function RecordSummaryPreview({ done }: { done: FinishedRecording }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return <Summary styles={styles} colors={colors} done={done} onDone={() => {}} />;
+}
+
+function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeof useHealthProvider>; onBack: () => void }) {
+  const [kind, setKind] = useState<RecordKind>('walk');
+  const [toHealth, setToHealth] = useState(true);
+  const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
+  const [gps, setGps] = useState<'looking' | 'ready' | 'off'>('looking');
+  const [busy, setBusy] = useState(false);
+  const healthOk = HAS_HEALTH_WRITE && !!health.saveWorkout;
+
+  useEffect(() => {
+    const m = packFunModules();
+    if (!m) {
+      setGps('off');
+      return;
+    }
+    let live = true;
+    (async () => {
+      try {
+        const perm = await m.location.requestForegroundPermissionsAsync();
+        if (!perm.granted) {
+          if (live) setGps('off');
+          return;
+        }
+        const p = await m.location.getCurrentPositionAsync({ accuracy: m.location.Accuracy.Balanced });
+        if (live) {
+          setHere({ lat: p.coords.latitude, lng: p.coords.longitude });
+          setGps('ready');
+        }
+      } catch {
+        if (live) setGps('off');
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const start = async () => {
+    setBusy(true);
+    try {
+      await beginRecording(kind, toHealth && healthOk);
+    } catch (e) {
+      Alert.alert('Couldn’t start', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <View style={styles.pad}>
+        <BackRow label="Move" onBack={onBack} />
+      </View>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Text style={styles.h1}>Start an activity</Text>
+        <View style={styles.grid}>
+          {KINDS.map((k) => {
+            const on = k.kind === kind;
+            return (
+              <Pressable
+                key={k.kind}
+                onPress={() => setKind(k.kind)}
+                style={[styles.tile, on && styles.tileOn]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+              >
+                <k.Icon size={28} color={on ? colors.accentActive : colors.text} weight={on ? 'bold' : 'regular'} />
+                <Text style={styles.tileName}>{k.name}</Text>
+                <Text style={styles.small}>{k.sub}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.card0}>
+          <RouteMap points={[]} here={here} height={130} live />
+          <View style={styles.gpsRow}>
+            <View style={[styles.dot, { backgroundColor: gps === 'ready' ? colors.green : gps === 'off' ? colors.amber : withAlpha(colors.text, 0.3) }]} />
+            <Text style={styles.body}>{gps === 'ready' ? 'GPS ready' : gps === 'off' ? 'Allow location to record' : 'Finding you…'}</Text>
+          </View>
+        </View>
+        {healthOk && (
+          <View style={styles.card}>
+            <View style={styles.switchRow}>
+              <Text style={[styles.body, { flex: 1 }]}>Save to {healthName}</Text>
+              <Switch value={toHealth} onValueChange={setToHealth} accessibilityLabel={`Save to ${healthName}`} />
+            </View>
+          </View>
+        )}
+        <Text style={styles.small}>
+          {kind === 'ride' ? 'Earns Move points for the ride. ' : 'Your steps on it count as Move points, as always. '}A watch recording the same {kindName(kind).toLowerCase()} counts once.
+        </Text>
+      </ScrollView>
+      <View style={styles.bottom}>
+        <Pressable onPress={start} disabled={busy || !canRecord()} style={[styles.primary, (busy || !canRecord()) && { opacity: 0.5 }]} accessibilityRole="button">
+          <Text style={styles.primaryText}>{busy ? 'Starting…' : `Start ${kindName(kind).toLowerCase()}`}</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function Recording({
+  styles,
+  colors,
+  r,
+  health,
+  onDone,
+  onBack,
+}: P & { r: ActiveRecording; health: ReturnType<typeof useHealthProvider>; onDone: (d: FinishedRecording) => void; onBack: () => void }) {
+  const [now, setNow] = useState(Date.now());
+  const [steps, setSteps] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [holding, setHolding] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  // Steps so far (iPhone's step counter keeps them for the whole walk).
+  useEffect(() => {
+    if (r.kind === 'ride') return;
+    let live = true;
+    const read = () => pedometerStepsSince(new Date(r.startedAt)).then((s) => live && s != null && setSteps(s));
+    read();
+    const t = setInterval(read, 15000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [r.kind, r.startedAt]);
+
+  const ms = movingMs(r, now);
+  const paused = r.pausedAt != null;
+  const pace = paceText(r.kind, r.track.distanceM, ms);
+
+  const finish = async () => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      onDone(await finishActiveRecording(health));
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Couldn’t save it. It’s kept on your phone: try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const startHold = () => {
+    setHolding(true);
+    holdTimer.current = setTimeout(() => {
+      setHolding(false);
+      finish();
+    }, 900);
+  };
+  const endHold = () => {
+    setHolding(false);
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+  };
+  const back = () =>
+    Alert.alert(`Your ${kindName(r.kind).toLowerCase()} keeps recording`, 'Come back from Move to pause or finish it.', [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Leave it running', onPress: onBack },
+      {
+        text: 'Discard it',
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert('Discard this recording?', 'It won’t be saved anywhere.', [
+            { text: 'Keep it', style: 'cancel' },
+            { text: 'Discard', style: 'destructive', onPress: () => discardRecording().then(onBack) },
+          ]),
+      },
+    ]);
+
+  return (
+    <SafeAreaView style={styles.root} edges={['bottom']}>
+      <View>
+        <RouteMap points={r.track.points} height={290} live />
+        <SafeAreaView edges={['top']} style={styles.mapTop}>
+          <Pressable onPress={back} style={styles.chip} accessibilityRole="button" accessibilityLabel="Back">
+            <Text style={styles.chipText}>‹ Move</Text>
+          </Pressable>
+          <View style={styles.chip}>
+            <View style={[styles.dot, { backgroundColor: paused ? colors.amber : '#d6453d' }]} />
+            <Text style={styles.chipText}>{paused ? 'Paused' : DOING[r.kind]}</Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          <HomeButton />
+        </SafeAreaView>
+      </View>
+      <ScrollView contentContainerStyle={styles.liveBody}>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={styles.small}>Time</Text>
+          <Text style={styles.clock}>{clock(ms)}</Text>
+        </View>
+        <View style={styles.stats}>
+          <Stat styles={styles} label="Distance" value={metersToMiles(r.track.distanceM).toFixed(2)} unit="miles" />
+          <Stat styles={styles} label="Climb" value={String(Math.round(metersToFeet(r.track.climbM)))} unit="feet" />
+          <Stat styles={styles} label={pace.label} value={pace.value} unit={pace.unit} />
+        </View>
+        {steps != null && (
+          <View style={styles.cardRow}>
+            <LightningIcon size={22} color={colors.green} weight="bold" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.strong}>{steps.toLocaleString()} Move points</Text>
+              <Text style={styles.small}>Your steps so far</Text>
+            </View>
+          </View>
+        )}
+        {r.track.points.length === 0 && <Text style={[styles.small, { textAlign: 'center' }]}>Waiting for the GPS… step outside if you’re in.</Text>}
+        {problem && <Text style={[styles.small, { color: colors.amber, textAlign: 'center' }]}>{problem}</Text>}
+      </ScrollView>
+      <View style={[styles.bottom, styles.two]}>
+        <Pressable
+          onPress={() => (paused ? resumeRecording() : pauseRecording())}
+          style={styles.secondary}
+          accessibilityRole="button"
+          disabled={saving}
+        >
+          <Text style={styles.secondaryText}>{paused ? 'Resume' : 'Pause'}</Text>
+        </Pressable>
+        <Pressable
+          onPressIn={startHold}
+          onPressOut={endHold}
+          disabled={saving}
+          style={[styles.dark, holding && { opacity: 0.75 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Finish (hold)"
+          accessibilityActions={[{ name: 'activate' }]}
+          onAccessibilityAction={() => finish()}
+        >
+          <Text style={styles.primaryText}>{saving ? 'Saving…' : holding ? 'Keep holding…' : 'Hold to finish'}</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function Stat({ styles, label, value, unit }: { styles: Styles; label: string; value: string; unit: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.small}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.small}>{unit}</Text>
+    </View>
+  );
+}
+
+function Summary({ styles, colors, done, onDone }: P & { done: FinishedRecording; onDone: () => void }) {
+  const splits = mileSplits(done.points, done.segStarts);
+  const slowest = Math.max(1, ...splits);
+  const when = new Date(done.startedAt);
+  const span = `${when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} to ${new Date(done.endedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <View style={styles.pad}>
+        <BackRow label="Move" onBack={onDone} />
+      </View>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Text style={styles.small}>{span}</Text>
+        <Text style={styles.h1}>Your {kindName(done.kind).toLowerCase()}</Text>
+        <View style={styles.card0}>
+          <RouteMap points={done.points} height={160} />
+        </View>
+        <View style={styles.stats}>
+          <Stat styles={styles} label="Distance" value={done.distanceMi.toFixed(2)} unit="miles" />
+          <Stat styles={styles} label="Time" value={clock(done.movingMs)} unit="moving" />
+          <Stat styles={styles} label="Climb" value={Math.round(done.climbFt).toLocaleString()} unit="feet" />
+        </View>
+        <View style={styles.card}>
+          <View style={styles.cardRow0}>
+            <LightningIcon size={20} color={colors.green} weight="bold" />
+            <Text style={[styles.strong, { flex: 1 }]}>{done.pts.toLocaleString()} Move points</Text>
+          </View>
+          <Text style={styles.small}>{done.kind === 'ride' ? 'For the ride' : 'Your steps on it'} · {done.today.toLocaleString()} from activities today</Text>
+          {splits.length > 0 && (
+            <View style={{ gap: 6, marginTop: 6 }}>
+              <Text style={styles.small}>{done.kind === 'ride' ? 'Each mile' : 'Pace each mile'}</Text>
+              {splits.map((s, i) => (
+                <View key={i} style={styles.splitRow}>
+                  <Text style={styles.splitLabel}>Mile {i + 1}</Text>
+                  <View style={styles.splitTrack}>
+                    <View style={[styles.splitBar, { width: `${Math.max(12, (s / slowest) * 100)}%` }]} />
+                  </View>
+                  <Text style={styles.splitTime}>{clock(s)}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+        <View style={styles.card}>
+          <View style={styles.cardRow0}>
+            <CheckIcon size={18} color={colors.green} weight="bold" />
+            <Text style={[styles.body, { flex: 1 }]}>Saved to Hound</Text>
+          </View>
+          {done.healthSaved && (
+            <View style={styles.cardRow0}>
+              <CheckIcon size={18} color={colors.green} weight="bold" />
+              <Text style={[styles.body, { flex: 1 }]}>Saved to {healthName}, with the route</Text>
+            </View>
+          )}
+        </View>
+      </ScrollView>
+      <View style={styles.bottom}>
+        <Pressable onPress={onDone} style={styles.primary} accessibilityRole="button">
+          <Text style={styles.primaryText}>Done</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+function makeStyles(colors: Palette) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.bg },
+    pad: { paddingHorizontal: 12 },
+    scroll: { padding: 16, gap: 12, paddingBottom: 30 },
+    h1: { fontFamily: font.headingSemibold, fontSize: 26, color: colors.text },
+    small: { fontSize: 13, color: withAlpha(colors.text, 0.65), lineHeight: 18 },
+    body: { fontSize: 15, color: colors.text },
+    strong: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    tile: { width: '48%', flexGrow: 1, minHeight: 92, borderRadius: 18, padding: 14, gap: 4, backgroundColor: colors.surface, borderWidth: 2, borderColor: 'transparent' },
+    tileOn: { borderColor: colors.accent },
+    tileName: { fontFamily: font.headingSemibold, fontSize: 16, color: colors.text },
+    card0: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surface },
+    card: { borderRadius: 18, padding: 14, gap: 6, backgroundColor: colors.surface },
+    cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, backgroundColor: colors.surface },
+    cardRow0: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
+    gpsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+    bottom: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.12) },
+    two: { flexDirection: 'row', gap: 10 },
+    primary: { minHeight: 56, borderRadius: 16, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+    primaryText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 17 },
+    secondary: { flex: 1, minHeight: 56, borderRadius: 16, backgroundColor: withAlpha(colors.accent, 0.16), alignItems: 'center', justifyContent: 'center' },
+    secondaryText: { color: colors.accentActive, fontFamily: font.headingSemibold, fontSize: 17 },
+    dark: { flex: 1, minHeight: 56, borderRadius: 16, backgroundColor: '#1d1c2b', alignItems: 'center', justifyContent: 'center' },
+    mapTop: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 6 },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.94)' },
+    chipText: { fontFamily: font.headingSemibold, fontSize: 13.5, color: '#1d1c2b' },
+    liveBody: { padding: 16, gap: 12 },
+    clock: { fontFamily: font.headingSemibold, fontSize: 52, color: colors.text, fontVariant: ['tabular-nums'] },
+    stats: { flexDirection: 'row', gap: 8 },
+    stat: { flex: 1, borderRadius: 16, padding: 12, gap: 2, backgroundColor: colors.surface },
+    statValue: { fontFamily: font.headingSemibold, fontSize: 22, color: colors.text },
+    splitRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    splitLabel: { width: 52, fontSize: 13, color: colors.text },
+    splitTrack: { flex: 1, height: 8 },
+    splitBar: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    splitTime: { width: 56, textAlign: 'right', fontSize: 13, color: colors.text },
+  });
+}

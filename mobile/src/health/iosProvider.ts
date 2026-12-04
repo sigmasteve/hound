@@ -8,6 +8,7 @@ import {
   queryStatisticsCollectionForQuantity,
   queryWorkoutSamples,
   requestAuthorization,
+  saveWorkoutSample,
   WorkoutActivityType,
 } from '@kingstinct/react-native-healthkit';
 import type {
@@ -18,7 +19,9 @@ import type {
   HealthSnapshot,
   StepBucket,
   WorkoutSample,
+  WorkoutToSave,
 } from './types';
+import { HAS_HEALTH_WRITE } from './nativeBuild';
 import { appLabel, pickSessions } from './dedupeWorkouts';
 import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
@@ -514,6 +517,56 @@ export const iosHealthProvider: HealthProvider = {
   async requestHeartRateAccess(): Promise<boolean> {
     try {
       await requestAuthorization({ toRead: READ_TYPES, toShare: [] });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  // 0317: the workout, its route, and a ride's cycling distance (a walk's
+  // distance is already in Health from the phone and watch, so only the
+  // workout's total carries it). Asked for the first time it's needed.
+  async saveWorkout(w: WorkoutToSave): Promise<boolean> {
+    if (!HAS_HEALTH_WRITE) return false;
+    const type =
+      w.kind === 'walk'
+        ? WorkoutActivityType.walking
+        : w.kind === 'run'
+          ? WorkoutActivityType.running
+          : w.kind === 'hike'
+            ? WorkoutActivityType.hiking
+            : w.kind === 'ride'
+              ? WorkoutActivityType.cycling
+              : WorkoutActivityType.traditionalStrengthTraining;
+    try {
+      await requestAuthorization({
+        toRead: [],
+        toShare: ['HKWorkoutTypeIdentifier', 'HKWorkoutRouteTypeIdentifier', 'HKQuantityTypeIdentifierDistanceCycling'],
+      });
+      const quantities =
+        w.kind === 'ride' && (w.distanceM ?? 0) > 0
+          ? [{ quantityType: 'HKQuantityTypeIdentifierDistanceCycling' as const, quantity: w.distanceM as number, unit: 'm', startDate: w.start, endDate: w.end }]
+          : [];
+      const workout = await saveWorkoutSample(type, quantities, w.start, w.end, (w.distanceM ?? 0) > 0 ? { distance: w.distanceM } : undefined, {
+        HKIndoorWorkout: w.kind === 'strength',
+      });
+      const route = (w.route ?? []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      if (route.length >= 2) {
+        await workout
+          .saveWorkoutRoute(
+            route.map((p) => ({
+              latitude: p.lat,
+              longitude: p.lng,
+              altitude: p.alt ?? 0,
+              horizontalAccuracy: p.acc ?? 10,
+              verticalAccuracy: 10,
+              speed: p.speed ?? -1,
+              course: -1,
+              date: new Date(p.at),
+            })),
+          )
+          .catch(() => false);
+      }
       return true;
     } catch {
       return false;

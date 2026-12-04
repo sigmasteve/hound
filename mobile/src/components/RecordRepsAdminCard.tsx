@@ -1,0 +1,105 @@
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Text } from './Text';
+import { Card } from './Card';
+import { useTheme } from '../theme/ThemeContext';
+import { font, withAlpha, type Palette } from '../theme/tokens';
+import { adminSetRepConfig, getRecordRepsOverview, type RecordRepsOverview } from '../record/recordApi';
+
+// Admin → Overview → Fitness → Record & reps (0317): who records walks,
+// runs, hikes and rides from Hound, who counts reps and how, what went
+// wrong, and the camera's pose model (its address, and on or off).
+export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOverview) => void }) {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [data, setData] = useState<RecordRepsOverview | null | undefined>(undefined);
+  const [url, setUrl] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const onLoadedRef = useRef(onLoaded);
+  onLoadedRef.current = onLoaded;
+  const load = useCallback(() => {
+    getRecordRepsOverview().then((d) => {
+      setData(d);
+      if (d) {
+        setUrl(d.config.poseModelUrl);
+        onLoadedRef.current?.(d);
+      }
+    });
+  }, []);
+  useFocusEffect(load);
+
+  const save = async (nextUrl: string | null, camera: boolean | null) => {
+    setSaving(true);
+    try {
+      await adminSetRepConfig(nextUrl, camera);
+      load();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (data === undefined) return <ActivityIndicator color={colors.accent} />;
+  if (data === null)
+    return (
+      <Card elevated={false}>
+        <Text style={styles.warn}>Run 0317_record_and_reps.sql to see these numbers.</Text>
+      </Card>
+    );
+  const r = data.record;
+  const p = data.reps;
+  const kinds = (['walk', 'run', 'hike', 'ride'] as const).filter((k) => r.byKind[k]);
+  const ev = Object.entries(p.events7d);
+  const rows: [string, string][] = [
+    ['Recorded an activity, ever', `${r.tried}`],
+    ['Recorded this week', `${r.people7d} people · ${r.started7d} started · ${r.cancelled7d} thrown away`],
+    ...kinds.map((k): [string, string] => [`${k[0].toUpperCase()}${k.slice(1)}s this week`, `${r.byKind[k].count} by ${r.byKind[k].people} · ${r.byKind[k].miles} mi · ${r.byKind[k].minutes} min`]),
+    ['Saved to Health too, this week', `${r.healthSaved7d}`],
+    ['Counted reps, ever', `${p.tried}`],
+    ['Counted reps this week', `${p.people7d} people · ${p.sets7d} sets · ${p.reps7d.toLocaleString()} reps`],
+    ['How sets were counted', `Camera ${p.cameraSets7d} · Phone’s motion ${p.motionSets7d}`],
+    ['Sets fixed with −1 / +1', `${p.adjustedSets7d} of ${p.sets7d}`],
+    ['Top exercises', p.exercises7d.length ? p.exercises7d.map((e) => `${e.exercise} ${e.sets}`).join(' · ') : '–'],
+    ['Problems this week', ev.length ? ev.map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(' · ') : 'None'],
+  ];
+  return (
+    <Card style={{ gap: 12 }} elevated={false}>
+      <Text style={text.h4}>Record & reps</Text>
+      {rows.map(([label, value]) => (
+        <View key={label} style={styles.row}>
+          <Text style={styles.label}>{label}</Text>
+          <Text style={styles.value}>{value}</Text>
+        </View>
+      ))}
+      <View style={styles.row}>
+        <View style={styles.switchRow}>
+          <Text style={[styles.value, { flex: 1 }]}>Count with the camera</Text>
+          <Switch value={data.config.cameraEnabled} disabled={saving} onValueChange={(v) => save(null, v)} accessibilityLabel="Count with the camera" />
+        </View>
+        <Text style={styles.label}>The pose model (MoveNet Lightning, .tflite), downloaded once by each phone</Text>
+        <TextInput value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} style={styles.input} accessibilityLabel="Pose model address" />
+        {url !== data.config.poseModelUrl && (
+          <Pressable onPress={() => save(url.trim(), null)} disabled={saving} style={styles.btn} accessibilityRole="button">
+            <Text style={styles.btnText}>{saving ? 'Saving…' : 'Save the address'}</Text>
+          </Pressable>
+        )}
+      </View>
+    </Card>
+  );
+}
+
+function makeStyles(colors: Palette) {
+  return StyleSheet.create({
+    warn: { fontSize: 12.5, color: colors.amber },
+    row: { gap: 4, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.07) },
+    label: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
+    value: { fontFamily: font.heading, fontSize: 15, color: colors.text },
+    switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+    input: { minHeight: 44, borderWidth: 1, borderColor: withAlpha(colors.text, 0.15), borderRadius: 10, paddingHorizontal: 10, fontSize: 12.5, color: colors.text },
+    btn: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.accent },
+    btnText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 14 },
+  });
+}

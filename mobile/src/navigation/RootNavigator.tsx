@@ -32,6 +32,8 @@ import { PackFunStartScreen } from '../packFun/PackFunStartScreen';
 import { PackFunScreen } from '../packFun/PackFunScreen';
 import { FastingScreen } from '../fasting/FastingScreen';
 import { BreathlessScreen } from '../screens/BreathlessScreen';
+import { RecordScreen } from '../record/RecordScreen';
+import { RepsScreen } from '../reps/RepsScreen';
 import { HAS_3D, HAS_POSE } from '../health/nativeBuild';
 import { FastingGameScreen } from '../fasting/FastingGameScreen';
 import { FastingBoardScreen } from '../fasting/FastingBoardScreen';
@@ -588,6 +590,12 @@ export function RootNavigator() {
                 return <CameraCheckScreen onBack={() => navigation.goBack()} />;
               }}
             </Stack.Screen>
+            <Stack.Screen name="Record" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {({ navigation }) => <RecordScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
+            </Stack.Screen>
+            <Stack.Screen name="Reps" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {({ navigation }) => <RepsScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
+            </Stack.Screen>
             <Stack.Screen name="Breathless" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (
                 <BreathlessScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />
@@ -631,6 +639,8 @@ export function RootNavigator() {
                   onStartStrength={(templateId) => navigation.navigate('MoveStrength', { templateId })}
                   onSnack={() => navigation.navigate('MoveSnack', { source: 'self' })}
                   onOpenTogether={(packId) => navigation.navigate('MoveTogether', { packId })}
+                  onRecord={() => navigation.navigate('Record')}
+                  onReps={() => navigation.navigate('Reps')}
                 />
               )}
             </Stack.Screen>

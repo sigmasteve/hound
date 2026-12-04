@@ -79,6 +79,9 @@ export type RootStackParamList = {
   GLCheck: undefined;
   // Admin's camera check (1.3.0): frames through VisionCamera's frame processor.
   CameraCheck: undefined;
+  // 0317: record a walk, run, hike or ride; count reps.
+  Record: undefined;
+  Reps: undefined;
   // Move points (0270): the hub, a guided routine, a strength log.
   // log: open Log an activity straight away (a widget's link, 1.3.0).
   Move: { log?: boolean } | undefined;

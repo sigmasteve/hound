@@ -122,6 +122,10 @@ export interface HealthProvider {
   // asks per type; iPhone asked when Health was connected). False where
   // this build can't.
   requestHeartRateAccess?(): Promise<boolean>;
+  // Save a walk, run, hike or ride recorded in Hound (with its route), or a
+  // strength session (counted reps), to Health (0317; 1.3.0 builds,
+  // HAS_HEALTH_WRITE). False when it couldn't (not allowed, older build).
+  saveWorkout?(w: WorkoutToSave): Promise<boolean>;
   // The latest resting heart rate Health has, or null.
   getRestingHeartRate?(): Promise<number | null>;
   // What Health knows about these workouts beyond name, miles and minutes
@@ -153,4 +157,21 @@ export interface HealthProvider {
   // bedtime will, with requestSleepAccess.
   getSleepSince?(since: Date): Promise<SleepNight[]>;
   requestSleepAccess?(): Promise<boolean>;
+}
+
+// A workout Hound saves to Health (0317).
+export interface RoutePoint {
+  at: number; // ms
+  lat: number;
+  lng: number;
+  alt?: number | null; // meters
+  acc?: number | null; // meters
+  speed?: number | null; // meters a second
+}
+export interface WorkoutToSave {
+  kind: 'walk' | 'run' | 'hike' | 'ride' | 'strength';
+  start: Date;
+  end: Date;
+  distanceM?: number;
+  route?: RoutePoint[];
 }
