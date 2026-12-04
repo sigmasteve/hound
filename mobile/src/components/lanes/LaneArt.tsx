@@ -56,7 +56,7 @@ function Bowler({ v, x, pose, shirt }: { v: Perspective; x: number; pose: 'ready
   return (
     <G transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${k.toFixed(3)})`}>
       <Ellipse cx={0} cy={0} rx={30} ry={6} fill="#000" opacity={0.25} />
-      <Rect x={-18} y={-34} width={13} height={34} rx={5} fill="#2b2a3a" transform={pose === 'throw' ? 'rotate(-14 -12 -17)' : undefined} />
+      <Rect x={-18} y={-34} width={13} height={34} rx={5} fill="#2b2a3a" transform={pose === 'throw' ? 'rotate(-14 -12 -17)' : 'rotate(0)'} />
       <Rect x={5} y={-34} width={13} height={34} rx={5} fill="#2b2a3a" />
       <Rect x={-27} y={-86} width={54} height={56} rx={16} fill={shirt} />
       <SvgText x={0} y={-52} textAnchor="middle" fontSize={15} fontWeight="800" fill="#ffffff">
@@ -102,6 +102,7 @@ export function LaneArt({
   zoom = 0,
   sponsor,
   leader,
+  hideBall,
 }: {
   w: number;
   h: number;
@@ -123,6 +124,8 @@ export function LaneArt({
   sponsor?: { name: string; color: string } | null;
   // The frames board on the wall: who's leading, and their game today.
   leader?: { name: string; total: number; score: number; frames: LanesFrame[]; isMe: boolean } | null;
+  // The ball's in your finger (FlickSurface draws it), not your hound's hand.
+  hideBall?: boolean;
 }) {
   const v = laneView(w, h);
   const bx = (20 - board) * 1.064;
@@ -147,7 +150,10 @@ export function LaneArt({
   // The sponsor's name painted on the lane, between the dots and the arrows.
   const decal = sponsor ? L(v, 0, 330) : null;
   // The camera: scale up around the pin deck and bring it toward the middle.
-  let camera: string | undefined;
+  // Always a transform, never undefined: react-native-svg on a phone keeps
+  // the last one when the prop goes away, so the camera stayed zoomed in
+  // after a roll (Steve, Dec 2026).
+  let camera = 'translate(0 0) scale(1)';
   if (zoom > 0) {
     const f = L(v, 0, HEAD_PIN + 16);
     const z = zoom * zoom * (3 - 2 * zoom);
@@ -192,9 +198,9 @@ export function LaneArt({
         x={w / 2}
         y={maskTop + (v.y0 - maskTop) * 0.1 + signH * 0.7}
         textAnchor="middle"
-        fontSize={Math.max(10, Math.min(16, signH * 0.62))}
+        fontSize={Math.max(7, Math.min(16, signH * 0.62, (signW - 18) / (signText.length * 0.78)))}
         fontWeight="800"
-        letterSpacing={1.5}
+        letterSpacing={signText.length > 14 ? 0.5 : 1.5}
         fill={sign === 'HOUND' ? '#ffffff' : '#1d1c2b'}
       >
         {signText.toUpperCase()}
@@ -252,7 +258,7 @@ export function LaneArt({
       })}
       {ball && <Ball v={v} x={ball.x} y={ball.y} heavy={heavy} />}
       <Bowler v={v} x={bx} pose={pose} shirt={shirt} />
-      {!ball && pose === 'ready' && <Ball v={v} x={bx + 2} y={-40} heavy={heavy} />}
+      {!ball && pose === 'ready' && !hideBall && <Ball v={v} x={bx + 2} y={-40} heavy={heavy} />}
       </G>
     </Svg>
   );

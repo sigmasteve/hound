@@ -79,6 +79,11 @@ Steve merges fast, often before the next message. So, every time:
 
 ## Sports fields are 2.5D
 
+A camera that zooms (a `<G transform>`) always gets a transform string,
+"translate(0 0) scale(1)" when it's off, never undefined: on a phone
+react-native-svg keeps the last transform when the prop goes away, so
+Kennel Lanes stayed zoomed on the pins after a roll (Dec 2026).
+
 Every sport's field is drawn in perspective, like Soccer's pitch and
 Baseball's ballpark: seen from behind the near end, the far end narrower,
 a stand of fans behind it, players with shadows that shrink with
@@ -229,10 +234,12 @@ pins and the stand behind the far end; the camera pushes in on the pins
 as the ball arrives. A Global's sponsor is on the sign over the pins,
 painted on the lane and on the frames board on the wall, which shows
 who's leading and their frames today (`lanes_state`'s `leader`, Steve's
-ask). You drag along the line (the board), then swipe up the pinned pad
-(`challenges/lanesSwipe.ts`: the direction is the line, the speed at the
-end the speed, the bow the hook) or use the meters ("Roll with", kept on
-the phone). The server rolls it (`lanes_roll` → `lanes_lane`, then
+ask). You drag sideways on the lane to move along the line (the board),
+then swipe the ball up the lane itself (`components/FlickSurface.tsx`,
+Steve: "use my finger on the game screen itself"; the ball follows your
+finger with a trail; `challenges/lanesSwipe.ts`: the direction is the
+line, the speed at the end the speed, the bow the hook) or use the meters
+("Roll with", kept on the phone). The server rolls it (`lanes_roll` → `lanes_lane`, then
 `lanes_deck`: a small physics run of the ball and the pins, so the pocket
 carries and the nose leaves splits) and the app only plays the result
 back. Move points open the frames (3, then 1 per 1,000); 1,500 strength
@@ -241,8 +248,9 @@ every day's game, or the best N days (`lanes_games.best_days`, Create's
 "Best 3 of 7"). Admin → Overview → Games → Kennel Lanes.
 
 Ramp Roll (0312/0314, `RampRollScreen.tsx`, kind `ramproll`, Global-first)
-is an arcade lane with a ring target: nine balls a game, flicked up the
-pad (`flickToRoll`) or rolled with the meters. The lane goes through
+is an arcade lane with a ring target: nine balls a game, grabbed and
+flicked up the lane itself (`FlickSurface`, `flickToRoll`) or rolled with
+the meters. The lane goes through
 `project()` up to the hop; the target stands behind it in the server's own
 numbers (u across, v up; `components/ramp/RampArt.tsx`'s `RINGS` and
 `POCKETS` mirror `ramp_land`, so change them together). One game a day is
