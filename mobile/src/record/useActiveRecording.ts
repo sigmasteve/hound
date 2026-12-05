@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import {
   getActiveRecording,
   onRecording,
   type ActiveRecording,
-} from "./recorder";
+} from './recorder';
 
 // The walk, run, hike or ride being recorded right now, or null, with a
 // tick every second while one is going so a clock drawn from it runs.
