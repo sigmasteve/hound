@@ -256,7 +256,10 @@ are, so the server's roll plays back the same way: inches become feet,
 camera over its shoulder, then riding the ball, then in on the pins
 (`zoom`). The frames board and the sign are on the wall over the pins in
 LED dots (`components/lanes/ledBoard.ts`: a 5×7 font painted into a
-texture, since a phone's 3D scene can't draw text).
+texture, since a phone's 3D scene can't draw text). Three looks (Steve:
+"lighter colors ... more fun"), a pill beside 3D, kept on the phone: Day
+(bright, the default), Fun (candy colours) and Night (the dark alley);
+`LOOKS` in Lane3D.tsx.
 
 Ramp Roll (0312/0314, `RampRollScreen.tsx`, kind `ramproll`, Global-first)
 is an arcade lane with a ring target: nine balls a game, grabbed and

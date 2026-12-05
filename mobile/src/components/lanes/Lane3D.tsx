@@ -26,7 +26,48 @@ const LANE_END = 760 / 12;
 const BALL_R = 4.3 / 12;
 const HEAD_Z = Z(720);
 
+// The lane's look (Steve, Dec 2026: "lighter colors ... more fun", a
+// choice): Day (bright, the default), Night (the dark alley it started
+// as) and Fun (candy colours). Kept on the phone by LanesScreen.
+export type LaneLook = 'day' | 'night' | 'fun';
+interface Look {
+  bg: string;
+  fog: [number, number];
+  sky: string;
+  ground: string;
+  hemi: number;
+  sun: number;
+  deck: number;
+  approach: string;
+  pinDeck: string;
+  others: string;
+  gutter: string;
+  cap: string;
+  curtain: string;
+  wall: string;
+  strip: string;
+  steps: string;
+}
+const LOOKS: Record<LaneLook, Look> = {
+  night: {
+    bg: '#141420', fog: [40, 95], sky: '#e6e2ff', ground: '#3a3046', hemi: 1.1, sun: 1.1, deck: 25,
+    approach: '#d9b98a', pinDeck: '#f6e3c0', others: '#b9a586', gutter: '#3b3a4a', cap: '#26243d',
+    curtain: '#0b0a14', wall: '#2b2950', strip: '#7b6ee0', steps: '#2b2a3a',
+  },
+  day: {
+    bg: '#dbe8f6', fog: [70, 160], sky: '#ffffff', ground: '#d8ccb0', hemi: 1.7, sun: 1.3, deck: 15,
+    approach: '#efd6aa', pinDeck: '#fbefd8', others: '#ead7b2', gutter: '#a9b4c8', cap: '#cfd9e8',
+    curtain: '#3d4a66', wall: '#f4f7fc', strip: '#7b6ee0', steps: '#c3cede',
+  },
+  fun: {
+    bg: '#ffe0f0', fog: [70, 160], sky: '#fff7dc', ground: '#a9dcff', hemi: 1.8, sun: 1.3, deck: 15,
+    approach: '#ffe08a', pinDeck: '#fff4cc', others: '#ffd6a8', gutter: '#4f9fe0', cap: '#ff7aa8',
+    curtain: '#3b2f8f', wall: '#fff1a8', strip: '#46b37a', steps: '#9d8cff',
+  },
+};
+
 export interface Lane3DProps {
+  look?: LaneLook;
   w: number;
   h: number;
   board: number;
@@ -46,7 +87,7 @@ export interface Lane3DProps {
 export function Lane3D(props: Lane3DProps) {
   const { w, h } = props;
   return (
-    <View style={{ width: w, height: h, backgroundColor: '#141420' }}>
+    <View style={{ width: w, height: h, backgroundColor: LOOKS[props.look ?? 'day'].bg }}>
       {/* flat: no tone mapping, so the colours are the hex they're given
           (the default muted the purple shirt to navy, Dec 2026). A
           narrower view brings the far end, and the pins, closer. */}
@@ -57,7 +98,8 @@ export function Lane3D(props: Lane3DProps) {
   );
 }
 
-function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zoom = 0, hideBall, sign = 'HOUND', sponsor, leader }: Lane3DProps) {
+function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', heavy, guide, zoom = 0, hideBall, sign = 'HOUND', sponsor, leader }: Lane3DProps) {
+  const L = LOOKS[look];
   const bx = X((20 - board) * 1.064);
   const movingBy = new Map((moving ?? []).map((m) => [m.p, m]));
   const wood = useWood();
@@ -73,11 +115,11 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
   );
   return (
     <>
-      <color attach="background" args={['#141420']} />
-      <fog attach="fog" args={['#141420', 40, 95]} />
-      <hemisphereLight args={['#e6e2ff', '#3a3046', 1.1]} />
-      <directionalLight position={[4, 14, 20]} intensity={1.1} color="#fff4e0" />
-      <pointLight position={[0, 4, 58]} intensity={25} distance={18} color="#fff0cc" />
+      <color attach="background" args={[L.bg]} />
+      <fog attach="fog" args={[L.bg, L.fog[0], L.fog[1]]} />
+      <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
+      <directionalLight position={[4, 14, 20]} intensity={L.sun} color="#fff4e0" />
+      <pointLight position={[0, 4, 58]} intensity={L.deck} distance={18} color="#fff0cc" />
       <CameraRig bx={bx} ball={ball ?? null} zoom={zoom} />
 
       {/* This lane, its approach, the pin deck, the foul line. */}
@@ -87,11 +129,11 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, (HEAD_Z - 2.5 + LANE_END) / 2]}>
         <planeGeometry args={[LANE_HALF * 2, LANE_END - HEAD_Z + 2.5]} />
-        <meshStandardMaterial color="#f6e3c0" roughness={0.3} />
+        <meshStandardMaterial color={L.pinDeck} roughness={0.3} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, -7]}>
         <planeGeometry args={[LANE_HALF * 2 + 1.6, 14]} />
-        <meshStandardMaterial color="#d9b98a" roughness={0.4} />
+        <meshStandardMaterial color={L.approach} roughness={0.4} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
         <planeGeometry args={[LANE_HALF * 2, 0.06]} />
@@ -115,16 +157,16 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
         <React.Fragment key={s}>
           <mesh rotation={[Math.PI / 2, 0, Math.PI]} position={[s * (LANE_HALF + 0.19), 0.02, LANE_END / 2]}>
             <cylinderGeometry args={[0.19, 0.19, LANE_END, 14, 1, true, 0, Math.PI]} />
-            <meshStandardMaterial color="#3b3a4a" roughness={0.5} metalness={0.3} side={THREE.DoubleSide} />
+            <meshStandardMaterial color={L.gutter} roughness={0.5} metalness={0.3} side={THREE.DoubleSide} />
           </mesh>
           <mesh position={[s * (LANE_HALF + 0.6), 0.17, LANE_END / 2 - 7]}>
             <boxGeometry args={[0.45, 0.35, LANE_END + 14]} />
-            <meshStandardMaterial color="#26243d" roughness={0.5} />
+            <meshStandardMaterial color={L.cap} roughness={0.5} />
           </mesh>
           {[1, 2].map((n) => (
             <mesh key={n} rotation={[-Math.PI / 2, 0, 0]} position={[s * n * (LANE_HALF * 2 + 1.5), 0, LANE_END / 2]}>
               <planeGeometry args={[LANE_HALF * 2, LANE_END]} />
-              <meshStandardMaterial map={wood} color="#b9a586" roughness={0.3} />
+              <meshStandardMaterial map={wood} color={L.others} roughness={0.3} />
             </mesh>
           ))}
         </React.Fragment>
@@ -132,18 +174,19 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
       {/* The pit's curtain, the lit wall over it, and the stand above. */}
       <mesh position={[0, 1.3, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[30, 2.6]} />
-        <meshStandardMaterial color="#0b0a14" roughness={1} />
+        <meshStandardMaterial color={L.curtain} roughness={1} />
       </mesh>
       <mesh position={[0, 8.4, LANE_END + 1.3]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[40, 11.6]} />
-        <meshStandardMaterial color="#2b2950" roughness={0.9} />
+        {/* Unlit: the lights are behind it, so a lit wall came out grey. */}
+        <meshBasicMaterial color={L.wall} />
       </mesh>
       <mesh position={[0, 2.68, LANE_END + 1.25]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[30, 0.16]} />
-        <meshBasicMaterial color="#7b6ee0" />
+        <meshBasicMaterial color={L.strip} />
       </mesh>
       <WallBoard sign={sign} sponsor={sponsor ?? null} leader={leader ?? null} />
-      <Stand />
+      <Stand steps={L.steps} />
 
       {/* The pins: standing on their spots, or where the replay has them. */}
       {PIN_SPOTS.map((sp, i) => {
@@ -291,7 +334,7 @@ function Hound({ x, throwing }: { x: number; throwing: boolean }) {
 }
 
 const SHIRTS = ['#7b6ee0', '#ffd24a', '#e5484d', '#4f9fe0', '#46b37a', '#f08a24'];
-function Stand() {
+function Stand({ steps }: { steps: string }) {
   const fans = useMemo(() => {
     const out: { x: number; row: number; c: string; fur: string }[] = [];
     for (let row = 0; row < 4; row++)
@@ -306,7 +349,7 @@ function Stand() {
       {[0, 1, 2, 3].map((row) => (
         <mesh key={row} position={[0, 3.2 + row * 1.1, row * 1.4]}>
           <boxGeometry args={[34, 0.6, 1.4]} />
-          <meshStandardMaterial color="#2b2a3a" roughness={0.8} />
+          <meshStandardMaterial color={steps} roughness={0.8} />
         </mesh>
       ))}
       {fans.map((f, i) => (

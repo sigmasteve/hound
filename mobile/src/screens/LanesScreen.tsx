@@ -27,7 +27,7 @@ import { swipeToRoll, type SwipePoint } from '../challenges/lanesSwipe';
 import { buzz } from '../celebrate/feedback';
 import { HAS_3D } from '../health/nativeBuild';
 import { isStagingApp } from '../lib/appVersion';
-import type { Lane3DProps } from '../components/lanes/Lane3D';
+import type { Lane3DProps, LaneLook } from '../components/lanes/Lane3D';
 import { recordSponsorViews, sponsorColor } from '../challenges/globalChallenges';
 
 // Kennel Lanes (0313), at the line: the day's score sheet, the lane seen
@@ -44,6 +44,13 @@ const MODE_KEY = 'hound.lanes.rollWith';
 // The 3D lane (components/lanes/Lane3D.tsx), on staging for now, on a 1.3.0
 // build only, kept on the phone.
 const VIEW_KEY = 'hound.lanes.3d';
+// The 3D lane's look: Day (the default), Fun or Night, kept on the phone.
+const LOOK_KEY = 'hound.lanes.3dLook';
+const LOOKS: { id: LaneLook; label: string }[] = [
+  { id: 'day', label: 'Day' },
+  { id: 'fun', label: 'Fun' },
+  { id: 'night', label: 'Night' },
+];
 const CAN_3D = HAS_3D && isStagingApp();
 let Lane3DView: React.ComponentType<Lane3DProps> | null = null;
 function lane3D(): React.ComponentType<Lane3DProps> | null {
@@ -137,13 +144,15 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   const [rollAt, setRollAt] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [in3D, setIn3D] = useState(false);
+  const [look, setLook] = useState<LaneLook>('day');
   const busy = useRef(false);
   const pending = useRef<LanesState | null>(null);
 
   useEffect(() => {
-    AsyncStorage.multiGet([MODE_KEY, BOARD_KEY, VIEW_KEY])
-      .then(([[, m], [, b], [, v]]) => {
+    AsyncStorage.multiGet([MODE_KEY, BOARD_KEY, VIEW_KEY, LOOK_KEY])
+      .then(([[, m], [, b], [, v], [, lk]]) => {
         if (CAN_3D && v === '1') setIn3D(true);
+        if (lk === 'day' || lk === 'fun' || lk === 'night') setLook(lk);
         if (m === 'swipe' || m === 'meters') setModeState(m);
         const n = Number(b);
         if (n >= 5 && n <= 35) setBoardState(n);
@@ -159,6 +168,12 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
     const next = !in3D;
     setIn3D(next);
     AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
+  };
+  const nextLook = () => {
+    const i = LOOKS.findIndex((x) => x.id === look);
+    const n = LOOKS[(i + 1) % LOOKS.length].id;
+    setLook(n);
+    AsyncStorage.setItem(LOOK_KEY, n).catch(() => {});
   };
   const setBoard = useCallback((b: number) => {
     const n = clamp(Math.round(b), 5, 35);
@@ -275,7 +290,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   if (!s) {
     return (
       <SafeAreaView style={styles.root}>
-        <Header styles={styles} colors={colors} onBack={onBack} in3D={in3D} onFlip3D={CAN_3D ? flip3D : undefined} />
+        <Header styles={styles} colors={colors} onBack={onBack} in3D={in3D} onFlip3D={CAN_3D ? flip3D : undefined} look={look} onNextLook={nextLook} />
         {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
       </SafeAreaView>
     );
@@ -308,7 +323,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <Header styles={styles} colors={colors} onBack={onBack} in3D={in3D} onFlip3D={CAN_3D ? flip3D : undefined} />
+      <Header styles={styles} colors={colors} onBack={onBack} in3D={in3D} onFlip3D={CAN_3D ? flip3D : undefined} look={look} onNextLook={nextLook} />
       <View style={styles.strip}>
         <Text style={styles.small}>
           Day {s.dayNo} of {s.days} · today {s.game.score}
@@ -323,6 +338,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
         {size.w > 0 && (
           <LaneView
             in3D={in3D}
+            look={look}
             w={size.w}
             h={size.h}
             board={board}
@@ -512,11 +528,16 @@ function Header({
   onBack,
   in3D,
   onFlip3D,
+  look,
+  onNextLook,
 }: {
   styles: Styles;
   colors: Palette;
   onBack: () => void;
   in3D?: boolean;
+  // In 3D: the look (Day, Fun, Night), a tap for the next.
+  look?: LaneLook;
+  onNextLook?: () => void;
   // Staging only (CAN_3D): the 3D lane on or off.
   onFlip3D?: () => void;
 }) {
@@ -526,6 +547,17 @@ function Header({
         <ArrowLeftIcon size={22} color={colors.accent} />
       </Pressable>
       <Text style={styles.title}>Kennel Lanes</Text>
+      {onFlip3D && in3D && onNextLook && (
+        <Pressable
+          onPress={onNextLook}
+          hitSlop={6}
+          style={styles.chip3D}
+          accessibilityRole="button"
+          accessibilityLabel={`The lane's look: ${LOOKS.find((x) => x.id === look)?.label}. Tap for the next`}
+        >
+          <Text style={styles.chip3DText}>{LOOKS.find((x) => x.id === look)?.label ?? 'Day'}</Text>
+        </Pressable>
+      )}
       {onFlip3D && (
         <Pressable
           onPress={onFlip3D}
