@@ -532,6 +532,13 @@ top of Move, which becomes "Your walk is recording" while one is going).
   label (`HoundBadge`). Your hound walks the route live too: `RouteMap`'s
   `finish` draws it at where you are (`useRouteHound`) on Record's map
   before and during the walk.
+- Past ones (0321, Steve: "how do you find my Hound workout from yesterday
+  if I wanted to share it"): Move → Your walks & rides (shown once there's
+  one; `record/RecordingsScreen.tsx`) lists every recording, newest first,
+  20 at a time (`my_past_recordings(p_before, p_limit)`), the same cards
+  with the day. Sharing one counts (`note_recording_share`, through
+  ShareSheet's `onShared`), and Record & reps on Admin shows who shared
+  and who looked back (`recording_list_views`).
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),

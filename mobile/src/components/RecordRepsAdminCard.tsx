@@ -58,6 +58,8 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
     ['Recorded this week', `${r.people7d} people · ${r.started7d} started · ${r.cancelled7d} thrown away`],
     ...kinds.map((k): [string, string] => [`${k[0].toUpperCase()}${k.slice(1)}s this week`, `${r.byKind[k].count} by ${r.byKind[k].people} · ${r.byKind[k].miles} mi · ${r.byKind[k].minutes} min`]),
     ['Saved to Health too, this week', `${r.healthSaved7d}`],
+    ['Looked back at past ones this week', `${r.pastPeople7d} people`],
+    ['Routes shared', `${r.shared7d} this week · ${r.sharedPeople} people ever`],
     ['Counted reps, ever', `${p.tried}`],
     ['Counted reps this week', `${p.people7d} people · ${p.sets7d} sets · ${p.reps7d.toLocaleString()} reps`],
     ['How sets were counted', `Camera ${p.cameraSets7d} · Phone’s motion ${p.motionSets7d}`],

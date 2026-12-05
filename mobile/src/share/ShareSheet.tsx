@@ -19,7 +19,7 @@ import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from './shareImage';
 // card still works, with the Hound logo and the website instead.
 const FOOTER_KEY = 'hound:share-footer';
 
-export function ShareSheet({ content, onClose }: { content: ShareContent; onClose: () => void }) {
+export function ShareSheet({ content, onClose, onShared }: { content: ShareContent; onClose: () => void; onShared?: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { height } = useWindowDimensions();
@@ -61,6 +61,7 @@ export function ShareSheet({ content, onClose }: { content: ShareContent; onClos
     setSharing(true);
     try {
       await shareCardImage(cardRef, shareText(content, inviteUrl));
+      onShared?.();
     } catch (e) {
       Alert.alert("Couldn't share", e instanceof Error ? e.message : 'Try again.');
     } finally {

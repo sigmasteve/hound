@@ -81,6 +81,8 @@ export type RootStackParamList = {
   CameraCheck: undefined;
   // 0317: record a walk, run, hike or ride; count reps.
   Record: undefined;
+  // 0321: every walk, run, hike and ride recorded in Hound.
+  Recordings: undefined;
   Reps: undefined;
   // Move points (0270): the hub, a guided routine, a strength log.
   // log: open Log an activity straight away (a widget's link, 1.3.0).
