@@ -198,6 +198,19 @@ supports iPad, the iPad 13" set (2064 × 2752). `frame.py` takes raw
 screenshots and a caption and writes finished images into
 `screenshots/out/`. Six, in this order, captions as given:
 
+1.3.0's iPhone set (App Store Connect's 6.1"/6.3" set, 1206 × 2622) is
+the three below, then 1.2.0's six as they were. The 3D lane is staging
+only, so it stays out of store screenshots until it ships; walk maps get
+their street names blurred before upload.
+
+| New | Screen | Caption |
+|---|---|---|
+| 1 | Today: Your day's rings and Up next | Your steps, your fast, your moves. |
+| 2 | Move: a walk recorded in Hound, your hound on the route | Take your hound for a walk. |
+| 3 | Fasting: the clock and its stage games | Fasting, with a game at every stage. |
+
+For later sets, the full list:
+
 | # | Screen to capture | Caption |
 |---|---|---|
 | 1 | Today: Your day's rings (Steps, Fasting, Move) and Up next | Your steps, your fast, your moves. |
