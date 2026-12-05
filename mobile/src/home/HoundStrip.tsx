@@ -21,6 +21,10 @@ import type { HoundProfile } from '../growth/growth';
 // Cleaner (Steve, Dec 2026): on an ordinary day it's a slim row, the
 // hound's head and its mood in one line; the big strip is for its first
 // three days and its birthday.
+//
+// Fetch Trail (0328, Steve: "on the Today screen on the Hound card ... and
+// the leaderboard as well") goes under it, inside the same card, as
+// `extra` (FetchTrailToday: where you stand today and the top three).
 
 const MOOD: Record<Kennel['mood'], string> = {
   happy: 'is happy',
@@ -41,7 +45,7 @@ export function houndStripOnTop(onPref: boolean, profile: HoundProfile | null): 
   return onPref || !!profile?.isBirthday;
 }
 
-export function HoundStrip({ kennel, profile, onPress }: { kennel: Kennel; profile: HoundProfile | null; onPress: () => void }) {
+export function HoundStrip({ kennel, profile, onPress, extra }: { kennel: Kennel; profile: HoundProfile | null; onPress: () => void; extra?: React.ReactNode }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const rank = rankForLevel(levelProgressForXp(kennel.xpTotal).level);
@@ -76,12 +80,24 @@ export function HoundStrip({ kennel, profile, onPress }: { kennel: Kennel; profi
     />
   );
 
+  // With something under it, the card is the outer box and the strip sits flat in it.
+  const hasExtra = extra != null && extra !== false;
+  const inCard = (body: React.ReactElement) =>
+    hasExtra ? (
+      <View style={[styles.card, birthday && styles.party]}>
+        {body}
+        {extra}
+      </View>
+    ) : (
+      body
+    );
+
   if (!birthday && !isNew) {
     const said = moodLine(kennel);
-    return (
+    return inCard(
       <Pressable
         onPress={onPress}
-        style={({ pressed }) => [styles.slim, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [styles.slim, hasExtra && styles.flat, pressed && { opacity: 0.85 }]}
         accessibilityRole="button"
         accessibilityLabel={`${said} Open the Kennel`}
       >
@@ -93,14 +109,14 @@ export function HoundStrip({ kennel, profile, onPress }: { kennel: Kennel; profi
           {said.slice(kennel.name.length)}
         </Text>
         <CaretRightIcon size={15} color={colors.accentActive} />
-      </Pressable>
+      </Pressable>,
     );
   }
 
-  return (
+  return inCard(
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.strip, birthday && styles.party, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.strip, birthday && styles.party, hasExtra && styles.flat, pressed && { opacity: 0.85 }]}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${line} Open the Kennel`}
     >
@@ -119,7 +135,7 @@ export function HoundStrip({ kennel, profile, onPress }: { kennel: Kennel; profi
           <CaretRightIcon size={13} color={colors.accentActive} />
         </View>
       </View>
-    </Pressable>
+    </Pressable>,
   );
 }
 
@@ -141,6 +157,8 @@ function makeStyles(colors: Palette) {
     slimText: { flex: 1, fontSize: 14, lineHeight: 19, color: withAlpha(colors.text, 0.75) },
     slimName: { fontFamily: font.headingSemibold, color: colors.text },
     party: { borderWidth: 1.5, borderColor: withAlpha('#f0c24a', 0.6) },
+    card: { borderRadius: 18, backgroundColor: colors.surface, overflow: 'hidden' },
+    flat: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 },
     art: { width: 100, height: 96, alignItems: 'center', justifyContent: 'center' },
     title: { fontSize: 16.5, fontFamily: font.headingSemibold, color: colors.text },
     line: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.7) },

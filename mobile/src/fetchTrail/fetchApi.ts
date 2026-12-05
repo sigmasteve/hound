@@ -48,6 +48,10 @@ export interface FetchState {
   items: FetchItem[];
   equipped: TrailLooks;
   speed: TrailSpeed;
+  // Your place today among everyone's best runs (null before your first
+  // run), and how many ran (0328).
+  myPlace: number | null;
+  runners: number;
 }
 
 export async function getFetchState(now = new Date()): Promise<FetchState> {
@@ -76,6 +80,8 @@ export async function getFetchState(now = new Date()): Promise<FetchState> {
     speed: d.speed
       ? { start: num(d.speed.start) || DEFAULT_SPEED.start, per100: num(d.speed.per100), max: num(d.speed.max) || DEFAULT_SPEED.max }
       : DEFAULT_SPEED,
+    myPlace: d.my_place == null ? null : num(d.my_place),
+    runners: num(d.runners),
   };
 }
 

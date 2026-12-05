@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { BackRow } from '../components/HomeButton';
@@ -16,6 +15,7 @@ import { HAS_3D } from '../health/nativeBuild';
 import { buyGolden, finishRun, getFetchState, noteFetch, startRun, spendGear, type FetchState } from './fetchApi';
 import { GEAR, GEAR_SAYS, type GearKey } from './gear';
 import { houndLookOf } from './houndLook';
+import { FetchBoard, GoldenBone, placeLine } from './FetchBoard';
 import { fetchScore, meterMultiplier } from './score';
 import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
 import type { CrashKind, TrailEvent } from './trailWorld';
@@ -49,14 +49,6 @@ function trail3D() {
     return null;
   }
   return Trail3D;
-}
-
-function GoldenBone({ size = 30 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size * 0.6} viewBox="0 0 34 20">
-      <Path d="M7 4a4 4 0 1 1 3 5h14a4 4 0 1 1 3-5 4 4 0 1 1-3 11H10a4 4 0 1 1-3-11z" fill="#ffd24a" stroke="#a87a12" strokeWidth={1.5} />
-    </Svg>
-  );
 }
 
 export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; onOpenShop: () => void }) {
@@ -413,6 +405,16 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
           <Text style={styles.shopText}>Trail shop · boards, rockets, trails</Text>
           <Text style={styles.shopGo}>›</Text>
         </Pressable>
+        {st ? (
+          // Today's runs, always here (0328), not only after a run.
+          <View style={styles.boardBox}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.label}>TODAY’S RUNS</Text>
+              <Text style={styles.muted}>{placeLine(st)}</Text>
+            </View>
+            <FetchBoard st={st} />
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={styles.pinned}>
@@ -490,6 +492,7 @@ function makeStyles(colors: Palette) {
     shopRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: 12, paddingHorizontal: 12, backgroundColor: colors.surface },
     shopText: { flex: 1, fontSize: 14.5, fontFamily: font.headingSemibold, color: colors.text },
     shopGo: { fontSize: 20, color: colors.accentActive },
+    boardBox: { gap: 8, borderRadius: 12, padding: 12, backgroundColor: colors.surface, marginTop: 4 },
     pinned: { paddingHorizontal: 16, paddingBottom: 8, paddingTop: 4 },
     hint: { minHeight: 50, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },

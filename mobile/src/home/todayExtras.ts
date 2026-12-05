@@ -144,7 +144,9 @@ export type TodayTap =
   | 'breathless'
   // 0322: the Move ring while a walk is recording (showing, and tapped).
   | 'recording_seen'
-  | 'recording';
+  | 'recording'
+  // 0328: Fetch Trail on the Hound card.
+  | 'fetch_trail';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;
