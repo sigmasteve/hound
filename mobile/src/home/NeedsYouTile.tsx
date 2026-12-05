@@ -57,6 +57,7 @@ export function UpNextTile({
       <Tile
         label={count > 0 ? `Up next · ${count} waiting` : 'Up next'}
         wide
+        holdsButtons
         onPress={onOpen}
         accessibilityLabel={`Up next, ${count} waiting. Open`}
         accessory={
@@ -86,7 +87,7 @@ export function UpNextTile({
               <Text style={styles.playBigText}>Play your turns ({turns})</Text>
             </Pressable>
             <View style={styles.firstRow}>
-              <Text style={styles.firstText} numberOfLines={2}>
+              <Text style={styles.firstText} numberOfLines={2} onPress={onOpen}>
                 {isLiveClock(next.kind) ? '⏱ ' : ''}
                 <Text style={styles.firstName}>{next.challengeName}</Text> · {actionLine(next)}, then {turns - 1} more game{turns - 1 === 1 ? '' : 's'}
               </Text>
@@ -104,7 +105,7 @@ export function UpNextTile({
             <View style={styles.icon}>
               <Icon size={20} color="#1b1d29" weight="bold" />
             </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
+            <Pressable onPress={onOpen} style={{ flex: 1, minWidth: 0 }}>
               <View style={styles.subRow}>
                 <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1}>
                   {next.challengeName}
@@ -119,7 +120,7 @@ export function UpNextTile({
               <Text style={styles.sub} numberOfLines={1}>
                 {actionLine(next)}
               </Text>
-            </View>
+            </Pressable>
             <Pressable
               onPress={() => onAct(next)}
               hitSlop={4}
@@ -133,14 +134,14 @@ export function UpNextTile({
         )}
         {!next &&
           lines.map((l, i) => (
-            <View key={`line-${i}`} style={[styles.row, i > 0 && styles.divider]}>
+            <Pressable key={`line-${i}`} onPress={onOpen} style={[styles.row, i > 0 && styles.divider]}>
               <View style={[styles.icon, styles.iconQuiet]}>
                 <BellRingingIcon size={18} color={colors.text} weight="fill" />
               </View>
               <Text style={[styles.title, { flex: 1 }]} numberOfLines={2}>
                 {l}
               </Text>
-            </View>
+            </Pressable>
           ))}
         {turns <= 1 && more && (
           <View style={[styles.foot, styles.divider]}>

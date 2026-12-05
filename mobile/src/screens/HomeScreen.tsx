@@ -3144,7 +3144,9 @@ export function HomeScreen({
   const playTurns = () => {
     noteTodayTap('upnext');
     const first = startPlayTurns(turnGroups.map((g) => g.actions[0]));
+    // Nothing to open (the turns changed under it): the list instead.
     if (first) onOpenAction(actionRoute(first));
+    else setOpenTile('needs');
   };
   const quietOne = (challengeId: string, quiet: boolean) => {
     setChallengeQuiet(challengeId, quiet).catch((e) => Alert.alert('Up next', e instanceof Error ? e.message : 'Couldn’t save that.'));
