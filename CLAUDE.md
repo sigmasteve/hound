@@ -532,6 +532,13 @@ top of Move, which becomes "Your walk is recording" while one is going).
   label (`HoundBadge`). Your hound walks the route live too: `RouteMap`'s
   `finish` draws it at where you are (`useRouteHound`) on Record's map
   before and during the walk.
+- Past ones (0321, Steve: "how do you find my Hound workout from yesterday
+  if I wanted to share it"): Move → Your walks & rides (shown once there's
+  one; `record/RecordingsScreen.tsx`) lists every recording, newest first,
+  20 at a time (`my_past_recordings(p_before, p_limit)`), the same cards
+  with the day. Sharing one counts (`note_recording_share`, through
+  ShareSheet's `onShared`), and Record & reps on Admin shows who shared
+  and who looked back (`recording_list_views`).
 - While one is recording, Today shows it (0322, Steve: "the hound activity
   can show up inside the move circle on Today"): Your day's Move ring
   holds your hound with a red dot (amber when paused), "Walking" (or

@@ -96,6 +96,9 @@ export interface RecordRepsOverview {
     started7d: number;
     cancelled7d: number;
     healthSaved7d: number;
+    sharedPeople: number;
+    shared7d: number;
+    pastPeople7d: number;
     byKind: Record<string, { count: number; people: number; miles: number; minutes: number }>;
   };
   reps: {
@@ -126,6 +129,9 @@ export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null
         started7d: num(r.started_7d),
         cancelled7d: num(r.cancelled_7d),
         healthSaved7d: num(r.health_saved_7d),
+        sharedPeople: num(r.shared_people),
+        shared7d: num(r.shared_7d),
+        pastPeople7d: num(r.past_people_7d),
         byKind,
       },
       reps: {
@@ -169,26 +175,48 @@ export interface Recording {
   points: { at: number; lat: number; lng: number }[];
 }
 
+function toRecording(r: any): Recording {
+  return {
+    id: String(r.id),
+    sourceId: r.source_id ?? null,
+    kind: r.kind as RecordKind,
+    startedAt: String(r.started_at),
+    minutes: num(r.minutes),
+    distanceMi: num(r.distance_mi),
+    climbFt: r.climb_ft == null ? null : num(r.climb_ft),
+    steps: r.steps == null ? null : num(r.steps),
+    pts: num(r.pts),
+    healthSaved: !!r.health_saved,
+    points: (Array.isArray(r.points) ? r.points : [])
+      .filter((p: unknown) => Array.isArray(p) && p.length >= 2)
+      .map((p: number[]) => ({ at: 0, lat: Number(p[0]), lng: Number(p[1]) })),
+  };
+}
+
 export async function getMyRecordings(now = new Date()): Promise<Recording[]> {
   try {
     const d = await rpc<any[]>('my_recordings', { p_local_date: localDayKey(now) });
-    return (d ?? []).map((r) => ({
-      id: String(r.id),
-      sourceId: r.source_id ?? null,
-      kind: r.kind as RecordKind,
-      startedAt: String(r.started_at),
-      minutes: num(r.minutes),
-      distanceMi: num(r.distance_mi),
-      climbFt: r.climb_ft == null ? null : num(r.climb_ft),
-      steps: r.steps == null ? null : num(r.steps),
-      pts: num(r.pts),
-      healthSaved: !!r.health_saved,
-      points: (Array.isArray(r.points) ? r.points : [])
-        .filter((p: unknown) => Array.isArray(p) && p.length >= 2)
-        .map((p: number[]) => ({ at: 0, lat: Number(p[0]), lng: Number(p[1]) })),
-    }));
+    return (d ?? []).map(toRecording);
   } catch {
     // Before 0320 has run, or offline: Move goes on without the cards.
     return [];
   }
+}
+
+// Every recording, newest first (0321: Move → Your walks & rides), a page
+// at a time: the next page starts before the last one shown. Null when it
+// couldn't be read (before 0321, or offline).
+export async function getPastRecordings(before: string | null = null, limit = 20): Promise<Recording[] | null> {
+  try {
+    const d = await rpc<any[]>('my_past_recordings', { p_before: before, p_limit: limit });
+    return (d ?? []).map(toRecording);
+  } catch {
+    return null;
+  }
+}
+
+// Share was used on a recording (for Admin).
+export function noteRecordingShare(sessionId: string): void {
+  if (!supabase) return;
+  Promise.resolve(supabase.rpc('note_recording_share', { p_session: sessionId })).catch(() => {});
 }

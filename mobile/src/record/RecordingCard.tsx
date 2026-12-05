@@ -96,10 +96,39 @@ export function useRouteHound(size: number, enabled = true): React.ReactNode | u
   return k ? <RouteHound kennel={k} size={size} /> : undefined;
 }
 
-export function RecordingCard({ r, kennel, onShare }: { r: Recording; kennel?: Kennel | null; onShare?: (c: ShareContent) => void }) {
+// "Today", "Yesterday", or the day ("Thu, Dec 3"; with the year once it
+// isn't this year's), for the list of past ones.
+export function recordingDay(startedAt: string, now = new Date()): string {
+  const d = new Date(startedAt);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
+}
+
+export function RecordingCard({
+  r,
+  kennel,
+  onShare,
+  withDay = false,
+}: {
+  r: Recording;
+  kennel?: Kennel | null;
+  // The share card, and the recording it's for (to count the share).
+  onShare?: (c: ShareContent, r: Recording) => void;
+  // On the list of past ones: the day before the time.
+  withDay?: boolean;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const at = new Date(r.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const time = new Date(r.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const at = withDay ? `${recordingDay(r.startedAt)} · ${time}` : time;
   const stats = recordingStats(r);
   return (
     <View style={styles.card} accessible accessibilityLabel={`${NAME[r.kind]} recorded in Hound at ${at}: ${stats.map((x) => `${x.v} ${x.l}`).join(', ')}`}>
@@ -137,7 +166,7 @@ export function RecordingCard({ r, kennel, onShare }: { r: Recording; kennel?: K
         )}
         {onShare && r.points.length > 1 && (
           <Pressable
-            onPress={() => onShare(recordingShare(r))}
+            onPress={() => onShare(recordingShare(r), r)}
             hitSlop={6}
             style={({ pressed }) => [styles.share, pressed && { opacity: 0.7 }]}
             accessibilityRole="button"

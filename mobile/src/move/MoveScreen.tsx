@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CheckSquareIcon, FootprintsIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -28,7 +28,7 @@ import { ActivityIcon, StrengthWeeks, activityColor } from './MoveParts';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { onSynced } from '../offline/outbox';
 import { RecordReps } from '../record/RecordReps';
-import { getMyRecordings, type Recording } from '../record/recordApi';
+import { getMyRecordings, getPastRecordings, noteRecordingShare, type Recording } from '../record/recordApi';
 import { HoundBadge, RecordingCard } from '../record/RecordingCard';
 import { ShareSheet } from '../share/ShareSheet';
 import type { ShareContent } from '../share/ShareCard';
@@ -75,6 +75,7 @@ export function MoveScreen({
   onOpenTogether,
   onRecord,
   onReps,
+  onPastRecordings,
   openLog = false,
 }: {
   onBack: () => void;
@@ -86,6 +87,8 @@ export function MoveScreen({
   // 0317: record a walk, run, hike or ride; count reps.
   onRecord: () => void;
   onReps: () => void;
+  // 0321: every walk, run, hike and ride before today's.
+  onPastRecordings: () => void;
   // Opened from a widget's "Log activity" (1.3.0): the log sheet first.
   openLog?: boolean;
 }) {
@@ -98,7 +101,9 @@ export function MoveScreen({
   const [recordings, setRecordings] = useState<Recording[]>([]);
   // Your hound, to stand at the end of a recorded route; and a share open.
   const [kennel, setKennel] = useState<Kennel | null>(null);
-  const [sharing, setSharing] = useState<ShareContent | null>(null);
+  const [sharing, setSharing] = useState<{ content: ShareContent; id: string } | null>(null);
+  // Whether there's any recording at all, for Your walks & rides.
+  const [hasPast, setHasPast] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Offline, with no copy of today's numbers kept yet.
   const [noCopy, setNoCopy] = useState(false);
@@ -173,6 +178,7 @@ export function MoveScreen({
           setError(null);
         } else setError(e instanceof Error ? e.message : 'Could not load Move.');
       });
+    getPastRecordings(null, 1).then((rs) => setHasPast(!!rs && rs.length > 0));
     getMyRecordings().then((rs) => {
       setRecordings(rs);
       if (rs.length > 0)
@@ -232,6 +238,13 @@ export function MoveScreen({
       <OfflineStrip cacheKeys={['move:my', 'move:rates']} />
       <ScrollView contentContainerStyle={styles.body}>
         <RecordReps onRecord={onRecord} onReps={onReps} />
+        {hasPast && (
+          <Pressable onPress={onPastRecordings} style={styles.pastRow} accessibilityRole="button" accessibilityLabel="Your walks and rides, to see or share one">
+            <MapTrifoldIcon size={18} color={colors.accentActive} weight="bold" />
+            <Text style={[styles.strong, { flex: 1 }]}>Your walks & rides</Text>
+            <Text style={styles.small}>See or share ›</Text>
+          </Pressable>
+        )}
         {me === undefined && !error && <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
         {error && <Text style={styles.small}>{error}</Text>}
         {noCopy && (
@@ -302,7 +315,7 @@ export function MoveScreen({
             )}
 
             {recordings.map((r) => (
-              <RecordingCard key={r.id} r={r} kennel={kennel} onShare={setSharing} />
+              <RecordingCard key={r.id} r={r} kennel={kennel} onShare={(content, rec) => setSharing({ content, id: rec.id })} />
             ))}
 
             <View style={[styles.card, { paddingVertical: 4 }]}>
@@ -624,7 +637,7 @@ export function MoveScreen({
           load();
         }}
       />
-      {sharing && <ShareSheet content={sharing} onClose={() => setSharing(null)} />}
+      {sharing && <ShareSheet content={sharing.content} onShared={() => noteRecordingShare(sharing.id)} onClose={() => setSharing(null)} />}
     </SafeAreaView>
   );
 }
@@ -635,6 +648,7 @@ function makeStyles(colors: Palette) {
     top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 12 },
     body: { padding: 16, gap: 12, paddingBottom: 24 },
     card: { borderRadius: 16, backgroundColor: colors.surface, padding: 12, gap: 6 },
+    pastRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.surface },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     row: {
       flexDirection: 'row',
