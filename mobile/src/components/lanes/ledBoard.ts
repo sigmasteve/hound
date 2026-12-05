@@ -135,12 +135,15 @@ export function drawBoard(label: string, name: string, frames: BoardFrame[]): Pi
 }
 
 // Fewer dots across than the board, so its letters come out bigger.
-export const SIGN_W = 72;
 export const SIGN_H = 11;
 
-// The sign under it: HOUND, the sponsor's name, or STRIKE.
+// The sign under it: HOUND, the sponsor's name, or STRIKE. As wide as its
+// words (a fixed 72 dots cut a sponsor's longer name, "W CONSULTIN"), 40
+// dots at least, 24 letters at most.
 export function drawSign(label: string, bg: string, fg: string): Pixels {
-  const p = canvas(SIGN_W, SIGN_H, bg);
-  centered(p, label, SIGN_W / 2, 2, fg, SIGN_W - 4);
+  const shown = label.slice(0, 24);
+  const w = Math.max(40, textWidth(shown) + 8);
+  const p = canvas(w, SIGN_H, bg);
+  centered(p, shown, w / 2, 2, fg, w - 4);
   return p;
 }

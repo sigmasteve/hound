@@ -81,7 +81,13 @@ export function YourDayCard({
   const done = counted.filter((p) => p.done).length;
   const stepGoal = progress.find((p) => p.goal.metric === 'steps' && p.goal.period === 'day');
   const stepPct = stepGoal ? Math.min(100, Math.round(stepGoal.pct)) : null;
-  // Move's ring fills toward the week's workout goal, if there is one.
+  // Move's ring fills toward the day's step goal, as Move points (Steve, Dec
+  // 2026: 10,000 is as easily two strength workouts as 10,000 steps). It
+  // was the week's workout goal, which ticked with nothing saying why.
+  const moveTarget = stepGoal?.goal.target ?? 10000;
+  const moveTotal = movePts === null ? null : (steps ?? 0) + movePts;
+  const movePct = moveTotal === null ? 0 : Math.min(100, Math.round((moveTotal / moveTarget) * 100));
+  const moveDone = moveTotal !== null && moveTotal >= moveTarget;
   const workoutGoal = progress.find((p) => p.goal.metric === 'workouts' && p.goal.period === 'week' && !p.goal.activity);
   const workoutsText = workouts === 1 ? '1 workout' : `${workouts} workouts`;
 
@@ -146,18 +152,19 @@ export function YourDayCard({
           <Pillar
             label="Move"
             ring={
-              workoutGoal ? (
-                <Ring pct={Math.min(100, workoutGoal.pct)} color={colors.green} done={workoutGoal.done} colors={colors} />
-              ) : (
+              moveTotal === null ? (
                 <Ring pct={0} color={colors.green} icon={<PlusIcon size={18} color={colors.green} weight="bold" />} colors={colors} />
+              ) : (
+                <Ring pct={movePct} color={colors.green} done={moveDone} colors={colors} />
               )
             }
-            // The total, as the Move screen and a Move points challenge count it.
-            big={movePts === null ? '—' : fmtPts(steps0 + movePts)}
-            sub="Move points"
+            // The total, as the Move screen and a Move points challenge count
+            // it, against the same target as Steps.
+            big={moveTotal === null ? '—' : fmtPts(moveTotal)}
+            sub={moveTotal === null ? 'Move points' : moveDone ? 'Goal hit' : `of ${moveTarget.toLocaleString()}`}
             onPress={onOpenMove}
             styles={styles}
-            a11y={`Move: ${steps0 + (movePts ?? 0)} Move points today, ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
+            a11y={`Move: ${steps0 + (movePts ?? 0)} of ${moveTarget} Move points today${moveDone ? ', goal hit' : ''}, ${workoutsText}. Open`}
           />
         )}
       </View>
