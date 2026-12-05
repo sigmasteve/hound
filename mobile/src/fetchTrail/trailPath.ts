@@ -56,3 +56,44 @@ export interface DoorsUsed {
   squirrel: number;
   caught: number;
 }
+
+// Lanes that change (Steve, Dec 2026: "how would 4 lanes look ... or at
+// least different"; the mock-up's Fetch Trail board): mostly 3; every 460 m
+// from 140 m a meadow of 4 (120 m), and later a log bridge of 2 (60 m) over a
+// stream. Lane centers are across the trail, in meters (+ is the world's
+// +X, the screen's left).
+export const LANE_W = 1.45;
+export type LaneCount = 2 | 3 | 4;
+export function laneCount(s: number): LaneCount {
+  if (s < 140) return 3;
+  const t = (s - 140) % 460;
+  return t < 120 ? 4 : t >= 230 && t < 290 ? 2 : 3;
+}
+// Smoothed for drawing, so the trail widens and narrows over about 16 m.
+export function lanesSmooth(s: number) {
+  let a = 0;
+  for (let k = -4; k <= 4; k++) a += laneCount(s + k * 2);
+  return a / 9;
+}
+// How much of a bridge (0 to 1), smoothed the same way.
+export function bridgeAmount(s: number) {
+  let a = 0;
+  for (let k = -4; k <= 4; k++) a += laneCount(s + k * 2) === 2 ? 1 : 0;
+  return a / 9;
+}
+export function laneCenters(s: number): number[] {
+  const n = laneCount(s);
+  return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * LANE_W);
+}
+// Near where the lanes change: no obstacles there.
+export const lanesChangeNear = (s: number) => laneCount(s - 12) !== laneCount(s + 12);
+// Half the trail's width for a number of lanes (3 lanes: 2.3 m).
+export const halfWidth = (n: number) => (n * LANE_W) / 2 + 0.125;
+export function nearestIndex(c: number[], x: number) {
+  let b = 0;
+  c.forEach((v, i) => {
+    if (Math.abs(v - x) < Math.abs(c[b] - x)) b = i;
+  });
+  return b;
+}
+export const LANE_SIGNS: Record<LaneCount, string> = { 4: 'MEADOW: 4 LANES', 2: 'BRIDGE: 2 LANES', 3: 'TRAIL: 3 LANES' };

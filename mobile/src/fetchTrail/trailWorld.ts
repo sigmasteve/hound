@@ -8,6 +8,15 @@ import {
   DOOR_EVERY,
   DOOR_FIRST,
   DOORS,
+  LANE_SIGNS,
+  bridgeAmount,
+  halfWidth,
+  laneCenters,
+  laneCount,
+  lanesChangeNear,
+  lanesSmooth,
+  nearestIndex,
+  type LaneCount,
   ROOM_SECONDS,
   SKIP_METERS,
   trailCx,
@@ -33,6 +42,13 @@ import {
 // checks don't change. Every 300 m a fence crosses it with two dog doors:
 // +150 m, a treat room, or a squirrel to chase. Its pace is Admin's
 // (setSpeed).
+//
+// The lanes change along the trail (trailPath.ts, Steve: "or at least
+// different"): mostly 3, a meadow of 4 with three dog doors, a log bridge of
+// 2 over a stream. Lanes are their centers across the trail (laneCenters),
+// so a row, a door or the hound's target is a position, not an index; a
+// sign by the trail says what's coming, and your hound moves to the nearest
+// lane when they change.
 
 import type { GearKey } from './gear';
 
@@ -47,6 +63,8 @@ export type TrailEvent =
   | { type: 'door'; kind: DoorKind }
   | { type: 'roomEnd' }
   | { type: 'downhill' }
+  // The lanes changed under your hound: how many now, and how many before.
+  | { type: 'lanes'; n: LaneCount; from: LaneCount }
   // The squirrel chase: seconds left and how close you are (0 to 1).
   | { type: 'chase'; secs: number; close: number }
   | { type: 'chaseEnd'; caught: boolean };
@@ -62,10 +80,11 @@ const TEX_M = 200 / 12;
 const GX = 24;
 const GZ = 40;
 
-type ItemKind = 'log' | 'bush' | 'treat' | 'stick' | 'door' | 'fence' | 'root';
+type ItemKind = 'log' | 'bush' | 'treat' | 'stick' | 'door' | 'fence' | 'root' | 'deco';
 type Item = { obj: THREE.Object3D; kind: ItemKind; lanes: number[]; x: number; y: number; z: number; spin: number; door?: DoorKind; flap?: THREE.MeshBasicMaterial };
 type Bend = { X: number; Y: number; yaw: number };
-type Ribbon = { geo: THREE.BufferGeometry; x0: number; x1: number; lift: number };
+// A ribbon's sides from the trail's half width (w) and how much bridge (b).
+type Ribbon = { geo: THREE.BufferGeometry; sides: (w: number, b: number) => [number, number]; lift: number; colors: boolean };
 
 function std(color: string, roughness = 0.8) {
   return new THREE.MeshStandardMaterial({ color, roughness });
@@ -80,7 +99,12 @@ export class TrailWorld {
   running = false;
   sky = '#9fd3ff';
   private t = 0;
-  private lane = 0;
+  // Where the hound is heading across the trail: a lane's center.
+  private lx = 0;
+  private zone: LaneCount = 3;
+  private aheadZone: LaneCount = 3;
+  private nextDeco = 0;
+  private lastDoorAt = -1000;
   private x = 0;
   private y = 0;
   private vy = 0;
@@ -98,7 +122,7 @@ export class TrailWorld {
   private pace: TrailSpeed = DEFAULT_SPEED;
   private nextDoor = DOOR_FIRST;
   private roomT = 0;
-  private chase: { t: number; gap: number; lane: number; x: number; y: number; hopT: number; rootT: number; crumbT: number; hop: number; run: number; secs: number; close: number } | null = null;
+  private chase: { t: number; gap: number; idx: number; tx: number; x: number; y: number; hopT: number; rootT: number; crumbT: number; hop: number; run: number; secs: number; close: number } | null = null;
   private doors: DoorsUsed = { skip: 0, room: 0, squirrel: 0, caught: 0 };
   private downSaid = false;
   // The bend measured from where the hound is: its side offset, heading and height.
@@ -108,7 +132,9 @@ export class TrailWorld {
   private ribbons: Ribbon[] = [];
   private groundGeo!: THREE.BufferGeometry;
   private squirrel = new THREE.Group();
-  private signMats: Partial<Record<DoorKind, THREE.MeshBasicMaterial>> = {};
+  private signMats: Partial<Record<string, THREE.MeshBasicMaterial>> = {};
+  private railMat = std('#7a5230', 0.9);
+  private flowerMats = ['#ff7eb6', '#ffd24a', '#ffffff', '#b98cff'].map((c) => std(c, 0.6));
   private postMat = std('#f4efe6', 0.7);
   private acornMat = std('#b07a3c', 0.5);
   private capMat = std('#6b4a2a', 0.9);
@@ -194,10 +220,14 @@ export class TrailWorld {
     this.dirtTex = dirt as unknown as THREE.CanvasTexture;
     this.dirtTex.wrapS = this.dirtTex.wrapT = THREE.RepeatWrapping;
     // The path and its grass edges: ribbons along the bend.
-    this.pathMat = new THREE.MeshStandardMaterial({ map: this.dirtTex, roughness: 0.95, side: THREE.DoubleSide });
-    this.path = this.ribbon(this.pathMat, -2.3, 2.3, 0.02);
-    for (const [a, b] of [[-2.65, -2.3], [2.3, 2.65]]) this.edges.push(this.ribbon(std('#5d8f3e', 0.9), a, b, 0.06));
+    this.pathMat = new THREE.MeshStandardMaterial({ map: this.dirtTex, roughness: 0.95, side: THREE.DoubleSide, vertexColors: true });
+    this.path = this.ribbon(this.pathMat, (w) => [-w, w], 0.02, true);
+    this.edges.push(this.ribbon(std('#5d8f3e', 0.9), (w) => [-w - 0.35, -w], 0.06), this.ribbon(std('#5d8f3e', 0.9), (w) => [w, w + 0.35], 0.06));
     for (const e of this.edges) (e.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+    // The stream either side of a log bridge.
+    const water = new THREE.MeshStandardMaterial({ color: '#4aa3df', roughness: 0.25, side: THREE.DoubleSide });
+    this.ribbon(water, (w, b) => [-w - 0.35 - 2.4 * b, -w - 0.35], 0.035);
+    this.ribbon(water, (w, b) => [w + 0.35, w + 0.35 + 2.4 * b], 0.035);
     for (let k = 0; k < 6; k++) {
       const c = new THREE.Group();
       for (let j = 0; j < 3; j++) {
@@ -210,7 +240,7 @@ export class TrailWorld {
     }
   }
 
-  private ribbon(material: THREE.Material, x0: number, x1: number, lift: number) {
+  private ribbon(material: THREE.Material, sides: Ribbon['sides'], lift: number, colors = false) {
     const pos = new Float32Array((RN + 1) * 6);
     const uv = new Float32Array((RN + 1) * 4);
     const nrm = new Float32Array((RN + 1) * 6);
@@ -225,12 +255,13 @@ export class TrailWorld {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    if (colors) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array((RN + 1) * 6).fill(1), 3));
     geo.setIndex(idx);
     const mesh = new THREE.Mesh(geo, material);
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
     this.root.add(mesh);
-    this.ribbons.push({ geo, x0, x1, lift });
+    this.ribbons.push({ geo, sides, lift, colors });
     return mesh;
   }
 
@@ -264,10 +295,14 @@ export class TrailWorld {
     });
   }
 
-  // A dog door's sign over it, in LED dots (a phone's 3D can't draw text).
-  private signMat(kind: DoorKind) {
+  // A sign in LED dots (a phone's 3D can't draw text): over a dog door, or
+  // by the trail before the lanes change.
+  private signMat(kind: DoorKind | `lanes${LaneCount}`) {
     if (!this.signMats[kind]) {
-      const p = drawSign(DOORS[kind].sign, '#1b1a2b', DOORS[kind].color);
+      const lanes = kind.startsWith('lanes') ? (Number(kind.slice(5)) as LaneCount) : null;
+      const p = lanes
+        ? drawSign(LANE_SIGNS[lanes], '#5a3d22', lanes === 4 ? '#8fe36b' : lanes === 2 ? '#7fe8ff' : '#ffd24a')
+        : drawSign(DOORS[kind as DoorKind].sign, '#1b1a2b', DOORS[kind as DoorKind].color);
       const tex = new THREE.DataTexture(p.data, p.w, p.h, THREE.RGBAFormat);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.magFilter = THREE.NearestFilter;
@@ -493,7 +528,7 @@ export class TrailWorld {
     this.items = [];
     if (this.chase) this.root.remove(this.squirrel);
     this.chase = null;
-    Object.assign(this, { lane: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextDoor: DOOR_FIRST, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, spring: false, safeT: 0, lastMeters: -1, downSaid: false });
+    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, spring: false, safeT: 0, lastMeters: -1, downSaid: false });
     this.doors = { skip: 0, room: 0, squirrel: 0, caught: 0 };
     this.tint(null);
     this.running = true;
@@ -521,11 +556,17 @@ export class TrailWorld {
   // hound looking down +Z, so the world's +X is on the screen's left and
   // lanes are flipped here (Steve, Dec 2026: "Left goes right").
   shift(dir: number) {
-    if (this.running) this.lane = Math.max(-1, Math.min(1, this.lane - dir));
+    if (!this.running) return;
+    const c = laneCenters(this.dist);
+    this.lx = c[Math.max(0, Math.min(c.length - 1, nearestIndex(c, this.lx) - dir))];
   }
 
+  // Tilt: -1 (screen left) to 1 (screen right), over however many lanes there are.
   setLane(l: number) {
-    if (this.running) this.lane = Math.max(-1, Math.min(1, -l));
+    if (!this.running) return;
+    const c = laneCenters(this.dist);
+    const f = (1 - Math.max(-1, Math.min(1, l))) / 2;
+    this.lx = c[Math.round(f * (c.length - 1))];
   }
 
   use(key: GearKey) {
@@ -602,56 +643,99 @@ export class TrailWorld {
     return b;
   }
 
-  private addTreat(lane: number, z: number, y: number, acorn = false) {
-    this.add(acorn ? this.acornObj() : this.treatObj(), 'treat', [lane], lane * LANE, y, z);
+  private addTreat(x: number, z: number, y: number, acorn = false) {
+    this.add(acorn ? this.acornObj() : this.treatObj(), 'treat', [x], x, y, z);
   }
 
+  private bushObj() {
+    const obj = new THREE.Group();
+    for (let j = 0; j < 3; j++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.6 - j * 0.08, 12, 10), this.bushMat);
+      m.position.set((j - 1) * 0.35, 0.55 + (j % 2) * 0.4, 0);
+      m.castShadow = true;
+      obj.add(m);
+    }
+    return obj;
+  }
+
+  // A row over however many lanes there are there; on a bridge, logs only.
   private spawnRow(z: number) {
-    const lanes = [-1, 0, 1];
+    const c = laneCenters(this.dist + z);
+    const n = c.length;
+    const pick = (a: number[]) => a[Math.floor(Math.random() * a.length)];
     if (this.rocketT > 0.6) {
-      for (let k = 0; k < 5; k++) this.addTreat(lanes[(Math.floor(this.dist) + k) % 3], z + k * 1.4, 4.6);
+      for (let k = 0; k < 5; k++) this.addTreat(c[(Math.floor(this.dist) + k) % n], z + k * 1.4, 4.6);
       return;
     }
-    if (Math.random() < 0.45) {
-      const span = 1 + Math.floor(Math.random() * 3);
-      const first = span === 3 ? -1 : lanes[Math.floor(Math.random() * (4 - span))];
+    if (n === 2 || Math.random() < 0.45) {
+      const span = 1 + Math.floor(Math.random() * n);
+      const first = Math.floor(Math.random() * (n - span + 1));
+      const covers = c.slice(first, first + span);
       const obj = new THREE.Mesh(this.logGeo, this.logMat);
       obj.scale.y = span * LANE;
       obj.rotation.z = Math.PI / 2;
       obj.castShadow = true;
-      const covers = lanes.filter((l) => l >= first && l < first + span);
-      this.add(obj, 'log', covers, (first + (span - 1) / 2) * LANE, 0.28, z);
-      const free = lanes.filter((l) => !covers.includes(l));
-      for (let k = 0; k < 3; k++) this.addTreat(free.length ? free[0] : covers[0], z - 1 + k * 1.1, free.length ? 0.6 : 1.1 + Math.sin((k / 2) * Math.PI) * 0.3);
+      this.add(obj, 'log', covers, (covers[0] + covers[covers.length - 1]) / 2, 0.28, z);
+      const free = c.filter((x) => !covers.includes(x));
+      const at = free.length ? pick(free) : covers[0];
+      for (let k = 0; k < 3; k++) this.addTreat(at, z - 1 + k * 1.1, free.length ? 0.6 : 1.1 + Math.sin((k / 2) * Math.PI) * 0.3);
     } else {
-      const gap = lanes[Math.floor(Math.random() * 3)];
-      let blocked = lanes.filter((l) => l !== gap && Math.random() < 0.8);
-      if (!blocked.length) blocked = [gap === 1 ? 0 : gap + 1];
-      for (const l of blocked) {
-        const obj = new THREE.Group();
-        for (let j = 0; j < 3; j++) {
-          const s = new THREE.Mesh(new THREE.SphereGeometry(0.6 - j * 0.08, 12, 10), this.bushMat);
-          s.position.set((j - 1) * 0.35, 0.55 + (j % 2) * 0.4, 0);
-          s.castShadow = true;
-          obj.add(s);
-        }
-        this.add(obj, 'bush', [l], l * LANE, 0, z);
-      }
-      for (let k = 0; k < 4; k++) this.addTreat(gap, z - 2 + k * 1.1, 0.6);
+      const gi = Math.floor(Math.random() * n);
+      let blocked = c.filter((_, i) => i !== gi && Math.random() < 0.8);
+      if (!blocked.length) blocked = [c[gi === n - 1 ? gi - 1 : gi + 1]];
+      for (const x of blocked) this.add(this.bushObj(), 'bush', [x], x, 0, z);
+      for (let k = 0; k < 4; k++) this.addTreat(c[gi], z - 2 + k * 1.1, 0.6);
     }
+  }
+
+  // A sign by the trail (on the screen's right) before the lanes change.
+  private addLaneSign(n: LaneCount, z: number) {
+    const o = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.9, 0.14), this.railMat);
+    post.position.y = 0.95;
+    const sm = this.signMat(`lanes${n}`);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(sm.userData.w * 0.024, sm.userData.h * 0.024), sm);
+    board.position.y = 1.95;
+    board.rotation.y = Math.PI;
+    o.add(post, board);
+    // At a bridge's edge, so it isn't standing in the stream.
+    this.add(o, 'deco', [], -(halfWidth(n) + (n === 2 ? 0.3 : 1.0)), 0, z);
+  }
+
+  // The meadow's flowers beside the trail, the bridge's posts along its edges.
+  private addDeco(z: number) {
+    const n = laneCount(this.dist + z);
+    const w = halfWidth(n);
+    if (n === 4)
+      for (const side of [-1, 1]) {
+        const o = new THREE.Group();
+        for (let k = 0; k < 3; k++) {
+          const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), this.flowerMats[Math.floor(Math.random() * this.flowerMats.length)]);
+          f.position.set((Math.random() - 0.5) * 0.8, 0.13, (Math.random() - 0.5) * 0.8);
+          o.add(f);
+        }
+        this.add(o, 'deco', [], side * (w + 0.8 + Math.random() * 3), 0, z);
+      }
+    if (n === 2)
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), this.railMat);
+        post.castShadow = true;
+        this.add(post, 'deco', [], side * (w + 0.18), 0.45, z);
+      }
   }
 
   // The treat room: arcs of treats in every lane, nothing to hit.
   private spawnTreatRow(z: number) {
-    for (const l of [-1, 0, 1]) for (let k = 0; k < 4; k++) this.addTreat(l, z + k * 1.2, 0.6 + Math.sin((k / 3) * Math.PI) * 0.9);
+    for (const x of laneCenters(this.dist + z)) for (let k = 0; k < 4; k++) this.addTreat(x, z + k * 1.2, 0.6 + Math.sin((k / 3) * Math.PI) * 0.9);
   }
 
   // A fence across the trail with two dog doors in it: run through one, or
   // jump the fence in the third lane.
   private spawnDoors(z: number) {
     const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-    const kinds = shuffle<DoorKind>(['skip', 'room', 'squirrel']).slice(0, 2);
-    const lanes = shuffle([-1, 0, 1]);
+    // One door fewer than lanes (two on 3 lanes, all three in a meadow's 4), and a fence.
+    const lanes = shuffle(laneCenters(this.dist + z));
+    const kinds = shuffle<DoorKind>(['skip', 'room', 'squirrel']).slice(0, lanes.length - 1);
     kinds.forEach((k, i) => {
       const o = new THREE.Group();
       for (const x of [-0.66, 0.66]) {
@@ -671,7 +755,7 @@ export class TrailWorld {
       sign.position.y = 2.55;
       sign.rotation.y = Math.PI;
       o.add(sign);
-      this.add(o, 'door', [lanes[i]], lanes[i] * LANE, 0, z, { door: k, flap });
+      this.add(o, 'door', [lanes[i]], lanes[i], 0, z, { door: k, flap });
     });
     const f = new THREE.Group();
     for (const y of [0.22, 0.48]) {
@@ -685,23 +769,26 @@ export class TrailWorld {
       pk.castShadow = true;
       f.add(pk);
     }
-    this.add(f, 'fence', [lanes[2]], lanes[2] * LANE, 0, z);
+    const fl = lanes[lanes.length - 1];
+    this.add(f, 'fence', [fl], fl, 0, z);
   }
 
   private addStick(z: number) {
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.2, 8), this.logMat);
     s.rotation.z = Math.PI / 2.4;
-    const lane = [-1, 0, 1][Math.floor(Math.random() * 3)];
-    this.add(s, 'stick', [lane], lane * LANE, 0.6, z);
+    const c = laneCenters(this.dist + z);
+    const x = c[Math.floor(Math.random() * c.length)];
+    this.add(s, 'stick', [x], x, 0.6, z);
   }
 
   // A root across all three lanes, which the squirrel hops: jump it.
   private addRoot(z: number) {
     const o = new THREE.Mesh(this.logGeo, this.logMat);
-    o.scale.set(0.6, 3 * LANE + 0.4, 0.6);
+    const c = laneCenters(this.dist + z);
+    o.scale.set(0.6, c.length * LANE + 0.4, 0.6);
     o.rotation.z = Math.PI / 2;
     o.castShadow = true;
-    this.add(o, 'root', [-1, 0, 1], 0, 0.17, z);
+    this.add(o, 'root', c, 0, 0.17, z);
   }
 
   private enterDoor(kind: DoorKind) {
@@ -718,8 +805,9 @@ export class TrailWorld {
       this.tint('room');
       for (let z = 6; z < SPAWN_Z; z += 6) this.spawnTreatRow(z);
     } else {
-      const lane = [-1, 0, 1][Math.floor(Math.random() * 3)];
-      this.chase = { t: CHASE_SECONDS, gap: 12, lane, x: lane * LANE, y: 0, hopT: 1, rootT: 2, crumbT: 0.3, hop: 0, run: 0, secs: CHASE_SECONDS, close: 0.25 };
+      const c = laneCenters(this.dist + 18);
+      const idx = Math.floor(Math.random() * c.length);
+      this.chase = { t: CHASE_SECONDS, gap: 12, idx, tx: c[idx], x: c[idx], y: 0, hopT: 1, rootT: 2, crumbT: 0.3, hop: 0, run: 0, secs: CHASE_SECONDS, close: 0.25 };
       this.root.add(this.squirrel);
       this.tint('woods');
     }
@@ -737,12 +825,15 @@ export class TrailWorld {
     q.crumbT -= dt;
     q.run += dt;
     q.hop = Math.max(0, q.hop - dt);
+    const c = laneCenters(this.dist + 3 + q.gap * 1.3);
+    q.idx = Math.min(q.idx, c.length - 1);
     if (q.hopT <= 0) {
-      const o = [q.lane - 1, q.lane + 1].filter((l) => l >= -1 && l <= 1);
-      q.lane = o[Math.floor(Math.random() * o.length)];
+      const o = [q.idx - 1, q.idx + 1].filter((i) => i >= 0 && i < c.length);
+      q.idx = o[Math.floor(Math.random() * o.length)];
       q.hopT = 0.7 + Math.random() * 0.6;
     }
-    q.x += (q.lane * LANE - q.x) * Math.min(1, dt * 7);
+    q.tx = c[q.idx];
+    q.x += (q.tx - q.x) * Math.min(1, dt * 7);
     q.gap = Math.max(0, Math.min(16, q.gap + (Math.abs(this.x - q.x) < 0.8 ? -1.8 : 1.2) * dt));
     if (q.rootT <= 0 && q.gap > 4) {
       this.addRoot(3 + q.gap * 1.3 + 0.9);
@@ -750,7 +841,7 @@ export class TrailWorld {
       q.hop = 0.4;
     }
     if (q.crumbT <= 0) {
-      this.addTreat(q.lane, 3 + q.gap * 1.3, 0.35, true);
+      this.addTreat(q.tx, 3 + q.gap * 1.3, 0.35, true);
       q.crumbT = 0.3;
     }
     q.y = q.hop > 0 ? Math.sin((1 - q.hop / 0.4) * Math.PI) * 0.9 : Math.abs(Math.sin(q.run * 14)) * 0.22;
@@ -803,17 +894,32 @@ export class TrailWorld {
     this.tx = (trailCx(d + 1) - trailCx(d - 1)) / 2;
     this.y0 = trailCy(d);
     const bends: Bend[] = [];
-    for (let i = 0; i <= RN; i++) bends.push(this.bend(ZFROM + (i * (ZTO - ZFROM)) / RN));
+    const widths: number[] = [];
+    const bridges: number[] = [];
+    for (let i = 0; i <= RN; i++) {
+      const z = ZFROM + (i * (ZTO - ZFROM)) / RN;
+      bends.push(this.bend(z));
+      widths.push(halfWidth(lanesSmooth(d + z)));
+      bridges.push(bridgeAmount(d + z));
+    }
     for (const r of this.ribbons) {
       const p = r.geo.attributes.position.array as Float32Array;
+      const col = r.colors ? (r.geo.attributes.color.array as Float32Array) : null;
       for (let i = 0; i <= RN; i++) {
         const b = bends[i];
         const z = ZFROM + (i * (ZTO - ZFROM)) / RN;
         const c = Math.cos(b.yaw);
         const sn = Math.sin(b.yaw);
-        p.set([b.X + r.x0 * c, b.Y + r.lift, z - r.x0 * sn, b.X + r.x1 * c, b.Y + r.lift, z - r.x1 * sn], i * 6);
+        const [x0, x1] = r.sides(widths[i], bridges[i]);
+        p.set([b.X + x0 * c, b.Y + r.lift, z - x0 * sn, b.X + x1 * c, b.Y + r.lift, z - x1 * sn], i * 6);
+        // Planks on a bridge: the path darkened to wood.
+        if (col) {
+          const k = bridges[i];
+          col.set([1 - 0.5 * k, 1 - 0.66 * k, 1 - 0.78 * k, 1 - 0.5 * k, 1 - 0.66 * k, 1 - 0.78 * k], i * 6);
+        }
       }
       r.geo.attributes.position.needsUpdate = true;
+      if (col) r.geo.attributes.color.needsUpdate = true;
     }
     const gp = this.groundGeo.attributes.position.array as Float32Array;
     for (let j = 0; j <= GZ; j++) {
@@ -822,13 +928,14 @@ export class TrailWorld {
     }
     this.groundGeo.attributes.position.needsUpdate = true;
     this.groundGeo.computeVertexNormals();
-    for (const t of this.trees) this.place(t, t.userData.x, 0, t.userData.z);
+    // Props step back from a bridge's stream.
+    for (const t of this.trees) this.place(t, t.userData.x + Math.sign(t.userData.x) * 2.6 * bridgeAmount(d + t.userData.z), 0, t.userData.z);
     for (const it of this.items) this.place(it.obj, it.x, it.y, it.z, it.spin);
     const q = this.chase;
     if (q) {
       this.place(this.squirrel, q.x, q.y, 3 + q.gap * 1.3);
       this.squirrel.rotation.z = Math.sin(q.run * 14) * 0.12;
-      this.squirrel.rotation.y += (q.lane * LANE - q.x) * -0.4;
+      this.squirrel.rotation.y += (q.tx - q.x) * -0.4;
     }
   }
 
@@ -874,7 +981,7 @@ export class TrailWorld {
     }
     // Lean into a lane change and into the bend; nose up the hills.
     const curve = (2 * this.bend(6).X) / 36;
-    this.hound.rotation.z = (this.lane * LANE - this.x) * -0.12 - Math.max(-0.25, Math.min(0.25, curve * 25));
+    this.hound.rotation.z = (this.lx - this.x) * -0.12 - Math.max(-0.25, Math.min(0.25, curve * 25));
     this.hound.rotation.x = (this.rocketT > 0 ? -0.15 : this.vy * -0.03) - Math.atan(trailSlope(this.dist));
     // The camera follows the bend; it rises a little in a squirrel chase to
     // see the squirrel over your hound.
@@ -923,14 +1030,28 @@ export class TrailWorld {
       t.userData.z -= mv;
       if (t.userData.z < -10) t.userData.z += TREES * 3.2;
     }
+    // What's coming: a sign where the lanes change, and a door in each meadow.
+    const ahead = laneCount(this.dist + SPAWN_Z);
+    if (ahead !== this.aheadZone) {
+      this.aheadZone = ahead;
+      this.addLaneSign(ahead, SPAWN_Z + 6);
+      if (ahead === 4) this.nextDoor = Math.max(Math.min(this.nextDoor, this.dist + 25), this.lastDoorAt + 200);
+    }
+    this.nextDeco -= mv;
+    if (this.nextDeco <= 0) {
+      this.addDeco(SPAWN_Z);
+      this.nextDeco = 2.4;
+    }
     this.nextRow -= mv;
     if (this.nextRow <= 0) {
       if (this.chase) this.nextRow = 4;
+      else if (lanesChangeNear(this.dist + SPAWN_Z)) this.nextRow = 3;
       else if (this.roomT > 0) {
         this.spawnTreatRow(SPAWN_Z);
         this.nextRow = 6;
-      } else if (this.dist >= this.nextDoor && this.rocketT === 0) {
+      } else if (this.dist >= this.nextDoor && this.rocketT === 0 && ahead !== 2) {
         this.spawnDoors(SPAWN_Z);
+        this.lastDoorAt = this.dist;
         this.nextDoor = Math.max(this.nextDoor + DOOR_EVERY, this.dist + 250);
         this.nextRow = 16;
       } else {
@@ -951,7 +1072,16 @@ export class TrailWorld {
       this.y = Math.max(0, this.y + this.vy * dt);
       if (this.y === 0) this.vy = 0;
     }
-    this.x += (this.lane * LANE - this.x) * Math.min(1, dt * 12);
+    // When the lanes change under your hound, it moves to the nearest one.
+    const here = laneCount(this.dist);
+    const hc = laneCenters(this.dist);
+    if (!hc.some((x) => Math.abs(x - this.lx) < 0.01)) this.lx = hc[nearestIndex(hc, this.lx)];
+    if (here !== this.zone) {
+      const from = this.zone;
+      this.zone = here;
+      this.onEvent({ type: 'lanes', n: here, from });
+    }
+    this.x += (this.lx - this.x) * Math.min(1, dt * 12);
     if (this.roomT > 0) {
       this.roomT = Math.max(0, this.roomT - dt);
       if (this.roomT === 0) {
@@ -975,7 +1105,7 @@ export class TrailWorld {
       if (it.flap) it.flap.opacity = 0.55 + Math.sin(this.t * 6) * 0.2;
       const low = it.kind === 'log' || it.kind === 'fence' || it.kind === 'root';
       const near = Math.abs(it.z) < (low ? 0.45 : 0.6);
-      const inLane = pickup && this.magnetT > 0 ? Math.abs(it.x - this.x) < 0.6 : it.lanes.includes(this.lane) && Math.abs(this.x - this.lane * LANE) < 0.8;
+      const inLane = pickup && this.magnetT > 0 ? Math.abs(it.x - this.x) < 0.6 : it.lanes.some((x) => Math.abs(x - this.x) < 0.75);
       if (near && inLane) {
         if (pickup && Math.abs(it.y - (h + 0.6)) < (it.kind === 'stick' ? 1.2 : 0.9)) {
           this.take(it);

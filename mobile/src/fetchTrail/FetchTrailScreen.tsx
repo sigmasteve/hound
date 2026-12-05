@@ -96,7 +96,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     [],
   );
 
-  // Tilt to steer: right edge down for the right lane.
+  // Tilt to steer: right edge down for the right lane, across however many
+  // lanes there are (2 on a bridge, 4 in a meadow).
   useEffect(() => {
     if (!tilt) return;
     let sub: { remove: () => void } | null = null;
@@ -106,7 +107,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       Accelerometer.setUpdateInterval(80);
       sub = Accelerometer.addListener((a: { x: number }) => {
         const x = Platform.OS === 'android' ? -a.x : a.x;
-        trailRef.current?.setLane(x > 0.22 ? 1 : x < -0.22 ? -1 : 0);
+        // -1 (left) to 1 (right), over however many lanes there are here.
+        trailRef.current?.setLane(Math.max(-1, Math.min(1, x / 0.35)));
       });
     } catch {
       setTilt(false);
@@ -127,6 +129,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     } else if (e.type === 'boardLost') say('Board knocked off, still running!', true);
     else if (e.type === 'gearDone') setActive((a) => ({ ...a, [e.key]: false }));
     else if (e.type === 'downhill') say('Downhill: faster!', true);
+    else if (e.type === 'lanes') say(e.n === 4 ? 'Meadow! 4 lanes' : e.n === 2 ? 'Log bridge: 2 lanes' : e.from === 2 ? 'Off the bridge: 3 lanes' : 'Back to 3 lanes', e.n !== 3);
     else if (e.type === 'door') {
       live.current.doors[e.kind] += 1;
       if (e.kind === 'skip') {
