@@ -361,7 +361,7 @@ function Stand() {
 // behind the ball, then (zoom, from LanesScreen) in on the pins.
 function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: number } | null; zoom: number }) {
   const { camera } = useThree();
-  const target = useRef({ pos: new THREE.Vector3(bx + 0.4, 3.6, -9), look: new THREE.Vector3(bx * 0.3, 0, 40) });
+  const target = useRef({ pos: new THREE.Vector3(bx * 0.35 + 0.2, 3.6, -9), look: new THREE.Vector3(bx * 0.15, 0, 40) });
   const look = useRef(new THREE.Vector3(bx * 0.4, 0.2, 26));
   const props = useRef({ bx, ball, zoom });
   props.current = { bx, ball, zoom };
@@ -378,8 +378,11 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
       pos.set(0, 3.0, 51.5);
       at.set(0, 0.3, 61.5);
     } else {
-      pos.set(b + 0.4, 3.6, -9);
-      at.set(b * 0.3, 0, 40);
+      // Near the middle, not following your hound along the line, so a move
+      // along it shows (Steve's video, Dec 2026: the board changed and the
+      // picture didn't).
+      pos.set(b * 0.35 + 0.2, 3.6, -9);
+      at.set(b * 0.15, 0, 40);
     }
     const e = z * z * (3 - 2 * z);
     if (e > 0) {
@@ -388,7 +391,9 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
     }
     target.current.pos.copy(pos);
     target.current.look.copy(at);
-    const k = 1 - Math.exp(-Math.min(dt, 0.05) * (bl ? 6 : 3));
+    // Close behind a rolling ball (it covers the lane in 1.6 s; at 6 the
+    // camera fell behind and caught up at the pins), gentler otherwise.
+    const k = 1 - Math.exp(-Math.min(dt, 0.05) * (bl ? 14 : 4));
     camera.position.lerp(target.current.pos, k);
     look.current.lerp(target.current.look, k);
     camera.lookAt(look.current);
