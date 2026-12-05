@@ -172,6 +172,7 @@ export function GiftSheet({
                             {i.kind === 'wear' ? (
                               <HoundArt
                                 rank="alpha"
+                                moon={null}
                                 mood="happy"
                                 size={46}
                                 animate={false}
