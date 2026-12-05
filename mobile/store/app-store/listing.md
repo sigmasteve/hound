@@ -205,9 +205,9 @@ their street names blurred before upload.
 
 | New | Screen | Caption |
 |---|---|---|
-| 1 | Today: Your day's rings and Up next | Your steps, your fast, your moves. |
-| 2 | Move: a walk recorded in Hound, your hound on the route | Take your hound for a walk. |
-| 3 | Fasting: the clock and its stage games | Fasting, with a game at every stage. |
+| A | Today: Your day’s rings and Up next | Your steps, your fast, your moves. |
+| B | Move: a walk recorded in Hound, your hound on the route | Take your hound for a walk. |
+| C | Fasting: the clock and its stage games | Fasting, with a game at every stage. |
 
 For later sets, the full list:
 
