@@ -49,6 +49,7 @@ const TAPS: { id: string; label: string }[] = [
   { id: 'breathless', label: 'Breathless minutes' },
   { id: 'recording_seen', label: 'Recording in the Move ring (days)' },
   { id: 'recording', label: 'Recording ring tapped' },
+  { id: 'fetch_trail', label: 'Fetch Trail on the Hound card tapped' },
 ];
 
 export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) => void }) {

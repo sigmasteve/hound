@@ -298,7 +298,7 @@ a Treat magnet per 1,000 cardio, 5 of each a day; Admin sets the rates).
 A crash offers a Golden Bone to keep running (`fetch_golden`: 100, 150,
 250, 375, 500 Bones, 5 a run; Steve: "extending the run, not additional
 gear"), with the Bones packs (`BonesPacksCard`) one tap away so no one
-leaves the run; today's board shows each run's Golden Bones. The board ranks by score (0326, Steve: meters, treats and how far you lasted): the meters worth ×1 rising to ×3 at 2 km as the trail speeds up, plus 5 a treat; `fetch_score` on the server and `fetchScore` in `fetchTrail/score.ts` are the same, so change them together. Since 0327 (Steve, Dec 2026, the mock-up's Fetch Trail board) the trail winds and rolls over hills (`trailPath.ts`: `trailCx`, `trailCy`; the lanes stay straight underneath and `bend()` in trailWorld.ts draws everything through it), and every 300 m a fence crosses it with two dog doors: +150 m, a treat room (8 s of treats) or a squirrel chase (15 s; caught, 25 treats and a Treat magnet). The run's doors go to `fetch_run_finish` (`p_doors`), which allows for them in its checks and keeps them for Admin. Its pace is Admin's (Steve: "increase consistently but control it"): `fetch_config.speed_start`, `speed_per100` and `speed_max` (9, 0.5, 20 m/s), through `fetch_state`'s `speed` and `trailPace`. The Trail
+leaves the run; today's board shows each run's Golden Bones. The board ranks by score (0326, Steve: meters, treats and how far you lasted): the meters worth ×1 rising to ×3 at 2 km as the trail speeds up, plus 5 a treat; `fetch_score` on the server and `fetchScore` in `fetchTrail/score.ts` are the same, so change them together. Since 0327 (Steve, Dec 2026, the mock-up's Fetch Trail board) the trail winds and rolls over hills (`trailPath.ts`: `trailCx`, `trailCy`; the lanes stay straight underneath and `bend()` in trailWorld.ts draws everything through it), and every 300 m a fence crosses it with two dog doors: +150 m, a treat room (8 s of treats) or a squirrel chase (15 s; caught, 25 treats and a Treat magnet). The run's doors go to `fetch_run_finish` (`p_doors`), which allows for them in its checks and keeps them for Admin. Its pace is Admin's (Steve: "increase consistently but control it"): `fetch_config.speed_start`, `speed_per100` and `speed_max` (9, 0.5, 20 m/s), through `fetch_state`'s `speed` and `trailPace`. Today's runs (0328, Steve: "Where do I see the leaderboard") are a section on the screen, always there (`FetchBoard`: the top 10, and you under it with your place, `fetch_state`'s `my_place` and `runners`), and on Today's Hound card (`FetchTrailToday`, the top 3 and "Run"; staging and `HAS_3D` only, like the Kennel's row). The Trail
 shop (`TrailShopScreen`, `fetch_items` / `fetch_buy` / `fetch_equip`,
 colours in `trailLooks.ts`) sells looks only: board and rocket skins,
 trail themes, extras. The phone sends the distance when a run ends and
@@ -959,7 +959,12 @@ Inside the scroll, in order:
    tile): on an ordinary day a slim row, the hound's head and its mood in
    one line (`moodLine`); drawn large for its first three days ("Meet
    <name>", from `useHoundProfile`'s `bornOn`) and on its birthday (a
-   party border). Opens the Kennel.
+   party border). Opens the Kennel. Under it, in the same card,
+   Fetch Trail (0328, Steve: "on the Today screen on the Hound card ...
+   and the leaderboard as well"; `fetchTrail/FetchTrailToday.tsx`): your
+   place today, the top three and Run, which opens it; only where Fetch
+   Trail is open (staging and a 1.3.0 build), counted by
+   `note_today_tap('fetch_trail')`.
 7. "Customize Today ›", which opens Customize Today.
 
 What each sheet holds:

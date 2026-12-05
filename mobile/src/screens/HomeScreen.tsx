@@ -199,6 +199,7 @@ import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine
 import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
 import { getTryThis, isNewGlobal, tryThisNotNow, tryThisOrder, type TryThisState } from '../home/tryThis';
 import { HoundStrip, houndStripOnTop } from '../home/HoundStrip';
+import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
 import { SlotsJoinSheet } from '../components/SlotsJoinSheet';
@@ -973,7 +974,7 @@ function takePopup(): boolean {
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
 // now opens from You.
-export type HomeDestination = MainTab | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings';
+export type HomeDestination = MainTab | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail';
 
 // The last day the Goals card was counted as showing (0287).
 let goalsCardSeenDay: string | null = null;
@@ -3047,6 +3048,8 @@ export function HomeScreen({
         noteTodayTap('hound_strip');
         onGoTab('kennel');
       }}
+      // Fetch Trail and today's runs, on the same card (0328).
+      extra={<FetchTrailToday houndName={kennel.name} onOpen={() => onGoTab('fetchTrail')} />}
     />
   ) : null;
 
