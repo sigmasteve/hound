@@ -352,7 +352,8 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
           hint={`Swipe the ball up the lane · frame ${frame}`}
         />
         {banner && (
-          <View style={styles.banner}>
+          // In 3D the pins fill the middle: the result goes under them.
+          <View style={[styles.banner, in3D && { top: '68%' }]}>
             <Text style={styles.bannerText}>{banner}</Text>
           </View>
         )}
