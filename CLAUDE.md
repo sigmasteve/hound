@@ -814,9 +814,11 @@ Inside the scroll, in order:
      and what's left, or Start and your plan; opens Fasting) once you've
      started a fast, or before a first fast if you ticked Intermittent
      fasting (0272), never for under-16s; Move (today's total, steps +
-     Move points, the Move screen's number, and "Move points" under it;
-     its ring
-     fills toward the weekly workout goal, or is a + without one; opens
+     Move points, the Move screen's number, against the step goal: "of
+     15,000" or "Goal hit" under it, its ring filling toward it (Steve, Dec
+     2026: 10,000 is as easily two strength workouts as 10,000 steps; it
+     was the weekly workout goal, which ticked with nothing saying why);
+     a + before there's a number; opens
      Move) if you ticked Activities, Strength or Workouts, already
      have Move points today, or answered before those checkboxes existed.
      Its header is "N of M goals" and the streak; under the rings,

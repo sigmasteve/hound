@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
-import { BOARD_H, BOARD_W, SIGN_H, SIGN_W, drawBoard, drawSign, type Pixels } from './ledBoard';
+import { BOARD_H, BOARD_W, SIGN_H, drawBoard, drawSign, type Pixels } from './ledBoard';
 import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
 import type { MovingPin } from './LaneArt';
 
@@ -474,8 +474,12 @@ function WallBoard({
   const signPx = useMemo(() => drawSign(signText, signBg, sign === 'HOUND' ? '#ffffff' : '#1d1c2b'), [signText, signBg, sign]);
   const boardTex = useLed(boardPx);
   const signTex = useLed(signPx);
-  const bw = 30;
-  const sw = 11;
+  // Inside the side walls (the board was 30 ft, the room 25: its ends hid).
+  const bw = ROOM_HALF * 2 - 1.4;
+  // The sign at the board's dot size (0.15 ft a dot), never wider than it.
+  const dot = Math.min(0.15, bw / signPx.w);
+  const sw = signPx.w * dot;
+  const sh = SIGN_H * dot;
   return (
     <group position={[0, 0, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
       {/* Bezels behind the board and the sign, in the look's trim. */}
@@ -484,7 +488,7 @@ function WallBoard({
         <meshBasicMaterial color={trim} fog={false} />
       </mesh>
       <mesh position={[0, 6.8, -0.03]}>
-        <planeGeometry args={[sw + 0.5, (sw * SIGN_H) / SIGN_W + 0.5]} />
+        <planeGeometry args={[sw + 0.5, sh + 0.5]} />
         <meshBasicMaterial color={line} fog={false} />
       </mesh>
       <mesh position={[0, 10.2, 0]}>
@@ -492,7 +496,7 @@ function WallBoard({
         <meshBasicMaterial map={boardTex} fog={false} toneMapped={false} />
       </mesh>
       <mesh position={[0, 6.8, 0]}>
-        <planeGeometry args={[sw, (sw * SIGN_H) / SIGN_W]} />
+        <planeGeometry args={[sw, sh]} />
         <meshBasicMaterial map={signTex} fog={false} toneMapped={false} />
       </mesh>
     </group>
