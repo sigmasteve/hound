@@ -585,9 +585,15 @@ gate, never a top-level import):
   Pinned on purpose (Dec 2026, found with the 3D check on 1.3.0): three
   stays at 0.186 until Hermes has `FinalizationRegistry` (0.187's WebGL
   renderer needs it and `WeakRef`), and @react-three/fiber's bundled React
-  renderer must match React's minor (9.7.0 is built for React 19.2; 9.8
-  for 19.3 crashes on load with "undefined is not a function"). Bump them
-  with React, and run Admin → 1.3.0 checks → 3D check's three steps after.
+  renderer must match React's minor (9.7.0 is built for React 19.2).
+  React Three Fiber loads three with `require`, which gets three.cjs: it
+  calls `process.emitWarning` (a deprecation notice) before re-exporting
+  the ES module, and React Native's `process` has none, so it closed the
+  app with "undefined is not a function" (Dec 2026, on 9.8 and on 9.7).
+  `src/polyfills/processEmitWarning.ts`, first in index.ts, makes it a
+  no-op. Bump them with React, and run Admin → 1.3.0 checks → 3D check's
+  three steps after (step 3 loads its parts one at a time and names the
+  one that fails).
 - Counting reps with the camera (`HAS_POSE`): VisionCamera 5 with its
   frame processors (`react-native-vision-camera-worklets`,
   `react-native-worklets` at Expo's 0.10.1; babel-preset-expo adds the

@@ -1,3 +1,5 @@
+// First: three's CommonJS entry calls process.emitWarning (see the file).
+import './src/polyfills/processEmitWarning';
 import { registerRootComponent } from 'expo';
 
 import App from './App';
