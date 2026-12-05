@@ -29,6 +29,7 @@ import { isWin, ordinal, shareMessage, type ResultOutcome } from '../challenges/
 import { CARD_HEIGHT, CARD_WIDTH } from './shareImage';
 import { achievementIcon } from '../achievements/achievementIcons';
 import { codeLink, formatCode } from '../challenges/communityApi';
+import { RouteMap } from '../record/RouteMap';
 
 // What can be shared as a picture (ShareSheet): last week, today's goals,
 // how a challenge ended, or a badge (K-06).
@@ -43,7 +44,10 @@ export type ShareContent =
   // id and name from the achievements catalog; earnedAt an ISO date.
   | { kind: 'badge'; id: string; name: string; description?: string; earnedAt?: string }
   // A community challenge's invite (K-04): its code, link and QR code.
-  | { kind: 'invite'; name: string; code: string; line: string; description?: string | null };
+  | { kind: 'invite'; name: string; code: string; line: string; description?: string | null }
+  // A walk, run, hike or ride recorded in Hound (0320): the route with
+  // your hound at the finish, and its numbers.
+  | { kind: 'route'; title: string; stats: { v: string; l: string }[]; line: string; points: { lat: number; lng: number }[] };
 
 // A finished challenge's share (the card's 'challenge' kind).
 export type ChallengeShare = Extract<ShareContent, { kind: 'challenge' }>;
@@ -79,6 +83,7 @@ const EYEBROW: Record<ShareContent['kind'], string> = {
   challenge: 'CHALLENGE',
   badge: 'BADGE',
   invite: 'JOIN MY CHALLENGE',
+  route: 'MY ROUTE',
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -125,6 +130,8 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
       return shareMessage(`${goalsHeadline(content.progress)} today on Hound${streak}`, inviteUrl);
     }
     case 'challenge':
+      return shareMessage(content.line, inviteUrl);
+    case 'route':
       return shareMessage(content.line, inviteUrl);
     case 'invite':
       return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
@@ -193,6 +200,8 @@ export function ShareCard({
           <PodiumHero steps={podiumSteps(content.podium)!} kennel={kennel} />
         ) : content.kind === 'challenge' && content.visual ? (
           <GameHero visual={content.visual} kennel={kennel} />
+        ) : content.kind === 'route' ? (
+          <RouteHero points={content.points} kennel={kennel} />
         ) : kennel ? (
           <HoundArt
             rank={rankForLevel(levelProgressForXp(kennel.xpTotal).level).id}
@@ -219,6 +228,21 @@ export function ShareCard({
         {content.kind === 'week' && <WeekBody recap={content.recap} />}
         {content.kind === 'goals' && <GoalsBody progress={content.progress} streak={content.streak} />}
         {content.kind === 'challenge' && <ChallengeBody name={content.name} outcome={content.outcome} line={content.line} />}
+        {content.kind === 'route' && (
+          <View style={{ gap: 10 }}>
+            <Text style={styles.headline} numberOfLines={1}>
+              {content.title}
+            </Text>
+            <View style={styles.routeStats}>
+              {content.stats.map((x) => (
+                <View key={x.l} style={styles.routeStat}>
+                  <Text style={styles.routeV}>{x.v}</Text>
+                  <Text style={styles.routeL}>{x.l}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
         {content.kind === 'badge' && <BadgeBody name={content.name} description={content.description} earnedAt={content.earnedAt} />}
         {content.kind === 'invite' && (
           <View style={{ gap: 8 }}>
@@ -435,6 +459,44 @@ function GameHero({ visual, kennel }: { visual: React.ReactNode; kennel: Kennel 
   );
 }
 
+// A route: the line drawn (a picture can't capture the map), your hound
+// standing at the finish.
+function RouteHero({ points, kennel }: { points: { lat: number; lng: number }[]; kennel: Kennel | null }) {
+  return (
+    <View style={styles.gameWrap}>
+      <View style={[styles.gameFrame, { width: 312 }]}>
+        <RouteMap
+          points={points}
+          height={220}
+          drawing
+          finishSize={76}
+          finish={
+            kennel ? (
+              <HoundArt
+                rank={rankForLevel(levelProgressForXp(kennel.xpTotal).level).id}
+                mood="happy"
+                neckId={kennel.neckId}
+                headId={kennel.headId}
+                faceId={kennel.faceId}
+                coatId={kennel.coatId}
+                ears={kennel.ears}
+                tail={kennel.tail}
+                markings={kennel.markings}
+                breedId={kennel.breedId}
+                bodyId={kennel.bodyId}
+                feetId={kennel.feetId}
+                moon={null}
+                size={76}
+                animate={false}
+              />
+            ) : undefined
+          }
+        />
+      </View>
+    </View>
+  );
+}
+
 // Top 3: the podium, 2nd · 1st · 3rd, with your hound standing on your
 // step and the others' names on theirs.
 function PodiumHero({ steps, kennel }: { steps: (SharePodiumSpot | null)[]; kennel: Kennel | null }) {
@@ -636,6 +698,10 @@ const styles = StyleSheet.create({
   podiumScore: { fontSize: 12.5, color: withAlpha(C.text, 0.7), marginBottom: 6 },
   podiumStep: { alignSelf: 'stretch', borderTopLeftRadius: 10, borderTopRightRadius: 10, alignItems: 'center', paddingTop: 6 },
   podiumPlace: { fontFamily: font.headingSemibold, fontSize: 30 },
+  routeStats: { flexDirection: 'row', gap: 6 },
+  routeStat: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: withAlpha(C.text, 0.08) },
+  routeV: { fontFamily: font.headingSemibold, fontSize: 20, color: C.text },
+  routeL: { fontSize: 12, color: withAlpha(C.text, 0.65) },
   gameWrap: { width: 312, paddingBottom: 26, alignItems: 'center' },
   gameFrame: {
     width: 312,

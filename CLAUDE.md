@@ -521,6 +521,17 @@ top of Move, which becomes "Your walk is recording" while one is going).
   `HAS_POSE` (1.3.0), by require. Nothing from the camera is kept.
   `move_session_start` no longer closes a recording, so reps can be counted
   halfway round a walk.
+- What Hound did shows as Hound's (0320, Steve, Dec 2026: "we need to give
+  folks the visibility into the things done by Hound"). Move lists the
+  day's recordings first, each a card (`record/RecordingCard.tsx`, from
+  `my_recordings`): "Recorded in Hound", its route with your hound at the
+  finish, miles, minutes, pace and steps, Saved to Health, and Share (a
+  'route' ShareCard: the route with your hound, the numbers). A walk's
+  points are its steps, so Move's 0-point filter must never hide one.
+  Every other Hound-made item (a routine, strength, reps) has the Hound
+  label (`HoundBadge`). Your hound walks the route live too: `RouteMap`'s
+  `finish` draws it at where you are (`useRouteHound`) on Record's map
+  before and during the walk.
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),

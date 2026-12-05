@@ -153,3 +153,42 @@ export async function adminSetRepConfig(url: string | null, cameraEnabled: boole
 export function recordRepsSummary(o: RecordRepsOverview): string {
   return `${o.record.people7d} recorded · ${o.reps.people7d} counted reps this week`;
 }
+
+// The day's finished recordings, with their route (0320), for Move's cards.
+export interface Recording {
+  id: string;
+  sourceId: string | null;
+  kind: RecordKind;
+  startedAt: string;
+  minutes: number;
+  distanceMi: number;
+  climbFt: number | null;
+  steps: number | null;
+  pts: number;
+  healthSaved: boolean;
+  points: { at: number; lat: number; lng: number }[];
+}
+
+export async function getMyRecordings(now = new Date()): Promise<Recording[]> {
+  try {
+    const d = await rpc<any[]>('my_recordings', { p_local_date: localDayKey(now) });
+    return (d ?? []).map((r) => ({
+      id: String(r.id),
+      sourceId: r.source_id ?? null,
+      kind: r.kind as RecordKind,
+      startedAt: String(r.started_at),
+      minutes: num(r.minutes),
+      distanceMi: num(r.distance_mi),
+      climbFt: r.climb_ft == null ? null : num(r.climb_ft),
+      steps: r.steps == null ? null : num(r.steps),
+      pts: num(r.pts),
+      healthSaved: !!r.health_saved,
+      points: (Array.isArray(r.points) ? r.points : [])
+        .filter((p: unknown) => Array.isArray(p) && p.length >= 2)
+        .map((p: number[]) => ({ at: 0, lat: Number(p[0]), lng: Number(p[1]) })),
+    }));
+  } catch {
+    // Before 0320 has run, or offline: Move goes on without the cards.
+    return [];
+  }
+}

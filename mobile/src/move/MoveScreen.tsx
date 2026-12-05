@@ -28,6 +28,11 @@ import { ActivityIcon, StrengthWeeks, activityColor } from './MoveParts';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { onSynced } from '../offline/outbox';
 import { RecordReps } from '../record/RecordReps';
+import { getMyRecordings, type Recording } from '../record/recordApi';
+import { HoundBadge, RecordingCard } from '../record/RecordingCard';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
+import { getKennel, type Kennel } from '../kennel/kennelApi';
 
 // Move (0270): today's Move points by where they came from (your phone's
 // steps, workouts from a watch, logged by hand, timed in Hound), what's
@@ -37,6 +42,9 @@ import { RecordReps } from '../record/RecordReps';
 // 'friends': picking who to move with (Move together, 0275); 'snacks':
 // Movement snacks' settings.
 type Sheet = null | 'routine' | 'strength' | 'goal' | 'friends' | 'snacks';
+
+// A recording's session ref (0317): its own card, not a row.
+const RECORD_REFS = new Set(['walk', 'run', 'hike', 'ride']);
 
 const GOAL_NOTES: Record<number, string> = {
   1: 'One strength session a week. Every bit counts.',
@@ -87,6 +95,10 @@ export function MoveScreen({
   const { user } = useAuth();
   const [me, setMe] = useState<MyMove | null | undefined>(undefined);
   const [steps, setSteps] = useState<number | null>(null);
+  const [recordings, setRecordings] = useState<Recording[]>([]);
+  // Your hound, to stand at the end of a recorded route; and a share open.
+  const [kennel, setKennel] = useState<Kennel | null>(null);
+  const [sharing, setSharing] = useState<ShareContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Offline, with no copy of today's numbers kept yet.
   const [noCopy, setNoCopy] = useState(false);
@@ -161,6 +173,13 @@ export function MoveScreen({
           setError(null);
         } else setError(e instanceof Error ? e.message : 'Could not load Move.');
       });
+    getMyRecordings().then((rs) => {
+      setRecordings(rs);
+      if (rs.length > 0)
+        getKennel()
+          .then(setKennel)
+          .catch(() => {});
+    });
     health
       .getSnapshot()
       .then((s) => setSteps(Math.round(s.stepsToday)))
@@ -181,7 +200,15 @@ export function MoveScreen({
   // Something saved offline just synced (0271): show the real numbers.
   useEffect(() => onSynced(() => load()), [load]);
 
-  const items = (me?.items ?? []).filter((i) => i.activity !== 'steps' || i.pts > 0);
+  // Walks, runs and hikes from a watch earn nothing on top of their steps,
+  // so they're left out; anything Hound timed or recorded always shows
+  // (Steve, Dec 2026: "visibility into the things done by Hound"), and a
+  // recording has its own card above, so not a row too.
+  const recorded = new Set(recordings.map((r) => r.sourceId).filter(Boolean));
+  const byHound = (i: MoveItem) => i.kind === 'hound' || i.kind === 'covered';
+  const items = (me?.items ?? []).filter(
+    (i) => !recorded.has(i.sourceId) && !(byHound(i) && i.ref && RECORD_REFS.has(i.ref)) && (i.activity !== 'steps' || i.pts > 0 || byHound(i)),
+  );
   const strengthPts = items.filter((i) => isStrength(i.activity)).reduce((a, i) => a + i.pts, 0);
   const otherPts = (me?.pts ?? 0) - strengthPts;
   const total = (steps ?? 0) + (me?.pts ?? 0);
@@ -274,6 +301,10 @@ export function MoveScreen({
               </View>
             )}
 
+            {recordings.map((r) => (
+              <RecordingCard key={r.id} r={r} kennel={kennel} onShare={setSharing} />
+            ))}
+
             <View style={[styles.card, { paddingVertical: 4 }]}>
               <View style={styles.row}>
                 <ActivityIcon activity="steps" />
@@ -305,9 +336,12 @@ export function MoveScreen({
                   <View key={i.sourceId} style={[styles.row, i.kind === 'dup' && { opacity: 0.55 }]}>
                     <ActivityIcon activity={i.activity} />
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.strong} numberOfLines={1}>
-                        {title}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={[styles.strong, { flexShrink: 1 }]} numberOfLines={1}>
+                          {title}
+                        </Text>
+                        {byHound(i) && <HoundBadge />}
+                      </View>
                       <Text style={styles.small} numberOfLines={1}>
                         {i.minutes} min · {fromHealth ? (i.app ?? 'Watch or Health') : itemTag(i)}
                         {i.prs > 0 ? ` · ${i.prs} new best` : ''}
@@ -590,6 +624,7 @@ export function MoveScreen({
           load();
         }}
       />
+      {sharing && <ShareSheet content={sharing} onClose={() => setSharing(null)} />}
     </SafeAreaView>
   );
 }
