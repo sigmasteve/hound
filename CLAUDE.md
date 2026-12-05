@@ -264,7 +264,11 @@ LED dots (`components/lanes/ledBoard.ts`: a 5×7 font painted into a
 texture, since a phone's 3D scene can't draw text). Three looks (Steve:
 "lighter colors ... more fun"), a pill beside 3D, kept on the phone: Day
 (bright, the default), Fun (candy colours) and Night (the dark alley);
-`LOOKS` in Lane3D.tsx.
+`LOOKS` in Lane3D.tsx. Borders, so the looks don't run together (Steve):
+the 3D lane sits in a rounded frame like the score sheet, the alley has
+side walls and trim in the look's colour, the scoreboard a bezel, and the
+pins, ball and hound an outline (`Hull`, the shape a little bigger seen
+from inside).
 
 Ramp Roll (0312/0314, `RampRollScreen.tsx`, kind `ramproll`, Global-first)
 is an arcade lane with a ring target: nine balls a game, grabbed and

@@ -47,22 +47,32 @@ interface Look {
   wall: string;
   strip: string;
   steps: string;
+  // The room and the edges (Steve: "borders around"; the looks ran
+  // together and felt distant): side walls closing in the alley, the trim
+  // around the wall over the pins and the scoreboard's bezel, and the
+  // outline drawn round the pins, the ball and the hound.
+  sideWall: string;
+  trim: string;
+  line: string;
 }
 const LOOKS: Record<LaneLook, Look> = {
   night: {
     bg: '#141420', fog: [40, 95], sky: '#e6e2ff', ground: '#3a3046', hemi: 1.1, sun: 1.1, deck: 25,
     approach: '#d9b98a', pinDeck: '#f6e3c0', others: '#b9a586', gutter: '#3b3a4a', cap: '#26243d',
     curtain: '#0b0a14', wall: '#2b2950', strip: '#7b6ee0', steps: '#2b2a3a',
+    sideWall: '#1d1b33', trim: '#4b3cb3', line: '#05040a',
   },
   day: {
     bg: '#dbe8f6', fog: [70, 160], sky: '#ffffff', ground: '#d8ccb0', hemi: 1.7, sun: 1.3, deck: 15,
-    approach: '#efd6aa', pinDeck: '#fbefd8', others: '#ead7b2', gutter: '#a9b4c8', cap: '#cfd9e8',
+    approach: '#efd6aa', pinDeck: '#fbefd8', others: '#ead7b2', gutter: '#a9b4c8', cap: '#8f84e6',
     curtain: '#3d4a66', wall: '#f4f7fc', strip: '#7b6ee0', steps: '#c3cede',
+    sideWall: '#e3e9f4', trim: '#7b6ee0', line: '#2b2a3a',
   },
   fun: {
     bg: '#ffe0f0', fog: [70, 160], sky: '#fff7dc', ground: '#a9dcff', hemi: 1.8, sun: 1.3, deck: 15,
     approach: '#ffe08a', pinDeck: '#fff4cc', others: '#ffd6a8', gutter: '#4f9fe0', cap: '#ff7aa8',
     curtain: '#3b2f8f', wall: '#fff1a8', strip: '#46b37a', steps: '#9d8cff',
+    sideWall: '#ffcfe5', trim: '#ff7aa8', line: '#3b2f8f',
   },
 };
 
@@ -177,7 +187,7 @@ function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', he
         <meshStandardMaterial color={L.curtain} roughness={1} />
       </mesh>
       <mesh position={[0, 8.4, LANE_END + 1.3]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[40, 11.6]} />
+        <planeGeometry args={[ROOM_HALF * 2, 11.6]} />
         {/* Unlit: the lights are behind it, so a lit wall came out grey. */}
         <meshBasicMaterial color={L.wall} />
       </mesh>
@@ -185,7 +195,8 @@ function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', he
         <planeGeometry args={[30, 0.16]} />
         <meshBasicMaterial color={L.strip} />
       </mesh>
-      <WallBoard sign={sign} sponsor={sponsor ?? null} leader={leader ?? null} />
+      <WallBoard sign={sign} sponsor={sponsor ?? null} leader={leader ?? null} trim={L.trim} line={L.line} />
+      <Room L={L} />
       <Stand steps={L.steps} />
 
       {/* The pins: standing on their spots, or where the replay has them. */}
@@ -193,11 +204,11 @@ function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', he
         const p = i + 1;
         const m = movingBy.get(p);
         if (!m && !isUp(standing, p)) return null;
-        return <Pin key={p} geo={pinGeo} spot={sp} m={m ?? null} />;
+        return <Pin key={p} geo={pinGeo} spot={sp} m={m ?? null} line={L.line} />;
       })}
 
-      <Hound x={bx + 1.25} throwing={pose === 'throw'} />
-      {!hideBall && <Ball bx={bx} ball={ball ?? null} heavy={!!heavy} />}
+      <Hound x={bx + 1.25} throwing={pose === 'throw'} line={L.line} />
+      {!hideBall && <Ball bx={bx} ball={ball ?? null} heavy={!!heavy} line={L.line} />}
       {guide &&
         Array.from({ length: 9 }, (_, k) => (
           <mesh key={k} position={[bx, 0.01, 2.2 + k * 2.2]}>
@@ -226,7 +237,7 @@ function useWood() {
   }, []);
 }
 
-function Pin({ geo, spot, m }: { geo: THREE.BufferGeometry; spot: { x: number; y: number }; m: MovingPin | null }) {
+function Pin({ geo, spot, m, line }: { geo: THREE.BufferGeometry; spot: { x: number; y: number }; m: MovingPin | null; line: string }) {
   const x = m ? m.x : spot.x;
   const y = m ? m.y : spot.y;
   const fall = m ? m.fall : 0;
@@ -245,6 +256,7 @@ function Pin({ geo, spot, m }: { geo: THREE.BufferGeometry; spot: { x: number; y
       <mesh geometry={geo}>
         <meshStandardMaterial color="#ffffff" roughness={0.25} />
       </mesh>
+      <Hull geo={geo} color={line} scale={[1.1, 1.025, 1.1]} />
       {[0.88, 0.96].map((sy) => (
         <mesh key={sy} position={[0, sy, 0]}>
           <cylinderGeometry args={[0.072, 0.072, 0.035, 16]} />
@@ -255,7 +267,7 @@ function Pin({ geo, spot, m }: { geo: THREE.BufferGeometry; spot: { x: number; y
   );
 }
 
-function Ball({ bx, ball, heavy }: { bx: number; ball: { x: number; y: number } | null; heavy: boolean }) {
+function Ball({ bx, ball, heavy, line }: { bx: number; ball: { x: number; y: number } | null; heavy: boolean; line: string }) {
   // In the hound's care on the line until it rolls; in the gutter it drops.
   const gutter = !!ball && Math.abs(ball.x) > 21.5;
   const px = ball ? X(ball.x) : bx;
@@ -267,6 +279,10 @@ function Ball({ bx, ball, heavy }: { bx: number; ball: { x: number; y: number } 
         <mesh>
           <sphereGeometry args={[BALL_R, 28, 20]} />
           <meshStandardMaterial color={heavy ? '#1d1846' : '#3a2f7a'} roughness={0.18} metalness={0.15} />
+        </mesh>
+        <mesh scale={1.07}>
+          <sphereGeometry args={[BALL_R, 20, 14]} />
+          <meshBasicMaterial color={line} side={THREE.BackSide} />
         </mesh>
         {/* The finger holes, turning with it, so it's seen rolling. */}
         {[-0.06, 0.06, 0].map((dx, i) => (
@@ -287,7 +303,7 @@ function Ball({ bx, ball, heavy }: { bx: number; ball: { x: number; y: number } 
 }
 
 // Your hound, left of its line, seen from behind: purple shirt, floppy ears.
-function Hound({ x, throwing }: { x: number; throwing: boolean }) {
+function Hound({ x, throwing, line }: { x: number; throwing: boolean; line: string }) {
   const fur = '#e0b27a';
   return (
     <group position={[x, 0, -0.2]} scale={0.8}>
@@ -296,9 +312,17 @@ function Hound({ x, throwing }: { x: number; throwing: boolean }) {
           <cylinderGeometry args={[0.42, 0.5, 1.3, 16]} />
           <meshStandardMaterial color="#7b6ee0" roughness={0.7} />
         </mesh>
+        <mesh position={[0, 1.55, 0]} scale={[1.07, 1.03, 1.07]}>
+          <cylinderGeometry args={[0.42, 0.5, 1.3, 16]} />
+          <meshBasicMaterial color={line} side={THREE.BackSide} />
+        </mesh>
         <mesh position={[0, 2.55, 0]}>
           <sphereGeometry args={[0.42, 20, 16]} />
           <meshStandardMaterial color={fur} roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 2.55, 0]} scale={1.07}>
+          <sphereGeometry args={[0.42, 16, 12]} />
+          <meshBasicMaterial color={line} side={THREE.BackSide} />
         </mesh>
         {/* Floppy ears, hanging down the sides of the head. */}
         {[-1, 1].map((s) => (
@@ -368,6 +392,50 @@ function Stand({ steps }: { steps: string }) {
   );
 }
 
+// The outline: the same shape a little bigger, its inside showing, in the
+// look's line colour, so the pins, the ball and the hound read like
+// LaneArt's cartoon ones.
+function Hull({ geo, color, scale }: { geo: THREE.BufferGeometry; color: string; scale: [number, number, number] }) {
+  return (
+    <mesh geometry={geo} scale={scale}>
+      <meshBasicMaterial color={color} side={THREE.BackSide} />
+    </mesh>
+  );
+}
+
+// The alley's room: side walls from behind the approach to the far wall,
+// a stripe of trim along them, and trim round the top of the far wall.
+const ROOM_HALF = 12.6;
+const ROOM_H = 14.2;
+function Room({ L }: { L: Look }) {
+  const z0 = -15;
+  const z1 = LANE_END + 1.3;
+  return (
+    <>
+      {[-1, 1].map((s) => (
+        <React.Fragment key={s}>
+          <mesh position={[s * ROOM_HALF, ROOM_H / 2, (z0 + z1) / 2]} rotation={[0, (-s * Math.PI) / 2, 0]}>
+            <planeGeometry args={[z1 - z0, ROOM_H]} />
+            <meshStandardMaterial color={L.sideWall} roughness={0.9} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[s * (ROOM_HALF - 0.05), 3, (z0 + z1) / 2]}>
+            <boxGeometry args={[0.1, 0.5, z1 - z0]} />
+            <meshBasicMaterial color={L.trim} />
+          </mesh>
+          <mesh position={[s * (ROOM_HALF - 0.2), ROOM_H / 2, z1 - 0.1]}>
+            <boxGeometry args={[0.5, ROOM_H, 0.3]} />
+            <meshBasicMaterial color={L.trim} />
+          </mesh>
+        </React.Fragment>
+      ))}
+      <mesh position={[0, ROOM_H, z1 - 0.1]}>
+        <boxGeometry args={[ROOM_HALF * 2, 0.5, 0.3]} />
+        <meshBasicMaterial color={L.trim} />
+      </mesh>
+    </>
+  );
+}
+
 // The frames board and the sign on the wall over the pins, in LED dots
 // (ledBoard.ts), high enough to read from the line. Unlit and out of the
 // fog, so they glow like a scoreboard.
@@ -383,7 +451,19 @@ function useLed(p: Pixels) {
   }, [p]);
 }
 
-function WallBoard({ sign, sponsor, leader }: { sign: string; sponsor: { name: string; color: string } | null; leader: Lane3DProps['leader'] }) {
+function WallBoard({
+  sign,
+  sponsor,
+  leader,
+  trim,
+  line,
+}: {
+  sign: string;
+  sponsor: { name: string; color: string } | null;
+  leader: Lane3DProps['leader'];
+  trim: string;
+  line: string;
+}) {
   const label = leader ? (leader.isMe ? 'YOU LEAD' : 'LEADING') : sponsor ? sponsor.name : 'KENNEL LANES';
   const name = leader ? `${leader.name.slice(0, 12)} ${leader.total}` : 'NO GAMES YET';
   const framesKey = JSON.stringify(leader?.frames ?? []);
@@ -398,6 +478,15 @@ function WallBoard({ sign, sponsor, leader }: { sign: string; sponsor: { name: s
   const sw = 11;
   return (
     <group position={[0, 0, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
+      {/* Bezels behind the board and the sign, in the look's trim. */}
+      <mesh position={[0, 10.2, -0.03]}>
+        <planeGeometry args={[bw + 1, (bw * BOARD_H) / BOARD_W + 1]} />
+        <meshBasicMaterial color={trim} fog={false} />
+      </mesh>
+      <mesh position={[0, 6.8, -0.03]}>
+        <planeGeometry args={[sw + 0.5, (sw * SIGN_H) / SIGN_W + 0.5]} />
+        <meshBasicMaterial color={line} fog={false} />
+      </mesh>
       <mesh position={[0, 10.2, 0]}>
         <planeGeometry args={[bw, (bw * BOARD_H) / BOARD_W]} />
         <meshBasicMaterial map={boardTex} fog={false} toneMapped={false} />

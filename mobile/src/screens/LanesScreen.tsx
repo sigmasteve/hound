@@ -357,7 +357,9 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
       </View>
       <ScoreSheet s={s} styles={styles} colors={colors} />
 
-      <View style={styles.lane} onLayout={onLayout}>
+      {/* In 3D the lane sits in a frame, like the score sheet over it (Steve:
+          "borders around"; edge to edge, the bright looks ran into the screen). */}
+      <View style={[styles.lane, in3D && styles.lane3D]} onLayout={onLayout}>
         {size.w > 0 && (
           <LaneView
             in3D={in3D}
@@ -621,6 +623,7 @@ function makeStyles(colors: Palette) {
     cellBottom: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     cellCum: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     lane: { flex: 1, marginTop: 8, overflow: 'hidden' },
+    lane3D: { marginHorizontal: 12, borderRadius: 18, borderWidth: 2, borderColor: withAlpha(colors.accent, 0.6) },
     banner: { position: 'absolute', alignSelf: 'center', top: '42%', paddingVertical: 10, paddingHorizontal: 22, borderRadius: 14, backgroundColor: colors.accent },
     bannerText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 22 },
     controls: { paddingHorizontal: 12, paddingTop: 8, gap: 6 },
