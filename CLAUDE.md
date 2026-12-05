@@ -246,6 +246,15 @@ back. Move points open the frames (3, then 1 per 1,000); 1,500 strength
 Move points is the heavy ball, 1,500 cardio a steady hand. The week adds
 every day's game, or the best N days (`lanes_games.best_days`, Create's
 "Best 3 of 7"). Admin → Overview → Games → Kennel Lanes.
+In 3D on staging (Steve, Dec 2026; mock-up
+claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi): a "3D" switch in the header,
+only on the staging app (`isStagingApp()`) and a 1.3.0 build (`HAS_3D`),
+kept on the phone, swaps LaneArt for `components/lanes/Lane3D.tsx` (React
+Three Fiber, loaded by a lazy require). It takes LaneArt's props as they
+are, so the server's roll plays back the same way: inches become feet,
++ right is -X; your hound stands left of its line with the ball on it, the
+camera over its shoulder, then riding the ball, then in on the pins
+(`zoom`). The frames board and the sign are a strip over the scene.
 
 Ramp Roll (0312/0314, `RampRollScreen.tsx`, kind `ramproll`, Global-first)
 is an arcade lane with a ring target: nine balls a game, grabbed and

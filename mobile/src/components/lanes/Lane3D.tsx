@@ -1,0 +1,399 @@
+import React, { useMemo, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
+import * as THREE from 'three';
+import { Text } from '../Text';
+import { font } from '../../theme/tokens';
+import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
+import type { MovingPin } from './LaneArt';
+
+// Kennel Lanes in 3D (Steve, Dec 2026; mock-up
+// claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi), on staging behind "3D" for
+// now. It takes LaneArt's props as they are: LanesScreen works out where
+// the ball and the pins are from the server's roll (lanes_roll) every
+// frame, and this draws them on a real lane through React Three Fiber.
+// The server still decides every ball; this only plays it back.
+//
+// Loaded only on a 1.3.0 build (HAS_3D), by a lazy require.
+//
+// The server's inches (x from the middle, + right; y down the lane, the
+// head pin at 720) become feet in the scene, the camera looking down +Z,
+// so + right is -X.
+const X = (xIn: number) => -xIn / 12;
+const Z = (yIn: number) => yIn / 12;
+
+const LANE_HALF = 20.75 / 12;
+const LANE_END = 760 / 12;
+const BALL_R = 4.3 / 12;
+const HEAD_Z = Z(720);
+
+export interface Lane3DProps {
+  w: number;
+  h: number;
+  board: number;
+  standing: number;
+  moving?: MovingPin[];
+  ball?: { x: number; y: number } | null;
+  pose?: 'ready' | 'throw';
+  heavy?: boolean;
+  guide?: boolean;
+  sign?: string;
+  zoom?: number;
+  sponsor?: { name: string; color: string } | null;
+  leader?: { name: string; total: number; score: number; frames: LanesFrame[]; isMe: boolean } | null;
+  hideBall?: boolean;
+}
+
+export function Lane3D(props: Lane3DProps) {
+  const { w, h, sign = 'HOUND', sponsor, leader } = props;
+  const signText = (sign === 'HOUND' && sponsor ? sponsor.name : sign).toUpperCase();
+  const signColor = sign === 'HOUND' ? (sponsor?.color ?? '#6a4fd3') : '#ffd24a';
+  const byF = new Map((leader?.frames ?? []).map((f) => [f.f, f]));
+  return (
+    <View style={{ width: w, height: h, backgroundColor: '#141420' }}>
+      <Canvas style={{ flex: 1 }} camera={{ fov: 52, near: 0.1, far: 200, position: [0, 3.1, -6.8] }}>
+        <Scene {...props} />
+      </Canvas>
+      {/* The frames board and the sign over the lanes: who's leading and
+          their frames today, the sponsor or STRIKE. Over the scene, not in
+          it (no text in a native 3D scene yet). */}
+      <View style={styles.board} pointerEvents="none">
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.boardLabel} numberOfLines={1}>
+            {leader ? (leader.isMe ? 'YOU LEAD' : 'LEADING') : sponsor ? sponsor.name.toUpperCase() : 'KENNEL LANES'}
+          </Text>
+          <Text style={styles.boardName} numberOfLines={1}>
+            {leader ? `${leader.name.slice(0, 12)} ${leader.total}` : 'No games yet'}
+          </Text>
+        </View>
+        <View style={styles.cells}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((f) => {
+            const fr = byF.get(f);
+            return (
+              <View key={f} style={styles.cell}>
+                <Text style={styles.cellMarks}>{fr ? fr.marks.join('') : ''}</Text>
+                <Text style={styles.cellCum}>{fr?.cum != null ? fr.cum : ''}</Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+      <View style={[styles.sign, { backgroundColor: signColor }]} pointerEvents="none">
+        <Text style={[styles.signText, { color: sign === 'HOUND' ? '#ffffff' : '#1d1c2b' }]} numberOfLines={1}>
+          {signText}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zoom = 0, hideBall }: Lane3DProps) {
+  const bx = X((20 - board) * 1.064);
+  const movingBy = new Map((moving ?? []).map((m) => [m.p, m]));
+  const wood = useWood();
+  const pinGeo = useMemo(
+    () =>
+      new THREE.LatheGeometry(
+        [[0, 0], [0.1, 0], [0.17, 0.15], [0.2, 0.36], [0.17, 0.6], [0.09, 0.84], [0.065, 0.95], [0.085, 1.1], [0.06, 1.22], [0, 1.26]].map(
+          ([r, y]) => new THREE.Vector2(r, y),
+        ),
+        20,
+      ),
+    [],
+  );
+  return (
+    <>
+      <color attach="background" args={['#141420']} />
+      <fog attach="fog" args={['#141420', 40, 95]} />
+      <hemisphereLight args={['#d9d4ff', '#2a2233', 0.8]} />
+      <directionalLight position={[4, 14, 20]} intensity={1.0} color="#fff4e0" />
+      <pointLight position={[0, 4, 58]} intensity={40} distance={18} color="#fff0cc" />
+      <CameraRig bx={bx} ball={ball ?? null} zoom={zoom} />
+
+      {/* This lane, its approach, the pin deck, the foul line. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, LANE_END / 2]}>
+        <planeGeometry args={[LANE_HALF * 2, LANE_END]} />
+        <meshStandardMaterial map={wood} roughness={0.5} metalness={0.02} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, (HEAD_Z - 2.5 + LANE_END) / 2]}>
+        <planeGeometry args={[LANE_HALF * 2, LANE_END - HEAD_Z + 2.5]} />
+        <meshStandardMaterial color="#f6e3c0" roughness={0.3} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, -7]}>
+        <planeGeometry args={[LANE_HALF * 2 + 1.6, 14]} />
+        <meshStandardMaterial color="#d9b98a" roughness={0.4} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+        <planeGeometry args={[LANE_HALF * 2, 0.06]} />
+        <meshBasicMaterial color="#b7414a" />
+      </mesh>
+      {/* The arrows at 15 feet and the dots at 7. */}
+      {[-3, -2, -1, 0, 1, 2, 3].map((k) => (
+        <React.Fragment key={k}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[k * 0.43, 0.004, 15 + (3 - Math.abs(k)) * 0.35]}>
+            <circleGeometry args={[0.09, 3]} />
+            <meshBasicMaterial color="#9a6a2f" />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[k * 0.43, 0.004, 7]}>
+            <circleGeometry args={[0.035, 10]} />
+            <meshBasicMaterial color="#9a6a2f" />
+          </mesh>
+        </React.Fragment>
+      ))}
+      {/* The gutters and the caps, then the next lanes either side. */}
+      {[-1, 1].map((s) => (
+        <React.Fragment key={s}>
+          <mesh rotation={[Math.PI / 2, 0, Math.PI]} position={[s * (LANE_HALF + 0.19), 0.02, LANE_END / 2]}>
+            <cylinderGeometry args={[0.19, 0.19, LANE_END, 14, 1, true, 0, Math.PI]} />
+            <meshStandardMaterial color="#3b3a4a" roughness={0.5} metalness={0.3} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[s * (LANE_HALF + 0.6), 0.17, LANE_END / 2 - 7]}>
+            <boxGeometry args={[0.45, 0.35, LANE_END + 14]} />
+            <meshStandardMaterial color="#26243d" roughness={0.5} />
+          </mesh>
+          {[1, 2].map((n) => (
+            <mesh key={n} rotation={[-Math.PI / 2, 0, 0]} position={[s * n * (LANE_HALF * 2 + 1.5), 0, LANE_END / 2]}>
+              <planeGeometry args={[LANE_HALF * 2, LANE_END]} />
+              <meshStandardMaterial map={wood} color="#b9a586" roughness={0.3} />
+            </mesh>
+          ))}
+        </React.Fragment>
+      ))}
+      {/* The pit's curtain and the stand behind the far end. */}
+      <mesh position={[0, 1.3, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[30, 2.6]} />
+        <meshStandardMaterial color="#0b0a14" roughness={1} />
+      </mesh>
+      <Stand />
+
+      {/* The pins: standing on their spots, or where the replay has them. */}
+      {PIN_SPOTS.map((sp, i) => {
+        const p = i + 1;
+        const m = movingBy.get(p);
+        if (!m && !isUp(standing, p)) return null;
+        return <Pin key={p} geo={pinGeo} spot={sp} m={m ?? null} />;
+      })}
+
+      <Hound x={bx + 1.25} throwing={pose === 'throw'} />
+      {!hideBall && <Ball bx={bx} ball={ball ?? null} heavy={!!heavy} />}
+      {guide &&
+        Array.from({ length: 9 }, (_, k) => (
+          <mesh key={k} position={[bx, 0.01, 2.2 + k * 2.2]}>
+            <boxGeometry args={[0.07, 0.01, 0.9]} />
+            <meshBasicMaterial color="#7b6ee0" transparent opacity={0.8} />
+          </mesh>
+        ))}
+    </>
+  );
+}
+
+// The boards' grain, made once (no canvas on a phone: a small DataTexture).
+function useWood() {
+  return useMemo(() => {
+    const cols = 39;
+    const data = new Uint8Array(cols * 4);
+    for (let b = 0; b < cols; b++) {
+      const t = b % 2 ? -10 : 8;
+      data.set([0xe7 + t > 255 ? 255 : 0xe7 + t, 0xc4 + t, 0x8f + t, 255], b * 4);
+    }
+    const tex = new THREE.DataTexture(data, cols, 1, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }, []);
+}
+
+function Pin({ geo, spot, m }: { geo: THREE.BufferGeometry; spot: { x: number; y: number }; m: MovingPin | null }) {
+  const x = m ? m.x : spot.x;
+  const y = m ? m.y : spot.y;
+  const fall = m ? m.fall : 0;
+  // Falls the way it's going: the axis across its path, flat at fall 1. A
+  // new value each time, as R3F only applies a prop that changed.
+  const q = new THREE.Quaternion();
+  if (fall > 0) {
+    const dx = X(x - spot.x);
+    const dz = Z(y - spot.y);
+    const len = Math.hypot(dx, dz);
+    const axis = len > 0.001 ? new THREE.Vector3(dz / len, 0, -dx / len) : new THREE.Vector3(1, 0, 0);
+    q.setFromAxisAngle(axis, fall * (Math.PI / 2));
+  }
+  return (
+    <group position={[X(x), 0, HEAD_Z + Z(y)]} quaternion={[q.x, q.y, q.z, q.w]}>
+      <mesh geometry={geo}>
+        <meshStandardMaterial color="#ffffff" roughness={0.25} />
+      </mesh>
+      {[0.88, 0.96].map((sy) => (
+        <mesh key={sy} position={[0, sy, 0]}>
+          <cylinderGeometry args={[0.072, 0.072, 0.035, 16]} />
+          <meshStandardMaterial color="#e5484d" roughness={0.4} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Ball({ bx, ball, heavy }: { bx: number; ball: { x: number; y: number } | null; heavy: boolean }) {
+  // In the hound's care on the line until it rolls; in the gutter it drops.
+  const gutter = !!ball && Math.abs(ball.x) > 21.5;
+  const px = ball ? X(ball.x) : bx;
+  const pz = ball ? Z(ball.y) : 0.4;
+  const py = gutter ? BALL_R - 0.22 : BALL_R;
+  return (
+    <group position={[px, 0, pz]}>
+      <group position={[0, py, 0]} rotation={[pz / BALL_R, 0, 0]}>
+        <mesh>
+          <sphereGeometry args={[BALL_R, 28, 20]} />
+          <meshStandardMaterial color={heavy ? '#1d1846' : '#3a2f7a'} roughness={0.18} metalness={0.15} />
+        </mesh>
+        {/* The finger holes, turning with it, so it's seen rolling. */}
+        {[-0.06, 0.06, 0].map((dx, i) => (
+          <mesh key={i} position={[dx, BALL_R * 0.99, i === 2 ? 0.09 : 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.03, 10]} />
+            <meshBasicMaterial color="#0b0a14" />
+          </mesh>
+        ))}
+      </group>
+      {!gutter && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]}>
+          <circleGeometry args={[BALL_R * 0.95, 20]} />
+          <meshBasicMaterial color="#000000" transparent opacity={0.25} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+// Your hound, left of its line, seen from behind: purple shirt, floppy ears.
+function Hound({ x, throwing }: { x: number; throwing: boolean }) {
+  return (
+    <group position={[x, 0, -0.2]} scale={0.8}>
+      <group rotation={[throwing ? 0.35 : 0, 0, 0]}>
+        <mesh position={[0, 1.55, 0]}>
+          <cylinderGeometry args={[0.42, 0.5, 1.3, 16]} />
+          <meshStandardMaterial color="#7b6ee0" roughness={0.7} />
+        </mesh>
+        <mesh position={[0, 2.55, 0]}>
+          <sphereGeometry args={[0.42, 20, 16]} />
+          <meshStandardMaterial color="#d9a96a" roughness={0.8} />
+        </mesh>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 0.42, 2.45, 0]} rotation={[0, 0, -s * 0.25]}>
+            <boxGeometry args={[0.16, 0.55, 0.3]} />
+            <meshStandardMaterial color="#9a6a3a" roughness={0.8} />
+          </mesh>
+        ))}
+      </group>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.22, 0.45, 0]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.9, 10]} />
+          <meshStandardMaterial color="#2b2a3a" roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.0, -0.45]} rotation={[-0.9, 0, 0]}>
+        <cylinderGeometry args={[0.06, 0.1, 0.6, 8]} />
+        <meshStandardMaterial color="#d9a96a" roughness={0.8} />
+      </mesh>
+    </group>
+  );
+}
+
+const SHIRTS = ['#7b6ee0', '#ffd24a', '#e5484d', '#4f9fe0', '#46b37a', '#f08a24'];
+function Stand() {
+  const fans = useMemo(() => {
+    const out: { x: number; row: number; c: string; fur: string }[] = [];
+    for (let row = 0; row < 4; row++)
+      for (let k = 0; k < 18; k++) {
+        if ((k * 7 + row * 3) % 5 === 0) continue;
+        out.push({ x: -15 + k * 1.75 + (row % 2) * 0.6, row, c: SHIRTS[(k + row) % SHIRTS.length], fur: (k + row) % 3 ? '#d9a96a' : '#9a6a3a' });
+      }
+    return out;
+  }, []);
+  return (
+    <group position={[0, 1.2, LANE_END + 7]} scale={0.6}>
+      {[0, 1, 2, 3].map((row) => (
+        <mesh key={row} position={[0, 3.2 + row * 1.1, row * 1.4]}>
+          <boxGeometry args={[34, 0.6, 1.4]} />
+          <meshStandardMaterial color="#2b2a3a" roughness={0.8} />
+        </mesh>
+      ))}
+      {fans.map((f, i) => (
+        <group key={i} position={[f.x, 3.95 + f.row * 1.1, f.row * 1.4]}>
+          <mesh>
+            <boxGeometry args={[0.8, 0.9, 0.5]} />
+            <meshStandardMaterial color={f.c} roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0.7, 0]}>
+            <sphereGeometry args={[0.3, 10, 8]} />
+            <meshStandardMaterial color={f.fur} roughness={0.8} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+// The camera: over your hound's right shoulder at the line, then riding
+// behind the ball, then (zoom, from LanesScreen) in on the pins.
+function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: number } | null; zoom: number }) {
+  const { camera } = useThree();
+  const target = useRef({ pos: new THREE.Vector3(bx + 0.3, 3.1, -6.8), look: new THREE.Vector3(bx * 0.4, 0, 26) });
+  const look = useRef(new THREE.Vector3(bx * 0.4, 0.2, 26));
+  const props = useRef({ bx, ball, zoom });
+  props.current = { bx, ball, zoom };
+  useFrame((_, dt) => {
+    const { bx: b, ball: bl, zoom: z } = props.current;
+    const pos = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    if (bl) {
+      const zb = Z(bl.y);
+      const xb = X(bl.x);
+      pos.set(xb * 0.6, 1.6 + 0.02 * Math.min(zb, 44), Math.min(zb, 44) - 5.5);
+      at.set(xb * 0.3, 0.4, Math.min(zb, 44) + 14);
+    } else if (z > 0) {
+      pos.set(0, 3.0, 51.5);
+      at.set(0, 0.3, 61.5);
+    } else {
+      pos.set(b + 0.3, 3.1, -6.8);
+      at.set(b * 0.4, 0, 26);
+    }
+    const e = z * z * (3 - 2 * z);
+    if (e > 0) {
+      pos.lerp(new THREE.Vector3(0, 3.0, 51.5), e);
+      at.lerp(new THREE.Vector3(0, 0.3, 61.5), e);
+    }
+    target.current.pos.copy(pos);
+    target.current.look.copy(at);
+    const k = 1 - Math.exp(-Math.min(dt, 0.05) * (bl ? 6 : 3));
+    camera.position.lerp(target.current.pos, k);
+    look.current.lerp(target.current.look, k);
+    camera.lookAt(look.current);
+  });
+  return null;
+}
+
+const styles = StyleSheet.create({
+  board: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    right: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1.2,
+    borderColor: '#4b3cb3',
+    backgroundColor: 'rgba(11,10,20,0.85)',
+  },
+  boardLabel: { fontSize: 9.5, fontFamily: font.headingSemibold, color: '#b9b0ef' },
+  boardName: { fontSize: 11, fontFamily: font.headingSemibold, color: '#ffd24a' },
+  cells: { flexDirection: 'row', gap: 2 },
+  cell: { width: 21, height: 30, borderRadius: 2, backgroundColor: '#1d1b33', alignItems: 'center', justifyContent: 'center' },
+  cellMarks: { fontSize: 8.5, fontFamily: font.headingSemibold, color: '#ffffff' },
+  cellCum: { fontSize: 8, fontFamily: font.headingSemibold, color: '#ffd24a' },
+  sign: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 5, maxWidth: '62%' },
+  signText: { fontSize: 14, fontFamily: font.headingSemibold, letterSpacing: 1.5 },
+});

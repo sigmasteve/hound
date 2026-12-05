@@ -25,6 +25,9 @@ import {
 } from '../challenges/lanesApi';
 import { swipeToRoll, type SwipePoint } from '../challenges/lanesSwipe';
 import { buzz } from '../celebrate/feedback';
+import { HAS_3D } from '../health/nativeBuild';
+import { isStagingApp } from '../lib/appVersion';
+import type { Lane3DProps } from '../components/lanes/Lane3D';
 import { recordSponsorViews, sponsorColor } from '../challenges/globalChallenges';
 
 // Kennel Lanes (0313), at the line: the day's score sheet, the lane seen
@@ -38,6 +41,22 @@ import { recordSponsorViews, sponsorColor } from '../challenges/globalChallenges
 type Phase = 'ready' | 'aim' | 'speed' | 'waiting' | 'rolling' | 'result';
 
 const MODE_KEY = 'hound.lanes.rollWith';
+// The 3D lane (components/lanes/Lane3D.tsx), on staging for now, on a 1.3.0
+// build only, kept on the phone.
+const VIEW_KEY = 'hound.lanes.3d';
+const CAN_3D = HAS_3D && isStagingApp();
+let Lane3DView: React.ComponentType<Lane3DProps> | null = null;
+function lane3D(): React.ComponentType<Lane3DProps> | null {
+  if (!CAN_3D) return null;
+  try {
+    // Only now: three and React Three Fiber load with it.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Lane3DView) Lane3DView = require('../components/lanes/Lane3D').Lane3D as React.ComponentType<Lane3DProps>;
+  } catch {
+    return null;
+  }
+  return Lane3DView;
+}
 const BOARD_KEY = 'hound.lanes.board';
 const LANE_MS = 1600;
 // The pin deck in slow motion: 1 s of the server's physics is 3 s here.
@@ -117,12 +136,14 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   const [roll, setRoll] = useState<LanesRollResult | null>(null);
   const [rollAt, setRollAt] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [in3D, setIn3D] = useState(false);
   const busy = useRef(false);
   const pending = useRef<LanesState | null>(null);
 
   useEffect(() => {
-    AsyncStorage.multiGet([MODE_KEY, BOARD_KEY])
-      .then(([[, m], [, b]]) => {
+    AsyncStorage.multiGet([MODE_KEY, BOARD_KEY, VIEW_KEY])
+      .then(([[, m], [, b], [, v]]) => {
+        if (CAN_3D && v === '1') setIn3D(true);
         if (m === 'swipe' || m === 'meters') setModeState(m);
         const n = Number(b);
         if (n >= 5 && n <= 35) setBoardState(n);
@@ -133,6 +154,11 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
     setModeState(m);
     setPhase('ready');
     AsyncStorage.setItem(MODE_KEY, m).catch(() => {});
+  };
+  const flip3D = () => {
+    const next = !in3D;
+    setIn3D(next);
+    AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
   };
   const setBoard = useCallback((b: number) => {
     const n = clamp(Math.round(b), 5, 35);
@@ -249,7 +275,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   if (!s) {
     return (
       <SafeAreaView style={styles.root}>
-        <Header styles={styles} colors={colors} onBack={onBack} />
+        <Header styles={styles} colors={colors} onBack={onBack} in3D={in3D} onFlip3D={CAN_3D ? flip3D : undefined} />
         {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
       </SafeAreaView>
     );
@@ -282,7 +308,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <Header styles={styles} colors={colors} onBack={onBack} />
+      <Header styles={styles} colors={colors} onBack={onBack} in3D={in3D} onFlip3D={CAN_3D ? flip3D : undefined} />
       <View style={styles.strip}>
         <Text style={styles.small}>
           Day {s.dayNo} of {s.days} · today {s.game.score}
@@ -295,7 +321,8 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
 
       <View style={styles.lane} onLayout={onLayout}>
         {size.w > 0 && (
-          <LaneArt
+          <LaneView
+            in3D={in3D}
             w={size.w}
             h={size.h}
             board={board}
@@ -472,13 +499,44 @@ function ScoreSheet({ s, styles, colors }: { s: LanesState; styles: Styles; colo
   );
 }
 
-function Header({ styles, colors, onBack }: { styles: Styles; colors: Palette; onBack: () => void }) {
+// The lane: the 3D one when it's on (and loads), else LaneArt; the same props.
+function LaneView({ in3D, ...props }: Lane3DProps & { in3D: boolean; shirt?: string }) {
+  const View3D = in3D ? lane3D() : null;
+  return View3D ? <View3D {...props} /> : <LaneArt {...props} />;
+}
+
+function Header({
+  styles,
+  colors,
+  onBack,
+  in3D,
+  onFlip3D,
+}: {
+  styles: Styles;
+  colors: Palette;
+  onBack: () => void;
+  in3D?: boolean;
+  // Staging only (CAN_3D): the 3D lane on or off.
+  onFlip3D?: () => void;
+}) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
         <ArrowLeftIcon size={22} color={colors.accent} />
       </Pressable>
       <Text style={styles.title}>Kennel Lanes</Text>
+      {onFlip3D && (
+        <Pressable
+          onPress={onFlip3D}
+          hitSlop={6}
+          style={[styles.chip3D, in3D && { backgroundColor: colors.accent }]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: !!in3D }}
+          accessibilityLabel="The lane in 3D"
+        >
+          <Text style={[styles.chip3DText, in3D && { color: '#fff' }]}>3D</Text>
+        </Pressable>
+      )}
       <HomeButton />
     </View>
   );
@@ -490,6 +548,8 @@ function makeStyles(colors: Palette) {
     root: { flex: 1, backgroundColor: colors.bg },
     header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
     title: { flex: 1, textAlign: 'center', fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
+    chip3D: { minWidth: 44, height: 32, marginRight: 8, borderRadius: 16, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.accent },
+    chip3DText: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.accentActive },
     error: { padding: 20, color: colors.amber },
     strip: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 12, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface },
     stripBold: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.text },
