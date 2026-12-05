@@ -246,6 +246,11 @@ back. Move points open the frames (3, then 1 per 1,000); 1,500 strength
 Move points is the heavy ball, 1,500 cardio a steady hand. The week adds
 every day's game, or the best N days (`lanes_games.best_days`, Create's
 "Best 3 of 7"). Admin → Overview → Games → Kennel Lanes.
+Sounds (Steve, Dec 2026; synthesized, `assets/sounds/lanes_*.m4a` through
+`playSound`, so Hound's sound setting turns them off): the roll or a
+gutter ball as the replay starts, the pins' crash (small, mid, big by the
+count) when the ball reaches them, then the party horn for a strike or the
+pop for a spare; timed in LanesScreen from the roll, 2D and 3D alike.
 In 3D on staging (Steve, Dec 2026; mock-up
 claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi): a "3D" switch in the header,
 only on the staging app (`isStagingApp()`) and a 1.3.0 build (`HAS_3D`),
