@@ -29,10 +29,33 @@ function mapsModule() {
 const LINE = '#7b6ee0';
 const START = '#2f9e6a';
 
-export function RouteMap({ points, here, height, live }: { points: RoutePoint[]; here?: { lat: number; lng: number } | null; height: number; live?: boolean }) {
+// finish: your hound (Steve: "my Hound will show up on the screen ... so
+// I can share the route", and on the live map, "for users who just want
+// to take their Hound out for a walk"): at the end of a finished route,
+// and where you are on a live one, in place of the dot. finishSize its box. drawing: the drawn line even where there's
+// a map (a share picture can't capture the map).
+export function RouteMap({
+  points,
+  here,
+  height,
+  live,
+  finish,
+  finishSize = 44,
+  drawing,
+}: {
+  points: Pick<RoutePoint, 'lat' | 'lng'>[];
+  here?: { lat: number; lng: number } | null;
+  height: number;
+  live?: boolean;
+  finish?: React.ReactNode;
+  finishSize?: number;
+  drawing?: boolean;
+}) {
   const { colors } = useTheme();
   const [w, setW] = useState(0);
-  const M = mapsModule();
+  const M = drawing ? null : mapsModule();
+  const last = points.length ? points[points.length - 1] : null;
+  const end = !finish ? null : live ? (here ?? last) : points.length > 1 ? last : null;
   const all = useMemo(() => [...points.map((p) => ({ lat: p.lat, lng: p.lng })), ...(here ? [here] : [])], [points, here]);
   if (all.length === 0) {
     return <View style={[styles.frame, { height, backgroundColor: withAlpha(colors.text, 0.06) }]} />;
@@ -54,7 +77,7 @@ export function RouteMap({ points, here, height, live }: { points: RoutePoint[];
           region={live ? region : undefined}
           initialRegion={region}
           provider={Platform.OS === 'android' ? M.PROVIDER_GOOGLE : undefined}
-          showsUserLocation={!!live}
+          showsUserLocation={!!live && !end}
           showsPointsOfInterests={false}
           toolbarEnabled={false}
           pitchEnabled={false}
@@ -63,6 +86,11 @@ export function RouteMap({ points, here, height, live }: { points: RoutePoint[];
           {points.length > 0 && (
             <Marker coordinate={{ latitude: points[0].lat, longitude: points[0].lng }} anchor={{ x: 0.5, y: 0.5 }}>
               <View style={styles.startDot} />
+            </Marker>
+          )}
+          {end && (
+            <Marker coordinate={{ latitude: end.lat, longitude: end.lng }} anchor={{ x: 0.5, y: 0.95 }}>
+              <View style={{ width: finishSize, height: finishSize, alignItems: 'center', justifyContent: 'flex-end' }}>{finish}</View>
             </Marker>
           )}
         </MapView>
@@ -94,7 +122,7 @@ export function RouteMap({ points, here, height, live }: { points: RoutePoint[];
           {points.length > 0 && <Circle cx={X(points[0].lng)} cy={Y(points[0].lat)} r={7} fill={START} stroke="#fff" strokeWidth={3} />}
           {(() => {
             const last = here ?? (points.length ? points[points.length - 1] : null);
-            return last && live ? (
+            return last && live && !end ? (
               <>
                 <Circle cx={X(last.lng)} cy={Y(last.lat)} r={16} fill={LINE} opacity={0.2} />
                 <Circle cx={X(last.lng)} cy={Y(last.lat)} r={7} fill={LINE} stroke="#fff" strokeWidth={3} />
@@ -102,6 +130,14 @@ export function RouteMap({ points, here, height, live }: { points: RoutePoint[];
             ) : null;
           })()}
         </Svg>
+      )}
+      {w > 0 && end && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: X(end.lng) - finishSize / 2, top: Y(end.lat) - finishSize * 0.95, width: finishSize, height: finishSize, alignItems: 'center', justifyContent: 'flex-end' }}
+        >
+          {finish}
+        </View>
       )}
     </View>
   );

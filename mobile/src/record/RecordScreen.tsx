@@ -10,6 +10,7 @@ import { useHealthProvider } from '../health/HealthContext';
 import { HAS_HEALTH_WRITE } from '../health/nativeBuild';
 import { packFunModules, pedometerStepsSince } from '../packFun/packFunSensors';
 import { RouteMap } from './RouteMap';
+import { useRouteHound } from './RecordingCard';
 import { clock, metersToFeet, metersToMiles, mileSplits, paceText, type RecordKind } from './track';
 import {
   beginRecording,
@@ -75,6 +76,9 @@ export function RecordSummaryPreview({ done }: { done: FinishedRecording }) {
 function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeof useHealthProvider>; onBack: () => void }) {
   const [kind, setKind] = useState<RecordKind>('walk');
   const [toHealth, setToHealth] = useState(true);
+  // Your hound on the map where you are (Steve: "for users who just want to
+  // take their Hound out for a walk").
+  const houndMark = useRouteHound(46);
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [gps, setGps] = useState<'looking' | 'ready' | 'off'>('looking');
   const [busy, setBusy] = useState(false);
@@ -145,7 +149,7 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
           })}
         </View>
         <View style={styles.card0}>
-          <RouteMap points={[]} here={here} height={130} live />
+          <RouteMap points={[]} here={here} height={130} live finish={houndMark} finishSize={46} />
           <View style={styles.gpsRow}>
             <View style={[styles.dot, { backgroundColor: gps === 'ready' ? colors.green : gps === 'off' ? colors.amber : withAlpha(colors.text, 0.3) }]} />
             <Text style={styles.body}>{gps === 'ready' ? 'GPS ready' : gps === 'off' ? 'Allow location to record' : 'Finding you…'}</Text>
@@ -182,6 +186,7 @@ function Recording({
 }: P & { r: ActiveRecording; health: ReturnType<typeof useHealthProvider>; onDone: (d: FinishedRecording) => void; onBack: () => void }) {
   const [now, setNow] = useState(Date.now());
   const [steps, setSteps] = useState<number | null>(null);
+  const houndMark = useRouteHound(56);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
@@ -248,7 +253,7 @@ function Recording({
   return (
     <SafeAreaView style={styles.root} edges={['bottom']}>
       <View>
-        <RouteMap points={r.track.points} height={290} live />
+        <RouteMap points={r.track.points} height={290} live finish={houndMark} finishSize={56} />
         <SafeAreaView edges={['top']} style={styles.mapTop}>
           <Pressable onPress={back} style={styles.chip} accessibilityRole="button" accessibilityLabel="Back">
             <Text style={styles.chipText}>‹ Move</Text>
