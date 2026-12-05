@@ -218,11 +218,15 @@ export function MoveScreen({
   const strengthPts = items.filter((i) => isStrength(i.activity)).reduce((a, i) => a + i.pts, 0);
   const otherPts = (me?.pts ?? 0) - strengthPts;
   const total = (steps ?? 0) + (me?.pts ?? 0);
+  // `pts`, not `value`: the worklets Babel plugin (from the camera's
+  // packages) treats `x.value` in an inline style as a Reanimated shared
+  // value and adds a require of react-native-reanimated, which Hound doesn't
+  // have, so the iOS dev bundle failed (Dec 2026).
   const parts = [
-    { label: 'Steps', value: steps ?? 0, color: activityColor('steps', colors) },
-    { label: 'Strength', value: strengthPts, color: colors.accent },
-    { label: 'Other activity', value: otherPts, color: colors.amber },
-  ].filter((p) => p.value > 0);
+    { label: 'Steps', pts: steps ?? 0, color: activityColor('steps', colors) },
+    { label: 'Strength', pts: strengthPts, color: colors.accent },
+    { label: 'Other activity', pts: otherPts, color: colors.amber },
+  ].filter((p) => p.pts > 0);
   const g = me?.strength;
 
   return (
@@ -280,7 +284,7 @@ export function MoveScreen({
                 <>
                   <View style={styles.stack}>
                     {parts.map((p) => (
-                      <View key={p.label} style={{ flex: p.value, backgroundColor: p.color }} />
+                      <View key={p.label} style={{ flex: p.pts, backgroundColor: p.color }} />
                     ))}
                   </View>
                   <View style={styles.key}>
@@ -288,7 +292,7 @@ export function MoveScreen({
                       <View key={p.label} style={styles.keyItem}>
                         <View style={[styles.keyDot, { backgroundColor: p.color }]} />
                         <Text style={styles.small}>
-                          {p.label} {fmtPts(p.value)}
+                          {p.label} {fmtPts(p.pts)}
                         </Text>
                       </View>
                     ))}
