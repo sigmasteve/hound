@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from '../components/Text';
@@ -18,7 +18,8 @@ import { GEAR, GEAR_SAYS, type GearKey } from './gear';
 import { houndLookOf } from './houndLook';
 import { fetchScore, meterMultiplier } from './score';
 import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
-import type { TrailEvent } from './trailWorld';
+import type { CrashKind, TrailEvent } from './trailWorld';
+import { CAUGHT_TREATS, ROOM_SECONDS, SKIP_METERS, type DoorsUsed } from './trailPath';
 
 // Fetch Trail (0325; Steve, Dec 2026; mock-up claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9):
 // your hound runs a trail in 3D, as often as you like. Swipe left or right
@@ -27,8 +28,16 @@ import type { TrailEvent } from './trailWorld';
 // Bone to keep running, bought with Bones on the spot, with the Bones packs
 // one tap away; today's board shows each run's Golden Bones. On staging
 // and 1.3.0 builds (the 3D modules, loaded by a lazy require).
+//
+// Since 0327 the trail winds over hills at Admin's pace, and every 300 m a
+// fence crosses it with two dog doors: +150 m (a white flash, and you're
+// further on), a treat room, or a squirrel chase with its own bar here.
+// The doors a run went through go to fetch_run_finish with it.
 
 type Phase = 'ready' | 'running' | 'down' | 'over';
+
+const CRASH: Record<CrashKind, string> = { log: 'Tripped on a log', bush: 'Into the bushes', fence: 'Into the fence', root: 'Tripped on a root' };
+const noDoors = (): DoorsUsed => ({ skip: 0, room: 0, squirrel: 0, caught: 0 });
 
 let Trail3D: React.ForwardRefExoticComponent<FetchTrail3DProps & React.RefAttributes<TrailHandle>> | null = null;
 function trail3D() {
@@ -67,9 +76,11 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const [packs, setPacks] = useState(false);
   const [tilt, setTilt] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [chase, setChase] = useState<{ secs: number; close: number } | null>(null);
+  const flash = useRef(new Animated.Value(0)).current;
   const trailRef = useRef<TrailHandle>(null);
   const run = useRef<string | null>(null);
-  const live = useRef({ phase, meters: 0, treats: 0, crash: 'log' as 'log' | 'bush' });
+  const live = useRef({ phase, meters: 0, treats: 0, crash: 'log' as CrashKind, doors: noDoors() });
   live.current.phase = phase;
 
   const load = useCallback(() => {
@@ -87,7 +98,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   // Leaving mid-run ends it where it stood.
   useEffect(
     () => () => {
-      if (run.current && (live.current.phase === 'running' || live.current.phase === 'down')) finishRun(run.current, live.current.meters, live.current.treats, 'quit').catch(() => {});
+      if (run.current && (live.current.phase === 'running' || live.current.phase === 'down'))
+        finishRun(run.current, live.current.meters, live.current.treats, 'quit', live.current.doors).catch(() => {});
     },
     [],
   );
@@ -119,28 +131,51 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     } else if (e.type === 'treat') {
       live.current.treats += e.n;
       setTreats(live.current.treats);
-      if (e.n > 1) say('Fetched the stick! +5 treats', true);
+      if (e.n === 5) say('Fetched the stick! +5 treats', true);
     } else if (e.type === 'boardLost') say('Board knocked off, still running!', true);
     else if (e.type === 'gearDone') setActive((a) => ({ ...a, [e.key]: false }));
-    else if (e.type === 'crash') {
+    else if (e.type === 'downhill') say('Downhill: faster!', true);
+    else if (e.type === 'door') {
+      live.current.doors[e.kind] += 1;
+      if (e.kind === 'skip') {
+        flash.setValue(0.9);
+        Animated.timing(flash, { toValue: 0, duration: 450, useNativeDriver: true }).start();
+        say(`Whoosh! +${SKIP_METERS} m`, true);
+      } else if (e.kind === 'room') say(`Treat room! ${ROOM_SECONDS} seconds of treats`, true);
+      else {
+        setChase({ secs: 15, close: 0.25 });
+        say('Squirrel! Stay on its tail', true);
+      }
+    } else if (e.type === 'roomEnd') say('Back on the trail');
+    else if (e.type === 'chase') setChase({ secs: e.secs, close: e.close });
+    else if (e.type === 'chaseEnd') {
+      setChase(null);
+      if (e.caught) {
+        live.current.doors.caught += 1;
+        setActive((a) => ({ ...a, magnet: true }));
+        say(`Caught it! +${CAUGHT_TREATS} treats and a Treat magnet`, true);
+      } else say('It got away! Back to the trail');
+    } else if (e.type === 'crash') {
       live.current.crash = e.kind;
       setActive({});
+      setChase(null);
       setPhase('down');
-      say(e.kind === 'log' ? 'Tripped on a log!' : 'Into the bushes!');
+      say(`${CRASH[e.kind]}!`);
     }
-  }, []);
+  }, [flash]);
 
   const start = async () => {
     if (busy || !st) return;
     setBusy(true);
     try {
       run.current = await startRun();
-      live.current = { phase: 'running', meters: 0, treats: 0, crash: 'log' };
+      live.current = { phase: 'running', meters: 0, treats: 0, crash: 'log', doors: noDoors() };
       setMeters(0);
       setTreats(0);
       setGolden(0);
       setActive({});
-      trailRef.current?.start();
+      setChase(null);
+      trailRef.current?.start(st.speed);
       setPhase('running');
       say(`${kennel?.name ?? 'Your hound'} is off!`, true);
     } catch (e) {
@@ -156,8 +191,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     if (!id) return;
     run.current = null;
     try {
-      const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash);
-      say(`${live.current.crash === 'log' ? 'Tripped on a log' : 'Into the bushes'} · ${r.score.toLocaleString()} points${r.newBest ? ', a new best!' : ''}`, r.newBest);
+      const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash, live.current.doors);
+      say(`${CRASH[live.current.crash]} · ${r.score.toLocaleString()} points${r.newBest ? ', a new best!' : ''}`, r.newBest);
     } catch {
       say(`${fetchScore(live.current.meters, live.current.treats).toLocaleString()} points`);
     }
@@ -277,9 +312,22 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
         ) : (
           <View3D ref={trailRef} w={width} h={trailH} look={look} looks={st?.equipped ?? { board: 'board_classic', rocket: 'rocket_classic', trail: 'trail_woodland', extra: null }} onEvent={onEvent} />
         )}
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#ffffff', opacity: flash }]} pointerEvents="none" />
         <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />
         <View style={styles.msgWrap} pointerEvents="none">
           <Text style={[styles.msg, message.good && { color: '#ffd24a' }]}>{message.text}</Text>
+          {chase && phase === 'running' ? (
+            <View style={styles.chase} accessibilityLabel={`Squirrel chase, ${chase.secs} seconds left`}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.chaseTitle}>Squirrel chase</Text>
+                <Text style={styles.chaseTitle}>{chase.secs} s</Text>
+              </View>
+              <View style={styles.chaseTrack}>
+                <View style={[styles.chaseFill, { width: `${Math.round(chase.close * 100)}%` }]} />
+              </View>
+              <Text style={styles.chaseSub}>Stay in its lane to close in · jump the roots</Text>
+            </View>
+          ) : null}
         </View>
         <Pressable onPress={() => setTilt((t) => !t)} style={styles.tilt} accessibilityRole="button" accessibilityLabel={tilt ? 'Tilt to steer is on. Turn off' : 'Steer by tilting the phone'}>
           <Text style={styles.tiltText}>{tilt ? 'Tilt: on' : 'Tilt: off'}</Text>
@@ -370,7 +418,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       <View style={styles.pinned}>
         {phase === 'running' || phase === 'down' ? (
           <View style={styles.hint}>
-            <Text style={styles.muted}>Swipe to change lanes · swipe up or tap to jump</Text>
+            <Text style={styles.muted}>Swipe to change lanes · up or tap to jump · run through a dog door</Text>
           </View>
         ) : (
           <Button label={phase === 'ready' ? 'Start run' : 'Run again'} variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} />
@@ -412,7 +460,12 @@ function makeStyles(colors: Palette) {
     stat: { alignItems: 'flex-end' },
     statLabel: { fontSize: 11, fontFamily: font.headingSemibold, letterSpacing: 1, color: withAlpha(colors.text, 0.6) },
     statValue: { fontSize: 20, fontFamily: font.heading, color: colors.text },
-    msgWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' },
+    msgWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', gap: 8 },
+    chase: { width: 230, backgroundColor: 'rgba(11,10,20,0.78)', borderColor: '#8fe36b', borderWidth: 2, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7, gap: 5 },
+    chaseTitle: { color: '#f2f1f8', fontSize: 13, fontFamily: font.heading },
+    chaseTrack: { height: 8, borderRadius: 4, backgroundColor: '#3a3658', overflow: 'hidden' },
+    chaseFill: { height: 8, backgroundColor: '#8fe36b' },
+    chaseSub: { color: '#c9c5e6', fontSize: 11 },
     msg: { backgroundColor: 'rgba(11,10,20,0.72)', color: '#ffffff', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 7, overflow: 'hidden', fontSize: 15, fontFamily: font.headingSemibold },
     tilt: { position: 'absolute', right: 10, bottom: 10, minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(11,10,20,0.72)', justifyContent: 'center' },
     tiltText: { color: '#f2f1f8', fontSize: 13, fontFamily: font.headingSemibold },

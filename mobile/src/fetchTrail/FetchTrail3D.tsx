@@ -2,7 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } fr
 import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
-import { TrailWorld, type TrailEvent } from './trailWorld';
+import { TrailWorld, type DoorsUsed, type TrailEvent, type TrailSpeed } from './trailWorld';
 import type { GearKey } from './gear';
 import type { HoundLook, TrailLooks } from './trailLooks';
 
@@ -13,13 +13,15 @@ import type { HoundLook, TrailLooks } from './trailLooks';
 // onEvent. preview: your hound turning on its board, for the Trail shop.
 
 export interface TrailHandle {
-  start(): void;
+  // Admin's pace for this run (fetch_state's speed).
+  start(speed?: TrailSpeed): void;
   jump(): void;
   shift(dir: number): void;
   setLane(lane: number): void;
   use(key: GearKey): boolean;
   revive(): void;
   meters(): number;
+  doors(): DoorsUsed;
 }
 
 export interface FetchTrail3DProps {
@@ -47,13 +49,17 @@ export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function 
   useImperativeHandle(
     ref,
     () => ({
-      start: () => world.start(),
+      start: (speed) => {
+        if (speed) world.setSpeed(speed);
+        world.start();
+      },
       jump: () => world.jump(),
       shift: (d) => world.shift(d),
       setLane: (l) => world.setLane(l),
       use: (k) => world.use(k),
       revive: () => world.revive(),
       meters: () => world.meters,
+      doors: () => world.doorsUsed(),
     }),
     [world],
   );
