@@ -8,7 +8,7 @@ are Apple's limits; `asc.py --check` verifies them.
 ## App information (whole app)
 
 - **Name** (30): `Hound: Fitness with Friends`
-- **Subtitle** (30): `Step games, fasting & walks`
+- **Subtitle** (30): `Steps, games, fasting & walks`
 - **Primary category:** Health & Fitness · **Secondary:** Social Networking
 - **Privacy policy URL:** https://houndchallenge.net/privacy
 - **Support URL:** https://houndchallenge.net
@@ -114,7 +114,7 @@ Terms: https://houndchallenge.net/terms
 
 ### Keywords (100, comma-separated, no spaces, no repeats of the name)
 
-steps,pedometer,walking,running,fasting,workout,reps,challenge,leaderboard,bowling,streak,dog,social
+pedometer,walking,running,hiking,workout,reps,challenge,leaderboard,bowling,streak,water,dog,social
 
 ### What's New (4,000)
 
