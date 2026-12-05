@@ -24,7 +24,7 @@ import {
   type RollMode,
 } from '../challenges/lanesApi';
 import { swipeToRoll, type SwipePoint } from '../challenges/lanesSwipe';
-import { buzz } from '../celebrate/feedback';
+import { buzz, playSound } from '../celebrate/feedback';
 import { HAS_3D } from '../health/nativeBuild';
 import { isStagingApp } from '../lib/appVersion';
 import type { Lane3DProps, LaneLook } from '../components/lanes/Lane3D';
@@ -251,6 +251,29 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
       busy.current = false;
     }
   };
+
+  // The sounds of a roll (Steve, Dec 2026), timed to its replay: the ball
+  // down the lane (or into the gutter), the pins as it gets there, bigger
+  // the more go down, then the party horn for a strike or the pop for a
+  // spare. Hound's sound setting turns them off (playSound checks it).
+  useEffect(() => {
+    if (!roll || !rollAt) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const at = (ms: number, f: () => void) => timers.push(setTimeout(f, Math.max(0, rollAt + ms - Date.now())));
+    if (roll.gutter) {
+      at(0, () => playSound('lanesGutter'));
+    } else {
+      at(0, () => playSound('lanesRoll'));
+      const firstHit = roll.pins.reduce((m, p) => Math.min(m, p.t), Infinity);
+      const hitMs = LANE_MS + (Number.isFinite(firstHit) ? firstHit * SLOW : 0);
+      if (roll.count > 0) {
+        at(hitMs, () => playSound(roll.count >= 10 || roll.strike ? 'lanesCrashBig' : roll.count >= 5 ? 'lanesCrashMid' : 'lanesCrashSmall'));
+      }
+      if (roll.strike) at(hitMs + 900, () => playSound('party'));
+      else if (roll.spare) at(hitMs + 700, () => playSound('pop'));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [roll, rollAt]);
 
   // On the lane: a swipe up rolls (the ball follows your finger), a drag
   // sideways moves you along the line (FlickSurface).

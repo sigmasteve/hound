@@ -6,12 +6,27 @@ import { getCelebratePrefs } from './prefs';
 // The sound and the buzz that go with a celebration (from 0.11.0; both are
 // native). The sounds are made for Hound (assets/sounds): a party horn when
 // every goal is done, a pop for one goal, a sad trombone for a missed day.
-export type CelebrateSound = 'party' | 'pop' | 'womp';
+// Kennel Lanes' own (Dec 2026, synthesized for Hound): the ball's roll,
+// the pins' crash in three sizes, and a gutter ball.
+export type CelebrateSound =
+  | 'party'
+  | 'pop'
+  | 'womp'
+  | 'lanesRoll'
+  | 'lanesCrashSmall'
+  | 'lanesCrashMid'
+  | 'lanesCrashBig'
+  | 'lanesGutter';
 
 const SOURCES: Record<CelebrateSound, number> = {
   party: require('../../assets/sounds/party.m4a'),
   pop: require('../../assets/sounds/pop.m4a'),
   womp: require('../../assets/sounds/womp.m4a'),
+  lanesRoll: require('../../assets/sounds/lanes_roll.m4a'),
+  lanesCrashSmall: require('../../assets/sounds/lanes_crash_small.m4a'),
+  lanesCrashMid: require('../../assets/sounds/lanes_crash_mid.m4a'),
+  lanesCrashBig: require('../../assets/sounds/lanes_crash_big.m4a'),
+  lanesGutter: require('../../assets/sounds/lanes_gutter.m4a'),
 };
 
 let audioModeSet = false;
