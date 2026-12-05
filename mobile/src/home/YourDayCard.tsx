@@ -27,8 +27,8 @@ import { useHoliday } from '../holiday/HolidayContext';
 // ring only shows progress, with a tick once it's done (no "100%" or clock
 // inside), and the number under it says it. Move keeps the day's total,
 // steps + Move points (Steve, Dec 2026: people who focus on workouts more
-// than steps should see a score for it), with what workouts added under
-// it ("+1,820 from 1 workout").
+// than steps should see a score for it), and just that: what workouts
+// added is on the Move screen it opens (Steve: "streamlined").
 
 export interface DayPillars {
   fasting: boolean;
@@ -154,20 +154,10 @@ export function YourDayCard({
             }
             // The total, as the Move screen and a Move points challenge count it.
             big={movePts === null ? '—' : fmtPts(steps0 + movePts)}
-            sub={movePts === null || movePts > 0 || workouts > 0 ? 'Move points' : 'Log an activity'}
-            // What workouts added, else the week's workouts (the ring).
-            sub2={
-              movePts && movePts > 0
-                ? `+${fmtPts(movePts)} from ${workouts > 0 ? workoutsText : 'activities'}`
-                : workoutGoal
-                  ? `${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} this week`
-                  : workouts > 0
-                    ? `${workoutsText}, counted in steps`
-                    : undefined
-            }
+            sub="Move points"
             onPress={onOpenMove}
             styles={styles}
-            a11y={`Move: ${steps0 + (movePts ?? 0)} Move points today, ${movePts ?? 0} of them from ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
+            a11y={`Move: ${steps0 + (movePts ?? 0)} Move points today, ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
           />
         )}
       </View>

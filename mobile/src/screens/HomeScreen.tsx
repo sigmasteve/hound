@@ -3468,8 +3468,7 @@ export function HomeScreen({
                 fasting={fasting}
                 now={fastNow}
                 // What activities earned on top of steps; the card shows the
-                // total (steps + this, the Move screen's number) with "+N
-                // from workouts" under it (Steve, Dec 2026).
+                // total (steps + this, the Move screen's number; Steve, Dec 2026).
                 movePts={movePts}
                 pillars={{ fasting: fastingOn, move: moveOn }}
                 needsSetup={!goalsSet}
