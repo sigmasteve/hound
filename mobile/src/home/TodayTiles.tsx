@@ -40,8 +40,13 @@ export function Tile({
   corner,
   onPress,
   accessibilityLabel,
+  holdsButtons,
   children,
 }: {
+  // A tile with its own buttons (Up next): the tile isn't one big button
+  // around them, only its label row opens it (Dec 2026: Play your turns
+  // didn't respond on a phone while inside the tile's own press).
+  holdsButtons?: boolean;
   label: string;
   badge?: number;
   // On the right of the label row.
@@ -56,6 +61,32 @@ export function Tile({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const holidayCorner = !!useHoliday() && corner;
+  const labelRow = (
+    <View style={[styles.labelRow, holidayCorner && { paddingRight: HOLIDAY_CORNER - 4 }]}>
+      {/* Shrinks a little rather than cutting off at a larger text size. */}
+      <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {label}
+      </Text>
+      {badge !== undefined && badge > 0 && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{badge}</Text>
+        </View>
+      )}
+      {accessory && <View style={{ marginLeft: 'auto' }}>{accessory}</View>}
+    </View>
+  );
+  if (holdsButtons) {
+    return (
+      <View style={[styles.tile, wide ? styles.wide : styles.half]}>
+        <HolidayTileCap />
+        {holidayCorner && <HolidayCorner />}
+        <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.6 }} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
+          {labelRow}
+        </Pressable>
+        {children}
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
@@ -66,18 +97,7 @@ export function Tile({
       {/* A holiday theme's trim (0184): snow or marigolds along the top. */}
       <HolidayTileCap />
       {holidayCorner && <HolidayCorner />}
-      <View style={[styles.labelRow, holidayCorner && { paddingRight: HOLIDAY_CORNER - 4 }]}>
-        {/* Shrinks a little rather than cutting off at a larger text size. */}
-        <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {label}
-        </Text>
-        {badge !== undefined && badge > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{badge}</Text>
-          </View>
-        )}
-        {accessory && <View style={{ marginLeft: 'auto' }}>{accessory}</View>}
-      </View>
+      {labelRow}
       {children}
     </Pressable>
   );
