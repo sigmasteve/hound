@@ -3486,6 +3486,11 @@ export function HomeScreen({
                   noteTodayTap('move');
                   onOpenAction(['Move', undefined]);
                 }}
+                onOpenRecording={() => {
+                  noteTodayTap('recording');
+                  onOpenAction(['Record', undefined]);
+                }}
+                onRecordingSeen={() => noteTodayTap('recording_seen')}
                 onSetGoals={() => setSetupOpen(true)}
                 breathless={
                   breathless.prefs?.enabled ? (

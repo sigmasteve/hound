@@ -532,6 +532,13 @@ top of Move, which becomes "Your walk is recording" while one is going).
   label (`HoundBadge`). Your hound walks the route live too: `RouteMap`'s
   `finish` draws it at where you are (`useRouteHound`) on Record's map
   before and during the walk.
+- While one is recording, Today shows it (0322, Steve: "the hound activity
+  can show up inside the move circle on Today"): Your day's Move ring
+  holds your hound with a red dot (amber when paused), "Walking" (or
+  Running, Hiking, Riding, Paused), the live clock and the miles, and
+  opens the recording (`useActiveRecording` in `record/`). It shows then
+  even without the Move ring. `note_today_tap` counts 'recording_seen'
+  and 'recording' for Customize Today's card on Admin.
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),

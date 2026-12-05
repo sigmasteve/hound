@@ -47,6 +47,8 @@ const TAPS: { id: string; label: string }[] = [
   { id: 'goals_card_seen', label: 'Goals card showing (days)' },
   { id: 'goals_card', label: 'Goals card tapped' },
   { id: 'breathless', label: 'Breathless minutes' },
+  { id: 'recording_seen', label: 'Recording in the Move ring (days)' },
+  { id: 'recording', label: 'Recording ring tapped' },
 ];
 
 export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) => void }) {
