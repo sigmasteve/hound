@@ -23,24 +23,45 @@ feature graphic into `out/`; phone screenshots come from
 
 ### Short description (80)
 
-Step races, Soccer, Bingo and run clubs on real steps, with a hound of your own.
+Step races, games, fasting and walks with your hound, on real steps and workouts
 
 ### Full description (4,000)
 
 Hound turns your steps and workouts into games with your friends and your
-club. Every step counts automatically from Health Connect, so there is
-nothing to log: just move, and your hound cheers you on.
+club. Your steps and workouts come in from Health Connect automatically,
+so there is nothing to log: just move, and your hound cheers you on.
+
+YOUR DAY, IN THREE RINGS
+Steps, Fasting and Move side by side at the top of Today. Move points
+count every kind of movement: steps plus your workouts, rides and lifting,
+so walkers, riders and lifters all play on the same board.
+
+TAKE YOUR HOUND FOR A WALK
+Start a walk, run, hike or ride from Hound and your hound walks the map
+with you. The route is saved with your miles, pace and steps, ready to
+share, and saved to Health Connect too if you like.
+
+COUNT YOUR REPS
+Squats, push-ups, sit-ups, lunges, curls and more: the camera or your
+phone's motion counts them for you, toward your weekly strength goal.
+Nothing from the camera is kept.
+
+INTERMITTENT FASTING
+Pick a plan, start a fast and watch the clock and its stages, with a game
+at every stage. Keep a streak and fast with friends.
 
 PICK YOUR GAME
-Seventeen ways to compete, all on real steps, miles and workouts.
+More than thirty ways to compete, all on real steps, miles and workouts.
 • Step Race, Chase and Game of Tag: out-walk everyone, catch the runner, or
   don't get tagged.
 • Journey: walk a famous course with your own miles, from the Golden Gate
   Bridge to Route 66, with a postcard at every stop.
-• Soccer, Cricket, Baseball and Hoops: a match on everyone's steps, a day
-  at a time. Teams of 1 to 9, with friends or bots.
-• Tic-Tac-Go, Bingo, Rally, H-O-R-S-E and Hound'opoly: board games,
-  badminton and a shootout on your steps.
+• Soccer, Cricket, Baseball, Hoops and Punt, Pass & Kick: a match on
+  everyone's steps, a day at a time. Teams of 1 to 9, with friends or bots.
+• Kennel Lanes bowling, Ramp Roll, H-O-R-S-E, Long Shot and Bullseye: swipe,
+  aim and shoot, with more turns the more you move.
+• Hound Chess, Tic-Tac-Go, Bingo, Rally and Hound'opoly: board games on
+  your steps.
 • Daily Streak, Group Distance Target, 75 Day Challenge and
   Accountability: habits, kept together.
 
@@ -56,9 +77,8 @@ the club, see the miles you all put in this week, and find public clubs
 by name, city or sport.
 
 EVERYONE ON HOUND
-Join Global Hound Challenges right from Today: Pack Wars, where four packs
-fight over a neighborhood map, Daily Doors, with a task behind a new door
-every day, and weekly races open to all.
+Join Global Hound Challenges right from Today: Pack Wars, Daily Doors,
+weekly races and community challenges anyone can start.
 
 TALK TRASH
 Every challenge has a trash-talk wall with ready-made taunts that use the
@@ -66,10 +86,10 @@ real standings. Nudge a friend who is slacking and react to their
 progress. You can mute anyone and report any message.
 
 HIT YOUR GOALS
-Set goals for steps, miles and workouts, log water with one tap, and
-watch them fill as your phone syncs. Keep your streak alive, collect a
-daily bonus, and get a nudge from your hound when you are behind: choose
-Gentle, Playful, or Roast me if you can take it.
+Set goals for steps, miles, workouts and water, and track your breathless
+minutes, the time your heart works hard. Keep your streak alive and get a
+nudge from your hound when you are behind: choose Gentle, Playful, or
+Roast me if you can take it.
 
 RAISE A HOUND
 Every goal day and finished challenge earns Bones and XP. Dress your
@@ -79,15 +99,16 @@ bath day, playdates at the dog park and a birthday every year. Use your
 hound as your avatar, or a photo of your own dog.
 
 SEE IT AT A GLANCE
-Your goals, steps and hound on a home screen widget. Share story-ready
-cards of your week, your goals and your wins, with a code that lets
-friends add you in one scan. Friends on iPhone play the same games
-through Apple Health.
+Your goals, steps, hound and fast on home screen widgets, with Log
+activity a tap away. Share story-ready cards of your week, your goals and
+your wins, with a code that lets friends add you in one scan. Friends on
+iPhone play the same games through Apple Health.
 
-Hound reads your activity from Health Connect and never writes to it.
-Bones can be earned by playing or bought in packs; they have no cash
-value and only buy things inside the app. Watching an ad for Bones is
-always your choice.
+Hound reads your activity from Health Connect. It writes to Health
+Connect only the walks, runs, hikes and rides you record in Hound and the
+workouts you time in it, and only if you allow it. Bones can be earned by
+playing or bought in packs; they have no cash value and only buy things
+inside the app. Watching an ad for Bones is always your choice.
 
 Privacy policy: https://houndchallenge.net/privacy
 Terms: https://houndchallenge.net/terms
@@ -107,10 +128,12 @@ same raws.
 
 ### Release notes (500 per language)
 
-Hound on Google Play: seventeen games on real steps and workouts, from Step
-Races to Soccer and Hoops. Clubs for your run club, Pack Activities for
-walks together, Pack Wars and Daily Doors with everyone on Hound, and a
-hound with a life of its own.
+New in 1.3.0:
+• Take your hound for a walk: record a walk, run, hike or ride with your hound on the map, share the route, and save it to Health Connect if you like.
+• Count reps with the camera or your phone's motion. Nothing from the camera is kept.
+• Move points: steps plus every workout, so everyone plays on the same board.
+• New games, including Kennel Lanes bowling, and breathless minutes.
+• Fixes and smaller improvements.
 
 ## Dashboard: "Set up your app"
 
@@ -197,19 +220,21 @@ No, and none.
 
 ### Health apps (Health Connect declaration)
 
-Hound requests seven Health Connect read permissions (hydration and sleep
-from the 1.1.0 build). Declare each with
-its use, under *Fitness and wellness* → *Fitness coaching / social fitness*:
+1.3.0 requests these (App content → Health apps; features: Activity and
+fitness, Nutrition and weight management). The Console asks one answer
+per data type; the writes go in the same Exercise and Distance answers.
+READ_WEIGHT shows only while 1.2.0, which asked for it, is still live.
 
 | Permission | Why |
 |---|---|
-| READ_STEPS | Daily step goals, Step Race and Daily Streak challenges, the step rank. |
-| READ_DISTANCE | Distance goals, Distance pools, Journeys along courses. |
-| READ_EXERCISE | Workout goals, Bingo squares, Chase and Tag scoring, the 75 Day and Accountability checklists. |
-| READ_HEART_RATE | A workout's average heart rate is kept with the member's workout history, for challenge kinds in development; not shown or scored yet. |
-| READ_WEIGHT | Read for weight-based goals in development; not shown or scored yet. |
-| READ_HYDRATION | Water goals: water other apps log in Health Connect counts toward the member's daily water goal, with Hound's own taps. |
-| READ_SLEEP | Read for the hound's bedtime in development: the hound sleeps when the member does. Not shown or scored yet. |
+| READ_STEPS | Daily step goal, the Steps and Move rings, Step Races, Streaks and the step games, the step rank, the 30-day history. |
+| READ_DISTANCE | Distance goals, miles challenges, Distance pools, Journeys. |
+| READ_EXERCISE | Workouts earn Move points and count toward workout and strength goals and challenge squares; one session from two apps counts once. |
+| READ_HEART_RATE | Scoring untyped workouts, rides and cross training by effort; breathless minutes; the max heart rate for them. |
+| READ_RESTING_HEART_RATE | The baseline for scoring effort. |
+| READ_HYDRATION | Water logged in other apps counts toward the water goal. |
+| WRITE_EXERCISE, WRITE_EXERCISE_ROUTE, WRITE_DISTANCE | Walks, runs, hikes and rides recorded in Hound (with their route and distance), and workouts timed in Hound, saved to Health Connect when the user turns it on. |
+| ACTIVITY_RECOGNITION | Live steps during a Pack Activity, a movement snack, or a recording. |
 
 Confirm: the data is used only for the features above, never for
 advertising, never sold, never shared with third parties; the privacy
