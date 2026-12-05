@@ -127,6 +127,8 @@ import { LanesAdminCard } from '../components/LanesAdminCard';
 import { RampAdminCard } from '../components/RampAdminCard';
 import { getLanesOverview, lanesSummary } from '../challenges/lanesApi';
 import { getRampOverview, rampSummary } from '../challenges/rampApi';
+import { getFetchOverview, fetchSummary } from '../fetchTrail/fetchApi';
+import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { MilesAdminCard } from '../components/MilesAdminCard';
 import { getMilesOverview, milesSummary } from '../challenges/handMilesApi';
 import { footballSummary, getFootballOverview } from '../challenges/footballApi';
@@ -318,6 +320,7 @@ export function AdminScreen({
   const [footballLine, setFootballLine] = useState<string | null>(null);
   const [lanesLine, setLanesLine] = useState<string | null>(null);
   const [rampLine, setRampLine] = useState<string | null>(null);
+  const [fetchLine, setFetchLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
   const [boutLine, setBoutLine] = useState<string | null>(null);
@@ -473,6 +476,9 @@ export function AdminScreen({
         .catch(() => {});
       getRampOverview()
         .then((o) => o && setRampLine(rampSummary(o)))
+        .catch(() => {});
+      getFetchOverview()
+        .then((o) => o && setFetchLine(fetchSummary(o)))
         .catch(() => {});
       getMilesOverview()
         .then((o) => o && setMilesLine(milesSummary(o)))
@@ -1324,6 +1330,9 @@ export function AdminScreen({
                 )}
                 {overviewTab === 'hound' && (
                   <>
+                  <AdminFold title="Fetch Trail" summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
+                    <FetchTrailAdminCard onLoaded={(o) => setFetchLine(fetchSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Kennel unlocks" summary={kennelUnlocksLine ?? 'Who has reached each level of the Kennel'}>
                     <KennelUnlocksAdminCard />
                   </AdminFold>

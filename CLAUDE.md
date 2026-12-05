@@ -283,6 +283,29 @@ of each a game. Every ball pays Paw Coins (points / 10) into the Prize
 Counter's wallet (0243, the one Paw Slots fills): nothing in it takes
 Bones or money in. Admin → Overview → Games → Ramp Roll.
 
+Fetch Trail (0325, Steve, Dec 2026; mock-up
+claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
+own 3D runner, not a challenge: always open, from the Kennel (a row under
+its header, staging and `HAS_3D` only for now). Three lanes seen from
+behind your hound in its Kennel look (`houndLookOf`): swipe for a lane (or
+tilt, `expo-sensors`), up or tap to jump logs, go round bushes, grab
+treats, a stick every 200 m. `trailWorld.ts` is the plain three.js world
+(loaded only behind `HAS_3D`, through `FetchTrail3D.tsx`'s React Three
+Fiber canvas); the screen hands out gear and hears back through
+`onEvent`. Today's Move points fill the gear bag (`fetch_gear`: a
+Hoverboard per 2,000, a Rocket per 5,000, Spring paws per 500 strength,
+a Treat magnet per 1,000 cardio, 5 of each a day; Admin sets the rates).
+A crash offers a Golden Bone to keep running (`fetch_golden`: 100, 150,
+250, 375, 500 Bones, 5 a run; Steve: "extending the run, not additional
+gear"), with the Bones packs (`BonesPacksCard`) one tap away so no one
+leaves the run; today's board shows each run's Golden Bones. The Trail
+shop (`TrailShopScreen`, `fetch_items` / `fetch_buy` / `fetch_equip`,
+colours in `trailLooks.ts`) sells looks only: board and rocket skins,
+trail themes, extras. The phone sends the distance when a run ends and
+`fetch_run_finish` caps it at what the time allows. Admin → Overview →
+Hound → Fetch Trail (`admin_fetch_overview`: Golden Bones used, by whom,
+the Bones, how much further, packs opened and bought from a run).
+
 ## Miles challenges
 
 A miles Distance challenge (kind 'distance', unit 'miles'; 0304, Steve, Dec

@@ -1,0 +1,144 @@
+import { supabase } from '../lib/supabase';
+import { localDayKey } from '../challenges/challengeDays';
+import type { GearKey } from './gear';
+import { GOLDEN_FALLBACK, type TrailLooks } from './trailLooks';
+
+// Fetch Trail's server calls (0325_fetch_trail.sql).
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  if (!supabase) throw new Error('Hound isn’t connected.');
+  const { data, error } = await supabase.rpc(fn, args ?? {});
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+const num = (v: unknown) => Number(v ?? 0) || 0;
+
+export interface GearCount {
+  left: number;
+  earned: number;
+  per: number;
+}
+export interface FetchItem {
+  id: string;
+  category: 'board' | 'rocket' | 'trail' | 'extra';
+  name: string;
+  price: number;
+  seasonal: boolean;
+  owned: boolean;
+}
+export interface BoardRow {
+  userId: string;
+  name: string;
+  meters: number;
+  golden: number;
+  me: boolean;
+}
+export interface FetchState {
+  enabled: boolean;
+  gear: Record<GearKey, GearCount>;
+  points: number;
+  goldenPrices: number[];
+  bones: number;
+  best: { meters: number; golden: number } | null;
+  runsToday: number;
+  board: BoardRow[];
+  items: FetchItem[];
+  equipped: TrailLooks;
+}
+
+export async function getFetchState(now = new Date()): Promise<FetchState> {
+  const d = await rpc<any>('fetch_state', { p_local_date: localDayKey(now) });
+  const g = d.gear ?? {};
+  const per = g.per ?? {};
+  const gear = Object.fromEntries(
+    (['board', 'rocket', 'jump', 'magnet'] as GearKey[]).map((k) => [k, { left: num(g[k]?.left), earned: num(g[k]?.earned), per: num(per[k]) }]),
+  ) as Record<GearKey, GearCount>;
+  return {
+    enabled: d.enabled !== false,
+    gear,
+    points: num(g.points),
+    goldenPrices: Array.isArray(d.golden_prices) ? d.golden_prices.map(num) : GOLDEN_FALLBACK,
+    bones: num(d.bones),
+    best: d.best ? { meters: num(d.best.meters), golden: num(d.best.golden) } : null,
+    runsToday: num(d.runs_today),
+    board: (d.board ?? []).map((r: any) => ({ userId: String(r.user_id), name: String(r.name), meters: num(r.meters), golden: num(r.golden), me: !!r.me })),
+    items: (d.items ?? []).map((i: any) => ({ id: String(i.id), category: i.category, name: String(i.name), price: num(i.price), seasonal: !!i.seasonal, owned: !!i.owned })),
+    equipped: {
+      board: d.equipped?.board ?? 'board_classic',
+      rocket: d.equipped?.rocket ?? 'rocket_classic',
+      trail: d.equipped?.trail ?? 'trail_woodland',
+      extra: d.equipped?.extra ?? null,
+    },
+  };
+}
+
+export const startRun = (now = new Date()) => rpc<string>('fetch_run_start', { p_local_date: localDayKey(now) });
+export const spendGear = (run: string, key: GearKey) => rpc<number>('fetch_use_gear', { p_run: run, p_key: key });
+export async function buyGolden(run: string): Promise<{ bones: number; golden: number; price: number; nextPrice: number | null }> {
+  const d = await rpc<any>('fetch_golden', { p_run: run });
+  return { bones: num(d.bones), golden: num(d.golden), price: num(d.price), nextPrice: d.next_price == null ? null : num(d.next_price) };
+}
+export async function finishRun(run: string, meters: number, treats: number, crash: 'log' | 'bush' | 'quit') {
+  const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash });
+  return { meters: num(d.meters), treats: num(d.treats), best: num(d.best), newBest: !!d.new_best };
+}
+export function noteFetch(event: 'packs_open' | 'pack_bought', run: string | null): void {
+  if (!supabase) return;
+  Promise.resolve(supabase.rpc('fetch_note', { p_event: event, p_run: run })).catch(() => {});
+}
+export const buyItem = (item: string, now = new Date()) => rpc<number>('fetch_buy', { p_local_date: localDayKey(now), p_item: item });
+export const equipItem = (item: string, now = new Date()) => rpc<void>('fetch_equip', { p_local_date: localDayKey(now), p_item: item });
+
+// ── Admin ──
+
+export interface FetchOverview {
+  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number };
+  tried: number;
+  people7d: number;
+  runs7d: number;
+  avgMeters7d: number;
+  bestMeters7d: number;
+  golden7d: number;
+  goldenPeople7d: number;
+  goldenBones7d: number;
+  goldenExtraMeters7d: number;
+  packsOpen7d: number;
+  packsBought7d: number;
+  gear7d: Record<GearKey, number>;
+  shopBones7d: number;
+  shopTop: { name: string; owners: number }[];
+}
+
+export async function getFetchOverview(): Promise<FetchOverview | null> {
+  try {
+    const d = await rpc<any>('admin_fetch_overview');
+    const c = d.config ?? {};
+    const g = d.gear_7d ?? {};
+    return {
+      config: { enabled: c.enabled !== false, boardPer: num(c.board_per), rocketPer: num(c.rocket_per), jumpPer: num(c.jump_per), magnetPer: num(c.magnet_per) },
+      tried: num(d.tried),
+      people7d: num(d.people_7d),
+      runs7d: num(d.runs_7d),
+      avgMeters7d: num(d.avg_meters_7d),
+      bestMeters7d: num(d.best_meters_7d),
+      golden7d: num(d.golden_7d),
+      goldenPeople7d: num(d.golden_people_7d),
+      goldenBones7d: num(d.golden_bones_7d),
+      goldenExtraMeters7d: num(d.golden_extra_meters_7d),
+      packsOpen7d: num(d.packs_open_7d),
+      packsBought7d: num(d.packs_bought_7d),
+      gear7d: { board: num(g.board), rocket: num(g.rocket), jump: num(g.jump), magnet: num(g.magnet) },
+      shopBones7d: num(d.shop_bones_7d),
+      shopTop: (d.shop_top ?? []).map((x: any) => ({ name: String(x.name), owners: num(x.owners) })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export const setFetchConfig = (p: Partial<{ enabled: boolean; board_per: number; rocket_per: number; jump_per: number; magnet_per: number }>) =>
+  rpc<void>('admin_set_fetch_config', { p });
+
+export function fetchSummary(o: FetchOverview): string {
+  return `${o.people7d} ran this week · ${o.golden7d} Golden ${o.golden7d === 1 ? 'Bone' : 'Bones'}`;
+}

@@ -19,7 +19,9 @@ import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ArrowLeftIcon, BoneIcon, CheckCircleIcon, GhostIcon,
-  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon } from 'phosphor-react-native';
+  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon } from 'phosphor-react-native';
+import { HAS_3D } from '../health/nativeBuild';
+import { isStagingApp } from '../lib/appVersion';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -162,12 +164,15 @@ export function KennelScreen({
   onBack,
   onOpenLocker,
   onOpenFriend,
+  onOpenFetchTrail,
   initialTab,
 }: {
   // Open on a tab (Paw Slots' "Open the Prize Counter").
   initialTab?: 'prizes';
   onBack: () => void;
   onOpenLocker: () => void;
+  // Fetch Trail (0325): your hound's 3D run, on staging and 1.3.0 for now.
+  onOpenFetchTrail?: () => void;
   // A friend's hound tapped at the dog park (0170): their page.
   onOpenFriend?: (h: ParkHound) => void;
 }) {
@@ -879,6 +884,17 @@ export function KennelScreen({
           </Pressable>
           <HomeButton />
         </View>
+
+        {onOpenFetchTrail && HAS_3D && isStagingApp() && (
+          <Pressable onPress={onOpenFetchTrail} style={styles.fetchRow} accessibilityRole="button" accessibilityLabel={`Fetch Trail: take ${kennel.name} for a run`}>
+            <PersonSimpleRunIcon size={20} color={colors.accentActive} weight="bold" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.fetchTitle}>Fetch Trail</Text>
+              <Text style={styles.fetchSub}>Take {kennel.name} for a run · 3D</Text>
+            </View>
+            <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
+          </Pressable>
+        )}
 
         <View style={styles.sceneWrap}>
           {yard ? (
@@ -1802,6 +1818,9 @@ function makeStyles(colors: Palette) {
     rankUnder: { fontFamily: font.headingSemibold, fontSize: 12.5, lineHeight: 15 },
     nameAvatar: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden', backgroundColor: withAlpha(colors.accent, 0.15) },
     sceneWrap: { paddingHorizontal: 16, gap: 6 },
+    fetchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, borderRadius: 14, backgroundColor: withAlpha(colors.accent, 0.14) },
+    fetchTitle: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
+    fetchSub: { fontSize: 12.5, color: withAlpha(colors.text, 0.65) },
     tabsWrap: { backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 8 },
     placesBar: { position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' },
     places: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 18, backgroundColor: 'rgba(22,24,38,0.55)' },

@@ -33,6 +33,8 @@ import { PackFunScreen } from '../packFun/PackFunScreen';
 import { FastingScreen } from '../fasting/FastingScreen';
 import { BreathlessScreen } from '../screens/BreathlessScreen';
 import { RecordScreen } from '../record/RecordScreen';
+import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
+import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
 import { RepsScreen } from '../reps/RepsScreen';
 import { HAS_3D, HAS_POSE } from '../health/nativeBuild';
@@ -368,6 +370,17 @@ export function RootNavigator() {
                 <LockerScreen onBack={() => navigation.goBack()} onOpenGames={() => navigation.navigate('Create', {})} />
               )}
             </Stack.Screen>
+            <Stack.Screen name="FetchTrail" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {({ navigation }) => (
+                <FetchTrailScreen
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onOpenShop={() => navigation.navigate('TrailShop')}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="TrailShop" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => <TrailShopScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('FetchTrail'))} />}
+            </Stack.Screen>
             <Stack.Screen name="Kennel" options={{ animation: 'slide_from_right' }}>
               {/* Opened from Today or the You tab — goBack() returns there. */}
               {({ navigation, route }) => (
@@ -375,6 +388,7 @@ export function RootNavigator() {
                   initialTab={route.params?.tab}
                   onBack={() => navigation.goBack()}
                   onOpenLocker={() => navigation.navigate('Locker')}
+                  onOpenFetchTrail={() => navigation.navigate('FetchTrail')}
                   onOpenFriend={(h) =>
                     navigation.navigate('FriendDetail', {
                       friendshipId: h.friendshipId,

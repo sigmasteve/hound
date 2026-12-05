@@ -1,0 +1,83 @@
+import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { View } from 'react-native';
+import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
+import * as THREE from 'three';
+import { TrailWorld, type TrailEvent } from './trailWorld';
+import type { GearKey } from './gear';
+import type { HoundLook, TrailLooks } from './trailLooks';
+
+// Fetch Trail in 3D (0325): React Three Fiber around trailWorld.ts. Loaded
+// by a lazy require behind HAS_3D (1.3.0), like Kennel Lanes' 3D lane, so
+// 1.2.0 phones never load three. The screen drives it through the handle
+// (start, jump, shift, gear, a Golden Bone's revive) and hears back through
+// onEvent. preview: your hound turning on its board, for the Trail shop.
+
+export interface TrailHandle {
+  start(): void;
+  jump(): void;
+  shift(dir: number): void;
+  setLane(lane: number): void;
+  use(key: GearKey): boolean;
+  revive(): void;
+  meters(): number;
+}
+
+export interface FetchTrail3DProps {
+  w: number;
+  h: number;
+  look: HoundLook;
+  looks: TrailLooks;
+  preview?: boolean;
+  onEvent?: (e: TrailEvent) => void;
+}
+
+export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function FetchTrail3D({ w, h, look, looks, preview, onEvent }, ref) {
+  const world = useMemo(
+    () => new TrailWorld(look, looks, !!preview),
+    // A new hound only when the Kennel look changes; the shop's looks are set below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [look.coat, look.dark, look.light, look.ears, look.neck, look.neckKind, preview],
+  );
+  const handler = useRef(onEvent);
+  handler.current = onEvent;
+  world.onEvent = (e) => handler.current?.(e);
+  useEffect(() => {
+    world.setLooks(looks);
+  }, [world, looks.board, looks.rocket, looks.trail, looks.extra]); // eslint-disable-line react-hooks/exhaustive-deps
+  useImperativeHandle(
+    ref,
+    () => ({
+      start: () => world.start(),
+      jump: () => world.jump(),
+      shift: (d) => world.shift(d),
+      setLane: (l) => world.setLane(l),
+      use: (k) => world.use(k),
+      revive: () => world.revive(),
+      meters: () => world.meters,
+    }),
+    [world],
+  );
+  return (
+    <View style={{ width: w, height: h, backgroundColor: world.sky }}>
+      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: preview ? 42 : 58, near: 0.1, far: 160, position: [0, 3, -5.5] }}>
+        <Scene world={world} sky={world.sky} />
+      </Canvas>
+    </View>
+  );
+});
+
+function Scene({ world, sky }: { world: TrailWorld; sky: string }) {
+  const { scene, camera } = useThree();
+  useEffect(() => {
+    scene.background = new THREE.Color(sky);
+    scene.fog = new THREE.Fog(sky, 30, 75);
+  }, [scene, sky]);
+  useFrame((_, dt) => {
+    if (scene.background instanceof THREE.Color && `#${scene.background.getHexString()}` !== world.sky) {
+      scene.background.set(world.sky);
+      (scene.fog as THREE.Fog | null)?.color.set(world.sky);
+    }
+    world.step(Math.min(dt, 0.033), camera);
+  });
+  return <primitive object={world.root} />;
+}
