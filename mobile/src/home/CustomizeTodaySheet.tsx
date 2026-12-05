@@ -7,6 +7,7 @@ import { SheetLink } from './TodayTiles';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TODAY_EXTRAS, setTodayExtra, useTodayExtras, type TodayExtra } from './todayExtras';
 import { setGoalsTileStyle, useGoalsTileStyle, type GoalsTileStyle } from './todayPrefs';
+import { useWater } from '../water/WaterContext';
 
 // Customize Today (0278): the extras Today can show, each off until it's
 // turned on, saved for the account. The three parts of Your day follow
@@ -19,6 +20,7 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
   const extras = useTodayExtras();
   const [saving, setSaving] = useState<TodayExtra | null>(null);
   const tileStyle = useGoalsTileStyle();
+  const water = useWater();
 
   const flip = (id: TodayExtra, on: boolean) => {
     setSaving(id);
@@ -41,6 +43,22 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
         />
         <Text style={styles.detail}>For all of Hound, on this phone.</Text>
       </View>
+      {/* Water on Your day (0318): the slim row, or the big panel with the
+          glass that early testers liked. */}
+      {water.goal ? (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.label}>Water on Your day</Text>
+          <SegmentedControl<'slim' | 'big'>
+            options={[
+              { value: 'slim', label: 'Slim row' },
+              { value: 'big', label: 'Big panel' },
+            ]}
+            value={extras.water_big ? 'big' : 'slim'}
+            onChange={(v) => flip('water_big', v === 'big')}
+          />
+          <Text style={styles.detail}>{extras.water_big ? 'The glass, the drops and a big +.' : 'A bar like Breathless minutes, with a small +.'}</Text>
+        </View>
+      ) : null}
       <Text style={styles.lead}>Today shows the basics. Turn on any extras you’d like to see too.</Text>
       <View style={styles.card}>
         {TODAY_EXTRAS.map((x, i) => (

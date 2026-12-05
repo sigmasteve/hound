@@ -15,6 +15,10 @@ import { ACTION_VERB, actionLine, isLiveClock } from './needsYouActions';
 // your turns" opens each one after another. Everything else (invites,
 // friend requests, Bone Dig...) folds into "+N more", which opens the
 // sheet. With only those waiting, their first lines show without buttons.
+//
+// Cleaner (Steve, Dec 2026): one count ("Up next · 3 waiting", no badge)
+// and, with two or more games, one Play: "Play your turns" is the big
+// button, the first game named under it.
 
 const ORANGE = '#f08a24';
 
@@ -51,8 +55,7 @@ export function UpNextTile({
   return (
     <View style={styles.ring}>
       <Tile
-        label={turns > 1 ? `Up next · ${turns} games waiting` : 'Up next'}
-        badge={count}
+        label={count > 0 ? `Up next · ${count} waiting` : 'Up next'}
         wide
         onPress={onOpen}
         accessibilityLabel={`Up next, ${count} waiting. Open`}
@@ -70,7 +73,33 @@ export function UpNextTile({
           ) : undefined
         }
       >
-        {next && Icon && (
+        {next && turns > 1 && (
+          <>
+            <Pressable
+              onPress={onPlay}
+              hitSlop={4}
+              style={({ pressed }) => [styles.playBig, pressed && { opacity: 0.8 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Play your turns: ${turns} games, one after another, starting with ${next.challengeName}`}
+            >
+              <PlayIcon size={17} color="#1b1d29" weight="fill" />
+              <Text style={styles.playBigText}>Play your turns ({turns})</Text>
+            </Pressable>
+            <View style={styles.firstRow}>
+              <Text style={styles.firstText} numberOfLines={2}>
+                {isLiveClock(next.kind) ? '⏱ ' : ''}
+                <Text style={styles.firstName}>{next.challengeName}</Text> · {actionLine(next)}, then {turns - 1} more game{turns - 1 === 1 ? '' : 's'}
+              </Text>
+              {more && (
+                <Pressable onPress={onOpen} style={styles.moreShort} accessibilityRole="button" accessibilityLabel={more} hitSlop={8}>
+                  <Text style={styles.moreText}>{more.replace(/:.*$/, '')}</Text>
+                  <CaretRightIcon size={15} color={colors.accentActive} />
+                </Pressable>
+              )}
+            </View>
+          </>
+        )}
+        {next && Icon && turns <= 1 && (
           <View style={styles.row}>
             <View style={styles.icon}>
               <Icon size={20} color="#1b1d29" weight="bold" />
@@ -113,28 +142,14 @@ export function UpNextTile({
               </Text>
             </View>
           ))}
-        {(turns > 1 || more) && (
+        {turns <= 1 && more && (
           <View style={[styles.foot, styles.divider]}>
-            {turns > 1 && (
-              <Pressable
-                onPress={onPlay}
-                hitSlop={4}
-                style={({ pressed }) => [styles.play, pressed && { opacity: 0.75 }]}
-                accessibilityRole="button"
-                accessibilityLabel={`Play your turns: ${turns} games, one after another`}
-              >
-                <PlayIcon size={14} color={ORANGE} weight="fill" />
-                <Text style={styles.playText}>Play your turns ({turns})</Text>
-              </Pressable>
-            )}
-            {more && (
-              <Pressable onPress={onOpen} style={styles.more} accessibilityRole="button" hitSlop={6}>
-                <Text style={styles.moreText} numberOfLines={turns > 1 ? 1 : 2}>
-                  {turns > 1 ? more.replace(/:.*$/, '') : more}
-                </Text>
-                <CaretRightIcon size={16} color={colors.accentActive} />
-              </Pressable>
-            )}
+            <Pressable onPress={onOpen} style={styles.more} accessibilityRole="button" hitSlop={6}>
+              <Text style={styles.moreText} numberOfLines={2}>
+                {more}
+              </Text>
+              <CaretRightIcon size={16} color={colors.accentActive} />
+            </Pressable>
           </View>
         )}
       </Tile>
@@ -158,8 +173,12 @@ function makeStyles(colors: Palette) {
     clock: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, backgroundColor: withAlpha(ORANGE, 0.14) },
     clockText: { fontSize: 11, fontFamily: font.headingSemibold, color: ORANGE },
     foot: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8 },
-    play: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1.5, borderColor: ORANGE },
-    playText: { fontFamily: font.headingSemibold, fontSize: 13.5, color: ORANGE },
+    playBig: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 4, borderRadius: 14, backgroundColor: ORANGE },
+    playBigText: { fontFamily: font.headingSemibold, fontSize: 16.5, color: '#1b1d29' },
+    firstRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
+    firstText: { flex: 1, fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
+    firstName: { fontFamily: font.headingSemibold, color: colors.text },
+    moreShort: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
     more: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minHeight: 40 },
     moreText: { flexShrink: 1, fontFamily: font.headingSemibold, fontSize: 13, color: colors.accentActive, textAlign: 'right' },
   });
