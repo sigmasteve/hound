@@ -1,9 +1,8 @@
 import React, { useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
-import { Text } from '../Text';
-import { font } from '../../theme/tokens';
+import { BOARD_H, BOARD_W, SIGN_H, SIGN_W, drawBoard, drawSign, type Pixels } from './ledBoard';
 import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
 import type { MovingPin } from './LaneArt';
 
@@ -45,10 +44,7 @@ export interface Lane3DProps {
 }
 
 export function Lane3D(props: Lane3DProps) {
-  const { w, h, sign = 'HOUND', sponsor, leader } = props;
-  const signText = (sign === 'HOUND' && sponsor ? sponsor.name : sign).toUpperCase();
-  const signColor = sign === 'HOUND' ? (sponsor?.color ?? '#6a4fd3') : '#ffd24a';
-  const byF = new Map((leader?.frames ?? []).map((f) => [f.f, f]));
+  const { w, h } = props;
   return (
     <View style={{ width: w, height: h, backgroundColor: '#141420' }}>
       {/* flat: no tone mapping, so the colours are the hex they're given
@@ -57,40 +53,11 @@ export function Lane3D(props: Lane3DProps) {
       <Canvas flat style={{ flex: 1 }} camera={{ fov: 34, near: 0.1, far: 200, position: [0, 3.6, -9] }}>
         <Scene {...props} />
       </Canvas>
-      {/* The frames board and the sign over the lanes: who's leading and
-          their frames today, the sponsor or STRIKE. Over the scene, not in
-          it (no text in a native 3D scene yet). */}
-      <View style={styles.board} pointerEvents="none">
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.boardLabel} numberOfLines={1}>
-            {leader ? (leader.isMe ? 'YOU LEAD' : 'LEADING') : sponsor ? sponsor.name.toUpperCase() : 'KENNEL LANES'}
-          </Text>
-          <Text style={styles.boardName} numberOfLines={1}>
-            {leader ? `${leader.name.slice(0, 12)} ${leader.total}` : 'No games yet'}
-          </Text>
-        </View>
-        <View style={styles.cells}>
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((f) => {
-            const fr = byF.get(f);
-            return (
-              <View key={f} style={styles.cell}>
-                <Text style={styles.cellMarks}>{fr ? fr.marks.join('') : ''}</Text>
-                <Text style={styles.cellCum}>{fr?.cum != null ? fr.cum : ''}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-      <View style={[styles.sign, { backgroundColor: signColor }]} pointerEvents="none">
-        <Text style={[styles.signText, { color: sign === 'HOUND' ? '#ffffff' : '#1d1c2b' }]} numberOfLines={1}>
-          {signText}
-        </Text>
-      </View>
     </View>
   );
 }
 
-function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zoom = 0, hideBall }: Lane3DProps) {
+function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zoom = 0, hideBall, sign = 'HOUND', sponsor, leader }: Lane3DProps) {
   const bx = X((20 - board) * 1.064);
   const movingBy = new Map((moving ?? []).map((m) => [m.p, m]));
   const wood = useWood();
@@ -167,14 +134,15 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
         <planeGeometry args={[30, 2.6]} />
         <meshStandardMaterial color="#0b0a14" roughness={1} />
       </mesh>
-      <mesh position={[0, 4.4, LANE_END + 1.3]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[30, 3.6]} />
+      <mesh position={[0, 8.4, LANE_END + 1.3]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[40, 11.6]} />
         <meshStandardMaterial color="#2b2950" roughness={0.9} />
       </mesh>
       <mesh position={[0, 2.68, LANE_END + 1.25]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[30, 0.16]} />
         <meshBasicMaterial color="#7b6ee0" />
       </mesh>
+      <WallBoard sign={sign} sponsor={sponsor ?? null} leader={leader ?? null} />
       <Stand />
 
       {/* The pins: standing on their spots, or where the replay has them. */}
@@ -334,7 +302,7 @@ function Stand() {
     return out;
   }, []);
   return (
-    <group position={[0, 3.6, LANE_END + 3]} scale={0.6}>
+    <group position={[0, 12.6, LANE_END + 3]} scale={0.6}>
       {[0, 1, 2, 3].map((row) => (
         <mesh key={row} position={[0, 3.2 + row * 1.1, row * 1.4]}>
           <boxGeometry args={[34, 0.6, 1.4]} />
@@ -353,6 +321,48 @@ function Stand() {
           </mesh>
         </group>
       ))}
+    </group>
+  );
+}
+
+// The frames board and the sign on the wall over the pins, in LED dots
+// (ledBoard.ts), high enough to read from the line. Unlit and out of the
+// fog, so they glow like a scoreboard.
+function useLed(p: Pixels) {
+  return useMemo(() => {
+    const tex = new THREE.DataTexture(p.data, p.w, p.h, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }, [p]);
+}
+
+function WallBoard({ sign, sponsor, leader }: { sign: string; sponsor: { name: string; color: string } | null; leader: Lane3DProps['leader'] }) {
+  const label = leader ? (leader.isMe ? 'YOU LEAD' : 'LEADING') : sponsor ? sponsor.name : 'KENNEL LANES';
+  const name = leader ? `${leader.name.slice(0, 12)} ${leader.total}` : 'NO GAMES YET';
+  const framesKey = JSON.stringify(leader?.frames ?? []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const boardPx = useMemo(() => drawBoard(label, name, leader?.frames ?? []), [label, name, framesKey]);
+  const signText = sign === 'HOUND' && sponsor ? sponsor.name : sign;
+  const signBg = sign === 'HOUND' ? (sponsor?.color ?? '#6a4fd3') : '#ffd24a';
+  const signPx = useMemo(() => drawSign(signText, signBg, sign === 'HOUND' ? '#ffffff' : '#1d1c2b'), [signText, signBg, sign]);
+  const boardTex = useLed(boardPx);
+  const signTex = useLed(signPx);
+  const bw = 30;
+  const sw = 11;
+  return (
+    <group position={[0, 0, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
+      <mesh position={[0, 10.2, 0]}>
+        <planeGeometry args={[bw, (bw * BOARD_H) / BOARD_W]} />
+        <meshBasicMaterial map={boardTex} fog={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 6.8, 0]}>
+        <planeGeometry args={[sw, (sw * SIGN_H) / SIGN_W]} />
+        <meshBasicMaterial map={signTex} fog={false} toneMapped={false} />
+      </mesh>
     </group>
   );
 }
@@ -404,28 +414,3 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
   return null;
 }
 
-const styles = StyleSheet.create({
-  board: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1.2,
-    borderColor: '#4b3cb3',
-    backgroundColor: 'rgba(11,10,20,0.85)',
-  },
-  boardLabel: { fontSize: 9.5, fontFamily: font.headingSemibold, color: '#b9b0ef' },
-  boardName: { fontSize: 11, fontFamily: font.headingSemibold, color: '#ffd24a' },
-  cells: { flexDirection: 'row', gap: 2 },
-  cell: { width: 21, height: 30, borderRadius: 2, backgroundColor: '#1d1b33', alignItems: 'center', justifyContent: 'center' },
-  cellMarks: { fontSize: 8.5, fontFamily: font.headingSemibold, color: '#ffffff' },
-  cellCum: { fontSize: 8, fontFamily: font.headingSemibold, color: '#ffd24a' },
-  sign: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 5, maxWidth: '62%' },
-  signText: { fontSize: 14, fontFamily: font.headingSemibold, letterSpacing: 1.5 },
-});
