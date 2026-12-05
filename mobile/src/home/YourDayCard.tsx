@@ -25,9 +25,10 @@ import { useHoliday } from '../holiday/HolidayContext';
 //
 // Cleaner (Steve, Dec 2026, claude.ai/artifact/Xf6MzYHP8FsKjxAtWvuLWH): a
 // ring only shows progress, with a tick once it's done (no "100%" or clock
-// inside), and the number under it says it. Move shows what workouts earn
-// on top of your steps ("+1,820"), so the day's steps show once, not under
-// Steps and Move both; with nothing on top it names the workouts.
+// inside), and the number under it says it. Move keeps the day's total,
+// steps + Move points (Steve, Dec 2026: people who focus on workouts more
+// than steps should see a score for it), with what workouts added under
+// it ("+1,820 from 1 workout").
 
 export interface DayPillars {
   fasting: boolean;
@@ -57,8 +58,8 @@ export function YourDayCard({
   workouts: number;
   fasting: MyFasting | null;
   now: number;
-  // What workouts and activities earned today, on top of steps (not the
-  // steps + Move points total).
+  // What workouts and activities earned today, on top of steps; Move's big
+  // number adds today's steps to it.
   movePts: number | null;
   pillars: DayPillars;
   needsSetup: boolean;
@@ -151,19 +152,22 @@ export function YourDayCard({
                 <Ring pct={0} color={colors.green} icon={<PlusIcon size={18} color={colors.green} weight="bold" />} colors={colors} />
               )
             }
-            big={movePts === null ? '—' : movePts > 0 ? `+${fmtPts(movePts)}` : workoutsText}
-            sub={movePts === null || movePts > 0 ? 'Move points' : workouts > 0 ? 'counted in steps' : 'Log an activity'}
-            // The ring is the week's workouts against the goal.
+            // The total, as the Move screen and a Move points challenge count it.
+            big={movePts === null ? '—' : fmtPts(steps0 + movePts)}
+            sub={movePts === null || movePts > 0 || workouts > 0 ? 'Move points' : 'Log an activity'}
+            // What workouts added, else the week's workouts (the ring).
             sub2={
-              workoutGoal
-                ? `${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} this week`
-                : movePts && movePts > 0 && workouts > 0
-                  ? `from ${workoutsText}`
-                  : undefined
+              movePts && movePts > 0
+                ? `+${fmtPts(movePts)} from ${workouts > 0 ? workoutsText : 'activities'}`
+                : workoutGoal
+                  ? `${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} this week`
+                  : workouts > 0
+                    ? `${workoutsText}, counted in steps`
+                    : undefined
             }
             onPress={onOpenMove}
             styles={styles}
-            a11y={`Move: ${movePts ?? 0} Move points today on top of steps, ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
+            a11y={`Move: ${steps0 + (movePts ?? 0)} Move points today, ${movePts ?? 0} of them from ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
           />
         )}
       </View>
