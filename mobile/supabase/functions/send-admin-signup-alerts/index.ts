@@ -63,6 +63,10 @@ function listNames(names: string[]): string {
 }
 
 async function totalUsers(supabase: SupabaseClient): Promise<number | null> {
+  // Without test accounts (0319: Google Play's pre-launch robots); before
+  // 0319 has run, everyone.
+  const counted = await supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('is_test', false);
+  if (!counted.error) return counted.count ?? null;
   const { count } = await supabase.from('profiles').select('id', { count: 'exact', head: true });
   return count ?? null;
 }

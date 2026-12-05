@@ -504,6 +504,20 @@ top of Move, which becomes "Your walk is recording" while one is going).
   and the pose model's address and the camera's on/off
   (`admin_set_rep_config`).
 
+## Test accounts
+
+Uploading an Android build to Google Play runs its pre-launch report: a
+robot on Google's test phones taps through Hound, and "Continue with
+Google" makes real accounts (name.12345@gmail.com, a few an upload; Steve,
+Dec 2026). An admin marks them (0319, `profiles.is_test`: a person's page,
+or Admin → Overview → Status → Test accounts, which also lists the
+unmarked ones that look like a robot's). A test account is out of every
+Global that hasn't ended and can't join one (a trigger on
+`challenge_participants`), and out of the user count (`admin_user_counts`,
+the new-user push's "that's N users"), `admin_engagement`, the step ranks
+and People you may know. Anything new that counts people or ranks them
+leaves `is_test` out too (`is_test_account()`).
+
 ## Time in Hound
 
 How long people spend in Hound, and where (0310, Steve, Dec 2026): the
