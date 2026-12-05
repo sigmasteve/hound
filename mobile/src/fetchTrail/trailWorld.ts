@@ -355,12 +355,15 @@ export class TrailWorld {
     } else this.vy = 7.5;
   }
 
+  // dir and l are the screen's: +1 is right. The camera sits behind the
+  // hound looking down +Z, so the world's +X is on the screen's left and
+  // lanes are flipped here (Steve, Dec 2026: "Left goes right").
   shift(dir: number) {
-    if (this.running) this.lane = Math.max(-1, Math.min(1, this.lane + dir));
+    if (this.running) this.lane = Math.max(-1, Math.min(1, this.lane - dir));
   }
 
   setLane(l: number) {
-    if (this.running) this.lane = Math.max(-1, Math.min(1, l));
+    if (this.running) this.lane = Math.max(-1, Math.min(1, -l));
   }
 
   use(key: GearKey) {
@@ -532,7 +535,12 @@ export class TrailWorld {
       this.safeT = 1.2;
       this.onEvent({ type: 'gearDone', key: 'rocket' });
     }
-    this.speed = Math.min(17, 9 + this.dist / 60) * (this.rocketT > 0 ? 1.5 : 1);
+    // Faster the further you go (Steve, Dec 2026): 9 to 17 m/s over the
+    // first 480 m, then 1 m/s more every 300 m up to 22 (at about 2 km).
+    // A rocket is half again, held under 25 so a run stays under the
+    // server's cap (fetch_run_finish: 26 m a second).
+    const pace = this.dist < 480 ? 9 + this.dist / 60 : Math.min(22, 17 + (this.dist - 480) / 300);
+    this.speed = this.rocketT > 0 ? Math.min(25, pace * 1.5) : pace;
     const mv = this.speed * dt;
     this.dist += mv;
     this.dirtTex.offset.y -= mv / (200 / 12);
@@ -543,7 +551,8 @@ export class TrailWorld {
     this.nextRow -= mv;
     if (this.nextRow <= 0) {
       this.spawnRow(SPAWN_Z);
-      this.nextRow = Math.max(8, 13 - this.dist / 120);
+      // Rows close up to 8 m, but never under 0.45 s apart at this speed.
+      this.nextRow = Math.max(8, 13 - this.dist / 120, this.speed * 0.45);
     }
     if (this.dist >= this.nextStick) {
       this.addStick(SPAWN_Z);
