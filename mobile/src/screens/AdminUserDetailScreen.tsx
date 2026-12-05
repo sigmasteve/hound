@@ -20,6 +20,7 @@ import { PORCH_ITEMS, PORCH_UNLOCK } from '../kennel/yardItems';
 import { buildLabel, getUserApp, SOURCE_NAME, updateLabel, type ReportedApp } from '../admin/appVersions';
 import { getUserPushReach, REACH_LABEL, REACH_NOTE, type PushReach } from '../admin/pushReach';
 import { HistoryCard } from '../move/HistoryCard';
+import { TestAccountSwitch } from '../components/TestAccountsAdminCard';
 import { PersonTimeInAppCard } from '../components/TimeInAppAdminCard';
 import { getPersonTimeInApp, type PersonTime } from '../usage/timeInAppApi';
 import { getUserMoveHistory, type MoveHistory } from '../move/moveApi';
@@ -111,6 +112,7 @@ export function AdminUserDetailScreen({
   const [showBanPicker, setShowBanPicker] = useState(false);
   const [banDuration, setBanDuration] = useState<BanDurationChoice>('forever');
   const banned = overview ? isBanned(overview.bannedUntil) : false;
+  const [isTest, setIsTest] = useState(false);
   // Which build/update they last opened the app on (0076). Null until
   // their app reports one.
   const [app, setApp] = useState<ReportedApp | null>(null);
@@ -248,6 +250,7 @@ export function AdminUserDetailScreen({
               Joined {new Date(createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
             </Text>
             {banned && <Text style={styles.bannedBadge}>Banned</Text>}
+            {isTest && <Text style={styles.bannedBadge}>Test account</Text>}
           </View>
         </View>
 
@@ -374,6 +377,9 @@ export function AdminUserDetailScreen({
 
         {/* Dog photos (0191): their photo, and a block on uploading. */}
         {!isSelf && <UserDogPhotoAdmin userId={userId} name={name} />}
+
+        {/* Google Play's pre-launch robots (0319). */}
+        {!isSelf && <TestAccountSwitch userId={userId} name={name} onChanged={setIsTest} />}
 
         {isSelf ? (
           <Text style={[styles.footNote, { textAlign: 'center' }]}>You can't ban or delete your own account from here.</Text>

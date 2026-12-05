@@ -73,6 +73,8 @@ import { MoveAdminCard, MoveRatesCard, moveSummary } from '../components/MoveAdm
 import { OfflineAdminCard, offlineSummary } from '../components/OfflineAdminCard';
 import { UsesAdminCard, usesSummary } from '../components/UsesAdminCard';
 import { TodayAdminCard, todaySummary } from '../components/TodayAdminCard';
+import { TestAccountsAdminCard } from '../components/TestAccountsAdminCard';
+import { testAccountsSummary } from '../admin/testAccounts';
 import { TimeInAppAdminCard } from '../components/TimeInAppAdminCard';
 import { timeInAppSummary } from '../usage/timeInAppApi';
 import { UpNextAdminCard, upNextSummary } from '../components/UpNextAdminCard';
@@ -333,6 +335,7 @@ export function AdminScreen({
   const [offlineLine, setOfflineLine] = useState<string | null>(null);
   const [usesLine, setUsesLine] = useState<string | null>(null);
   const [todayLine, setTodayLine] = useState<string | null>(null);
+  const [testLine, setTestLine] = useState<string | null>(null);
   const [timeInLine, setTimeInLine] = useState<string | null>(null);
   const [upNextLine, setUpNextLine] = useState<string | null>(null);
   const [tryThisLine, setTryThisLine] = useState<string | null>(null);
@@ -1158,6 +1161,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Time in Hound" summary={timeInLine ?? 'How long people spend in Hound, and where'}>
                     <TimeInAppAdminCard onChanged={(o) => setTimeInLine(timeInAppSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'}>
+                    <TestAccountsAdminCard onChanged={(t) => setTestLine(testAccountsSummary(t))} />
                   </AdminFold>
                   <AdminFold title="Customize Today" summary={todayLine ?? 'Your day and the extras on Today'}>
                     <TodayAdminCard onChanged={(o) => setTodayLine(todaySummary(o))} />

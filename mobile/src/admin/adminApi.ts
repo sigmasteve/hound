@@ -185,8 +185,11 @@ function rowToSummary(row: AdminUserRow): AdminUserSummary {
   };
 }
 
+// Without test accounts (0319); before 0319 has run, everyone.
 export async function getTotalUserCount(): Promise<number> {
   const client = requireClient();
+  const counted = await client.rpc('admin_user_counts');
+  if (!counted.error && counted.data) return Number((counted.data as { registered?: number }).registered ?? 0);
   const { count, error } = await client.from('profiles').select('id', { count: 'exact', head: true });
   if (error) throw new Error(error.message);
   return count ?? 0;
