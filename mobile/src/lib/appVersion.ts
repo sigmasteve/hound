@@ -30,6 +30,14 @@ const DATABASES: Record<string, string> = {
   'auth.houndchallenge.net': 'PR',
 };
 
+// This copy talks to the staging database (the HoundStaging app, or a
+// staging update): where things are tried before everyone gets them.
+export function isStagingApp(): boolean {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+  const ref = url.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1] ?? '';
+  return DATABASES[ref] === 'STG';
+}
+
 export function runningOnLabel(): string {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
   const ref = url.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1] ?? url.match(/^https:\/\/([^/]+)/)?.[1];
