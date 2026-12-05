@@ -55,6 +55,7 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
   const rows: [string, string][] = [
     ['Ran Fetch Trail, ever', `${data.tried}`],
     ['This week', `${data.people7d} people · ${data.runs7d} runs · ${data.avgMeters7d.toLocaleString()} m on average · best ${data.bestMeters7d.toLocaleString()} m`],
+    ['Score this week', `${data.avgScore7d.toLocaleString()} on average · best ${data.bestScore7d.toLocaleString()}`],
     ['Golden Bones this week', `${data.golden7d} by ${data.goldenPeople7d} ${data.goldenPeople7d === 1 ? 'person' : 'people'} · ${data.goldenBones7d.toLocaleString()} Bones`],
     ['Runs with Golden Bones went', `${data.goldenExtraMeters7d >= 0 ? '+' : ''}${data.goldenExtraMeters7d.toLocaleString()} m on average`],
     ['Bones packs from a run', `${data.packsOpen7d} opened · ${data.packsBought7d} bought`],

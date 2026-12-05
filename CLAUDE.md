@@ -298,7 +298,7 @@ a Treat magnet per 1,000 cardio, 5 of each a day; Admin sets the rates).
 A crash offers a Golden Bone to keep running (`fetch_golden`: 100, 150,
 250, 375, 500 Bones, 5 a run; Steve: "extending the run, not additional
 gear"), with the Bones packs (`BonesPacksCard`) one tap away so no one
-leaves the run; today's board shows each run's Golden Bones. The Trail
+leaves the run; today's board shows each run's Golden Bones. The board ranks by score (0326, Steve: meters, treats and how far you lasted): the meters worth ×1 rising to ×3 at 2 km as the trail speeds up, plus 5 a treat; `fetch_score` on the server and `fetchScore` in `fetchTrail/score.ts` are the same, so change them together. The Trail
 shop (`TrailShopScreen`, `fetch_items` / `fetch_buy` / `fetch_equip`,
 colours in `trailLooks.ts`) sells looks only: board and rocket skins,
 trail themes, extras. The phone sends the distance when a run ends and

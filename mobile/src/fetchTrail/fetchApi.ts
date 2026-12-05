@@ -29,7 +29,9 @@ export interface FetchItem {
 export interface BoardRow {
   userId: string;
   name: string;
+  score: number;
   meters: number;
+  treats: number;
   golden: number;
   me: boolean;
 }
@@ -39,7 +41,7 @@ export interface FetchState {
   points: number;
   goldenPrices: number[];
   bones: number;
-  best: { meters: number; golden: number } | null;
+  best: { score: number; meters: number; treats: number; golden: number } | null;
   runsToday: number;
   board: BoardRow[];
   items: FetchItem[];
@@ -59,9 +61,9 @@ export async function getFetchState(now = new Date()): Promise<FetchState> {
     points: num(g.points),
     goldenPrices: Array.isArray(d.golden_prices) ? d.golden_prices.map(num) : GOLDEN_FALLBACK,
     bones: num(d.bones),
-    best: d.best ? { meters: num(d.best.meters), golden: num(d.best.golden) } : null,
+    best: d.best ? { score: num(d.best.score), meters: num(d.best.meters), treats: num(d.best.treats), golden: num(d.best.golden) } : null,
     runsToday: num(d.runs_today),
-    board: (d.board ?? []).map((r: any) => ({ userId: String(r.user_id), name: String(r.name), meters: num(r.meters), golden: num(r.golden), me: !!r.me })),
+    board: (d.board ?? []).map((r: any) => ({ userId: String(r.user_id), name: String(r.name), score: num(r.score), meters: num(r.meters), treats: num(r.treats), golden: num(r.golden), me: !!r.me })),
     items: (d.items ?? []).map((i: any) => ({ id: String(i.id), category: i.category, name: String(i.name), price: num(i.price), seasonal: !!i.seasonal, owned: !!i.owned })),
     equipped: {
       board: d.equipped?.board ?? 'board_classic',
@@ -80,7 +82,7 @@ export async function buyGolden(run: string): Promise<{ bones: number; golden: n
 }
 export async function finishRun(run: string, meters: number, treats: number, crash: 'log' | 'bush' | 'quit') {
   const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash });
-  return { meters: num(d.meters), treats: num(d.treats), best: num(d.best), newBest: !!d.new_best };
+  return { meters: num(d.meters), treats: num(d.treats), score: num(d.score), best: num(d.best), newBest: !!d.new_best };
 }
 export function noteFetch(event: 'packs_open' | 'pack_bought', run: string | null): void {
   if (!supabase) return;
@@ -98,6 +100,8 @@ export interface FetchOverview {
   runs7d: number;
   avgMeters7d: number;
   bestMeters7d: number;
+  avgScore7d: number;
+  bestScore7d: number;
   golden7d: number;
   goldenPeople7d: number;
   goldenBones7d: number;
@@ -121,6 +125,8 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
       runs7d: num(d.runs_7d),
       avgMeters7d: num(d.avg_meters_7d),
       bestMeters7d: num(d.best_meters_7d),
+      avgScore7d: num(d.avg_score_7d),
+      bestScore7d: num(d.best_score_7d),
       golden7d: num(d.golden_7d),
       goldenPeople7d: num(d.golden_people_7d),
       goldenBones7d: num(d.golden_bones_7d),
