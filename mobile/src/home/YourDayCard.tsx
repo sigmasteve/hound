@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { ForkKnifeIcon, PlusIcon } from 'phosphor-react-native';
+import { CheckIcon, ForkKnifeIcon, PlusIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -22,6 +22,12 @@ import { useHoliday } from '../holiday/HolidayContext';
 // which they earn (Steve, Nov 2026); without the Move ring they stay with
 // steps ("Steps & workouts"). Water, when there's a water goal,
 // is the row under the rings.
+//
+// Cleaner (Steve, Dec 2026, claude.ai/artifact/Xf6MzYHP8FsKjxAtWvuLWH): a
+// ring only shows progress, with a tick once it's done (no "100%" or clock
+// inside), and the number under it says it. Move shows what workouts earn
+// on top of your steps ("+1,820"), so the day's steps show once, not under
+// Steps and Move both; with nothing on top it names the workouts.
 
 export interface DayPillars {
   fasting: boolean;
@@ -51,6 +57,8 @@ export function YourDayCard({
   workouts: number;
   fasting: MyFasting | null;
   now: number;
+  // What workouts and activities earned today, on top of steps (not the
+  // steps + Move points total).
   movePts: number | null;
   pillars: DayPillars;
   needsSetup: boolean;
@@ -100,7 +108,7 @@ export function YourDayCard({
       <View style={styles.rings}>
         <Pillar
           label={pillars.move ? 'Steps' : 'Steps & workouts'}
-          ring={<Ring pct={stepPct ?? 0} color={stepPct !== null && stepPct >= 100 ? colors.green : blue} center={stepPct !== null ? `${stepPct}%` : '—'} styles={styles} colors={colors} />}
+          ring={<Ring pct={stepPct ?? 0} color={stepPct !== null && stepPct >= 100 ? colors.green : blue} done={stepPct !== null && stepPct >= 100} colors={colors} />}
           big={steps === null ? '—' : steps0.toLocaleString()}
           sub={
             !pillars.move
@@ -121,13 +129,13 @@ export function YourDayCard({
             label="Fasting"
             ring={
               o ? (
-                <Ring pct={fastPct} color={fastDone ? colors.green : colors.amber} center={clockText(h)} styles={styles} colors={colors} small />
+                <Ring pct={fastPct} color={fastDone ? colors.green : colors.amber} done={fastDone} colors={colors} />
               ) : (
-                <Ring pct={0} color={colors.amber} icon={<ForkKnifeIcon size={18} color={colors.amber} weight="fill" />} styles={styles} colors={colors} />
+                <Ring pct={0} color={colors.amber} icon={<ForkKnifeIcon size={18} color={colors.amber} weight="fill" />} colors={colors} />
               )
             }
-            big={o ? (fastDone ? 'Goal ✓' : `${leftText(o.goalHours - h)} left`) : 'Start'}
-            sub={o ? `${planLabel(o.goalHours)} fast` : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
+            big={o ? (fastDone ? 'Goal hit' : leftText(o.goalHours - h)) : 'Start'}
+            sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left · ${planLabel(o.goalHours)}`) : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
             onPress={onOpenFasting}
             styles={styles}
             a11y={o ? `Fasting, ${clockText(h)} of ${o.goalHours} hours. Open` : 'Fasting. Start a fast'}
@@ -138,24 +146,24 @@ export function YourDayCard({
             label="Move"
             ring={
               workoutGoal ? (
-                <Ring
-                  pct={Math.min(100, workoutGoal.pct)}
-                  color={colors.green}
-                  center={workoutGoal.done ? '✓' : `${Math.round(workoutGoal.value)}/${workoutGoal.goal.target}`}
-                  styles={styles}
-                  colors={colors}
-                />
+                <Ring pct={Math.min(100, workoutGoal.pct)} color={colors.green} done={workoutGoal.done} colors={colors} />
               ) : (
-                <Ring pct={0} color={colors.green} icon={<PlusIcon size={18} color={colors.green} weight="bold" />} styles={styles} colors={colors} />
+                <Ring pct={0} color={colors.green} icon={<PlusIcon size={18} color={colors.green} weight="bold" />} colors={colors} />
               )
             }
-            big={movePts === null ? '—' : fmtPts(movePts)}
-            sub={movePts ? 'Move points' : 'Log an activity'}
-            // Today's workouts; the ring is the week's against the goal.
-            sub2={workoutsText}
+            big={movePts === null ? '—' : movePts > 0 ? `+${fmtPts(movePts)}` : workoutsText}
+            sub={movePts === null || movePts > 0 ? 'Move points' : workouts > 0 ? 'counted in steps' : 'Log an activity'}
+            // The ring is the week's workouts against the goal.
+            sub2={
+              workoutGoal
+                ? `${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} this week`
+                : movePts && movePts > 0 && workouts > 0
+                  ? `from ${workoutsText}`
+                  : undefined
+            }
             onPress={onOpenMove}
             styles={styles}
-            a11y={`Move: ${movePts ?? 0} Move points today, ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
+            a11y={`Move: ${movePts ?? 0} Move points today on top of steps, ${workoutsText}${workoutGoal ? `, ${Math.round(workoutGoal.value)} of ${workoutGoal.goal.target} workouts this week` : ''}. Open`}
           />
         )}
       </View>
@@ -215,23 +223,8 @@ function Pillar({
   );
 }
 
-function Ring({
-  pct,
-  color,
-  center,
-  icon,
-  small,
-  styles,
-  colors,
-}: {
-  pct: number;
-  color: string;
-  center?: string;
-  icon?: React.ReactNode;
-  small?: boolean;
-  styles: ReturnType<typeof makeStyles>;
-  colors: Palette;
-}) {
+// Progress only: a tick once it's done, an icon for a start, else empty.
+function Ring({ pct, color, done, icon, colors }: { pct: number; color: string; done?: boolean; icon?: React.ReactNode; colors: Palette }) {
   const S = 54;
   const R = 23;
   const C = 2 * Math.PI * R;
@@ -253,7 +246,7 @@ function Ring({
           />
         )}
       </Svg>
-      {icon ?? <Text style={[styles.center, small && { fontSize: 10.5 }]}>{center}</Text>}
+      {icon ?? (done ? <CheckIcon size={20} color={colors.green} weight="bold" /> : null)}
     </View>
   );
 }
@@ -270,7 +263,6 @@ function makeStyles(colors: Palette) {
     label: { fontSize: 11.5, color: withAlpha(colors.text, 0.6), textAlign: 'center' },
     big: { fontSize: 17, fontFamily: font.headingSemibold, color: colors.text, textAlign: 'center' },
     sub: { fontSize: 11.5, color: withAlpha(colors.text, 0.6), textAlign: 'center' },
-    center: { fontSize: 12, fontFamily: font.headingSemibold, color: colors.text, fontVariant: ['tabular-nums'] },
     link: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
   });
 }

@@ -16,9 +16,11 @@ export interface TodayOverview {
   customized: number;
   saved: number;
   customized7d: number;
-  extras: Record<TodayExtra, number>;
+  extras: Record<Exclude<TodayExtra, 'water_big'>, number>;
   // The one line is on unless turned off (0283): how many turned it off.
   lineOff: number;
+  // 0318: water on Your day, among people with a water goal.
+  water: { big: number; slim: number };
   taps7d: Record<string, { people: number; taps: number }>;
   tappedEver: number;
 }
@@ -44,6 +46,7 @@ const TAPS: { id: string; label: string }[] = [
   { id: 'line_spoken', label: 'One line: the hound said it' },
   { id: 'goals_card_seen', label: 'Goals card showing (days)' },
   { id: 'goals_card', label: 'Goals card tapped' },
+  { id: 'breathless', label: 'Breathless minutes' },
 ];
 
 export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) => void }) {
@@ -69,8 +72,9 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
           customized7d: Number(raw.customized_7d ?? 0),
           extras: Object.fromEntries(
             TODAY_EXTRAS.map((x) => x.id).map((k) => [k, Number(raw.extras?.[k] ?? 0)]),
-          ) as Record<TodayExtra, number>,
+          ) as TodayOverview['extras'],
           lineOff: Number(raw.line_off ?? 0),
+          water: { big: Number(raw.water?.big ?? 0), slim: Number(raw.water?.slim ?? 0) },
           taps7d: Object.fromEntries(
             Object.entries<any>(raw.taps_7d ?? {}).map(([k, v]) => [k, { people: Number(v.people), taps: Number(v.taps) }]),
           ),
@@ -108,6 +112,12 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
               <Text style={styles.value}>{x.id === 'one_line' ? `${data.lineOff} turned it off` : `${data.extras[x.id]} on`}</Text>
             </View>
           ))}
+          <View style={styles.row}>
+            <Text style={styles.label}>Water on Your day</Text>
+            <Text style={styles.value}>
+              {data.water.slim} slim row · {data.water.big} big panel
+            </Text>
+          </View>
           <Text style={[styles.label, { marginTop: 4 }]}>Your day and the one line, last 7 days ({data.tappedEver} have ever tapped)</Text>
           {TAPS.map((t) => {
             const v = data.taps7d[t.id] ?? { people: 0, taps: 0 };

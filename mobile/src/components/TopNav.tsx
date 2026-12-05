@@ -30,6 +30,9 @@ function shortCount(n: number): string {
 // your Bones balance, which pops when it
 // goes up (tap for the Locker). With the
 // management icons there too, the "Hound" name gives them the room.
+// Level and Bones are one chip, two taps (Steve, Dec 2026, Today
+// cleaner): "Lv 14" in the rank's colour, then the bone and the count;
+// the rank's name is on the ladder it opens.
 export function TopNav({
   tab,
   onHome,
@@ -114,35 +117,35 @@ export function TopNav({
           {!canManageOrgs && !user?.isAdmin && <Text style={styles.brandName}>Hound</Text>}
         </Pressable>
         <View style={styles.pushRight} />
-        {level !== null && rank && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.levelChip,
-              { borderColor: withAlpha(rank.color, 0.6), backgroundColor: withAlpha(rank.color, 0.14) },
-              pressed && { opacity: 0.7 },
-            ]}
-            onPress={onOpenLevel}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={`Level ${level}, ${rank.name}. See what's next`}
-          >
-            <Text style={[styles.levelNumber, { color: rank.color }]}>Lv {level}</Text>
-            <Text style={styles.rankName}>{rank.name}</Text>
-          </Pressable>
-        )}
-        {bones !== null && (
-          <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }] }}>
-            <Pressable
-              style={({ pressed }) => [styles.bonesChip, pressed && { opacity: 0.7 }]}
-              onPress={onOpenBones}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={`${bones} ${currencyName}. Open Your look`}
-            >
-              <BoneIcon size={15} color={colors.amber} weight="fill" />
-              <Text style={styles.bonesCount}>{shortCount(bones)}</Text>
-            </Pressable>
-          </Animated.View>
+        {((level !== null && rank) || bones !== null) && (
+          <View style={styles.chip}>
+            {level !== null && rank && (
+              <Pressable
+                style={({ pressed }) => [styles.chipPart, pressed && { opacity: 0.6 }]}
+                onPress={onOpenLevel}
+                hitSlop={{ top: 6, bottom: 6, left: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Level ${level}, ${rank.name}. See what's next`}
+              >
+                <Text style={[styles.levelNumber, { color: rank.color }]}>Lv {level}</Text>
+              </Pressable>
+            )}
+            {level !== null && rank && bones !== null && <View style={styles.chipLine} />}
+            {bones !== null && (
+              <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }] }}>
+                <Pressable
+                  style={({ pressed }) => [styles.chipPart, pressed && { opacity: 0.6 }]}
+                  onPress={onOpenBones}
+                  hitSlop={{ top: 6, bottom: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${bones} ${currencyName}. Open Your look`}
+                >
+                  <BoneIcon size={15} color={colors.amber} weight="fill" />
+                  <Text style={styles.bonesCount}>{shortCount(bones)}</Text>
+                </Pressable>
+              </Animated.View>
+            )}
+          </View>
         )}
         {canManageOrgs && (
           <Pressable
@@ -192,28 +195,18 @@ function makeStyles(colors: Palette) {
     },
     brandName: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text, letterSpacing: 0.2 },
     pushRight: { flex: 1 },
-    levelChip: {
+    chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
       height: 32,
-      paddingHorizontal: 12,
       borderRadius: 16,
       borderWidth: 1,
+      borderColor: colors.divider,
+      backgroundColor: colors.surface,
     },
+    chipPart: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 11 },
+    chipLine: { width: StyleSheet.hairlineWidth * 2, height: 14, backgroundColor: colors.divider },
     levelNumber: { fontFamily: font.headingSemibold, fontSize: 13.5 },
-    rankName: { fontFamily: font.heading, fontSize: 13.5, color: colors.text },
-    bonesChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      height: 32,
-      paddingHorizontal: 10,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: withAlpha(colors.amber, 0.55),
-      backgroundColor: withAlpha(colors.amber, 0.12),
-    },
     bonesCount: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.text },
     iconButton: {
       width: 32,

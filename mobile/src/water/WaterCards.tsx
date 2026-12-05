@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { MinusIcon, PlusIcon, XIcon } from 'phosphor-react-native';
+import { DropIcon, MinusIcon, PlusIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -57,7 +57,12 @@ export function WaterRow({
   onAdded,
   onOfferDismissed,
   compact = false,
+  slim = false,
 }: {
+  // Slim (Steve, Dec 2026, Today cleaner): a row like Breathless minutes
+  // under it, the drop, "3 of 8 cups", a bar a glass, a small +. The panel
+  // with the glass (compact) is Customize Today's "Big panel".
+  slim?: boolean;
   // Under Your day (Steve, Nov 2026: "too large compared to Your day"): one
   // slim line, the count and the drops side by side, a smaller +.
   compact?: boolean;
@@ -120,6 +125,52 @@ export function WaterRow({
   const n = glassCount(goal);
   const filled = Math.min(n, Math.floor(water.todayMl / goal.glassMl + 0.01));
   const name = glassName(goal.glassMl, goal.units);
+  const plusButton = (size: 'slim' | 'compact' | 'big') => (
+    <Pressable
+      onPress={() => {
+        water.add().then((e) => e && onAdded(e));
+      }}
+      onLongPress={onOpen}
+      style={({ pressed }) => [
+        size === 'slim' ? [styles.plusSlim, { backgroundColor: withAlpha(c.water, 0.16) }] : [styles.plus, size === 'compact' && styles.plusCompact, { backgroundColor: c.water, shadowColor: c.water }],
+        pressed && { transform: [{ scale: 0.9 }] },
+      ]}
+      hitSlop={size === 'slim' ? 10 : 6}
+      accessibilityRole="button"
+      accessibilityLabel={`Add a ${name} of water`}
+      accessibilityHint="Hold to pick another size"
+    >
+      <PlusIcon size={size === 'slim' ? 16 : size === 'compact' ? 18 : 22} color={size === 'slim' ? c.water : c.on} weight="bold" />
+    </Pressable>
+  );
+
+  if (slim) {
+    return (
+      <View style={styles.slimRow}>
+        <Pressable
+          onPress={onOpen}
+          style={({ pressed }) => [styles.slimBody, pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Water. ${amountNumber(water.todayMl, goal.units)} of ${amountText(goal.targetMl, goal.units)}. Open`}
+        >
+          <View style={styles.slimHead}>
+            <DropIcon size={17} color={c.water} weight="fill" />
+            <Text style={styles.slimLabel}>Water</Text>
+            <Text style={styles.slimValue} numberOfLines={1}>
+              <Text style={styles.count}>{amountNumber(water.todayMl, goal.units)}</Text>
+              <Text style={styles.countOf}>{water.met ? ' · goal met' : ` of ${amountText(goal.targetMl, goal.units)}`}</Text>
+            </Text>
+          </View>
+          <View style={styles.slimBar}>
+            {Array.from({ length: n }, (_, i) => (
+              <View key={i} style={[styles.slimSeg, { backgroundColor: i < filled ? c.water : withAlpha(c.water, 0.18) }]} />
+            ))}
+          </View>
+        </Pressable>
+        {plusButton('slim')}
+      </View>
+    );
+  }
 
   return (
     <Pressable
@@ -155,24 +206,7 @@ export function WaterRow({
           ))}
         </View>
       </View>
-      <Pressable
-        onPress={() => {
-          water.add().then((e) => e && onAdded(e));
-        }}
-        onLongPress={onOpen}
-        style={({ pressed }) => [
-          styles.plus,
-          compact && styles.plusCompact,
-          { backgroundColor: c.water, shadowColor: c.water },
-          pressed && { transform: [{ scale: 0.9 }] },
-        ]}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`Add a ${name} of water`}
-        accessibilityHint="Hold to pick another size"
-      >
-        <PlusIcon size={compact ? 18 : 22} color={c.on} weight="bold" />
-      </Pressable>
+      {plusButton(compact ? 'compact' : 'big')}
     </Pressable>
   );
 }
@@ -523,6 +557,14 @@ function makeStyles(colors: Palette) {
     pips: { flexDirection: 'row', gap: 4, flexWrap: 'wrap' },
     rowCompact: { gap: 10, paddingVertical: 5, paddingLeft: 10, paddingRight: 6, borderRadius: 12 },
     compactBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+    slimRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.12) },
+    slimBody: { flex: 1, gap: 6 },
+    slimHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    slimLabel: { flex: 1, fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.text },
+    slimValue: { fontSize: 13.5 },
+    slimBar: { flexDirection: 'row', gap: 3 },
+    slimSeg: { flex: 1, height: 7, borderRadius: 3 },
+    plusSlim: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     plusCompact: { width: 34, height: 34, borderRadius: 17, shadowRadius: 4, elevation: 2 },
     offerNote: { fontSize: 12, lineHeight: 16, color: withAlpha(colors.text, 0.6) },
     offerAdd: { paddingHorizontal: 14, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

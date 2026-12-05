@@ -246,6 +246,7 @@ import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/t
 import { noteTodayTap, useTodayExtras } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
 import { CustomizeTodaySheet } from '../home/CustomizeTodaySheet';
+import { shortStanding } from '../home/tileLines';
 import { NoticeSlot, NoticeTurn } from '../components/NoticeSlot';
 import { TodayFastingCard, TodayTopPager } from '../home/TodayFastingCard';
 import { useGoals } from '../goals/GoalsContext';
@@ -3252,10 +3253,8 @@ export function HomeScreen({
               value={`${activeCount} running`}
               lines={
                 primary
-                  ? // The standing usually names the challenge already.
-                    heroHeadline.includes(primary.challenge.name)
-                    ? [`📌 ${heroHeadline}`]
-                    : [`📌 ${primary.challenge.name}`, heroHeadline]
+                  ? // In a line: "3rd in Punt, Pass & Kick · 96 behind".
+                    shortStanding(primary.challenge.name, heroHeadline)
                   : otherActive.slice(0, 2).map((c) => c.name)
               }
             />
@@ -3284,17 +3283,9 @@ export function HomeScreen({
                   inline={wide}
                   value={stepRank ? `#${stepRank.rank.toLocaleString()}` : '—'}
                   lines={
-                    stepRank && wide
-                      ? [
-                          `of ${stepRank.totalUsers.toLocaleString()} on Hound today · ${(snap?.stepsToday ?? 0).toLocaleString()} steps`,
-                          ...(rankMove ? [rankMove] : []),
-                        ]
-                      : stepRank
-                      ? [
-                          `of ${stepRank.totalUsers.toLocaleString()} on Hound today`,
-                          ...(rankMove ? [rankMove] : []),
-                          `${(snap?.stepsToday ?? 0).toLocaleString()} steps so far`,
-                        ]
+                    // In a line (Dec 2026): today's steps are on Your day.
+                    stepRank
+                      ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
                       : ['Shows once your steps sync today']
                   }
                 />
@@ -3476,10 +3467,10 @@ export function HomeScreen({
                 workouts={workoutsToday}
                 fasting={fasting}
                 now={fastNow}
-                // The same total as the Move screen: today's steps plus what
-                // activities earned (Steve, Nov 2026: 7,890 here and 28,355
-                // there read as two different numbers).
-                movePts={movePts === null ? null : movePts + (snap?.stepsToday ?? 0)}
+                // What activities earned on top of steps, shown "+1,820"
+                // (Steve, Dec 2026: today's steps showed under Steps and
+                // Move both; it was the steps + Move points total, Nov 2026).
+                movePts={movePts}
                 pillars={{ fasting: fastingOn, move: moveOn }}
                 needsSetup={!goalsSet}
                 onOpenSteps={() => {
@@ -3509,8 +3500,10 @@ export function HomeScreen({
                   ) : null
                 }
                 water={
+                  // The slim row, or the big panel (Customize Today, 0318).
                   <WaterRow
-                    compact
+                    compact={extras.water_big}
+                    slim={!extras.water_big}
                     onOpen={() => {
                       noteTodayTap('water');
                       setOpenTile('water');

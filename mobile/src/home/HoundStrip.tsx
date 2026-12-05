@@ -8,7 +8,7 @@ import { HoundArt } from '../kennel/HoundArt';
 import { useMyMoonLook } from '../kennel/moonApi';
 import { levelProgressForXp } from '../challenges/leveling';
 import { rankForLevel } from '../challenges/ranks';
-import { moodReason, type Kennel } from '../kennel/kennelApi';
+import { moodLine, moodReason, type Kennel } from '../kennel/kennelApi';
 import type { HoundProfile } from '../growth/growth';
 
 // Your hound on Today (the streamlining's third part, 0281): a strip at
@@ -17,6 +17,10 @@ import type { HoundProfile } from '../growth/growth';
 // "Meet <name>", so new people aren't asked to shop first. On its birthday
 // it moves up to the top of the tiles for the day, as it does every day
 // with Customize Today's "Your hound at the top". Tapping opens the Kennel.
+//
+// Cleaner (Steve, Dec 2026): on an ordinary day it's a slim row, the
+// hound's head and its mood in one line; the big strip is for its first
+// three days and its birthday.
 
 const MOOD: Record<Kennel['mood'], string> = {
   happy: 'is happy',
@@ -53,6 +57,45 @@ export function HoundStrip({ kennel, profile, onPress }: { kennel: Kennel; profi
       ? 'Your hound grows with your steps and cheers when you hit your goals.'
       : moodReason(kennel);
   const sub = birthday || isNew ? 'Say hello' : kennel.treatedToday ? 'Had a treat today' : 'The Kennel';
+  const art = (size: number) => (
+    <HoundArt
+      rank={rank.id}
+      mood={kennel.mood}
+      neckId={kennel.neckId}
+      headId={kennel.headId}
+      faceId={kennel.faceId}
+      coatId={kennel.coatId}
+      ears={kennel.ears}
+      tail={kennel.tail}
+      markings={kennel.markings}
+      breedId={kennel.breedId}
+      bodyId={kennel.bodyId}
+      feetId={kennel.feetId}
+      moon={moon}
+      size={size}
+    />
+  );
+
+  if (!birthday && !isNew) {
+    const said = moodLine(kennel);
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.slim, pressed && { opacity: 0.85 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${said} Open the Kennel`}
+      >
+        <View style={styles.slimArt} pointerEvents="none">
+          {art(52)}
+        </View>
+        <Text style={styles.slimText} numberOfLines={2}>
+          <Text style={styles.slimName}>{kennel.name}</Text>
+          {said.slice(kennel.name.length)}
+        </Text>
+        <CaretRightIcon size={15} color={colors.accentActive} />
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -62,22 +105,7 @@ export function HoundStrip({ kennel, profile, onPress }: { kennel: Kennel; profi
       accessibilityLabel={`${title}. ${line} Open the Kennel`}
     >
       <View style={styles.art} pointerEvents="none">
-        <HoundArt
-          rank={rank.id}
-          mood={kennel.mood}
-          neckId={kennel.neckId}
-          headId={kennel.headId}
-          faceId={kennel.faceId}
-          coatId={kennel.coatId}
-          ears={kennel.ears}
-          tail={kennel.tail}
-          markings={kennel.markings}
-          breedId={kennel.breedId}
-          bodyId={kennel.bodyId}
-          feetId={kennel.feetId}
-          moon={moon}
-          size={96}
-        />
+        {art(96)}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text style={styles.title} numberOfLines={1}>
@@ -108,6 +136,10 @@ function makeStyles(colors: Palette) {
       paddingRight: 14,
       minHeight: 104,
     },
+    slim: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, backgroundColor: colors.surface, paddingVertical: 4, paddingLeft: 4, paddingRight: 14, minHeight: 56 },
+    slimArt: { width: 56, height: 52, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    slimText: { flex: 1, fontSize: 14, lineHeight: 19, color: withAlpha(colors.text, 0.75) },
+    slimName: { fontFamily: font.headingSemibold, color: colors.text },
     party: { borderWidth: 1.5, borderColor: withAlpha('#f0c24a', 0.6) },
     art: { width: 100, height: 96, alignItems: 'center', justifyContent: 'center' },
     title: { fontSize: 16.5, fontFamily: font.headingSemibold, color: colors.text },
