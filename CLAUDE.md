@@ -693,9 +693,10 @@ Today, cleaner (Steve, Dec 2026, "I like all the recommendations"; mock-up
 claude.ai/artifact/Xf6MzYHP8FsKjxAtWvuLWH, kept in case people want the
 old look back): each number shows once and each card says it in a line.
 Your day's rings show only progress, with a tick when done (no "100%" or
-clock inside; the number under says it); Move shows what workouts earned
-on top of steps ("+1,820", not the steps + Move points total, so the day's
-steps aren't on Today twice); water is a slim row like Breathless minutes
+clock inside; the number under says it); Move keeps the day's total,
+steps + Move points, and nothing more (Steve: people who focus on workouts
+more than steps should see a score for it; what workouts added is on the
+Move screen it opens); water is a slim row like Breathless minutes
 unless Big panel is picked; the hound is one line on an ordinary day; Up
 next has one count and, with two or more games, "Play your turns" as its
 one big button; the Challenges tile is one line ("3rd in ... · 96
@@ -769,9 +770,9 @@ Inside the scroll, in order:
      workouts" with today's workouts under it when there's no Move ring; Fasting (the live clock
      and what's left, or Start and your plan; opens Fasting) once you've
      started a fast, or before a first fast if you ticked Intermittent
-     fasting (0272), never for under-16s; Move (what today's workouts
-     earned on top of steps, "+1,820", and "2 of 3 this week", or the
-     workouts "counted in steps" when they earned nothing more; its ring
+     fasting (0272), never for under-16s; Move (today's total, steps +
+     Move points, the Move screen's number, and "Move points" under it;
+     its ring
      fills toward the weekly workout goal, or is a + without one; opens
      Move) if you ticked Activities, Strength or Workouts, already
      have Move points today, or answered before those checkboxes existed.
