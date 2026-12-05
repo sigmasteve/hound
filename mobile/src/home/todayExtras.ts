@@ -141,7 +141,10 @@ export type TodayTap =
   | 'goals_card_seen'
   | 'goals_card'
   // 0315: Your day's Breathless minutes row.
-  | 'breathless';
+  | 'breathless'
+  // 0322: the Move ring while a walk is recording (showing, and tapped).
+  | 'recording_seen'
+  | 'recording';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

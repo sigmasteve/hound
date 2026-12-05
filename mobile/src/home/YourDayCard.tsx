@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { CheckIcon, ForkKnifeIcon, PlusIcon } from 'phosphor-react-native';
@@ -12,6 +12,10 @@ import { hoursSince, type MyFasting } from '../fasting/fastingApi';
 import { fmtPts } from '../move/move';
 import { HOLIDAY_CORNER, HolidayCorner } from '../holiday/HolidayDecor';
 import { useHoliday } from '../holiday/HolidayContext';
+import { useActiveRecording } from '../record/useActiveRecording';
+import { useRouteHound } from '../record/RecordingCard';
+import { movingMs } from '../record/recorder';
+import { clock, metersToMiles } from '../record/track';
 
 // Your day (Steve, Nov 2026: "I love the proposed Your day card"): the
 // three things people come to Hound for, side by side at the top of
@@ -29,6 +33,14 @@ import { useHoliday } from '../holiday/HolidayContext';
 // steps + Move points (Steve, Dec 2026: people who focus on workouts more
 // than steps should see a score for it), and just that: what workouts
 // added is on the Move screen it opens (Steve: "streamlined").
+//
+// While a walk, run, hike or ride is recording (0322; Steve, Dec 2026:
+// "the hound activity can show up inside the move circle on Today when I'm
+// currently recording"), the Move ring has your hound in it with a red dot,
+// the live clock and the miles under it, and opens the recording. It shows
+// then even for people without the Move ring.
+
+const DOING = { walk: 'Walking', run: 'Running', hike: 'Hiking', ride: 'Riding' } as const;
 
 export interface DayPillars {
   fasting: boolean;
@@ -50,6 +62,8 @@ export function YourDayCard({
   onOpenSteps,
   onOpenFasting,
   onOpenMove,
+  onOpenRecording,
+  onRecordingSeen,
   onSetGoals,
 }: {
   progress: GoalProgress[];
@@ -69,6 +83,9 @@ export function YourDayCard({
   onOpenSteps: () => void;
   onOpenFasting: () => void;
   onOpenMove: () => void;
+  // A recording going on (0322): open it, and note it showed.
+  onOpenRecording: () => void;
+  onRecordingSeen?: () => void;
   onSetGoals: () => void;
 }) {
   const { colors } = useTheme();
@@ -96,8 +113,19 @@ export function YourDayCard({
   const fastPct = o ? Math.min(100, (h / o.goalHours) * 100) : 0;
   const fastDone = !!o && h >= o.goalHours;
 
+  const rec = useActiveRecording();
+  const houndMark = useRouteHound(40, !!rec);
+  const recording = !!rec;
+  useEffect(() => {
+    if (recording) onRecordingSeen?.();
+    // Once when a recording first shows here, not every second.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording]);
+  const recMi = rec ? metersToMiles(rec.track.distanceM).toFixed(2) : '';
+  const recClock = rec ? clock(movingMs(rec)) : '';
+
   const steps0 = steps ?? 0;
-  const cols = 1 + (pillars.fasting ? 1 : 0) + (pillars.move ? 1 : 0);
+  const cols = 1 + (pillars.fasting ? 1 : 0) + (pillars.move || rec ? 1 : 0);
   const blue = '#4f9fe0';
   const holiday = useHoliday();
 
@@ -148,7 +176,25 @@ export function YourDayCard({
             a11y={o ? `Fasting, ${clockText(h)} of ${o.goalHours} hours. Open` : 'Fasting. Start a fast'}
           />
         )}
-        {pillars.move && (
+        {rec ? (
+          <Pillar
+            label={rec.pausedAt != null ? 'Paused' : DOING[rec.kind]}
+            ring={
+              <Ring
+                pct={movePct}
+                color={colors.green}
+                icon={houndMark ?? <View style={styles.recDotBig} />}
+                badge={<View style={[styles.recDot, rec.pausedAt != null && { backgroundColor: colors.amber }]} />}
+                colors={colors}
+              />
+            }
+            big={recClock}
+            sub={`${recMi} mi · Open`}
+            onPress={onOpenRecording}
+            styles={styles}
+            a11y={`Your ${rec.kind} is ${rec.pausedAt != null ? 'paused' : 'recording'}: ${recClock}, ${recMi} miles. Open`}
+          />
+        ) : pillars.move ? (
           <Pillar
             label="Move"
             ring={
@@ -166,7 +212,7 @@ export function YourDayCard({
             styles={styles}
             a11y={`Move: ${steps0 + (movePts ?? 0)} of ${moveTarget} Move points today${moveDone ? ', goal hit' : ''}, ${workoutsText}. Open`}
           />
-        )}
+        ) : null}
       </View>
       {needsSetup && (
         <Pressable onPress={onSetGoals} accessibilityRole="button" hitSlop={6}>
@@ -225,7 +271,22 @@ function Pillar({
 }
 
 // Progress only: a tick once it's done, an icon for a start, else empty.
-function Ring({ pct, color, done, icon, colors }: { pct: number; color: string; done?: boolean; icon?: React.ReactNode; colors: Palette }) {
+function Ring({
+  pct,
+  color,
+  done,
+  icon,
+  badge,
+  colors,
+}: {
+  pct: number;
+  color: string;
+  done?: boolean;
+  icon?: React.ReactNode;
+  // A mark on the ring's top right (the recording's red dot).
+  badge?: React.ReactNode;
+  colors: Palette;
+}) {
   const S = 54;
   const R = 23;
   const C = 2 * Math.PI * R;
@@ -248,6 +309,7 @@ function Ring({ pct, color, done, icon, colors }: { pct: number; color: string; 
         )}
       </Svg>
       {icon ?? (done ? <CheckIcon size={20} color={colors.green} weight="bold" /> : null)}
+      {badge ? <View style={{ position: 'absolute', top: 1, right: 1 }}>{badge}</View> : null}
     </View>
   );
 }
@@ -264,6 +326,8 @@ function makeStyles(colors: Palette) {
     label: { fontSize: 11.5, color: withAlpha(colors.text, 0.6), textAlign: 'center' },
     big: { fontSize: 17, fontFamily: font.headingSemibold, color: colors.text, textAlign: 'center' },
     sub: { fontSize: 11.5, color: withAlpha(colors.text, 0.6), textAlign: 'center' },
+    recDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#d6453d', borderWidth: 2, borderColor: colors.surface },
+    recDotBig: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#d6453d' },
     link: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
   });
 }

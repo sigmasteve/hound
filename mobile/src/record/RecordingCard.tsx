@@ -82,17 +82,17 @@ export function RouteHound({ kennel, size }: { kennel: Kennel; size: number }) {
 // Your hound for a map, read once: on the live map while you record, and
 // at the end of a finished route.
 let keptKennel: Kennel | null = null;
-export function useRouteHound(size: number): React.ReactNode | undefined {
+export function useRouteHound(size: number, enabled = true): React.ReactNode | undefined {
   const [k, setK] = useState<Kennel | null>(keptKennel);
   useEffect(() => {
-    if (keptKennel) return;
+    if (keptKennel || !enabled) return;
     getKennel()
       .then((x) => {
         keptKennel = x;
         setK(x);
       })
       .catch(() => {});
-  }, []);
+  }, [enabled]);
   return k ? <RouteHound kennel={k} size={size} /> : undefined;
 }
 
