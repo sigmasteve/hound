@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { localDayKey } from '../challenges/challengeDays';
 import type { GearKey } from './gear';
+import { DEFAULT_SPEED, type DoorsUsed, type TrailSpeed } from './trailPath';
 import { GOLDEN_FALLBACK, type TrailLooks } from './trailLooks';
 
 // Fetch Trail's server calls (0325_fetch_trail.sql).
@@ -46,6 +47,7 @@ export interface FetchState {
   board: BoardRow[];
   items: FetchItem[];
   equipped: TrailLooks;
+  speed: TrailSpeed;
 }
 
 export async function getFetchState(now = new Date()): Promise<FetchState> {
@@ -71,6 +73,9 @@ export async function getFetchState(now = new Date()): Promise<FetchState> {
       trail: d.equipped?.trail ?? 'trail_woodland',
       extra: d.equipped?.extra ?? null,
     },
+    speed: d.speed
+      ? { start: num(d.speed.start) || DEFAULT_SPEED.start, per100: num(d.speed.per100), max: num(d.speed.max) || DEFAULT_SPEED.max }
+      : DEFAULT_SPEED,
   };
 }
 
@@ -80,8 +85,9 @@ export async function buyGolden(run: string): Promise<{ bones: number; golden: n
   const d = await rpc<any>('fetch_golden', { p_run: run });
   return { bones: num(d.bones), golden: num(d.golden), price: num(d.price), nextPrice: d.next_price == null ? null : num(d.next_price) };
 }
-export async function finishRun(run: string, meters: number, treats: number, crash: 'log' | 'bush' | 'quit') {
-  const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash });
+export type RunCrash = 'log' | 'bush' | 'fence' | 'root' | 'quit';
+export async function finishRun(run: string, meters: number, treats: number, crash: RunCrash, doors?: DoorsUsed) {
+  const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash, p_doors: doors ?? {} });
   return { meters: num(d.meters), treats: num(d.treats), score: num(d.score), best: num(d.best), newBest: !!d.new_best };
 }
 export function noteFetch(event: 'packs_open' | 'pack_bought', run: string | null): void {
@@ -94,7 +100,7 @@ export const equipItem = (item: string, now = new Date()) => rpc<void>('fetch_eq
 // ── Admin ──
 
 export interface FetchOverview {
-  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number };
+  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number; speed: TrailSpeed };
   tried: number;
   people7d: number;
   runs7d: number;
@@ -111,6 +117,7 @@ export interface FetchOverview {
   gear7d: Record<GearKey, number>;
   shopBones7d: number;
   shopTop: { name: string; owners: number }[];
+  doors7d: DoorsUsed & { people: number };
 }
 
 export async function getFetchOverview(): Promise<FetchOverview | null> {
@@ -119,7 +126,14 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
     const c = d.config ?? {};
     const g = d.gear_7d ?? {};
     return {
-      config: { enabled: c.enabled !== false, boardPer: num(c.board_per), rocketPer: num(c.rocket_per), jumpPer: num(c.jump_per), magnetPer: num(c.magnet_per) },
+      config: {
+        enabled: c.enabled !== false,
+        boardPer: num(c.board_per),
+        rocketPer: num(c.rocket_per),
+        jumpPer: num(c.jump_per),
+        magnetPer: num(c.magnet_per),
+        speed: { start: num(c.speed_start) || DEFAULT_SPEED.start, per100: num(c.speed_per100), max: num(c.speed_max) || DEFAULT_SPEED.max },
+      },
       tried: num(d.tried),
       people7d: num(d.people_7d),
       runs7d: num(d.runs_7d),
@@ -136,13 +150,16 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
       gear7d: { board: num(g.board), rocket: num(g.rocket), jump: num(g.jump), magnet: num(g.magnet) },
       shopBones7d: num(d.shop_bones_7d),
       shopTop: (d.shop_top ?? []).map((x: any) => ({ name: String(x.name), owners: num(x.owners) })),
+      doors7d: { skip: num(d.doors_7d?.skip), room: num(d.doors_7d?.room), squirrel: num(d.doors_7d?.squirrel), caught: num(d.doors_7d?.caught), people: num(d.doors_7d?.people) },
     };
   } catch {
     return null;
   }
 }
 
-export const setFetchConfig = (p: Partial<{ enabled: boolean; board_per: number; rocket_per: number; jump_per: number; magnet_per: number }>) =>
+export const setFetchConfig = (
+  p: Partial<{ enabled: boolean; board_per: number; rocket_per: number; jump_per: number; magnet_per: number; speed_start: number; speed_per100: number; speed_max: number }>,
+) =>
   rpc<void>('admin_set_fetch_config', { p });
 
 export function fetchSummary(o: FetchOverview): string {

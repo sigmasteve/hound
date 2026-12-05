@@ -7,12 +7,16 @@ import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getFetchOverview, setFetchConfig, type FetchOverview } from '../fetchTrail/fetchApi';
+import { topSpeedAt } from '../fetchTrail/trailPath';
 
 // Admin → Overview → Hound → Fetch Trail (0325): who runs, how far, the
 // gear used, and the Golden Bones (Steve: "a good use to see if folks use
 // bones"): how many, by how many people, the Bones they cost, how much
 // further those runs went, and the Bones packs opened and bought from a
-// run. Then the Trail shop's sales, and the switch and gear rates.
+// run. Then the Trail shop's sales, and the switch and gear rates. Since
+// 0327 the dog doors run through, and how fast the trail goes (Steve: "make
+// it an admin setting for how fast it goes"): the start, how much faster
+// every 100 m, and the top speed.
 export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview) => void }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -26,7 +30,15 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
     getFetchOverview().then((d) => {
       setData(d);
       if (d) {
-        setRates({ board_per: String(d.config.boardPer), rocket_per: String(d.config.rocketPer), jump_per: String(d.config.jumpPer), magnet_per: String(d.config.magnetPer) });
+        setRates({
+          board_per: String(d.config.boardPer),
+          rocket_per: String(d.config.rocketPer),
+          jump_per: String(d.config.jumpPer),
+          magnet_per: String(d.config.magnetPer),
+          speed_start: String(d.config.speed.start),
+          speed_per100: String(d.config.speed.per100),
+          speed_max: String(d.config.speed.max),
+        });
         loaded.current?.(d);
       }
     });
@@ -60,15 +72,24 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
     ['Runs with Golden Bones went', `${data.goldenExtraMeters7d >= 0 ? '+' : ''}${data.goldenExtraMeters7d.toLocaleString()} m on average`],
     ['Bones packs from a run', `${data.packsOpen7d} opened · ${data.packsBought7d} bought`],
     ['Gear used this week', `Hoverboards ${data.gear7d.board} · Rockets ${data.gear7d.rocket} · Spring paws ${data.gear7d.jump} · Magnets ${data.gear7d.magnet}`],
+    ['Dog doors this week', `+150 m ${data.doors7d.skip} · Treat room ${data.doors7d.room} · Squirrel ${data.doors7d.squirrel} (caught ${data.doors7d.caught}) · by ${data.doors7d.people} ${data.doors7d.people === 1 ? 'person' : 'people'}`],
     ['Trail shop this week', `${data.shopBones7d.toLocaleString()} Bones`],
     ['Most owned', data.shopTop.length ? data.shopTop.map((x) => `${x.name} ${x.owners}`).join(' · ') : '–'],
   ];
-  const field = (key: string, label: string) => (
+  const field = (key: string, label: string, decimal = false) => (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput value={rates[key] ?? ''} onChangeText={(v) => setRates((r) => ({ ...r, [key]: v.replace(/[^0-9]/g, '') }))} keyboardType="number-pad" style={styles.input} accessibilityLabel={label} />
+      <TextInput
+        value={rates[key] ?? ''}
+        onChangeText={(v) => setRates((r) => ({ ...r, [key]: v.replace(decimal ? /[^0-9.]/g : /[^0-9]/g, '') }))}
+        keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+        style={styles.input}
+        accessibilityLabel={label}
+      />
     </View>
   );
+  const speed = { start: Number(rates.speed_start), per100: Number(rates.speed_per100), max: Number(rates.speed_max) };
+  const reached = topSpeedAt(speed);
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Fetch Trail</Text>
@@ -93,6 +114,14 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
         disabled={saving}
         onPress={() => save({ board_per: Number(rates.board_per), rocket_per: Number(rates.rocket_per), jump_per: Number(rates.jump_per), magnet_per: Number(rates.magnet_per) })}
       />
+      <Text style={styles.label}>How fast the trail runs, in meters a second (a rocket is half again, up to 25)</Text>
+      {field('speed_start', 'Starting speed (4 to 15)', true)}
+      {field('speed_per100', 'Faster by, every 100 m (0 to 3)', true)}
+      {field('speed_max', 'Top speed (up to 22)', true)}
+      <Text style={styles.label}>
+        {reached != null && Number.isFinite(reached) ? `Top speed at ${reached.toLocaleString()} m.` : 'Stays at the starting speed.'}
+      </Text>
+      <Button label="Save speed" small disabled={saving} onPress={() => save({ speed_start: speed.start, speed_per100: speed.per100, speed_max: speed.max })} />
     </Card>
   );
 }
