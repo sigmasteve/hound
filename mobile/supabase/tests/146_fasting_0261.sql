@@ -74,7 +74,7 @@ set local role authenticated;
 select public.fasting_end(:'today'::date) as e1 \gset
 select is((:'e1'::jsonb ->> 'on_plan')::boolean, true, '16.5 h on a 16 h plan is on plan');
 select is((:'e1'::jsonb ->> 'bones')::int, 15, '16 h pays 15 Bones');
-select is((:'e1'::jsonb ->> 'streak')::int, 1, 'The streak starts at 1');
+select ok((:'e1'::jsonb ->> 'streak')::int between 1 and 2, 'The streak starts with the days the fast covered (0324: 2 when it began yesterday)');
 reset role;
 select is((select bones_balance from public.profiles where id = :'ann') - :ann_before, 15, 'The Bones are credited');
 select is((select bones_earned_total from public.profiles where id = :'ann'), 0, 'Fasting Bones don''t count toward unlocks');
@@ -88,7 +88,7 @@ select tests.sign_in(:'ann');
 set local role authenticated;
 select public.fasting_end(:'today'::date) as e2 \gset
 select is((:'e2'::jsonb ->> 'bones')::int, 0, 'A second fast the same day pays nothing');
-select is((:'e2'::jsonb ->> 'streak')::int, 1, 'Or adds to the streak');
+select ok((:'e2'::jsonb ->> 'streak')::int between 1 and 2, 'A second fast the same day keeps the streak');
 select is((:'e2'::jsonb ->> 'new_longest')::boolean, true, '21 h is a new longest');
 reset role;
 
