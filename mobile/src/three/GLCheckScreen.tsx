@@ -172,11 +172,73 @@ function ThreeOnly({ onResult }: { onResult: (t: string, done?: boolean) => void
   );
 }
 
-// 3. React Three Fiber, loaded only now (its import sets things up).
+// What React Three Fiber loads, one at a time (Dec 2026: step 3 closed the
+// app with "undefined is not a function" while a module was loading). A
+// module that throws while it loads is fatal in a release build (Metro's
+// guard hands it to the global handler), so the handler is swapped for one
+// that keeps the error while each loads, and each notes itself first.
+/* eslint-disable @typescript-eslint/no-var-requires */
+const R3F_PARTS: { name: string; load: () => unknown }[] = [
+  { name: 'react/jsx-runtime', load: () => require('react/jsx-runtime') },
+  { name: 'scheduler', load: () => require('scheduler') },
+  { name: 'its-fine', load: () => require('its-fine') },
+  { name: 'suspend-react', load: () => require('suspend-react') },
+  { name: 'zustand/traditional', load: () => require('zustand/traditional') },
+  { name: 'base64-js', load: () => require('base64-js') },
+  { name: 'ieee754', load: () => require('ieee754') },
+  { name: 'buffer', load: () => require('buffer') },
+  { name: 'expo-asset', load: () => require('expo-asset') },
+  { name: 'expo-file-system/legacy', load: () => require('expo-file-system/legacy') },
+  { name: '@react-three/fiber/native', load: () => require('@react-three/fiber/native') },
+];
+/* eslint-enable @typescript-eslint/no-var-requires */
+
+type Handler = (e: unknown, fatal?: boolean) => void;
+function loadKeepingErrors<T>(name: string, load: () => T): T {
+  noteStep(`3D check, step 3. React Three Fiber, loading ${name}`);
+  const EU = (globalThis as unknown as { ErrorUtils?: { getGlobalHandler: () => Handler; setGlobalHandler: (h: Handler) => void } }).ErrorUtils;
+  const before = EU?.getGlobalHandler();
+  let caught: unknown = null;
+  EU?.setGlobalHandler((e) => {
+    caught = caught ?? e;
+  });
+  let out: T | undefined;
+  try {
+    out = load();
+  } catch (e) {
+    caught = caught ?? e;
+  } finally {
+    if (EU && before) EU.setGlobalHandler(before);
+  }
+  if (caught) throw caught;
+  return out as T;
+}
+
 function R3fCube({ onResult }: { onResult: (t: string, done?: boolean) => void }) {
-  /* eslint-disable @typescript-eslint/no-var-requires */
-  const { Canvas, useFrame } = require('@react-three/fiber/native') as typeof import('@react-three/fiber/native');
-  /* eslint-enable @typescript-eslint/no-var-requires */
+  const [lib, setLib] = useState<typeof import('@react-three/fiber/native') | null>(null);
+  useEffect(() => {
+    const loaded: string[] = [];
+    for (const part of R3F_PARTS) {
+      try {
+        const m = loadKeepingErrors(part.name, part.load);
+        loaded.push(part.name);
+        onResult(`Loaded: ${loaded.join(', ')}`, false);
+        if (part.name === '@react-three/fiber/native') setLib(m as typeof import('@react-three/fiber/native'));
+      } catch (e) {
+        const stack = e instanceof Error && e.stack ? `\n${e.stack.split('\n').slice(0, 4).join('\n')}` : '';
+        onResult(`Failed loading ${part.name}: ${errText(e)}${stack}\nLoaded before it: ${loaded.join(', ') || 'nothing'}`);
+        return;
+      }
+    }
+    noteStep('3D check, step 3. React Three Fiber, drawing');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!lib) return null;
+  return <R3fScene lib={lib} onResult={onResult} />;
+}
+
+function R3fScene({ lib, onResult }: { lib: typeof import('@react-three/fiber/native'); onResult: (t: string, done?: boolean) => void }) {
+  const { Canvas, useFrame } = lib;
   function Cube() {
     const ref = useRef<THREE.Mesh>(null);
     const frames = useRef(0);
