@@ -8,7 +8,7 @@ are Apple's limits; `asc.py --check` verifies them.
 ## App information (whole app)
 
 - **Name** (30): `Hound: Fitness with Friends`
-- **Subtitle** (30): `Step races, games & trash talk`
+- **Subtitle** (30): `Step games, fasting & walks`
 - **Primary category:** Health & Fitness · **Secondary:** Social Networking
 - **Privacy policy URL:** https://houndchallenge.net/privacy
 - **Support URL:** https://houndchallenge.net
