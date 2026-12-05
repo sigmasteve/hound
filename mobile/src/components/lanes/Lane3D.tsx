@@ -361,7 +361,7 @@ function Stand() {
 // behind the ball, then (zoom, from LanesScreen) in on the pins.
 function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: number } | null; zoom: number }) {
   const { camera } = useThree();
-  const target = useRef({ pos: new THREE.Vector3(bx * 0.35 + 0.2, 3.6, -9), look: new THREE.Vector3(bx * 0.15, 0, 40) });
+  const target = useRef({ pos: new THREE.Vector3(bx * 0.35 + 0.2, 3.6, -9), look: new THREE.Vector3(bx * 0.15, -0.8, 40) });
   const look = useRef(new THREE.Vector3(bx * 0.4, 0.2, 26));
   const props = useRef({ bx, ball, zoom });
   props.current = { bx, ball, zoom };
@@ -372,8 +372,10 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
     if (bl) {
       const zb = Z(bl.y);
       const xb = X(bl.x);
-      pos.set(xb * 0.6, 1.6 + 0.02 * Math.min(zb, 44), Math.min(zb, 44) - 5.5);
-      at.set(xb * 0.3, 0.4, Math.min(zb, 44) + 14);
+      // Far enough back that it starts behind your hound, not beside it
+      // (Steve's video: the hound filled the left half as the ball left).
+      pos.set(xb * 0.5, 2.4 - 0.01 * Math.min(zb, 44), Math.min(zb, 44) - 7.5);
+      at.set(xb * 0.3, 0.3, Math.min(zb, 44) + 14);
     } else if (z > 0) {
       pos.set(0, 3.0, 51.5);
       at.set(0, 0.3, 61.5);
@@ -382,7 +384,8 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
       // along it shows (Steve's video, Dec 2026: the board changed and the
       // picture didn't).
       pos.set(b * 0.35 + 0.2, 3.6, -9);
-      at.set(b * 0.15, 0, 40);
+      // Tipped down a little, so the ball on the line sits above the hint.
+      at.set(b * 0.15, -0.8, 40);
     }
     const e = z * z * (3 - 2 * z);
     if (e > 0) {
