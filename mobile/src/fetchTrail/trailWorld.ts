@@ -355,12 +355,15 @@ export class TrailWorld {
     } else this.vy = 7.5;
   }
 
+  // dir and l are the screen's: +1 is right. The camera sits behind the
+  // hound looking down +Z, so the world's +X is on the screen's left and
+  // lanes are flipped here (Steve, Dec 2026: "Left goes right").
   shift(dir: number) {
-    if (this.running) this.lane = Math.max(-1, Math.min(1, this.lane + dir));
+    if (this.running) this.lane = Math.max(-1, Math.min(1, this.lane - dir));
   }
 
   setLane(l: number) {
-    if (this.running) this.lane = Math.max(-1, Math.min(1, l));
+    if (this.running) this.lane = Math.max(-1, Math.min(1, -l));
   }
 
   use(key: GearKey) {
