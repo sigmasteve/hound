@@ -22,25 +22,45 @@ are Apple's limits; `asc.py --check` verifies them.
 
 ### Promotional text (170, can change without a new version)
 
-Bring your run club. Race friends in Step Races, Soccer, Baseball and
-Bingo, take ground in Pack Wars, and raise a hound with a life of its own.
+New in 1.3.0: take your hound for a walk. Record walks, runs, hikes and rides with your hound on the map, count reps with the camera, and fast from your wrist.
 
 ### Description (4,000)
 
 Hound turns your steps and workouts into games with your friends and your
-club. Every step counts automatically from Apple Health, so there is
-nothing to log: just move, and your hound cheers you on.
+club. Your steps and workouts come in from Apple Health automatically, so
+there is nothing to log: just move, and your hound cheers you on.
+
+YOUR DAY, IN THREE RINGS
+Steps, Fasting and Move side by side at the top of Today. Move points
+count every kind of movement: steps plus your workouts, rides and lifting,
+so walkers, riders and lifters all play on the same board.
+
+TAKE YOUR HOUND FOR A WALK
+Start a walk, run, hike or ride from Hound and your hound walks the map
+with you. The route is saved with your miles, pace and steps, ready to
+share, and saved to Apple Health too if you like.
+
+COUNT YOUR REPS
+Squats, push-ups, sit-ups, lunges, curls and more: the camera or your
+phone's motion counts them for you, toward your weekly strength goal.
+Nothing from the camera is kept.
+
+INTERMITTENT FASTING
+Pick a plan, start a fast and watch the clock and its stages. Keep a
+streak, fast with friends, and start or end a fast from Apple Watch.
 
 PICK YOUR GAME
-Seventeen ways to compete, all on real steps, miles and workouts.
+More than thirty ways to compete, all on real steps, miles and workouts.
 • Step Race, Chase and Game of Tag: out-walk everyone, catch the runner, or
   don't get tagged.
 • Journey: walk a famous course with your own miles, from the Golden Gate
   Bridge to Route 66, with a postcard at every stop.
-• Soccer, Cricket, Baseball and Hoops: a match on everyone's steps, a day
-  at a time. Teams of 1 to 9, with friends or bots.
-• Tic-Tac-Go, Bingo, Rally, H-O-R-S-E and Hound'opoly: board games,
-  badminton and a shootout on your steps.
+• Soccer, Cricket, Baseball, Hoops and Punt, Pass & Kick: a match on
+  everyone's steps, a day at a time. Teams of 1 to 9, with friends or bots.
+• Kennel Lanes bowling, Ramp Roll, H-O-R-S-E, Long Shot and Bullseye: swipe,
+  aim and shoot, with more turns the more you move.
+• Hound Chess, Tic-Tac-Go, Bingo, Rally and Hound'opoly: board games on
+  your steps.
 • Daily Streak, Group Distance Target, 75 Day Challenge and
   Accountability: habits, kept together.
 
@@ -56,9 +76,8 @@ the club, see the miles you all put in this week, and find public clubs
 by name, city or sport.
 
 EVERYONE ON HOUND
-Join Global Hound Challenges right from Today: Pack Wars, where four packs
-fight over a neighborhood map, Daily Doors, with a task behind a new door
-every day, and weekly races open to all.
+Join Global Hound Challenges right from Today: Pack Wars, Daily Doors,
+weekly races and community challenges anyone can start.
 
 TALK TRASH
 Every challenge has a trash-talk wall with ready-made taunts that use the
@@ -66,10 +85,10 @@ real standings. Nudge a friend who is slacking and react to their
 progress. You can mute anyone and report any message.
 
 HIT YOUR GOALS
-Set goals for steps, miles and workouts, log water with one tap, and
-watch them fill as your phone syncs. Keep your streak alive, collect a
-daily bonus, and get a nudge from your hound when you are behind: choose
-Gentle, Playful, or Roast me if you can take it.
+Set goals for steps, miles, workouts and water, and track your breathless
+minutes, the time your heart works hard. Keep your streak alive and get a
+nudge from your hound when you are behind: choose Gentle, Playful, or
+Roast me if you can take it.
 
 RAISE A HOUND
 Every goal day and finished challenge earns Bones and XP. Dress your
@@ -79,32 +98,37 @@ bath day, playdates at the dog park and a birthday every year. Use your
 hound as your avatar, or a photo of your own dog.
 
 ON YOUR WRIST
-Hound on Apple Watch shows your goal rings and streak and adds water with
-a tap, with complications for your watch face. Widgets for your Home
-Screen and Lock Screen, and story-ready cards to share your wins.
+Hound on Apple Watch shows your goal rings and streak, runs your fast,
+logs an activity and adds water with a tap, with complications for your
+watch face. Widgets for your Home Screen and Lock Screen, a fasting
+widget, and story-ready cards to share your wins.
 
-Hound reads your activity from Apple Health and never writes to it. Bones
-can be earned by playing or bought in packs; they have no cash value and
-only buy things inside the app. Watching an ad for Bones is always your
-choice.
+Hound reads your activity from Apple Health. It writes to Health only the
+walks, runs, hikes and rides you record in Hound and the workouts you time
+in it, and only if you allow it. Bones can be earned by playing or bought
+in packs; they have no cash value and only buy things inside the app.
+Watching an ad for Bones is always your choice.
 
 Privacy policy: https://houndchallenge.net/privacy
 Terms: https://houndchallenge.net/terms
 
 ### Keywords (100, comma-separated, no spaces, no repeats of the name)
 
-steps,pedometer,walking,running,run club,hiking,challenge,leaderboard,bingo,streak,goals,dog,watch
+steps,pedometer,walking,running,fasting,workout,reps,challenge,leaderboard,bowling,streak,dog,social
 
 ### What's New (4,000)
 
-Pack Activities: out walking, running or hiking together? Start a live session
-for your pack. Puzzles drop as you move, anyone can start a quick race,
-and a live map shows where everyone is, with bones to walk to. Your spot
-is shared only with that pack, and only until it ends.
+New in 1.3.0:
 
-Your dog as your avatar: use a photo of your own dog, seen by your
-friends, or have Hound dress your hound up to look like them. Tap your
-avatar on the You tab to change it.
+Take your hound for a walk: start a walk, run, hike or ride from Move and your hound walks the map with you. The route is saved with your miles, pace and steps, ready to share, and saved to Apple Health too if you like.
+
+Count reps: the camera or your phone's motion counts push-ups, squats, lunges and more, toward your strength goal. Nothing from the camera is kept.
+
+Fasting on your wrist: start or end a fast and log an activity from Apple Watch, and keep the clock on your Home Screen with the new fasting widget.
+
+Move points: steps plus every workout, ride and lift, so everyone plays on the same board. Your day's Move ring fills with them.
+
+New games, including Kennel Lanes bowling, and breathless minutes: the time your heart works hard, all day.
 
 Plus fixes and smaller improvements.
 
@@ -112,10 +136,12 @@ Plus fixes and smaller improvements.
 
 Hound is a social fitness app. Notes for review:
 
-- **Apple Health** is read-only. The app reads steps, distance and
-  workouts to score challenges and goals, and heart rate and weight for
-  challenge kinds still in development (not shown in this version). It
-  never writes to Health. Background delivery keeps challenges current while closed.
+- **Apple Health**: the app reads steps, distance, workouts and heart
+  rate to score challenges, goals, Move points and breathless minutes.
+  From 1.3.0 it also writes, only when the user allows it: the walks,
+  runs, hikes and rides they record in Hound (with their route and
+  distance) and the workouts they time in Hound. Background delivery keeps
+  challenges current while closed.
 - **Bones** are the in-app currency. They are earned by playing (goal
   days, finished challenges, a daily bonus) and also sold as consumable
   packs under You → Your look → Shop. Bones only buy cosmetic items,
@@ -133,6 +159,14 @@ Hound is a social fitness app. Notes for review:
   the user joins, shown only to that group, and deleted when it ends.
   Background location continues only until that Pack Activity ends, with the
   blue indicator showing. Live steps during a Pack Activity use Motion.
+- **Recording a walk, run, hike or ride** (1.3.0, Move → Start an
+  activity): location while the user records one, in the background too
+  so the screen can be locked, with the blue indicator showing; it stops
+  when they finish or discard it. The route is saved to their account and
+  shown only to them, unless they share its picture.
+- **Camera** (1.3.0, Move → Count reps): counts reps from the user's pose
+  on the phone. No image or video is saved or sent anywhere. Counting
+  with the phone's motion instead needs no camera.
 - **Dog photos** (1.2.0): a photo of the user's own dog as their avatar,
   seen only by their friends. Each upload is checked automatically to be a
   dog and nothing objectionable; friends can report one, and reported
@@ -148,8 +182,9 @@ Hound is a social fitness app. Notes for review:
 - Health & fitness: fitness data (app functionality; linked; not tracking).
 - User content: other user content, the trash-talk messages (app functionality; linked);
   photos, the dog photo used as an avatar (app functionality; linked; from 1.2.0).
-- Location: precise location, a Pack Activity's live map (app functionality; linked;
-  not tracking; from 1.2.0).
+- Location: precise location, a Pack Activity's live map (from 1.2.0) and
+  a recorded walk's route (from 1.3.0) (app functionality; linked; not
+  tracking).
 - Identifiers: user ID (app functionality; linked); device ID (third-party
   advertising via AdMob; **tracking: No**).
 - Purchases: purchase history (app functionality; linked).
@@ -165,12 +200,13 @@ screenshots and a caption and writes finished images into
 
 | # | Screen to capture | Caption |
 |---|---|---|
-| 1 | Today, with goals rings filled and the hound tile | Your steps, your goals, your hound. |
-| 2 | A Step Race leaderboard with friends | Race your friends on real steps. |
-| 3 | A Hound Bingo card with squares marked | Bingo, on workouts you actually did. |
-| 4 | A Journey's map with a postcard open | Walk famous courses. Collect the postcards. |
-| 5 | The Kennel, hound dressed up | Earn Bones. Spoil your hound. |
-| 6 | A trash-talk wall with taunts | Talk a little trash. |
+| 1 | Today: Your day's rings (Steps, Fasting, Move) and Up next | Your steps, your fast, your moves. |
+| 2 | A walk recording, or Move's "Recorded in Hound" card, your hound on the route | Take your hound for a walk. |
+| 3 | A Step Race leaderboard with friends | Race your friends on real steps. |
+| 4 | Kennel Lanes mid-roll, or another game's field | Bowl, kick and shoot on your moves. |
+| 5 | Count reps, counting a set | Your reps, counted for you. |
+| 6 | The Kennel, hound dressed up | Earn Bones. Spoil your hound. |
+| 7 | A trash-talk wall with taunts | Talk a little trash. |
 
 Raw screenshots go in `screenshots/raw/` named `1.png` … `6.png` (iPhone)
 and `ipad-1.png` … `ipad-6.png` (iPad). Nothing in `raw/` is committed.

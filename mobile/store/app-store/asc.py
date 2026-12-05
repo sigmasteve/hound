@@ -117,6 +117,8 @@ def app_id(c: Client) -> str:
 
 def app_info_localization(c: Client, app: str) -> dict:
     infos = c.get(f'/apps/{app}/appInfos')['data']
+    # The one being edited for the next version first: the live one can't change.
+    infos.sort(key=lambda i: (i['attributes'].get('appStoreState') or i['attributes'].get('state') or '') not in EDITABLE)
     for info in infos:
         for loc in c.get(f'/appInfos/{info["id"]}/appInfoLocalizations')['data']:
             if loc['attributes']['locale'] == LOCALE:
@@ -166,8 +168,12 @@ def show(c: Client) -> None:
 def push_text(c: Client, text: dict[str, str]) -> None:
     app = app_id(c)
     info = app_info_localization(c, app)
-    c.patch(f'/appInfoLocalizations/{info["id"]}', {k: text[k] for k in ('name', 'subtitle', 'privacyPolicyUrl')})
-    print('app info: name, subtitle, privacy URL')
+    # Only what changed: Apple refuses even an unchanged name or subtitle
+    # while the live version's app info is the one it gives.
+    changed = {k: text[k] for k in ('name', 'subtitle', 'privacyPolicyUrl') if info['attributes'].get(k) != text[k]}
+    if changed:
+        c.patch(f'/appInfoLocalizations/{info["id"]}', changed)
+    print('app info: ' + (', '.join(changed) if changed else 'unchanged'))
     v = editable_version(c, app)
     loc = version_localization(c, v['id'])
     keys = ['description', 'keywords', 'promotionalText', 'whatsNew', 'supportUrl', 'marketingUrl']
