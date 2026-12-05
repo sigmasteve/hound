@@ -731,7 +731,7 @@ export function FastingScreen({
           );
         })}
       </View>
-      <Text style={styles.small}>Rest days don’t break your streak, and neither does one missed day a week.</Text>
+      <Text style={styles.small}>Your streak is the days you fast in a row: any fast of 12 h or more counts for every day it covers, even short of your goal. Rest days don’t break it, and neither does one missed day a week.</Text>
       <View style={[styles.rowBetween, { marginTop: 6 }]}>
         <Text style={[styles.body, { flex: 1 }]}>Friends and clubmates see when I’m fasting</Text>
         <Switch
@@ -1088,7 +1088,7 @@ function StreakCard({ m, styles, colors }: { m: MyFasting; styles: ReturnType<ty
             <View style={[styles.trackFill, { width: `${Math.min(100, (m.numbers.streak / next.at) * 100)}%` }]} />
           </View>
           <Text style={styles.small}>
-            {next.at - m.numbers.streak} more {next.at - m.numbers.streak === 1 ? 'day' : 'days'} on plan for the {next.at}-day bonus ({next.bones} Bones).
+            {next.at - m.numbers.streak} more {next.at - m.numbers.streak === 1 ? 'day' : 'days'} of fasting for the {next.at}-day bonus ({next.bones} Bones).
           </Text>
         </>
       )}

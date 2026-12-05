@@ -122,7 +122,7 @@ const FIELDS: [BonesKey, string][] = [
   ['bones16', '16 h fast'],
   ['bones18', '18 h fast'],
   ['bones20', '20 h fast (and longer)'],
-  ['streak3', '3 days on plan in a row'],
+  ['streak3', '3 days fasted in a row'],
   ['streak7', '7 days in a row'],
   ['streak14', '14 days in a row'],
   ['streak30', '30 days in a row'],
@@ -193,7 +193,7 @@ export function FastingBonesCard() {
       <Text style={text.h4}>Fasting</Text>
       <AdminNote
         short="What a fast pays, by the hours it reached, and the streak and pack bonuses."
-        more="Paid once a day, for the first fast that ends that day. Nothing more past 20 hours, on purpose: longer fasts aren’t proven better and carry more risk. A streak counts days on plan in a row (rest days and one missed day a week don’t break it). Changes apply to the next fast that ends. These Bones never count toward challenge unlocks."
+        more="Paid once a day, for the first fast that ends that day. Nothing more past 20 hours, on purpose: longer fasts aren’t proven better and carry more risk. A streak counts days fasted in a row: any fast of 12 h or more (the shortest plan) counts for every day it covers, on plan or not (0324; rest days and one missed day a week don’t break it). Changes apply to the next fast that ends. These Bones never count toward challenge unlocks."
       />
       {error && <Text style={styles.loadError}>{error}</Text>}
       {!input ? (

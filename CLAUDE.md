@@ -486,6 +486,20 @@ heart rate from 1.3.0 (`HAS_HEART_RATE` in `health/nativeBuild.ts`; the
 permissions are on `next-build-watch-fasting`). Admin → Overview → Fitness
 → Breathless minutes (`admin_breathless_overview`).
 
+## Fasting streak
+
+The fasting streak is the days you fasted in a row (0324, Steve, Dec 2026:
+"Streak should be the number of days fasted in a row - not just on
+plan"; "I did a 23 hour fast, so it skipped a day"): any fast at least
+as long as the shortest plan Hound lists (12:12, `fasting_shortest_plan()`,
+PLANS[0] in `fasting/fasting.ts`; change them together) counts for every
+day it covers, from the day it started to the day it ended
+(`fasting_streak_days`), on plan or not. Rest days and one free miss a
+week still don't break it. Ending a fast and a Fix both count it again
+from the fasts (`fasting_restreak`); the 3/7/14/30/100 bonuses pay for
+each milestone passed. "Days on plan" (the week's board, the 30 days)
+still means fasts that met their goal.
+
 ## Recording activities and counting reps
 
 Move → Start an activity / Count reps (0317, Steve, Dec 2026; mock-up
