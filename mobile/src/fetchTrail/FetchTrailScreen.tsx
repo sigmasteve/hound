@@ -16,6 +16,7 @@ import { HAS_3D } from '../health/nativeBuild';
 import { buyGolden, finishRun, getFetchState, noteFetch, startRun, spendGear, type FetchState } from './fetchApi';
 import { GEAR, GEAR_SAYS, type GearKey } from './gear';
 import { houndLookOf } from './houndLook';
+import { fetchScore, meterMultiplier } from './score';
 import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
 import type { TrailEvent } from './trailWorld';
 
@@ -156,9 +157,9 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     run.current = null;
     try {
       const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash);
-      say(`${live.current.crash === 'log' ? 'Tripped on a log' : 'Into the bushes'} · ${r.meters} m${r.newBest ? ', a new best!' : ''}`, r.newBest);
+      say(`${live.current.crash === 'log' ? 'Tripped on a log' : 'Into the bushes'} · ${r.score.toLocaleString()} points${r.newBest ? ', a new best!' : ''}`, r.newBest);
     } catch {
-      say(`${live.current.meters} m`);
+      say(`${fetchScore(live.current.meters, live.current.treats).toLocaleString()} points`);
     }
     load();
   };
@@ -252,7 +253,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={text.h4}>Fetch Trail</Text>
             <Text style={styles.muted}>
-              Best today {(st?.best?.meters ?? 0).toLocaleString()} m · {currencyName}: {(st?.bones ?? 0).toLocaleString()}
+              Best today {(st?.best?.score ?? 0).toLocaleString()} · {currencyName}: {(st?.bones ?? 0).toLocaleString()}
             </Text>
           </View>
           <View style={styles.stat}>
@@ -260,8 +261,12 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             <Text style={styles.statValue}>{treats}</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statLabel}>METERS</Text>
-            <Text style={[styles.statValue, { color: colors.amber }]}>{meters.toLocaleString()}</Text>
+            <Text style={styles.statLabel}>M ×{meterMultiplier(meters).toFixed(1)}</Text>
+            <Text style={styles.statValue}>{meters.toLocaleString()}</Text>
+          </View>
+          <View style={styles.stat}>
+            <Text style={styles.statLabel}>SCORE</Text>
+            <Text style={[styles.statValue, { color: colors.amber }]}>{fetchScore(meters, treats).toLocaleString()}</Text>
           </View>
         </View>
       </View>
@@ -310,19 +315,24 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             {st.board.slice(0, 6).map((r, i) => (
               <View key={r.userId} style={styles.boardRow}>
                 <Text style={[styles.rank]}>{i + 1}</Text>
-                <Text style={[styles.boardName, r.me && { color: '#ffd24a', fontFamily: font.headingSemibold }]} numberOfLines={1}>
-                  {r.me ? 'You' : r.name}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.boardName, r.me && { color: '#ffd24a', fontFamily: font.headingSemibold }]} numberOfLines={1}>
+                    {r.me ? 'You' : r.name}
+                  </Text>
+                  <Text style={styles.boardSub}>
+                    {r.meters.toLocaleString()} m · {r.treats} treats
+                  </Text>
+                </View>
                 {r.golden > 0 && (
                   <View style={styles.rowGap}>
                     <GoldenBone size={20} />
                     <Text style={styles.goldCount}>×{r.golden}</Text>
                   </View>
                 )}
-                <Text style={styles.boardM}>{r.meters.toLocaleString()} m</Text>
+                <Text style={styles.boardM}>{r.score.toLocaleString()}</Text>
               </View>
             ))}
-            <Text style={styles.cardSub}>Golden Bones each run used are shown beside it.</Text>
+            <Text style={styles.cardSub}>Score: your meters, worth more as the trail speeds up (×1, up to ×3 at 2 km), plus 5 a treat. Golden Bones a run used are beside it.</Text>
           </View>
         )}
       </View>
@@ -397,7 +407,7 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
     pad: { paddingHorizontal: 16, paddingBottom: 8, gap: 6 },
-    titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
+    titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
     muted: { fontSize: 13, color: withAlpha(colors.text, 0.65) },
     stat: { alignItems: 'flex-end' },
     statLabel: { fontSize: 11, fontFamily: font.headingSemibold, letterSpacing: 1, color: withAlpha(colors.text, 0.6) },
@@ -413,7 +423,8 @@ function makeStyles(colors: Palette) {
     twoCol: { flexDirection: 'row', gap: 8 },
     boardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     rank: { width: 16, color: '#aaa7c0', fontSize: 14 },
-    boardName: { flex: 1, color: '#f2f1f8', fontSize: 14 },
+    boardName: { color: '#f2f1f8', fontSize: 14 },
+    boardSub: { color: 'rgba(242,241,248,0.6)', fontSize: 11.5 },
     goldCount: { color: '#ffd24a', fontSize: 12.5, fontFamily: font.headingSemibold },
     boardM: { width: 76, textAlign: 'right', color: '#f2f1f8', fontSize: 14, fontFamily: font.headingSemibold },
     below: { padding: 16, gap: 8 },
