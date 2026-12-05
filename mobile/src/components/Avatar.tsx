@@ -89,8 +89,13 @@ export function Avatar({
         <Image source={{ uri: photoUrl }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors />
       ) : hound ? (
         <View>
+          {/* The grown-up head's shape (rank alpha) but never a moon form:
+              an avatar doesn't know its owner's rank, and moon forms
+              (0264) took "no moon" to mean the rank's, so every avatar
+              had glowing eyes, a ruff and the crescent (Dec 2026). */}
           <HoundArt
             rank="alpha"
+            moon={null}
             mood="happy"
             variant="avatar"
             coatId={hound.coatId}
