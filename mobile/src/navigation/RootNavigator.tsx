@@ -33,6 +33,7 @@ import { PackFunScreen } from '../packFun/PackFunScreen';
 import { FastingScreen } from '../fasting/FastingScreen';
 import { BreathlessScreen } from '../screens/BreathlessScreen';
 import { RecordScreen } from '../record/RecordScreen';
+import { RecordingsScreen } from '../record/RecordingsScreen';
 import { RepsScreen } from '../reps/RepsScreen';
 import { HAS_3D, HAS_POSE } from '../health/nativeBuild';
 import { FastingGameScreen } from '../fasting/FastingGameScreen';
@@ -593,6 +594,14 @@ export function RootNavigator() {
             <Stack.Screen name="Record" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {({ navigation }) => <RecordScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
             </Stack.Screen>
+            <Stack.Screen name="Recordings" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => (
+                <RecordingsScreen
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Move'))}
+                  onRecord={() => navigation.navigate('Record')}
+                />
+              )}
+            </Stack.Screen>
             <Stack.Screen name="Reps" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {({ navigation }) => <RepsScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
             </Stack.Screen>
@@ -641,6 +650,7 @@ export function RootNavigator() {
                   onOpenTogether={(packId) => navigation.navigate('MoveTogether', { packId })}
                   onRecord={() => navigation.navigate('Record')}
                   onReps={() => navigation.navigate('Reps')}
+                  onPastRecordings={() => navigation.navigate('Recordings')}
                 />
               )}
             </Stack.Screen>
