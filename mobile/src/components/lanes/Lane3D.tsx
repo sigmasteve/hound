@@ -51,7 +51,10 @@ export function Lane3D(props: Lane3DProps) {
   const byF = new Map((leader?.frames ?? []).map((f) => [f.f, f]));
   return (
     <View style={{ width: w, height: h, backgroundColor: '#141420' }}>
-      <Canvas style={{ flex: 1 }} camera={{ fov: 52, near: 0.1, far: 200, position: [0, 3.1, -6.8] }}>
+      {/* flat: no tone mapping, so the colours are the hex they're given
+          (the default muted the purple shirt to navy, Dec 2026). A
+          narrower view brings the far end, and the pins, closer. */}
+      <Canvas flat style={{ flex: 1 }} camera={{ fov: 34, near: 0.1, far: 200, position: [0, 3.6, -9] }}>
         <Scene {...props} />
       </Canvas>
       {/* The frames board and the sign over the lanes: who's leading and
@@ -105,9 +108,9 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
     <>
       <color attach="background" args={['#141420']} />
       <fog attach="fog" args={['#141420', 40, 95]} />
-      <hemisphereLight args={['#d9d4ff', '#2a2233', 0.8]} />
-      <directionalLight position={[4, 14, 20]} intensity={1.0} color="#fff4e0" />
-      <pointLight position={[0, 4, 58]} intensity={40} distance={18} color="#fff0cc" />
+      <hemisphereLight args={['#e6e2ff', '#3a3046', 1.1]} />
+      <directionalLight position={[4, 14, 20]} intensity={1.1} color="#fff4e0" />
+      <pointLight position={[0, 4, 58]} intensity={25} distance={18} color="#fff0cc" />
       <CameraRig bx={bx} ball={ball ?? null} zoom={zoom} />
 
       {/* This lane, its approach, the pin deck, the foul line. */}
@@ -159,10 +162,18 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
           ))}
         </React.Fragment>
       ))}
-      {/* The pit's curtain and the stand behind the far end. */}
+      {/* The pit's curtain, the lit wall over it, and the stand above. */}
       <mesh position={[0, 1.3, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[30, 2.6]} />
         <meshStandardMaterial color="#0b0a14" roughness={1} />
+      </mesh>
+      <mesh position={[0, 4.4, LANE_END + 1.3]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[30, 3.6]} />
+        <meshStandardMaterial color="#2b2950" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 2.68, LANE_END + 1.25]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[30, 0.16]} />
+        <meshBasicMaterial color="#7b6ee0" />
       </mesh>
       <Stand />
 
@@ -266,6 +277,7 @@ function Ball({ bx, ball, heavy }: { bx: number; ball: { x: number; y: number } 
 
 // Your hound, left of its line, seen from behind: purple shirt, floppy ears.
 function Hound({ x, throwing }: { x: number; throwing: boolean }) {
+  const fur = '#e0b27a';
   return (
     <group position={[x, 0, -0.2]} scale={0.8}>
       <group rotation={[throwing ? 0.35 : 0, 0, 0]}>
@@ -275,12 +287,24 @@ function Hound({ x, throwing }: { x: number; throwing: boolean }) {
         </mesh>
         <mesh position={[0, 2.55, 0]}>
           <sphereGeometry args={[0.42, 20, 16]} />
-          <meshStandardMaterial color="#d9a96a" roughness={0.8} />
+          <meshStandardMaterial color={fur} roughness={0.8} />
         </mesh>
+        {/* Floppy ears, hanging down the sides of the head. */}
         {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.42, 2.45, 0]} rotation={[0, 0, -s * 0.25]}>
-            <boxGeometry args={[0.16, 0.55, 0.3]} />
+          <mesh key={s} position={[s * 0.4, 2.36, 0.02]} rotation={[0, 0, s * 0.12]}>
+            <boxGeometry args={[0.14, 0.62, 0.28]} />
             <meshStandardMaterial color="#9a6a3a" roughness={0.8} />
+          </mesh>
+        ))}
+        {/* Arms: the right one (screen right, -X) swings the ball through. */}
+        {[-1, 1].map((s) => (
+          <mesh
+            key={s}
+            position={[s * 0.56, 1.62, s < 0 && throwing ? 0.3 : 0]}
+            rotation={[s < 0 && throwing ? -1.2 : 0, 0, s * 0.12]}
+          >
+            <cylinderGeometry args={[0.13, 0.12, 1.0, 10]} />
+            <meshStandardMaterial color={fur} roughness={0.8} />
           </mesh>
         ))}
       </group>
@@ -292,7 +316,7 @@ function Hound({ x, throwing }: { x: number; throwing: boolean }) {
       ))}
       <mesh position={[0, 1.0, -0.45]} rotation={[-0.9, 0, 0]}>
         <cylinderGeometry args={[0.06, 0.1, 0.6, 8]} />
-        <meshStandardMaterial color="#d9a96a" roughness={0.8} />
+        <meshStandardMaterial color={fur} roughness={0.8} />
       </mesh>
     </group>
   );
@@ -310,7 +334,7 @@ function Stand() {
     return out;
   }, []);
   return (
-    <group position={[0, 1.2, LANE_END + 7]} scale={0.6}>
+    <group position={[0, 3.6, LANE_END + 3]} scale={0.6}>
       {[0, 1, 2, 3].map((row) => (
         <mesh key={row} position={[0, 3.2 + row * 1.1, row * 1.4]}>
           <boxGeometry args={[34, 0.6, 1.4]} />
@@ -337,7 +361,7 @@ function Stand() {
 // behind the ball, then (zoom, from LanesScreen) in on the pins.
 function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: number } | null; zoom: number }) {
   const { camera } = useThree();
-  const target = useRef({ pos: new THREE.Vector3(bx + 0.3, 3.1, -6.8), look: new THREE.Vector3(bx * 0.4, 0, 26) });
+  const target = useRef({ pos: new THREE.Vector3(bx + 0.4, 3.6, -9), look: new THREE.Vector3(bx * 0.3, 0, 40) });
   const look = useRef(new THREE.Vector3(bx * 0.4, 0.2, 26));
   const props = useRef({ bx, ball, zoom });
   props.current = { bx, ball, zoom };
@@ -354,8 +378,8 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
       pos.set(0, 3.0, 51.5);
       at.set(0, 0.3, 61.5);
     } else {
-      pos.set(b + 0.3, 3.1, -6.8);
-      at.set(b * 0.4, 0, 26);
+      pos.set(b + 0.4, 3.6, -9);
+      at.set(b * 0.3, 0, 40);
     }
     const e = z * z * (3 - 2 * z);
     if (e > 0) {
