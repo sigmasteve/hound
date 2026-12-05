@@ -1,9 +1,8 @@
 import React, { useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
-import { Text } from '../Text';
-import { font } from '../../theme/tokens';
+import { BOARD_H, BOARD_W, SIGN_H, SIGN_W, drawBoard, drawSign, type Pixels } from './ledBoard';
 import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
 import type { MovingPin } from './LaneArt';
 
@@ -27,7 +26,48 @@ const LANE_END = 760 / 12;
 const BALL_R = 4.3 / 12;
 const HEAD_Z = Z(720);
 
+// The lane's look (Steve, Dec 2026: "lighter colors ... more fun", a
+// choice): Day (bright, the default), Night (the dark alley it started
+// as) and Fun (candy colours). Kept on the phone by LanesScreen.
+export type LaneLook = 'day' | 'night' | 'fun';
+interface Look {
+  bg: string;
+  fog: [number, number];
+  sky: string;
+  ground: string;
+  hemi: number;
+  sun: number;
+  deck: number;
+  approach: string;
+  pinDeck: string;
+  others: string;
+  gutter: string;
+  cap: string;
+  curtain: string;
+  wall: string;
+  strip: string;
+  steps: string;
+}
+const LOOKS: Record<LaneLook, Look> = {
+  night: {
+    bg: '#141420', fog: [40, 95], sky: '#e6e2ff', ground: '#3a3046', hemi: 1.1, sun: 1.1, deck: 25,
+    approach: '#d9b98a', pinDeck: '#f6e3c0', others: '#b9a586', gutter: '#3b3a4a', cap: '#26243d',
+    curtain: '#0b0a14', wall: '#2b2950', strip: '#7b6ee0', steps: '#2b2a3a',
+  },
+  day: {
+    bg: '#dbe8f6', fog: [70, 160], sky: '#ffffff', ground: '#d8ccb0', hemi: 1.7, sun: 1.3, deck: 15,
+    approach: '#efd6aa', pinDeck: '#fbefd8', others: '#ead7b2', gutter: '#a9b4c8', cap: '#cfd9e8',
+    curtain: '#3d4a66', wall: '#f4f7fc', strip: '#7b6ee0', steps: '#c3cede',
+  },
+  fun: {
+    bg: '#ffe0f0', fog: [70, 160], sky: '#fff7dc', ground: '#a9dcff', hemi: 1.8, sun: 1.3, deck: 15,
+    approach: '#ffe08a', pinDeck: '#fff4cc', others: '#ffd6a8', gutter: '#4f9fe0', cap: '#ff7aa8',
+    curtain: '#3b2f8f', wall: '#fff1a8', strip: '#46b37a', steps: '#9d8cff',
+  },
+};
+
 export interface Lane3DProps {
+  look?: LaneLook;
   w: number;
   h: number;
   board: number;
@@ -45,52 +85,21 @@ export interface Lane3DProps {
 }
 
 export function Lane3D(props: Lane3DProps) {
-  const { w, h, sign = 'HOUND', sponsor, leader } = props;
-  const signText = (sign === 'HOUND' && sponsor ? sponsor.name : sign).toUpperCase();
-  const signColor = sign === 'HOUND' ? (sponsor?.color ?? '#6a4fd3') : '#ffd24a';
-  const byF = new Map((leader?.frames ?? []).map((f) => [f.f, f]));
+  const { w, h } = props;
   return (
-    <View style={{ width: w, height: h, backgroundColor: '#141420' }}>
+    <View style={{ width: w, height: h, backgroundColor: LOOKS[props.look ?? 'day'].bg }}>
       {/* flat: no tone mapping, so the colours are the hex they're given
           (the default muted the purple shirt to navy, Dec 2026). A
           narrower view brings the far end, and the pins, closer. */}
       <Canvas flat style={{ flex: 1 }} camera={{ fov: 34, near: 0.1, far: 200, position: [0, 3.6, -9] }}>
         <Scene {...props} />
       </Canvas>
-      {/* The frames board and the sign over the lanes: who's leading and
-          their frames today, the sponsor or STRIKE. Over the scene, not in
-          it (no text in a native 3D scene yet). */}
-      <View style={styles.board} pointerEvents="none">
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.boardLabel} numberOfLines={1}>
-            {leader ? (leader.isMe ? 'YOU LEAD' : 'LEADING') : sponsor ? sponsor.name.toUpperCase() : 'KENNEL LANES'}
-          </Text>
-          <Text style={styles.boardName} numberOfLines={1}>
-            {leader ? `${leader.name.slice(0, 12)} ${leader.total}` : 'No games yet'}
-          </Text>
-        </View>
-        <View style={styles.cells}>
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((f) => {
-            const fr = byF.get(f);
-            return (
-              <View key={f} style={styles.cell}>
-                <Text style={styles.cellMarks}>{fr ? fr.marks.join('') : ''}</Text>
-                <Text style={styles.cellCum}>{fr?.cum != null ? fr.cum : ''}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-      <View style={[styles.sign, { backgroundColor: signColor }]} pointerEvents="none">
-        <Text style={[styles.signText, { color: sign === 'HOUND' ? '#ffffff' : '#1d1c2b' }]} numberOfLines={1}>
-          {signText}
-        </Text>
-      </View>
     </View>
   );
 }
 
-function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zoom = 0, hideBall }: Lane3DProps) {
+function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', heavy, guide, zoom = 0, hideBall, sign = 'HOUND', sponsor, leader }: Lane3DProps) {
+  const L = LOOKS[look];
   const bx = X((20 - board) * 1.064);
   const movingBy = new Map((moving ?? []).map((m) => [m.p, m]));
   const wood = useWood();
@@ -106,11 +115,11 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
   );
   return (
     <>
-      <color attach="background" args={['#141420']} />
-      <fog attach="fog" args={['#141420', 40, 95]} />
-      <hemisphereLight args={['#e6e2ff', '#3a3046', 1.1]} />
-      <directionalLight position={[4, 14, 20]} intensity={1.1} color="#fff4e0" />
-      <pointLight position={[0, 4, 58]} intensity={25} distance={18} color="#fff0cc" />
+      <color attach="background" args={[L.bg]} />
+      <fog attach="fog" args={[L.bg, L.fog[0], L.fog[1]]} />
+      <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
+      <directionalLight position={[4, 14, 20]} intensity={L.sun} color="#fff4e0" />
+      <pointLight position={[0, 4, 58]} intensity={L.deck} distance={18} color="#fff0cc" />
       <CameraRig bx={bx} ball={ball ?? null} zoom={zoom} />
 
       {/* This lane, its approach, the pin deck, the foul line. */}
@@ -120,11 +129,11 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, (HEAD_Z - 2.5 + LANE_END) / 2]}>
         <planeGeometry args={[LANE_HALF * 2, LANE_END - HEAD_Z + 2.5]} />
-        <meshStandardMaterial color="#f6e3c0" roughness={0.3} />
+        <meshStandardMaterial color={L.pinDeck} roughness={0.3} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, -7]}>
         <planeGeometry args={[LANE_HALF * 2 + 1.6, 14]} />
-        <meshStandardMaterial color="#d9b98a" roughness={0.4} />
+        <meshStandardMaterial color={L.approach} roughness={0.4} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
         <planeGeometry args={[LANE_HALF * 2, 0.06]} />
@@ -148,16 +157,16 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
         <React.Fragment key={s}>
           <mesh rotation={[Math.PI / 2, 0, Math.PI]} position={[s * (LANE_HALF + 0.19), 0.02, LANE_END / 2]}>
             <cylinderGeometry args={[0.19, 0.19, LANE_END, 14, 1, true, 0, Math.PI]} />
-            <meshStandardMaterial color="#3b3a4a" roughness={0.5} metalness={0.3} side={THREE.DoubleSide} />
+            <meshStandardMaterial color={L.gutter} roughness={0.5} metalness={0.3} side={THREE.DoubleSide} />
           </mesh>
           <mesh position={[s * (LANE_HALF + 0.6), 0.17, LANE_END / 2 - 7]}>
             <boxGeometry args={[0.45, 0.35, LANE_END + 14]} />
-            <meshStandardMaterial color="#26243d" roughness={0.5} />
+            <meshStandardMaterial color={L.cap} roughness={0.5} />
           </mesh>
           {[1, 2].map((n) => (
             <mesh key={n} rotation={[-Math.PI / 2, 0, 0]} position={[s * n * (LANE_HALF * 2 + 1.5), 0, LANE_END / 2]}>
               <planeGeometry args={[LANE_HALF * 2, LANE_END]} />
-              <meshStandardMaterial map={wood} color="#b9a586" roughness={0.3} />
+              <meshStandardMaterial map={wood} color={L.others} roughness={0.3} />
             </mesh>
           ))}
         </React.Fragment>
@@ -165,17 +174,19 @@ function Scene({ board, standing, moving, ball, pose = 'ready', heavy, guide, zo
       {/* The pit's curtain, the lit wall over it, and the stand above. */}
       <mesh position={[0, 1.3, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[30, 2.6]} />
-        <meshStandardMaterial color="#0b0a14" roughness={1} />
+        <meshStandardMaterial color={L.curtain} roughness={1} />
       </mesh>
-      <mesh position={[0, 4.4, LANE_END + 1.3]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[30, 3.6]} />
-        <meshStandardMaterial color="#2b2950" roughness={0.9} />
+      <mesh position={[0, 8.4, LANE_END + 1.3]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[40, 11.6]} />
+        {/* Unlit: the lights are behind it, so a lit wall came out grey. */}
+        <meshBasicMaterial color={L.wall} />
       </mesh>
       <mesh position={[0, 2.68, LANE_END + 1.25]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[30, 0.16]} />
-        <meshBasicMaterial color="#7b6ee0" />
+        <meshBasicMaterial color={L.strip} />
       </mesh>
-      <Stand />
+      <WallBoard sign={sign} sponsor={sponsor ?? null} leader={leader ?? null} />
+      <Stand steps={L.steps} />
 
       {/* The pins: standing on their spots, or where the replay has them. */}
       {PIN_SPOTS.map((sp, i) => {
@@ -323,7 +334,7 @@ function Hound({ x, throwing }: { x: number; throwing: boolean }) {
 }
 
 const SHIRTS = ['#7b6ee0', '#ffd24a', '#e5484d', '#4f9fe0', '#46b37a', '#f08a24'];
-function Stand() {
+function Stand({ steps }: { steps: string }) {
   const fans = useMemo(() => {
     const out: { x: number; row: number; c: string; fur: string }[] = [];
     for (let row = 0; row < 4; row++)
@@ -334,11 +345,11 @@ function Stand() {
     return out;
   }, []);
   return (
-    <group position={[0, 3.6, LANE_END + 3]} scale={0.6}>
+    <group position={[0, 12.6, LANE_END + 3]} scale={0.6}>
       {[0, 1, 2, 3].map((row) => (
         <mesh key={row} position={[0, 3.2 + row * 1.1, row * 1.4]}>
           <boxGeometry args={[34, 0.6, 1.4]} />
-          <meshStandardMaterial color="#2b2a3a" roughness={0.8} />
+          <meshStandardMaterial color={steps} roughness={0.8} />
         </mesh>
       ))}
       {fans.map((f, i) => (
@@ -353,6 +364,48 @@ function Stand() {
           </mesh>
         </group>
       ))}
+    </group>
+  );
+}
+
+// The frames board and the sign on the wall over the pins, in LED dots
+// (ledBoard.ts), high enough to read from the line. Unlit and out of the
+// fog, so they glow like a scoreboard.
+function useLed(p: Pixels) {
+  return useMemo(() => {
+    const tex = new THREE.DataTexture(p.data, p.w, p.h, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }, [p]);
+}
+
+function WallBoard({ sign, sponsor, leader }: { sign: string; sponsor: { name: string; color: string } | null; leader: Lane3DProps['leader'] }) {
+  const label = leader ? (leader.isMe ? 'YOU LEAD' : 'LEADING') : sponsor ? sponsor.name : 'KENNEL LANES';
+  const name = leader ? `${leader.name.slice(0, 12)} ${leader.total}` : 'NO GAMES YET';
+  const framesKey = JSON.stringify(leader?.frames ?? []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const boardPx = useMemo(() => drawBoard(label, name, leader?.frames ?? []), [label, name, framesKey]);
+  const signText = sign === 'HOUND' && sponsor ? sponsor.name : sign;
+  const signBg = sign === 'HOUND' ? (sponsor?.color ?? '#6a4fd3') : '#ffd24a';
+  const signPx = useMemo(() => drawSign(signText, signBg, sign === 'HOUND' ? '#ffffff' : '#1d1c2b'), [signText, signBg, sign]);
+  const boardTex = useLed(boardPx);
+  const signTex = useLed(signPx);
+  const bw = 30;
+  const sw = 11;
+  return (
+    <group position={[0, 0, LANE_END + 1.2]} rotation={[0, Math.PI, 0]}>
+      <mesh position={[0, 10.2, 0]}>
+        <planeGeometry args={[bw, (bw * BOARD_H) / BOARD_W]} />
+        <meshBasicMaterial map={boardTex} fog={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 6.8, 0]}>
+        <planeGeometry args={[sw, (sw * SIGN_H) / SIGN_W]} />
+        <meshBasicMaterial map={signTex} fog={false} toneMapped={false} />
+      </mesh>
     </group>
   );
 }
@@ -404,28 +457,3 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
   return null;
 }
 
-const styles = StyleSheet.create({
-  board: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1.2,
-    borderColor: '#4b3cb3',
-    backgroundColor: 'rgba(11,10,20,0.85)',
-  },
-  boardLabel: { fontSize: 9.5, fontFamily: font.headingSemibold, color: '#b9b0ef' },
-  boardName: { fontSize: 11, fontFamily: font.headingSemibold, color: '#ffd24a' },
-  cells: { flexDirection: 'row', gap: 2 },
-  cell: { width: 21, height: 30, borderRadius: 2, backgroundColor: '#1d1b33', alignItems: 'center', justifyContent: 'center' },
-  cellMarks: { fontSize: 8.5, fontFamily: font.headingSemibold, color: '#ffffff' },
-  cellCum: { fontSize: 8, fontFamily: font.headingSemibold, color: '#ffd24a' },
-  sign: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 5, maxWidth: '62%' },
-  signText: { fontSize: 14, fontFamily: font.headingSemibold, letterSpacing: 1.5 },
-});
