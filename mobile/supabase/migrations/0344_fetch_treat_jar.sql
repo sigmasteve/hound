@@ -9,7 +9,10 @@
 --              difference. Worked out from the runs themselves
 --              (fetch_jar_banked), so every day already played counts.
 --              fetch_run_finish already caps a run's treats at what its
---              distance and time allow.
+--              distance and time allow. A day banks at most
+--              fetch_config.treats_day_cap (1,000, Admin's; Steve, Dec 2026:
+--              "Let's add a cap for Treats in the admin console. Start with
+--              1,000"), earlier days too, since the jar is worked out.
 --   spending   every Trail shop item has a treats price beside its Bones
 --              price, price x fetch_config.treats_per_bone (2.5, Admin's),
 --              rounded up; fetch_buy takes 'bones' or 'treats'.
@@ -21,6 +24,7 @@
 -- Run this once in the SQL Editor.
 
 alter table public.fetch_config add column if not exists treats_per_bone numeric not null default 2.5 check (treats_per_bone > 0);
+alter table public.fetch_config add column if not exists treats_day_cap int not null default 1000 check (treats_day_cap > 0);
 alter table public.fetch_owned add column if not exists treats int not null default 0;
 
 create table if not exists public.fetch_jar (
@@ -31,14 +35,15 @@ create table if not exists public.fetch_jar (
 alter table public.fetch_jar enable row level security;
 revoke all on public.fetch_jar from anon, authenticated;
 
--- Every treat ever banked: each day's most treats in one finished run.
+-- Every treat ever banked: each day's most treats in one finished run, up
+-- to the day's cap.
 create or replace function public.fetch_jar_banked(p_user uuid)
 returns bigint
 language sql
 stable
 security definer set search_path = public
 as $$
-  select coalesce(sum(b.t), 0)::bigint from (
+  select coalesce(sum(least(b.t, (select c.treats_day_cap from public.fetch_config c where c.id))), 0)::bigint from (
     select max(r.treats) as t from public.fetch_runs r
     where r.user_id = p_user and r.finished_at is not null and coalesce(r.treats, 0) > 0
     group by r.day) b;
@@ -135,6 +140,10 @@ begin
       if jsonb_typeof(p -> k) <> 'number' or (p ->> k)::numeric < 1 or (p ->> k)::numeric > 1000000 or (p ->> k)::numeric <> floor((p ->> k)::numeric) then
         raise exception 'Enter a whole number of Move points from 1 to 1,000,000.';
       end if;
+    elsif k = 'treats_day_cap' then
+      if jsonb_typeof(p -> k) <> 'number' or (p ->> k)::numeric < 1 or (p ->> k)::numeric > 100000 or (p ->> k)::numeric <> floor((p ->> k)::numeric) then
+        raise exception 'The daily cap is a whole number of treats from 1 to 100,000.';
+      end if;
     elsif k = 'treats_per_bone' then
       if jsonb_typeof(p -> k) <> 'number' or (p ->> k)::numeric < 0.1 or (p ->> k)::numeric > 100 then
         raise exception 'Treats per Bone is 0.1 to 100.';
@@ -159,6 +168,7 @@ begin
     enabled = coalesce((p ->> 'enabled')::boolean, c.enabled),
     board_per = coalesce((p ->> 'board_per')::int, c.board_per),
     treats_per_bone = coalesce((p ->> 'treats_per_bone')::numeric, c.treats_per_bone),
+    treats_day_cap = coalesce((p ->> 'treats_day_cap')::int, c.treats_day_cap),
     rocket_per = coalesce((p ->> 'rocket_per')::int, c.rocket_per),
     jump_per = coalesce((p ->> 'jump_per')::int, c.jump_per),
     magnet_per = coalesce((p ->> 'magnet_per')::int, c.magnet_per),
@@ -226,7 +236,8 @@ begin
                 where r.day = p_local_date and r.finished_at is not null and not public.is_test_account(r.user_id)),
     -- 0344: the Treat jar, and each item's price in treats.
     'jar', jsonb_build_object('balance', public.fetch_jar_balance(me), 'banked', public.fetch_jar_banked(me),
-                              'per_bone', (select c2.treats_per_bone from public.fetch_config c2 where c2.id)),
+                              'per_bone', (select c2.treats_per_bone from public.fetch_config c2 where c2.id),
+                              'day_cap', (select c2.treats_day_cap from public.fetch_config c2 where c2.id)),
     'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'category', i.category, 'name', i.name, 'price', i.price, 'seasonal', i.seasonal,
                          'price_treats', public.fetch_treat_price(i.price),
                          'owned', i.price = 0 or exists (select 1 from public.fetch_owned o where o.user_id = me and o.item_id = i.id)) order by i.category, i.sort)
@@ -253,10 +264,10 @@ begin
   return jsonb_build_object(
     'config', jsonb_build_object('enabled', c.enabled, 'board_per', c.board_per, 'rocket_per', c.rocket_per, 'jump_per', c.jump_per, 'magnet_per', c.magnet_per,
                                  'speed_start', c.speed_start, 'speed_per100', c.speed_per100, 'speed_max', c.speed_max,
-                                 'treats_per_bone', c.treats_per_bone),
+                                 'treats_per_bone', c.treats_per_bone, 'treats_day_cap', c.treats_day_cap),
     -- 0344: the Treat jar: treats banked and spent, by how many, and what they bought.
     'jar', jsonb_build_object(
-      'banked', (select coalesce(sum(b.t), 0) from (select max(r.treats) as t from public.fetch_runs r
+      'banked', (select coalesce(sum(least(b.t, c.treats_day_cap)), 0) from (select max(r.treats) as t from public.fetch_runs r
                   where r.finished_at is not null and coalesce(r.treats, 0) > 0 and not public.is_test_account(r.user_id) group by r.user_id, r.day) b),
       'spent', (select coalesce(sum(j.spent), 0) from public.fetch_jar j where not public.is_test_account(j.user_id)),
       'spenders', (select count(*) from public.fetch_jar j where j.spent > 0 and not public.is_test_account(j.user_id)),

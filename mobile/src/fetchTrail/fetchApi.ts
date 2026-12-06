@@ -56,7 +56,7 @@ export interface FetchState {
   myPlace: number | null;
   runners: number;
   // The Treat jar (0344): each day's best run for treats banks; spent in the shop.
-  jar: { balance: number; banked: number; perBone: number };
+  jar: { balance: number; banked: number; perBone: number; dayCap: number };
 }
 
 export async function getFetchState(now = new Date()): Promise<FetchState> {
@@ -74,18 +74,32 @@ export async function getFetchState(now = new Date()): Promise<FetchState> {
     bones: num(d.bones),
     best: d.best ? { score: num(d.best.score), meters: num(d.best.meters), treats: num(d.best.treats), golden: num(d.best.golden) } : null,
     runsToday: num(d.runs_today),
-    board: (d.board ?? []).map((r: any) => ({ userId: String(r.user_id), name: String(r.name), score: num(r.score), meters: num(r.meters), treats: num(r.treats), golden: num(r.golden), me: !!r.me })),
-    items: (d.items ?? []).map((i: any) => ({ id: String(i.id), category: i.category, name: String(i.name), price: num(i.price), priceTreats: num(i.price_treats) || Math.ceil(num(i.price) * 2.5), seasonal: !!i.seasonal, owned: !!i.owned })),
-    jar: { balance: num(d.jar?.balance), banked: num(d.jar?.banked), perBone: num(d.jar?.per_bone) || 2.5 },
+    board: (d.board ?? []).map((r: any) => ({
+      userId: String(r.user_id),
+      name: String(r.name),
+      score: num(r.score),
+      meters: num(r.meters),
+      treats: num(r.treats),
+      golden: num(r.golden),
+      me: !!r.me,
+    })),
+    items: (d.items ?? []).map((i: any) => ({
+      id: String(i.id),
+      category: i.category,
+      name: String(i.name),
+      price: num(i.price),
+      priceTreats: num(i.price_treats) || Math.ceil(num(i.price) * 2.5),
+      seasonal: !!i.seasonal,
+      owned: !!i.owned,
+    })),
+    jar: { balance: num(d.jar?.balance), banked: num(d.jar?.banked), perBone: num(d.jar?.per_bone) || 2.5, dayCap: num(d.jar?.day_cap) || 1000 },
     equipped: {
       board: d.equipped?.board ?? 'board_classic',
       rocket: d.equipped?.rocket ?? 'rocket_classic',
       trail: d.equipped?.trail ?? 'trail_woodland',
       extra: d.equipped?.extra ?? null,
     },
-    speed: d.speed
-      ? { start: num(d.speed.start) || DEFAULT_SPEED.start, per100: num(d.speed.per100), max: num(d.speed.max) || DEFAULT_SPEED.max }
-      : DEFAULT_SPEED,
+    speed: d.speed ? { start: num(d.speed.start) || DEFAULT_SPEED.start, per100: num(d.speed.per100), max: num(d.speed.max) || DEFAULT_SPEED.max } : DEFAULT_SPEED,
     myPlace: d.my_place == null ? null : num(d.my_place),
     runners: num(d.runners),
   };
@@ -121,7 +135,7 @@ export const equipItem = (item: string, now = new Date()) => rpc<void>('fetch_eq
 // ── Admin ──
 
 export interface FetchOverview {
-  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number; speed: TrailSpeed; treatsPerBone: number };
+  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number; speed: TrailSpeed; treatsPerBone: number; treatsDayCap: number };
   // 0344: the Treat jar: banked and spent (all time), by how many, and what bought with what.
   jar: { banked: number; spent: number; spenders: number; boughtTreats: number; boughtBones: number; boughtTreats7d: number };
   tried: number;
@@ -159,6 +173,7 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
         magnetPer: num(c.magnet_per),
         speed: { start: num(c.speed_start) || DEFAULT_SPEED.start, per100: num(c.speed_per100), max: num(c.speed_max) || DEFAULT_SPEED.max },
         treatsPerBone: num(c.treats_per_bone) || 2.5,
+        treatsDayCap: num(c.treats_day_cap) || 1000,
       },
       jar: {
         banked: num(d.jar?.banked),
@@ -185,7 +200,13 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
       shopBones7d: num(d.shop_bones_7d),
       shopTop: (d.shop_top ?? []).map((x: any) => ({ name: String(x.name), owners: num(x.owners) })),
       doors7d: { skip: num(d.doors_7d?.skip), room: num(d.doors_7d?.room), squirrel: num(d.doors_7d?.squirrel), caught: num(d.doors_7d?.caught), people: num(d.doors_7d?.people) },
-      powers7d: { double: num(d.powers_7d?.double), slow: num(d.powers_7d?.slow), shield: num(d.powers_7d?.shield), saved: num(d.powers_7d?.saved), people: num(d.powers_7d?.people) },
+      powers7d: {
+        double: num(d.powers_7d?.double),
+        slow: num(d.powers_7d?.slow),
+        shield: num(d.powers_7d?.shield),
+        saved: num(d.powers_7d?.saved),
+        people: num(d.powers_7d?.people),
+      },
     };
   } catch {
     return null;
@@ -193,9 +214,19 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
 }
 
 export const setFetchConfig = (
-  p: Partial<{ enabled: boolean; board_per: number; rocket_per: number; jump_per: number; magnet_per: number; speed_start: number; speed_per100: number; speed_max: number; treats_per_bone: number }>,
-) =>
-  rpc<void>('admin_set_fetch_config', { p });
+  p: Partial<{
+    enabled: boolean;
+    board_per: number;
+    rocket_per: number;
+    jump_per: number;
+    magnet_per: number;
+    speed_start: number;
+    speed_per100: number;
+    speed_max: number;
+    treats_per_bone: number;
+    treats_day_cap: number;
+  }>,
+) => rpc<void>('admin_set_fetch_config', { p });
 
 export function fetchSummary(o: FetchOverview): string {
   return `${o.people7d} ran this week · ${o.golden7d} Golden ${o.golden7d === 1 ? 'Bone' : 'Bones'}`;

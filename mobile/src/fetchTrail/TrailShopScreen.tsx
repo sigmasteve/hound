@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -58,12 +59,13 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
       .then(setSt)
       .catch(() => setSt(null));
   }, []);
+  // Read again whenever the shop comes into view, so a rate Admin changed shows at once.
+  useFocusEffect(load);
   useEffect(() => {
-    load();
     getKennel()
       .then(setKennel)
       .catch(() => {});
-  }, [load]);
+  }, []);
 
   const look = useMemo(() => houndLookOf(kennel), [kennel]);
   const items = (st?.items ?? []).filter((i) => i.category === tab);
@@ -137,7 +139,12 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
         <ScrollView contentContainerStyle={styles.body}>
           <View style={styles.tabs}>
             {TABS.map((t) => (
-              <Pressable key={t.key} onPress={() => (setTab(t.key), setPicked(null))} style={[styles.tab, t.key === tab && { backgroundColor: colors.accent }]} accessibilityRole="button">
+              <Pressable
+                key={t.key}
+                onPress={() => (setTab(t.key), setPicked(null))}
+                style={[styles.tab, t.key === tab && { backgroundColor: colors.accent }]}
+                accessibilityRole="button"
+              >
                 <Text style={[styles.tabText, t.key === tab && { color: '#ffffff' }]}>{t.label}</Text>
               </Pressable>
             ))}
@@ -148,12 +155,22 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
               const isOn = equippedId === i.id;
               const isSel = sel?.id === i.id;
               return (
-                <Pressable key={i.id} onPress={() => setPicked(i.id)} style={[styles.item, { borderColor: isSel ? colors.amber : withAlpha(colors.text, 0.12) }]} accessibilityRole="button" accessibilityLabel={`${i.name}, ${isOn ? 'equipped' : i.owned ? 'owned' : `${i.price} ${currencyName}`}`}>
+                <Pressable
+                  key={i.id}
+                  onPress={() => setPicked(i.id)}
+                  style={[styles.item, { borderColor: isSel ? colors.amber : withAlpha(colors.text, 0.12) }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${i.name}, ${isOn ? 'equipped' : i.owned ? 'owned' : `${i.price} ${currencyName}`}`}
+                >
                   <View style={[styles.swatch, { backgroundColor: sw.fill, borderColor: sw.ring }]} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemName}>{i.name}</Text>
                     <Text style={[styles.itemTag, { color: isOn ? colors.green : i.owned ? withAlpha(colors.text, 0.65) : colors.amber }]}>
-                      {isOn ? 'Equipped' : i.owned ? 'Owned' : `${i.seasonal ? 'Seasonal · ' : ''}${i.price.toLocaleString()} ${currencyName} · ${i.priceTreats.toLocaleString()} treats`}
+                      {isOn
+                        ? 'Equipped'
+                        : i.owned
+                          ? 'Owned'
+                          : `${i.seasonal ? 'Seasonal · ' : ''}${i.price.toLocaleString()} ${currencyName} · ${i.priceTreats.toLocaleString()} treats`}
                     </Text>
                   </View>
                 </Pressable>
@@ -161,7 +178,9 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
             })}
           </View>
           <Text style={styles.muted}>
-            Pay with {currencyName} or treats. Each day the treats from your best run go into your jar ({(st?.jar.perBone ?? 2.5).toLocaleString()} treats a {currencyName.replace(/s$/, '')}). Looks only: nothing here helps you run further. Gear comes from your Move points, and Golden Bones keep a run going after a crash (100 to 500 {currencyName}, bought when you need one).
+            Pay with {currencyName} or treats. Each day the treats from your best run go into your jar (up to {(st?.jar.dayCap ?? 1000).toLocaleString()} a day;{' '}
+            {(st?.jar.perBone ?? 2.5).toLocaleString()} treats a {currencyName.replace(/s$/, '')}). Looks only: nothing here helps you run further. Gear comes from your Move
+            points, and Golden Bones keep a run going after a crash (100 to 500 {currencyName}, bought when you need one).
           </Text>
         </ScrollView>
       )}

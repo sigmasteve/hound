@@ -426,9 +426,12 @@ Steve, Dec 2026: "accumulate Treats ... the highest run per day, the treats
 carry over for items in the shop"; "2.5 treats per Bone and existing runs
 count"): each day the most treats in one finished run banks
 (`fetch_jar_banked`, worked out from the runs, so days already played
-count and ten runs don't count ten times), `fetch_jar.spent` what's been
+count and ten runs don't count ten times), up to
+`fetch_config.treats_day_cap` a day (1,000; Admin's, days already played
+too), `fetch_jar.spent` what's been
 spent, an item's treats price is its Bones price × `fetch_config.treats_per_bone`
-rounded up (`fetch_treat_price`; Admin's, on Fetch Trail's card), and
+rounded up (`fetch_treat_price`, worked out on every read, so a rate saved on
+Admin's Fetch Trail card is the shop's price at once; the shop rereads on focus), and
 `fetch_buy(..., p_with)` takes 'bones' or 'treats'. The jar shows under
 Fetch Trail's title and on the shop, which has a Bones button and a treats
 button side by side. The phone sends the distance when a run ends and
