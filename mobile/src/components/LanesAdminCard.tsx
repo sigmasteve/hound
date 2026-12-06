@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { HowToPlayAdminLine } from './HowToPlay';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
@@ -36,6 +37,7 @@ export function LanesAdminCard({ onChanged }: { onChanged?: (o: LanesOverview) =
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Kennel Lanes</Text>
+      <HowToPlayAdminLine game="lanes" />
       {data === undefined ? (
         <ActivityIndicator color={colors.accent} />
       ) : data === null ? (

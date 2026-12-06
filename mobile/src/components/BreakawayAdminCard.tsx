@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { HowToPlayAdminLine } from './HowToPlay';
 import { ActivityIndicator, Alert, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
@@ -77,6 +78,7 @@ export function BreakawayAdminCard({ onChanged }: { onChanged?: (o: BkOverview) 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Breakaway</Text>
+      <HowToPlayAdminLine game="breakaway" />
       {data === undefined ? (
         <ActivityIndicator color={colors.accent} />
       ) : data === null ? (

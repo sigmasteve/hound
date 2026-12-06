@@ -145,3 +145,24 @@ export function howToLine(s: HowToStats | undefined): string {
   if (!s) return 'No one yet';
   return `${s.shown} saw it (${s.shown7d} this week) · ${s.closed} closed it · ${s.reopened} opened it again${s.reopens > s.reopened ? ` (${s.reopens} times)` : ''}`;
 }
+
+// One line on a game's Admin card: who saw its How to play, closed it and
+// opened it again.
+export function HowToPlayAdminLine({ game }: { game: string }) {
+  const { colors } = useTheme();
+  const [s, setS] = useState<HowToStats | undefined | null>(null);
+  useEffect(() => {
+    let live = true;
+    getHowToStats().then((h) => live && setS(h[game]));
+    return () => {
+      live = false;
+    };
+  }, [game]);
+  if (s === null) return null;
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={{ fontSize: 13, color: withAlpha(colors.text, 0.65) }}>How to play card</Text>
+      <Text style={{ fontSize: 14, color: colors.text }}>{howToLine(s)}</Text>
+    </View>
+  );
+}

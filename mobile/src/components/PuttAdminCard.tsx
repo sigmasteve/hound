@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { HowToPlayAdminLine } from './HowToPlay';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
@@ -45,6 +46,7 @@ export function PuttAdminCard({ onChanged }: { onChanged?: (o: PuttOverview) => 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Putt-Putt</Text>
+      <HowToPlayAdminLine game="puttputt" />
       {data === undefined ? (
         <ActivityIndicator color={colors.accent} />
       ) : data === null ? (

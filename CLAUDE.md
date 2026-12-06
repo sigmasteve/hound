@@ -380,15 +380,18 @@ A game's screen can show a "How to play" card (0336; Steve's sister, Dec
 2026: "it would be good to describe how to play for some of the games"):
 `components/HowToPlay.tsx` (`useHowToPlay`, `HowToPlayCard`,
 `HowToPlayButton`) with a short guide per game (`fetchTrail/howTo.tsx`:
-an id, a version and up to about seven steps, each an icon and a line, so
-it fits over the game's view on a phone). It shows until it's closed; the
+an id, a version and up to seven steps, each an icon and one short line
+of about 60 characters, so it fits over the game's view on a phone without
+scrolling). It shows until it's closed; the
 phone keeps that against the guide's version, so bump `version` when the
 game changes and everyone sees it once more. The round ? brings it back.
 `note_howto` counts seen / closed / opened again per game, and each game's
-Admin card shows the line (`getHowToStats`, `howToLine`). Fetch Trail has
-one, over the trail before a run. Steve: every new interactive game gets
-one, once he's approved Fetch Trail's (Kennel Lanes, Breakaway and
-Putt-Putt next).
+Admin card shows the line (`HowToPlayAdminLine`, or `getHowToStats` /
+`howToLine`). Fetch Trail (over the trail before a run), Kennel Lanes
+(`components/lanes/howTo.tsx`, over the lane while ready to roll),
+Breakaway (`breakaway/howTo.tsx`, over the field before a run) and
+Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right) have
+one. Steve: every new interactive game gets one.
 
 ## Miles challenges
 
