@@ -205,6 +205,8 @@ import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLef
 import { getTryThis, isNewGlobal, tryThisNotNow, tryThisOrder, type TryThisState } from '../home/tryThis';
 import { HoundStrip, houndStripOnTop } from '../home/HoundStrip';
 import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
+import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
+import { KennelTrailPair } from '../home/KennelTrailPair';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
 import { SlotsJoinSheet } from '../components/SlotsJoinSheet';
@@ -3111,6 +3113,26 @@ export function HomeScreen({
       extra={<FetchTrailToday houndName={kennel.name} onOpen={() => onGoTab('fetchTrail')} />}
     />
   ) : null;
+  // Where Fetch Trail is open, the Kennel and Fetch Trail are two tiles right
+  // under Your day instead (Steve, Dec 2026: "it's pretty popular, so I want
+  // to make it more prominent"; KennelTrailPair), and the strip goes.
+  const trailState = useFetchTrailState();
+  const kennelTrail =
+    kennel && trailState.open && trailState.st ? (
+      <KennelTrailPair
+        kennel={kennel}
+        profile={houndProfile}
+        st={trailState.st}
+        onKennel={() => {
+          noteTodayTap('hound_strip');
+          onGoTab('kennel');
+        }}
+        onTrail={() => {
+          noteTodayTap('fetch_trail');
+          onGoTab('fetchTrail');
+        }}
+      />
+    ) : null;
 
   // Leaving Today from inside a sheet closes the sheet first, so it isn't
   // still open on the way back.
@@ -3642,7 +3664,8 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
-        {houndOnTop && houndStrip}
+        {kennelTrail}
+        {!kennelTrail && houndOnTop && houndStrip}
         {needsWide && (
           <UpNextTile
             count={upCount}
@@ -3694,7 +3717,7 @@ export function HomeScreen({
         />
       )}
 
-      {!houndOnTop && houndStrip}
+      {!kennelTrail && !houndOnTop && houndStrip}
 
       {/* Customize Today (0278): the extras, off until turned on. */}
       <Pressable
