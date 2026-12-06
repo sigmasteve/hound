@@ -739,7 +739,10 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
           {live.nextKickAt != null ? ` · next at ${live.nextKickAt.toLocaleString()}` : ''}
         </Text>
         <Text style={styles.small}>
-          The green narrows as the week goes on{live.stage > 1 ? ' (it has)' : ''}, and it’s narrowest for the top corners. Steps never change it; a strength workout makes your kicks harder to save.
+          The green narrows as the week goes on{live.stage > 1 ? ' (it has)' : ''}, and it’s narrowest for the top corners. {sw === 'steps' ? 'Steps' : 'Move points'} never change it.{' '}
+          {live.pace.move
+            ? `Strength Move points make your kicks harder to save: ${live.pace.need.toLocaleString()} takes 10% off the keeper, ${live.pace.need2.toLocaleString()} takes 20% (you have ${live.pace.strengthPts.toLocaleString()} today).`
+            : 'A strength workout makes your kicks harder to save.'}
         </Text>
       </ScrollView>
 

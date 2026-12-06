@@ -581,7 +581,14 @@ anyone joins (`admin_set_challenge_counts`, 0299: a Global starting
 "Today" begins at midnight, so the morning's steps and workouts count). In those, workout bonuses are off
 because the workout is already in the Move points, except the game's own
 sport (Steve): games call `game_sport_bonus` / `game_cardio_min` with
-their challenge, Golf's `golf_workouts` keeps only golf. Anything that
+their challenge, Golf's `golf_workouts` keeps only golf. Since 0341
+(Steve, Dec 2026: "build the Move points perks for both") two of them read
+a kind of Move points instead: the Shootout's pace is strength Move points
+today (`shootout_pace`: 1,500 takes 10 off the keeper's save chance, 3,000
+takes 20), and Golf's power banks workout Move points besides golf's own
+minutes (strength 1 a 50, the rest 1 a 100; rows with `mult` 0 in
+`golf_workouts`, their `minutes` the points). New perks for older games
+follow that. Anything that
 reads steps across challenges must use `coalesce(raw_steps, steps)`
 (`chess_steps`, `roulette_progress`), or a Move race leaks into it.
 Numbers say "Move points" via `stepsWord(challenge)` (or `useStepsWord()`
