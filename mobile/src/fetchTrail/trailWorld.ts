@@ -194,6 +194,30 @@ export class TrailWorld {
   private mossMat = std('#5fb043', 0.95);
   private inkMat = new THREE.MeshBasicMaterial({ color: '#1a120b', side: THREE.BackSide });
   private logGeos = new Map<string, THREE.CylinderGeometry>();
+  // Every shape is made once and shared (Steve's daughter's iPad, Dec 2026:
+  // a long run closed the app; each treat, bush, sign and door built its own
+  // shapes and nothing freed them, so the memory grew until iOS stopped
+  // Hound). Shared shapes are never freed while the world lives; a thing
+  // with its own material marks it userData.own, and take() frees it.
+  private shared = new Map<string, THREE.BufferGeometry>();
+  private sg<T extends THREE.BufferGeometry>(kind: string, args: (number | boolean)[], make: () => T): T {
+    const k = kind + ':' + args.join(',');
+    let g = this.shared.get(k) as T | undefined;
+    if (!g) {
+      g = make();
+      this.shared.set(k, g);
+    }
+    return g;
+  }
+  private powerMats = new Map<string, THREE.Material>();
+  private powerMat(key: string, make: () => THREE.Material) {
+    let m = this.powerMats.get(key);
+    if (!m) {
+      m = make();
+      this.powerMats.set(key, m);
+    }
+    return m;
+  }
   private bushMat = std('#2f7a36');
   // Treats: gold bones that glow a little, so they read at speed (a tester's
   // video, Dec 2026: the pale ones were hard to see in the grass).
@@ -266,7 +290,7 @@ export class TrailWorld {
     for (let k = 0; k < 6; k++) {
       const c = new THREE.Group();
       for (let j = 0; j < 3; j++) {
-        const p = new THREE.Mesh(new THREE.SphereGeometry(1.6 - j * 0.3, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        const p = new THREE.Mesh(this.sg('Sphere', [1.6 - j * 0.3, 12, 10], () => new THREE.SphereGeometry(1.6 - j * 0.3, 12, 10)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
         p.position.set(j * 1.5, (j % 2) * 0.4, 0);
         c.add(p);
       }
@@ -303,25 +327,25 @@ export class TrailWorld {
   // The squirrel to chase: seen from behind as it runs, its bushy tail up.
   private buildSquirrel() {
     const fur = std('#a46b45', 0.85);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), fur);
+    const body = new THREE.Mesh(this.sg('Sphere', [0.24, 14, 10], () => new THREE.SphereGeometry(0.24, 14, 10)), fur);
     body.scale.set(0.9, 1, 1.3);
     body.position.set(0, 0.32, 0);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), fur);
+    const head = new THREE.Mesh(this.sg('Sphere', [0.16, 12, 10], () => new THREE.SphereGeometry(0.16, 12, 10)), fur);
     head.position.set(0, 0.5, 0.26);
     this.squirrel.add(body, head);
     for (const x of [-0.08, 0.08]) {
-      const e = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 6), fur);
+      const e = new THREE.Mesh(this.sg('Cone', [0.05, 0.12, 6], () => new THREE.ConeGeometry(0.05, 0.12, 6)), fur);
       e.position.set(x, 0.66, 0.24);
       this.squirrel.add(e);
     }
     const tailMat = std('#b97f55', 0.95);
     for (const [r, y, z, sx] of [[0.2, 0.42, -0.34, 1.1], [0.25, 0.74, -0.46, 1.25], [0.21, 1.02, -0.3, 1.2], [0.12, 1.16, -0.1, 1.1]]) {
-      const t = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), tailMat);
+      const t = new THREE.Mesh(this.sg('Sphere', [r, 14, 10], () => new THREE.SphereGeometry(r, 14, 10)), tailMat);
       t.scale.set(sx, 1.3, 1);
       t.position.set(0, y, z);
       this.squirrel.add(t);
     }
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), std('#f1dcc0', 0.9));
+    const tip = new THREE.Mesh(this.sg('Sphere', [0.1, 10, 8], () => new THREE.SphereGeometry(0.1, 10, 8)), std('#f1dcc0', 0.9));
     tip.position.set(0, 1.2, -0.02);
     this.squirrel.add(tip);
     this.squirrel.scale.setScalar(2);
@@ -430,7 +454,7 @@ export class TrailWorld {
     ink.scale.set(1.12, 1.02, 1.12);
     body.add(bark, ink);
     for (const s of [-1, 1]) {
-      const end = new THREE.Mesh(new THREE.CircleGeometry(r * 0.99, 18), this.ringMat);
+      const end = new THREE.Mesh(this.sg('Circle', [r * 0.99, 18], () => new THREE.CircleGeometry(r * 0.99, 18)), this.ringMat);
       end.position.y = (s * len) / 2;
       end.rotation.x = -s * Math.PI / 2;
       body.add(end);
@@ -438,7 +462,7 @@ export class TrailWorld {
     o.add(body);
     // Moss along the top.
     for (let k = 0, n = Math.max(1, Math.round(len / 1.1)); k < n; k++) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(r * 0.55, 8, 6), this.mossMat);
+      const m = new THREE.Mesh(this.sg('Sphere', [r * 0.55, 8, 6], () => new THREE.SphereGeometry(r * 0.55, 8, 6)), this.mossMat);
       m.scale.set(1.3, 0.35, 0.9);
       m.position.set(-len / 2 + ((k + 0.5) * len) / n + (Math.random() - 0.5) * 0.3, r * 0.92, (Math.random() - 0.5) * 0.12);
       o.add(m);
@@ -470,52 +494,52 @@ export class TrailWorld {
     const light = std(look.light, 0.85);
     const ink = std('#1b1612', 0.4);
     const white = std('#ffffff', 0.3);
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.95, 6, 14), fur);
+    const body = new THREE.Mesh(this.sg('Capsule', [0.34, 0.95, 6, 14], () => new THREE.CapsuleGeometry(0.34, 0.95, 6, 14)), fur);
     body.rotation.x = Math.PI / 2;
     // Narrower than it is tall, so from behind it's a dog's back, not a ball.
     body.scale.set(0.82, 1, 1.05);
     body.position.set(0, 1.0, 0);
-    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), light);
+    const chest = new THREE.Mesh(this.sg('Sphere', [0.36, 16, 12], () => new THREE.SphereGeometry(0.36, 16, 12)), light);
     chest.scale.set(0.85, 1, 0.8);
     chest.position.set(0, 1.05, 0.52);
     this.rig.add(body, chest);
     for (const sx of [-1, 1]) {
-      const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), fur);
+      const haunch = new THREE.Mesh(this.sg('Sphere', [0.17, 12, 10], () => new THREE.SphereGeometry(0.17, 12, 10)), fur);
       haunch.scale.set(0.8, 1.2, 1.25);
       haunch.position.set(sx * 0.17, 0.95, -0.42);
       this.rig.add(haunch);
     }
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.5, 12), fur);
+    const neck = new THREE.Mesh(this.sg('Cylinder', [0.17, 0.22, 0.5, 12], () => new THREE.CylinderGeometry(0.17, 0.22, 0.5, 12)), fur);
     neck.position.set(0, 1.38, 0.62);
     neck.rotation.x = 0.55;
     this.rig.add(neck);
     const head = new THREE.Group();
     head.position.set(0, 1.72, 0.78);
     this.rig.add(head);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 14), fur);
+    const skull = new THREE.Mesh(this.sg('Sphere', [0.3, 18, 14], () => new THREE.SphereGeometry(0.3, 18, 14)), fur);
     skull.scale.set(1, 0.95, 1.05);
-    const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.16, 6, 12), light);
+    const snout = new THREE.Mesh(this.sg('Capsule', [0.13, 0.16, 6, 12], () => new THREE.CapsuleGeometry(0.13, 0.16, 6, 12)), light);
     snout.rotation.x = Math.PI / 2;
     snout.position.set(0, -0.08, 0.3);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), ink);
+    const nose = new THREE.Mesh(this.sg('Sphere', [0.07, 12, 10], () => new THREE.SphereGeometry(0.07, 12, 10)), ink);
     nose.scale.set(1.2, 0.85, 0.9);
     nose.position.set(0, -0.04, 0.5);
     head.add(skull, snout, nose);
     for (const sx of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), white);
+      const eye = new THREE.Mesh(this.sg('Sphere', [0.065, 12, 10], () => new THREE.SphereGeometry(0.065, 12, 10)), white);
       eye.position.set(sx * 0.12, 0.06, 0.25);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), ink);
+      const pupil = new THREE.Mesh(this.sg('Sphere', [0.04, 10, 8], () => new THREE.SphereGeometry(0.04, 10, 8)), ink);
       pupil.position.set(sx * 0.125, 0.06, 0.305);
-      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), white);
+      const shine = new THREE.Mesh(this.sg('Sphere', [0.012, 6, 4], () => new THREE.SphereGeometry(0.012, 6, 4)), white);
       shine.position.set(sx * 0.115, 0.08, 0.34);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.03), dark);
+      const brow = new THREE.Mesh(this.sg('Box', [0.1, 0.025, 0.03], () => new THREE.BoxGeometry(0.1, 0.025, 0.03)), dark);
       brow.position.set(sx * 0.12, 0.15, 0.26);
       brow.rotation.z = sx * -0.25;
       head.add(eye, pupil, shine, brow);
     }
     if (look.ears === 'perky') {
       for (const sx of [-1, 1]) {
-        const e = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.36, 8), dark);
+        const e = new THREE.Mesh(this.sg('Cone', [0.12, 0.36, 8], () => new THREE.ConeGeometry(0.12, 0.36, 8)), dark);
         e.position.set(sx * 0.18, 0.34, -0.02);
         e.rotation.z = sx * -0.2;
         head.add(e);
@@ -527,7 +551,7 @@ export class TrailWorld {
         const pivot = new THREE.Group();
         pivot.position.set(sx * 0.27, 0.16, -0.02);
         pivot.rotation.z = sx * 0.35;
-        const e = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, len, 4, 8), dark);
+        const e = new THREE.Mesh(this.sg('Capsule', [0.075, len, 4, 8], () => new THREE.CapsuleGeometry(0.075, len, 4, 8)), dark);
         e.scale.set(1, 1, 1.8);
         e.position.y = -len / 2;
         pivot.add(e);
@@ -536,12 +560,12 @@ export class TrailWorld {
     }
     if (look.neck) {
       const neckMat = std(look.neck, 0.6);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, look.neckKind === 'bandana' ? 0.08 : 0.045, 8, 20), neckMat);
+      const ring = new THREE.Mesh(this.sg('Torus', [0.22, look.neckKind === 'bandana' ? 0.08 : 0.045, 8, 20], () => new THREE.TorusGeometry(0.22, look.neckKind === 'bandana' ? 0.08 : 0.045, 8, 20)), neckMat);
       ring.position.set(0, 1.42, 0.6);
       ring.rotation.x = 1.1;
       this.rig.add(ring);
       if (look.neckKind === 'bandana') {
-        const knot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 4), neckMat);
+        const knot = new THREE.Mesh(this.sg('Cone', [0.14, 0.26, 4], () => new THREE.ConeGeometry(0.14, 0.26, 4)), neckMat);
         knot.position.set(0, 1.24, 0.74);
         knot.rotation.x = Math.PI + 0.4;
         this.rig.add(knot);
@@ -550,9 +574,9 @@ export class TrailWorld {
     for (const [x, z] of [[-0.2, 0.5], [0.2, 0.5], [-0.2, -0.5], [0.2, -0.5]]) {
       const pivot = new THREE.Group();
       pivot.position.set(x, 0.85, z);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.8, 8), fur);
+      const leg = new THREE.Mesh(this.sg('Cylinder', [0.095, 0.08, 0.8, 8], () => new THREE.CylinderGeometry(0.095, 0.08, 0.8, 8)), fur);
       leg.position.y = -0.4;
-      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), light);
+      const paw = new THREE.Mesh(this.sg('Sphere', [0.11, 8, 6], () => new THREE.SphereGeometry(0.11, 8, 6)), light);
       paw.scale.set(1, 0.7, 1.3);
       paw.position.set(0, -0.8, 0.03);
       pivot.add(leg, paw);
@@ -561,12 +585,12 @@ export class TrailWorld {
     }
     // The tail: from the top of the rump, curling up, with a light tip.
     this.tail.position.set(0, 1.22, -0.78);
-    const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.32, 8), fur);
+    const t1 = new THREE.Mesh(this.sg('Cylinder', [0.05, 0.075, 0.32, 8], () => new THREE.CylinderGeometry(0.05, 0.075, 0.32, 8)), fur);
     t1.position.y = 0.16;
-    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.26, 8), fur);
+    const t2 = new THREE.Mesh(this.sg('Cylinder', [0.035, 0.05, 0.26, 8], () => new THREE.CylinderGeometry(0.035, 0.05, 0.26, 8)), fur);
     t2.position.set(0, 0.4, 0.06);
     t2.rotation.x = 0.45;
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), light);
+    const tip = new THREE.Mesh(this.sg('Sphere', [0.05, 8, 6], () => new THREE.SphereGeometry(0.05, 8, 6)), light);
     tip.position.set(0, 0.52, 0.12);
     this.tail.add(t1, t2, tip);
     this.tail.rotation.x = -0.55;
@@ -576,29 +600,29 @@ export class TrailWorld {
   }
 
   private buildGear() {
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 2.1), std('#6a4fd3', 0.4));
+    const deck = new THREE.Mesh(this.sg('Box', [1.0, 0.08, 2.1], () => new THREE.BoxGeometry(1.0, 0.08, 2.1)), std('#6a4fd3', 0.4));
     this.board.add(deck);
     for (const x of [-0.5, 0.5]) {
-      const e = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 2.1), glow('#7fe8ff'));
+      const e = new THREE.Mesh(this.sg('Box', [0.06, 0.1, 2.1], () => new THREE.BoxGeometry(0.06, 0.1, 2.1)), glow('#7fe8ff'));
       e.position.x = x;
       this.board.add(e);
     }
     this.hound.add(this.board);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12), std('#e5484d', 0.4));
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.35, 12), std('#f2f1f8', 0.4));
+    const tube = new THREE.Mesh(this.sg('Cylinder', [0.18, 0.18, 0.9, 12], () => new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12)), std('#e5484d', 0.4));
+    const nose = new THREE.Mesh(this.sg('Cone', [0.18, 0.35, 12], () => new THREE.ConeGeometry(0.18, 0.35, 12)), std('#f2f1f8', 0.4));
     nose.position.y = 0.62;
-    this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.7, 10), new THREE.MeshBasicMaterial({ color: '#ffb347' }));
+    this.flame = new THREE.Mesh(this.sg('Cone', [0.14, 0.7, 10], () => new THREE.ConeGeometry(0.14, 0.7, 10)), new THREE.MeshBasicMaterial({ color: '#ffb347' }));
     this.flame.rotation.x = Math.PI;
     this.flame.position.y = -0.8;
     this.rocket.add(tube, nose, this.flame);
     this.rocket.position.set(0, 1.4, -0.3);
     this.rocket.rotation.x = -0.5;
     this.rig.add(this.rocket);
-    this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffd24a', wireframe: true, transparent: true, opacity: 0.35 }));
+    this.bubble = new THREE.Mesh(this.sg('Sphere', [1.5, 16, 12], () => new THREE.SphereGeometry(1.5, 16, 12)), new THREE.MeshBasicMaterial({ color: '#ffd24a', wireframe: true, transparent: true, opacity: 0.35 }));
     this.bubble.position.y = 1;
     this.hound.add(this.bubble);
     for (const x of [-0.24, 0.24]) {
-      const s = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 6, 12), glow('#7fd6b0'));
+      const s = new THREE.Mesh(this.sg('Torus', [0.1, 0.035, 6, 12], () => new THREE.TorusGeometry(0.1, 0.035, 6, 12)), glow('#7fd6b0'));
       s.position.set(x, 0.06, 0.5);
       s.rotation.x = Math.PI / 2;
       this.springs.push(s);
@@ -606,24 +630,24 @@ export class TrailWorld {
     }
     // The extras: a squirrel buddy, sparkles, paw-print dust.
     const sq = std('#a0522d');
-    const sb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), sq);
+    const sb = new THREE.Mesh(this.sg('Sphere', [0.22, 12, 10], () => new THREE.SphereGeometry(0.22, 12, 10)), sq);
     sb.scale.set(1, 1.2, 1);
     sb.position.y = 0.25;
-    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), sq);
+    const sh = new THREE.Mesh(this.sg('Sphere', [0.14, 12, 10], () => new THREE.SphereGeometry(0.14, 12, 10)), sq);
     sh.position.set(0, 0.55, 0.08);
-    const st = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), std('#c27a4a'));
+    const st = new THREE.Mesh(this.sg('Sphere', [0.2, 12, 10], () => new THREE.SphereGeometry(0.2, 12, 10)), std('#c27a4a'));
     st.scale.set(0.7, 1.6, 0.7);
     st.position.set(0, 0.45, -0.25);
     this.buddy.add(sb, sh, st);
     this.buddy.position.set(1.3, 0, 0.6);
     this.hound.add(this.buddy);
     for (let i = 0; i < 10; i++) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd24a' }));
+      const m = new THREE.Mesh(this.sg('Sphere', [0.06, 8, 6], () => new THREE.SphereGeometry(0.06, 8, 6)), new THREE.MeshBasicMaterial({ color: '#ffd24a' }));
       this.sparkles.push(m);
       this.hound.add(m);
     }
     for (let i = 0; i < 8; i++) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 10), new THREE.MeshBasicMaterial({ color: '#8a6a40' }));
+      const m = new THREE.Mesh(this.sg('Cylinder', [0.09, 0.09, 0.02, 10], () => new THREE.CylinderGeometry(0.09, 0.09, 0.02, 10)), new THREE.MeshBasicMaterial({ color: '#8a6a40' }));
       m.position.set(i % 2 ? 0.25 : -0.25, 0.03, -1.4 - i * 0.35);
       this.dust.push(m);
       this.hound.add(m);
@@ -660,21 +684,21 @@ export class TrailWorld {
       const p = new THREE.Group();
       const side = i % 2 ? 1 : -1;
       if (kind === 'tree' || kind === 'snowtree') {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.4, 8), std('#7a5230'));
+        const trunk = new THREE.Mesh(this.sg('Cylinder', [0.18, 0.25, 1.4, 8], () => new THREE.CylinderGeometry(0.18, 0.25, 1.4, 8)), std('#7a5230'));
         trunk.position.y = 0.7;
         p.add(trunk);
         for (let j = 0; j < 3; j++) {
-          const c = new THREE.Mesh(new THREE.ConeGeometry(1.3 - j * 0.3, 1.6, 10), std(kind === 'snowtree' && j === 2 ? '#ffffff' : i % 3 ? '#3f8a3a' : '#2f7a36'));
+          const c = new THREE.Mesh(this.sg('Cone', [1.3 - j * 0.3, 1.6, 10], () => new THREE.ConeGeometry(1.3 - j * 0.3, 1.6, 10)), std(kind === 'snowtree' && j === 2 ? '#ffffff' : i % 3 ? '#3f8a3a' : '#2f7a36'));
           c.position.y = 1.7 + j * 0.8;
           p.add(c);
         }
       } else if (kind === 'palm') {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 3.2, 8), std('#a0784a'));
+        const trunk = new THREE.Mesh(this.sg('Cylinder', [0.14, 0.2, 3.2, 8], () => new THREE.CylinderGeometry(0.14, 0.2, 3.2, 8)), std('#a0784a'));
         trunk.position.y = 1.6;
         trunk.rotation.z = side * 0.12;
         p.add(trunk);
         for (let j = 0; j < 5; j++) {
-          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 6), std('#3fa055'));
+          const leaf = new THREE.Mesh(this.sg('Sphere', [0.7, 10, 6], () => new THREE.SphereGeometry(0.7, 10, 6)), std('#3fa055'));
           leaf.scale.set(1.4, 0.15, 0.4);
           leaf.position.set(Math.cos(j * 1.25) * 0.7, 3.2, Math.sin(j * 1.25) * 0.7);
           leaf.rotation.y = -j * 1.25;
@@ -682,14 +706,14 @@ export class TrailWorld {
         }
       } else if (kind === 'building') {
         const h = 2.5 + (i % 4) * 1.4;
-        const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2.2), std(['#c9a27a', '#8fa3c0', '#d9d4c7', '#b9867a'][i % 4]));
+        const b = new THREE.Mesh(this.sg('Box', [2.2, h, 2.2], () => new THREE.BoxGeometry(2.2, h, 2.2)), std(['#c9a27a', '#8fa3c0', '#d9d4c7', '#b9867a'][i % 4]));
         b.position.y = h / 2;
         p.add(b);
       } else {
-        const pk = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), glow('#f08a24'));
+        const pk = new THREE.Mesh(this.sg('Sphere', [0.45, 14, 10], () => new THREE.SphereGeometry(0.45, 14, 10)), glow('#f08a24'));
         pk.scale.y = 0.75;
         pk.position.y = 0.34;
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6), std('#3a6a2a'));
+        const stem = new THREE.Mesh(this.sg('Cylinder', [0.05, 0.06, 0.2, 6], () => new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6)), std('#3a6a2a'));
         stem.position.y = 0.72;
         p.add(pk, stem);
       }
@@ -829,6 +853,14 @@ export class TrailWorld {
 
   private take(it: Item) {
     this.root.remove(it.obj);
+    // Its own materials (a door's flap) go with it; shared shapes and
+    // materials stay for the next one.
+    it.obj.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) if (m?.userData?.own) m.dispose();
+    });
     this.items = this.items.filter((x) => x !== it);
   }
 
@@ -846,12 +878,12 @@ export class TrailWorld {
 
   private treatObj() {
     const b = new THREE.Group();
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8), this.treatMat);
+    const s = new THREE.Mesh(this.sg('Cylinder', [0.07, 0.07, 0.5, 8], () => new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8)), this.treatMat);
     s.rotation.z = Math.PI / 2;
     b.add(s);
     for (const x of [-0.27, 0.27])
       for (const y of [-0.07, 0.07]) {
-        const k = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), this.treatMat);
+        const k = new THREE.Mesh(this.sg('Sphere', [0.09, 8, 6], () => new THREE.SphereGeometry(0.09, 8, 6)), this.treatMat);
         k.position.set(x, y, 0);
         b.add(k);
       }
@@ -862,9 +894,9 @@ export class TrailWorld {
 
   private acornObj() {
     const b = new THREE.Group();
-    const n = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), this.acornMat);
+    const n = new THREE.Mesh(this.sg('Sphere', [0.15, 10, 8], () => new THREE.SphereGeometry(0.15, 10, 8)), this.acornMat);
     n.scale.y = 1.25;
-    const c = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 6), this.capMat);
+    const c = new THREE.Mesh(this.sg('Sphere', [0.16, 10, 6], () => new THREE.SphereGeometry(0.16, 10, 6)), this.capMat);
     c.scale.y = 0.55;
     c.position.y = 0.13;
     b.add(n, c);
@@ -878,7 +910,7 @@ export class TrailWorld {
   private bushObj() {
     const obj = new THREE.Group();
     for (let j = 0; j < 3; j++) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.6 - j * 0.08, 12, 10), this.bushMat);
+      const m = new THREE.Mesh(this.sg('Sphere', [0.6 - j * 0.08, 12, 10], () => new THREE.SphereGeometry(0.6 - j * 0.08, 12, 10)), this.bushMat);
       m.position.set((j - 1) * 0.35, 0.55 + (j % 2) * 0.4, 0);
       m.castShadow = true;
       obj.add(m);
@@ -916,10 +948,10 @@ export class TrailWorld {
   // A sign by the trail (on the screen's right) before the lanes change.
   private addLaneSign(n: LaneCount, z: number) {
     const o = new THREE.Group();
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.9, 0.14), this.railMat);
+    const post = new THREE.Mesh(this.sg('Box', [0.14, 1.9, 0.14], () => new THREE.BoxGeometry(0.14, 1.9, 0.14)), this.railMat);
     post.position.y = 0.95;
     const sm = this.signMat(`lanes${n}`);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(sm.userData.w * 0.024, sm.userData.h * 0.024), sm);
+    const board = new THREE.Mesh(this.sg('Plane', [sm.userData.w * 0.024, sm.userData.h * 0.024], () => new THREE.PlaneGeometry(sm.userData.w * 0.024, sm.userData.h * 0.024)), sm);
     board.position.y = 1.95;
     board.rotation.y = Math.PI;
     o.add(post, board);
@@ -935,7 +967,7 @@ export class TrailWorld {
       for (const side of [-1, 1]) {
         const o = new THREE.Group();
         for (let k = 0; k < 3; k++) {
-          const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), this.flowerMats[Math.floor(Math.random() * this.flowerMats.length)]);
+          const f = new THREE.Mesh(this.sg('Sphere', [0.13, 8, 6], () => new THREE.SphereGeometry(0.13, 8, 6)), this.flowerMats[Math.floor(Math.random() * this.flowerMats.length)]);
           f.position.set((Math.random() - 0.5) * 0.8, 0.13, (Math.random() - 0.5) * 0.8);
           o.add(f);
         }
@@ -943,7 +975,7 @@ export class TrailWorld {
       }
     if (n === 2)
       for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), this.railMat);
+        const post = new THREE.Mesh(this.sg('Box', [0.12, 0.9, 0.12], () => new THREE.BoxGeometry(0.12, 0.9, 0.12)), this.railMat);
         post.castShadow = true;
         this.add(post, 'deco', [], side * (w + 0.18), 0.45, z);
       }
@@ -964,19 +996,20 @@ export class TrailWorld {
     kinds.forEach((k, i) => {
       const o = new THREE.Group();
       for (const x of [-0.66, 0.66]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.1, 0.14), this.postMat);
+        const post = new THREE.Mesh(this.sg('Box', [0.14, 2.1, 0.14], () => new THREE.BoxGeometry(0.14, 2.1, 0.14)), this.postMat);
         post.position.set(x, 1.05, 0);
         o.add(post);
       }
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.16, 0.16), this.postMat);
+      const beam = new THREE.Mesh(this.sg('Box', [1.46, 0.16, 0.16], () => new THREE.BoxGeometry(1.46, 0.16, 0.16)), this.postMat);
       beam.position.y = 2.1;
       o.add(beam);
       const flap = new THREE.MeshBasicMaterial({ color: DOORS[k].color, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.95), flap);
+      flap.userData.own = true;
+      const pane = new THREE.Mesh(this.sg('Plane', [1.18, 1.95], () => new THREE.PlaneGeometry(1.18, 1.95)), flap);
       pane.position.y = 1;
       o.add(pane);
       const sm = this.signMat(k);
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(sm.userData.w * 0.034, sm.userData.h * 0.034), sm);
+      const sign = new THREE.Mesh(this.sg('Plane', [sm.userData.w * 0.034, sm.userData.h * 0.034], () => new THREE.PlaneGeometry(sm.userData.w * 0.034, sm.userData.h * 0.034)), sm);
       sign.position.y = 2.55;
       sign.rotation.y = Math.PI;
       o.add(sign);
@@ -984,12 +1017,12 @@ export class TrailWorld {
     });
     const f = new THREE.Group();
     for (const y of [0.22, 0.48]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.09, 0.07), this.postMat);
+      const rail = new THREE.Mesh(this.sg('Box', [1.4, 0.09, 0.07], () => new THREE.BoxGeometry(1.4, 0.09, 0.07)), this.postMat);
       rail.position.y = y;
       f.add(rail);
     }
     for (let i = 0; i < 5; i++) {
-      const pk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.66, 0.06), this.postMat);
+      const pk = new THREE.Mesh(this.sg('Box', [0.1, 0.66, 0.06], () => new THREE.BoxGeometry(0.1, 0.66, 0.06)), this.postMat);
       pk.position.set(-0.56 + i * 0.28, 0.33, 0.02);
       pk.castShadow = true;
       f.add(pk);
@@ -1008,23 +1041,23 @@ export class TrailWorld {
     const x = c[Math.floor(Math.random() * c.length)];
     const color = { double: '#ffd24a', slow: '#6cc6ff', shield: '#5ee0c1' }[kind];
     const o = new THREE.Group();
-    const mat = glow(color);
+    const mat = this.powerMat(kind, () => glow(color)) as THREE.MeshStandardMaterial;
     if (kind === 'double') {
       for (const dx of [-0.16, 0.16]) {
-        const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 18), mat);
+        const coin = new THREE.Mesh(this.sg('Cylinder', [0.24, 0.24, 0.07, 18], () => new THREE.CylinderGeometry(0.24, 0.24, 0.07, 18)), mat);
         coin.rotation.x = Math.PI / 2;
         coin.position.set(dx, 0, dx * 0.4);
         o.add(coin);
       }
     } else if (kind === 'slow') {
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.02, 0.34, 14), mat);
+      const top = new THREE.Mesh(this.sg('Cylinder', [0.26, 0.02, 0.34, 14], () => new THREE.CylinderGeometry(0.26, 0.02, 0.34, 14)), mat);
       top.position.y = 0.17;
-      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.26, 0.34, 14), mat);
+      const bot = new THREE.Mesh(this.sg('Cylinder', [0.02, 0.26, 0.34, 14], () => new THREE.CylinderGeometry(0.02, 0.26, 0.34, 14)), mat);
       bot.position.y = -0.17;
       o.add(top, bot);
     } else {
-      const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 14), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, transparent: true, opacity: 0.7, roughness: 0.2 }));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 28), mat);
+      const bubble = new THREE.Mesh(this.sg('Sphere', [0.32, 18, 14], () => new THREE.SphereGeometry(0.32, 18, 14)), this.powerMat('bubble', () => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, transparent: true, opacity: 0.7, roughness: 0.2 })));
+      const ring = new THREE.Mesh(this.sg('Torus', [0.4, 0.04, 8, 28], () => new THREE.TorusGeometry(0.4, 0.04, 8, 28)), mat);
       ring.rotation.x = Math.PI / 2;
       o.add(bubble, ring);
     }
@@ -1033,14 +1066,14 @@ export class TrailWorld {
       ch.scale.multiplyScalar(1.35);
       ch.position.multiplyScalar(1.35);
     }
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 7, 10, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false }));
+    const beam = new THREE.Mesh(this.sg('Cylinder', [0.12, 0.12, 7, 10, 1, true], () => new THREE.CylinderGeometry(0.12, 0.12, 7, 10, 1, true)), this.powerMat('beam:' + kind, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false })));
     beam.position.y = 3.2;
     o.add(beam);
     this.add(o, 'power', [x], x, 1.0, z, { power: kind });
   }
 
   private addStick(z: number) {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.2, 8), this.logMat);
+    const s = new THREE.Mesh(this.sg('Cylinder', [0.06, 0.08, 1.2, 8], () => new THREE.CylinderGeometry(0.06, 0.08, 1.2, 8)), this.logMat);
     s.rotation.z = Math.PI / 2.4;
     const c = laneCenters(this.dist + z);
     const x = c[Math.floor(Math.random() * c.length)];
