@@ -214,6 +214,10 @@ export function toChallengeCard(
     // The games live in ramp_players and ramp_balls, on the detail screen.
     stat = '9';
     statLabel = 'balls a game · best game a day counts';
+  } else if (challenge.kind === 'puttputt') {
+    // The card lives in putt_players and putt_holes, on the detail screen.
+    stat = '18';
+    statLabel = 'holes · par 51 · lowest to par wins';
   } else if (challenge.kind === 'shootout') {
     // The goals live in shootout_players, on the detail screen.
     stat = '20';

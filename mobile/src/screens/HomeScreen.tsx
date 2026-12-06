@@ -148,6 +148,9 @@ import { FieldArt, Football, Hound as FootballHound, type FieldView } from '../c
 import { framesReady, getLanesBoard, getLanesState } from '../challenges/lanesApi';
 import { ballsReady, getRampBoard, getRampState } from '../challenges/rampApi';
 import { LanesPreview, RampPreview, lanesHeadline, rampHeadline, type PrimaryLanes, type PrimaryRamp } from '../home/LanesRampPreviews';
+import { getPuttBoard, getPuttState, holesReady } from '../challenges/puttApi';
+import { PuttPreview, puttHeadline, type PrimaryPutt } from '../home/PuttPreview';
+import { HAS_3D } from '../health/nativeBuild';
 import { HorseBoard, horseCourt } from '../components/HorseCard';
 import {
   ChecklistPinned,
@@ -681,6 +684,7 @@ function heroCopy(
   football: PrimaryFootball | null = null,
   lanes: PrimaryLanes | null = null,
   ramp: PrimaryRamp | null = null,
+  putt: PrimaryPutt | null = null,
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
@@ -751,6 +755,9 @@ function heroCopy(
   }
   if (challenge.kind === 'ramproll') {
     return { eyebrow, headline: rampHeadline(challenge.name, ramp, stepsWord(challenge)) };
+  }
+  if (challenge.kind === 'puttputt') {
+    return { eyebrow, headline: puttHeadline(challenge.name, putt, stepsWord(challenge)) };
   }
   if (challenge.kind === 'shootout') {
     return { eyebrow, headline: shootoutHeadline(challenge.name, shootout, stepsWord(challenge)) };
@@ -1528,6 +1535,7 @@ export function HomeScreen({
   const [primaryFootball, setPrimaryFootball] = useState<PrimaryFootball | null>(null);
   const [primaryLanes, setPrimaryLanes] = useState<PrimaryLanes | null>(null);
   const [primaryRamp, setPrimaryRamp] = useState<PrimaryRamp | null>(null);
+  const [primaryPutt, setPrimaryPutt] = useState<PrimaryPutt | null>(null);
   const [primaryBout, setPrimaryBout] = useState<BoutLive | null>(null);
   const [primaryTitleBout, setPrimaryTitleBout] = useState<{ live: BoutLive; tb: TitleBout } | null>(null);
   const [primaryCricket, setPrimaryCricket] = useState<{ game: CricketGame | null; onStrike: CricketOnStrike | null }>({
@@ -2467,6 +2475,14 @@ export function HomeScreen({
       } else {
         setPrimaryRamp(null);
       }
+      if (primaryResult?.challenge.kind === 'puttputt') {
+        const pId = primaryResult.challenge.id;
+        Promise.all([getPuttState(pId).catch(() => null), getPuttBoard(pId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryPutt({ state, board });
+        });
+      } else {
+        setPrimaryPutt(null);
+      }
       if (primaryResult?.challenge.kind === 'bout') {
         getBoutLive(primaryResult.challenge.id)
           .then((b) => {
@@ -2577,6 +2593,17 @@ export function HomeScreen({
               await getRampState(r.challenge.id)
                 .then(ballsReady)
                 .catch(() => 0),
+            ]),
+        );
+        // Putt-Putt (0331): holes to play today, only on a build with 3D.
+        const puttEntriesP = Promise.all(
+          activeResults
+            .filter((r) => HAS_3D && r.challenge.kind === 'puttputt')
+            .map(async (r): Promise<readonly [string, { hole: number; holes: number }]> => [
+              r.challenge.id,
+              await getPuttState(r.challenge.id)
+                .then((s) => ({ hole: s.current ?? 0, holes: s.current != null ? holesReady(s) : 0 }))
+                .catch(() => ({ hole: 0, holes: 0 })),
             ]),
         );
         // Bullseye (0249): arrows ready to shoot.
@@ -2730,6 +2757,7 @@ export function HomeScreen({
         const footballMap = new Map((await footballEntriesP).filter(([, n]) => n > 0));
         const lanesMap = new Map((await lanesEntriesP).filter(([, n]) => n > 0));
         const rampMap = new Map((await rampEntriesP).filter(([, n]) => n > 0));
+        const puttMap = new Map((await puttEntriesP).filter(([, p]) => p.holes > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
         const bullseyeMap = new Map((await bullseyeEntriesP).filter((e): e is readonly [string, BullseyeGame] => e[1] !== null));
         const packMap = new Map(packEntries.filter((e): e is readonly [string, PackWarsGame] => e[1] !== null));
@@ -2770,6 +2798,7 @@ export function HomeScreen({
             footballReady: footballMap,
             lanesReady: lanesMap,
             rampReady: rampMap,
+            puttReady: puttMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),
             bullseyeReady: new Map([...bullseyeMap].map(([id, g]) => [id, bullseyeWaiting(g)] as const)),
             cricketBallsReady: new Map(
@@ -2924,6 +2953,7 @@ export function HomeScreen({
         primaryFootball,
         primaryLanes,
         primaryRamp,
+        primaryPutt,
       )
     : null;
   // The one Tag-specific override of heroCopy's own headline — everyone
@@ -4079,6 +4109,17 @@ export function HomeScreen({
               <LanesPreview name={primary.challenge.name} f={primaryLanes} onOpen={sheetOpenPrimary} />
             ) : primary.challenge.kind === 'ramproll' ? (
               <RampPreview name={primary.challenge.name} f={primaryRamp} onOpen={sheetOpenPrimary} />
+            ) : primary.challenge.kind === 'puttputt' ? (
+              <PuttPreview
+                name={primary.challenge.name}
+                f={primaryPutt}
+                sw={stepsWord(primary.challenge)}
+                onOpen={sheetOpenPrimary}
+                onPlay={() => {
+                  setOpenTile(null);
+                  onOpenAction(['PuttPutt', { challengeId: primary.challenge.id }]);
+                }}
+              />
             ) : primary.challenge.kind === 'shootout' ? (
               <ShootoutPreview primary={primary} so={primaryShootout} onOpen={sheetOpenPrimary} styles={styles} colors={colors} />
             ) : primary.challenge.kind === 'baseball' ? (

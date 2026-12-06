@@ -28,6 +28,7 @@ export type PendingActionKind =
   | 'footballPlay'
   | 'lanesBowl'
   | 'rampRoll'
+  | 'puttPutt'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -72,6 +73,7 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'football' &&
     challenge.kind !== 'bowling' &&
     challenge.kind !== 'ramproll' &&
+    challenge.kind !== 'puttputt' &&
     challenge.kind !== 'bout' &&
     challenge.kind !== 'titlebout' &&
     challenge.kind !== 'roulette' &&
@@ -146,6 +148,9 @@ export interface PendingActionsInput {
   // Kennel Lanes (0313): frames open and not yet bowled; Ramp Roll (0314): balls ready.
   lanesReady?: Map<string, number>;
   rampReady?: Map<string, number>;
+  // Putt-Putt (0331): the hole you're on and how many you can still play
+  // today (only on a build with 3D, HAS_3D).
+  puttReady?: Map<string, { hole: number; holes: number }>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -193,6 +198,7 @@ export function computePendingActions({
   footballReady = new Map(),
   lanesReady = new Map(),
   rampReady = new Map(),
+  puttReady = new Map(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -416,6 +422,16 @@ export function computePendingActions({
           challengeName: c.name,
           kind: 'rampRoll',
           label: `${ready} ${ready === 1 ? 'ball' : 'balls'} to roll in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'puttputt') {
+      const p = puttReady.get(c.id);
+      if (p && p.holes > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'puttPutt',
+          label: `Your putt: hole ${p.hole} in ${c.name}${p.holes > 1 ? ` · ${p.holes} holes today` : ''}`,
         });
       }
     } else if (c.kind === 'football') {

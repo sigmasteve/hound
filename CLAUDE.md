@@ -283,6 +283,35 @@ of each a game. Every ball pays Paw Coins (points / 10) into the Prize
 Counter's wallet (0243, the one Paw Slots fills): nothing in it takes
 Bones or money in. Admin → Overview → Games → Ramp Roll.
 
+Putt-Putt (0330/0331, `PuttPuttScreen.tsx`, kind `puttputt`, Global-first;
+Steve, Dec 2026: "a Putt-putt global game for 7 days - 18 holes (3 holes a
+day - switch for unlimited)"; mock-up's Putt-Putt board,
+claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9) is mini golf in 3D only, on a
+1.3.0 build (`HAS_3D`; Steve: "I want this to be the incentive to upgrade
+to 1.3.0"): older builds see the board and Update Hound (`openStoreForUpdate`
+in `updates/versionGate.tsx`), and no turns in Up next. A 2D version may
+follow. 18 holes in six themes of three (Backyard, Park, Beach, Snow, Farm,
+the Kennel at night), par 51, played in order. The course lives on the
+server only (`putt_course()`): x across, z up the course, an outline (the
+felt and its rails), walls, bumpers, sand / mud, water, slopes, tunnels, a
+windmill and props; the app draws whatever hole `putt_state` sends
+(`src/puttPutt/puttWorld.ts`, plain three.js behind `PuttPutt3D.tsx`'s lazy
+require). The server rolls every putt (`putt_sim`: 120 steps a second,
+angle and power, and the windmill's phase as the phone showed it) and
+returns the path at 20 a second; the phone only plays it back. Drag back
+from anywhere like a slingshot; ⟲ ⟳ and Whole hole turn the view; a
+building between the camera and the ball fades. The first hole each day is
+free and every 2,000 Move points opens another (`putt_games.per_hole`), 3
+a day, or no cap with Unlimited (`putt_games.unlimited`, Create's switch).
+6 is the most on a hole, water is +1 and back, Back to the tee +1. The
+board is to par over holes finished; at the end every unfinished hole
+counts 6. 25 Bones a hole in one at the end with the places. A new hole
+must be solvable: check it with a search over aims and strengths before
+adding it, and keep the cup off the straight line from the tee on straight
+holes (a hard putt lips, comes back off the end rail and drops). Admin →
+Overview → Games → Putt-Putt (`admin_putt_overview`: each hole's average
+against par).
+
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
 own 3D runner, not a challenge: always open, from the Kennel (a row under

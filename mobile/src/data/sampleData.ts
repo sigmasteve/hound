@@ -86,6 +86,7 @@ export type ChallengeKind =
   | 'football'
   | 'bowling'
   | 'ramproll'
+  | 'puttputt'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -314,6 +315,14 @@ export const CHALLENGE_TYPES: {
     desc: 'An arcade lane for everyone for a week: flick the ball up the ramp, over the hop and into the rings, 10 to 50, or a 100 pocket in the top corners. Nine balls a game; one game a day is free, and every 1,500 Move points opens another, up to 3. Your best game each day counts. Cardio Move points earn a hot ball (double points) and strength a big ball. Every ball pays Paw Coins for the Prize Counter.',
     tint: '#2c1f5c',
     iconColor: '#ffd24a',
+  },
+  // Global only (0331_putt_putt.sql): 18 holes of mini golf in 3D.
+  {
+    id: 'puttputt',
+    name: 'Putt-Putt',
+    desc: 'Mini golf for everyone, in 3D: 18 holes in six themes of three (the Backyard, the Park, the Beach, Snow, the Farm and the Kennel at night), par 51, played in order. Aim, set the power and putt round the windmill, through the tunnels and past the water. The first hole each day is free and every 2,000 Move points opens another, up to 3 a day (or as many as your Move points open, when the game is Unlimited). 6 is the most on a hole. Lowest to par wins; at the end every hole you haven’t finished counts 6. Needs Hound 1.3.0.',
+    tint: '#1f5a3a',
+    iconColor: '#bff0c8',
   },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {

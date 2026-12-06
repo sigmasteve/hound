@@ -24,6 +24,20 @@ export const ANDROID_DOWNLOAD_URL = 'https://houndchallenge.net/get';
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.hound.mobile';
 const PLAY_MARKET_URL = 'market://details?id=app.hound.mobile';
 
+// Where to get the new version of Hound on this phone: the App Store on an
+// iPhone, Google Play for a Play install, else the website's /get (a
+// website APK can't be updated by Play). Pass the install source when it's
+// already known; otherwise it's asked for here.
+export async function openStoreForUpdate(source?: InstallSource | null): Promise<void> {
+  if (Platform.OS === 'ios') {
+    await Linking.openURL(APP_STORE_URL).catch(() => {});
+    return;
+  }
+  const src = source !== undefined ? source : await getInstallSource();
+  if (src === 'play') await Linking.openURL(PLAY_MARKET_URL).catch(() => Linking.openURL(PLAY_STORE_URL).catch(() => {}));
+  else await Linking.openURL(ANDROID_DOWNLOAD_URL).catch(() => {});
+}
+
 // "0.11.0" < "0.12.0" < "0.12.1" < "1.0.0". Missing parts count as 0.
 export function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
@@ -91,9 +105,7 @@ export function UpdateRequired({ installed, min, isAdmin, onSkip }: { installed:
   }, [ios]);
   const fromPlay = !ios && source === 'play';
   const open = () => {
-    if (ios) Linking.openURL(APP_STORE_URL).catch(() => {});
-    else if (fromPlay) Linking.openURL(PLAY_MARKET_URL).catch(() => Linking.openURL(PLAY_STORE_URL).catch(() => {}));
-    else Linking.openURL(ANDROID_DOWNLOAD_URL).catch(() => {});
+    void openStoreForUpdate(ios ? null : source);
   };
   return (
     <SafeAreaView style={styles.root}>

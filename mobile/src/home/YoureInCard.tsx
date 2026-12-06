@@ -31,6 +31,7 @@ const DO_NOW: Partial<Record<string, string>> = {
   football: 'Three tries a day at a punt, a pass and a kick, plus Breakaway runs',
   bowling: 'A game of bowling a day: Move points open the frames',
   ramproll: 'Flick nine balls a game into the rings',
+  puttputt: 'Mini golf in 3D: Move points open the holes',
   titlebout: 'A new opponent every day: 1 action per 1,500 steps',
 };
 
