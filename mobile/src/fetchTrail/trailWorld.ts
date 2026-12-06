@@ -92,7 +92,7 @@ type Bend = { X: number; Y: number; yaw: number };
 type Ribbon = { geo: THREE.BufferGeometry; sides: (w: number, b: number) => [number, number]; lift: number; colors: boolean };
 
 // How long each timed gear lasts, in seconds (the buttons count them down).
-export const GEAR_SECONDS = { board: 12, rocket: 5, magnet: 9 } as const;
+export const GEAR_SECONDS = { board: 12, rocket: 7, magnet: 9 } as const;
 
 function std(color: string, roughness = 0.8) {
   return new THREE.MeshStandardMaterial({ color, roughness });
