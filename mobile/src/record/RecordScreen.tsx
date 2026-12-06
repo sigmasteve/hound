@@ -129,7 +129,7 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
         <BackRow label="Move" onBack={onBack} />
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.h1}>Start an activity</Text>
+        <Text style={styles.h1}>Record an activity</Text>
         <View style={styles.grid}>
           {KINDS.map((k) => {
             const on = k.kind === kind;

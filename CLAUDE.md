@@ -557,7 +557,8 @@ still means fasts that met their goal.
 
 ## Recording activities and counting reps
 
-Move → Start an activity / Count reps (0317, Steve, Dec 2026; mock-up
+Move → Record an activity / Count reps (0317, Steve, Dec 2026; "Record",
+not "Start", so it isn't mixed up with Start a routine; mock-up
 claude.ai/artifact/We2rZ5xVdk5St2d8Yd7wSp; `record/RecordReps.tsx` at the
 top of Move, which becomes "Your walk is recording" while one is going).
 
