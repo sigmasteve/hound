@@ -52,6 +52,17 @@ now, and how. Build it in the same PR as the feature:
   water, logged workouts, Pack Activities, clubs) or Hound (the Kennel's
   walks, garden, growth, care, the house, together, dog photos, the shop).
 
+## Campaign links on the website
+
+Every App Store and Google Play link on houndchallenge.net is tagged with
+a campaign by `site/store-links.js` (Steve, Dec 2026), so App Store
+Connect → Analytics → Campaigns and Play Console's acquisition reports
+show installs from the site: the page's own name (`site-home`,
+`site-get`, ...) or a visit's `?c=name` (e.g. `/get?c=ig-bio`, kept for
+the visit), so one website link per channel tracks both phones. Apple's
+provider token is 15499 (`APPLE_PT`). A new page with store links loads
+`/store-links.js` and joins its `PAGE` list. See `site/README.md`.
+
 ## Maintenance
 
 Before Steve changes the server (a compute upgrade, a restart): Admin →

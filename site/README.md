@@ -182,3 +182,21 @@ During maintenance (the time is when it should be back, in UTC):
 Turn it on with a PR before the work, and off with another after.
 Admin → Maintenance in the app covers phones that opened Hound since the
 window was scheduled; this file covers everyone else.
+
+## Campaign links (which installs came from the site)
+
+`store-links.js`, on every page with a store button, tags each App Store
+and Google Play link with a campaign: the page's own (`site-home`,
+`site-get`, `site-whats-new`, `site-guide`, `site-invite`,
+`site-challenge`), or the one the visit came with. To track a channel,
+link to the site with `?c=` and a name of up to 30 letters, digits and
+dashes, e.g. `https://houndchallenge.net/get?c=ig-bio`: every store link on
+that visit then says `ig-bio`, on both phones.
+
+- iPhone: App Store Connect → Analytics → Acquisition → Campaigns (only
+  people who share analytics with developers; a campaign shows once 5
+  Apple Accounts have installed through it). The link needs Apple's
+  provider token, `APPLE_PT` in `store-links.js` (15499).
+- Android: Play Console → Grow users → Acquisition reports, by UTM
+  campaign (`utm_source=houndchallenge.net`, `utm_medium=website`, or
+  `link` for a `?c=` visit).
