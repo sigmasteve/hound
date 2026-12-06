@@ -317,7 +317,7 @@ Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
 own 3D runner, not a challenge: always open, from the Kennel (a row under
 its header) on a 1.3.0 build (`HAS_3D`) while Admin's "Fetch Trail is open" is on (`fetch_config.enabled`, `useFetchTrailState`; staging and production alike, Steve, Dec 2026: "use the admin switch"; off hides it and `fetch_run_start` refuses). Three lanes seen from
-behind your hound in its Kennel look (`houndLookOf`): swipe for a lane (or
+behind your hound in its Kennel look (`houndLookOf`; the model, `buildHound`, is slim with a chest, haunches, its head up on a neck so it shows over the back, hanging or perky ears, a curled tail, and eyes, nose and brows for the shop's preview: a tester found it "too round" with "no eyes", Dec 2026): swipe for a lane (or
 tilt, `expo-sensors`), up or tap to jump logs (tap again in the air for a double jump, with a twirl: one a jump, up to about 1.56 m, so bushes, now 1.6 m to match how they're drawn, still need going round or Spring paws; a tap just before landing jumps on landing; Steve's daughter, Dec 2026: "you can't double jump and she crashes"), go round bushes, grab
 treats, a stick every 200 m. A pause button (bottom left; Steve: "Can we add a pause button?") holds the world still (`TrailWorld.pause`: no time, gear, chase or input), with Resume (a 3-2-1) and End run; leaving Hound mid-run pauses it. `trailWorld.ts` is the plain three.js world
 (loaded only behind `HAS_3D`, through `FetchTrail3D.tsx`'s React Three
