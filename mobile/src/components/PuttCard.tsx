@@ -8,7 +8,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, withAlpha, type Palette } from '../theme/tokens';
 import { useStepsWord } from '../challenges/stepsWord';
 import { useCurrencyName } from '../organizations/useCurrencyName';
-import { getPuttBoard, holesReady, toParText, type PuttBoard, type PuttCardHole, type PuttPrizes, type PuttState } from '../challenges/puttApi';
+import { getPuttBoard, holesReady, puttHasPrizes, toParText, type PuttBoard, type PuttCardHole, type PuttPrizes, type PuttState } from '../challenges/puttApi';
 import { ordinal } from '../challenges/lanesApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
@@ -157,7 +157,7 @@ export function PuttCard({
             </View>
           ))}
           <Text style={styles.note}>
-            {board.players} putting{board.acesTotal > 0 ? ` · ${board.acesTotal} ${board.acesTotal === 1 ? 'hole in one' : 'holes in one'}` : ''} · prizes in {currency} at the end
+            {board.players} putting{board.acesTotal > 0 ? ` · ${board.acesTotal} ${board.acesTotal === 1 ? 'hole in one' : 'holes in one'}` : ''}{puttHasPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
           </Text>
         </View>
       )}

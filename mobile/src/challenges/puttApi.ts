@@ -300,6 +300,11 @@ export async function getPuttBoard(challengeId: string, tab: 'top' | 'friends' |
   };
 }
 
+// Whether a game pays Bones at all (a friends' or community one doesn't, 0335).
+export function puttHasPrizes(p: PuttPrizes | null | undefined): boolean {
+  return !!p && (p.places.some((b) => b > 0) || p.top10 > 0 || p.ace > 0);
+}
+
 export const DEFAULT_PUTT_PRIZES: PuttPrizes = { places: [500, 300, 200], top10: 100, ace: 25 };
 
 export async function setupGlobalPutt(challengeId: string, opts: { unlimited: boolean; prizes: PuttPrizes | null; perHole?: number }): Promise<void> {
@@ -309,6 +314,12 @@ export async function setupGlobalPutt(challengeId: string, opts: { unlimited: bo
     p_prizes: opts.prizes ? { places: opts.prizes.places, top10: opts.prizes.top10, ace: opts.prizes.ace } : null,
     p_per_hole: opts.perHole ?? 2000,
   });
+}
+
+// A friends' or community Putt-Putt (0335): the creator's choice right after
+// making it, 3 holes a day or Unlimited (only before a friend has putted).
+export async function setupPutt(challengeId: string, unlimited: boolean, perHole = 2000): Promise<void> {
+  await rpc('putt_setup', { p_challenge: challengeId, p_unlimited: unlimited, p_per_hole: perHole });
 }
 
 export interface PuttOverview {

@@ -312,6 +312,17 @@ adding it, and keep the cup off the straight line from the tee on straight
 holes (a hard putt lips, comes back off the end rail and drops). Admin →
 Overview → Games → Putt-Putt (`admin_putt_overview`: each hole's average
 against par).
+Anyone can make one (0335, Steve, Dec 2026: "Putt-Putt should be a
+challenge that any one can create, whether community based or friend"):
+Create → Play it yourself, with friends (from 2 days) or as a community
+challenge (from 3; `publish_community_challenge` takes 'puttputt'). A
+trigger on `challenges` (`putt_on_create`) sets up a non-Global one as it's
+made, so the creator can join at once: no Bones prizes, Move points on, and
+Unlimited when it's under 6 days; `putt_setup` is the creator's 3 a day or
+Unlimited, until a friend has putted. At the end
+`settle_challenge_score_core` ranks Putt-Putt by its board (35 / 25 / 15,
+5 for playing), and a non-Global's places and push come from `putt_pay`.
+Create's community picker now shows only `COMMUNITY_KINDS`, the server's list.
 
 Breakaway (0333/0334, `BreakawayScreen.tsx`, kind `breakaway`, Global-first;
 Steve, Dec 2026: "Let's build Breakaway next as a standalone challenge") is

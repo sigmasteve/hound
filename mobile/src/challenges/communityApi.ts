@@ -11,7 +11,8 @@ function client() {
   return supabase;
 }
 
-export const COMMUNITY_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly'];
+// publish_community_challenge's list (0335 added Putt-Putt).
+export const COMMUNITY_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'puttputt'];
 
 export const SITE = 'https://houndchallenge.net';
 
