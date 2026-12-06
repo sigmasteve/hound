@@ -374,6 +374,22 @@ trail themes, extras. The phone sends the distance when a run ends and
 Hound → Fetch Trail (`admin_fetch_overview`: Golden Bones used, by whom,
 the Bones, how much further, packs opened and bought from a run).
 
+## How to play
+
+A game's screen can show a "How to play" card (0336; Steve's sister, Dec
+2026: "it would be good to describe how to play for some of the games"):
+`components/HowToPlay.tsx` (`useHowToPlay`, `HowToPlayCard`,
+`HowToPlayButton`) with a short guide per game (`fetchTrail/howTo.tsx`:
+an id, a version and up to about seven steps, each an icon and a line, so
+it fits over the game's view on a phone). It shows until it's closed; the
+phone keeps that against the guide's version, so bump `version` when the
+game changes and everyone sees it once more. The round ? brings it back.
+`note_howto` counts seen / closed / opened again per game, and each game's
+Admin card shows the line (`getHowToStats`, `howToLine`). Fetch Trail has
+one, over the trail before a run. Steve: every new interactive game gets
+one, once he's approved Fetch Trail's (Kennel Lanes, Breakaway and
+Putt-Putt next).
+
 ## Miles challenges
 
 A miles Distance challenge (kind 'distance', unit 'miles'; 0304, Steve, Dec

@@ -15,6 +15,8 @@ import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { buyGolden, finishRun, getFetchState, noteFetch, startRun, spendGear, type FetchState } from './fetchApi';
 import { GEAR, GEAR_SAYS, type GearKey } from './gear';
+import { FETCH_HOW_TO } from './howTo';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
 import { houndLookOf } from './houndLook';
 import { FetchBoard, GoldenBone, placeLine } from './FetchBoard';
 import { ordinal } from '../challenges/shareResult';
@@ -71,6 +73,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   // Today's runs in a sheet, from the Board button.
   const [boardOpen, setBoardOpen] = useState(false);
   const [tilt, setTilt] = useState(false);
+  // How to play (0336): shown before a run until it's closed.
+  const howTo = useHowToPlay(FETCH_HOW_TO);
   const [busy, setBusy] = useState(false);
   const [chase, setChase] = useState<{ secs: number; close: number } | null>(null);
   // The run just ended, for the card over the trail (Steve: "shouldn't there
@@ -465,9 +469,11 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             })}
           </View>
         ) : null}
+        {phase === 'ready' && !howTo.open ? <HowToPlayButton onPress={howTo.reopen} style={styles.howBtn} /> : null}
         <Pressable onPress={() => setTilt((t) => !t)} style={styles.tilt} accessibilityRole="button" accessibilityLabel={tilt ? 'Tilt to steer is on. Turn off' : 'Steer by tilting the phone'}>
           <Text style={styles.tiltText}>{tilt ? 'Tilt: on' : 'Tilt: off'}</Text>
         </Pressable>
+        {phase === 'ready' && howTo.open ? <HowToPlayCard guide={FETCH_HOW_TO} onClose={howTo.close} /> : null}
 
 
         {phase === 'over' && (
@@ -628,6 +634,7 @@ function makeStyles(colors: Palette) {
     pauseBtn: { position: 'absolute', left: 10, bottom: 10, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(11,10,20,0.72)', alignItems: 'center', justifyContent: 'center' },
     countWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,10,20,0.25)' },
     count: { fontSize: 72, lineHeight: 80, fontFamily: font.heading, color: '#ffffff' },
+    howBtn: { position: 'absolute', left: 10, top: 10 },
     gearOn: { position: 'absolute', right: 10, top: 60, gap: 8, alignItems: 'flex-end' },
     gearBtn: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: 'rgba(11,10,20,0.72)', borderWidth: 1.5, borderColor: '#9184d9' },
     gearBtnOn: { borderColor: '#ffd24a' },
