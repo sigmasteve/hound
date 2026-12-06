@@ -71,6 +71,7 @@ export interface GolfPlayer {
 export interface GolfPowerSource {
   name: string;
   minutes: number;
+  // 0 for a Move points row (0341): its minutes are the Move points.
   mult: number;
   power: number;
 }
@@ -176,7 +177,7 @@ export function toGolfGame(d: any): GolfGame {
       yards: num(d.banks?.yards),
       steps: num(d.banks?.steps),
       power: num(d.banks?.power),
-      powerFrom: ((d.banks?.power_from ?? []) as any[]).map((p) => ({ name: p.name ?? 'Workout', minutes: num(p.minutes), mult: num(p.mult) || 1, power: num(p.power) })),
+      powerFrom: ((d.banks?.power_from ?? []) as any[]).map((p) => ({ name: p.name ?? 'Workout', minutes: num(p.minutes), mult: p.mult == null ? 1 : num(p.mult), power: num(p.power) })),
     },
     today: { holesStarted: num(d.today?.holes_started), canStart: d.today?.can_start !== false },
     wind: { mph: num(d.wind?.mph), deg: d.wind?.deg == null ? 90 : num(d.wind.deg) },

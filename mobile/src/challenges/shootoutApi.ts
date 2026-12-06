@@ -77,7 +77,9 @@ export interface ShootoutLive {
   goldenNext: boolean;
   goldenDone: boolean;
   // Strength workouts today, and how much they take off his saves (%).
-  pace: { strength: number; cut: number };
+  // A strength workout's pace; in a Move points game (0341) from strength
+  // Move points: 1,500 (need) takes 10 off the keeper, 3,000 (need2) 20.
+  pace: { strength: number; cut: number; move: boolean; strengthPts: number; need: number; need2: number };
   // How the keeper leans (left, home, right; sums to 1) and how many of
   // your kicks he's read (up to 10).
   keeper: { lean: [number, number, number]; reads: number };
@@ -143,7 +145,14 @@ export function toShootoutLive(d: any): ShootoutLive {
     cap: num(d?.cap) || 20,
     goldenNext: !!d?.golden_next,
     goldenDone: !!d?.golden_done,
-    pace: { strength: num(d?.pace?.strength), cut: num(d?.pace?.cut) },
+    pace: {
+      strength: num(d?.pace?.strength),
+      cut: num(d?.pace?.cut),
+      move: !!d?.pace?.move,
+      strengthPts: num(d?.pace?.strength_pts),
+      need: num(d?.pace?.need) || 1500,
+      need2: num(d?.pace?.need2) || 3000,
+    },
     keeper: { lean: toLean(d?.keeper?.lean), reads: num(d?.keeper?.reads) },
     me: {
       points: num(d?.me?.points),

@@ -482,7 +482,10 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
     );
   }
 
-  const powerFrom = game.banks.powerFrom.map((p) => `${p.name.replace(/Traditional |Functional /, '')} ${p.minutes} min${p.mult > 1 ? ` ×${p.mult}` : ''}`).join(' + ');
+  // A Move points game's rows (0341, mult 0) are workout Move points.
+  const powerFrom = game.banks.powerFrom
+    .map((p) => (p.mult === 0 ? `${p.name} ${p.minutes.toLocaleString()}` : `${p.name.replace(/Traditional |Functional /, '')} ${p.minutes} min${p.mult > 1 ? ` ×${p.mult}` : ''}`))
+    .join(' + ');
   const yardsFull = Math.max(1, game.banks.yards);
   const powerFull = Math.max(1, game.banks.power);
   const shownClub = plan ? plan.club : club;
@@ -583,7 +586,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               <View style={[styles.barFill, { backgroundColor: '#f08a24', width: `${Math.round(Math.min(1, banks.power / powerFull) * 100)}%` }]} />
             </View>
             <Text style={styles.bankNote} numberOfLines={1}>
-              {powerFrom || 'From workouts: strength ×2'}
+              {powerFrom || (sw === 'steps' ? 'From workouts: strength ×2' : 'From workout Move points: strength 1 a 50')}
             </Text>
           </View>
         </View>

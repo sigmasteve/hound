@@ -147,7 +147,7 @@ select is((select best_streak >= cur_streak from public.shootout_players where c
 
 select tests.sign_in(:'dan');
 set local role authenticated;
-select is(public.shootout_live(:'so') -> 'pace', '{"cut": 20, "strength": 2}'::jsonb, 'Dan''s hour of strength: 20 off the keeper''s saves');
+select is((public.shootout_live(:'so') -> 'pace') - array['move', 'need', 'need2', 'strength_pts'], '{"cut": 20, "strength": 2}'::jsonb, 'Dan''s hour of strength: 20 off the keeper''s saves');
 reset role;
 
 -- ── The board ──
