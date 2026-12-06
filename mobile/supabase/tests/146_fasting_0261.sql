@@ -99,13 +99,16 @@ select tests.sign_in(:'ann');
 set local role authenticated;
 select public.fasting_start(16);
 reset role;
-update public.fasts set started_at = now() - interval '30 hours' where user_id = :'ann' and ended_at is null;
+-- Started just after midnight yesterday (UTC): over 20 hours whatever the time
+-- now, and it always began yesterday (now() - 30 hours reached the day
+-- before just after midnight and made the streak 4).
+update public.fasts set started_at = (:'today'::date - 1)::timestamp at time zone 'UTC' + interval '1 minute' where user_id = :'ann' and ended_at is null;
 select tests.sign_in(:'ann');
 set local role authenticated;
 select public.fasting_end(:'today'::date) as e3 \gset
 select is((:'e3'::jsonb ->> 'streak')::int, 3, 'A day on plan after yesterday''s makes 3');
 select is((:'e3'::jsonb ->> 'milestone_bones')::int, 25, 'Day 3 pays the streak bonus');
-select is((:'e3'::jsonb ->> 'bones')::int, 25, 'A 30 h fast pays the 20 h amount, no more');
+select is((:'e3'::jsonb ->> 'bones')::int, 25, 'A fast of over a day pays the 20 h amount, no more');
 reset role;
 
 -- Rest days and the weekly free miss (Mon 16 Nov 2026 onward).
