@@ -47,7 +47,7 @@ export function RecordReps({ onRecord, onReps }: { onRecord: () => void; onReps:
     <View style={styles.row}>
       <Pressable onPress={onRecord} style={styles.tile} accessibilityRole="button">
         <PersonSimpleWalkIcon size={24} color={colors.accentActive} weight="bold" />
-        <Text style={styles.title}>Start an activity</Text>
+        <Text style={styles.title}>Record an activity</Text>
         <Text style={styles.sub}>Walk, run, hike or ride</Text>
       </Pressable>
       <Pressable onPress={onReps} style={styles.tile} accessibilityRole="button">

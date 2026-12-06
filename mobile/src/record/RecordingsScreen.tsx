@@ -71,7 +71,7 @@ export function RecordingsScreen({ onBack, onRecord }: { onBack: () => void; onR
           ListEmptyComponent={
             <View style={{ gap: 12, paddingTop: 20 }}>
               <Text style={styles.sub}>Nothing recorded yet. Start a walk, run, hike or ride and it shows here, with your hound on the route.</Text>
-              <Button label="Start an activity" onPress={onRecord} />
+              <Button label="Record an activity" onPress={onRecord} />
             </View>
           }
           ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 16 }} /> : null}
