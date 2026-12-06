@@ -20,8 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ArrowLeftIcon, BoneIcon, CheckCircleIcon, GhostIcon,
   LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon } from 'phosphor-react-native';
-import { HAS_3D } from '../health/nativeBuild';
-import { isStagingApp } from '../lib/appVersion';
+import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -177,6 +176,8 @@ export function KennelScreen({
   onOpenFriend?: (h: ParkHound) => void;
 }) {
   const { colors, text } = useTheme();
+  // Fetch Trail's row: a 1.3.0 build while Admin's switch is on.
+  const { open: fetchOpen } = useFetchTrailState();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currencyName = useCurrencyName();
   const water = useWater();
@@ -885,7 +886,7 @@ export function KennelScreen({
           <HomeButton />
         </View>
 
-        {onOpenFetchTrail && HAS_3D && isStagingApp() && (
+        {onOpenFetchTrail && fetchOpen && (
           <Pressable onPress={onOpenFetchTrail} style={styles.fetchRow} accessibilityRole="button" accessibilityLabel={`Fetch Trail: take ${kennel.name} for a run`}>
             <PersonSimpleRunIcon size={20} color={colors.accentActive} weight="bold" />
             <View style={{ flex: 1 }}>

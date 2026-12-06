@@ -100,7 +100,10 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
         </View>
       ))}
       <View style={styles.switchRow}>
-        <Text style={[styles.value, { flex: 1 }]}>Fetch Trail is open</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.value}>Fetch Trail is open</Text>
+          <Text style={styles.label}>Shows on every 1.3.0 phone, staging and production, while on: the Kennel's row and Today's Hound card. Off hides it and stops new runs.</Text>
+        </View>
         <Switch value={data.config.enabled} disabled={saving} onValueChange={(v) => save({ enabled: v })} accessibilityLabel="Fetch Trail is open" />
       </View>
       <Text style={styles.label}>Gear: Move points for one of each (today's bag, 5 of each at most)</Text>
