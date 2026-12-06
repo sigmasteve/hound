@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
 import { Card } from './Card';
+import { HowToPlayAdminLine } from './HowToPlay';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getShootoutOverview, ZONE_NAMES, type ShootoutOverview } from '../challenges/shootoutApi';
@@ -61,6 +62,7 @@ export function ShootoutAdminCard({ onChanged }: { onChanged?: (o: ShootoutOverv
         ['Perfect strikes', `${data.perfect7d.toLocaleString()} (${pct(data.perfect7d, data.kicks7d)} of kicks)`],
         ['Golden balls', `${data.goldenScored7d.toLocaleString()} scored this week`],
         ['Workout pace', `${data.paced7d.toLocaleString()} kicks with a strength workout behind them`],
+        ['Curled kicks', `${data.curled7d.toLocaleString()} this week (${pct(data.curled7d, data.kicks7d)}) by ${data.curledPeople7d} · ${data.bent7d.toLocaleString()} bent into the corner: ${data.bentScored7d} scored, ${data.bentSaved7d} saved`],
         ['Where they aim', aimed > 0 ? data.zones7d.map((n, i) => `${ZONE_NAMES[i]} ${pct(n, aimed)}`).join(' · ') : '–'],
         ['Prizes paid', `${data.prizeBonesAll.toLocaleString()} Bones, all time`],
         ['Per player', data.avgGoals == null ? '–' : `${data.avgGoals.toFixed(1)} goals on average`],
@@ -71,8 +73,9 @@ export function ShootoutAdminCard({ onChanged }: { onChanged?: (o: ShootoutOverv
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Hound Shootout</Text>
+      <HowToPlayAdminLine game="shootout" />
       <Text style={styles.note}>
-        A Global Hound Challenge: publish it from Create (Global) with the Hound Shootout template. Steps buy the kicks, 1 per 1,000, up to 20 a day.
+        A Global Hound Challenge: publish it from Create (Global) with the Hound Shootout template. Steps (or Move points) buy the kicks, 1 per 1,000, up to 20 a day.
       </Text>
       {error ? (
         <Text style={styles.note}>{error}</Text>
