@@ -70,6 +70,9 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const [tilt, setTilt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chase, setChase] = useState<{ secs: number; close: number } | null>(null);
+  // The run just ended, for the card over the trail (Steve: "shouldn't there
+  // be something to either start again or something under the message").
+  const [result, setResult] = useState<{ score: number; meters: number; treats: number; newBest: boolean } | null>(null);
   const flash = useRef(new Animated.Value(0)).current;
   const trailRef = useRef<TrailHandle>(null);
   const run = useRef<string | null>(null);
@@ -178,6 +181,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       setGolden(0);
       setActive({});
       setChase(null);
+      setResult(null);
       setPaused(false);
       setCount(null);
       trailRef.current?.start(st.speed);
@@ -240,9 +244,11 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     run.current = null;
     try {
       const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash, live.current.doors);
-      say(`${CRASH[live.current.crash]} · ${r.score.toLocaleString()} points${r.newBest ? ', a new best!' : ''}`, r.newBest);
+      say(`${CRASH[live.current.crash]}${r.newBest ? ' · a new best!' : ''}`, r.newBest);
+      setResult({ score: r.score, meters: r.meters, treats: r.treats, newBest: r.newBest });
     } catch {
-      say(`${fetchScore(live.current.meters, live.current.treats).toLocaleString()} points`);
+      say(CRASH[live.current.crash]);
+      setResult({ score: fetchScore(live.current.meters, live.current.treats), meters: live.current.meters, treats: live.current.treats, newBest: false });
     }
     load();
   };
@@ -426,30 +432,23 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
           </View>
         )}
 
-        {phase === 'over' && st && st.board.length > 0 && (
+        {phase === 'over' && (
+          // How the run went, and what next, right under the message. Today's
+          // runs are in their section below the gear.
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Today’s runs</Text>
-            {st.board.slice(0, 6).map((r, i) => (
-              <View key={r.userId} style={styles.boardRow}>
-                <Text style={[styles.rank]}>{i + 1}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.boardName, r.me && { color: '#ffd24a', fontFamily: font.headingSemibold }]} numberOfLines={1}>
-                    {r.me ? 'You' : r.name}
-                  </Text>
-                  <Text style={styles.boardSub}>
-                    {r.meters.toLocaleString()} m · {r.treats} treats
-                  </Text>
-                </View>
-                {r.golden > 0 && (
-                  <View style={styles.rowGap}>
-                    <GoldenBone size={20} />
-                    <Text style={styles.goldCount}>×{r.golden}</Text>
-                  </View>
-                )}
-                <Text style={styles.boardM}>{r.score.toLocaleString()}</Text>
-              </View>
-            ))}
-            <Text style={styles.cardSub}>Score: your meters, worth more as the trail speeds up (×1, up to ×3 at 2 km), plus 5 a treat. Golden Bones a run used are beside it.</Text>
+            <View style={styles.rowBetween}>
+              <Text style={styles.resultScore}>{result ? `${result.score.toLocaleString()} points` : 'Saving your run…'}</Text>
+              {result?.newBest ? <Text style={styles.bestTag}>New best</Text> : null}
+            </View>
+            {result ? (
+              <Text style={styles.cardSub}>
+                {result.meters.toLocaleString()} m · {result.treats} treats{st ? ` · ${placeLine(st)}` : ''}
+              </Text>
+            ) : null}
+            <View style={styles.twoCol}>
+              <Button label="Run again" variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} style={{ flex: 1 }} />
+              <Button label="Done" variant="secondary" onPress={onBack} style={{ flex: 1 }} />
+            </View>
           </View>
         )}
       </View>
@@ -499,9 +498,9 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
           <View style={styles.hint}>
             <Text style={styles.muted}>Swipe to change lanes · up or tap to jump · run through a dog door</Text>
           </View>
-        ) : (
-          <Button label={phase === 'ready' ? 'Start run' : 'Run again'} variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} />
-        )}
+        ) : phase === 'ready' ? (
+          <Button label="Start run" variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} />
+        ) : null}
       </View>
 
       <Modal visible={packs} transparent animationType="slide" onRequestClose={() => setPacks(false)}>
@@ -556,6 +555,8 @@ function makeStyles(colors: Palette) {
     cardSub: { color: '#c9c5e6', fontSize: 12.5 },
     rowGap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     twoCol: { flexDirection: 'row', gap: 8 },
+    resultScore: { color: '#ffd24a', fontSize: 22, fontFamily: font.heading },
+    bestTag: { color: '#1a1208', backgroundColor: '#ffd24a', fontSize: 12, fontFamily: font.heading, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
     boardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     rank: { width: 16, color: '#aaa7c0', fontSize: 14 },
     boardName: { color: '#f2f1f8', fontSize: 14 },
