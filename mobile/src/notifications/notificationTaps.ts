@@ -5,6 +5,7 @@ import { StackActions, type NavigationContainerRefWithCurrent } from '@react-nav
 import type { RootStackParamList } from '../navigation/types';
 import { openOverToday } from '../navigation/openOverToday';
 import { markBroadcastOpened } from '../admin/broadcastApi';
+import { noteRecordingLive } from '../record/recordApi';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -92,6 +93,11 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
     if (typeof data.packId === 'string') return () => ['MoveTogether', { packId: data.packId }];
     return () => ['Move', undefined];
   }
+  // A recording's live notification (0332): tapped, or Finish.
+  if (data.type === 'recording') {
+    if (typeof data.sessionId === 'string') noteRecordingLive(data.sessionId, 'tap');
+    return () => ['Record', undefined];
+  }
   if (data.type === 'fasting') {
     if (typeof data.packId === 'string') return () => ['FastingPack', { packId: data.packId }];
     return () => ['Fasting', undefined];
@@ -133,6 +139,9 @@ export function useNotificationTaps(
     const id = response.notification.request.identifier;
     if (handled.current === id) return;
     handled.current = id;
+    // Pause and Resume on the recording's notification work without opening
+    // a screen (liveRecording.android.ts handles them).
+    if (response.actionIdentifier === 'rec_pause' || response.actionIdentifier === 'rec_resume') return;
     const data = response.notification.request.content.data as Record<string, unknown> | undefined;
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     const route = routeFor(data);

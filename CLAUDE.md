@@ -613,11 +613,25 @@ top of Move, which becomes "Your walk is recording" while one is going).
   opens the recording (`useActiveRecording` in `record/`). It shows then
   even without the Move ring. `note_today_tap` counts 'recording_seen'
   and 'recording' for Customize Today's card on Admin.
+- On the lock screen while it records (0332, Steve, Dec 2026: "can they
+  show up as a live display on the phone lock screen"): on iPhone a Live
+  Activity, the Lock Screen and the Dynamic Island (`record/liveLayout.tsx`,
+  a 'widget' layout through expo-widgets' `createLiveActivity`; 1.3.0's
+  widget extension already carries the Live Activity, so it ships by update,
+  behind `HAS_3D`): the activity, the clock running on its own (a SwiftUI
+  timer), miles and pace, a red dot (amber paused); a tap opens Record
+  (`hound://record?from=live`). On Android a pinned, quiet notification
+  beside the GPS one (`record/liveRecording.android.ts`): the time, miles
+  and pace every 5 s, Pause / Resume without opening Hound, Finish and a tap
+  open Record. Both are driven from the recorder's `emit`
+  (`syncLiveRecording`, `record/liveCard.ts`), so the background location
+  task keeps them current; `note_recording_live` counts them and their taps.
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),
   and the pose model's address and the camera's on/off
-  (`admin_set_rep_config`).
+  (`admin_set_rep_config`); how many were shown live on the lock screen,
+  and the taps on them).
 
 ## Test accounts
 
