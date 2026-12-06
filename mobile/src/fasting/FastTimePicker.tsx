@@ -1,13 +1,22 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 
-// A time between `min` and `max` (0286): the day, then − and + by the
-// hour and 15 minutes, and quick picks. For ending a fast you forgot ("I
-// ate at…", any time back to the start) and fixing a fast's times, so it
-// reaches back days, not just the 12 hours of "I stopped eating at…".
+// A time between `min` and `max` (0286): the day, then the time on wheels
+// (hour, minute, AM/PM; Steve, Dec 2026: "can edit to Fasts or any Fasting
+// specific time, be a picker, instead of 15-min increments"), and quick
+// picks. For ending a fast you forgot ("I ate at…", any time back to the
+// start) and fixing a fast's times, so it reaches back days, not just the
+// 12 hours of "I stopped eating at…". The wheels are plain scroll views, so
+// they come by update (no native picker needed); a time outside min..max
+// springs back to the nearest it may be.
+
+// 12-hour (with AM/PM) or 24-hour, as the phone shows times.
+const TWELVE = /[AaPp]\.?[Mm]/.test(new Date(2026, 0, 1, 13).toLocaleTimeString([], { hour: 'numeric' }));
+const ITEM = 40;
+const SHOWN = 5;
 
 export function whenText(d: Date, now = new Date()): string {
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -57,7 +66,16 @@ export function FastTimePicker({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const now = new Date();
   const clamp = (t: number) => new Date(Math.max(min.getTime(), Math.min(max.getTime(), t)));
-  const step = (minutes: number) => onChange(clamp(value.getTime() + minutes * 60000));
+  // The wheels: set the hour (0-23) or minute on the day already picked.
+  const setTime = (h24: number, m: number) => {
+    const t = new Date(value);
+    t.setHours(h24, m, 0, 0);
+    onChange(clamp(t.getTime()));
+  };
+  const h = value.getHours();
+  const pm = h >= 12;
+  const hours = TWELVE ? Array.from({ length: 12 }, (_, i) => String(i === 0 ? 12 : i)) : Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+  const hourIdx = TWELVE ? h % 12 : h;
 
   // The days it can be on, oldest first (at most a week's worth shown).
   const days: Date[] = [];
@@ -70,21 +88,6 @@ export function FastTimePicker({
     onChange(clamp(t.getTime()));
   };
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  const btn = (label: string, minutes: number, a11y: string) => {
-    const off = minutes < 0 ? value.getTime() <= min.getTime() : value.getTime() >= max.getTime();
-    return (
-      <Pressable
-        onPress={() => step(minutes)}
-        disabled={off}
-        style={[styles.stepBtn, off && { opacity: 0.35 }]}
-        accessibilityRole="button"
-        accessibilityLabel={a11y}
-      >
-        <Text style={styles.stepText}>{label}</Text>
-      </Pressable>
-    );
-  };
-
   return (
     <View style={{ gap: 10 }}>
       {days.length > 1 && (
@@ -100,18 +103,20 @@ export function FastTimePicker({
           ))}
         </View>
       )}
-      <View style={{ alignItems: 'center' }}>
-        <Text style={styles.timeBig} numberOfLines={1}>
-          {value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-        </Text>
-        <Text style={styles.small}>{agoText(value, now)}</Text>
+      <View style={styles.wheels}>
+        <View style={styles.band} pointerEvents="none" />
+        <Wheel
+          items={hours}
+          index={hourIdx}
+          onPick={(i) => setTime(TWELVE ? (i % 12) + (pm ? 12 : 0) : i, value.getMinutes())}
+          label="Hour"
+          styles={styles}
+        />
+        <Text style={styles.colon}>:</Text>
+        <Wheel items={MINUTES} index={value.getMinutes()} onPick={(i) => setTime(h, i)} label="Minute" styles={styles} />
+        {TWELVE && <Wheel items={['AM', 'PM']} index={pm ? 1 : 0} onPick={(i) => setTime((h % 12) + (i === 1 ? 12 : 0), value.getMinutes())} label="AM or PM" styles={styles} />}
       </View>
-      <View style={styles.timeRow}>
-        {btn('−1 h', -60, 'An hour earlier')}
-        {btn('−15', -15, '15 minutes earlier')}
-        {btn('+15', 15, '15 minutes later')}
-        {btn('+1 h', 60, 'An hour later')}
-      </View>
+      <Text style={[styles.small, { textAlign: 'center' }]}>{agoText(value, now)}</Text>
       {picks.length > 0 && (
         <View style={styles.chips}>
           {picks
@@ -133,20 +138,86 @@ function Chip({ label, on, onPress, styles }: { label: string; on: boolean; onPr
   );
 }
 
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
+// One wheel: a column that snaps to an item, the picked one in the band
+// across the middle. It follows `index` when the time changes from outside
+// (a day, a quick pick, or springing back inside min..max).
+function Wheel({ items, index, onPick, label, styles }: { items: string[]; index: number; onPick: (i: number) => void; label: string; styles: ReturnType<typeof makeStyles> }) {
+  const ref = useRef<ScrollView>(null);
+  const shown = useRef(index);
+  // Every render, not only when index changes: a pick that springs back to
+  // the item it was already on must still roll the wheel back.
+  useEffect(() => {
+    if (shown.current !== index) {
+      shown.current = index;
+      ref.current?.scrollTo({ y: index * ITEM, animated: true });
+    }
+  });
+  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.max(0, Math.min(items.length - 1, Math.round(e.nativeEvent.contentOffset.y / ITEM)));
+    if (i !== shown.current) {
+      shown.current = i;
+      onPick(i);
+    } else ref.current?.scrollTo({ y: i * ITEM, animated: true });
+  };
+  return (
+    <View
+      style={styles.wheel}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityValue={{ text: items[index] }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => {
+        const i = e.nativeEvent.actionName === 'increment' ? index + 1 : index - 1;
+        if (i >= 0 && i < items.length) onPick(i);
+      }}
+    >
+      <ScrollView
+        ref={ref}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ITEM}
+        decelerationRate="fast"
+        nestedScrollEnabled
+        contentOffset={{ x: 0, y: index * ITEM }}
+        // Android may not take contentOffset: put it in place once laid out.
+        onLayout={() => ref.current?.scrollTo({ y: shown.current * ITEM, animated: false })}
+        contentContainerStyle={{ paddingVertical: ((SHOWN - 1) / 2) * ITEM }}
+        onMomentumScrollEnd={settle}
+        onScrollEndDrag={(e) => {
+          // No fling: settle here; a fling settles when it stops.
+          const v = e.nativeEvent.velocity?.y ?? 0;
+          if (Math.abs(v) < 0.05) settle(e);
+        }}
+      >
+        {items.map((t, i) => (
+          <Pressable key={t} style={styles.wheelItem} onPress={() => onPick(i)} importantForAccessibility="no">
+            <Text style={[styles.wheelText, i === index && styles.wheelTextOn]}>{t}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    stepBtn: {
-      flex: 1,
-      minHeight: 44,
+    wheels: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: ITEM * SHOWN },
+    band: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: ((SHOWN - 1) / 2) * ITEM,
+      height: ITEM,
       borderRadius: 12,
       backgroundColor: withAlpha(colors.accentActive, 0.12),
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 6,
     },
-    stepText: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.accentActive },
-    timeBig: { fontSize: 26, fontFamily: font.headingSemibold, color: colors.text },
+    wheel: { width: 72, height: ITEM * SHOWN },
+    wheelItem: { height: ITEM, alignItems: 'center', justifyContent: 'center' },
+    wheelText: { fontSize: 20, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.35) },
+    wheelTextOn: { color: colors.text, fontSize: 24 },
+    colon: { fontSize: 24, fontFamily: font.headingSemibold, color: colors.text },
     small: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     // The same chips as the Fasting screen's.
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
