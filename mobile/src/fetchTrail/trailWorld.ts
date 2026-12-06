@@ -116,6 +116,12 @@ export class TrailWorld {
   private rocketT = 0;
   private magnetT = 0;
   private spring = false;
+  // A jump in the air (Steve, Dec 2026: "my daughter testing said you can't
+  // double jump and she crashes"): one more each time you leave the ground,
+  // and a tap just before landing jumps as you land.
+  private airJumps = 0;
+  private jumpBuf = 0;
+  private flipT = 0;
   private safeT = 0;
   private items: Item[] = [];
   private lastMeters = -1;
@@ -528,7 +534,7 @@ export class TrailWorld {
     this.items = [];
     if (this.chase) this.root.remove(this.squirrel);
     this.chase = null;
-    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, spring: false, safeT: 0, lastMeters: -1, downSaid: false });
+    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, spring: false, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
     this.doors = { skip: 0, room: 0, squirrel: 0, caught: 0 };
     this.tint(null);
     this.running = true;
@@ -544,7 +550,19 @@ export class TrailWorld {
   }
 
   jump() {
-    if (!this.running || this.rocketT > 0 || this.y > 0) return;
+    if (!this.running || this.rocketT > 0) return;
+    if (this.y > 0) {
+      // In the air: the double jump, a flip and a lift that keeps you over a
+      // second log (at most about 1.56 m, so bushes still need going round
+      // or Spring paws); else remember the tap for the landing.
+      if (this.airJumps > 0) {
+        this.airJumps -= 1;
+        this.vy = 5;
+        this.flipT = 0.4;
+      } else this.jumpBuf = 0.15;
+      return;
+    }
+    this.airJumps = 1;
     if (this.spring) {
       this.spring = false;
       this.vy = 13;
@@ -970,6 +988,9 @@ export class TrailWorld {
     });
     this.dust.forEach((m) => (m.visible = extra === 'extra_dust'));
     this.rig.position.y = (this.preview ? 0.32 : base) + (run && this.y === 0 && !riding ? Math.abs(Math.sin(ph)) * 0.08 : 0);
+    // The double jump's twirl.
+    this.flipT = Math.max(0, this.flipT - dt);
+    this.rig.rotation.y = this.flipT > 0 ? (1 - this.flipT / 0.4) * Math.PI * 2 : 0;
     this.hound.position.set(this.x, this.y, 0);
     this.hound.visible = this.safeT === 0 || Math.floor(this.t * 12) % 2 === 0;
     if (this.preview) {
@@ -1071,6 +1092,14 @@ export class TrailWorld {
       this.vy -= 26 * dt;
       this.y = Math.max(0, this.y + this.vy * dt);
       if (this.y === 0) this.vy = 0;
+      // A tap just before landing jumps as you land.
+      if (this.jumpBuf > 0) {
+        this.jumpBuf = Math.max(0, this.jumpBuf - dt);
+        if (this.y === 0) {
+          this.jumpBuf = 0;
+          this.jump();
+        }
+      }
     }
     // When the lanes change under your hound, it moves to the nearest one.
     const here = laneCount(this.dist);
@@ -1119,7 +1148,7 @@ export class TrailWorld {
           }
           continue;
         }
-        const hit = (it.kind === 'log' || it.kind === 'fence') ? h < 0.55 : it.kind === 'root' ? h < 0.4 : it.kind === 'bush' ? h < 1.3 : false;
+        const hit = (it.kind === 'log' || it.kind === 'fence') ? h < 0.55 : it.kind === 'root' ? h < 0.4 : it.kind === 'bush' ? h < 1.6 : false;
         if (!pickup && hit && this.rocketT === 0 && this.safeT === 0) {
           if (this.boardT > 0) {
             this.boardT = 0;

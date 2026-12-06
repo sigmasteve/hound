@@ -1,5 +1,5 @@
 -- 0317: recording a walk, run, hike or ride, and counting reps.
-select plan(25);
+select plan(26);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -51,6 +51,14 @@ update public.move_sessions set started_at = now() - interval '20 minutes' where
 select tests.sign_in(:'ann');
 set local role authenticated;
 select is((public.move_record_finish(:'ride', 20, 5.2, 120, null, '[]', false, :'today') ->> 'pts')::int, 20 * 195, 'A 20-minute ride: 20 × 195');
+
+-- A ride across midnight keeps its points, on the day it started (0329).
+select (public.move_record_start('ride') ->> 'id') as ride2 \gset
+reset role;
+update public.move_sessions set started_at = (:'today'::date::timestamp - interval '10 minutes') at time zone 'UTC' where id = :'ride2';
+select tests.sign_in(:'ann');
+set local role authenticated;
+select is((public.move_record_finish(:'ride2', 20, 5.2, 120, null, '[]', false, :'today') ->> 'pts')::int, 20 * 195, 'A ride started before midnight: still 20 × 195');
 
 -- Starting a new recording closes one left open.
 select (public.move_record_start('run') ->> 'id') as run1 \gset
