@@ -289,7 +289,7 @@ own 3D runner, not a challenge: always open, from the Kennel (a row under
 its header, staging and `HAS_3D` only for now). Three lanes seen from
 behind your hound in its Kennel look (`houndLookOf`): swipe for a lane (or
 tilt, `expo-sensors`), up or tap to jump logs (tap again in the air for a double jump, with a twirl: one a jump, up to about 1.56 m, so bushes, now 1.6 m to match how they're drawn, still need going round or Spring paws; a tap just before landing jumps on landing; Steve's daughter, Dec 2026: "you can't double jump and she crashes"), go round bushes, grab
-treats, a stick every 200 m. `trailWorld.ts` is the plain three.js world
+treats, a stick every 200 m. A pause button (bottom left; Steve: "Can we add a pause button?") holds the world still (`TrailWorld.pause`: no time, gear, chase or input), with Resume (a 3-2-1) and End run; leaving Hound mid-run pauses it. `trailWorld.ts` is the plain three.js world
 (loaded only behind `HAS_3D`, through `FetchTrail3D.tsx`'s React Three
 Fiber canvas); the screen hands out gear and hears back through
 `onEvent`. Today's Move points fill the gear bag (`fetch_gear`: a

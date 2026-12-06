@@ -22,6 +22,7 @@ export interface TrailHandle {
   revive(): void;
   meters(): number;
   doors(): DoorsUsed;
+  pause(on: boolean): void;
 }
 
 export interface FetchTrail3DProps {
@@ -60,6 +61,7 @@ export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function 
       revive: () => world.revive(),
       meters: () => world.meters,
       doors: () => world.doorsUsed(),
+      pause: (on) => world.pause(on),
     }),
     [world],
   );
