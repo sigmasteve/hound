@@ -950,8 +950,10 @@ off for everyone until they turn it on, saved per account (0278,
 review, Step rank, Journey, the Goals card (0287: the Goals tile from
 before Your day, rings or hound trails, `GoalsTile` in
 `home/TodayTiles.tsx`; Steve, Nov 2026: some users liked it), the Fasting card, holiday decorations, and
-your hound at the top (`hound_top`); the one line (`one_line`) is a
-switch there too, but on until turned off. A new extra joins `TODAY_EXTRAS`,
+your hound at the top (`hound_top`), and the one line (`one_line`; it was
+on until turned off, and since 0342 it's off like the rest, Steve, Dec
+2026: "the Today page has too many words"; Admin counts who turned it on,
+`line_on`). A new extra joins `TODAY_EXTRAS`,
 `set_today_prefs`'s keys and `admin_today_overview` (Admin → Overview →
 Status → Customize Today, which also counts Your day's taps). Customize
 Today opens with Look: Dark / Light, for all of Hound on this phone (Steve,
@@ -970,9 +972,21 @@ more than steps should see a score for it; what workouts added is on the
 Move screen it opens); water is a slim row like Breathless minutes
 unless Big panel is picked; the hound is one line on an ordinary day; Up
 next has one count and, with two or more games, "Play your turns" as its
-one big button; the Challenges tile is one line ("3rd in ... · 96
-behind", `shortStanding` in `home/tileLines.ts`) and Step rank drops the
-steps; the top bar's Level and Bones are one chip with two taps.
+one big button; the top bar's Level and Bones are one chip with two taps.
+Pictures over words (0343's batch; Steve, Dec 2026: "the Today page has
+too many words", option 3 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY,
+"cleaner since most people will be in at least 2-3 Global challenges"):
+the Challenges tile ("Challenges · 4") is each running challenge's game
+icon with your place under it ("2nd"), or its short name where Today has
+no place (a game ranks on its own board), and the short names in a line
+(`ChallengeIcons` in `home/TodayPictures.tsx`; icons and short names are
+`kindIcon` / `kindShort` in `data/challengeIcons.ts`); Step rank ("Step
+rank · #1 of 38") is the friends just above and below you on today's
+steps, you highlighted (`StepNeighbors`, `my_step_neighbors`, 0343:
+friends only, since Hound shows no stranger's name or steps), or the
+number as before with no friend walking; and Up next with two or more
+games shows them as icons with short names under Play your turns ("PPK ·
+Lanes", +N more) instead of a sentence.
 
 Above the scrolling grid, outside it, one notice at a time
 (`components/NoticeSlot.tsx`: the first of these that wants to show; the
@@ -1004,9 +1018,8 @@ Inside the scroll, in order:
   comes into view after a time picked at random between 7 AM and 9 PM
   (`useHoundSaysIt`, kept on the phone), so it's a surprise tied to when
   someone opens Hound. Taps and the hound's days count for Admin (0283,
-  Customize Today's card). It's Customize Today's one switch that starts
-  on (`one_line`, Steve: "make it a switch"): on until someone turns it
-  off, and Admin counts who did (`line_off`).
+  Customize Today's card). It's a Customize Today switch (`one_line`),
+  off until turned on since 0342.
 0. A holiday theme's countdown pill and garland, only while one is
    scheduled (Admin → Holiday themes, 0184) and only for people who
    turned Holiday decorations on (an extra). Decoration only: the tiles
@@ -1064,6 +1077,15 @@ Inside the scroll, in order:
      here; they're on the Fasting screen. Dots under it; the
      phone remembers which was showing (`useTodayTopCard` in
      `home/todayPrefs.ts`), and tapping it opens Fasting.
+   - The Kennel and Fetch Trail, two tiles side by side (0342's batch;
+     Steve, Dec 2026: Fetch Trail is "pretty popular, so I want to make it
+     more prominent"; option D of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY;
+     `home/KennelTrailPair.tsx`): each a picture across its top (your
+     hound in its yard; your hound on the trail with a RUN badge) and a
+     name and one line ("Alfie is hungry", "5th of 8 today"). Right under
+     Your day, above Up next, wherever Fetch Trail is open (a 1.3.0 build
+     and Admin's switch, `useFetchTrailState`); the hound strip (6.) then
+     doesn't show. Taps count as `hound_strip` and `fetch_trail`.
    - Up next (it was Needs you), full width, while anything is waiting
      (`UpNextTile` in `src/home/NeedsYouTile.tsx`, the streamlining's
      second part, 0279): the one most urgent turn, with its button that
@@ -1137,7 +1159,9 @@ Inside the scroll, in order:
    · 1st has 9,102"), your row (the leader's before your first run) and
    Run, which opens it; only where Fetch
    Trail is open (a 1.3.0 build and Admin's switch), counted by
-   `note_today_tap('fetch_trail')`.
+   `note_today_tap('fetch_trail')`. Where it's open, the Kennel and Fetch
+   Trail pair under Your day takes the strip's place, so this card shows
+   only where Fetch Trail isn't.
 7. "Customize Today ›", which opens Customize Today.
 
 What each sheet holds:

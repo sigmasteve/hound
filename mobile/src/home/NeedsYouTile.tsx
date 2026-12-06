@@ -4,7 +4,7 @@ import { BellRingingIcon, BellSlashIcon, CaretRightIcon, PlayIcon, TimerIcon } f
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIcons';
+import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON, kindIcon, kindShort } from '../data/challengeIcons';
 import type { PendingAction } from '../challenges/pendingActions';
 import { Tile } from './TodayTiles';
 import { ACTION_VERB, actionLine, isLiveClock, isUrgent } from './needsYouActions';
@@ -37,7 +37,11 @@ export function UpNextTile({
   onPlay,
   onOpen,
   onMute,
+  games = [],
 }: {
+  // The games waiting, in order (Play your turns' queue): an icon and a
+  // short name each under the button (Steve, Dec 2026: "Trim UP NEXT").
+  games?: { kind: PendingAction['challengeKind']; name: string; live: boolean }[];
   // Everything waiting, for the badge.
   count: number;
   // The top turn, or null when no game is waiting (or they're quieted).
@@ -95,10 +99,24 @@ export function UpNextTile({
               <Text style={[styles.playBigText, { color: ink }]}>Play your turns ({turns})</Text>
             </Pressable>
             <View style={styles.firstRow}>
-              <Text style={styles.firstText} numberOfLines={2} onPress={onOpen}>
-                {isLiveClock(next.kind) ? '⏱ ' : ''}
-                <Text style={styles.firstName}>{next.challengeName}</Text> · {actionLine(next)}, then {turns - 1} more game{turns - 1 === 1 ? '' : 's'}
-              </Text>
+              {/* The games, as icons with short names (the sheet has the rest). */}
+              <Pressable onPress={onOpen} style={styles.chips} accessibilityRole="button" accessibilityLabel={`Waiting: ${games.map((g) => g.name).join(', ')}`}>
+                {games.slice(0, 3).map((g, i) => {
+                  const GameIcon = kindIcon(g.kind);
+                  return (
+                    <View key={`${g.name}-${i}`} style={styles.chip}>
+                      <View style={[styles.chipIcon, i === 0 && styles.chipFirst]}>
+                        <GameIcon size={14} color={i === 0 ? '#1b1d29' : colors.text} weight="bold" />
+                      </View>
+                      <Text style={styles.chipText} numberOfLines={1}>
+                        {g.live ? '⏱ ' : ''}
+                        {kindShort(g.kind, g.name)}
+                      </Text>
+                    </View>
+                  );
+                })}
+                {games.length > 3 && <Text style={styles.chipText}>+{games.length - 3}</Text>}
+              </Pressable>
               {more && (
                 <Pressable onPress={onOpen} style={styles.moreShort} accessibilityRole="button" accessibilityLabel={more} hitSlop={8}>
                   <Text style={styles.moreText}>{more.replace(/:.*$/, '')}</Text>
@@ -186,8 +204,11 @@ function makeStyles(colors: Palette) {
     playBig: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, marginTop: 4, borderRadius: 12, backgroundColor: withAlpha(ORANGE, 0.16) },
     playBigText: { fontFamily: font.headingSemibold, fontSize: 15.5 },
     firstRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
-    firstText: { flex: 1, fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
-    firstName: { fontFamily: font.headingSemibold, color: colors.text },
+    chips: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+    chipIcon: { width: 26, height: 26, borderRadius: 8, backgroundColor: withAlpha(colors.text, 0.1), alignItems: 'center', justifyContent: 'center' },
+    chipFirst: { backgroundColor: '#f0c24a' },
+    chipText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text, flexShrink: 1 },
     moreShort: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
     more: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minHeight: 40 },
     moreText: { flexShrink: 1, fontFamily: font.headingSemibold, fontSize: 13, color: colors.accentActive, textAlign: 'right' },

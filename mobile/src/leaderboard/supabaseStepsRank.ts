@@ -95,3 +95,27 @@ export async function getMyDailyStepRankChange(): Promise<StepRankChange | null>
 export function getMyWeeklyStepRank(): Promise<StepRank | null> {
   return callRank('my_weekly_step_rank');
 }
+
+// The friends just above and below you on today's steps (0343), for
+// Today's Step rank tile: three rows round you, you among them, and how
+// many friends walked today. Empty before your steps sync.
+export interface StepNeighborRow {
+  place: number;
+  name: string;
+  initials: string;
+  steps: number;
+  me: boolean;
+}
+export async function getMyStepNeighbors(): Promise<{ rows: StepNeighborRow[]; friends: number }> {
+  const data = (await rpcForDay('my_step_neighbors')) as { rows?: any[]; friends?: number } | null;
+  return {
+    rows: (data?.rows ?? []).map((r) => ({
+      place: Number(r.place ?? 0),
+      name: String(r.name ?? 'Someone'),
+      initials: String(r.initials ?? ''),
+      steps: Number(r.steps ?? 0),
+      me: !!r.me,
+    })),
+    friends: Number(data?.friends ?? 0),
+  };
+}

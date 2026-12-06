@@ -4,8 +4,9 @@ import { supabase } from '../lib/supabase';
 
 // Customize Today (0278, the streamlining, Steve Nov 2026): Today opens
 // on the basics, and the extras are switches here, off for everyone until
-// they turn one on. The one line at the top (0283) is the one switch
-// that's on until it's turned off. Saved per account on the server, with a copy on the
+// they turn one on. The one line at the top (0283) was on until turned
+// off; since 0342 (Steve, Dec 2026: "the Today page has too many words")
+// it's off until turned on, like the rest. Saved per account on the server, with a copy on the
 // phone so Today doesn't wait for it (and works offline).
 // water_big isn't a switch: it's Customize Today's "Water on Your day"
 // choice (0318, Steve, Dec 2026): the big panel with the glass instead of
@@ -14,7 +15,7 @@ export type TodayExtra = 'one_line' | 'week' | 'rank' | 'journey' | 'goals_card'
 export type TodayExtras = Record<TodayExtra, boolean>;
 
 export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big'>; label: string; detail: string }[] = [
-  { id: 'one_line', label: 'Your day in one line', detail: 'The sentence at the top, with links. On until you turn it off.' },
+  { id: 'one_line', label: 'Your day in one line', detail: 'The sentence at the top, with links.' },
   { id: 'week', label: 'Week in review', detail: 'Last week’s recap, Monday until Tuesday noon.' },
   { id: 'rank', label: 'Step rank', detail: 'Where today’s steps put you among your friends.' },
   { id: 'journey', label: 'Journey', detail: 'Your Journey’s next stop, when you’re on one.' },
@@ -24,8 +25,8 @@ export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big'>; label: string
   { id: 'hound_top', label: 'Your hound at the top', detail: 'Its strip above Up next instead of at the bottom.' },
 ];
 
-// Before anything's saved: the one line on, every extra off.
-export const NO_EXTRAS: TodayExtras = { one_line: true, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, water_big: false };
+// Before anything's saved: every extra off, the one line too (0342).
+export const NO_EXTRAS: TodayExtras = { one_line: false, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, water_big: false };
 
 const KEY = 'today:extras';
 let cache: TodayExtras | null = null;

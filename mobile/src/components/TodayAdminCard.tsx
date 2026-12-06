@@ -19,6 +19,7 @@ export interface TodayOverview {
   extras: Record<Exclude<TodayExtra, 'water_big'>, number>;
   // The one line is on unless turned off (0283): how many turned it off.
   lineOff: number;
+  lineOn: number;
   // 0318: water on Your day, among people with a water goal.
   water: { big: number; slim: number };
   taps7d: Record<string, { people: number; taps: number }>;
@@ -77,6 +78,7 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
             TODAY_EXTRAS.map((x) => x.id).map((k) => [k, Number(raw.extras?.[k] ?? 0)]),
           ) as TodayOverview['extras'],
           lineOff: Number(raw.line_off ?? 0),
+          lineOn: Number(raw.line_on ?? 0),
           water: { big: Number(raw.water?.big ?? 0), slim: Number(raw.water?.slim ?? 0) },
           taps7d: Object.fromEntries(
             Object.entries<any>(raw.taps_7d ?? {}).map(([k, v]) => [k, { people: Number(v.people), taps: Number(v.taps) }]),
@@ -112,7 +114,7 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
           {TODAY_EXTRAS.map((x) => (
             <View key={x.id} style={styles.row}>
               <Text style={styles.label}>{x.label}</Text>
-              <Text style={styles.value}>{x.id === 'one_line' ? `${data.lineOff} turned it off` : `${data.extras[x.id]} on`}</Text>
+              <Text style={styles.value}>{x.id === 'one_line' ? `${data.lineOn} turned it on` : `${data.extras[x.id]} on`}</Text>
             </View>
           ))}
           <View style={styles.row}>
