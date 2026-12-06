@@ -11,7 +11,9 @@ import type { FetchState } from './fetchApi';
 // leaderboard" ... "yes add it"): everyone's best run today by score, with
 // its meters, treats and the Golden Bones it used, and your own place under
 // the list when you're further down. On the Fetch Trail screen (the top 10)
-// and, compact, on Today's Hound card (the top 3).
+// and, as one row, on Today's Hound card: yours, or before your first run
+// the leader's (Steve, Dec 2026: the card "should NOT expand much larger
+// than this").
 
 export function GoldenBone({ size = 30 }: { size?: number }) {
   return (
@@ -31,7 +33,16 @@ export function placeLine(st: FetchState): string {
 
 type Row = { key: string; place: number; name: string; score: number; meters: number; treats: number; golden: number; me: boolean };
 
-export function FetchBoard({ st, limit = 10, compact = false }: { st: FetchState; limit?: number; compact?: boolean }) {
+// The Hound card's line: your place today against everyone, and the
+// leader's score when it isn't you.
+export function todayLine(st: FetchState): string {
+  const lead = st.board[0];
+  if (st.myPlace != null && st.myPlace > 1 && lead) return `${placeLine(st)} · 1st has ${lead.score.toLocaleString()}`;
+  return placeLine(st);
+}
+
+// one: a single row (Today's Hound card), yours or else the leader's.
+export function FetchBoard({ st, limit = 10, compact = false, one = false }: { st: FetchState; limit?: number; compact?: boolean; one?: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors, compact), [colors, compact]);
   const rows: Row[] = st.board.slice(0, limit).map((r, i) => ({ key: r.userId, place: i + 1, name: r.me ? 'You' : r.name, score: r.score, meters: r.meters, treats: r.treats, golden: r.golden, me: r.me }));
@@ -41,6 +52,7 @@ export function FetchBoard({ st, limit = 10, compact = false }: { st: FetchState
       ? { key: 'me', place: st.myPlace, name: 'You', score: st.best.score, meters: st.best.meters, treats: st.best.treats, golden: st.best.golden, me: true }
       : null;
   if (!rows.length) return null;
+  const single = one ? (rows.find((r) => r.me) ?? mine ?? rows[0]) : null;
   const row = (r: Row) => (
     <View key={r.key} style={styles.row} accessibilityLabel={`${ordinal(r.place)}, ${r.name}, ${r.score} points, ${r.meters} meters, ${r.treats} treats${r.golden ? `, ${r.golden} Golden Bones` : ''}`}>
       <Text style={styles.rank}>{r.place}</Text>
@@ -63,6 +75,7 @@ export function FetchBoard({ st, limit = 10, compact = false }: { st: FetchState
       <Text style={[styles.score, r.me && styles.me]}>{r.score.toLocaleString()}</Text>
     </View>
   );
+  if (single) return <View style={styles.list}>{row(single)}</View>;
   return (
     <View style={styles.list}>
       {rows.map(row)}

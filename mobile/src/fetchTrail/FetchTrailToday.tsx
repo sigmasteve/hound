@@ -9,11 +9,12 @@ import { HAS_3D } from '../health/nativeBuild';
 import { isStagingApp } from '../lib/appVersion';
 import { noteTodayTap } from '../home/todayExtras';
 import { getFetchState, type FetchState } from './fetchApi';
-import { FetchBoard, placeLine } from './FetchBoard';
+import { FetchBoard, todayLine } from './FetchBoard';
 
 // Fetch Trail on Today's Hound card (0328; Steve, Dec 2026: "I also want
 // Fetch Trail to be on the Today screen on the Hound card ... and the
-// leaderboard as well"): where you stand today and the top three, and a tap
+// leaderboard as well"): where you stand today against everyone, in one line
+// and one row (Steve: it "should NOT expand much larger than this"), and a tap
 // takes your hound for a run. Only where Fetch Trail is open (staging and a
 // 1.3.0 build, like the Kennel's row), and read again whenever Today comes
 // back into view, so a run just finished shows.
@@ -39,7 +40,6 @@ export function FetchTrailToday({ houndName, onOpen }: { houndName: string; onOp
   );
 
   if (!fetchTrailOnToday() || !st || st.enabled === false) return null;
-  const best = st.best?.score ?? 0;
   return (
     <Pressable
       onPress={() => {
@@ -48,7 +48,7 @@ export function FetchTrailToday({ houndName, onOpen }: { houndName: string; onOp
       }}
       style={({ pressed }) => [styles.box, pressed && { opacity: 0.85 }]}
       accessibilityRole="button"
-      accessibilityLabel={`Fetch Trail. ${placeLine(st)}. Take ${houndName} for a run`}
+      accessibilityLabel={`Fetch Trail. ${todayLine(st)}. Take ${houndName} for a run`}
     >
       <View style={styles.head}>
         <Text style={styles.title}>Fetch Trail</Text>
@@ -56,10 +56,9 @@ export function FetchTrailToday({ houndName, onOpen }: { houndName: string; onOp
         <CaretRightIcon size={13} color={colors.accentActive} />
       </View>
       <Text style={styles.line} numberOfLines={1}>
-        {placeLine(st)}
-        {best > 0 ? ` · best ${best.toLocaleString()}` : ''}
+        {todayLine(st)}
       </Text>
-      <FetchBoard st={st} limit={3} compact />
+      <FetchBoard st={st} compact one />
     </Pressable>
   );
 }
