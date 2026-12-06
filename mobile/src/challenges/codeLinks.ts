@@ -1,3 +1,5 @@
+import { getActiveRecording } from '../record/recorder';
+import { noteRecordingLive } from '../record/recordApi';
 import { openOverToday } from '../navigation/openOverToday';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
@@ -48,6 +50,16 @@ export function useChallengeCodeLinks(
       // With Today right under it, so Back is one tap home.
       if (fasting) openOverToday(navigationRef, 'Fasting');
       else openOverToday(navigationRef, 'Move', { log: true });
+      return;
+    }
+    // The recording's Live Activity on the iPhone's Lock Screen (0332).
+    if (/^hound(-staging)?:\/\/record/i.test(url)) {
+      if (/[?&]from=live/.test(url)) {
+        getActiveRecording()
+          .then((r) => r && noteRecordingLive(r.sessionId, 'tap'))
+          .catch(() => {});
+      }
+      openOverToday(navigationRef, 'Record');
       return;
     }
     if (/(^hound(-staging)?:\/\/f\/|houndchallenge\.net\/f\/)/i.test(url)) {

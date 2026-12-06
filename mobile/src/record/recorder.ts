@@ -5,6 +5,7 @@ import { packFunModules, pedometerStepsSince } from '../packFun/packFunSensors';
 import { HAS_HEALTH_WRITE } from '../health/nativeBuild';
 import { addPoint, emptyTrack, metersToFeet, metersToMiles, thin, type RecordKind, type Track } from './track';
 import { cancelRecording, finishRecording, startRecording, type RecordFinish } from './recordApi';
+import { syncLiveRecording } from './liveRecording';
 
 // A walk, run, hike or ride being recorded (0317). Kept on the phone so the
 // background location task (recordTask.ts) and the screen share it, and so
@@ -35,6 +36,8 @@ let chain: Promise<unknown> = Promise.resolve();
 function emit(r: ActiveRecording | null) {
   cache = r;
   for (const l of listeners) l(r);
+  // On the lock screen too (0332): a Live Activity, or Android's notification.
+  syncLiveRecording(r);
 }
 
 export function onRecording(l: (r: ActiveRecording | null) => void): () => void {
@@ -246,3 +249,7 @@ export async function finishActiveRecording(health: HealthProvider): Promise<Fin
     healthSaved,
   };
 }
+
+// When Hound starts: show the recording that's going on the lock screen
+// again (or take an old one off if none is).
+if (canRecord()) getActiveRecording().then(syncLiveRecording, () => {});

@@ -99,6 +99,12 @@ export interface RecordRepsOverview {
     sharedPeople: number;
     shared7d: number;
     pastPeople7d: number;
+    // 0332: shown live on the lock screen, and taps on it.
+    live7d: number;
+    liveIos7d: number;
+    liveAndroid7d: number;
+    liveTaps7d: number;
+    liveTapPeople7d: number;
     byKind: Record<string, { count: number; people: number; miles: number; minutes: number }>;
   };
   reps: {
@@ -132,6 +138,11 @@ export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null
         sharedPeople: num(r.shared_people),
         shared7d: num(r.shared_7d),
         pastPeople7d: num(r.past_people_7d),
+        live7d: num(r.live_7d),
+        liveIos7d: num(r.live_ios_7d),
+        liveAndroid7d: num(r.live_android_7d),
+        liveTaps7d: num(r.live_taps_7d),
+        liveTapPeople7d: num(r.live_tap_people_7d),
         byKind,
       },
       reps: {
@@ -219,4 +230,12 @@ export async function getPastRecordings(before: string | null = null, limit = 20
 export function noteRecordingShare(sessionId: string): void {
   if (!supabase) return;
   Promise.resolve(supabase.rpc('note_recording_share', { p_session: sessionId })).catch(() => {});
+}
+
+// A recording shown live on the lock screen (0332): 'ios' or 'android' once
+// it's showing, 'tap' each time it opens the recording. For Admin; never in
+// the way.
+export function noteRecordingLive(sessionId: string, what: 'ios' | 'android' | 'tap'): void {
+  if (!supabase) return;
+  Promise.resolve(supabase.rpc('note_recording_live', { p_session: sessionId, p_what: what })).catch(() => {});
 }
