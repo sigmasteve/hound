@@ -1,0 +1,21 @@
+import React from 'react';
+import { ArrowFatUpIcon, ArrowsLeftRightIcon, BoneIcon, DoorIcon, RocketIcon, TreeIcon, TrophyIcon } from 'phosphor-react-native';
+import type { HowToGuide } from '../components/HowToPlay';
+
+// Fetch Trail's "How to play" (0336). Bump `version` when the game changes,
+// so everyone sees it once more.
+const C = '#7b6ee0';
+export const FETCH_HOW_TO: HowToGuide = {
+  id: 'fetch_trail',
+  version: 1,
+  title: 'How to play Fetch Trail',
+  steps: [
+    { icon: <ArrowsLeftRightIcon size={20} color={C} weight="bold" />, text: 'Swipe left or right to change lanes, or turn on Tilt and lean the phone.' },
+    { icon: <ArrowFatUpIcon size={20} color={C} weight="fill" />, text: 'Swipe up or tap to jump logs. Tap again in the air to double jump.' },
+    { icon: <TreeIcon size={20} color="#2f7a36" weight="fill" />, text: 'Go round bushes: they’re too tall to jump.' },
+    { icon: <BoneIcon size={20} color="#e0a92e" weight="fill" />, text: 'Grab the gold bones: 5 points each.' },
+    { icon: <DoorIcon size={20} color={C} weight="fill" />, text: 'Every 300 m, run through a dog door: +150 m, a treat room or a squirrel chase.' },
+    { icon: <RocketIcon size={20} color="#e5484d" weight="fill" />, text: 'Today’s Move points fill your gear bag. Tap a gear button on the trail to use it.' },
+    { icon: <TrophyIcon size={20} color="#e0a92e" weight="fill" />, text: 'Score: your meters (worth up to ×3 the further you go) plus treats. Crashed? A Golden Bone keeps you going.' },
+  ],
+};

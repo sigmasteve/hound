@@ -8,6 +8,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getFetchOverview, setFetchConfig, type FetchOverview } from '../fetchTrail/fetchApi';
 import { topSpeedAt } from '../fetchTrail/trailPath';
+import { getHowToStats, howToLine, type HowToStats } from './HowToPlay';
 
 // Admin → Overview → Hound → Fetch Trail (0325): who runs, how far, the
 // gear used, and the Golden Bones (Steve: "a good use to see if folks use
@@ -23,10 +24,12 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
   const [data, setData] = useState<FetchOverview | null | undefined>(undefined);
   const [rates, setRates] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [howTo, setHowTo] = useState<HowToStats | undefined>(undefined);
   const loaded = useRef(onLoaded);
   loaded.current = onLoaded;
 
   const load = useCallback(() => {
+    getHowToStats().then((h) => setHowTo(h.fetch_trail));
     getFetchOverview().then((d) => {
       setData(d);
       if (d) {
@@ -74,6 +77,8 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
     ['Gear used this week', `Hoverboards ${data.gear7d.board} · Rockets ${data.gear7d.rocket} · Spring paws ${data.gear7d.jump} · Magnets ${data.gear7d.magnet}`],
     ['Dog doors this week', `+150 m ${data.doors7d.skip} · Treat room ${data.doors7d.room} · Squirrel ${data.doors7d.squirrel} (caught ${data.doors7d.caught}) · by ${data.doors7d.people} ${data.doors7d.people === 1 ? 'person' : 'people'}`],
     ['Trail shop this week', `${data.shopBones7d.toLocaleString()} Bones`],
+    // 0336: the How to play card.
+    ['How to play card', howToLine(howTo)],
     ['Most owned', data.shopTop.length ? data.shopTop.map((x) => `${x.name} ${x.owners}`).join(' · ') : '–'],
   ];
   const field = (key: string, label: string, decimal = false) => (
