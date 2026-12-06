@@ -156,7 +156,7 @@ import { getLanesState, type LanesPrizes, type LanesState } from '../challenges/
 import { LanesCard, lanesPrizeRows } from '../components/LanesCard';
 import { getRampState, type RampPrizes, type RampState } from '../challenges/rampApi';
 import { RampCard, rampPrizeRows } from '../components/RampCard';
-import { getPuttState, type PuttPrizes, type PuttState } from '../challenges/puttApi';
+import { getPuttState, puttHasPrizes, type PuttPrizes, type PuttState } from '../challenges/puttApi';
 import { PuttCard, puttPrizeRows } from '../components/PuttCard';
 import { getBkState, type BkPrizes, type BkState } from '../challenges/breakawayApi';
 import { BreakawayCard, bkPrizeRows } from '../components/BreakawayCard';
@@ -2614,7 +2614,7 @@ export function ChallengeDetailScreen({
                   ? lanesPrizeRows(lanesPrizes, currencyName)
                   : challenge.kind === 'ramproll' && rampPrizes
                   ? rampPrizeRows(rampPrizes, currencyName)
-                  : challenge.kind === 'puttputt' && puttPrizes
+                  : challenge.kind === 'puttputt' && puttHasPrizes(puttPrizes) && puttPrizes
                   ? puttPrizeRows(puttPrizes, currencyName)
                   : challenge.kind === 'breakaway' && bkPrizes
                   ? bkPrizeRows(bkPrizes, currencyName)

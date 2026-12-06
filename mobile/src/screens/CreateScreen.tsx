@@ -109,7 +109,7 @@ import { DEFAULT_SHOOTOUT_PRIZES, setupGlobalShootout } from '../challenges/shoo
 import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, type FootballEvent } from '../challenges/footballApi';
 import { DEFAULT_LANES_PRIZES, setupGlobalLanes } from '../challenges/lanesApi';
 import { DEFAULT_RAMP_PRIZES, setupGlobalRamp } from '../challenges/rampApi';
-import { DEFAULT_PUTT_PRIZES, setupGlobalPutt } from '../challenges/puttApi';
+import { DEFAULT_PUTT_PRIZES, setupGlobalPutt, setupPutt } from '../challenges/puttApi';
 import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakawayApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { SponsorEditor, emptySponsorDraft, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
@@ -161,6 +161,7 @@ import {
   confirmCommunityAge,
   getCommunityStatus,
   publishCommunityChallenge,
+  COMMUNITY_KINDS,
   type CommunityStatus,
 } from '../challenges/communityApi';
 
@@ -572,6 +573,8 @@ export function CreateScreen({
   const bonesOf = (t: string, max: number) => Math.max(0, Math.min(max, Math.round(Number(t.replace(/[^0-9]/g, '')) || 0)));
   const canHavePot = !crowd && POT_KINDS.includes(draftType);
   // Paw Slots has its own pool.
+  // Putt-Putt under 6 days can only be Unlimited (18 holes at 3 a day take 6).
+  const puttShort = draftType === 'puttputt' && Number(length) < 6;
   const canHavePrizes = global && draftType !== 'seventyfive' && draftType !== 'checklist' && draftType !== 'slots' && draftType !== 'longshot' && draftType !== 'bullseye';
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -761,8 +764,8 @@ export function CreateScreen({
       return;
     }
     const turnOn = () => {
-      // Golf is Global only (0202), not a community challenge.
-      if (!GLOBAL_KINDS.includes(draftType) || draftType === 'golf') setDraftType('steps');
+      // Only the kinds a community challenge can be (publish_community_challenge's list).
+      if (!COMMUNITY_KINDS.includes(draftType)) setDraftType('steps');
       setCommunity(true);
     };
     if (st.ageGate && !st.ageOk) {
@@ -804,7 +807,8 @@ export function CreateScreen({
   // here (a global or community challenge offers fewer games), the jump
   // chips that pin to the top, and Play again.
   const kindShown = (k: ChallengeKind) =>
-    (!crowd || (GLOBAL_KINDS.includes(k) && (global || k !== 'golf'))) &&
+    // A Global: its kinds. A community challenge: the ones the server takes (0335 added Putt-Putt).
+    (!crowd || (global ? GLOBAL_KINDS.includes(k) : COMMUNITY_KINDS.includes(k))) &&
     // Pack Wars: invite-only games for admins while it's tested (global
     // ones come from the templates above); never a community challenge.
     (k !== 'packs' || (!!user?.isAdmin && !community));
@@ -1079,6 +1083,12 @@ export function CreateScreen({
           distancePerPerson: milesOnly ? milesEach : undefined,
           handMilesCap: milesOnly ? handCap : undefined,
         });
+        // Putt-Putt (0335): 3 a day or Unlimited.
+        if (draftType === 'puttputt') {
+          await setupPutt(published.id, puttUnlimited || puttShort).catch((e: Error) =>
+            Alert.alert('Published, but Unlimited didn’t save', e.message),
+          );
+        }
         if (draftType === 'checklist') {
           await addChecklistItems(published.id, checklistToSave).catch((e: Error) =>
             Alert.alert('Published, but the list didn’t save', e.message),
@@ -1466,6 +1476,7 @@ export function CreateScreen({
               draftType === 'slots' ||
               draftType === 'longshot' ||
               draftType === 'bullseye' ||
+              draftType === 'puttputt' ||
               draftType === 'golf'
             ? []
             : BOT_PRESETS.filter((b) => selectedBots.includes(b.id));
@@ -1517,6 +1528,15 @@ export function CreateScreen({
         await setChallengePot(created.id, Number(potChoice)).catch((e: Error) =>
           Alert.alert('Created, but the pot didn’t save', e.message),
         );
+      }
+      // Putt-Putt (0335): set up as it's made; the creator's 3 a day or Unlimited.
+      if (draftType === 'puttputt') {
+        try {
+          await setupPutt(created.id, puttUnlimited || puttShort);
+        } catch (e) {
+          await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
+          throw e;
+        }
       }
       if (draftType === 'tictacgo') {
         try {
@@ -2134,9 +2154,14 @@ export function CreateScreen({
             <Slider
               // A Hound'opoly game needs a week to go anywhere.
               minimumValue={
-                // Putt-Putt: 6 to 30 days (0331), so the 18 holes fit at 3 a day.
+                // Putt-Putt: a Global 6 to 30 days (0331), so the 18 holes fit at 3
+                // a day; friends' from 2 and community from 3, Unlimited under 6 (0335).
                 draftType === 'puttputt'
-                  ? 6
+                  ? global
+                    ? 6
+                    : community
+                      ? 3
+                      : 2
                   : draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'breakaway' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
                   ? 3
                   : community
@@ -2575,21 +2600,27 @@ export function CreateScreen({
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.friendName}>Unlimited</Text>
                   <Text style={styles.footNote}>
-                    {puttUnlimited
+                    {puttUnlimited || puttShort
                       ? 'Unlimited: every 2,000 Move points opens a hole, as many a day as they open.'
                       : '3 holes a day: the first is free, then one per 2,000 Move points.'}
                   </Text>
                 </View>
-                <Switch value={puttUnlimited} onValueChange={setPuttUnlimited} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch
+                  value={puttUnlimited || puttShort}
+                  disabled={puttShort}
+                  onValueChange={setPuttUnlimited}
+                  trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }}
+                />
               </View>
+              {puttShort && <Text style={styles.footNote}>Under 6 days it’s Unlimited: at 3 a day, the 18 holes take 6.</Text>}
               <Text style={styles.huntBlockNote}>
-                18 holes of mini golf in 3D, par 51, played in order; 6 is the most on a hole. It needs Hound 1.3.0: older
-                versions see the board and how to update.
+                18 holes of mini golf in 3D, par 51, played in order; 6 is the most on a hole. Lowest to par wins. It needs Hound
+                1.3.0: anyone on an older version sees the board and how to update.
               </Text>
             </View>
           )}
 
-          {draftType !== 'steps' && moveEligible && (
+          {draftType !== 'steps' && draftType !== 'puttputt' && moveEligible && (
             <View style={styles.huntBlock}>
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -3358,8 +3389,8 @@ export function CreateScreen({
                 rows.push(['Also', `4th–10th ${bonesOf(rampTop10Text, 500)} · high game ${bonesOf(rampHighText, 1000)} · Paw Coins every ball`]);
               }
               if (draftType === 'puttputt') {
-                rows.push(['Holes', puttUnlimited ? 'Unlimited: 1 free a day, then 1 per 2,000 Move points' : '1 free a day, then 1 per 2,000 Move points, up to 3']);
-                rows.push(['Also', `4th–10th ${bonesOf(puttTop10Text, 500)} · ${bonesOf(puttAceText, 500)} a hole in one`]);
+                rows.push(['Holes', puttUnlimited || puttShort ? 'Unlimited: 1 free a day, then 1 per 2,000 Move points' : '1 free a day, then 1 per 2,000 Move points, up to 3']);
+                if (global) rows.push(['Also', `4th–10th ${bonesOf(puttTop10Text, 500)} · ${bonesOf(puttAceText, 500)} a hole in one`]);
               }
               if (draftType === 'breakaway') {
                 rows.push(['Runs', '2 a day, then 1 per 5,000 Move points, up to 4; the best a day counts']);
