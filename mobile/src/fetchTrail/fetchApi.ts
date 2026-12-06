@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { localDayKey } from '../challenges/challengeDays';
 import type { GearKey } from './gear';
+import type { PowersUsed } from './powers';
 import { DEFAULT_SPEED, type DoorsUsed, type TrailSpeed } from './trailPath';
 import { GOLDEN_FALLBACK, type TrailLooks } from './trailLooks';
 
@@ -92,8 +93,9 @@ export async function buyGolden(run: string): Promise<{ bones: number; golden: n
   return { bones: num(d.bones), golden: num(d.golden), price: num(d.price), nextPrice: d.next_price == null ? null : num(d.next_price) };
 }
 export type RunCrash = 'log' | 'bush' | 'fence' | 'root' | 'quit';
-export async function finishRun(run: string, meters: number, treats: number, crash: RunCrash, doors?: DoorsUsed) {
-  const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash, p_doors: doors ?? {} });
+export async function finishRun(run: string, meters: number, treats: number, crash: RunCrash, doors?: DoorsUsed, powers?: PowersUsed) {
+  // 0338: the run's power-ups (the server allows for 2× Treats and keeps them for Admin).
+  const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash, p_doors: doors ?? {}, p_powers: powers ?? {} });
   return { meters: num(d.meters), treats: num(d.treats), score: num(d.score), best: num(d.best), newBest: !!d.new_best };
 }
 export function noteFetch(event: 'packs_open' | 'pack_bought', run: string | null): void {
@@ -124,6 +126,8 @@ export interface FetchOverview {
   shopBones7d: number;
   shopTop: { name: string; owners: number }[];
   doors7d: DoorsUsed & { people: number };
+  // 0338: power-ups picked up this week, crashes a Shield saved, and by how many people.
+  powers7d: { double: number; slow: number; shield: number; saved: number; people: number };
 }
 
 export async function getFetchOverview(): Promise<FetchOverview | null> {
@@ -157,6 +161,7 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
       shopBones7d: num(d.shop_bones_7d),
       shopTop: (d.shop_top ?? []).map((x: any) => ({ name: String(x.name), owners: num(x.owners) })),
       doors7d: { skip: num(d.doors_7d?.skip), room: num(d.doors_7d?.room), squirrel: num(d.doors_7d?.squirrel), caught: num(d.doors_7d?.caught), people: num(d.doors_7d?.people) },
+      powers7d: { double: num(d.powers_7d?.double), slow: num(d.powers_7d?.slow), shield: num(d.powers_7d?.shield), saved: num(d.powers_7d?.saved), people: num(d.powers_7d?.people) },
     };
   } catch {
     return null;
