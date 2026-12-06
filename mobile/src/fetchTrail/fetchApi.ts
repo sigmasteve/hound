@@ -171,3 +171,40 @@ export const setFetchConfig = (
 export function fetchSummary(o: FetchOverview): string {
   return `${o.people7d} ran this week · ${o.golden7d} Golden ${o.golden7d === 1 ? 'Bone' : 'Bones'}`;
 }
+
+// The board's three tabs (0337; Steve, Dec 2026: "Today's runs, Friends,
+// All-time"): today for everyone, today for you and your friends, and
+// everyone's best run ever (with its day). The top 25, and your own row.
+export type BoardTab = 'today' | 'friends' | 'alltime';
+export interface BoardTabRow {
+  place: number;
+  userId: string;
+  name: string;
+  score: number;
+  meters: number;
+  treats: number;
+  golden: number;
+  day: string;
+  me: boolean;
+}
+export interface FetchBoardTab {
+  tab: BoardTab;
+  rows: BoardTabRow[];
+  me: BoardTabRow | null;
+  count: number;
+}
+const toTabRow = (r: any): BoardTabRow => ({
+  place: num(r.place),
+  userId: String(r.user_id),
+  name: String(r.name),
+  score: num(r.score),
+  meters: num(r.meters),
+  treats: num(r.treats),
+  golden: num(r.golden),
+  day: String(r.day ?? ''),
+  me: !!r.me,
+});
+export async function getFetchBoard(tab: BoardTab, now = new Date()): Promise<FetchBoardTab> {
+  const d = await rpc<any>('fetch_board', { p_local_date: localDayKey(now), p_tab: tab });
+  return { tab, rows: (d?.rows ?? []).map(toTabRow), me: d?.me ? toTabRow(d.me) : null, count: num(d?.count) };
+}

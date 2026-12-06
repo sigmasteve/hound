@@ -19,6 +19,7 @@ import { FETCH_HOW_TO } from './howTo';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
 import { houndLookOf } from './houndLook';
 import { FetchBoard, GoldenBone, placeLine } from './FetchBoard';
+import { BoardTabs } from './BoardTabs';
 import { ordinal } from '../challenges/shareResult';
 import { fetchScore, meterMultiplier } from './score';
 import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
@@ -577,11 +578,9 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       <Modal visible={boardOpen} transparent animationType="slide" onRequestClose={() => setBoardOpen(false)}>
         <Pressable style={styles.sheetWrap} onPress={() => setBoardOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
-            <View style={styles.rowBetween}>
-              <Text style={text.h4}>Today’s runs</Text>
-              {st ? <Text style={styles.muted}>{placeLine(st)}</Text> : null}
-            </View>
-            {st ? <FetchBoard st={st} /> : null}
+            <Text style={text.h4}>Leaderboard</Text>
+            {/* Today's runs, Friends and All-time (0337, Steve, Dec 2026). */}
+            <BoardTabs refreshKey={st?.best?.score} />
             <Button label="Done" variant="secondary" block onPress={() => setBoardOpen(false)} />
           </Pressable>
         </Pressable>
@@ -669,6 +668,6 @@ function makeStyles(colors: Palette) {
     pinned: { paddingHorizontal: 16, paddingBottom: 8, paddingTop: 4 },
     hint: { minHeight: 50, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-    sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, gap: 10, paddingBottom: 28 },
+    sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, gap: 10, paddingBottom: 28, maxHeight: '85%' },
   });
 }
