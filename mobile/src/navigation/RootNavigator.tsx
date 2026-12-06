@@ -62,6 +62,7 @@ import { FootballScreen } from '../screens/FootballScreen';
 import { LanesScreen } from '../screens/LanesScreen';
 import { RampRollScreen } from '../screens/RampRollScreen';
 import { PuttPuttScreen } from '../screens/PuttPuttScreen';
+import { BreakawayScreen } from '../screens/BreakawayScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
 import { useChallengeCodeLinks } from '../challenges/codeLinks';
@@ -345,6 +346,7 @@ export function RootNavigator() {
                   onPlayLanes={() => navigation.navigate('Lanes', { challengeId: route.params.challengeId })}
                   onPlayRamp={() => navigation.navigate('RampRoll', { challengeId: route.params.challengeId })}
                   onPlayPutt={() => navigation.navigate('PuttPutt', { challengeId: route.params.challengeId })}
+                  onPlayBreakaway={() => navigation.navigate('Breakaway', { challengeId: route.params.challengeId })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
               )}
@@ -940,6 +942,20 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <StepsWordProvider challengeId={route.params.challengeId}>
                   <PuttPuttScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
+                  />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Breakaway" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Breakaway (0334), from the game's card: 3D on 1.3.0, 2D before. */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <BreakawayScreen
                     key={route.params.challengeId}
                     challengeId={route.params.challengeId}
                     onBack={() =>

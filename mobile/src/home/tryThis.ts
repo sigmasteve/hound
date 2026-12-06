@@ -33,6 +33,7 @@ const GROUP_OF: Record<ChallengeKind, GlobalGroup> = {
   bowling: 'sports',
   ramproll: 'games',
   puttputt: 'sports',
+  breakaway: 'sports',
   bout: 'sports',
   titlebout: 'sports',
   soccer: 'sports',

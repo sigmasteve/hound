@@ -129,6 +129,8 @@ import { getLanesOverview, lanesSummary } from '../challenges/lanesApi';
 import { getRampOverview, rampSummary } from '../challenges/rampApi';
 import { PuttAdminCard } from '../components/PuttAdminCard';
 import { getPuttOverview, puttSummary } from '../challenges/puttApi';
+import { BreakawayAdminCard } from '../components/BreakawayAdminCard';
+import { getBkOverview, bkSummary } from '../challenges/breakawayApi';
 import { getFetchOverview, fetchSummary } from '../fetchTrail/fetchApi';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { MilesAdminCard } from '../components/MilesAdminCard';
@@ -323,6 +325,7 @@ export function AdminScreen({
   const [lanesLine, setLanesLine] = useState<string | null>(null);
   const [rampLine, setRampLine] = useState<string | null>(null);
   const [puttLine, setPuttLine] = useState<string | null>(null);
+  const [bkLine, setBkLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
@@ -482,6 +485,9 @@ export function AdminScreen({
         .catch(() => {});
       getPuttOverview()
         .then((o) => o && setPuttLine(puttSummary(o)))
+        .catch(() => {});
+      getBkOverview()
+        .then((o) => o && setBkLine(bkSummary(o)))
         .catch(() => {});
       getFetchOverview()
         .then((o) => o && setFetchLine(fetchSummary(o)))
@@ -1283,6 +1289,9 @@ export function AdminScreen({
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Breakaway" summary={bkLine ?? 'Runs, touchdowns and how the tacklers were beaten'}>
+                    <BreakawayAdminCard onChanged={(o) => setBkLine(bkSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Miles challenges" summary={milesLine ?? 'A goal each, and miles added by hand'}>
                     <MilesAdminCard onChanged={(o) => setMilesLine(milesSummary(o))} />
                   </AdminFold>
@@ -1845,7 +1854,7 @@ export function AdminScreen({
                       more="New players meet the core loop first and unlock the rest by sticking around. Bought Bones never count toward this. Leave a kind off to keep it always available."
                     />
                     <View style={{ gap: 12 }}>
-                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'football' && t.id !== 'bowling' && t.id !== 'ramproll' && t.id !== 'puttputt' && t.id !== 'titlebout').map((t) => {
+                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'football' && t.id !== 'bowling' && t.id !== 'ramproll' && t.id !== 'puttputt' && t.id !== 'breakaway' && t.id !== 'titlebout').map((t) => {
                         const gated = gatedKinds.has(t.id);
                         return (
                           <View key={t.id} style={{ gap: 8 }}>

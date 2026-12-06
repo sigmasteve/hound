@@ -313,6 +313,33 @@ holes (a hard putt lips, comes back off the end rail and drops). Admin →
 Overview → Games → Putt-Putt (`admin_putt_overview`: each hole's average
 against par).
 
+Breakaway (0333/0334, `BreakawayScreen.tsx`, kind `breakaway`, Global-first;
+Steve, Dec 2026: "Let's build Breakaway next as a standalone challenge") is
+Punt, Pass & Kick's kickoff return as a game of its own (PPK's own run,
+`challenges/breakaway.ts` and `football_sim`, stays as it was). 70 yards, 5
+lanes, 12 tacklers (about a third dive low: a ring under them), 5 water
+bottles and two gold blockers in lanes 1 and 3, seeded per challenge, day
+and run (`breakaway_field`). Moves: juke L / R, Spin (beats anyone in the
+next 2 yards), Hurdle (clears a diver in the next yard; swipe up); a
+tackler met in your lane is taken by a fresh blocker in that lane, else a
+spin, a hurdle (a diver), a stiff-arm (one standing), else you're down.
+The phone plays it live (`breakaway/useBkRun.ts` over
+`challenges/breakawayRun.ts`) and the server plays the moves again
+(`breakaway_sim`): the same rules, so change them together. Juice (Steve:
+"someone with less move points, still have an option to get a good
+score"): 30 yards + 1 a 250 Move points, up to 70, plus 8 a bottle and 4
+a tackler beaten, so a run with no Move points can still score (a solver
+found a touchdown on every test field at 0 Move points). 2 runs a day, +1
+per 5,000 Move points, up to 4; spins from cardio Move points, stiff-arms
+from strength, hurdles from all. A day counts its best run (yards, +20 a
+TD); the board adds the days. All those numbers are Admin's
+(`breakaway_config`, Admin → Overview → Games → Breakaway; each run keeps
+the numbers it was played with). Prizes 500/300/200, 100 for 4th-10th, 10
+Bones a touchdown. Every build plays it: 3D on 1.3.0 (`HAS_3D`, the 3D
+switch kept on the phone; `breakaway/bkWorld.ts`, plain three.js behind
+`Breakaway3D.tsx`'s lazy require: the stadium, the big screen in dots),
+2D before (`breakaway/BkField2D.tsx`, FootballArt through `project()`).
+
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
 own 3D runner, not a challenge: always open, from the Kennel (a row under

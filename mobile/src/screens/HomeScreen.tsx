@@ -150,6 +150,8 @@ import { ballsReady, getRampBoard, getRampState } from '../challenges/rampApi';
 import { LanesPreview, RampPreview, lanesHeadline, rampHeadline, type PrimaryLanes, type PrimaryRamp } from '../home/LanesRampPreviews';
 import { getPuttBoard, getPuttState, holesReady } from '../challenges/puttApi';
 import { PuttPreview, puttHeadline, type PrimaryPutt } from '../home/PuttPreview';
+import { getBkBoard, getBkState, runsReady as bkRunsReady } from '../challenges/breakawayApi';
+import { BreakawayPreview, breakawayHeadline, type PrimaryBreakaway } from '../home/BreakawayPreview';
 import { HAS_3D } from '../health/nativeBuild';
 import { HorseBoard, horseCourt } from '../components/HorseCard';
 import {
@@ -685,6 +687,7 @@ function heroCopy(
   lanes: PrimaryLanes | null = null,
   ramp: PrimaryRamp | null = null,
   putt: PrimaryPutt | null = null,
+  breakaway: PrimaryBreakaway | null = null,
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
@@ -758,6 +761,9 @@ function heroCopy(
   }
   if (challenge.kind === 'puttputt') {
     return { eyebrow, headline: puttHeadline(challenge.name, putt, stepsWord(challenge)) };
+  }
+  if (challenge.kind === 'breakaway') {
+    return { eyebrow, headline: breakawayHeadline(challenge.name, breakaway, stepsWord(challenge)) };
   }
   if (challenge.kind === 'shootout') {
     return { eyebrow, headline: shootoutHeadline(challenge.name, shootout, stepsWord(challenge)) };
@@ -1536,6 +1542,7 @@ export function HomeScreen({
   const [primaryLanes, setPrimaryLanes] = useState<PrimaryLanes | null>(null);
   const [primaryRamp, setPrimaryRamp] = useState<PrimaryRamp | null>(null);
   const [primaryPutt, setPrimaryPutt] = useState<PrimaryPutt | null>(null);
+  const [primaryBreakaway, setPrimaryBreakaway] = useState<PrimaryBreakaway | null>(null);
   const [primaryBout, setPrimaryBout] = useState<BoutLive | null>(null);
   const [primaryTitleBout, setPrimaryTitleBout] = useState<{ live: BoutLive; tb: TitleBout } | null>(null);
   const [primaryCricket, setPrimaryCricket] = useState<{ game: CricketGame | null; onStrike: CricketOnStrike | null }>({
@@ -2483,6 +2490,14 @@ export function HomeScreen({
       } else {
         setPrimaryPutt(null);
       }
+      if (primaryResult?.challenge.kind === 'breakaway') {
+        const bId = primaryResult.challenge.id;
+        Promise.all([getBkState(bId).catch(() => null), getBkBoard(bId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryBreakaway({ state, board });
+        });
+      } else {
+        setPrimaryBreakaway(null);
+      }
       if (primaryResult?.challenge.kind === 'bout') {
         getBoutLive(primaryResult.challenge.id)
           .then((b) => {
@@ -2604,6 +2619,17 @@ export function HomeScreen({
               await getPuttState(r.challenge.id)
                 .then((s) => ({ hole: s.current ?? 0, holes: s.current != null ? holesReady(s) : 0 }))
                 .catch(() => ({ hole: 0, holes: 0 })),
+            ]),
+        );
+        // Breakaway (0334): runs left today, on every build (2D before 1.3.0).
+        const breakawayEntriesP = Promise.all(
+          activeResults
+            .filter((r) => r.challenge.kind === 'breakaway')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getBkState(r.challenge.id)
+                .then(bkRunsReady)
+                .catch(() => 0),
             ]),
         );
         // Bullseye (0249): arrows ready to shoot.
@@ -2758,6 +2784,7 @@ export function HomeScreen({
         const lanesMap = new Map((await lanesEntriesP).filter(([, n]) => n > 0));
         const rampMap = new Map((await rampEntriesP).filter(([, n]) => n > 0));
         const puttMap = new Map((await puttEntriesP).filter(([, p]) => p.holes > 0));
+        const breakawayMap = new Map((await breakawayEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
         const bullseyeMap = new Map((await bullseyeEntriesP).filter((e): e is readonly [string, BullseyeGame] => e[1] !== null));
         const packMap = new Map(packEntries.filter((e): e is readonly [string, PackWarsGame] => e[1] !== null));
@@ -2799,6 +2826,7 @@ export function HomeScreen({
             lanesReady: lanesMap,
             rampReady: rampMap,
             puttReady: puttMap,
+            breakawayReady: breakawayMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),
             bullseyeReady: new Map([...bullseyeMap].map(([id, g]) => [id, bullseyeWaiting(g)] as const)),
             cricketBallsReady: new Map(
@@ -2954,6 +2982,7 @@ export function HomeScreen({
         primaryLanes,
         primaryRamp,
         primaryPutt,
+        primaryBreakaway,
       )
     : null;
   // The one Tag-specific override of heroCopy's own headline — everyone
@@ -4118,6 +4147,17 @@ export function HomeScreen({
                 onPlay={() => {
                   setOpenTile(null);
                   onOpenAction(['PuttPutt', { challengeId: primary.challenge.id }]);
+                }}
+              />
+            ) : primary.challenge.kind === 'breakaway' ? (
+              <BreakawayPreview
+                name={primary.challenge.name}
+                f={primaryBreakaway}
+                sw={stepsWord(primary.challenge)}
+                onOpen={sheetOpenPrimary}
+                onPlay={() => {
+                  setOpenTile(null);
+                  onOpenAction(['Breakaway', { challengeId: primary.challenge.id }]);
                 }}
               />
             ) : primary.challenge.kind === 'shootout' ? (
