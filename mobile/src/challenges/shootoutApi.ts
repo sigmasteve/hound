@@ -189,6 +189,22 @@ export interface ShootoutKick {
   goldenNext: boolean;
   lean: [number, number, number];
   message: string;
+  // 0340: the kick's curl (-100 bending to your left .. 100), and how much
+  // of it bent into the corner it was aimed at (0-1).
+  curl: number;
+  bend: number;
+}
+
+// A curl as the server counts it (0340's shootout_curl): under 25 either
+// way is straight, and it tops out at 100.
+export function shootoutCurl(c: number): number {
+  const r = Math.round(c);
+  return Math.abs(r) < 25 ? 0 : Math.max(-100, Math.min(100, r));
+}
+// The green's half-width with a curl on it (shootout_curl_width): up to 15%
+// narrower. Change them together.
+export function curlWidth(w: number, curl: number): number {
+  return Math.round(w * (1 - (0.15 * Math.abs(shootoutCurl(curl))) / 100) * 100) / 100;
 }
 
 export function toShootoutKick(d: any): ShootoutKick {
@@ -205,6 +221,8 @@ export function toShootoutKick(d: any): ShootoutKick {
     goldenNext: !!d?.golden_next,
     lean: toLean(d?.lean),
     message: d?.message ?? '',
+    curl: num(d?.curl),
+    bend: num(d?.bend),
   };
 }
 
@@ -216,8 +234,12 @@ export async function autoShootout(challengeId: string): Promise<{ kicks: number
   return { kicks: n(d?.kicks), goals: n(d?.goals), points: n(d?.points), saved: n(d?.saved), offTarget: n(d?.offTarget) };
 }
 
-export async function kickShootout(challengeId: string, zone: number, power: number): Promise<ShootoutKick> {
-  return toShootoutKick(await rpc<any>('shootout_kick', { p_challenge_id: challengeId, p_zone: zone, p_power: Math.round(power) }));
+// A curl goes only when there is one, so a straight kick is the same call as before 0340.
+export async function kickShootout(challengeId: string, zone: number, power: number, curl = 0): Promise<ShootoutKick> {
+  const c = shootoutCurl(curl);
+  return toShootoutKick(
+    await rpc<any>('shootout_kick', { p_challenge_id: challengeId, p_zone: zone, p_power: Math.round(power), ...(c ? { p_curl: c } : {}) }),
+  );
 }
 
 // ── The board ──
@@ -423,6 +445,12 @@ export interface ShootoutOverview {
   perfect7d: number;
   goldenScored7d: number;
   paced7d: number;
+  // 0340: curled kicks, the ones bent into their corner, and how those went.
+  curled7d: number;
+  curledPeople7d: number;
+  bent7d: number;
+  bentScored7d: number;
+  bentSaved7d: number;
   zones7d: number[];
   prizeBonesAll: number;
   avgGoals: number | null;
@@ -447,6 +475,11 @@ export async function getShootoutOverview(): Promise<ShootoutOverview> {
     perfect7d: num(d?.perfect_7d),
     goldenScored7d: num(d?.golden_scored_7d),
     paced7d: num(d?.paced_7d),
+    curled7d: num(d?.curled_7d),
+    curledPeople7d: num(d?.curled_people_7d),
+    bent7d: num(d?.bent_7d),
+    bentScored7d: num(d?.bent_scored_7d),
+    bentSaved7d: num(d?.bent_saved_7d),
     zones7d: Array.isArray(d?.zones_7d) ? (d.zones_7d as any[]).map(num) : [0, 0, 0, 0, 0, 0],
     prizeBonesAll: num(d?.prize_bones_all),
     avgGoals: d?.avg_goals == null ? null : Number(d.avg_goals),

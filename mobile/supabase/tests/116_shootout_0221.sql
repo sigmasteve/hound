@@ -97,7 +97,7 @@ set local role authenticated;
 select is((public.shootout_live(:'so') ->> 'kicks_left')::int, 4, '4,200 steps: four kicks');
 select is(public.shootout_live(:'so') -> 'widths', '[7, 9, 7, 10, 13, 10]'::jsonb, 'Day one: the full green');
 select throws_ok(format($q$select public.shootout_kick(%L, 6, 62)$q$, :'so'), 'Aim at one of the six spots.', 'Six spots');
-select is(public.shootout_kick(:'so', 0, 20) - array['n', 'golden', 'dive', 'pace', 'total', 'goals', 'kicks', 'streak', 'best_streak', 'rank', 'kicks_left', 'golden_next', 'lean'],
+select is(public.shootout_kick(:'so', 0, 20) - array['n', 'golden', 'dive', 'pace', 'curl', 'bend', 'total', 'goals', 'kicks', 'streak', 'best_streak', 'rank', 'kicks_left', 'golden_next', 'lean'],
   '{"zone":0,"power":20,"perfect":false,"result":"held","points":0,"message":"Too soft: the keeper holds it."}'::jsonb, 'Too soft: held');
 select is(public.shootout_kick(:'so', 1, 95) ->> 'message', 'Too much on it: over the bar.', 'Too hard high: over the bar');
 select is(public.shootout_kick(:'so', 5, 99) ->> 'message', 'Too much on it: wide of the post.', 'Too hard low in the corner: wide');
@@ -115,7 +115,7 @@ select case when :dive = 0 then 2 else 0 end as aim \gset
 select (case when public.shootout_golden_n(:'so', :'ann', :'today'::date) = 4 then 4 else 2 end) as want \gset
 select tests.sign_in(:'ann');
 set local role authenticated;
-select is((public.shootout_kick(:'so', :aim, 62) - array['n', 'zone', 'power', 'golden', 'dive', 'pace', 'goals', 'kicks', 'streak', 'best_streak', 'rank', 'kicks_left', 'golden_next', 'lean', 'message', 'total'])
+select is((public.shootout_kick(:'so', :aim, 62) - array['n', 'zone', 'power', 'golden', 'dive', 'pace', 'curl', 'bend', 'goals', 'kicks', 'streak', 'best_streak', 'rank', 'kicks_left', 'golden_next', 'lean', 'message', 'total'])
   , jsonb_build_object('perfect', true, 'result', 'goal', 'points', :want),
   'He went the other way: top bins, 2 goals (4 on the golden ball)');
 select is(public.shootout_live(:'so') ->> 'reason', 'No kicks ready: your next comes at 5,000 steps.', 'Four kicks used');

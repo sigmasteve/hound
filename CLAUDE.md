@@ -376,8 +376,14 @@ speed at the end the power around the server's green, and the
 follow-through bends it, Steve: "a way to bend the kick with a
 follow-through"); "Kick with" switches to the meter (the six spots over the
 goal, placed where the world says the goal is). Either way `shootout_kick`
-gets the same zone and power; the curl and the spot in the zone are only
-the picture. Replay is the last goal or save in slow motion from beside the
+gets the zone, the power and the curl; the spot in the zone is only the
+picture. A curled kick is harder to save (0340, Steve: "A CURLED kick
+should be harder to save"): `p_curl` -100..100 (under 25 is straight),
+bent into the corner it's aimed at it takes up to 0.25 off the keeper's
+save chance, and any curl narrows the green up to 15%
+(`shootout_curl_width`, mirrored by `curlWidth` in shootoutApi.ts: change
+them together). The meter (2D on every build, and Kick with: Meter) has
+Bend: left, none, right (±80). Replay is the last goal or save in slow motion from beside the
 goal. Golf (`golf3d/golfWorld.ts` behind `Golf3D.tsx`, which takes
 GolfHole's props): the server's hole in yards (d is +z, lat is -x), the
 camera behind the ball looking at the pin, riding behind it in flight

@@ -26,6 +26,7 @@ import {
   type ShootoutKickRow,
   type ShootoutLive,
   autoShootout,
+  curlWidth,
 } from '../challenges/shootoutApi';
 import { AutoButton } from '../components/AutoButton';
 import { arcKeys, at, clamp, type Key } from './BaseballBatScreen';
@@ -59,6 +60,12 @@ import type { Shootout3DProps } from '../shootout/Shootout3D';
 // the meter as before. Either way the server gets the same zone and power.
 // A goal or a save can be watched again in slow motion (Replay).
 
+// A curled kick is harder to save (0340; Steve, Dec 2026: "A CURLED kick
+// should be harder to save"): bent into the corner it's aimed at, the
+// keeper's chance drops up to 25 points, but the green is up to 15%
+// narrower. Swiping curls with the follow-through; the meter (2D, and
+// "Kick with: Meter" in 3D) has Bend: left, none or right.
+const BEND_CURL = 80;
 const VIEW_KEY = 'hound.shootout.3d';
 const WITH_KEY = 'hound.shootout.kickwith';
 
@@ -195,6 +202,9 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   const [canReplay, setCanReplay] = useState(false);
   const [replaying, setReplaying] = useState(false);
   const howTo = useHowToPlay(SHOOTOUT_HOW_TO);
+  // The meter's bend (-1 left, 0, 1 right), and the curl of the kick in flight (for the green).
+  const [bendPick, setBendPick] = useState<-1 | 0 | 1>(0);
+  const [kickCurl, setKickCurl] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => {
     timers.current.push(setTimeout(fn, Math.max(0, ms)));
@@ -298,7 +308,7 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
     }
     setPhase('power');
     setMsg(
-      `${ZONE_NAMES[z]}${isTopBins(z) ? ': top bins, worth 2' : ''}. Now tap Kick! as the marker crosses the green.${live.goldenNext ? ' It’s the golden ball: it counts double.' : ''}`,
+      `${ZONE_NAMES[z]}${isTopBins(z) ? ': top bins, worth 2' : ''}. Now tap Kick! as the marker crosses the green.${live.goldenNext ? ' It’s the golden ball: it counts double.' : ''}${z % 3 !== 1 ? ` Bend it ${z % 3 === 0 ? 'left' : 'right'}, into the corner, and it’s harder to save (the green’s a little narrower).` : ''}`,
     );
     buzz('light');
   };
@@ -307,8 +317,7 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   const showResult = (k: ShootoutKick) => {
     setBanner(bannerFor(k));
     if (k.result === 'goal') buzz('success');
-    const curled = kick3d.current && Math.abs(kick3d.current.curve) >= 0.35 && k.result === 'goal' ? 'Curled in! ' : '';
-    setMsg(curled + k.message);
+    setMsg(k.message);
     setMine((m) => [{ n: k.n, day: '', zone: k.zone, power: k.power, golden: k.golden, dive: k.dive, perfect: k.perfect, result: k.result, points: k.points }, ...m].slice(0, 8));
     setLive((l) =>
       l
@@ -344,8 +353,10 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   const kick3D = async (k: Omit<ShootKick, 'id' | 'result' | 'dive'>) => {
     if (!live || !canKick || sent.current) return;
     sent.current = true;
+    const curl = Math.round(k.curve * 100);
     setZone(k.zone);
     setMark(k.power);
+    setKickCurl(curl);
     setBanner(null);
     setCanReplay(false);
     setPhase('waiting');
@@ -354,7 +365,7 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
     kick3d.current = { ...k, id: kickIds.current, result: null, dive: 1 };
     answer.current = null;
     try {
-      const r = await kickShootout(challengeId, k.zone, k.power);
+      const r = await kickShootout(challengeId, k.zone, k.power, curl);
       answer.current = r;
       if (kick3d.current) kick3d.current = { ...kick3d.current, zone: r.zone as ShootKick['zone'], result: r.result, dive: r.dive };
       setPhase('result');
@@ -396,16 +407,18 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   const kick = async () => {
     if (!live || !sv || zone == null || phase !== 'power' || sent.current) return;
     const power = meterAt(Date.now() - meterFrom);
+    const curl = bendPick * BEND_CURL;
     if (Three) {
-      kick3D({ zone: zone as ShootKick['zone'], power: Math.round(power), curve: 0, ...zoneTarget(zone) });
+      kick3D({ zone: zone as ShootKick['zone'], power: Math.round(power), curve: curl / 100, ...zoneTarget(zone) });
       return;
     }
     sent.current = true;
     setMark(power);
+    setKickCurl(curl);
     setPhase('waiting');
     buzz('light');
     try {
-      const k = await kickShootout(challengeId, zone, power);
+      const k = await kickShootout(challengeId, zone, power, curl);
       const startAt = Date.now();
       const keys = flightFor(sv, k);
       setShot({ k, keys, startAt });
@@ -446,7 +459,9 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   let ball = sv ? { x: sv.spot.x, y: sv.spot.y - sv.spot.d / 2, d: sv.spot.d } : null;
   if (shot) {
     const k = at(shot.keys, t);
-    ball = { x: k.x, y: k.y, d: k.d };
+    // A curled kick (0340) bows out the other way and bends back in.
+    const bow = sv ? ((kickCurl / 100) * Math.sin(Math.PI * clamp(t / FLIGHT_MS, 0, 1)) * sv.goal.w * 0.15) : 0;
+    ball = { x: k.x - bow, y: k.y, d: k.d };
   }
   const diveK = shot ? clamp((t - DIVE_START) / DIVE_MS, 0, 1) : 0;
   const diveDir: -1 | 0 | 1 = shot && shot.k.result !== 'held' ? ((shot.k.dive - 1) as -1 | 0 | 1) : 0;
@@ -454,7 +469,9 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   const lean = shot ? 0 : live.keeper.reads >= 3 ? live.keeper.lean[2] - live.keeper.lean[0] : 0;
   const kickerStep = shot ? clamp(t / 140, 0, 1) : 0;
   const liveMark = phase === 'power' ? meterAt(now - meterFrom) : mark;
-  const w = zone != null ? live.widths[zone] : null;
+  // The green with the curl on it: the kick's once it's away, else the meter's bend.
+  const shownCurl = phase === 'waiting' || phase === 'result' || (swiping && mark != null) ? kickCurl : swiping ? 0 : bendPick * BEND_CURL;
+  const w = zone != null ? curlWidth(live.widths[zone], shownCurl) : null;
 
   const busy = phase === 'waiting' || phase === 'result';
   const actLabel = busy
@@ -727,6 +744,28 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
       </ScrollView>
 
       <View style={styles.pinned}>
+        {/* The meter's bend (0340): curled into the corner it's harder to save, but the green narrows. */}
+        {!swiping && canKick && (phase === 'aim' || phase === 'power') && (
+          <View style={styles.bendRow}>
+            <Text style={styles.bendLabel}>Bend</Text>
+            {([
+              [-1, '↶ Left'],
+              [0, 'None'],
+              [1, 'Right ↷'],
+            ] as const).map(([b, label]) => (
+              <Pressable
+                key={b}
+                onPress={() => setBendPick(b)}
+                style={[styles.bendChip, bendPick === b && styles.bendOn]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: bendPick === b }}
+                accessibilityLabel={b === 0 ? 'No bend' : `Bend it ${b < 0 ? 'left' : 'right'}`}
+              >
+                <Text style={[styles.bendText, bendPick === b && { color: '#161826' }]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         <View style={styles.meter} accessibilityLabel={w != null ? `Power: the green is ${Math.round(live.center - w)} to ${Math.round(live.center + w)}` : 'Power: aim first'}>
           <View style={[styles.band, { backgroundColor: '#c2504f', left: 0, width: '100%' }]} />
           {w != null && (
@@ -826,6 +865,11 @@ function makeStyles(colors: Palette) {
     pillGoal: { color: GREEN, backgroundColor: withAlpha(GREEN, 0.16) },
     pillGold: { color: '#161826', backgroundColor: GOLD },
     pinned: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8, gap: 8 },
+    bendRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    bendLabel: { fontFamily: font.headingSemibold, fontSize: 11.5, letterSpacing: 0.6, color: withAlpha(colors.text, 0.6), marginRight: 2 },
+    bendChip: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surface },
+    bendOn: { backgroundColor: ME_COLOR },
+    bendText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
     meter: { height: 32, borderRadius: 16, overflow: 'hidden', position: 'relative' },
     band: { position: 'absolute', top: 0, bottom: 0 },
     meterWord: { position: 'absolute', top: 8, fontSize: 11, fontFamily: font.headingSemibold, color: '#ffffff' },
