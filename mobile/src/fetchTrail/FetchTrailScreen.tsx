@@ -130,7 +130,21 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     return () => sub?.remove();
   }, [tilt]);
 
-  const say = (t: string, good = false) => setMessage({ text: t, good });
+  // While running, a message shows for a moment and goes, so it isn't
+  // left over the trail (the tester's video: "Alfie is off!" stayed 12 s);
+  // before and after a run it stays.
+  const sayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const say = (t: string, good = false) => {
+    setMessage({ text: t, good });
+    if (sayTimer.current) clearTimeout(sayTimer.current);
+    sayTimer.current = null;
+    if (live.current.phase === 'running') {
+      sayTimer.current = setTimeout(() => setMessage((m) => (m.text === t ? { text: '', good: false } : m)), 2200);
+    }
+  };
+  useEffect(() => () => {
+    if (sayTimer.current) clearTimeout(sayTimer.current);
+  }, []);
 
   const onEvent = useCallback((e: TrailEvent) => {
     if (e.type === 'meters') {
@@ -189,6 +203,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       setCount(null);
       trailRef.current?.start(st.speed);
       setPhase('running');
+      live.current.phase = 'running';
       say(`${kennel?.name ?? 'Your hound'} is off!`, true);
     } catch (e) {
       say(e instanceof Error ? e.message : 'Couldn’t start a run.');
@@ -272,6 +287,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       notifyBonesChanged();
       trailRef.current?.revive();
       setPhase('running');
+      live.current.phase = 'running';
       say(`Golden Bone! Keep going (${r.golden} of ${prices.length})`, true);
     } catch (e) {
       say(e instanceof Error ? e.message : 'Couldn’t use a Golden Bone.');
@@ -322,7 +338,10 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const gesture = useRef({ done: false, at: 0 });
 
   const View3D = trail3D();
-  const trailH = Math.min(500, Math.round(height * 0.52));
+  // While running the trail takes most of the screen, with the gear you
+  // have as buttons on it; before and after, and at a crash, the panel
+  // under it is back (the tester's video, Dec 2026).
+  const trailH = phase === 'running' ? Math.min(640, Math.round(height * 0.68)) : Math.min(500, Math.round(height * 0.52));
   const look = useMemo(() => houndLookOf(kennel), [kennel]);
 
   if (!View3D) {
@@ -391,7 +410,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#ffffff', opacity: flash }]} pointerEvents="none" />
         <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />
         <View style={styles.msgWrap} pointerEvents="none">
-          <Text style={[styles.msg, message.good && { color: '#ffd24a' }]}>{message.text}</Text>
+          {message.text ? <Text style={[styles.msg, message.good && { color: '#ffd24a' }]}>{message.text}</Text> : null}
           {chase && phase === 'running' ? (
             <View style={styles.chase} accessibilityLabel={`Squirrel chase, ${chase.secs} seconds left`}>
               <View style={styles.rowBetween}>
@@ -426,33 +445,30 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             </View>
           )
         ) : null}
+        {phase === 'running' && !paused ? (
+          <View style={styles.gearOn}>
+            {GEAR.filter((g) => (st?.gear[g.key]?.left ?? 0) > 0 || active[g.key]).map((g) => {
+              const n = st?.gear[g.key]?.left ?? 0;
+              const on = !!active[g.key];
+              return (
+                <Pressable
+                  key={g.key}
+                  onPress={() => use(g.key)}
+                  style={[styles.gearBtn, on && styles.gearBtnOn]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${g.name}: ${n} left`}
+                  hitSlop={4}
+                >
+                  <Text style={styles.gearBtnText}>{on ? `${g.name} · on` : `${g.name} ×${n}`}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
         <Pressable onPress={() => setTilt((t) => !t)} style={styles.tilt} accessibilityRole="button" accessibilityLabel={tilt ? 'Tilt to steer is on. Turn off' : 'Steer by tilting the phone'}>
           <Text style={styles.tiltText}>{tilt ? 'Tilt: on' : 'Tilt: off'}</Text>
         </Pressable>
 
-        {phase === 'down' && (
-          <View style={styles.card}>
-            <View style={styles.rowGap}>
-              <GoldenBone />
-              <Text style={styles.cardTitle}>{price != null ? 'Keep running with a Golden Bone?' : 'No more Golden Bones this run'}</Text>
-            </View>
-            <Text style={styles.cardSub}>
-              {golden} of {prices.length} used this run · you have {(st?.bones ?? 0).toLocaleString()} {currencyName}. Each one costs more: {prices.join(', ')}.
-            </Text>
-            {price != null && (
-              <Button
-                label={(st?.bones ?? 0) >= price ? `Keep running · ${price} ${currencyName}` : `Get ${currencyName} to keep running (${price})`}
-                variant="primary"
-                onPress={keepRunning}
-                disabled={busy}
-              />
-            )}
-            <View style={styles.twoCol}>
-              <Button label={`Get more ${currencyName}`} variant="secondary" small onPress={openPacks} style={{ flex: 1 }} />
-              <Button label="End run" variant="ghost" small onPress={end} style={{ flex: 1 }} />
-            </View>
-          </View>
-        )}
 
         {phase === 'over' && (
           // How the run went, and what next, right under the message. Today's
@@ -475,6 +491,32 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
         )}
       </View>
 
+      {/* At a crash, the Golden Bone card sits here, under the trail, so
+          what tripped you stays in view (the tester's video, Dec 2026). */}
+        {phase === 'down' && (
+          <View style={styles.downCard}>
+            <View style={styles.rowGap}>
+              <GoldenBone />
+              <Text style={styles.cardTitle}>{price != null ? 'Keep running with a Golden Bone?' : 'No more Golden Bones this run'}</Text>
+            </View>
+            <Text style={styles.cardSub}>
+              {golden} of {prices.length} used this run · you have {(st?.bones ?? 0).toLocaleString()} {currencyName}. Each one costs more: {prices.join(', ')}.
+            </Text>
+            {price != null && (
+              <Button
+                label={(st?.bones ?? 0) >= price ? `Keep running · ${price} ${currencyName}` : `Get ${currencyName} to keep running (${price})`}
+                variant="primary"
+                onPress={keepRunning}
+                disabled={busy}
+              />
+            )}
+            <View style={styles.twoCol}>
+              <Button label={`Get more ${currencyName}`} variant="secondary" small onPress={openPacks} style={{ flex: 1 }} />
+              <Button label="End run" variant="ghost" small onPress={end} style={{ flex: 1 }} />
+            </View>
+          </View>
+        )}
+      {phase === 'running' || phase === 'down' ? null : (
       <ScrollView contentContainerStyle={styles.below}>
         <View style={styles.rowBetween}>
           <Text style={styles.label}>TODAY’S GEAR</Text>
@@ -489,7 +531,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
               <Pressable
                 key={g.key}
                 onPress={() => use(g.key)}
-                style={[styles.gear, { borderColor: on ? '#ffd24a' : phase === 'running' && n > 0 ? colors.accent : withAlpha(colors.text, 0.12) }]}
+                style={[styles.gear, { borderColor: on ? '#ffd24a' : withAlpha(colors.text, 0.12) }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${g.name}: ${n} left`}
               >
@@ -514,6 +556,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
           </View>
         ) : null}
       </ScrollView>
+      )}
 
       <View style={styles.pinned}>
         {phase === 'running' || phase === 'down' ? (
@@ -585,6 +628,11 @@ function makeStyles(colors: Palette) {
     pauseBtn: { position: 'absolute', left: 10, bottom: 10, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(11,10,20,0.72)', alignItems: 'center', justifyContent: 'center' },
     countWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,10,20,0.25)' },
     count: { fontSize: 72, lineHeight: 80, fontFamily: font.heading, color: '#ffffff' },
+    gearOn: { position: 'absolute', right: 10, top: 60, gap: 8, alignItems: 'flex-end' },
+    gearBtn: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: 'rgba(11,10,20,0.72)', borderWidth: 1.5, borderColor: '#9184d9' },
+    gearBtnOn: { borderColor: '#ffd24a' },
+    gearBtnText: { color: '#f2f1f8', fontSize: 14, fontFamily: font.headingSemibold },
+    downCard: { marginHorizontal: 16, marginTop: 12, backgroundColor: 'rgba(20,20,32,0.96)', borderColor: '#ffd24a', borderWidth: 2, borderRadius: 16, padding: 14, gap: 10 },
     tilt: { position: 'absolute', right: 10, bottom: 10, minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(11,10,20,0.72)', justifyContent: 'center' },
     tiltText: { color: '#f2f1f8', fontSize: 13, fontFamily: font.headingSemibold },
     card: { position: 'absolute', left: 16, right: 16, bottom: 56, backgroundColor: 'rgba(20,20,32,0.96)', borderColor: '#ffd24a', borderWidth: 2, borderRadius: 16, padding: 14, gap: 10 },

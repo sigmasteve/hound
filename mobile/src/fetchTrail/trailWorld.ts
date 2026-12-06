@@ -173,7 +173,9 @@ export class TrailWorld {
   private logGeo = new THREE.CylinderGeometry(0.28, 0.28, 1, 12);
   private logMat = std('#8a5a32');
   private bushMat = std('#2f7a36');
-  private treatMat = std('#fffaf0', 0.4);
+  // Treats: gold bones that glow a little, so they read at speed (a tester's
+  // video, Dec 2026: the pale ones were hard to see in the grass).
+  private treatMat = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#b07400', emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.15 });
   private looks: TrailLooks;
 
   constructor(look: HoundLook, looks: TrailLooks, private preview = false) {
@@ -340,58 +342,118 @@ export class TrailWorld {
     return d;
   }
 
+  // Your hound (Steve's tester, Dec 2026: it "looks too round", and in the
+  // Trail shop it had no eyes). A slimmer body, longer than it is wide, with
+  // a chest and haunches; the head up on a neck so it shows over the back
+  // from the chase camera; ears that hang at the sides of the head; a tail
+  // that curls up from the top of the rump and wags; eyes, a nose and
+  // eyebrows on the face, which the shop's turning preview shows.
   private buildHound(look: HoundLook) {
     const fur = std(look.coat, 0.85);
     const dark = std(look.dark, 0.9);
     const light = std(look.light, 0.85);
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.9, 6, 14), fur);
+    const ink = std('#1b1612', 0.4);
+    const white = std('#ffffff', 0.3);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.95, 6, 14), fur);
     body.rotation.x = Math.PI / 2;
-    body.position.set(0, 0.95, 0);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 18, 14), fur);
-    head.position.set(0, 1.45, 0.78);
-    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), light);
-    snout.scale.set(1, 0.8, 1.3);
-    snout.position.set(0, 1.35, 1.08);
-    this.rig.add(body, head, snout);
-    const earGeo = look.ears === 'perky' ? new THREE.ConeGeometry(0.14, 0.42, 8) : new THREE.BoxGeometry(0.14, look.ears === 'short' ? 0.26 : 0.5, 0.28);
-    for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(earGeo, dark);
-      if (look.ears === 'perky') e.position.set(s * 0.22, 1.82, 0.72);
-      else {
-        e.position.set(s * 0.38, 1.4, 0.72);
-        e.rotation.z = -s * 0.25;
+    // Narrower than it is tall, so from behind it's a dog's back, not a ball.
+    body.scale.set(0.82, 1, 1.05);
+    body.position.set(0, 1.0, 0);
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), light);
+    chest.scale.set(0.85, 1, 0.8);
+    chest.position.set(0, 1.05, 0.52);
+    this.rig.add(body, chest);
+    for (const sx of [-1, 1]) {
+      const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), fur);
+      haunch.scale.set(0.8, 1.2, 1.25);
+      haunch.position.set(sx * 0.17, 0.95, -0.42);
+      this.rig.add(haunch);
+    }
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.5, 12), fur);
+    neck.position.set(0, 1.38, 0.62);
+    neck.rotation.x = 0.55;
+    this.rig.add(neck);
+    const head = new THREE.Group();
+    head.position.set(0, 1.72, 0.78);
+    this.rig.add(head);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 14), fur);
+    skull.scale.set(1, 0.95, 1.05);
+    const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.16, 6, 12), light);
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(0, -0.08, 0.3);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), ink);
+    nose.scale.set(1.2, 0.85, 0.9);
+    nose.position.set(0, -0.04, 0.5);
+    head.add(skull, snout, nose);
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), white);
+      eye.position.set(sx * 0.12, 0.06, 0.25);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), ink);
+      pupil.position.set(sx * 0.125, 0.06, 0.305);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), white);
+      shine.position.set(sx * 0.115, 0.08, 0.34);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.03), dark);
+      brow.position.set(sx * 0.12, 0.15, 0.26);
+      brow.rotation.z = sx * -0.25;
+      head.add(eye, pupil, shine, brow);
+    }
+    if (look.ears === 'perky') {
+      for (const sx of [-1, 1]) {
+        const e = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.36, 8), dark);
+        e.position.set(sx * 0.18, 0.34, -0.02);
+        e.rotation.z = sx * -0.2;
+        head.add(e);
       }
-      this.rig.add(e);
+    } else {
+      // Floppy or short: hanging at the sides of the head, a little out.
+      const len = look.ears === 'short' ? 0.24 : 0.42;
+      for (const sx of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(sx * 0.27, 0.16, -0.02);
+        pivot.rotation.z = sx * 0.35;
+        const e = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, len, 4, 8), dark);
+        e.scale.set(1, 1, 1.8);
+        e.position.y = -len / 2;
+        pivot.add(e);
+        head.add(pivot);
+      }
     }
     if (look.neck) {
       const neckMat = std(look.neck, 0.6);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, look.neckKind === 'bandana' ? 0.09 : 0.05, 8, 20), neckMat);
-      ring.position.set(0, 1.22, 0.62);
-      ring.rotation.x = 0.4;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, look.neckKind === 'bandana' ? 0.08 : 0.045, 8, 20), neckMat);
+      ring.position.set(0, 1.42, 0.6);
+      ring.rotation.x = 1.1;
       this.rig.add(ring);
       if (look.neckKind === 'bandana') {
-        const knot = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), neckMat);
-        knot.position.set(0, 1.05, 0.5);
-        knot.rotation.x = Math.PI;
+        const knot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 4), neckMat);
+        knot.position.set(0, 1.24, 0.74);
+        knot.rotation.x = Math.PI + 0.4;
         this.rig.add(knot);
       }
     }
-    for (const [x, z] of [[-0.24, 0.5], [0.24, 0.5], [-0.24, -0.45], [0.24, -0.45]]) {
+    for (const [x, z] of [[-0.2, 0.5], [0.2, 0.5], [-0.2, -0.5], [0.2, -0.5]]) {
       const pivot = new THREE.Group();
       pivot.position.set(x, 0.85, z);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.8, 8), fur);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.8, 8), fur);
       leg.position.y = -0.4;
-      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), light);
-      paw.position.y = -0.8;
+      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), light);
+      paw.scale.set(1, 0.7, 1.3);
+      paw.position.set(0, -0.8, 0.03);
       pivot.add(leg, paw);
       this.legs.push(pivot);
       this.rig.add(pivot);
     }
-    this.tail.position.set(0, 1.15, -0.85);
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.6, 8), fur);
-    t.position.y = 0.3;
-    this.tail.add(t);
-    this.tail.rotation.x = -0.7;
+    // The tail: from the top of the rump, curling up, with a light tip.
+    this.tail.position.set(0, 1.22, -0.78);
+    const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.32, 8), fur);
+    t1.position.y = 0.16;
+    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.26, 8), fur);
+    t2.position.set(0, 0.4, 0.06);
+    t2.rotation.x = 0.45;
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), light);
+    tip.position.set(0, 0.52, 0.12);
+    this.tail.add(t1, t2, tip);
+    this.tail.rotation.x = -0.55;
     this.rig.add(this.tail);
     this.hound.add(this.rig);
     this.root.add(this.hound);
@@ -655,6 +717,8 @@ export class TrailWorld {
         k.position.set(x, y, 0);
         b.add(k);
       }
+    // Half as big again as before.
+    b.scale.setScalar(1.5);
     return b;
   }
 
@@ -956,7 +1020,8 @@ export class TrailWorld {
     this.groundGeo.computeVertexNormals();
     // Props step back from a bridge's stream.
     for (const t of this.trees) this.place(t, t.userData.x + Math.sign(t.userData.x) * 2.6 * bridgeAmount(d + t.userData.z), 0, t.userData.z);
-    for (const it of this.items) this.place(it.obj, it.x, it.y, it.z, it.spin);
+    // Treats bob as they turn, so the eye catches them.
+    for (const it of this.items) this.place(it.obj, it.x, it.y + (it.kind === 'treat' ? Math.sin(it.spin * 1.6) * 0.12 : 0), it.z, it.spin);
     const q = this.chase;
     if (q) {
       this.place(this.squirrel, q.x, q.y, 3 + q.gap * 1.3);
@@ -1015,11 +1080,13 @@ export class TrailWorld {
     // The camera follows the bend; it rises a little in a squirrel chase to
     // see the squirrel over your hound.
     const up = this.chase ? 0.9 : 0;
-    const bc = this.bend(-5.2);
-    const bl = this.bend(7);
+    const bc = this.bend(-5.8);
+    const bl = this.bend(9.5);
     const ease = 1 - Math.pow(0.01, dt);
-    this.camPos.lerp(new THREE.Vector3(bc.X + this.x * 0.6, bc.Y + 2.7 + up + this.y * 0.6, -5.2), ease);
-    this.camLook.lerp(new THREE.Vector3(bl.X + this.x * 0.5, bl.Y + 1.1 + up * 0.4 + this.y * 0.5, 7), ease);
+    // A little higher and further back than it was, looking further up the
+    // trail, so a log shows sooner (the same video: one came up late).
+    this.camPos.lerp(new THREE.Vector3(bc.X + this.x * 0.6, bc.Y + 3.3 + up + this.y * 0.6, -5.8), ease);
+    this.camLook.lerp(new THREE.Vector3(bl.X + this.x * 0.5, bl.Y + 0.9 + up * 0.4 + this.y * 0.5, 9.5), ease);
     camera.position.copy(this.camPos);
     camera.lookAt(this.camLook);
   }
