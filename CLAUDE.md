@@ -1095,6 +1095,20 @@ Inside the scroll, in order:
      Your day, above Up next, wherever Fetch Trail is open (a 1.3.0 build
      and Admin's switch, `useFetchTrailState`); the hound strip (6.) then
      doesn't show. Taps count as `hound_strip` and `fetch_trail`.
+   - Your games (Steve, Dec 2026: Today was "overly crowded", the same
+     games in Up next and in Challenges; version i of the mock-up's "Your
+     games" row, claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY;
+     `home/YourGamesCard.tsx`): Up next and the Challenges tile as one
+     card, full width, under the Kennel and Fetch Trail. "Your games · 7",
+     "+N more ›" for what isn't a game (opens the Up next sheet) and the
+     mute bell by the title; Play your turns (N), or the one turn's button
+     ("Bowl · Lanes"); then each running challenge once, turns first, as
+     its game's icon with an orange dot where a turn waits and one word
+     under it (your place where Today knows it, else the short name), five
+     at most (four and "+N"). An icon opens the game's turn, or the
+     challenge; muted, the button and dots go ("Turns muted · back ...").
+     What follows about Up next is its sheet and Play your turns, which
+     the card still runs; the Up next and Challenges tiles are gone.
    - Up next (it was Needs you), full width, while anything is waiting
      (`UpNextTile` in `src/home/NeedsYouTile.tsx`, the streamlining's
      second part, 0279): the one most urgent turn, with its button that

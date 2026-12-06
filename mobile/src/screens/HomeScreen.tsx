@@ -70,7 +70,8 @@ import { houndFields, numbersFromProgress } from '../widgets/widgetModel';
 import type { ShareContent } from '../share/ShareCard';
 import { getAppBanner, isBannerActive, type AppBanner } from '../banner/supabaseBanner';
 import { getMyDailyStepRankChange, getMyStepNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
-import { ChallengeIcons, StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
+import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
+import { YourGamesCard, type YourGame } from '../home/YourGamesCard';
 import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
 import {
   buildBoard,
@@ -90,7 +91,6 @@ import { boardSortFor, stepsWord } from '../challenges/scoring';
 import { huntKindName, ordinal } from '../challenges/present';
 import { getTagRound } from '../challenges/tagApi';
 import { computePendingActions, needsManualEntry, type PendingAction } from '../challenges/pendingActions';
-import { UpNextTile } from '../home/NeedsYouTile';
 import { PlayTurnsBar } from '../home/PlayTurnsBar';
 import { startPlayTurns } from '../home/playTurns';
 import { setChallengeQuiet, useQuietChallenges } from '../home/quietChallenges';
@@ -3318,60 +3318,24 @@ export function HomeScreen({
     ...otherActive.map((c) => ({ key: c.id, kind: c.kind, name: c.name, place: c.rank != null ? ord(c.rank) : null })),
   ];
 
+  // Your games: the games with a turn waiting first (in Up next's order),
+  // then every other running challenge, each once.
+  const waitingIds = new Set(turnGroups.map((g) => g.challengeId));
+  const iconById = new Map(challengeIcons.map((c) => [c.key, c]));
+  const yourGames: YourGame[] = [
+    ...turnGroups.map((g) => ({
+      id: g.challengeId,
+      kind: (g.challengeKind ?? iconById.get(g.challengeId)?.kind ?? null) as YourGame['kind'],
+      name: g.challengeName,
+      place: iconById.get(g.challengeId)?.place ?? null,
+      waiting: !needsMuted,
+    })),
+    ...challengeIcons.filter((c) => !waitingIds.has(c.key)).map((c) => ({ id: c.key, kind: c.kind, name: c.name, place: c.place, waiting: false })),
+  ];
+
   // The small tiles, two to a row; an odd last one spans the row.
   const smallTiles: { key: string; render: (wide: boolean) => React.ReactNode }[] = [
-    // (Your hound is a strip of its own now, 0281: at the bottom, or up
-    // top on its birthday or with Customize Today's "Your hound at the top".)
-    // Small only when nothing's waiting ("All caught up"); otherwise it's
-    // the full-width tile above these.
-    ...(needsWide
-      ? []
-      : [
-    {
-      key: 'needs',
-      render: (wide: boolean) => (
-        <Tile
-          label="Up next"
-          badge={upCount}
-          wide={wide}
-          onPress={() => setOpenTile('needs')}
-          accessibilityLabel={needsMuted ? `Up next, muted, ${upCount} waiting. Open` : `Up next, ${upCount} waiting. Open`}
-        >
-          <TileValue
-            value={needsMuted ? 'Muted' : upCount > 0 ? `${upCount} waiting` : 'All caught up'}
-            lines={
-              needsMuted && needsMutedUntil
-                ? [`${upCount} waiting`, `Back ${untilLabel(needsMutedUntil)}`]
-                : quietGroups.length > 0
-                  ? [`${quietGroups.length} quieted`]
-                  : ['Nothing waiting on you']
-            }
-          />
-        </Tile>
-      ),
-    },
-        ]),
-    {
-      key: 'challenges',
-      render: (wide: boolean) => (
-        <Tile
-          label={activeCount > 0 ? `Challenges · ${activeCount}` : 'Challenges'}
-          wide={wide}
-          onPress={activeCount > 0 || loadingPrimary ? () => setOpenTile('challenges') : openPrimary}
-          accessibilityLabel={`Challenges, ${activeCount} running. Open`}
-        >
-          {loadingPrimary && !challengeCounts ? (
-            <TileValue value="…" lines={['Loading your challenges']} />
-          ) : activeCount > 0 && challengeIcons.length > 0 ? (
-            <ChallengeIcons items={challengeIcons} max={wide ? 6 : 3} />
-          ) : activeCount > 0 ? (
-            <TileValue value={`${activeCount} running`} lines={otherActive.slice(0, 2).map((c) => c.name)} />
-          ) : (
-            <TileValue value="None yet" lines={['Start one with friends ›']} />
-          )}
-        </Tile>
-      ),
-    },
+    // (Up next and Challenges are one card now, Your games, above these.)
     // Extras, only when turned on in Customize Today (0278): Monday until
     // Tuesday noon last week's recap, else today's step rank.
     ...(extras.rank && !(weeklyRecap && extras.week)
@@ -3693,23 +3657,31 @@ export function HomeScreen({
         )}
         {kennelTrail}
         {!kennelTrail && houndOnTop && houndStrip}
-        {needsWide && (
-          <UpNextTile
-            count={upCount}
-            next={upNext}
-            turns={turnGroups.length}
-            games={turnGroups.map((g) => ({ kind: g.challengeKind, name: g.challengeName, live: g.live }))}
-            lines={tileLines}
-            more={tileMore}
-            onAct={(a) => {
-              noteTodayTap('upnext');
-              onOpenAction(actionRoute(a));
-            }}
-            onPlay={playTurns}
-            onOpen={() => setOpenTile('needs')}
-            onMute={muteNeeds}
-          />
-        )}
+        {/* Your games (Steve, Dec 2026, version i): Up next and Challenges in one card. */}
+        <YourGamesCard
+          games={yourGames}
+          running={activeCount}
+          turns={needsMuted ? 0 : turnGroups.length}
+          next={needsMuted ? null : upNext}
+          muted={needsMuted}
+          mutedLabel={needsMutedUntil ? untilLabel(needsMutedUntil) : null}
+          otherCount={otherLines.length}
+          onPlay={playTurns}
+          onAct={(a) => {
+            noteTodayTap('upnext');
+            onOpenAction(actionRoute(a));
+          }}
+          onGame={(g) => {
+            noteTodayTap('upnext');
+            const waiting = turnGroups.find((t) => t.challengeId === g.id);
+            if (waiting && !needsMuted) onOpenAction(actionRoute(waiting.actions[0]));
+            else onOpenChallenge(g.id);
+          }}
+          onAll={() => setOpenTile(activeCount > 0 ? 'challenges' : 'needs')}
+          onMore={() => setOpenTile('needs')}
+          onMute={muteNeeds}
+          onStart={() => onGoTab('challenges')}
+        />
         {/* Two to a row, in rows of their own: a wrapping row let a tile
             with long text take the whole width on some phones. */}
         {smallTiles
