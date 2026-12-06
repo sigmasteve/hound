@@ -962,7 +962,11 @@ Inside the scroll, in order:
      this one" (in the sheet, per account, `challenge_quiet`) leaves a
      challenge out of Up next and Play your turns; it stays on the
      Challenges tab and its pushes still come. With nothing waiting it's
-     a small "All caught up" tile in the pairs below. Its bell-off button mutes it for 2 hours, 4 hours, half a day
+     a small "All caught up" tile in the pairs below. A plain card like the
+     others (Steve, Dec 2026: the orange ring and button made it "too
+     prominent on the screen"): its buttons are soft orange, solid only
+     when the top turn is on a live clock or goes away tonight (`isUrgent`
+     in `home/needsYouActions.ts`). Its bell-off button mutes it for 2 hours, 4 hours, half a day
      or till morning (Steve, Nov 2026; this phone only, `home/needsYouMute.ts`,
      logged for Admin by 0240): while muted it's the small tile ("Muted",
      how many are waiting, when it's back) and the sheet has Unmute.

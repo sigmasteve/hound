@@ -7,7 +7,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIcons';
 import type { PendingAction } from '../challenges/pendingActions';
 import { Tile } from './TodayTiles';
-import { ACTION_VERB, actionLine, isLiveClock } from './needsYouActions';
+import { ACTION_VERB, actionLine, isLiveClock, isUrgent } from './needsYouActions';
 
 // Today's Up next (the streamlining, Steve Nov 2026; it was Needs you):
 // the one most urgent turn, with its button that opens the game's own
@@ -19,6 +19,11 @@ import { ACTION_VERB, actionLine, isLiveClock } from './needsYouActions';
 // Cleaner (Steve, Dec 2026): one count ("Up next · 3 waiting", no badge)
 // and, with two or more games, one Play: "Play your turns" is the big
 // button, the first game named under it.
+//
+// Calmer (Steve, Dec 2026: "The borders around whats next, and the colors
+// makes it too prominent on the screen"): a plain card like the others, no
+// orange ring, and a soft orange button; it's solid orange only when the
+// top turn is on a live clock or goes away tonight (isUrgent).
 
 const ORANGE = '#f08a24';
 
@@ -49,11 +54,14 @@ export function UpNextTile({
   // Mute it for a while (Steve, Nov 2026): the tile shrinks to the small one.
   onMute?: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const Icon = next ? (next.challengeKind && CHALLENGE_KIND_ICON[next.challengeKind]) || DEFAULT_CHALLENGE_ICON : null;
+  const urgent = !!next && isUrgent(next.kind);
+  // Readable orange on the soft fill: deeper on Light, lighter on Dark.
+  const ink = urgent ? '#1b1d29' : mode === 'light' ? '#a8560c' : '#f5a54a';
   return (
-    <View style={styles.ring}>
+    <View>
       <Tile
         label={count > 0 ? `Up next · ${count} waiting` : 'Up next'}
         wide
@@ -79,12 +87,12 @@ export function UpNextTile({
             <Pressable
               onPress={onPlay}
               hitSlop={4}
-              style={({ pressed }) => [styles.playBig, pressed && { opacity: 0.8 }]}
+              style={({ pressed }) => [styles.playBig, urgent && styles.solid, pressed && { opacity: 0.8 }]}
               accessibilityRole="button"
               accessibilityLabel={`Play your turns: ${turns} games, one after another, starting with ${next.challengeName}`}
             >
-              <PlayIcon size={17} color="#1b1d29" weight="fill" />
-              <Text style={styles.playBigText}>Play your turns ({turns})</Text>
+              <PlayIcon size={16} color={ink} weight="fill" />
+              <Text style={[styles.playBigText, { color: ink }]}>Play your turns ({turns})</Text>
             </Pressable>
             <View style={styles.firstRow}>
               <Text style={styles.firstText} numberOfLines={2} onPress={onOpen}>
@@ -124,11 +132,11 @@ export function UpNextTile({
             <Pressable
               onPress={() => onAct(next)}
               hitSlop={4}
-              style={({ pressed }) => [styles.act, pressed && { opacity: 0.75 }]}
+              style={({ pressed }) => [styles.act, urgent && styles.solid, pressed && { opacity: 0.75 }]}
               accessibilityRole="button"
               accessibilityLabel={`${ACTION_VERB[next.kind]}: ${next.label}`}
             >
-              <Text style={styles.actText}>{ACTION_VERB[next.kind]}</Text>
+              <Text style={[styles.actText, { color: ink }]}>{ACTION_VERB[next.kind]}</Text>
             </Pressable>
           </View>
         )}
@@ -161,21 +169,22 @@ export function UpNextTile({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     mute: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.06) },
-    ring: { borderRadius: 19.5, borderWidth: 1.5, borderColor: withAlpha('#f0a35a', 0.45) },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.14) },
     icon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#f0c24a', alignItems: 'center', justifyContent: 'center' },
     iconQuiet: { backgroundColor: withAlpha(colors.text, 0.08) },
     title: { fontFamily: font.headingSemibold, fontSize: 14.5, color: colors.text },
     sub: { fontSize: 12.5, lineHeight: 17, color: withAlpha(colors.text, 0.65) },
-    act: { minWidth: 72, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, backgroundColor: ORANGE, alignItems: 'center', justifyContent: 'center' },
+    act: { minWidth: 72, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, backgroundColor: withAlpha(ORANGE, 0.16), alignItems: 'center', justifyContent: 'center' },
+    // Solid only for a live clock or a turn that goes away tonight.
+    solid: { backgroundColor: ORANGE },
     actText: { fontFamily: font.headingSemibold, fontSize: 14, color: '#1b1d29' },
     subRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     clock: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, backgroundColor: withAlpha(ORANGE, 0.14) },
     clockText: { fontSize: 11, fontFamily: font.headingSemibold, color: ORANGE },
     foot: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8 },
-    playBig: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 4, borderRadius: 14, backgroundColor: ORANGE },
-    playBigText: { fontFamily: font.headingSemibold, fontSize: 16.5, color: '#1b1d29' },
+    playBig: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, marginTop: 4, borderRadius: 12, backgroundColor: withAlpha(ORANGE, 0.16) },
+    playBigText: { fontFamily: font.headingSemibold, fontSize: 15.5 },
     firstRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
     firstText: { flex: 1, fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
     firstName: { fontFamily: font.headingSemibold, color: colors.text },

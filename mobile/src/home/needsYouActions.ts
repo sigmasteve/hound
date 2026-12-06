@@ -66,6 +66,13 @@ const URGENCY: Partial<Record<PendingActionKind, number>> = {
   houndopolyDecide: 1,
 };
 
+// A turn that's on a live clock or goes away tonight: Up next's button is
+// solid orange for these, and soft for everything else (Steve, Dec 2026:
+// the solid one on every turn made Up next "too prominent on the screen").
+export function isUrgent(kind: PendingActionKind): boolean {
+  return (URGENCY[kind] ?? 2) <= 1;
+}
+
 export function rankActions(actions: PendingAction[], pinnedId: string | null): PendingAction[] {
   return actions
     .map((a, i) => ({ a, i }))
