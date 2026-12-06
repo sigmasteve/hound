@@ -55,13 +55,15 @@ select is((public.move_record_finish(:'ride', 20, 5.2, 120, null, '[]', false, :
 -- A ride across midnight keeps its points, on the day it started (0329).
 -- Ann is put in the time zone whose midnight was this past hour, so the
 -- ride started 10 minutes before it is never over 12 hours old, whatever
--- time the tests run.
+-- time the tests run. It starts at least 21 minutes ago, so its 20 minutes
+-- fit even when midnight there was only a few minutes back (it failed at
+-- 15:08 UTC, Dec 2026).
 select (public.move_record_start('ride') ->> 'id') as ride2 \gset
 reset role;
 select case when h = 0 then 'Etc/GMT' when h <= 12 then 'Etc/GMT+' || h else 'Etc/GMT-' || (24 - h) end as mtz
   from (select extract(hour from now() at time zone 'UTC')::int as h) z \gset
 update public.profiles set time_zone = :'mtz' where id = :'ann';
-update public.move_sessions set started_at = (date_trunc('day', now() at time zone :'mtz') - interval '10 minutes') at time zone :'mtz' where id = :'ride2';
+update public.move_sessions set started_at = least((date_trunc('day', now() at time zone :'mtz') - interval '10 minutes') at time zone :'mtz', now() - interval '21 minutes') where id = :'ride2';
 select tests.sign_in(:'ann');
 set local role authenticated;
 select is((public.move_record_finish(:'ride2', 20, 5.2, 120, null, '[]', false, (now() at time zone :'mtz')::date) ->> 'pts')::int, 20 * 195, 'A ride started before midnight: still 20 × 195');
