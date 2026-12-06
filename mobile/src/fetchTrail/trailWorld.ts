@@ -173,7 +173,9 @@ export class TrailWorld {
   private logGeo = new THREE.CylinderGeometry(0.28, 0.28, 1, 12);
   private logMat = std('#8a5a32');
   private bushMat = std('#2f7a36');
-  private treatMat = std('#fffaf0', 0.4);
+  // Treats: gold bones that glow a little, so they read at speed (a tester's
+  // video, Dec 2026: the pale ones were hard to see in the grass).
+  private treatMat = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#b07400', emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.15 });
   private looks: TrailLooks;
 
   constructor(look: HoundLook, looks: TrailLooks, private preview = false) {
@@ -715,6 +717,8 @@ export class TrailWorld {
         k.position.set(x, y, 0);
         b.add(k);
       }
+    // Half as big again as before.
+    b.scale.setScalar(1.5);
     return b;
   }
 
@@ -1016,7 +1020,8 @@ export class TrailWorld {
     this.groundGeo.computeVertexNormals();
     // Props step back from a bridge's stream.
     for (const t of this.trees) this.place(t, t.userData.x + Math.sign(t.userData.x) * 2.6 * bridgeAmount(d + t.userData.z), 0, t.userData.z);
-    for (const it of this.items) this.place(it.obj, it.x, it.y, it.z, it.spin);
+    // Treats bob as they turn, so the eye catches them.
+    for (const it of this.items) this.place(it.obj, it.x, it.y + (it.kind === 'treat' ? Math.sin(it.spin * 1.6) * 0.12 : 0), it.z, it.spin);
     const q = this.chase;
     if (q) {
       this.place(this.squirrel, q.x, q.y, 3 + q.gap * 1.3);
@@ -1075,11 +1080,13 @@ export class TrailWorld {
     // The camera follows the bend; it rises a little in a squirrel chase to
     // see the squirrel over your hound.
     const up = this.chase ? 0.9 : 0;
-    const bc = this.bend(-5.2);
-    const bl = this.bend(7);
+    const bc = this.bend(-5.8);
+    const bl = this.bend(9.5);
     const ease = 1 - Math.pow(0.01, dt);
-    this.camPos.lerp(new THREE.Vector3(bc.X + this.x * 0.6, bc.Y + 2.7 + up + this.y * 0.6, -5.2), ease);
-    this.camLook.lerp(new THREE.Vector3(bl.X + this.x * 0.5, bl.Y + 1.1 + up * 0.4 + this.y * 0.5, 7), ease);
+    // A little higher and further back than it was, looking further up the
+    // trail, so a log shows sooner (the same video: one came up late).
+    this.camPos.lerp(new THREE.Vector3(bc.X + this.x * 0.6, bc.Y + 3.3 + up + this.y * 0.6, -5.8), ease);
+    this.camLook.lerp(new THREE.Vector3(bl.X + this.x * 0.5, bl.Y + 0.9 + up * 0.4 + this.y * 0.5, 9.5), ease);
     camera.position.copy(this.camPos);
     camera.lookAt(this.camLook);
   }
