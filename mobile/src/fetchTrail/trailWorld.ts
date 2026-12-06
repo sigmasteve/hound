@@ -170,8 +170,16 @@ export class TrailWorld {
   private edges: THREE.Mesh[] = [];
   private pathMat!: THREE.MeshStandardMaterial;
   private dirtTex!: THREE.CanvasTexture;
-  private logGeo = new THREE.CylinderGeometry(0.28, 0.28, 1, 12);
   private logMat = std('#8a5a32');
+  // The logs you jump (Steve, Dec 2026: "I hit it because the road is
+  // brown, my hound is brown, and the log is brown"): birch bark, pale
+  // with dark marks, cut ends with rings, moss on top and a dark outline, so one stands
+  // out from the trail and the hound at speed. Built by logObj.
+  private barkMat!: THREE.MeshStandardMaterial;
+  private ringMat!: THREE.MeshStandardMaterial;
+  private mossMat = std('#5fb043', 0.95);
+  private inkMat = new THREE.MeshBasicMaterial({ color: '#1a120b', side: THREE.BackSide });
+  private logGeos = new Map<string, THREE.CylinderGeometry>();
   private bushMat = std('#2f7a36');
   // Treats: gold bones that glow a little, so they read at speed (a tester's
   // video, Dec 2026: the pale ones were hard to see in the grass).
@@ -232,6 +240,8 @@ export class TrailWorld {
     this.dirtTex.wrapS = this.dirtTex.wrapT = THREE.RepeatWrapping;
     // The path and its grass edges: ribbons along the bend.
     this.pathMat = new THREE.MeshStandardMaterial({ map: this.dirtTex, roughness: 0.95, side: THREE.DoubleSide, vertexColors: true });
+    this.barkMat = new THREE.MeshStandardMaterial({ map: this.dataTex(this.barkData(), 32, 64, true), roughness: 0.95 });
+    this.ringMat = new THREE.MeshStandardMaterial({ map: this.dataTex(this.ringData(), 64, 64, false), roughness: 0.8 });
     this.path = this.ribbon(this.pathMat, (w) => [-w, w], 0.02, true);
     this.edges.push(this.ribbon(std('#5d8f3e', 0.9), (w) => [-w - 0.35, -w], 0.06), this.ribbon(std('#5d8f3e', 0.9), (w) => [w, w + 0.35], 0.06));
     for (const e of this.edges) (e.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
@@ -330,6 +340,98 @@ export class TrailWorld {
 
   // Grey speckles over white: tinted by the path's colour, so one texture
   // serves every trail theme. A phone's 3D can't draw a canvas, so pixels.
+  private dataTex(data: Uint8Array, w: number, h: number, wrap: boolean) {
+    const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.colorSpace = THREE.SRGBColorSpace;
+    if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  // Bark: birch, pale with dark marks (lenticels) running round the log
+  // and a few darker knots, so it never reads as the brown trail or a
+  // brown hound (u goes round the log, v along it).
+  private barkData() {
+    const W = 32, H = 64;
+    const d = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      const n = 0.92 + Math.random() * 0.1;
+      d.set([236 * n, 230 * n, 218 * n, 255].map((c) => Math.min(255, c)), i * 4);
+    }
+    const dark = (u: number, v: number, c: number) => d.set([c, c * 0.92, c * 0.85, 255], ((((v % H) + H) % H) * W + (((u % W) + W) % W)) * 4);
+    // Dashes: 3-9 texels round the log, 1-2 along it.
+    for (let k = 0; k < 46; k++) {
+      const u0 = Math.floor(Math.random() * W), v0 = Math.floor(Math.random() * H);
+      const len = 3 + Math.floor(Math.random() * 7), thick = Math.random() < 0.35 ? 2 : 1;
+      for (let t = 0; t < len; t++) for (let q = 0; q < thick; q++) dark(u0 + t, v0 + q, 40 + Math.random() * 30);
+    }
+    // Knots.
+    for (let k = 0; k < 4; k++) {
+      const u0 = Math.floor(Math.random() * W), v0 = Math.floor(Math.random() * H);
+      for (let du = -1; du <= 1; du++) for (let dv = -2; dv <= 2; dv++) if (Math.abs(du) + Math.abs(dv) < 3) dark(u0 + du, v0 + dv, 55);
+    }
+    return d;
+  }
+
+  // A cut end: pale wood with darker growth rings and a bark rim.
+  private ringData() {
+    const W = 64;
+    const d = new Uint8Array(W * W * 4);
+    for (let j = 0; j < W; j++)
+      for (let i = 0; i < W; i++) {
+        const dx = (i + 0.5) / W - 0.5, dy = (j + 0.5) / W - 0.5;
+        const r = Math.sqrt(dx * dx + dy * dy) * 2;
+        let c: number[];
+        if (r > 0.86) c = [70, 52, 38];
+        else {
+          const ring = Math.abs(Math.sin(r * 26 + Math.sin(dx * 9) * 0.6)) > 0.86;
+          c = ring ? [196, 146, 86] : r < 0.08 ? [205, 160, 100] : [244, 214, 160];
+        }
+        d.set([c[0], c[1], c[2], 255], (j * W + i) * 4);
+      }
+    return d;
+  }
+
+  // A log lying across the trail, len long and r thick, its middle at the
+  // group's origin, along x.
+  private logObj(len: number, r = 0.28) {
+    const key = `${len.toFixed(2)}:${r}`;
+    let geo = this.logGeos.get(key);
+    if (!geo) {
+      geo = new THREE.CylinderGeometry(r, r, len, 14, 1, true);
+      // The bark's grooves at about the same size on every log.
+      const uv = geo.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len * 0.7);
+      this.logGeos.set(key, geo);
+    }
+    const o = new THREE.Group();
+    const body = new THREE.Group();
+    body.rotation.z = Math.PI / 2;
+    const bark = new THREE.Mesh(geo, this.barkMat);
+    bark.castShadow = true;
+    const ink = new THREE.Mesh(geo, this.inkMat);
+    ink.scale.set(1.12, 1.02, 1.12);
+    body.add(bark, ink);
+    for (const s of [-1, 1]) {
+      const end = new THREE.Mesh(new THREE.CircleGeometry(r * 0.99, 18), this.ringMat);
+      end.position.y = (s * len) / 2;
+      end.rotation.x = -s * Math.PI / 2;
+      body.add(end);
+    }
+    o.add(body);
+    // Moss along the top.
+    for (let k = 0, n = Math.max(1, Math.round(len / 1.1)); k < n; k++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r * 0.55, 8, 6), this.mossMat);
+      m.scale.set(1.3, 0.35, 0.9);
+      m.position.set(-len / 2 + ((k + 0.5) * len) / n + (Math.random() - 0.5) * 0.3, r * 0.92, (Math.random() - 0.5) * 0.12);
+      o.add(m);
+    }
+    return o;
+  }
+
   private dirtData() {
     const d = new Uint8Array(64 * 128 * 4);
     for (let i = 0; i < 64 * 128; i++) {
@@ -761,10 +863,7 @@ export class TrailWorld {
       const span = 1 + Math.floor(Math.random() * n);
       const first = Math.floor(Math.random() * (n - span + 1));
       const covers = c.slice(first, first + span);
-      const obj = new THREE.Mesh(this.logGeo, this.logMat);
-      obj.scale.y = span * LANE;
-      obj.rotation.z = Math.PI / 2;
-      obj.castShadow = true;
+      const obj = this.logObj(span * LANE);
       this.add(obj, 'log', covers, (covers[0] + covers[covers.length - 1]) / 2, 0.28, z);
       const free = c.filter((x) => !covers.includes(x));
       const at = free.length ? pick(free) : covers[0];
@@ -873,11 +972,8 @@ export class TrailWorld {
 
   // A root across all three lanes, which the squirrel hops: jump it.
   private addRoot(z: number) {
-    const o = new THREE.Mesh(this.logGeo, this.logMat);
     const c = laneCenters(this.dist + z);
-    o.scale.set(0.6, c.length * LANE + 0.4, 0.6);
-    o.rotation.z = Math.PI / 2;
-    o.castShadow = true;
+    const o = this.logObj(c.length * LANE + 0.4, 0.17);
     this.add(o, 'root', c, 0, 0.17, z);
   }
 
