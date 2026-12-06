@@ -10,7 +10,7 @@ import type { BingoCardType, ChallengeKind, DistanceGoalUnit, DistanceSource } f
 // The kinds that work with an open-ended crowd — the same list
 // publish_global_challenge enforces server-side. Chase, Tag, and
 // Tic-Tac-Go all depend on a small, known group.
-export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'titlebout', 'slots', 'longshot', 'bullseye'];
+export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'titlebout', 'slots', 'longshot', 'bullseye'];
 
 // How long after the start people can still join. 'start' closes
 // joining the moment it begins (only offered for a future start); 'end'
@@ -172,6 +172,14 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     kind: 'ramproll',
     durationDays: 7,
     blurb: 'A week on the arcade lane: flick nine balls a game into the rings, your best game each day counts. Every ball pays Paw Coins.',
+    joinWindow: '3',
+  },
+  {
+    id: 'putt-putt',
+    name: 'Putt-Putt',
+    kind: 'puttputt',
+    durationDays: 7,
+    blurb: '18 holes of mini golf in 3D, from the Backyard to the Kennel at night. The first hole each day is free, every 2,000 Move points opens another. Lowest to par wins.',
     joinWindow: '3',
   },
   {

@@ -1,0 +1,1006 @@
+import * as THREE from 'three';
+import type { HoundLook } from '../fetchTrail/trailLooks';
+import type { PuttEvent, PuttHole, PuttTheme } from '../challenges/puttApi';
+
+// Putt-Putt's course in 3D (0331): plain three.js, loaded only behind HAS_3D
+// through PuttPutt3D.tsx. It draws whatever hole the server sends (the felt
+// inside its outline, the rails, bumpers, sand, water, slopes, tunnels, the
+// windmill and the props) in the hole's theme, puts your hound beside the
+// ball with its putter, and plays back the path the server rolled
+// (putt_sim): the app never decides where a putt goes.
+//
+// x across and z up the course, as the server has them; the ball view looks
+// from behind the ball at where it should go next (the cup, or the corner
+// before it), ⟲ ⟳ turn it, and Whole hole looks down on all of it. A
+// building between the camera and the ball fades see-through (Steve, Dec
+// 2026: "at this angle I cannot shoot"). The windmill's blades turn 1.6
+// rad/s; phase() is where they are, sent with the putt so the server shuts
+// the way in when a blade hangs across it, as it looked.
+
+export const BALL_R = 0.22;
+const FELT_Y = 0.1;
+const SAMPLE_HZ = 20;
+
+export type PuttWorldEvent =
+  | { type: 'hit'; k: 'wall' | 'bumper' }
+  | { type: 'tunnel' }
+  | { type: 'lip' }
+  | { type: 'done'; outcome: 'holed' | 'stopped' | 'water' };
+
+interface Theme {
+  sky: string;
+  ground: string;
+  felt: string;
+  slope: string;
+  rail: string;
+  bumper: string;
+  cap: string;
+  sand: string;
+  night?: boolean;
+  decor: 'tree' | 'palm' | 'pine' | 'hay' | 'lamp';
+}
+
+export const THEMES: Record<PuttTheme, Theme> = {
+  yard: { sky: '#9fd3ff', ground: '#7fbf5a', felt: '#2f8f4e', slope: '#3ea35e', rail: '#c0874f', bumper: '#e5484d', cap: '#ffd24a', sand: '#e8d29a', decor: 'tree' },
+  park: { sky: '#aee0ff', ground: '#6db04f', felt: '#23835a', slope: '#2f9a6a', rail: '#8a5a32', bumper: '#7b6ee0', cap: '#ffd24a', sand: '#e8d29a', decor: 'tree' },
+  beach: { sky: '#8fd3ff', ground: '#f2dca4', felt: '#2a8fbd', slope: '#3aa3d0', rail: '#fbf6ea', bumper: '#ff8a5b', cap: '#fff1c2', sand: '#f6e3b0', decor: 'palm' },
+  snow: { sky: '#d3e7f6', ground: '#f3f7fb', felt: '#3b74c4', slope: '#5a8fd8', rail: '#9cc3e8', bumper: '#ffffff', cap: '#e5484d', sand: '#e9eef3', decor: 'pine' },
+  farm: { sky: '#ffd8a6', ground: '#a9b95c', felt: '#4f9a3a', slope: '#62ad4a', rail: '#b5532f', bumper: '#e9c46a', cap: '#b5532f', sand: '#7a5534', decor: 'hay' },
+  kennel: { sky: '#1b1d3a', ground: '#27412f', felt: '#6a4fd0', slope: '#8066e0', rail: '#e0b04a', bumper: '#f4efe6', cap: '#ffd24a', sand: '#e8d29a', night: true, decor: 'lamp' },
+};
+
+function std(color: string, roughness = 0.8) {
+  return new THREE.MeshStandardMaterial({ color, roughness });
+}
+function rand(seed: number) {
+  let s = seed % 2147483647 || 1;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+function shadows(o: THREE.Object3D) {
+  o.traverse((m) => {
+    if ((m as THREE.Mesh).isMesh) m.castShadow = true;
+  });
+  return o;
+}
+function dispose(o: THREE.Object3D) {
+  o.traverse((m) => {
+    const mesh = m as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry.dispose();
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const x of mats) x.dispose();
+  });
+}
+
+// Do the segments a-b and c-d cross?
+function crosses(a: [number, number], b: [number, number], c: [number, number], d: [number, number]) {
+  const o = (p: [number, number], q: [number, number], r: [number, number]) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = o(c, d, a);
+  const d2 = o(c, d, b);
+  const d3 = o(a, b, c);
+  const d4 = o(a, b, d);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+interface Blocker {
+  obj: THREE.Object3D;
+  x: number;
+  z: number;
+  r: number;
+  op: number;
+}
+
+interface Playback {
+  path: [number, number][];
+  events: PuttEvent[];
+  outcome: 'holed' | 'stopped' | 'water';
+  rest: [number, number];
+  t: number;
+  fired: number;
+  ended: number;
+}
+
+export class PuttWorld {
+  root = new THREE.Group();
+  sky = THEMES.yard.sky;
+  onEvent: (e: PuttWorldEvent) => void = () => {};
+  view: 'ball' | 'hole' = 'ball';
+  yaw = 0;
+
+  private hole: PuttHole | null = null;
+  private holeGroup = new THREE.Group();
+  private hemi = new THREE.HemisphereLight('#ffffff', '#5d8f3e', 1.15);
+  private sun = new THREE.DirectionalLight('#fff3d6', 1.5);
+  private lamps: THREE.PointLight[] = [];
+  private ball: THREE.Mesh;
+  private hound = new THREE.Group();
+  private putter = new THREE.Group();
+  private aimDots: THREE.Mesh[] = [];
+  private blades: THREE.Group | null = null;
+  private flag: THREE.Object3D | null = null;
+  private ducks: THREE.Object3D[] = [];
+  private water: THREE.MeshStandardMaterial[] = [];
+  private blockers: Blocker[] = [];
+  private walls: [[number, number], [number, number]][] = [];
+  private pos: [number, number] = [0, 0];
+  private play: Playback | null = null;
+  private sinking = 0;
+  private splash = 0;
+  private swing = 0;
+  private time = 0;
+  private camPos = new THREE.Vector3(0, 6, -4);
+  private camLook = new THREE.Vector3(0, 0, 4);
+  private snap = true;
+  private camera: THREE.Camera | null = null;
+  private rollYaw = 0;
+
+  constructor(look: HoundLook) {
+    this.sun.position.set(-8, 20, -6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 60 });
+    this.root.add(this.hemi, this.sun, this.sun.target, this.holeGroup);
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 18, 12), std('#fbfbf7', 0.35));
+    this.ball.castShadow = true;
+    this.root.add(this.ball);
+    this.buildHound(look);
+    const dot = new THREE.CircleGeometry(0.07, 10);
+    const dotMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 14; i++) {
+      const d = new THREE.Mesh(dot, dotMat);
+      d.rotation.x = -Math.PI / 2;
+      d.visible = false;
+      this.aimDots.push(d);
+      this.root.add(d);
+    }
+  }
+
+  // ── Your hound and its putter ──
+
+  private buildHound(look: HoundLook) {
+    const fur = std(look.coat, 0.85);
+    const dark = std(look.dark, 0.9);
+    const light = std(look.light, 0.85);
+    const h = this.hound;
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), fur);
+    body.scale.set(0.85, 0.85, 1.4);
+    body.position.y = 0.95;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), fur);
+    head.position.set(0, 1.5, 0.7);
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), light);
+    snout.scale.set(1, 0.8, 1.3);
+    snout.position.set(0, 1.4, 1.0);
+    h.add(body, head, snout);
+    const earGeo = look.ears === 'perky' ? new THREE.ConeGeometry(0.14, 0.42, 8) : new THREE.BoxGeometry(0.14, look.ears === 'short' ? 0.26 : 0.5, 0.28);
+    for (const s of [-1, 1]) {
+      const e = new THREE.Mesh(earGeo, dark);
+      if (look.ears === 'perky') e.position.set(s * 0.22, 1.86, 0.66);
+      else {
+        e.position.set(s * 0.38, 1.45, 0.64);
+        e.rotation.z = -s * 0.25;
+      }
+      h.add(e);
+    }
+    if (look.neck) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, look.neckKind === 'bandana' ? 0.09 : 0.05, 8, 20), std(look.neck, 0.6));
+      ring.position.set(0, 1.25, 0.58);
+      ring.rotation.x = 0.4;
+      h.add(ring);
+    }
+    for (const [x, z] of [[-0.24, 0.45], [0.24, 0.45], [-0.24, -0.4], [0.24, -0.4]]) {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.8, 8), fur);
+      l.position.set(x, 0.45, z);
+      h.add(l);
+    }
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.6, 8), fur);
+    tail.position.set(0, 1.25, -0.75);
+    tail.rotation.x = -0.7;
+    h.add(tail);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.3, 8), std('#c9ccd6', 0.3));
+    shaft.position.y = 0.65;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.12), std('#3a3a44', 0.4));
+    blade.position.y = 0.05;
+    this.putter.add(shaft, blade);
+    this.putter.position.set(0.55, 0, 0.35);
+    this.putter.rotation.z = 0.25;
+    h.add(this.putter);
+    // Smaller than on the trail: this is mini golf.
+    h.scale.setScalar(0.62);
+    shadows(h);
+    this.root.add(h);
+  }
+
+  // ── A hole ──
+
+  setHole(hole: PuttHole, ball: [number, number]) {
+    const T = THEMES[hole.theme] ?? THEMES.yard;
+    this.hole = hole;
+    this.sky = T.sky;
+    this.root.remove(this.holeGroup);
+    dispose(this.holeGroup);
+    this.holeGroup = new THREE.Group();
+    this.root.add(this.holeGroup);
+    for (const l of this.lamps) this.root.remove(l);
+    this.lamps = [];
+    this.blockers = [];
+    this.blades = null;
+    this.ducks = [];
+    this.water = [];
+    const g = this.holeGroup;
+    const add = <O extends THREE.Object3D>(o: O) => {
+      g.add(o);
+      return o;
+    };
+
+    // The light: day, or the Kennel at night.
+    this.hemi.color.set(T.night ? '#8f9bd6' : '#ffffff');
+    this.hemi.groundColor.set(T.night ? '#1d2a22' : '#5d8f3e');
+    this.hemi.intensity = T.night ? 0.55 : 1.15;
+    this.sun.color.set(T.night ? '#b9c6ff' : hole.theme === 'farm' ? '#ffd9a0' : '#fff3d6');
+    this.sun.intensity = T.night ? 0.45 : 1.5;
+
+    const xs = hole.outline.map((p) => p[0]);
+    const zs = hole.outline.map((p) => p[1]);
+    const box = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    const cx = (box.x0 + box.x1) / 2;
+    const cz = (box.z0 + box.z1) / 2;
+    this.sun.target.position.set(cx, 0, cz);
+    this.sun.position.set(cx - 8, 20, cz - 12);
+
+    // The ground round the course.
+    const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(140, 140), std(T.ground, 0.95)));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(cx, -0.02, cz);
+    ground.receiveShadow = true;
+
+    // The felt: the outline as a shape, raised on a little plinth.
+    const shape = new THREE.Shape(hole.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const felt = add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: FELT_Y, bevelEnabled: false }), std(T.felt, 0.95)));
+    felt.rotation.x = -Math.PI / 2;
+    felt.receiveShadow = true;
+
+    // Rails: every edge of the outline, then the walls inside it.
+    const railMat = std(T.rail, 0.7);
+    const edges: [[number, number], [number, number]][] = hole.outline.map((p, i) => [p, hole.outline[(i + 1) % hole.outline.length]]);
+    this.walls = edges.concat(hole.walls);
+    for (const [[x0, z0], [x1, z1]] of this.walls) {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const w = add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, len + 0.2), railMat));
+      w.position.set((x0 + x1) / 2, FELT_Y + 0.12, (z0 + z1) / 2);
+      w.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      w.castShadow = true;
+    }
+
+    // Sand or mud, water, slopes (lighter felt with chevrons downhill).
+    for (const [x0, z0, x1, z1] of hole.sand) {
+      const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), std(hole.mud ? '#6b4a2e' : T.sand, 1)));
+      s.rotation.x = -Math.PI / 2;
+      s.position.set((x0 + x1) / 2, FELT_Y + 0.005, (z0 + z1) / 2);
+      s.receiveShadow = true;
+    }
+    for (const [x0, z0, x1, z1] of hole.water) {
+      const m = new THREE.MeshStandardMaterial({ color: '#3fa7e0', roughness: 0.15, metalness: 0.1 });
+      this.water.push(m);
+      const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), m));
+      s.rotation.x = -Math.PI / 2;
+      s.position.set((x0 + x1) / 2, FELT_Y + 0.006, (z0 + z1) / 2);
+      // A stone edge round the pond.
+      const edge = std('#b9b3a6', 0.9);
+      for (const [px, pz, w, d] of [
+        [(x0 + x1) / 2, z0, x1 - x0 + 0.24, 0.12],
+        [(x0 + x1) / 2, z1, x1 - x0 + 0.24, 0.12],
+        [x0, (z0 + z1) / 2, 0.12, z1 - z0],
+        [x1, (z0 + z1) / 2, 0.12, z1 - z0],
+      ]) {
+        const e = add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), edge));
+        e.position.set(px, FELT_Y + 0.03, pz);
+      }
+    }
+    for (const sl of hole.slopes) {
+      const [x0, z0, x1, z1] = sl.r;
+      const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), std(T.slope, 0.95)));
+      s.rotation.x = -Math.PI / 2;
+      s.position.set((x0 + x1) / 2, FELT_Y + 0.004, (z0 + z1) / 2);
+      s.receiveShadow = true;
+      const dir = Math.atan2(sl.a[0], sl.a[1]);
+      const chev = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 });
+      for (let i = -1; i <= 1; i++) {
+        const c = add(new THREE.Mesh(new THREE.CircleGeometry(0.42, 3), chev));
+        c.rotation.x = -Math.PI / 2;
+        c.rotation.z = dir - Math.PI / 2;
+        c.position.set((x0 + x1) / 2 + Math.sin(dir) * i * 1.1, FELT_Y + 0.008, (z0 + z1) / 2 + Math.cos(dir) * i * 1.1);
+      }
+    }
+
+    // Tunnels: a dark mouth at each end with a log's rim.
+    for (const t of hole.tunnels) {
+      for (const [x, z] of [t.in, t.out]) {
+        const m = add(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: '#1a120c' })));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(x, FELT_Y + 0.01, z);
+        const rim = add(new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 8, 20), std('#7a5230', 0.9)));
+        rim.rotation.x = -Math.PI / 2;
+        rim.position.set(x, FELT_Y + 0.04, z);
+      }
+    }
+
+    // Bumpers: drawn as the hole's props say (snowmen, bones, a pig, a
+    // castle), else posts in the theme's colours.
+    const kinds = new Set(hole.props.map((p) => p.k));
+    hole.bumpers.forEach(([x, z, r], i) => {
+      if (kinds.has('snowmen')) {
+        const snow = std('#ffffff', 0.9);
+        const b = add(new THREE.Group());
+        const s1 = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), snow);
+        s1.position.y = r * 0.9;
+        const s2 = new THREE.Mesh(new THREE.SphereGeometry(r * 0.72, 14, 10), snow);
+        s2.position.y = r * 2.1;
+        const s3 = new THREE.Mesh(new THREE.SphereGeometry(r * 0.5, 12, 10), snow);
+        s3.position.y = r * 3.0;
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 6), std('#f08a24', 0.6));
+        nose.rotation.x = -Math.PI / 2;
+        nose.position.set(0, r * 3.0, -r * 0.55);
+        const hat = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 0.35, r * 0.5, 12), std('#22222a', 0.6));
+        hat.position.y = r * 3.45;
+        b.add(s1, s2, s3, nose, hat);
+        b.position.set(x, FELT_Y, z);
+        shadows(b);
+        return;
+      }
+      if (kinds.has('bones')) {
+        const bone = std('#f4efe6', 0.6);
+        const k = add(new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), bone));
+        k.position.set(x, FELT_Y + r * 0.8, z);
+        k.castShadow = true;
+        const next = hole.bumpers[i + 1];
+        if (i % 2 === 0 && next) {
+          const len = Math.hypot(next[0] - x, next[1] - z);
+          const shaft = add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, len, 10), bone));
+          shaft.rotation.z = Math.PI / 2;
+          shaft.rotation.y = -Math.atan2(next[1] - z, next[0] - x);
+          shaft.position.set((x + next[0]) / 2, FELT_Y + r * 0.8, (z + next[1]) / 2);
+          shaft.castShadow = true;
+        }
+        return;
+      }
+      const pig = hole.props.find((p) => p.k === 'pig' && p.x === x && p.z === z);
+      if (pig) {
+        add(shadows(this.pig(x, z, r)));
+        return;
+      }
+      const castle = hole.props.find((p) => p.k === 'castle' && p.x === x && p.z === z);
+      if (castle) {
+        const c = add(shadows(this.castle(x, z, r)));
+        this.blockers.push({ obj: c, x, z, r: r + 0.8, op: 1 });
+        return;
+      }
+      const b = add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.45, 20), std(T.bumper, 0.4)));
+      b.position.set(x, FELT_Y + 0.22, z);
+      b.castShadow = true;
+      const top = add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.47, 16), std(T.cap, 0.4)));
+      top.position.set(x, FELT_Y + 0.23, z);
+    });
+
+    // The cup, its flag, and the tee.
+    const cup = add(new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: '#141414' })));
+    cup.rotation.x = -Math.PI / 2;
+    cup.position.set(hole.cup[0], FELT_Y + 0.012, hole.cup[1]);
+    const pole = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 8), std('#fbfbf7')));
+    pole.position.set(hole.cup[0], FELT_Y + 1.1, hole.cup[1]);
+    const flag = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.4, 0.6), std(T.night ? '#ffd24a' : '#f08a24', 0.6)));
+    flag.position.set(hole.cup[0], FELT_Y + 2.0, hole.cup[1] + 0.32);
+    this.flag = flag;
+    const tee = add(new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), std('#e9eef2', 0.6)));
+    tee.rotation.x = -Math.PI / 2;
+    tee.position.set(hole.tee[0], FELT_Y + 0.008, hole.tee[1]);
+
+    if (hole.windmill) this.windmill(hole.windmill, add);
+    for (const p of hole.props) this.prop(p, T, add);
+    this.decorate(hole, T, box, add);
+    if (T.night) this.light(box, add);
+
+    this.play = null;
+    this.sinking = 0;
+    this.splash = 0;
+    this.yaw = 0;
+    this.setBall(ball);
+    this.snap = true;
+  }
+
+  private windmill(wm: NonNullable<PuttHole['windmill']>, add: <O extends THREE.Object3D>(o: O) => O) {
+    const house = add(new THREE.Group());
+    const white = std('#f4efe6', 0.8);
+    for (const s of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 1.4), white);
+      side.position.set(s * 1.05, 0.8, 0.7);
+      house.add(side);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.9, 1.4), white);
+    lintel.position.set(0, 2.05, 0.7);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, 1.9, 1.5, 4), std('#c4453a', 0.7));
+    roof.position.set(0, 3.25, 0.7);
+    roof.rotation.y = Math.PI / 4;
+    house.add(lintel, roof);
+    const hub = new THREE.Group();
+    hub.position.set(0, 2.0, -0.12);
+    house.add(hub);
+    for (let b = 0; b < 4; b++) {
+      const arm = new THREE.Group();
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.85, 0.05), std(b % 2 ? '#7b6ee0' : '#ffd24a', 0.6));
+      blade.position.y = -1.05;
+      arm.add(blade);
+      arm.rotation.z = (b * Math.PI) / 2;
+      hub.add(arm);
+    }
+    house.position.set(wm.x, FELT_Y, wm.z);
+    house.rotation.y = wm.rot;
+    shadows(house);
+    this.blades = hub;
+    // The house's middle, behind the gate.
+    this.blockers.push({ obj: house, x: wm.x + Math.sin(wm.rot) * 0.7, z: wm.z + Math.cos(wm.rot) * 0.7, r: 2.2, op: 1 });
+  }
+
+  private pig(x: number, z: number, r: number) {
+    const pink = std('#f4a7b9', 0.8);
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), pink);
+    body.scale.set(1, 0.8, 1.25);
+    body.position.y = r * 0.8;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(r * 0.55, 14, 10), pink);
+    head.position.set(0, r * 1.05, -r * 1.05);
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.22, r * 0.22, 0.1, 12), std('#e98aa2', 0.7));
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(0, r * 1.0, -r * 1.55);
+    g.add(body, head, snout);
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 4), pink);
+      ear.position.set(s * r * 0.3, r * 1.5, -r * 1.0);
+      g.add(ear);
+    }
+    g.position.set(x, FELT_Y, z);
+    return g;
+  }
+
+  private castle(x: number, z: number, r: number) {
+    const sand = std('#e9cf8f', 0.95);
+    const g = new THREE.Group();
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 1.2, 18), sand);
+    tower.position.y = 0.6;
+    g.add(tower);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), sand);
+      c.position.set(Math.cos(a) * r * 0.85, 1.3, Math.sin(a) * r * 0.85);
+      g.add(c);
+    }
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 6), std('#ffffff'));
+    pole.position.y = 1.6;
+    const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.32), std('#e5484d', 0.6));
+    pennant.position.set(0, 1.9, 0.16);
+    g.add(pole, pennant);
+    g.position.set(x, FELT_Y, z);
+    return g;
+  }
+
+  // The props that say what each hole is (drawing only: the server has the
+  // walls they stand on).
+  private prop(p: PuttHole['props'][number], T: Theme, add: <O extends THREE.Object3D>(o: O) => O) {
+    const x = p.x ?? 0;
+    const z = p.z ?? 0;
+    const g = new THREE.Group();
+    g.position.set(x, FELT_Y, z);
+    g.rotation.y = p.rot ?? 0;
+    let block = 0;
+    switch (p.k) {
+      case 'doghouse':
+      case 'kennel': {
+        // A doghouse to putt through (the Kennel's is bigger, across the course).
+        const big = p.k === 'kennel';
+        const wood = std(big ? '#8a5a32' : '#d08a3c', 0.8);
+        const depth = big ? 1.4 : 1.2;
+        const half = big ? 2.6 : 1.85;
+        const gap = big ? 0.5 : 0.6;
+        for (const s of [-1, 1]) {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(half - gap, 1.3, depth), wood);
+          w.position.set((s * (half + gap)) / 2, 0.65, 0);
+          g.add(w);
+        }
+        const top = new THREE.Mesh(new THREE.BoxGeometry(half * 2, 0.5, depth + 0.1), wood);
+        top.position.y = 1.55;
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, half * 1.15, 1.2, 4), std(big ? '#e0b04a' : '#7b6ee0', 0.6));
+        roof.position.y = 2.35;
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1, 1, (depth + 0.4) / (half * 1.6));
+        g.add(top, roof);
+        if (big) {
+          // A lit window each side of the door.
+          for (const s of [-1, 1]) {
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.4), new THREE.MeshBasicMaterial({ color: '#ffd98a' }));
+            win.position.set(s * 1.6, 0.85, -depth / 2 - 0.01);
+            win.rotation.y = Math.PI;
+            g.add(win);
+          }
+        }
+        block = big ? 3.0 : 2.4;
+        break;
+      }
+      case 'igloo': {
+        const ice = std('#f4f9ff', 0.6);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(1.9, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), ice);
+        dome.scale.set(1, 0.85, 0.55);
+        const door = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.4, 16, 1, true, 0, Math.PI), ice);
+        door.rotation.z = Math.PI / 2;
+        door.rotation.y = Math.PI / 2;
+        door.position.set(0, 0, -1.0);
+        g.add(dome, door);
+        block = 2.2;
+        break;
+      }
+      case 'log': {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 3.0, 14, 1, true), std('#7a5230', 0.9));
+        log.rotation.z = Math.PI / 2;
+        log.position.y = 0.2;
+        g.add(log);
+        break;
+      }
+      case 'sprinkler': {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.5, 10), std('#8a8f99', 0.4));
+        base.position.y = 0.5;
+        const spray = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.0, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+        spray.position.y = 1.2;
+        spray.rotation.x = Math.PI;
+        g.add(base, spray);
+        break;
+      }
+      case 'duck': {
+        const yellow = std('#ffd24a', 0.6);
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), yellow);
+        body.scale.set(1, 0.75, 1.3);
+        body.position.y = 0.12;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), yellow);
+        head.position.set(0, 0.36, 0.26);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 6), std('#f08a24', 0.6));
+        beak.rotation.x = Math.PI / 2;
+        beak.position.set(0, 0.34, 0.44);
+        g.add(body, head, beak);
+        this.ducks.push(g);
+        break;
+      }
+      case 'umbrella': {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), std('#ffffff'));
+        pole.position.y = 1.1;
+        const top = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.5, 8), std('#e5484d', 0.7));
+        top.position.y = 2.3;
+        const towel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 1.7), std('#7b6ee0', 0.9));
+        towel.position.set(0.9, 0.01, 0);
+        g.add(pole, top, towel);
+        break;
+      }
+      case 'lighthouse': {
+        for (let i = 0; i < 5; i++) {
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.75 - i * 0.07, 0.8 - i * 0.07, 1.1, 16), std(i % 2 ? '#ffffff' : '#e5484d', 0.6));
+          band.position.y = 0.55 + i * 1.1;
+          g.add(band);
+        }
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.6, 12), new THREE.MeshBasicMaterial({ color: '#fff1a8' }));
+        lamp.position.y = 5.9;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.6, 12), std('#2b2b33', 0.5));
+        cap.position.y = 6.5;
+        g.add(lamp, cap);
+        break;
+      }
+      case 'skis': {
+        for (const s of [-1, 1]) {
+          const ski = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 2.0), std(s < 0 ? '#e5484d' : '#3b74c4', 0.5));
+          ski.position.set(s * 0.12, 0.9, 0);
+          ski.rotation.x = 1.2;
+          g.add(ski);
+        }
+        break;
+      }
+      case 'hay': {
+        // Bales along the inside of the loop.
+        const hay = std('#e9c46a', 1);
+        for (let i = 0; i < 4; i++) {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 1.0), hay);
+          b.position.set(0, 0.35 + (i % 2) * 0.7, -3 + i * 2);
+          b.rotation.y = (i % 2) * 0.15;
+          g.add(b);
+        }
+        break;
+      }
+      case 'tree': {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 2.4, 8), std('#6b4a2e'));
+        trunk.position.y = 1.2;
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10), std(T.night ? '#2f5a3a' : '#3fa055'));
+        crown.position.y = 3.0;
+        // A squirrel on a branch.
+        const sq = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), std('#b5652f'));
+        sq.position.set(0.9, 2.2, -0.6);
+        g.add(trunk, crown, sq);
+        break;
+      }
+      case 'ball_toy': {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), std('#e5484d', 0.4));
+        b.position.y = 0.4;
+        g.add(b);
+        break;
+      }
+      default:
+        return;
+    }
+    add(shadows(g));
+    if (block) this.blockers.push({ obj: g, x, z, r: block, op: 1 });
+  }
+
+  // The theme's things round the course: trees, palms, pines, bales, lamps.
+  private decorate(hole: PuttHole, T: Theme, box: { x0: number; x1: number; z0: number; z1: number }, add: <O extends THREE.Object3D>(o: O) => O) {
+    const r = rand(hole.n * 977 + 13);
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const side = i % 4;
+      const k = r();
+      const out = 2.5 + r() * 5;
+      const x = side === 0 ? box.x0 - out : side === 1 ? box.x1 + out : box.x0 - 2 + k * (box.x1 - box.x0 + 4);
+      const z = side === 2 ? box.z1 + out : side === 3 ? box.z0 - out - 2 : box.z0 + k * (box.z1 - box.z0);
+      // Keep the near end clear for the camera.
+      if (side === 3 && r() < 0.6) continue;
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = r() * 6;
+      const s = 0.8 + r() * 0.5;
+      g.scale.setScalar(s);
+      switch (T.decor) {
+        case 'palm': {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 2.8, 8), std('#a0784a'));
+          trunk.position.y = 1.4;
+          trunk.rotation.z = 0.12;
+          g.add(trunk);
+          for (let j = 0; j < 5; j++) {
+            const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 6), std('#3fa055'));
+            leaf.scale.set(1.4, 0.15, 0.4);
+            leaf.position.set(Math.cos(j * 1.25) * 0.7 + 0.2, 2.8, Math.sin(j * 1.25) * 0.7);
+            leaf.rotation.y = -j * 1.25;
+            g.add(leaf);
+          }
+          break;
+        }
+        case 'pine': {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.8, 8), std('#6b4a2e'));
+          trunk.position.y = 0.4;
+          g.add(trunk);
+          for (let j = 0; j < 3; j++) {
+            const c = new THREE.Mesh(new THREE.ConeGeometry(1.1 - j * 0.28, 1.2, 10), std(j === 2 ? '#ffffff' : '#2f6b4a', 0.9));
+            c.position.y = 1.1 + j * 0.7;
+            g.add(c);
+          }
+          break;
+        }
+        case 'hay': {
+          if (i % 3 === 0) {
+            const post = std('#8a5a32');
+            for (const px of [-1, 1]) {
+              const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), post);
+              p.position.set(px, 0.5, 0);
+              g.add(p);
+            }
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.08), post);
+            rail.position.y = 0.75;
+            g.add(rail);
+          } else {
+            const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.0, 14), std('#e9c46a', 1));
+            bale.rotation.z = Math.PI / 2;
+            bale.position.y = 0.6;
+            g.add(bale);
+          }
+          break;
+        }
+        case 'lamp': {
+          if (i % 2 === 0) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.6, 8), std('#2b2b33', 0.5));
+            pole.position.y = 1.3;
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffd98a' }));
+            bulb.position.y = 2.7;
+            g.add(pole, bulb);
+          } else {
+            // A kennel with a lit door.
+            const k = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.0), std('#8a5a32'));
+            k.position.y = 0.45;
+            const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.95, 0.6, 4), std('#6a4fd0'));
+            roof.position.y = 1.2;
+            roof.rotation.y = Math.PI / 4;
+            const door = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.5), new THREE.MeshBasicMaterial({ color: '#ffd98a' }));
+            door.position.set(0, 0.3, 0.51);
+            g.add(k, roof, door);
+          }
+          break;
+        }
+        default: {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.6, 8), std('#7a5230'));
+          trunk.position.y = 0.8;
+          const crown = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 10), std(i % 3 ? '#3fa055' : '#56b464'));
+          crown.position.y = 2.1;
+          g.add(trunk, crown);
+          if (i % 4 === 1) {
+            const flower = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), std(['#e5484d', '#ffd24a', '#7b6ee0'][i % 3]));
+            flower.position.set(1.0, 0.18, 0.4);
+            g.add(flower);
+          }
+        }
+      }
+      add(shadows(g));
+    }
+  }
+
+  // At night, lamps light the course.
+  private light(box: { x0: number; x1: number; z0: number; z1: number }, add: <O extends THREE.Object3D>(o: O) => O) {
+    const spots: [number, number][] = [
+      [box.x0 - 1.5, box.z0 + (box.z1 - box.z0) * 0.25],
+      [box.x1 + 1.5, box.z0 + (box.z1 - box.z0) * 0.5],
+      [box.x0 - 1.5, box.z0 + (box.z1 - box.z0) * 0.8],
+    ];
+    for (const [x, z] of spots) {
+      const pole = add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3, 8), std('#2b2b33', 0.5)));
+      pole.position.set(x, 1.5, z);
+      const bulb = add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshBasicMaterial({ color: '#fff1c2' })));
+      bulb.position.set(x, 3.1, z);
+      const l = new THREE.PointLight('#ffe2a8', 18, 16, 1.6);
+      l.position.set(x, 3.0, z);
+      this.lamps.push(l);
+      this.root.add(l);
+    }
+  }
+
+  // ── The ball ──
+
+  setBall(p: [number, number]) {
+    this.pos = [p[0], p[1]];
+    this.ball.visible = true;
+    this.ball.position.set(p[0], FELT_Y + BALL_R, p[1]);
+    this.placeHound();
+  }
+
+  ballAt(): [number, number] {
+    return [this.pos[0], this.pos[1]];
+  }
+
+  isPlaying() {
+    return this.play != null || this.sinking > 0 || this.splash > 0;
+  }
+
+  // Where the blades are, 0-1 of a turn: sent with the putt.
+  phase() {
+    if (!this.blades) return 0;
+    const a = this.blades.rotation.z / (Math.PI * 2);
+    return a - Math.floor(a);
+  }
+
+  // Can the ball see this spot, with no rail in the way?
+  private sees(to: [number, number]) {
+    for (const [a, b] of this.walls) if (crosses(this.pos, to, a, b)) return false;
+    return true;
+  }
+
+  // Where the ball should go next: the cup if the ball can see it, else the
+  // furthest corner on the way that it can.
+  aimPoint(): [number, number] {
+    const h = this.hole;
+    if (!h) return [0, 1];
+    if (this.sees(h.cup)) return h.cup;
+    for (let i = h.path.length - 1; i >= 0; i--) if (this.sees(h.path[i])) return h.path[i];
+    return h.path[0] ?? h.cup;
+  }
+
+  private viewYaw() {
+    const [ax, az] = this.aimPoint();
+    return Math.atan2(ax - this.pos[0], az - this.pos[1]) + this.yaw;
+  }
+
+  // Your hound beside the ball, on the screen's left of it, facing it.
+  private placeHound() {
+    const yaw = this.view === 'ball' ? this.viewYaw() : this.hole ? Math.atan2(this.aimPoint()[0] - this.pos[0], this.aimPoint()[1] - this.pos[1]) : 0;
+    const lx = Math.cos(yaw);
+    const lz = -Math.sin(yaw);
+    this.hound.position.set(this.pos[0] + lx * 0.65, FELT_Y, this.pos[1] + lz * 0.65);
+    this.hound.rotation.y = Math.atan2(-lx, -lz);
+    this.hound.visible = true;
+  }
+
+  turn(d: number) {
+    this.yaw += d;
+    this.view = 'ball';
+    if (!this.isPlaying()) this.placeHound();
+  }
+
+  setView(v: 'ball' | 'hole') {
+    this.view = v;
+    if (v === 'ball') this.yaw = 0;
+    if (!this.isPlaying()) this.placeHound();
+  }
+
+  // The dotted line while you drag: the way the ball will go and how hard.
+  aim(angle: number | null, k = 0) {
+    for (let i = 0; i < this.aimDots.length; i++) {
+      const d = this.aimDots[i];
+      if (angle == null) {
+        d.visible = false;
+        continue;
+      }
+      const at = 0.35 + (i / (this.aimDots.length - 1)) * (0.6 + 6.5 * k);
+      d.visible = true;
+      d.position.set(this.pos[0] + Math.sin(angle) * at, FELT_Y + 0.02, this.pos[1] + Math.cos(angle) * at);
+      d.scale.setScalar(1 - i * 0.035);
+    }
+  }
+
+  // Play back the server's roll. rest is where the ball ends up (back
+  // where it was hit from after water).
+  playPutt(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number]) {
+    this.aim(null);
+    this.swing = 0.25;
+    this.rollYaw = this.view === 'ball' ? this.viewYaw() : this.rollYaw;
+    this.play = { path: path.length ? path : [this.pos], events, outcome, rest, t: -0.15, fired: 0, ended: 0 };
+  }
+
+  // ── The screen to the course and back ──
+
+  toGround(nx: number, ny: number): [number, number] | null {
+    const cam = this.camera;
+    if (!cam) return null;
+    const v = new THREE.Vector3(nx, ny, 0.5).unproject(cam);
+    const dir = v.sub(cam.position).normalize();
+    if (dir.y > -0.01) return null;
+    const t = (FELT_Y - cam.position.y) / dir.y;
+    return [cam.position.x + dir.x * t, cam.position.z + dir.z * t];
+  }
+
+  toScreen(x: number, z: number): [number, number] | null {
+    if (!this.camera) return null;
+    const v = new THREE.Vector3(x, FELT_Y + BALL_R, z).project(this.camera);
+    return [v.x, v.y];
+  }
+
+  // ── Each frame ──
+
+  private cameraTarget(): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    const h = this.hole;
+    if (h && this.view === 'hole') {
+      const xs = h.outline.map((p) => p[0]);
+      const zs = h.outline.map((p) => p[1]);
+      const x0 = Math.min(...xs);
+      const x1 = Math.max(...xs);
+      const z0 = Math.min(...zs);
+      const z1 = Math.max(...zs);
+      // Framed by its length, or its width on a narrow screen.
+      const aspect = (this.camera as THREE.PerspectiveCamera | null)?.aspect || 0.75;
+      const span = Math.max(z1 - z0, ((x1 - x0) / Math.max(0.45, aspect)) * 0.85);
+      const cx = (x0 + x1) / 2;
+      const cz = (z0 + z1) / 2;
+      return { pos: new THREE.Vector3(cx, span * 1.05 + 3, z0 - span * 0.3), look: new THREE.Vector3(cx, 0, cz + span * 0.05) };
+    }
+    const yaw = this.play ? this.rollYaw : this.viewYaw();
+    const sx = Math.sin(yaw);
+    const sz = Math.cos(yaw);
+    const [bx, bz] = this.play ? [this.ball.position.x, this.ball.position.z] : this.pos;
+    return { pos: new THREE.Vector3(bx - sx * 4.4, 6.4, bz - sz * 4.4), look: new THREE.Vector3(bx + sx * 3.5, 0, bz + sz * 3.5) };
+  }
+
+  step(dt: number, camera: THREE.Camera) {
+    this.camera = camera;
+    this.time += dt;
+    if (this.blades) this.blades.rotation.z += dt * 1.6;
+    if (this.flag) this.flag.rotation.y = Math.sin(this.time * 3) * 0.25;
+    for (const [i, d] of this.ducks.entries()) d.position.y = FELT_Y + Math.sin(this.time * 2 + i) * 0.03;
+    for (const m of this.water) m.color.setHSL(0.56, 0.7, 0.55 + Math.sin(this.time * 1.5) * 0.03);
+    if (this.swing > 0) {
+      this.swing = Math.max(0, this.swing - dt);
+      this.putter.rotation.x = -Math.sin((1 - this.swing / 0.25) * Math.PI) * 0.6;
+    }
+    this.stepPlay(dt);
+
+    const ct = this.cameraTarget();
+    const ease = this.snap ? 1 : 1 - Math.pow(0.03, dt);
+    this.snap = false;
+    this.camPos.lerp(ct.pos, ease);
+    this.camLook.lerp(ct.look, ease);
+    camera.position.copy(this.camPos);
+    camera.lookAt(this.camLook);
+
+    // A building between the camera and the ball fades see-through.
+    const bx = this.ball.position.x;
+    const bz = this.ball.position.z;
+    for (const b of this.blockers) {
+      const ax = this.camPos.x;
+      const az = this.camPos.z;
+      const ex = bx - ax;
+      const ez = bz - az;
+      const L2 = ex * ex + ez * ez || 1;
+      const t = Math.max(0, Math.min(1, ((b.x - ax) * ex + (b.z - az) * ez) / L2));
+      const near = this.view === 'ball' && Math.hypot(b.x - (ax + ex * t), b.z - (az + ez * t)) < b.r;
+      const op = near ? 0.28 : 1;
+      if (op === b.op) continue;
+      b.op = op;
+      b.obj.traverse((m) => {
+        const mesh = m as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        mat.transparent = op < 1;
+        mat.opacity = op;
+        mat.depthWrite = op === 1;
+        mesh.castShadow = op === 1;
+      });
+    }
+  }
+
+  private stepPlay(dt: number) {
+    const p = this.play;
+    if (this.sinking > 0) {
+      this.sinking = Math.max(0, this.sinking - dt);
+      this.ball.position.y = FELT_Y + BALL_R - (1 - this.sinking / 0.4) * 0.5;
+      if (this.sinking === 0) {
+        this.ball.visible = false;
+        this.onEvent({ type: 'done', outcome: 'holed' });
+      }
+      return;
+    }
+    if (this.splash > 0) {
+      this.splash = Math.max(0, this.splash - dt);
+      this.ball.position.y = FELT_Y + BALL_R - Math.min(1, (0.9 - this.splash) / 0.3) * 0.4;
+      if (this.splash === 0) {
+        // Back where it was hit from.
+        this.setBall(this.pos);
+        this.onEvent({ type: 'done', outcome: 'water' });
+      }
+      return;
+    }
+    if (!p) return;
+    p.t += dt;
+    if (p.t < 0) return;
+    const f = p.t * SAMPLE_HZ;
+    const last = p.path.length - 1;
+    // What happened along the way, as the ball gets there.
+    while (p.fired < p.events.length && p.events[p.fired].i <= f) {
+      const e = p.events[p.fired++];
+      if (e.k === 'tunnel') this.onEvent({ type: 'tunnel' });
+      else if (e.k === 'lip') this.onEvent({ type: 'lip' });
+      else this.onEvent({ type: 'hit', k: e.k });
+    }
+    if (f >= last) {
+      const [x, z] = p.path[last];
+      this.ball.position.set(x, FELT_Y + BALL_R, z);
+      this.play = null;
+      if (p.outcome === 'holed') {
+        this.pos = [x, z];
+        this.sinking = 0.4;
+      } else if (p.outcome === 'water') {
+        this.splash = 0.9;
+        this.pos = [p.rest[0], p.rest[1]];
+      } else {
+        this.setBall(p.rest);
+        this.onEvent({ type: 'done', outcome: 'stopped' });
+      }
+      return;
+    }
+    const i = Math.floor(f);
+    const k = f - i;
+    const a = p.path[i];
+    const b = p.path[i + 1];
+    // Through a tunnel: out of sight from one end to the other.
+    const inTunnel = p.events.some((e) => e.k === 'tunnel' && e.i === i + 1);
+    this.ball.visible = !inTunnel;
+    const x = inTunnel ? b[0] : a[0] + (b[0] - a[0]) * k;
+    const z = inTunnel ? b[1] : a[1] + (b[1] - a[1]) * k;
+    const moved = Math.hypot(x - this.ball.position.x, z - this.ball.position.z);
+    this.ball.position.set(x, FELT_Y + BALL_R, z);
+    if (!inTunnel && moved > 0) {
+      this.ball.rotation.x += moved / BALL_R;
+    }
+  }
+
+  dispose() {
+    dispose(this.root);
+  }
+}

@@ -61,6 +61,7 @@ import { ShootoutKickScreen } from '../screens/ShootoutKickScreen';
 import { FootballScreen } from '../screens/FootballScreen';
 import { LanesScreen } from '../screens/LanesScreen';
 import { RampRollScreen } from '../screens/RampRollScreen';
+import { PuttPuttScreen } from '../screens/PuttPuttScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
 import { useChallengeCodeLinks } from '../challenges/codeLinks';
@@ -343,6 +344,7 @@ export function RootNavigator() {
                   onPlayFootball={() => navigation.navigate('Football', { challengeId: route.params.challengeId })}
                   onPlayLanes={() => navigation.navigate('Lanes', { challengeId: route.params.challengeId })}
                   onPlayRamp={() => navigation.navigate('RampRoll', { challengeId: route.params.challengeId })}
+                  onPlayPutt={() => navigation.navigate('PuttPutt', { challengeId: route.params.challengeId })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
               )}
@@ -929,6 +931,20 @@ export function RootNavigator() {
                       navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                     }
                     onOpenPrizes={() => navigation.navigate('Kennel', { tab: 'prizes' })}
+                  />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="PuttPutt" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Putt-Putt (0331), from the game's card: the course in 3D (1.3.0). */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <PuttPuttScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
                   />
                 </StepsWordProvider>
               )}

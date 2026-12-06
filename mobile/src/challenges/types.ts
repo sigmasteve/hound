@@ -33,7 +33,9 @@ export type ChallengeKind =
   | 'bullseye'
   // Kennel Lanes (0313) and Ramp Roll (0314).
   | 'bowling'
-  | 'ramproll';
+  | 'ramproll'
+  // Putt-Putt (0331).
+  | 'puttputt';
 
 // A hunt has exactly one Hunter and one or more Hunted — never set for
 // any other challenge kind. 'zombie' is a one-way transition a Hunted

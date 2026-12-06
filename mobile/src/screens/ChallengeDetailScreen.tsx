@@ -156,6 +156,8 @@ import { getLanesState, type LanesPrizes, type LanesState } from '../challenges/
 import { LanesCard, lanesPrizeRows } from '../components/LanesCard';
 import { getRampState, type RampPrizes, type RampState } from '../challenges/rampApi';
 import { RampCard, rampPrizeRows } from '../components/RampCard';
+import { getPuttState, type PuttPrizes, type PuttState } from '../challenges/puttApi';
+import { PuttCard, puttPrizeRows } from '../components/PuttCard';
 import { getDerbyLive, type DerbyLive, type DerbyBoard as DerbyBoardData } from '../challenges/derbyApi';
 import { getGolfGame, type GolfGame } from '../challenges/golfApi';
 import { toParText, golfCourseName } from '../challenges/golf';
@@ -312,6 +314,7 @@ export function ChallengeDetailScreen({
   onPlayFootball,
   onPlayLanes,
   onPlayRamp,
+  onPlayPutt,
   onBoutRing,
 }: {
   challengeId: string;
@@ -346,6 +349,8 @@ export function ChallengeDetailScreen({
   // Kennel Lanes (0313) and Ramp Roll (0314): to the lane.
   onPlayLanes?: () => void;
   onPlayRamp?: () => void;
+  // Putt-Putt (0331): to the course (3D, 1.3.0).
+  onPlayPutt?: () => void;
   // Hound Bout (0225): opens the ring, on Throw or on Incoming.
   // The Title Bout (0227) opens the same ring with kind 'titlebout'.
   onBoutRing?: (mode: 'throw' | 'slip', kind?: 'bout' | 'titlebout') => void;
@@ -619,6 +624,9 @@ export function ChallengeDetailScreen({
   const [lanesPrizes, setLanesPrizes] = useState<LanesPrizes | null>(null);
   const [rampState, setRampState] = useState<RampState | null>(null);
   const [rampPrizes, setRampPrizes] = useState<RampPrizes | null>(null);
+  // Putt-Putt (0331): your card, and the prizes.
+  const [puttState, setPuttState] = useState<PuttState | null>(null);
+  const [puttPrizes, setPuttPrizes] = useState<PuttPrizes | null>(null);
   const [boutLive, setBoutLive] = useState<BoutLive | null>(null);
   const [titleBout, setTitleBout] = useState<TitleBout | null>(null);
   const [shootoutPrizes, setShootoutPrizes] = useState<ShootoutPrizes | null>(null);
@@ -1069,6 +1077,8 @@ export function ChallengeDetailScreen({
       setLanesState(await getLanesState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'ramproll') {
       setRampState(await getRampState(challengeId).catch(() => null));
+    } else if (challenge?.kind === 'puttputt') {
+      setPuttState(await getPuttState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'bout') {
       setBoutLive(await getBoutLive(challengeId).catch(() => null));
     } else if (challenge?.kind === 'titlebout') {
@@ -1149,7 +1159,7 @@ export function ChallengeDetailScreen({
   );
   useFocusEffect(
     useCallback(() => {
-      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'football' || challenge?.kind === 'bowling' || challenge?.kind === 'ramproll' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
+      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'football' || challenge?.kind === 'bowling' || challenge?.kind === 'ramproll' || challenge?.kind === 'puttputt' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
       if (challenge?.kind === 'baseball') loadBaseball();
     }, [challenge?.kind, loadHoops, loadBaseball]),
   );
@@ -1911,6 +1921,7 @@ export function ChallengeDetailScreen({
     challenge.kind === 'football' ||
     challenge.kind === 'bowling' ||
     challenge.kind === 'ramproll' ||
+    challenge.kind === 'puttputt' ||
     challenge.kind === 'bout' ||
     challenge.kind === 'titlebout' ||
     challenge.kind === 'roulette' ||
@@ -2592,6 +2603,8 @@ export function ChallengeDetailScreen({
                   ? lanesPrizeRows(lanesPrizes, currencyName)
                   : challenge.kind === 'ramproll' && rampPrizes
                   ? rampPrizeRows(rampPrizes, currencyName)
+                  : challenge.kind === 'puttputt' && puttPrizes
+                  ? puttPrizeRows(puttPrizes, currencyName)
                   : challenge.kind === 'titlebout' && titleBout
                     ? titlePrizeRows(titleBout.prizes, titleBout.pickBones, currencyName)
                     : null
@@ -2605,6 +2618,8 @@ export function ChallengeDetailScreen({
                   ? 'Ties share the places they cover. The longest Breakaway run of the game wins its own prize. Paid by Hound when it ends.'
                   : challenge.kind === 'bowling' || challenge.kind === 'ramproll'
                   ? 'Ties share the places they cover. The high game of the week wins its own prize. Paid by Hound when it ends.'
+                  : challenge.kind === 'puttputt'
+                  ? 'Lowest to par wins; at the end every hole you haven’t finished counts 6. Ties share the places they cover, and every hole in one pays its own prize. Paid by Hound when it ends.'
                   : challenge.kind === 'titlebout'
                     ? 'The title fight decides 1st and 2nd; then the ladder, for everyone who fought. Paid by Hound the day after the Title Bout ends.'
                     : undefined
@@ -2881,6 +2896,9 @@ export function ChallengeDetailScreen({
               onOpenPrizes={() => onOpenPrizes?.()}
               onPrizes={setRampPrizes}
             />
+          )}
+          {challenge.kind === 'puttputt' && (
+            <PuttCard challengeId={challengeId} state={puttState} onPlay={() => onPlayPutt?.()} onPrizes={setPuttPrizes} />
           )}
           {challenge.kind === 'shootout' && (
             <ShootoutBoard challengeId={challengeId} name={challenge.name} live={shootoutLive} sponsor={sponsor} onKick={() => onKickShootout?.()} onPrizes={setShootoutPrizes} onShare={setBoardShare} />
@@ -3381,7 +3399,7 @@ export function ChallengeDetailScreen({
             />
           )}
 
-          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
+          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'puttputt' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
             <Card style={{ gap: 12 }} elevated={false}>
               <View style={styles.leaderboardHeader}>
                 <TrophyIcon size={16} color={colors.accent} />
