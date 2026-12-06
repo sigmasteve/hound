@@ -6,6 +6,8 @@ import { ArrowLeftIcon, ArrowUpIcon, LockSimpleIcon } from 'phosphor-react-nativ
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
 import { FlickSurface } from '../components/FlickSurface';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { LANES_HOW_TO } from '../components/lanes/howTo';
 import { LaneArt, type MovingPin } from '../components/lanes/LaneArt';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -137,6 +139,8 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   const [board, setBoardState] = useState(20);
   const [hook, setHook] = useState(55);
   const [phase, setPhase] = useState<Phase>('ready');
+  // How to play (0336's card): over the lane until it's closed.
+  const howTo = useHowToPlay(LANES_HOW_TO);
   const [t0, setT0] = useState(0);
   const [now, setNow] = useState(0);
   const [aim, setAim] = useState(0);
@@ -398,6 +402,8 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
             <Text style={styles.bannerText}>{banner}</Text>
           </View>
         )}
+        {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', left: 10, top: 10 }} />}
+        {phase === 'ready' && howTo.open && <HowToPlayCard guide={LANES_HOW_TO} onClose={howTo.close} />}
       </View>
 
       <View style={styles.controls}>

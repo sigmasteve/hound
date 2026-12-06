@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, MapTrifoldIcon, CrosshairIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { PUTT_HOW_TO } from '../puttPutt/howTo';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
@@ -55,6 +57,8 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   const [error, setError] = useState<string | null>(null);
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
+  // How to play (0336's card): over the course until it's closed.
+  const howTo = useHowToPlay(PUTT_HOW_TO);
   const [message, setMessage] = useState<{ text: string; good?: boolean } | null>(null);
   const [power, setPower] = useState(0);
   const [view, setView] = useState<'ball' | 'hole'>('ball');
@@ -356,6 +360,8 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
             <ArrowClockwiseIcon size={18} color="#fff" weight="bold" />
           </RoundButton>
         </View>
+        {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, top: 10 }} />}
+        {phase === 'ready' && howTo.open && <HowToPlayCard guide={PUTT_HOW_TO} onClose={howTo.close} />}
       </View>
 
       <View style={styles.bottom}>

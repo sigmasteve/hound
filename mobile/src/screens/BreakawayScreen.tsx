@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { BREAKAWAY_HOW_TO } from '../breakaway/howTo';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
@@ -194,6 +196,8 @@ function Run({
     onDone(ins, local);
   });
   const v: BkView = view();
+  // How to play (0336's card): over the field before a run until it's closed.
+  const howTo = useHowToPlay(BREAKAWAY_HOW_TO);
   const actRef = React.useRef(act);
   actRef.current = act;
   const pan = useMemo(
@@ -251,7 +255,9 @@ function Run({
             <Text style={styles.wordText}>{v.word.text}</Text>
           </View>
         )}
-        {phase === 'ready' && (
+        {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', left: 10, top: 10 }} />}
+        {phase === 'ready' && howTo.open && <HowToPlayCard guide={BREAKAWAY_HOW_TO} onClose={howTo.close} />}
+        {phase === 'ready' && !howTo.open && (
           <View pointerEvents="none" style={styles.hint}>
             <Text style={styles.hintText}>
               Run through the blue bottles for +{s.kit.bottleYards} juice. Every tackler you beat is +{s.kit.beatYards}. Stay behind a gold blocker and he takes the first one. Hurdle the ones with a ring: they dive low.
