@@ -1,6 +1,7 @@
 import { HomeButton } from '../components/HomeButton';
 import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeftIcon } from 'phosphor-react-native';
@@ -29,6 +30,14 @@ import {
 import { AutoButton } from '../components/AutoButton';
 import { arcKeys, at, clamp, type Key } from './BaseballBatScreen';
 import { BoardLink } from '../components/BoardLink';
+import { HAS_3D } from '../health/nativeBuild';
+import { getKennel, type Kennel } from '../kennel/kennelApi';
+import { houndLookOf } from '../fetchTrail/houndLook';
+import { FlickSurface, type FlickPoint } from '../components/FlickSurface';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { SHOOTOUT_HOW_TO } from '../shootout/howTo';
+import { swipeToKick, zoneTarget, type ShootKick, type ShootView } from '../shootout/shoot3d';
+import type { Shootout3DProps } from '../shootout/Shootout3D';
 
 // The Hound Shootout (0221), at the spot. Seen from behind the penalty
 // spot, facing the goal (ShootoutGoal: every point through project()).
@@ -41,6 +50,30 @@ import { BoardLink } from '../components/BoardLink';
 // The pitch never scrolls away (Steve's ask, as H-O-R-S-E and the Derby):
 // only the message and today's kicks under it scroll; the meter and the
 // button stay pinned at the bottom.
+//
+// In 3D (Steve, Dec 2026: "Let's do Shootout ... in 3D"; on a 1.3.0 build,
+// HAS_3D, by default, with a 3D switch kept on the phone): the goal is
+// shootout/shootWorld.ts behind Shootout3D's lazy require, and you swipe
+// the ball itself (shoot3d.ts: the direction is where, the length how
+// high, the speed at the end the power, a bend curls it), or "Kick with"
+// the meter as before. Either way the server gets the same zone and power.
+// A goal or a save can be watched again in slow motion (Replay).
+
+const VIEW_KEY = 'hound.shootout.3d';
+const WITH_KEY = 'hound.shootout.kickwith';
+
+let Goal3D: React.ComponentType<Shootout3DProps> | null = null;
+function goal3D(): React.ComponentType<Shootout3DProps> | null {
+  if (!HAS_3D) return null;
+  try {
+    // Only now: three and React Three Fiber load with it.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Goal3D) Goal3D = require('../shootout/Shootout3D').Shootout3D as React.ComponentType<Shootout3DProps>;
+  } catch {
+    return null;
+  }
+  return Goal3D;
+}
 
 type Phase = 'aim' | 'power' | 'waiting' | 'result';
 
@@ -148,6 +181,20 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   const [mine, setMine] = useState<ShootoutKickRow[]>([]);
   const [now, setNow] = useState(Date.now());
   const sent = useRef(false);
+  // 3D: on (a 1.3.0 build, unless switched off), and swiping or the meter.
+  const [in3D, setIn3D] = useState(HAS_3D);
+  const [kickWith, setKickWith] = useState<'swipe' | 'meter'>('swipe');
+  const [kennel, setKennel] = useState<Kennel | null>(null);
+  // The goal mouth on the 3D screen, for the meter's six spots.
+  const [goalRect, setGoalRect] = useState<{ l: number; t: number; w: number; h: number } | null>(null);
+  // The kick the 3D world is playing, and the answer it's waiting to show.
+  const kick3d = useRef<ShootKick | null>(null);
+  const answer = useRef<ShootoutKick | null>(null);
+  const kickIds = useRef(0);
+  const [replayId, setReplayId] = useState(0);
+  const [canReplay, setCanReplay] = useState(false);
+  const [replaying, setReplaying] = useState(false);
+  const howTo = useHowToPlay(SHOOTOUT_HOW_TO);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => {
     timers.current.push(setTimeout(fn, Math.max(0, ms)));
@@ -175,8 +222,42 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
       .catch(() => {});
   }, [user?.id]);
   const look = parseHoundAvatar(iconId);
+  useEffect(() => {
+    if (!HAS_3D) return;
+    AsyncStorage.multiGet([VIEW_KEY, WITH_KEY])
+      .then((rows) => {
+        const m = new Map(rows);
+        if (m.get(VIEW_KEY) === '0') setIn3D(false);
+        if (m.get(WITH_KEY) === 'meter') setKickWith('meter');
+      })
+      .catch(() => {});
+    getKennel()
+      .then(setKennel)
+      .catch(() => {});
+  }, []);
+  const look3D = useMemo(() => houndLookOf(kennel), [kennel]);
+  const Three = in3D ? goal3D() : null;
+  const can3D = !!goal3D();
+  const flip3D = () => {
+    if (phase === 'waiting' || phase === 'result') return;
+    const next = !in3D;
+    setIn3D(next);
+    setCanReplay(false);
+    AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
+  };
+  const flipWith = () => {
+    if (phase === 'waiting' || phase === 'result') return;
+    const next = kickWith === 'swipe' ? 'meter' : 'swipe';
+    setKickWith(next);
+    setZone(null);
+    setMark(null);
+    setPhase('aim');
+    AsyncStorage.setItem(WITH_KEY, next).catch(() => {});
+  };
+  const swiping = !!Three && kickWith === 'swipe';
 
-  const moving = phase === 'power' || phase === 'result';
+  // The 3D world animates itself: only the meter needs the screen redrawn.
+  const moving = phase === 'power' || (phase === 'result' && !Three);
   useEffect(() => {
     if (!moving) return;
     let raf = 0;
@@ -196,9 +277,12 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
     if (!live || msg) return;
     setMsg(
       live.canKick
-        ? 'Tap where in the goal to aim. The top corners count 2, and they’re the hardest to hit.'
+        ? swiping
+          ? 'Swipe the ball toward the goal: a longer swipe goes higher, and curl your finger at the end to bend it. The top corners count 2.'
+          : 'Tap where in the goal to aim. The top corners count 2, and they’re the hardest to hit.'
         : (live.reason ?? 'No kicks ready.'),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, msg]);
 
   const canKick = !!live && live.canKick && live.kicksLeft > 0;
@@ -219,9 +303,103 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
     buzz('light');
   };
 
+  // The kick's in: the banner, the message, today's kicks and the numbers.
+  const showResult = (k: ShootoutKick) => {
+    setBanner(bannerFor(k));
+    if (k.result === 'goal') buzz('success');
+    const curled = kick3d.current && Math.abs(kick3d.current.curve) >= 0.35 && k.result === 'goal' ? 'Curled in! ' : '';
+    setMsg(curled + k.message);
+    setMine((m) => [{ n: k.n, day: '', zone: k.zone, power: k.power, golden: k.golden, dive: k.dive, perfect: k.perfect, result: k.result, points: k.points }, ...m].slice(0, 8));
+    setLive((l) =>
+      l
+        ? {
+            ...l,
+            kicksLeft: k.kicksLeft,
+            kicksTaken: l.kicksTaken + 1,
+            goldenNext: k.goldenNext,
+            goldenDone: l.goldenDone || k.golden,
+            keeper: { lean: k.lean, reads: Math.min(10, l.keeper.reads + 1) },
+            me: { ...l.me, points: k.total, goals: k.goals, kicks: k.kicks, curStreak: k.streak, bestStreak: k.bestStreak, rank: k.rank ?? l.me.rank },
+          }
+        : l,
+    );
+  };
+  // Ready for the next one.
+  const resetKick = () => {
+    setBanner(null);
+    setShot(null);
+    setMark(null);
+    setZone(null);
+    sent.current = false;
+    setPhase('aim');
+    getShootoutLive(challengeId)
+      .then((l) => {
+        setLive(l);
+        setMine([]);
+      })
+      .catch(() => {});
+  };
+
+  // In 3D: the hound runs up at once, and strikes once the server answers.
+  const kick3D = async (k: Omit<ShootKick, 'id' | 'result' | 'dive'>) => {
+    if (!live || !canKick || sent.current) return;
+    sent.current = true;
+    setZone(k.zone);
+    setMark(k.power);
+    setBanner(null);
+    setCanReplay(false);
+    setPhase('waiting');
+    buzz('light');
+    kickIds.current += 1;
+    kick3d.current = { ...k, id: kickIds.current, result: null, dive: 1 };
+    answer.current = null;
+    try {
+      const r = await kickShootout(challengeId, k.zone, k.power);
+      answer.current = r;
+      if (kick3d.current) kick3d.current = { ...kick3d.current, zone: r.zone as ShootKick['zone'], result: r.result, dive: r.dive };
+      setPhase('result');
+    } catch (e) {
+      kick3d.current = null;
+      sent.current = false;
+      setMark(null);
+      setPhase('aim');
+      Alert.alert('Hound Shootout', e instanceof Error ? e.message : 'Try again.');
+      load();
+    }
+  };
+  const onWorld = (e: { type: string; id?: number; rect?: { l: number; t: number; w: number; h: number } }) => {
+    if (e.type === 'goal' && e.rect) setGoalRect(e.rect);
+    else if (e.type === 'landed' && answer.current && e.id === kick3d.current?.id) {
+      const k = answer.current;
+      showResult(k);
+      setCanReplay(k.result === 'goal' || k.result === 'saved');
+    } else if (e.type === 'over' && e.id === kick3d.current?.id) {
+      kick3d.current = null;
+      later(resetKick, 700);
+    } else if (e.type === 'replayed') setReplaying(false);
+  };
+  const onSwipe = (pts: FlickPoint[]) => {
+    if (!live || phase !== 'aim') return;
+    const k = swipeToKick(pts, size.h, live.center);
+    if (!k) {
+      setMsg('Swipe up from the ball toward the goal.');
+      return;
+    }
+    kick3D(k);
+  };
+  const replay = () => {
+    if (!canReplay || replaying || phase !== 'aim') return;
+    setReplaying(true);
+    setReplayId((n) => n + 1);
+  };
+
   const kick = async () => {
     if (!live || !sv || zone == null || phase !== 'power' || sent.current) return;
     const power = meterAt(Date.now() - meterFrom);
+    if (Three) {
+      kick3D({ zone: zone as ShootKick['zone'], power: Math.round(power), curve: 0, ...zoneTarget(zone) });
+      return;
+    }
     sent.current = true;
     setMark(power);
     setPhase('waiting');
@@ -234,39 +412,8 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
       setNow(startAt);
       setPhase('result');
       const flight = keys[keys.length - 1].t;
-      later(() => {
-        setBanner(bannerFor(k));
-        if (k.result === 'goal') buzz('success');
-        setMsg(k.message);
-        setMine((m) => [{ n: k.n, day: '', zone: k.zone, power: k.power, golden: k.golden, dive: k.dive, perfect: k.perfect, result: k.result, points: k.points }, ...m].slice(0, 8));
-        setLive((l) =>
-          l
-            ? {
-                ...l,
-                kicksLeft: k.kicksLeft,
-                kicksTaken: l.kicksTaken + 1,
-                goldenNext: k.goldenNext,
-                goldenDone: l.goldenDone || k.golden,
-                keeper: { lean: k.lean, reads: Math.min(10, l.keeper.reads + 1) },
-                me: { ...l.me, points: k.total, goals: k.goals, kicks: k.kicks, curStreak: k.streak, bestStreak: k.bestStreak, rank: k.rank ?? l.me.rank },
-              }
-            : l,
-        );
-      }, FLIGHT_MS);
-      later(() => {
-        setBanner(null);
-        setShot(null);
-        setMark(null);
-        setZone(null);
-        sent.current = false;
-        setPhase('aim');
-        getShootoutLive(challengeId)
-          .then((l) => {
-            setLive(l);
-            setMine([]);
-          })
-          .catch(() => {});
-      }, flight + 1500);
+      later(() => showResult(k), FLIGHT_MS);
+      later(resetKick, flight + 1500);
     } catch (e) {
       sent.current = false;
       setMark(null);
@@ -275,6 +422,9 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
       load();
     }
   };
+
+  // What the 3D world draws this frame.
+  const view3D = useRef<ShootView>({ golden: false, lean: 0, kick: null, replayId: 0 });
 
   if (!live) {
     return (
@@ -312,7 +462,9 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
     : phase === 'power'
       ? 'Kick!'
       : canKick
-        ? 'Tap where to aim'
+        ? swiping
+          ? 'Swipe the ball at the goal'
+          : 'Tap where to aim'
         : live.reason || (live.nextKickAt != null ? `No kicks ready: your next comes at ${live.nextKickAt.toLocaleString()} ${sw}` : 'That’s 20 kicks today. Back tomorrow.');
   const actOn = phase === 'power';
   // Auto (0257): every kick left, at the low spots, on the server.
@@ -349,6 +501,8 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
   };
   const kicks = mine.length ? [...mine, ...live.recent].slice(0, 8) : live.recent;
   const hint = leanLine(live);
+  // The 3D keeper leans the way he's read you (+x is your left).
+  view3D.current = { golden: !!golden, lean: -lean, kick: null, replayId };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -369,6 +523,17 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
             <Text style={[styles.title, { color: ME_COLOR }]}>{live.me.points}</Text>
             <Text style={styles.small}>goals</Text>
           </View>
+          {can3D && (
+            <Pressable
+              onPress={flip3D}
+              style={[styles.toggle, in3D && styles.toggleOn]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: in3D }}
+              accessibilityLabel="3D"
+            >
+              <Text style={[styles.toggleText, in3D && { color: '#fff' }]}>3D</Text>
+            </Pressable>
+          )}
           <HomeButton />
         </View>
 
@@ -398,7 +563,65 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
         </View>
 
         <View style={styles.field} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-          {sv && (
+          {Three && size.w > 0 && (
+            <>
+              <Three
+                w={size.w}
+                h={size.h}
+                look={look3D}
+                shirt={shirt}
+                board={boardName}
+                view={() => ({ ...view3D.current, kick: kick3d.current })}
+                onEvent={onWorld}
+              />
+              {/* Swiping the ball, or the meter's six spots over the goal. */}
+              {swiping && (
+                <FlickSurface
+                  enabled={phase === 'aim' && canKick && !replaying && !howTo.open}
+                  onFlick={onSwipe}
+                  ballColor={golden ? GOLD : '#ffffff'}
+                  ballRadius={13}
+                  hint={null}
+                />
+              )}
+              {!swiping && goalRect && (phase === 'aim' || phase === 'power') && canKick && !replaying && (
+                <View style={[styles.grid, { left: goalRect.l, top: goalRect.t, width: goalRect.w, height: goalRect.h }]}>
+                  {[0, 1, 2, 3, 4, 5].map((z) => (
+                    <Pressable
+                      key={z}
+                      onPress={() => pick(z)}
+                      hitSlop={4}
+                      style={[styles.cell, zone === z && styles.cellOn]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Aim ${ZONE_NAMES[z].toLowerCase()}${isTopBins(z) ? ', worth 2' : ''}`}
+                      accessibilityState={{ selected: zone === z }}
+                    >
+                      {isTopBins(z) && <Text style={styles.cellTwo}>2</Text>}
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              <View style={styles.corner} pointerEvents="box-none">
+                {canReplay && phase === 'aim' && !replaying && (
+                  <Pressable onPress={replay} style={styles.cornerBtn} accessibilityRole="button" accessibilityLabel="Watch it again in slow motion">
+                    <Text style={styles.cornerText}>↺ Replay</Text>
+                  </Pressable>
+                )}
+                {replaying && <Text style={[styles.cornerBtn, styles.cornerText]}>Slow motion</Text>}
+                <View style={{ flex: 1 }} />
+                <Pressable
+                  onPress={flipWith}
+                  style={styles.cornerBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Kick with ${kickWith === 'swipe' ? 'a swipe' : 'the meter'}. Tap to switch.`}
+                >
+                  <Text style={styles.cornerText}>Kick with: {kickWith === 'swipe' ? 'Swipe' : 'Meter'}</Text>
+                </Pressable>
+              </View>
+              {phase === 'aim' && !replaying && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, top: 10 }} />}
+            </>
+          )}
+          {sv && !Three && (
             <>
               <GoalArt sv={sv} board={boardName} />
               <Keeper g={sv.goal} color={shirt} label={live.sponsor?.name ?? null} dive={diveDir} k={diveK} lift={lift} lean={lean} />
@@ -467,11 +690,13 @@ export function ShootoutKickScreen({ challengeId, onBack }: { challengeId: strin
           )}
           {golden && <Text style={[styles.chip, { left: 10, top: 10, color: GOLD }]}>★ Golden ball · counts double</Text>}
           {!golden && hint && <Text style={[styles.chip, { left: 10, top: 10 }]}>{hint}</Text>}
-          {live.pace.cut > 0 && <Text style={[styles.chip, { right: 10, top: 40, color: ME_COLOR }]}>Workout pace · −{live.pace.cut}% saves</Text>}
+          {live.pace.cut > 0 && <Text style={[styles.chip, { right: 10, top: Three ? 54 : 40, color: ME_COLOR }]}>Workout pace · −{live.pace.cut}% saves</Text>}
+          {Three && howTo.open && phase === 'aim' && <HowToPlayCard guide={SHOOTOUT_HOW_TO} onClose={howTo.close} />}
           {banner && (
             <View
               style={[
                 styles.banner,
+                Three && { top: '62%' },
                 { backgroundColor: banner.tone === 'gold' ? GOLD : banner.tone === 'good' ? GREEN : '#e9e9ed' },
               ]}
             >
@@ -576,6 +801,12 @@ function makeStyles(colors: Palette) {
       fontFamily: font.headingSemibold,
       overflow: 'hidden',
     },
+    toggle: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), marginBottom: 4 },
+    toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    toggleText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
+    corner: { position: 'absolute', left: 10, right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    cornerBtn: { backgroundColor: 'rgba(15,17,28,0.78)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
+    cornerText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
     banner: { position: 'absolute', alignSelf: 'center', top: '52%', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10 },
     bannerText: { fontFamily: font.headingSemibold, fontSize: 20, color: '#161826' },
     scroll: { flexGrow: 0, maxHeight: 128, marginTop: 8 },

@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
 import { Card } from './Card';
+import { HowToPlayAdminLine } from './HowToPlay';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getShootoutOverview, ZONE_NAMES, type ShootoutOverview } from '../challenges/shootoutApi';
@@ -71,6 +72,7 @@ export function ShootoutAdminCard({ onChanged }: { onChanged?: (o: ShootoutOverv
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Hound Shootout</Text>
+      <HowToPlayAdminLine game="shootout" />
       <Text style={styles.note}>
         A Global Hound Challenge: publish it from Create (Global) with the Hound Shootout template. Steps buy the kicks, 1 per 1,000, up to 20 a day.
       </Text>

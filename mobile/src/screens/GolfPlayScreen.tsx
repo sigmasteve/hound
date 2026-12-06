@@ -1,6 +1,7 @@
 import { HomeButton } from '../components/HomeButton';
 import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Alert, Animated, Easing, Image, Linking, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeftIcon } from 'phosphor-react-native';
@@ -32,6 +33,12 @@ import {
   type ChallengeSponsor,
 } from '../challenges/globalChallenges';
 import { BoardLink } from '../components/BoardLink';
+import { HAS_3D } from '../health/nativeBuild';
+import { getKennel, type Kennel } from '../kennel/kennelApi';
+import { houndLookOf } from '../fetchTrail/houndLook';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { GOLF_HOW_TO } from '../golf3d/howTo';
+import type { Golf3DProps } from '../golf3d/Golf3D';
 
 // Golf, played a shot at a time (0200_golf.sql), the way the prototype
 // Steve played works: your steps since your last shot are yards, your
@@ -47,6 +54,42 @@ import { BoardLink } from '../components/BoardLink';
 // roll shows the green's break; the ring turns gold when it will drop.
 
 type Phase = 'aim' | 'meter' | 'waiting' | 'flying' | 'holed';
+
+// In 3D (Steve, Dec 2026: "Let's do ... Golf in 3D"; on a 1.3.0 build,
+// HAS_3D, by default, with a 3D switch kept on the phone): the hole is
+// golf3d/golfWorld.ts behind Golf3D's lazy require, with GolfHole's props,
+// and the camera follows the ball (Steve: "I want the camera to follow the
+// ball"). The swing is the same (pull, then Hit). Putting is Putt-Putt's
+// (Steve: "for putting in Golf, we can follow the putt-putt mechanics"):
+// drag back from anywhere like a slingshot, the direction the line and the
+// length the strength, and let go to putt; the server rolls it as before
+// (golf_shot with the putter, the yards and the aim). 2D keeps the pace
+// meter.
+const VIEW_KEY = 'hound.golf.3d';
+// A full slingshot pull, in points: the putt's whole range (puttRange).
+const SLING_PX = 170;
+
+let Hole3D: React.ComponentType<Golf3DProps> | null = null;
+function hole3D(): React.ComponentType<Golf3DProps> | null {
+  if (!HAS_3D) return null;
+  try {
+    // Only now: three and React Three Fiber load with it.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Hole3D) Hole3D = require('../golf3d/Golf3D').Golf3D as React.ComponentType<Golf3DProps>;
+  } catch {
+    return null;
+  }
+  return Hole3D;
+}
+
+// The slingshot: the ball goes opposite the drag. Its line in degrees off
+// the cup (+ right, as the pull's aim), and its strength 0-1.
+export function slingPutt(dx: number, dy: number): { aim: number; strength: number } | null {
+  const len = Math.hypot(dx, dy);
+  if (len < 14 || dy <= 0) return null;
+  const aim = (Math.atan2(-dx, dy) * 180) / Math.PI;
+  return { aim: Math.max(-35, Math.min(35, aim)), strength: Math.min(1, len / SLING_PX) };
+}
 
 const PULL_PX = 150; // a full pull, in points
 const PACE_MS = 1100; // the pace marker, one way
@@ -99,6 +142,22 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const paceAnim = useRef(new Animated.Value(0)).current;
   const paceAt = useRef(0);
   const [pace, setPace] = useState(0);
+  // 3D (a 1.3.0 build, unless switched off) and your hound's look in it.
+  const [in3D, setIn3D] = useState(HAS_3D);
+  const [kennel, setKennel] = useState<Kennel | null>(null);
+  useEffect(() => {
+    if (!HAS_3D) return;
+    AsyncStorage.getItem(VIEW_KEY)
+      .then((v) => v === '0' && setIn3D(false))
+      .catch(() => {});
+    getKennel()
+      .then(setKennel)
+      .catch(() => {});
+  }, []);
+  const look3D = useMemo(() => houndLookOf(kennel), [kennel]);
+  const Three = in3D ? hole3D() : null;
+  const can3D = !!hole3D();
+  const howTo = useHowToPlay(GOLF_HOW_TO);
 
   const me = game?.players.find((p) => p.userId === game.me) ?? null;
   const holeNo = me?.hole ?? 1;
@@ -193,7 +252,10 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
 
   // A putt: the line from the pull, the meter's range, the lengths that
   // drop on that line, and (while the meter runs) the roll at its pace.
-  const puttAim = putting && pull ? Math.max(-35, Math.min(35, -pull.dx / PUTT_AIM_PX)) : 0;
+  // In 3D the putt is a slingshot (the drag's direction and length).
+  const slinging = !!Three && putting;
+  const sling = slinging && pull && phase === 'aim' ? slingPutt(pull.dx, pull.dy) : null;
+  const puttAim = slinging ? (sling?.aim ?? 0) : putting && pull ? Math.max(-35, Math.min(35, -pull.dx / PUTT_AIM_PX)) : 0;
   const putt = useMemo(() => {
     if (!hole || !putting) return null;
     const range = puttRange(Math.hypot(hole.pin.d - ball.d, hole.pin.lat - ball.lat));
@@ -224,9 +286,9 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   }, [paceAnim]);
 
   // The pull: down for distance, sideways to aim.
-  const live = useRef({ phase, canPlay: false });
   const canPlay = !!game && !!me && game.handsOn && game.status === 'live' && !me.done && (strokes > 0 || game.today.canStart);
-  live.current = { phase, canPlay };
+  const live = useRef<{ phase: Phase; canPlay: boolean; onLetGo: (() => void) | null }>({ phase, canPlay: false, onLetGo: null });
+  live.current = { phase, canPlay: canPlay && !howTo.open, onLetGo: null };
   const responder = useMemo(
     () =>
       PanResponder.create({
@@ -237,7 +299,11 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
           setPull({ dx: 0, dy: 0 });
         },
         onPanResponderMove: (_e, g) => setPull({ dx: g.dx, dy: g.dy }),
-        onPanResponderRelease: () => setDragging(false),
+        onPanResponderRelease: () => {
+          setDragging(false);
+          // The slingshot putt goes when you let go.
+          live.current.onLetGo?.();
+        },
         onPanResponderTerminate: () => setDragging(false),
         onPanResponderTerminationRequest: () => false,
       }),
@@ -254,6 +320,33 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
     });
     return () => meter.removeListener(id);
   }, [meter]);
+
+  // A putt: the yards and the line, to the server, then the roll.
+  const doPutt = async (yards: number, aim: number) => {
+    buzz('light');
+    setPhase('waiting');
+    try {
+      const r = await takeGolfShot(challengeId, { club: 'putter', yards, aim: Math.round(aim * 10) / 10, power: 0, timing: 0 });
+      pending.current = r;
+      setFlight({ from: r.from, to: r.to, putt: true, carry: r.carry, key: Date.now() });
+      setPhase('flying');
+    } catch (e) {
+      setPhase('aim');
+      setPull(null);
+      Alert.alert('Golf', e instanceof Error ? e.message : 'Try again.');
+    }
+  };
+  // Letting go of the slingshot putts, if it was pulled far enough.
+  if (slinging && phase === 'aim' && canPlay && banks.yards > 0 && putt) {
+    live.current.onLetGo = () => {
+      const sl = pull ? slingPutt(pull.dx, pull.dy) : null;
+      if (!sl) {
+        setPull(null);
+        return;
+      }
+      doPutt(Math.max(PUTT_MIN_YD, Math.round(sl.strength * putt.range * 100) / 100), sl.aim);
+    };
+  }
 
   const swing = async () => {
     if (phase === 'holed') {
@@ -287,18 +380,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
         paceAnim.stopAnimation((x) => {
           at = x;
         });
-        const yards = Math.max(0.34, Math.round(at * putt.range * 100) / 100);
-        buzz('light');
-        setPhase('waiting');
-        try {
-          const r = await takeGolfShot(challengeId, { club: 'putter', yards, aim: Math.round(puttAim * 10) / 10, power: 0, timing: 0 });
-          pending.current = r;
-          setFlight({ from: r.from, to: r.to, putt: true, carry: r.carry, key: Date.now() });
-          setPhase('flying');
-        } catch (e) {
-          setPhase('aim');
-          Alert.alert('Golf', e instanceof Error ? e.message : 'Try again.');
-        }
+        await doPutt(Math.max(0.34, Math.round(at * putt.range * 100) / 100), puttAim);
       }
       return;
     }
@@ -410,7 +492,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
     phase === 'meter' ||
     phase === 'holed' ||
     (phase === 'aim' && finished) ||
-    (phase === 'aim' && putting && canPlay && banks.yards > 0) ||
+    (phase === 'aim' && putting && !slinging && canPlay && banks.yards > 0) ||
     (phase === 'aim' && !!plan && plan.yd > 0 && canPlay);
   const swingLabel =
     phase === 'meter'
@@ -430,7 +512,9 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               : banks.yards <= 0
                 ? 'No yards banked yet: go for a walk'
                 : putting
-                  ? 'Putt'
+                  ? slinging
+                    ? 'Drag back on the course to putt'
+                    : 'Putt'
                   : plan
                     ? 'Swing'
                     : 'Pull down on the course to aim';
@@ -457,6 +541,23 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
             <Text style={styles.small}>Stroke</Text>
             <Text style={styles.title}>{phase === 'holed' ? strokes : strokes + 1}</Text>
           </View>
+          {can3D && (
+            <Pressable
+              onPress={() => {
+                if (phase === 'waiting' || phase === 'flying' || phase === 'meter') return;
+                const next = !in3D;
+                setIn3D(next);
+                setPull(null);
+                AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
+              }}
+              style={[styles.toggle, in3D && styles.toggleOn]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: in3D }}
+              accessibilityLabel="3D"
+            >
+              <Text style={[styles.toggleText, in3D && { color: '#fff' }]}>3D</Text>
+            </Pressable>
+          )}
           <HomeButton />
         </View>
 
@@ -495,7 +596,30 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
           }}
           {...responder.panHandlers}
         >
-          {courseH > 0 && (
+          {courseH > 0 && Three && (
+            <Three
+              height={courseH}
+              hole={hole}
+              course={game.course.id}
+              ball={ball}
+              plan={plan && phase !== 'waiting' ? { to: plan.to, putt: plan.club === 'putter' } : null}
+              flight={flight}
+              onLanded={landed}
+              trail={trail}
+              cameraAt={phase === 'holed' ? holedFrom : null}
+              holed={phase === 'holed'}
+              look={look3D}
+              wind={game.wind}
+              // The slingshot's line, its first stretch only: the length is yours to judge.
+              puttLine={sling && putt ? putt.line.slice(0, 9) : null}
+              sponsor={
+                sponsor && (sponsor.boards || sponsorHole)
+                  ? { name: sponsor.name, color: sponsorColor(sponsor), boards: !!sponsor.boards, holeSign: sponsorHole, holeLabel: `HOLE ${holeNo} PAR ${hole.par}` }
+                  : null
+              }
+            />
+          )}
+          {courseH > 0 && !Three && (
           <GolfHole
             height={courseH}
             hole={hole}
@@ -538,6 +662,13 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               </Text>
             )}
           </View>
+          {slinging && phase === 'aim' && !pull && canPlay && !howTo.open && (
+            <View style={styles.hint} pointerEvents="none">
+              <Text style={styles.hintText}>Drag back from anywhere, like a slingshot, and let go to putt.</Text>
+            </View>
+          )}
+          {Three && phase === 'aim' && !pull && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} />}
+          {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={GOLF_HOW_TO} onClose={howTo.close} />}
           {phase === 'aim' && !pull && strokes === 0 && canPlay && !putting && (
             <View style={styles.hint} pointerEvents="none">
               <Text style={styles.hintText}>Put your finger on the course and pull down toward you. Pull left or right to aim.</Text>
@@ -555,7 +686,15 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               </Text>
             </View>
           )}
-          {putt && (phase === 'aim' || phase === 'meter') && (
+          {slinging && sling && (
+            <View style={styles.pullInfo} pointerEvents="none">
+              <Text style={[styles.pullText, { flex: 1 }]}>
+                Line: <Text style={{ fontFamily: font.headingSemibold, color: '#fff' }}>{Math.abs(sling.aim) < 0.5 ? 'at the cup' : `${Math.abs(sling.aim).toFixed(1)}° ${sling.aim > 0 ? 'right' : 'left'}`}</Text> · Putter
+              </Text>
+              <Text style={[styles.pullText, { fontFamily: font.headingSemibold, color: '#fff' }]}>Let go to putt</Text>
+            </View>
+          )}
+          {putt && !slinging && (phase === 'aim' || phase === 'meter') && (
             <View style={styles.pullInfo} pointerEvents="none">
               <Text style={[styles.pullText, { flex: 1 }]}>
                 Line: <Text style={{ fontFamily: font.headingSemibold, color: '#fff' }}>{Math.abs(puttAim) < 0.5 ? 'at the cup' : `${Math.abs(puttAim).toFixed(1)}° ${puttAim > 0 ? 'right' : 'left'}`}</Text> · Putter
@@ -623,7 +762,24 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
           })}
         </ScrollView>
 
-        {putting && putt && (
+        {slinging && putt && (
+          <View style={{ gap: 4 }}>
+            <View style={styles.paceTop}>
+              <Text style={styles.paceLabel}>STRENGTH</Text>
+              <Text style={styles.paceLabel}>{sling ? `${Math.round(sling.strength * 100)}%` : 'Drag back on the course'}</Text>
+            </View>
+            <View style={styles.paceBar}>
+              <View style={[styles.paceCup, { left: `${Math.min(1, toPin / putt.range) * 100}%` }]} />
+              {sling ? <View style={[styles.paceMarker, { left: `${sling.strength * 100}%` }]} /> : null}
+            </View>
+            <View style={styles.paceScale}>
+              <Text style={styles.paceScaleText}>Soft</Text>
+              <Text style={[styles.paceScaleText, { color: '#ffd36b' }]}>cup · {feetText(toPin)}</Text>
+              <Text style={styles.paceScaleText}>Firm</Text>
+            </View>
+          </View>
+        )}
+        {putting && putt && !slinging && (
           <View style={{ gap: 4 }}>
             <View style={styles.paceTop}>
               <Text style={styles.paceLabel}>PACE</Text>
@@ -751,6 +907,9 @@ function TopBar({ onBack, styles, colors }: { onBack: () => void; styles: Return
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
+    toggle: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), marginBottom: 4 },
+    toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    toggleText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
     top: { paddingHorizontal: 16, paddingVertical: 6, minHeight: 36 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
     body: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6, gap: 8 },

@@ -362,6 +362,32 @@ switch kept on the phone; `breakaway/bkWorld.ts`, plain three.js behind
 `Breakaway3D.tsx`'s lazy require: the stadium, the big screen in dots),
 2D before (`breakaway/BkField2D.tsx`, FootballArt through `project()`).
 
+The Hound Shootout and Golf in 3D (Steve, Dec 2026: "Let's do Shootout and
+Golf in 3D"; mock-ups on claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9): on a
+1.3.0 build (`HAS_3D`) by default, a 3D switch in the header kept on the
+phone, 2D before; no server change, the server decides every kick and shot
+as before. Your hound in both is `three/hound3d.ts` (Fetch Trail's slim
+model in its Kennel look; `disposeTree` frees a world). The Shootout
+(`shootout/shootWorld.ts` behind `Shootout3D.tsx`'s lazy require): seen from
+behind your hound at the spot, the keeper in the sponsor's shirt, the
+sponsor's boards in LED dots, a net that ripples. You swipe the ball itself
+(`shootout/shoot3d.ts`: the direction is where, the length how high, the
+speed at the end the power around the server's green, and the
+follow-through bends it, Steve: "a way to bend the kick with a
+follow-through"); "Kick with" switches to the meter (the six spots over the
+goal, placed where the world says the goal is). Either way `shootout_kick`
+gets the same zone and power; the curl and the spot in the zone are only
+the picture. Replay is the last goal or save in slow motion from beside the
+goal. Golf (`golf3d/golfWorld.ts` behind `Golf3D.tsx`, which takes
+GolfHole's props): the server's hole in yards (d is +z, lat is -x), the
+camera behind the ball looking at the pin, riding behind it in flight
+(Steve: "I want the camera to follow the ball") and down low within 30
+yards. The swing is the same; putting in 3D is Putt-Putt's (Steve: "for
+putting in Golf, we can follow the putt-putt mechanics"): drag back like a
+slingshot (`slingPutt` in GolfPlayScreen: the direction the line, the
+length the strength over `puttRange`), let go to putt, no pace meter or drop
+band. Both have How to play (`shootout/howTo.tsx`, `golf3d/howTo.tsx`).
+
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
 own 3D runner, not a challenge: always open, from the Kennel (a row under
@@ -409,8 +435,9 @@ game changes and everyone sees it once more. The round ? brings it back.
 Admin card shows the line (`HowToPlayAdminLine`, or `getHowToStats` /
 `howToLine`). Fetch Trail (over the trail before a run), Kennel Lanes
 (`components/lanes/howTo.tsx`, over the lane while ready to roll),
-Breakaway (`breakaway/howTo.tsx`, over the field before a run) and
-Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right) have
+Breakaway (`breakaway/howTo.tsx`, over the field before a run),
+Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right), and in
+3D the Shootout (`shootout/howTo.tsx`) and Golf (`golf3d/howTo.tsx`) have
 one. Steve: every new interactive game gets one.
 
 ## Miles challenges

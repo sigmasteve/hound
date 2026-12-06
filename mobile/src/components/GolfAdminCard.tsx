@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, StyleSheet, Switch, TextInput, View } from 'r
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
 import { Card } from './Card';
+import { HowToPlayAdminLine } from './HowToPlay';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -156,6 +157,7 @@ export function GolfAdminCard({ onChanged }: { onChanged?: (o: GolfOverview) => 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Golf</Text>
+      <HowToPlayAdminLine game="golf" />
       <Text style={styles.footNote}>Steps bank yards, workouts bank power, and you take every shot.</Text>
       {error ? (
         <Text style={styles.loadError}>{error}</Text>
