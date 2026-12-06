@@ -132,6 +132,8 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const pending = useRef<GolfShotResult | null>(null);
   // A finger is on the course: hold the page still until it lifts.
   const [dragging, setDragging] = useState(false);
+  // The slingshot putt is set (let go of) and waiting for Putt.
+  const [puttSet, setPuttSet] = useState(false);
   // The course takes whatever height the controls leave.
   const [courseH, setCourseH] = useState(0);
   // The last hole is in: nothing left to play.
@@ -296,12 +298,13 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
         onMoveShouldSetPanResponder: () => live.current.phase === 'aim' && live.current.canPlay,
         onPanResponderGrant: () => {
           setDragging(true);
+          setPuttSet(false);
           setPull({ dx: 0, dy: 0 });
         },
         onPanResponderMove: (_e, g) => setPull({ dx: g.dx, dy: g.dy }),
         onPanResponderRelease: () => {
           setDragging(false);
-          // The slingshot putt goes when you let go.
+          // Letting go of the slingshot sets the putt; Putt hits it.
           live.current.onLetGo?.();
         },
         onPanResponderTerminate: () => setDragging(false),
@@ -323,6 +326,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
 
   // A putt: the yards and the line, to the server, then the roll.
   const doPutt = async (yards: number, aim: number) => {
+    setPuttSet(false);
     buzz('light');
     setPhase('waiting');
     try {
@@ -336,19 +340,28 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
       Alert.alert('Golf', e instanceof Error ? e.message : 'Try again.');
     }
   };
-  // Letting go of the slingshot putts, if it was pulled far enough.
+  // Letting go of the slingshot sets the putt, if it was pulled far enough:
+  // the line and the strength stay on screen and Putt hits it, so a slip
+  // isn't a stroke (Steve, Dec 2026: "Putting doesn't allow for any
+  // mistakes, I pulled back and went to change aim and it shot the putt").
+  // Dragging again starts over.
   if (slinging && phase === 'aim' && canPlay && banks.yards > 0 && putt) {
     live.current.onLetGo = () => {
       const sl = pull ? slingPutt(pull.dx, pull.dy) : null;
       if (!sl) {
         setPull(null);
+        setPuttSet(false);
         return;
       }
-      doPutt(Math.max(PUTT_MIN_YD, Math.round(sl.strength * putt.range * 100) / 100), sl.aim);
+      setPuttSet(true);
     };
   }
 
   const swing = async () => {
+    if (slinging && phase === 'aim' && puttSet && sling && putt) {
+      await doPutt(Math.max(PUTT_MIN_YD, Math.round(sling.strength * putt.range * 100) / 100), sling.aim);
+      return;
+    }
     if (phase === 'holed') {
       setBanner(null);
       setHoledFrom(null);
@@ -496,6 +509,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
     phase === 'holed' ||
     (phase === 'aim' && finished) ||
     (phase === 'aim' && putting && !slinging && canPlay && banks.yards > 0) ||
+    (phase === 'aim' && slinging && puttSet && !!sling && canPlay && banks.yards > 0) ||
     (phase === 'aim' && !!plan && plan.yd > 0 && canPlay);
   const swingLabel =
     phase === 'meter'
@@ -516,7 +530,9 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
                 ? 'No yards banked yet: go for a walk'
                 : putting
                   ? slinging
-                    ? 'Drag back on the course to putt'
+                    ? puttSet && sling
+                      ? 'Putt'
+                      : 'Drag back on the course to aim'
                     : 'Putt'
                   : plan
                     ? 'Swing'
@@ -667,7 +683,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
           </View>
           {slinging && phase === 'aim' && !pull && canPlay && !howTo.open && (
             <View style={styles.hint} pointerEvents="none">
-              <Text style={styles.hintText}>Drag back from anywhere, like a slingshot, and let go to putt.</Text>
+              <Text style={styles.hintText}>Drag back from anywhere, like a slingshot, to set the line and strength. Then tap Putt.</Text>
             </View>
           )}
           {Three && phase === 'aim' && !pull && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} />}
@@ -694,7 +710,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               <Text style={[styles.pullText, { flex: 1 }]}>
                 Line: <Text style={{ fontFamily: font.headingSemibold, color: '#fff' }}>{Math.abs(sling.aim) < 0.5 ? 'at the cup' : `${Math.abs(sling.aim).toFixed(1)}° ${sling.aim > 0 ? 'right' : 'left'}`}</Text> · Putter
               </Text>
-              <Text style={[styles.pullText, { fontFamily: font.headingSemibold, color: '#fff' }]}>Let go to putt</Text>
+              <Text style={[styles.pullText, { fontFamily: font.headingSemibold, color: '#fff' }]}>{dragging ? 'Let go to set it' : 'Tap Putt, or drag again'}</Text>
             </View>
           )}
           {putt && !slinging && (phase === 'aim' || phase === 'meter') && (

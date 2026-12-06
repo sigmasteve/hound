@@ -391,8 +391,17 @@ camera behind the ball looking at the pin, riding behind it in flight
 yards. The swing is the same; putting in 3D is Putt-Putt's (Steve: "for
 putting in Golf, we can follow the putt-putt mechanics"): drag back like a
 slingshot (`slingPutt` in GolfPlayScreen: the direction the line, the
-length the strength over `puttRange`), let go to putt, no pace meter or drop
-band. Both have How to play (`shootout/howTo.tsx`, `golf3d/howTo.tsx`).
+length the strength over `puttRange`); letting go sets it and Putt hits it,
+dragging again starts over (Steve: "Putting doesn't allow for any
+mistakes"); no pace meter or drop band. The hole has land (Steve: "the hole
+should be more 3D"): `ground(d, lat)` in golfWorld.ts, only the picture
+(the server's hole is flat): rolls, mounds rising off the fairway, hills
+past out of bounds (a beach on a links' sea side), an uphill or downhill
+tilt, a raised tee, the green a plateau tilted to its break, sunk bunkers
+with lips, water in a hollow; the ball, hound, pin, dots and camera all
+stand on it (`at()` and `gy()` are ground-relative). The pin is drawn bigger
+from afar (up to 7x) and the aim dots keep one size on screen (Steve: "The
+flag is too hard to see", "the yellow line is also thick"). Both have How to play (`shootout/howTo.tsx`, `golf3d/howTo.tsx`).
 
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
