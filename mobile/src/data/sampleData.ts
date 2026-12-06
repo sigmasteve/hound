@@ -87,6 +87,7 @@ export type ChallengeKind =
   | 'bowling'
   | 'ramproll'
   | 'puttputt'
+  | 'breakaway'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -323,6 +324,14 @@ export const CHALLENGE_TYPES: {
     desc: 'Mini golf for everyone, in 3D: 18 holes in six themes of three (the Backyard, the Park, the Beach, Snow, the Farm and the Kennel at night), par 51, played in order. Aim, set the power and putt round the windmill, through the tunnels and past the water. The first hole each day is free and every 2,000 Move points opens another, up to 3 a day (or as many as your Move points open, when the game is Unlimited). 6 is the most on a hole. Lowest to par wins; at the end every hole you haven’t finished counts 6. Needs Hound 1.3.0.',
     tint: '#1f5a3a',
     iconColor: '#bff0c8',
+  },
+  // Global only (0334_breakaway.sql): Punt, Pass & Kick's kickoff return on its own.
+  {
+    id: 'breakaway',
+    name: 'Breakaway',
+    desc: 'Run back the kickoff through 12 tacklers. Juke, spin and stiff-arm your way up the field, hurdle the divers, follow your blockers and grab water bottles for more juice. Two runs a day are free and every 5,000 Move points opens another, up to 4; cardio Move points add spins and strength Move points stiff-arms. Each day counts its best run (yards, +20 a touchdown), and the most over the days wins.',
+    tint: '#1f4a2a',
+    iconColor: '#e4f6c8',
   },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {

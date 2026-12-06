@@ -110,6 +110,7 @@ import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, 
 import { DEFAULT_LANES_PRIZES, setupGlobalLanes } from '../challenges/lanesApi';
 import { DEFAULT_RAMP_PRIZES, setupGlobalRamp } from '../challenges/rampApi';
 import { DEFAULT_PUTT_PRIZES, setupGlobalPutt } from '../challenges/puttApi';
+import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakawayApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { SponsorEditor, emptySponsorDraft, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
 import { GOLF_COURSES, GOLF_FORMAT_NAME, GOLF_FORMAT_NOTE, GOLF_HOLES_PER_DAY, golfDays, type GolfCourseId, type GolfFormat } from '../challenges/golf';
@@ -225,6 +226,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   bowling: 'A game of bowling every day: swipe to roll, Move points open the frames. Most pins wins.',
   ramproll: 'An arcade lane: flick nine balls a game into the rings. Your best game a day counts.',
   puttputt: '18 holes of mini golf in 3D, opened by Move points. Lowest to par wins.',
+  breakaway: 'Run back the kickoff through 12 tacklers. Your best run a day counts.',
   bout: 'Boxing, one on one: punch, slip, set your guard. A round a day.',
   titlebout: 'Hound Bout for everyone: a ladder, then the top two fight for the belt.',
   roulette: 'Spin for today’s task. Bank it, ride it, or raid a friend.',
@@ -559,6 +561,9 @@ export function CreateScreen({
   const [puttUnlimited, setPuttUnlimited] = useState(false);
   const [puttTop10Text, setPuttTop10Text] = useState(String(DEFAULT_PUTT_PRIZES.top10));
   const [puttAceText, setPuttAceText] = useState(String(DEFAULT_PUTT_PRIZES.ace));
+  // Breakaway (0334): Bones past the top three and for every touchdown.
+  const [bkTop10Text, setBkTop10Text] = useState(String(DEFAULT_BK_PRIZES.top10));
+  const [bkTdText, setBkTdText] = useState(String(DEFAULT_BK_PRIZES.td));
   // The Title Bout (0227): most KOs, five days fought, and a right pick
   // (the champion, runner-up and 3rd-10th go in the top 3's boxes).
   const [tbKosText, setTbKosText] = useState(String(DEFAULT_TITLE_PRIZES.mostKos));
@@ -716,7 +721,7 @@ export function CreateScreen({
       setPrizeText(['500', '250', '100']);
     }
     // The Home Run Derby: a week, joining closes 3 days in, 500 / 300 / 200.
-    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt') {
+    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'breakaway') {
       setLength('7');
       setJoinWindow('3');
       setPrizeText(['500', '300', '200']);
@@ -879,7 +884,7 @@ export function CreateScreen({
       setGolfHoles(t.durationDays >= 7 ? 18 : 9);
       setPrizeText(['500', '250', '100']);
     }
-    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football' || t.kind === 'bowling' || t.kind === 'ramproll' || t.kind === 'puttputt') setPrizeText(['500', '300', '200']);
+    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football' || t.kind === 'bowling' || t.kind === 'ramproll' || t.kind === 'puttputt' || t.kind === 'breakaway') setPrizeText(['500', '300', '200']);
     if (t.kind === 'titlebout') setPrizeText([String(DEFAULT_TITLE_PRIZES.champion), String(DEFAULT_TITLE_PRIZES.runnerUp), String(DEFAULT_TITLE_PRIZES.top10)]);
     setPoolCourseId(t.kind === 'distance' ? (t.courseId ?? null) : null);
     setNameError(null);
@@ -1226,6 +1231,19 @@ export function CreateScreen({
             await setupGlobalPutt(globalId, {
               unlimited: puttUnlimited,
               prizes: { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(puttTop10Text, 500), ace: bonesOf(puttAceText, 500) },
+            });
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
+        // Breakaway: its prizes, right away.
+        if (draftType === 'breakaway') {
+          try {
+            await setupGlobalBreakaway(globalId, {
+              places: [prizes[0], prizes[1], prizes[2]],
+              top10: bonesOf(bkTop10Text, 500),
+              td: bonesOf(bkTdText, 100),
             });
           } catch (e) {
             await deleteGlobalChallenge(globalId).catch(() => {});
@@ -2119,7 +2137,7 @@ export function CreateScreen({
                 // Putt-Putt: 6 to 30 days (0331), so the 18 holes fit at 3 a day.
                 draftType === 'puttputt'
                   ? 6
-                  : draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
+                  : draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'breakaway' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
                   ? 3
                   : community
                   ? draftType === 'seventyfive'
@@ -2149,7 +2167,7 @@ export function CreateScreen({
                   ? draftType === 'seventyfive'
                     ? 75
                     : 31
-                  : draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt'
+                  : draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'breakaway'
                   ? 30
                   : draftType === 'seventyfive' || draftType === 'checklist'
                     ? 100
@@ -3343,6 +3361,10 @@ export function CreateScreen({
                 rows.push(['Holes', puttUnlimited ? 'Unlimited: 1 free a day, then 1 per 2,000 Move points' : '1 free a day, then 1 per 2,000 Move points, up to 3']);
                 rows.push(['Also', `4th–10th ${bonesOf(puttTop10Text, 500)} · ${bonesOf(puttAceText, 500)} a hole in one`]);
               }
+              if (draftType === 'breakaway') {
+                rows.push(['Runs', '2 a day, then 1 per 5,000 Move points, up to 4; the best a day counts']);
+                rows.push(['Also', `4th–10th ${bonesOf(bkTop10Text, 500)} · ${bonesOf(bkTdText, 100)} a touchdown`]);
+              }
               if (draftType === 'shootout') {
                 rows.push(['Kicks', '1 per 1,000 steps, up to 20 a day']);
                 rows.push(['Also', `4th–10th ${bonesOf(shootTop10Text, 500)} · longest streak ${bonesOf(shootStreakText, 1000)} · 15+ goals ${bonesOf(shootFifteenText, 200)}`]);
@@ -3394,6 +3416,8 @@ export function CreateScreen({
                   ? 'Most points (each day’s best game) wins; ties go to the best game, then share the Bones of the places they cover'
                   : draftType === 'puttputt'
                   ? 'Lowest to par wins (at the end every unfinished hole counts 6); ties share the Bones of the places they cover'
+                  : draftType === 'breakaway'
+                  ? 'Most points wins (each day’s best run: its yards, +20 a touchdown); ties go to touchdowns, then share the Bones of the places they cover'
                   : draftType === 'titlebout'
                   ? 'The title fight decides the champion and the runner-up; then the ladder'
                   : draftType === 'bingo'
@@ -3405,7 +3429,7 @@ export function CreateScreen({
                       : draftType === 'distance' && distanceGoalUnit === 'miles'
                         ? 'Most miles wins'
                         : 'Most steps wins'}
-                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
+                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'breakaway' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
               </Text>
               {draftType === 'derby' && (
                 <>
@@ -3518,6 +3542,24 @@ export function CreateScreen({
                     label={`${currencyName} for every hole in one`}
                     value={puttAceText}
                     onChangeText={setPuttAceText}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                </>
+              )}
+              {draftType === 'breakaway' && (
+                <>
+                  <TextField
+                    label={`${currencyName} each for 4th to 10th`}
+                    value={bkTop10Text}
+                    onChangeText={setBkTop10Text}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                  <TextField
+                    label={`${currencyName} for every touchdown`}
+                    value={bkTdText}
+                    onChangeText={setBkTdText}
                     keyboardType="number-pad"
                     maxLength={3}
                   />

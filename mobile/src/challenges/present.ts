@@ -218,6 +218,10 @@ export function toChallengeCard(
     // The card lives in putt_players and putt_holes, on the detail screen.
     stat = '18';
     statLabel = 'holes · par 51 · lowest to par wins';
+  } else if (challenge.kind === 'breakaway') {
+    // The runs live in breakaway_runs, on the detail screen.
+    stat = '12';
+    statLabel = 'tacklers · best run a day counts';
   } else if (challenge.kind === 'shootout') {
     // The goals live in shootout_players, on the detail screen.
     stat = '20';

@@ -29,6 +29,7 @@ export type PendingActionKind =
   | 'lanesBowl'
   | 'rampRoll'
   | 'puttPutt'
+  | 'breakawayRun'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -74,6 +75,7 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'bowling' &&
     challenge.kind !== 'ramproll' &&
     challenge.kind !== 'puttputt' &&
+    challenge.kind !== 'breakaway' &&
     challenge.kind !== 'bout' &&
     challenge.kind !== 'titlebout' &&
     challenge.kind !== 'roulette' &&
@@ -151,6 +153,8 @@ export interface PendingActionsInput {
   // Putt-Putt (0331): the hole you're on and how many you can still play
   // today (only on a build with 3D, HAS_3D).
   puttReady?: Map<string, { hole: number; holes: number }>;
+  // Breakaway (0334): runs left today (runsReady), on every build.
+  breakawayReady?: Map<string, number>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -199,6 +203,7 @@ export function computePendingActions({
   lanesReady = new Map(),
   rampReady = new Map(),
   puttReady = new Map(),
+  breakawayReady = new Map(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -432,6 +437,16 @@ export function computePendingActions({
           challengeName: c.name,
           kind: 'puttPutt',
           label: `Your putt: hole ${p.hole} in ${c.name}${p.holes > 1 ? ` · ${p.holes} holes today` : ''}`,
+        });
+      }
+    } else if (c.kind === 'breakaway') {
+      const ready = breakawayReady.get(c.id) ?? 0;
+      if (ready > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'breakawayRun',
+          label: `${ready} ${ready === 1 ? 'run' : 'runs'} left today in ${c.name}`,
         });
       }
     } else if (c.kind === 'football') {

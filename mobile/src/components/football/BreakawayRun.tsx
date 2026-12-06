@@ -442,7 +442,7 @@ function RunScene({
 // jersey with a number, arms, head, ears and helmet. fall 0..1 tips it
 // over (a broken tackle, or the runner brought down); stride swings the
 // legs.
-function Player({
+export function Player({
   x,
   y,
   k,
@@ -518,7 +518,7 @@ function Player({
 
 // A broken tackle: a swirl for a spin, a burst for a stiff-arm, fading
 // (the word is a chip over the field).
-function Burst({ x, y, k, how, fade }: { x: number; y: number; k: number; how: 'spin' | 'stiff'; fade: number }) {
+export function Burst({ x, y, k, how, fade }: { x: number; y: number; k: number; how: 'spin' | 'stiff'; fade: number }) {
   const o = 1 - fade;
   if (how === 'spin') {
     return (
@@ -537,7 +537,7 @@ function Burst({ x, y, k, how, fade }: { x: number; y: number; k: number; how: '
   return <Polygon points={pts} fill="#ffd24a" stroke="#ff6a13" strokeWidth={1.2} opacity={o} />;
 }
 
-function Swirl({ x, y, k, turn }: { x: number; y: number; k: number; turn: number }) {
+export function Swirl({ x, y, k, turn }: { x: number; y: number; k: number; turn: number }) {
   const r = 22 * k;
   return (
     <G transform={`rotate(${(turn % 360).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`}>

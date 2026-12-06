@@ -10,7 +10,7 @@ import type { BingoCardType, ChallengeKind, DistanceGoalUnit, DistanceSource } f
 // The kinds that work with an open-ended crowd — the same list
 // publish_global_challenge enforces server-side. Chase, Tag, and
 // Tic-Tac-Go all depend on a small, known group.
-export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'titlebout', 'slots', 'longshot', 'bullseye'];
+export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'breakaway', 'titlebout', 'slots', 'longshot', 'bullseye'];
 
 // How long after the start people can still join. 'start' closes
 // joining the moment it begins (only offered for a future start); 'end'
@@ -180,6 +180,14 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     kind: 'puttputt',
     durationDays: 7,
     blurb: '18 holes of mini golf in 3D, from the Backyard to the Kennel at night. The first hole each day is free, every 2,000 Move points opens another. Lowest to par wins.',
+    joinWindow: '3',
+  },
+  {
+    id: 'breakaway',
+    name: 'Breakaway',
+    kind: 'breakaway',
+    durationDays: 7,
+    blurb: 'A week of kickoff returns for everyone: juke, spin, hurdle and stiff-arm through 12 tacklers behind your blockers. Two runs a day are free, every 5,000 Move points opens another, and your best run each day counts. Most yards wins.',
     joinWindow: '3',
   },
   {
