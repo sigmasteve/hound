@@ -41,6 +41,7 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
           speed_start: String(d.config.speed.start),
           speed_per100: String(d.config.speed.per100),
           speed_max: String(d.config.speed.max),
+          treats_per_bone: String(d.config.treatsPerBone),
         });
         loaded.current?.(d);
       }
@@ -78,6 +79,7 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
     ['Dog doors this week', `+150 m ${data.doors7d.skip} · Treat room ${data.doors7d.room} · Squirrel ${data.doors7d.squirrel} (caught ${data.doors7d.caught}) · by ${data.doors7d.people} ${data.doors7d.people === 1 ? 'person' : 'people'}`],
     ['Trail shop this week', `${data.shopBones7d.toLocaleString()} Bones`],
     // 0338: the power-ups found on the trail.
+    ['Treat jar', `${data.jar.banked.toLocaleString()} treats banked · ${data.jar.spent.toLocaleString()} spent by ${data.jar.spenders} · items bought with treats ${data.jar.boughtTreats} (${data.jar.boughtTreats7d} this week), with Bones ${data.jar.boughtBones}`],
     ['Power-ups this week', `2× Treats ${data.powers7d.double} · Slow-mo ${data.powers7d.slow} · Shield ${data.powers7d.shield} (saved ${data.powers7d.saved} crashes) · by ${data.powers7d.people} ${data.powers7d.people === 1 ? 'person' : 'people'}`],
     // 0336: the How to play card.
     ['How to play card', howToLine(howTo)],
@@ -132,6 +134,9 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
         {reached != null && Number.isFinite(reached) ? `Top speed at ${reached.toLocaleString()} m.` : 'Stays at the starting speed.'}
       </Text>
       <Button label="Save speed" small disabled={saving} onPress={() => save({ speed_start: speed.start, speed_per100: speed.per100, speed_max: speed.max })} />
+      <Text style={styles.label}>The Treat jar: what a Bone is worth in treats in the Trail shop (0.1 to 100)</Text>
+      {field('treats_per_bone', 'Treats per Bone', true)}
+      <Button label="Save the rate" small disabled={saving} onPress={() => save({ treats_per_bone: Number(rates.treats_per_bone) })} />
     </Card>
   );
 }

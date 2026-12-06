@@ -411,7 +411,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={text.h4}>Fetch Trail</Text>
             <Text style={styles.muted}>
-              Best today {(st?.best?.score ?? 0).toLocaleString()} · {currencyName}: {(st?.bones ?? 0).toLocaleString()}
+              Best today {(st?.best?.score ?? 0).toLocaleString()} · {currencyName}: {(st?.bones ?? 0).toLocaleString()} · Treats: {(st?.jar.balance ?? 0).toLocaleString()}
             </Text>
           </View>
           {phase === 'ready' ? (
@@ -604,7 +604,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
           })}
         </View>
         <Pressable onPress={onOpenShop} style={styles.shopRow} accessibilityRole="button">
-          <Text style={styles.shopText}>Trail shop · boards, rockets, trails</Text>
+          <Text style={styles.shopText}>Trail shop · {(st?.jar.balance ?? 0).toLocaleString()} treats in your jar</Text>
           <Text style={styles.shopGo}>›</Text>
         </Pressable>
         {st ? (

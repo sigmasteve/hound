@@ -25,6 +25,8 @@ export interface FetchItem {
   category: 'board' | 'rocket' | 'trail' | 'extra';
   name: string;
   price: number;
+  // 0344: the price in treats (price × the jar's rate, rounded up).
+  priceTreats: number;
   seasonal: boolean;
   owned: boolean;
 }
@@ -53,6 +55,8 @@ export interface FetchState {
   // run), and how many ran (0328).
   myPlace: number | null;
   runners: number;
+  // The Treat jar (0344): each day's best run for treats banks; spent in the shop.
+  jar: { balance: number; banked: number; perBone: number };
 }
 
 export async function getFetchState(now = new Date()): Promise<FetchState> {
@@ -71,7 +75,8 @@ export async function getFetchState(now = new Date()): Promise<FetchState> {
     best: d.best ? { score: num(d.best.score), meters: num(d.best.meters), treats: num(d.best.treats), golden: num(d.best.golden) } : null,
     runsToday: num(d.runs_today),
     board: (d.board ?? []).map((r: any) => ({ userId: String(r.user_id), name: String(r.name), score: num(r.score), meters: num(r.meters), treats: num(r.treats), golden: num(r.golden), me: !!r.me })),
-    items: (d.items ?? []).map((i: any) => ({ id: String(i.id), category: i.category, name: String(i.name), price: num(i.price), seasonal: !!i.seasonal, owned: !!i.owned })),
+    items: (d.items ?? []).map((i: any) => ({ id: String(i.id), category: i.category, name: String(i.name), price: num(i.price), priceTreats: num(i.price_treats) || Math.ceil(num(i.price) * 2.5), seasonal: !!i.seasonal, owned: !!i.owned })),
+    jar: { balance: num(d.jar?.balance), banked: num(d.jar?.banked), perBone: num(d.jar?.per_bone) || 2.5 },
     equipped: {
       board: d.equipped?.board ?? 'board_classic',
       rocket: d.equipped?.rocket ?? 'rocket_classic',
@@ -108,13 +113,17 @@ export function noteFetch(event: 'packs_open' | 'pack_bought', run: string | nul
   if (!supabase) return;
   Promise.resolve(supabase.rpc('fetch_note', { p_event: event, p_run: run })).catch(() => {});
 }
-export const buyItem = (item: string, now = new Date()) => rpc<number>('fetch_buy', { p_local_date: localDayKey(now), p_item: item });
+// Bones (as before) or treats from the jar (0344). A Bones buy sends no p_with, so it's the same call as before.
+export const buyItem = (item: string, pay: 'bones' | 'treats' = 'bones', now = new Date()) =>
+  rpc<number>('fetch_buy', { p_local_date: localDayKey(now), p_item: item, ...(pay === 'treats' ? { p_with: 'treats' } : {}) });
 export const equipItem = (item: string, now = new Date()) => rpc<void>('fetch_equip', { p_local_date: localDayKey(now), p_item: item });
 
 // ── Admin ──
 
 export interface FetchOverview {
-  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number; speed: TrailSpeed };
+  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number; speed: TrailSpeed; treatsPerBone: number };
+  // 0344: the Treat jar: banked and spent (all time), by how many, and what bought with what.
+  jar: { banked: number; spent: number; spenders: number; boughtTreats: number; boughtBones: number; boughtTreats7d: number };
   tried: number;
   people7d: number;
   runs7d: number;
@@ -149,6 +158,15 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
         jumpPer: num(c.jump_per),
         magnetPer: num(c.magnet_per),
         speed: { start: num(c.speed_start) || DEFAULT_SPEED.start, per100: num(c.speed_per100), max: num(c.speed_max) || DEFAULT_SPEED.max },
+        treatsPerBone: num(c.treats_per_bone) || 2.5,
+      },
+      jar: {
+        banked: num(d.jar?.banked),
+        spent: num(d.jar?.spent),
+        spenders: num(d.jar?.spenders),
+        boughtTreats: num(d.jar?.bought_treats),
+        boughtBones: num(d.jar?.bought_bones),
+        boughtTreats7d: num(d.jar?.bought_treats_7d),
       },
       tried: num(d.tried),
       people7d: num(d.people_7d),
@@ -175,7 +193,7 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
 }
 
 export const setFetchConfig = (
-  p: Partial<{ enabled: boolean; board_per: number; rocket_per: number; jump_per: number; magnet_per: number; speed_start: number; speed_per100: number; speed_max: number }>,
+  p: Partial<{ enabled: boolean; board_per: number; rocket_per: number; jump_per: number; magnet_per: number; speed_start: number; speed_per100: number; speed_max: number; treats_per_bone: number }>,
 ) =>
   rpc<void>('admin_set_fetch_config', { p });
 

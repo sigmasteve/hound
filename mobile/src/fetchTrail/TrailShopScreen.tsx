@@ -15,7 +15,9 @@ import { houndLookOf } from './houndLook';
 import { swatch, type TrailLooks } from './trailLooks';
 import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
 
-// The Trail shop (0325): looks for Fetch Trail, bought with Bones. Board
+// The Trail shop (0325): looks for Fetch Trail, bought with Bones, or since
+// 0344 with treats from the Treat jar (each day's best run for treats banks;
+// 2.5 treats a Bone, Admin's rate; Steve, Dec 2026). Board
 // and rocket skins, trail themes and extras, tried on your hound (in your
 // Kennel look) before you buy. Looks only: nothing here helps you run
 // further; gear comes from Move points.
@@ -73,13 +75,13 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
     return sel ? { ...base, [tab]: sel.id } : base;
   }, [st, sel, tab]);
 
-  const act = async () => {
+  const act = async (pay: 'bones' | 'treats' = 'bones') => {
     if (!sel || busy) return;
     setBusy(true);
     try {
       if (!sel.owned) {
-        await buyItem(sel.id);
-        notifyBonesChanged();
+        await buyItem(sel.id, pay);
+        if (pay === 'bones') notifyBonesChanged();
       } else await equipItem(sel.id);
       setPicked(null);
       load();
@@ -92,6 +94,9 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
 
   const on = !!sel && equippedId === sel.id;
   const afford = !!sel && (st?.bones ?? 0) >= sel.price;
+  const affordTreats = !!sel && (st?.jar.balance ?? 0) >= sel.priceTreats;
+  // Not yours yet: buy it either way, Bones or treats.
+  const buying = !!sel && !sel.owned;
   const label = !sel
     ? 'Pick something to try on'
     : on
@@ -119,6 +124,10 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
             <Text style={styles.statLabel}>{currencyName.toUpperCase()}</Text>
             <Text style={[styles.statValue, { color: colors.amber }]}>{(st?.bones ?? 0).toLocaleString()}</Text>
           </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={styles.statLabel}>TREATS</Text>
+            <Text style={[styles.statValue, { color: '#e0b84a' }]}>{(st?.jar.balance ?? 0).toLocaleString()}</Text>
+          </View>
         </View>
       </View>
       {View3D ? <View3D w={width} h={260} look={look} looks={looks} preview /> : <View style={{ height: 12 }} />}
@@ -144,7 +153,7 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemName}>{i.name}</Text>
                     <Text style={[styles.itemTag, { color: isOn ? colors.green : i.owned ? withAlpha(colors.text, 0.65) : colors.amber }]}>
-                      {isOn ? 'Equipped' : i.owned ? 'Owned' : `${i.seasonal ? 'Seasonal · ' : ''}${i.price.toLocaleString()} ${currencyName}`}
+                      {isOn ? 'Equipped' : i.owned ? 'Owned' : `${i.seasonal ? 'Seasonal · ' : ''}${i.price.toLocaleString()} ${currencyName} · ${i.priceTreats.toLocaleString()} treats`}
                     </Text>
                   </View>
                 </Pressable>
@@ -152,12 +161,29 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
             })}
           </View>
           <Text style={styles.muted}>
-            Looks only: nothing here helps you run further. Gear comes from your Move points, and Golden Bones keep a run going after a crash (100 to 500 {currencyName}, bought when you need one).
+            Pay with {currencyName} or treats. Each day the treats from your best run go into your jar ({(st?.jar.perBone ?? 2.5).toLocaleString()} treats a {currencyName.replace(/s$/, '')}). Looks only: nothing here helps you run further. Gear comes from your Move points, and Golden Bones keep a run going after a crash (100 to 500 {currencyName}, bought when you need one).
           </Text>
         </ScrollView>
       )}
       <View style={styles.pinned}>
-        <Button label={label} variant="primary" onPress={act} disabled={!canAct || busy} />
+        {buying && sel ? (
+          // Bones or treats, side by side (0344).
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Button label={`${sel.price.toLocaleString()} ${currencyName}`} variant="primary" onPress={() => act('bones')} disabled={!afford || busy} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                label={affordTreats ? `${sel.priceTreats.toLocaleString()} treats` : `${(sel.priceTreats - (st?.jar.balance ?? 0)).toLocaleString()} more treats`}
+                variant="secondary"
+                onPress={() => act('treats')}
+                disabled={!affordTreats || busy}
+              />
+            </View>
+          </View>
+        ) : (
+          <Button label={label} variant="primary" onPress={() => act()} disabled={!canAct || busy} />
+        )}
       </View>
     </SafeAreaView>
   );
