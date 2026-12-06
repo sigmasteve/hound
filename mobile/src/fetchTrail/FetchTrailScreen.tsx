@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PauseIcon } from 'phosphor-react-native';
+import { PauseIcon, ShoppingBagIcon, TrophyIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { BackRow } from '../components/HomeButton';
@@ -17,6 +17,7 @@ import { buyGolden, finishRun, getFetchState, noteFetch, startRun, spendGear, ty
 import { GEAR, GEAR_SAYS, type GearKey } from './gear';
 import { houndLookOf } from './houndLook';
 import { FetchBoard, GoldenBone, placeLine } from './FetchBoard';
+import { ordinal } from '../challenges/shareResult';
 import { fetchScore, meterMultiplier } from './score';
 import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
 import type { CrashKind, TrailEvent } from './trailWorld';
@@ -67,6 +68,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const [active, setActive] = useState<Partial<Record<GearKey, boolean>>>({});
   const [message, setMessage] = useState({ text: 'Tap Start · run as often as you like', good: false });
   const [packs, setPacks] = useState(false);
+  // Today's runs in a sheet, from the Board button.
+  const [boardOpen, setBoardOpen] = useState(false);
   const [tilt, setTilt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chase, setChase] = useState<{ secs: number; close: number } | null>(null);
@@ -345,18 +348,37 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
               Best today {(st?.best?.score ?? 0).toLocaleString()} · {currencyName}: {(st?.bones ?? 0).toLocaleString()}
             </Text>
           </View>
-          <View style={styles.stat}>
-            <Text style={styles.statLabel}>TREATS</Text>
-            <Text style={styles.statValue}>{treats}</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statLabel}>M ×{meterMultiplier(meters).toFixed(1)}</Text>
-            <Text style={styles.statValue}>{meters.toLocaleString()}</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statLabel}>SCORE</Text>
-            <Text style={[styles.statValue, { color: colors.amber }]}>{fetchScore(meters, treats).toLocaleString()}</Text>
-          </View>
+          {phase === 'ready' ? (
+            // Before a run the run's numbers are all 0, so their place holds
+            // the board and the shop (Steve, Dec 2026: "I had no clue where
+            // the trail store was or the leaderboard. This lines up so
+            // perfect that I would not think to scroll down").
+            <>
+              <Pressable onPress={() => setBoardOpen(true)} style={styles.topBtn} accessibilityRole="button" accessibilityLabel={`Today's runs. ${st ? placeLine(st) : ''}`}>
+                <TrophyIcon size={18} color={colors.amber} weight="fill" />
+                <Text style={styles.topBtnText}>{st?.myPlace ? ordinal(st.myPlace) : 'Board'}</Text>
+              </Pressable>
+              <Pressable onPress={onOpenShop} style={styles.topBtn} accessibilityRole="button" accessibilityLabel="Trail shop: boards, rockets, trails">
+                <ShoppingBagIcon size={18} color={colors.accentActive} weight="fill" />
+                <Text style={styles.topBtnText}>Shop</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+            <View style={styles.stat}>
+              <Text style={styles.statLabel}>TREATS</Text>
+              <Text style={styles.statValue}>{treats}</Text>
+            </View>
+            <View style={styles.stat}>
+              <Text style={styles.statLabel}>M ×{meterMultiplier(meters).toFixed(1)}</Text>
+              <Text style={styles.statValue}>{meters.toLocaleString()}</Text>
+            </View>
+            <View style={styles.stat}>
+              <Text style={styles.statLabel}>SCORE</Text>
+              <Text style={[styles.statValue, { color: colors.amber }]}>{fetchScore(meters, treats).toLocaleString()}</Text>
+            </View>
+            </>
+          )}
         </View>
       </View>
 
@@ -499,9 +521,22 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             <Text style={styles.muted}>Swipe to change lanes · up or tap to jump · run through a dog door</Text>
           </View>
         ) : phase === 'ready' ? (
-          <Button label="Start run" variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} />
+          <Button label="Start run" variant="primary" block onPress={start} disabled={busy || !st || st.enabled === false} />
         ) : null}
       </View>
+
+      <Modal visible={boardOpen} transparent animationType="slide" onRequestClose={() => setBoardOpen(false)}>
+        <Pressable style={styles.sheetWrap} onPress={() => setBoardOpen(false)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <View style={styles.rowBetween}>
+              <Text style={text.h4}>Today’s runs</Text>
+              {st ? <Text style={styles.muted}>{placeLine(st)}</Text> : null}
+            </View>
+            {st ? <FetchBoard st={st} /> : null}
+            <Button label="Done" variant="secondary" block onPress={() => setBoardOpen(false)} />
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={packs} transparent animationType="slide" onRequestClose={() => setPacks(false)}>
         <View style={styles.sheetWrap}>
@@ -536,6 +571,8 @@ function makeStyles(colors: Palette) {
     titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
     muted: { fontSize: 13, color: withAlpha(colors.text, 0.65) },
     stat: { alignItems: 'flex-end' },
+    topBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: withAlpha(colors.text, 0.1) },
+    topBtnText: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.text },
     statLabel: { fontSize: 11, fontFamily: font.headingSemibold, letterSpacing: 1, color: withAlpha(colors.text, 0.6) },
     statValue: { fontSize: 20, fontFamily: font.heading, color: colors.text },
     msgWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', gap: 8 },
