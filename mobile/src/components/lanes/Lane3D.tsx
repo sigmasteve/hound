@@ -7,8 +7,8 @@ import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
 import type { MovingPin } from './LaneArt';
 
 // Kennel Lanes in 3D (Steve, Dec 2026; mock-up
-// claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi), on staging behind "3D" for
-// now. It takes LaneArt's props as they are: LanesScreen works out where
+// claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi), the default on every 1.3.0
+// build, with "3D" in the header to go back to 2D. It takes LaneArt's props as they are: LanesScreen works out where
 // the ball and the pins are from the server's roll (lanes_roll) every
 // frame, and this draws them on a real lane through React Three Fiber.
 // The server still decides every ball; this only plays it back.
