@@ -21,7 +21,7 @@ export interface TrailHandle {
   setLane(lane: number): void;
   use(key: GearKey): boolean;
   // Seconds left on the timed gear and the power-ups (the countdowns).
-  gearTimes(): Partial<Record<GearKey, { left: number; total: number }>>;
+  gearTimes(): Partial<Record<GearKey, { left: number; total: number; jumps?: number }>>;
   powerTimes(): Partial<Record<PowerKind, { left: number; total: number }>>;
   revive(): void;
   meters(): number;

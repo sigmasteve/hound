@@ -91,8 +91,11 @@ type Bend = { X: number; Y: number; yaw: number };
 // A ribbon's sides from the trail's half width (w) and how much bridge (b).
 type Ribbon = { geo: THREE.BufferGeometry; sides: (w: number, b: number) => [number, number]; lift: number; colors: boolean };
 
-// How long each timed gear lasts, in seconds (the buttons count them down).
-export const GEAR_SECONDS = { board: 12, rocket: 7, magnet: 9 } as const;
+// How long each timed gear lasts, in seconds (the buttons count them down;
+// Steve, Dec 2026). The Hoverboard isn't timed: it lasts until it takes a
+// crash. Spring paws is 10 seconds or 2 big jumps, whichever comes first.
+export const GEAR_SECONDS = { rocket: 7, magnet: 12, jump: 10 } as const;
+export const SPRING_JUMPS = 2;
 
 function std(color: string, roughness = 0.8) {
   return new THREE.MeshStandardMaterial({ color, roughness });
@@ -125,7 +128,8 @@ export class TrailWorld {
   private boardT = 0;
   private rocketT = 0;
   private magnetT = 0;
-  private spring = false;
+  private springT = 0;
+  private springJumps = 0;
   // A jump in the air (Steve, Dec 2026: "my daughter testing said you can't
   // double jump and she crashes"): one more each time you leave the ground,
   // and a tap just before landing jumps as you land.
@@ -711,7 +715,7 @@ export class TrailWorld {
     this.items = [];
     if (this.chase) this.root.remove(this.squirrel);
     this.chase = null;
-    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextPower: 120 + Math.random() * 80, powerT: { double: 0, slow: 0, shield: 0 }, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, spring: false, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
+    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextPower: 120 + Math.random() * 80, powerT: { double: 0, slow: 0, shield: 0 }, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, springT: 0, springJumps: 0, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
     this.doors = { skip: 0, room: 0, squirrel: 0, caught: 0 };
     this.paused = false;
     this.tint(null);
@@ -745,10 +749,13 @@ export class TrailWorld {
       return;
     }
     this.airJumps = 1;
-    if (this.spring) {
-      this.spring = false;
+    if (this.springT > 0 && this.springJumps > 0) {
+      this.springJumps -= 1;
       this.vy = 13;
-      this.onEvent({ type: 'gearDone', key: 'jump' });
+      if (this.springJumps === 0) {
+        this.springT = 0;
+        this.onEvent({ type: 'gearDone', key: 'jump' });
+      }
     } else this.vy = 7.5;
   }
 
@@ -773,14 +780,16 @@ export class TrailWorld {
     if (!this.running || this.paused) return false;
     if (key === 'board') {
       if (this.boardT > 0) return false;
-      this.boardT = GEAR_SECONDS.board;
+      // Until it takes a crash: not counted down.
+      this.boardT = 1;
     } else if (key === 'rocket') {
       if (this.rocketT > 0 || this.chase) return false;
       this.rocketT = GEAR_SECONDS.rocket;
       this.nextRow = 0;
     } else if (key === 'jump') {
-      if (this.spring) return false;
-      this.spring = true;
+      if (this.springT > 0) return false;
+      this.springT = GEAR_SECONDS.jump;
+      this.springJumps = SPRING_JUMPS;
     } else {
       if (this.magnetT > 0) return false;
       this.magnetT = GEAR_SECONDS.magnet;
@@ -790,9 +799,9 @@ export class TrailWorld {
 
   // The timed gear's seconds left, and how long it lasts (for the
   // buttons' countdown; Steve, Dec 2026). Spring paws isn't timed: one jump.
-  gearTimes(): Partial<Record<GearKey, { left: number; total: number }>> {
-    const t: Partial<Record<GearKey, { left: number; total: number }>> = {};
-    if (this.boardT > 0) t.board = { left: this.boardT, total: GEAR_SECONDS.board };
+  gearTimes(): Partial<Record<GearKey, { left: number; total: number; jumps?: number }>> {
+    const t: Partial<Record<GearKey, { left: number; total: number; jumps?: number }>> = {};
+    if (this.springT > 0) t.jump = { left: this.springT, total: GEAR_SECONDS.jump, jumps: this.springJumps };
     if (this.rocketT > 0) t.rocket = { left: this.rocketT, total: GEAR_SECONDS.rocket };
     if (this.magnetT > 0) t.magnet = { left: this.magnetT, total: GEAR_SECONDS.magnet };
     return t;
@@ -806,7 +815,7 @@ export class TrailWorld {
   }
 
   active(): Record<GearKey, boolean> {
-    return { board: this.boardT > 0, rocket: this.rocketT > 0, jump: this.spring, magnet: this.magnetT > 0 };
+    return { board: this.boardT > 0, rocket: this.rocketT > 0, jump: this.springT > 0, magnet: this.magnetT > 0 };
   }
 
   // A Golden Bone: clear what's just ahead and run on.
@@ -1215,7 +1224,7 @@ export class TrailWorld {
     this.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
     this.bubble.visible = this.magnetT > 0;
     this.bubble.rotation.y += dt;
-    for (const s of this.springs) s.visible = this.spring;
+    for (const s of this.springs) s.visible = this.springT > 0;
     const extra = this.looks.extra;
     this.buddy.visible = extra === 'extra_squirrel';
     this.buddy.position.y = Math.abs(Math.sin(this.t * (run ? 10 : 5))) * 0.25;
@@ -1257,9 +1266,14 @@ export class TrailWorld {
   }
 
   private advance(dt: number, base: number) {
-    const boardWas = this.boardT > 0;
-    this.boardT = Math.max(0, this.boardT - dt);
-    if (boardWas && this.boardT === 0) this.onEvent({ type: 'gearDone', key: 'board' });
+    // The Hoverboard isn't timed (until a crash); Spring paws is.
+    if (this.springT > 0) {
+      this.springT = Math.max(0, this.springT - dt);
+      if (this.springT === 0) {
+        this.springJumps = 0;
+        this.onEvent({ type: 'gearDone', key: 'jump' });
+      }
+    }
     for (const k of ['double', 'slow', 'shield'] as PowerKind[]) {
       if (this.powerT[k] <= 0) continue;
       this.powerT[k] = Math.max(0, this.powerT[k] - dt);

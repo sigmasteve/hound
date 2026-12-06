@@ -87,7 +87,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const run = useRef<string | null>(null);
   const live = useRef({ phase, meters: 0, treats: 0, crash: 'log' as CrashKind | 'quit', doors: noDoors(), powers: noPowers() });
   // The countdowns on the timed gear and the power-ups, read from the trail a few times a second.
-  type Times = Partial<Record<string, { left: number; total: number }>>;
+  type Times = Partial<Record<string, { left: number; total: number; jumps?: number }>>;
   const [gearT, setGearT] = useState<Times>({});
   const [powerT, setPowerT] = useState<Times>({});
   // Paused (Steve, Dec 2026: "Can we add a pause button?"), and the 3-2-1
@@ -489,10 +489,10 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
                   onPress={() => use(g.key)}
                   style={[styles.gearBtn, on && styles.gearBtnOn]}
                   accessibilityRole="button"
-                  accessibilityLabel={tm ? `${g.name}: ${Math.ceil(tm.left)} seconds left` : `${g.name}: ${n} left`}
+                  accessibilityLabel={tm ? `${g.name}: ${Math.ceil(tm.left)} seconds left${tm.jumps != null ? `, ${tm.jumps} ${tm.jumps === 1 ? 'jump' : 'jumps'}` : ''}` : on ? `${g.name}: on` : `${g.name}: ${n} left`}
                   hitSlop={4}
                 >
-                  <Text style={styles.gearBtnText}>{tm ? `${g.name} · ${Math.ceil(tm.left)}s` : on ? `${g.name} · ready` : `${g.name} ×${n}`}</Text>
+                  <Text style={styles.gearBtnText}>{tm ? `${g.name} · ${Math.ceil(tm.left)}s${tm.jumps != null ? ` · ${tm.jumps} ${tm.jumps === 1 ? 'jump' : 'jumps'}` : ''}` : on ? `${g.name} · on` : `${g.name} ×${n}`}</Text>
                   {tm ? <Countdown left={tm.left} total={tm.total} color="#ffd24a" /> : null}
                 </Pressable>
               );
