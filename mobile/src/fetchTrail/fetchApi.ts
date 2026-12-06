@@ -93,6 +93,12 @@ export async function buyGolden(run: string): Promise<{ bones: number; golden: n
   return { bones: num(d.bones), golden: num(d.golden), price: num(d.price), nextPrice: d.next_price == null ? null : num(d.next_price) };
 }
 export type RunCrash = 'log' | 'bush' | 'fence' | 'root' | 'quit';
+// Saves the run's progress while it runs (0339), so a run the app never
+// finished (it closed mid-run) still counts with its last saved distance.
+export async function checkpointRun(run: string, meters: number, treats: number, doors?: DoorsUsed, powers?: PowersUsed) {
+  await rpc('fetch_run_checkpoint', { p_run: run, p_meters: meters, p_treats: treats, p_doors: doors ?? {}, p_powers: powers ?? {} });
+}
+
 export async function finishRun(run: string, meters: number, treats: number, crash: RunCrash, doors?: DoorsUsed, powers?: PowersUsed) {
   // 0338: the run's power-ups (the server allows for 2× Treats and keeps them for Admin).
   const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash, p_doors: doors ?? {}, p_powers: powers ?? {} });

@@ -381,7 +381,16 @@ leaves the run; today's board shows each run's Golden Bones. The board ranks by 
 shop (`TrailShopScreen`, `fetch_items` / `fetch_buy` / `fetch_equip`,
 colours in `trailLooks.ts`) sells looks only: board and rocket skins,
 trail themes, extras. The phone sends the distance when a run ends and
-`fetch_run_finish` caps it at what the time allows. Admin → Overview →
+`fetch_run_finish` caps it at what the time allows; while it runs it also
+saves it every 10 s and at a crash (`fetch_run_checkpoint`, 0339), so a run
+the app never finished counts with its last saved distance: the next
+start, or 30 quiet minutes (`fetch_close_stale`, in `fetch_state`), closes
+it (Steve's daughter, Dec 2026: the app closed at 18,103 and the run was
+saved with 0 m). Every 3D shape in the trail world is made once and shared
+(`sg()` in trailWorld.ts) and a thing's own materials are freed in
+`take()`: each treat, bush and sign used to build its own, nothing freed
+them, and a long run (20,000 shapes by 5.7 km) ran an iPad out of memory.
+New trail objects use `this.sg(...)`, never a bare `new THREE.*Geometry`. Admin → Overview →
 Hound → Fetch Trail (`admin_fetch_overview`: Golden Bones used, by whom,
 the Bones, how much further, packs opened and bought from a run).
 

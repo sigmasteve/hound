@@ -13,7 +13,7 @@ import { BonesPacksCard } from '../bones/BonesPacksCard';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { HAS_3D } from '../health/nativeBuild';
-import { buyGolden, finishRun, getFetchState, noteFetch, startRun, spendGear, type FetchState } from './fetchApi';
+import { buyGolden, checkpointRun, finishRun, getFetchState, noteFetch, startRun, spendGear, type FetchState } from './fetchApi';
 import { GEAR, GEAR_SAYS, type GearKey } from './gear';
 import { FETCH_HOW_TO } from './howTo';
 import { POWERS, noPowers, type PowerKind } from './powers';
@@ -156,6 +156,20 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     if (sayTimer.current) clearTimeout(sayTimer.current);
   }, []);
 
+  // Save the run's progress every 10 seconds while it runs, and while the
+  // Golden Bone card waits (0339): if Hound closes mid-run, the run still
+  // counts with its last saved distance (Steve's daughter's 18,103, Dec 2026).
+  const checkpoint = useCallback(() => {
+    if (!run.current) return;
+    const l = live.current;
+    checkpointRun(run.current, l.meters, l.treats, l.doors, l.powers).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (phase !== 'running' && phase !== 'down') return;
+    const t = setInterval(checkpoint, 10000);
+    return () => clearInterval(t);
+  }, [phase, checkpoint]);
+
   const onEvent = useCallback((e: TrailEvent) => {
     if (e.type === 'meters') {
       live.current.meters = e.m;
@@ -197,6 +211,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       } else say('It got away! Back to the trail');
     } else if (e.type === 'crash') {
       live.current.crash = e.kind;
+      checkpoint();
       setActive({});
       setChase(null);
       setPhase('down');
