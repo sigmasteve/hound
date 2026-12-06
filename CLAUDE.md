@@ -972,9 +972,21 @@ more than steps should see a score for it; what workouts added is on the
 Move screen it opens); water is a slim row like Breathless minutes
 unless Big panel is picked; the hound is one line on an ordinary day; Up
 next has one count and, with two or more games, "Play your turns" as its
-one big button; the Challenges tile is one line ("3rd in ... · 96
-behind", `shortStanding` in `home/tileLines.ts`) and Step rank drops the
-steps; the top bar's Level and Bones are one chip with two taps.
+one big button; the top bar's Level and Bones are one chip with two taps.
+Pictures over words (0343's batch; Steve, Dec 2026: "the Today page has
+too many words", option 3 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY,
+"cleaner since most people will be in at least 2-3 Global challenges"):
+the Challenges tile ("Challenges · 4") is each running challenge's game
+icon with your place under it ("2nd"), or its short name where Today has
+no place (a game ranks on its own board), and the short names in a line
+(`ChallengeIcons` in `home/TodayPictures.tsx`; icons and short names are
+`kindIcon` / `kindShort` in `data/challengeIcons.ts`); Step rank ("Step
+rank · #1 of 38") is the friends just above and below you on today's
+steps, you highlighted (`StepNeighbors`, `my_step_neighbors`, 0343:
+friends only, since Hound shows no stranger's name or steps), or the
+number as before with no friend walking; and Up next with two or more
+games shows them as icons with short names under Play your turns ("PPK ·
+Lanes", +N more) instead of a sentence.
 
 Above the scrolling grid, outside it, one notice at a time
 (`components/NoticeSlot.tsx`: the first of these that wants to show; the

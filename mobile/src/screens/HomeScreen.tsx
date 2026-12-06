@@ -69,7 +69,8 @@ import { updateWidgets } from '../widgets/widgetData';
 import { houndFields, numbersFromProgress } from '../widgets/widgetModel';
 import type { ShareContent } from '../share/ShareCard';
 import { getAppBanner, isBannerActive, type AppBanner } from '../banner/supabaseBanner';
-import { getMyDailyStepRankChange, recordDailyStepTotal, type StepRankChange } from '../leaderboard/supabaseStepsRank';
+import { getMyDailyStepRankChange, getMyStepNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
+import { ChallengeIcons, StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
 import {
   buildBoard,
@@ -254,7 +255,6 @@ import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/t
 import { noteTodayTap, useTodayExtras } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
 import { CustomizeTodaySheet } from '../home/CustomizeTodaySheet';
-import { shortStanding } from '../home/tileLines';
 import { NoticeSlot, NoticeTurn } from '../components/NoticeSlot';
 import { TodayFastingCard, TodayTopPager } from '../home/TodayFastingCard';
 import { useGoals } from '../goals/GoalsContext';
@@ -1444,6 +1444,8 @@ export function HomeScreen({
   // Your rank among everyone on Hound today (0027_daily_step_totals.sql),
   // in Week in review's spot Thursday to Sunday.
   const [stepRank, setStepRank] = useState<StepRankChange | null>(null);
+  // The friends just above and below you today (0343), for the Step rank tile.
+  const [stepNeighbors, setStepNeighbors] = useState<StepNeighborRow[]>([]);
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -1736,6 +1738,8 @@ export function HomeScreen({
         })
         .then(() => getMyDailyStepRankChange())
         .then(setStepRank)
+        .then(() => getMyStepNeighbors())
+        .then((n) => setStepNeighbors(n.rows))
         .catch(() => {});
     }).catch(() => {
       // Same convention: a health read that fails leaves the last numbers.
@@ -3289,6 +3293,30 @@ export function HomeScreen({
           ? { text: `▲ ${rankDelta} from yesterday`, color: colors.green }
           : { text: `▼ ${-rankDelta} from yesterday`, color: colors.amber };
   const activeCount = challengeCounts?.active ?? (primary ? 1 : 0);
+  // Your challenges as icons (Steve, Dec 2026, option 3): the pinned one
+  // first, its place from its board or its headline ("2nd in ..."), then the
+  // rest with their places where Today has one.
+  const ord = (n: number) => {
+    const v = n % 100;
+    return `${n}${['th', 'st', 'nd', 'rd'][(v - 20) % 10] ?? ['th', 'st', 'nd', 'rd'][v] ?? 'th'}`;
+  };
+  const challengeIcons: ChallengeIconItem[] = [
+    ...(primary
+      ? [
+          {
+            key: primary.challenge.id,
+            kind: primary.challenge.kind,
+            name: primary.challenge.name,
+            place: (() => {
+              const i = user?.id ? primary.board.findIndex((b) => b.userId === user.id) : -1;
+              if (i >= 0 && RANKED_KINDS.has(primary.challenge.kind)) return ord(i + 1);
+              return /^(\d+(?:st|nd|rd|th))\b/.exec(heroHeadline)?.[1] ?? null;
+            })(),
+          },
+        ]
+      : []),
+    ...otherActive.map((c) => ({ key: c.id, kind: c.kind, name: c.name, place: c.rank != null ? ord(c.rank) : null })),
+  ];
 
   // The small tiles, two to a row; an odd last one spans the row.
   const smallTiles: { key: string; render: (wide: boolean) => React.ReactNode }[] = [
@@ -3327,23 +3355,17 @@ export function HomeScreen({
       key: 'challenges',
       render: (wide: boolean) => (
         <Tile
-          label="Challenges"
+          label={activeCount > 0 ? `Challenges · ${activeCount}` : 'Challenges'}
           wide={wide}
           onPress={activeCount > 0 || loadingPrimary ? () => setOpenTile('challenges') : openPrimary}
           accessibilityLabel={`Challenges, ${activeCount} running. Open`}
         >
           {loadingPrimary && !challengeCounts ? (
             <TileValue value="…" lines={['Loading your challenges']} />
+          ) : activeCount > 0 && challengeIcons.length > 0 ? (
+            <ChallengeIcons items={challengeIcons} max={wide ? 6 : 3} />
           ) : activeCount > 0 ? (
-            <TileValue
-              value={`${activeCount} running`}
-              lines={
-                primary
-                  ? // In a line: "3rd in Punt, Pass & Kick · 96 behind".
-                    shortStanding(primary.challenge.name, heroHeadline)
-                  : otherActive.slice(0, 2).map((c) => c.name)
-              }
-            />
+            <TileValue value={`${activeCount} running`} lines={otherActive.slice(0, 2).map((c) => c.name)} />
           ) : (
             <TileValue value="None yet" lines={['Start one with friends ›']} />
           )}
@@ -3358,13 +3380,17 @@ export function HomeScreen({
             key: 'rank',
             render: (wide: boolean) => (
               <Tile
-                label="Step rank"
+                label={stepRank && stepNeighbors.length > 1 ? `Step rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}` : 'Step rank'}
                 wide={wide}
                 onPress={() => onGoTab('stats')}
                 accessibilityLabel={
                   stepRank ? `Step rank today, ${stepRank.rank} of ${stepRank.totalUsers}. Open stats` : 'Step rank. Open stats'
                 }
               >
+                {stepRank && stepNeighbors.length > 1 ? (
+                  // The friends just above and below you (0343).
+                  <StepNeighbors rows={stepNeighbors} />
+                ) : (
                 <TileValue
                   inline={wide}
                   value={stepRank ? `#${stepRank.rank.toLocaleString()}` : '—'}
@@ -3375,6 +3401,7 @@ export function HomeScreen({
                       : ['Shows once your steps sync today']
                   }
                 />
+                )}
               </Tile>
             ),
           },
@@ -3671,6 +3698,7 @@ export function HomeScreen({
             count={upCount}
             next={upNext}
             turns={turnGroups.length}
+            games={turnGroups.map((g) => ({ kind: g.challengeKind, name: g.challengeName, live: g.live }))}
             lines={tileLines}
             more={tileMore}
             onAct={(a) => {
