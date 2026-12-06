@@ -26,7 +26,6 @@ import {
 import { swipeToRoll, type SwipePoint } from '../challenges/lanesSwipe';
 import { buzz, playSound } from '../celebrate/feedback';
 import { HAS_3D } from '../health/nativeBuild';
-import { isStagingApp } from '../lib/appVersion';
 import type { Lane3DProps, LaneLook } from '../components/lanes/Lane3D';
 import { recordSponsorViews, sponsorColor } from '../challenges/globalChallenges';
 
@@ -41,8 +40,9 @@ import { recordSponsorViews, sponsorColor } from '../challenges/globalChallenges
 type Phase = 'ready' | 'aim' | 'speed' | 'waiting' | 'rolling' | 'result';
 
 const MODE_KEY = 'hound.lanes.rollWith';
-// The 3D lane (components/lanes/Lane3D.tsx), on staging for now, on a 1.3.0
-// build only, kept on the phone.
+// The 3D lane (components/lanes/Lane3D.tsx), for everyone on a 1.3.0 build
+// and the default there (Steve, Dec 2026: "turn on 3D bowling for everyone
+// on 1.3.0"); the switch goes back to 2D, kept on the phone.
 const VIEW_KEY = 'hound.lanes.3d';
 // The 3D lane's look: Day (the default), Fun or Night, kept on the phone.
 const LOOK_KEY = 'hound.lanes.3dLook';
@@ -51,7 +51,7 @@ const LOOKS: { id: LaneLook; label: string }[] = [
   { id: 'fun', label: 'Fun' },
   { id: 'night', label: 'Night' },
 ];
-const CAN_3D = HAS_3D && isStagingApp();
+const CAN_3D = HAS_3D;
 let Lane3DView: React.ComponentType<Lane3DProps> | null = null;
 function lane3D(): React.ComponentType<Lane3DProps> | null {
   if (!CAN_3D) return null;
@@ -143,7 +143,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   const [roll, setRoll] = useState<LanesRollResult | null>(null);
   const [rollAt, setRollAt] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [in3D, setIn3D] = useState(false);
+  const [in3D, setIn3D] = useState(CAN_3D);
   const [look, setLook] = useState<LaneLook>('day');
   const busy = useRef(false);
   const pending = useRef<LanesState | null>(null);
@@ -151,7 +151,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   useEffect(() => {
     AsyncStorage.multiGet([MODE_KEY, BOARD_KEY, VIEW_KEY, LOOK_KEY])
       .then(([[, m], [, b], [, v], [, lk]]) => {
-        if (CAN_3D && v === '1') setIn3D(true);
+        if (CAN_3D && v === '0') setIn3D(false);
         if (lk === 'day' || lk === 'fun' || lk === 'night') setLook(lk);
         if (m === 'swipe' || m === 'meters') setModeState(m);
         const n = Number(b);
@@ -563,7 +563,7 @@ function Header({
   // In 3D: the look (Day, Fun, Night), a tap for the next.
   look?: LaneLook;
   onNextLook?: () => void;
-  // Staging only (CAN_3D): the 3D lane on or off.
+  // On a 1.3.0 build (CAN_3D): the 3D lane on or off.
   onFlip3D?: () => void;
 }) {
   return (

@@ -251,10 +251,11 @@ Sounds (Steve, Dec 2026; synthesized, `assets/sounds/lanes_*.m4a` through
 gutter ball as the replay starts, the pins' crash (small, mid, big by the
 count) when the ball reaches them, then the party horn for a strike or the
 pop for a spare; timed in LanesScreen from the roll, 2D and 3D alike.
-In 3D on staging (Steve, Dec 2026; mock-up
-claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi): a "3D" switch in the header,
-only on the staging app (`isStagingApp()`) and a 1.3.0 build (`HAS_3D`),
-kept on the phone, swaps LaneArt for `components/lanes/Lane3D.tsx` (React
+In 3D (Steve, Dec 2026; mock-up
+claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi): on every 1.3.0 build (`HAS_3D`;
+staging first, then everyone: "turn on 3D bowling for everyone on 1.3.0"),
+3D by default; a "3D" switch in the header, kept on the phone, goes back to
+2D. 3D swaps LaneArt for `components/lanes/Lane3D.tsx` (React
 Three Fiber, loaded by a lazy require). It takes LaneArt's props as they
 are, so the server's roll plays back the same way: inches become feet,
 + right is -X; your hound stands left of its line with the ball on it, the
