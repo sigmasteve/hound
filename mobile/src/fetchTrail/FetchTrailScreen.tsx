@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PauseIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { BackRow } from '../components/HomeButton';
@@ -36,7 +37,7 @@ import { CAUGHT_TREATS, ROOM_SECONDS, SKIP_METERS, type DoorsUsed } from './trai
 
 type Phase = 'ready' | 'running' | 'down' | 'over';
 
-const CRASH: Record<CrashKind, string> = { log: 'Tripped on a log', bush: 'Into the bushes', fence: 'Into the fence', root: 'Tripped on a root' };
+const CRASH: Record<CrashKind | 'quit', string> = { log: 'Tripped on a log', bush: 'Into the bushes', fence: 'Into the fence', root: 'Tripped on a root', quit: 'Run ended' };
 const noDoors = (): DoorsUsed => ({ skip: 0, room: 0, squirrel: 0, caught: 0 });
 
 let Trail3D: React.ForwardRefExoticComponent<FetchTrail3DProps & React.RefAttributes<TrailHandle>> | null = null;
@@ -72,7 +73,14 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const flash = useRef(new Animated.Value(0)).current;
   const trailRef = useRef<TrailHandle>(null);
   const run = useRef<string | null>(null);
-  const live = useRef({ phase, meters: 0, treats: 0, crash: 'log' as CrashKind, doors: noDoors() });
+  const live = useRef({ phase, meters: 0, treats: 0, crash: 'log' as CrashKind | 'quit', doors: noDoors() });
+  // Paused (Steve, Dec 2026: "Can we add a pause button?"), and the 3-2-1
+  // before the run goes on again.
+  const [paused, setPaused] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  const countTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   live.current.phase = phase;
 
   const load = useCallback(() => {
@@ -170,6 +178,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       setGolden(0);
       setActive({});
       setChase(null);
+      setPaused(false);
+      setCount(null);
       trailRef.current?.start(st.speed);
       setPhase('running');
       say(`${kennel?.name ?? 'Your hound'} is off!`, true);
@@ -178,6 +188,49 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     } finally {
       setBusy(false);
     }
+  };
+
+  const pause = useCallback(() => {
+    if (live.current.phase !== 'running') return;
+    if (countTimer.current) clearInterval(countTimer.current);
+    countTimer.current = null;
+    setCount(null);
+    trailRef.current?.pause(true);
+    setPaused(true);
+  }, []);
+  const resume = () => {
+    if (countTimer.current) return;
+    let n = 3;
+    setCount(n);
+    countTimer.current = setInterval(() => {
+      n -= 1;
+      if (n > 0) setCount(n);
+      else {
+        if (countTimer.current) clearInterval(countTimer.current);
+        countTimer.current = null;
+        setCount(null);
+        setPaused(false);
+        trailRef.current?.pause(false);
+      }
+    }, 700);
+  };
+  useEffect(() => () => {
+    if (countTimer.current) clearInterval(countTimer.current);
+  }, []);
+  // Leaving Hound mid-run (a call, the home screen) pauses it.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (a) => {
+      if (a !== 'active') pause();
+    });
+    return () => sub.remove();
+  }, [pause]);
+  const endFromPause = () => {
+    if (countTimer.current) clearInterval(countTimer.current);
+    countTimer.current = null;
+    setCount(null);
+    setPaused(false);
+    live.current.crash = 'quit';
+    end();
   };
 
   const end = async () => {
@@ -324,6 +377,27 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             </View>
           ) : null}
         </View>
+        {phase === 'running' && !paused ? (
+          <Pressable onPress={pause} style={styles.pauseBtn} accessibilityRole="button" accessibilityLabel="Pause the run" hitSlop={8}>
+            <PauseIcon size={20} color="#f2f1f8" weight="fill" />
+          </Pressable>
+        ) : null}
+        {phase === 'running' && paused ? (
+          count != null ? (
+            <View style={styles.countWrap} pointerEvents="none">
+              <Text style={styles.count}>{count}</Text>
+            </View>
+          ) : (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Paused</Text>
+              <Text style={styles.cardSub}>
+                {meters.toLocaleString()} m · {treats} treats · {fetchScore(meters, treats).toLocaleString()} points so far
+              </Text>
+              <Button label="Resume" variant="primary" onPress={resume} />
+              <Button label="End run" variant="ghost" small onPress={endFromPause} />
+            </View>
+          )
+        ) : null}
         <Pressable onPress={() => setTilt((t) => !t)} style={styles.tilt} accessibilityRole="button" accessibilityLabel={tilt ? 'Tilt to steer is on. Turn off' : 'Steer by tilting the phone'}>
           <Text style={styles.tiltText}>{tilt ? 'Tilt: on' : 'Tilt: off'}</Text>
         </Pressable>
@@ -472,6 +546,9 @@ function makeStyles(colors: Palette) {
     chaseFill: { height: 8, backgroundColor: '#8fe36b' },
     chaseSub: { color: '#c9c5e6', fontSize: 11 },
     msg: { backgroundColor: 'rgba(11,10,20,0.72)', color: '#ffffff', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 7, overflow: 'hidden', fontSize: 15, fontFamily: font.headingSemibold },
+    pauseBtn: { position: 'absolute', left: 10, bottom: 10, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(11,10,20,0.72)', alignItems: 'center', justifyContent: 'center' },
+    countWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,10,20,0.25)' },
+    count: { fontSize: 72, lineHeight: 80, fontFamily: font.heading, color: '#ffffff' },
     tilt: { position: 'absolute', right: 10, bottom: 10, minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(11,10,20,0.72)', justifyContent: 'center' },
     tiltText: { color: '#f2f1f8', fontSize: 13, fontFamily: font.headingSemibold },
     card: { position: 'absolute', left: 16, right: 16, bottom: 56, backgroundColor: 'rgba(20,20,32,0.96)', borderColor: '#ffd24a', borderWidth: 2, borderRadius: 16, padding: 14, gap: 10 },

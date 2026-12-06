@@ -120,6 +120,9 @@ export class TrailWorld {
   // double jump and she crashes"): one more each time you leave the ground,
   // and a tap just before landing jumps as you land.
   private airJumps = 0;
+  // Paused (Steve, Dec 2026: "Can we add a pause button?"): the world holds
+  // still and ignores swipes, taps and gear until it's resumed.
+  paused = false;
   private jumpBuf = 0;
   private flipT = 0;
   private safeT = 0;
@@ -536,6 +539,7 @@ export class TrailWorld {
     this.chase = null;
     Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, spring: false, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
     this.doors = { skip: 0, room: 0, squirrel: 0, caught: 0 };
+    this.paused = false;
     this.tint(null);
     this.running = true;
   }
@@ -549,8 +553,12 @@ export class TrailWorld {
     return { ...this.doors };
   }
 
+  pause(on: boolean) {
+    this.paused = on;
+  }
+
   jump() {
-    if (!this.running || this.rocketT > 0) return;
+    if (!this.running || this.paused || this.rocketT > 0) return;
     if (this.y > 0) {
       // In the air: the double jump, a flip and a lift that keeps you over a
       // second log (at most about 1.56 m, so bushes still need going round
@@ -574,21 +582,21 @@ export class TrailWorld {
   // hound looking down +Z, so the world's +X is on the screen's left and
   // lanes are flipped here (Steve, Dec 2026: "Left goes right").
   shift(dir: number) {
-    if (!this.running) return;
+    if (!this.running || this.paused) return;
     const c = laneCenters(this.dist);
     this.lx = c[Math.max(0, Math.min(c.length - 1, nearestIndex(c, this.lx) - dir))];
   }
 
   // Tilt: -1 (screen left) to 1 (screen right), over however many lanes there are.
   setLane(l: number) {
-    if (!this.running) return;
+    if (!this.running || this.paused) return;
     const c = laneCenters(this.dist);
     const f = (1 - Math.max(-1, Math.min(1, l))) / 2;
     this.lx = c[Math.round(f * (c.length - 1))];
   }
 
   use(key: GearKey) {
-    if (!this.running) return false;
+    if (!this.running || this.paused) return false;
     if (key === 'board') {
       if (this.boardT > 0) return false;
       this.boardT = 12;
@@ -962,9 +970,9 @@ export class TrailWorld {
   step(dt: number, camera: THREE.Camera) {
     this.t += dt;
     const base = this.boardT > 0 ? 0.3 : 0;
-    if (this.running && !this.preview) this.advance(dt, base);
+    if (this.running && !this.paused && !this.preview) this.advance(dt, base);
     this.draw();
-    const run = this.running && !this.preview;
+    const run = this.running && !this.preview && !this.paused;
     const riding = this.boardT > 0 || this.rocketT > 0;
     const pace = run ? this.speed * 1.1 : 3;
     const ph = this.t * pace;
