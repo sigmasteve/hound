@@ -71,9 +71,15 @@ export function RouteMap({
     const { Polyline: MapLine, Marker } = M;
     const region = { latitude: centre.lat, longitude: centre.lng, latitudeDelta: latSpan, longitudeDelta: lngSpan };
     return (
-      <View style={[styles.frame, { height }]}>
+      // A finished route is a picture: it doesn't move under your finger, so
+      // the page scrolls past it (Steve, Dec 2026: "the map still moves
+      // afterwards"). The live one while recording keeps its gestures.
+      <View style={[styles.frame, { height }]} pointerEvents={live ? 'auto' : 'none'}>
         <MapView
           style={StyleSheet.absoluteFill}
+          scrollEnabled={!!live}
+          zoomEnabled={!!live}
+          rotateEnabled={!!live}
           region={live ? region : undefined}
           initialRegion={region}
           provider={Platform.OS === 'android' ? M.PROVIDER_GOOGLE : undefined}

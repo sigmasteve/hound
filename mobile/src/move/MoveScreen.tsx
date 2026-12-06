@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -29,7 +29,7 @@ import { OfflineStrip } from '../offline/OfflineStrip';
 import { onSynced } from '../offline/outbox';
 import { RecordReps } from '../record/RecordReps';
 import { getMyRecordings, getPastRecordings, noteRecordingShare, type Recording } from '../record/recordApi';
-import { HoundBadge, RecordingCard } from '../record/RecordingCard';
+import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
 import { ShareSheet } from '../share/ShareSheet';
 import type { ShareContent } from '../share/ShareCard';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
@@ -99,6 +99,8 @@ export function MoveScreen({
   const [me, setMe] = useState<MyMove | null | undefined>(undefined);
   const [steps, setSteps] = useState<number | null>(null);
   const [recordings, setRecordings] = useState<Recording[]>([]);
+  // The recording whose details are open (one at a time).
+  const [openRec, setOpenRec] = useState<string | null>(null);
   // Your hound, to stand at the end of a recorded route; and a share open.
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [sharing, setSharing] = useState<{ content: ShareContent; id: string } | null>(null);
@@ -209,7 +211,8 @@ export function MoveScreen({
   // Walks, runs and hikes from a watch earn nothing on top of their steps,
   // so they're left out; anything Hound timed or recorded always shows
   // (Steve, Dec 2026: "visibility into the things done by Hound"), and a
-  // recording has its own card above, so not a row too.
+  // recording has its own row at the top (which opens its card), so not a
+  // second one.
   const recorded = new Set(recordings.map((r) => r.sourceId).filter(Boolean));
   const byHound = (i: MoveItem) => i.kind === 'hound' || i.kind === 'covered';
   const items = (me?.items ?? []).filter(
@@ -301,28 +304,43 @@ export function MoveScreen({
               )}
             </View>
 
-            {snacks && (
-              <View style={[styles.card, styles.snack]}>
-                <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => setSheet('snacks')} accessibilityRole="button">
-                  <FootprintsIcon size={22} color={colors.accentActive} weight="fill" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.strong}>Movement snacks</Text>
-                    <Text style={styles.small} numberOfLines={1}>
-                      {snacks.enabled && snacks.windows.length > 0
-                        ? `${snacks.windows.map((w) => SNACK_WINDOWS.find((x) => x.id === w)?.label).join(', ')} · ${snacks.today.paid} of ${snacks.maxDay} today`
-                        : `${snacks.steps} steps in ${snacks.minutes} min, +${snacks.bones} Bones · nudges off`}
-                    </Text>
-                  </View>
-                </Pressable>
-                <Button label="Take one" small variant="primary" onPress={onSnack} />
-              </View>
-            )}
-
-            {recordings.map((r) => (
-              <RecordingCard key={r.id} r={r} kennel={kennel} onShare={(content, rec) => setSharing({ content, id: rec.id })} />
-            ))}
 
             <View style={[styles.card, { paddingVertical: 4 }]}>
+              {/* Recorded in Hound (0320): a row each, like the workouts under
+                  them; a tap opens its route, numbers and Share (Steve, Dec
+                  2026: "list the activities and then clicking on it, expands
+                  the details. This view takes up a lot of permanent space"). */}
+              {recordings.map((r) => {
+                const open = openRec === r.id;
+                const time = new Date(r.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+                return (
+                  <View key={r.id}>
+                    <Pressable
+                      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+                      onPress={() => setOpenRec(open ? null : r.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: open }}
+                      accessibilityLabel={`${RECORDING_NAME[r.kind]} recorded in Hound at ${time}, ${r.distanceMi.toFixed(2)} miles in ${r.minutes} minutes. ${open ? 'Hide' : 'Show'} the route and numbers`}
+                    >
+                      <ActivityIcon activity={r.kind === 'ride' ? 'cycling' : 'steps'} />
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text style={[styles.strong, { flexShrink: 1 }]} numberOfLines={1}>
+                            {RECORDING_NAME[r.kind]}
+                          </Text>
+                          <HoundBadge />
+                        </View>
+                        <Text style={styles.small} numberOfLines={1}>
+                          {time} · {r.minutes} min{r.steps != null && r.kind !== 'ride' ? ` · ${fmtPts(r.steps)} steps` : ''}
+                        </Text>
+                      </View>
+                      <Text style={styles.pts}>{r.distanceMi.toFixed(2)} mi</Text>
+                      <CaretDownIcon size={14} color={colors.accentActive} weight="bold" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+                    </Pressable>
+                    {open && <RecordingCard r={r} kennel={kennel} embedded onShare={(content, rec) => setSharing({ content, id: rec.id })} />}
+                  </View>
+                );
+              })}
               <View style={styles.row}>
                 <ActivityIcon activity="steps" />
                 <View style={{ flex: 1 }}>
@@ -404,6 +422,23 @@ export function MoveScreen({
                   {g.thisWeek >= g.target ? 'This week’s done. ' : `${g.target - g.thisWeek} to go this week. `}A week counts when you reach your goal.
                 </Text>
               </Pressable>
+            )}
+            {/* Movement snacks at the bottom (Steve, Dec 2026: "I haven't seen anyone use it yet"). */}
+            {snacks && (
+              <View style={[styles.card, styles.snack]}>
+                <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => setSheet('snacks')} accessibilityRole="button">
+                  <FootprintsIcon size={22} color={colors.accentActive} weight="fill" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.strong}>Movement snacks</Text>
+                    <Text style={styles.small} numberOfLines={1}>
+                      {snacks.enabled && snacks.windows.length > 0
+                        ? `${snacks.windows.map((w) => SNACK_WINDOWS.find((x) => x.id === w)?.label).join(', ')} · ${snacks.today.paid} of ${snacks.maxDay} today`
+                        : `${snacks.steps} steps in ${snacks.minutes} min, +${snacks.bones} Bones · nudges off`}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Button label="Take one" small variant="primary" onPress={onSnack} />
+              </View>
             )}
             <Text style={[styles.small, { paddingHorizontal: 4 }]}>
               Workouts earn points by how hard they are (Help explains). Walks and runs earn their steps. Timed in Hound, or from a watch, counts in full; by hand, up to {me.handCapMin} minutes a day.

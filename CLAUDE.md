@@ -498,7 +498,9 @@ each against the week before, once there are any (`recapHasMove` in
 so Admin's "looked at their last 30 days" counts only the card). The challenge page adds today's Move points to the
 phone's count for Houndopoly, Doors and Pack Wars (`withMove`). Strength goals (1 to 5 a week) are each person's own.
 
-Movement snacks and Move together (0275, the second batch). A snack is
+Movement snacks and Move together (0275, the second batch). On Move, the
+snacks' row is at the bottom, under the strength goal (Steve, Dec 2026: "I
+haven't seen anyone use it yet"). A snack is
 "250 steps in 10 minutes" (`MoveSnackScreen.tsx`), counted by the phone's
 own step counter (`packFunSensors.ts`); the server times it and pays
 Bones up to the day's paid snacks (`move_snack_start` / `_finish`). The
@@ -590,8 +592,10 @@ top of Move, which becomes "Your walk is recording" while one is going).
   halfway round a walk.
 - What Hound did shows as Hound's (0320, Steve, Dec 2026: "we need to give
   folks the visibility into the things done by Hound"). Move lists the
-  day's recordings first, each a card (`record/RecordingCard.tsx`, from
-  `my_recordings`): "Recorded in Hound", its route with your hound at the
+  day's recordings first, a row each at the top of the day's list (time,
+  minutes, steps, miles; Steve, Dec 2026: "list the activities and then
+  clicking on it, expands the details"), which opens its card in place
+  (`record/RecordingCard.tsx` with `embedded`, from `my_recordings`): "Recorded in Hound", its route with your hound at the
   finish, miles, minutes, pace and steps, Saved to Health, and Share (a
   'route' ShareCard: the route with your hound, the numbers). A walk's
   points are its steps, so Move's 0-point filter must never hide one.

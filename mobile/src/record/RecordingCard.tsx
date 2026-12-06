@@ -21,7 +21,8 @@ import type { Recording } from './recordApi';
 // miles, the time and pace (speed for a ride), the steps, and whether it
 // went to Health.
 
-const NAME: Record<Recording['kind'], string> = { walk: 'Walk', run: 'Run', hike: 'Hike', ride: 'Ride' };
+export const RECORDING_NAME: Record<Recording['kind'], string> = { walk: 'Walk', run: 'Run', hike: 'Hike', ride: 'Ride' };
+const NAME = RECORDING_NAME;
 
 function pace(r: Recording): string | null {
   if (r.distanceMi < 0.05 || r.minutes <= 0) return null;
@@ -117,6 +118,7 @@ export function RecordingCard({
   kennel,
   onShare,
   withDay = false,
+  embedded = false,
 }: {
   r: Recording;
   kennel?: Kennel | null;
@@ -124,6 +126,10 @@ export function RecordingCard({
   onShare?: (c: ShareContent, r: Recording) => void;
   // On the list of past ones: the day before the time.
   withDay?: boolean;
+  // Opened from its row on Move (Steve, Dec 2026: "list the activities and
+  // then clicking on it, expands the details"): the row has the name and
+  // time, so this is only the route, the numbers and Share, with no frame.
+  embedded?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -131,15 +137,19 @@ export function RecordingCard({
   const at = withDay ? `${recordingDay(r.startedAt)} · ${time}` : time;
   const stats = recordingStats(r);
   return (
-    <View style={styles.card} accessible accessibilityLabel={`${NAME[r.kind]} recorded in Hound at ${at}: ${stats.map((x) => `${x.v} ${x.l}`).join(', ')}`}>
-      <View style={styles.head}>
-        <View style={styles.badge}>
-          <PawPrintIcon size={13} color="#fff" weight="fill" />
-          <Text style={styles.badgeText}>Recorded in Hound</Text>
-        </View>
-        <Text style={styles.when}>{at}</Text>
-      </View>
-      <Text style={styles.title}>{NAME[r.kind]}</Text>
+    <View style={embedded ? styles.embedded : styles.card} accessible accessibilityLabel={`${NAME[r.kind]} recorded in Hound at ${at}: ${stats.map((x) => `${x.v} ${x.l}`).join(', ')}`}>
+      {!embedded && (
+        <>
+          <View style={styles.head}>
+            <View style={styles.badge}>
+              <PawPrintIcon size={13} color="#fff" weight="fill" />
+              <Text style={styles.badgeText}>Recorded in Hound</Text>
+            </View>
+            <Text style={styles.when}>{at}</Text>
+          </View>
+          <Text style={styles.title}>{NAME[r.kind]}</Text>
+        </>
+      )}
       {r.points.length > 1 && (
         <RouteMap points={r.points} height={150} finish={kennel ? <RouteHound kennel={kennel} size={48} /> : undefined} finishSize={48} />
       )}
@@ -196,6 +206,7 @@ export function HoundBadge() {
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     card: { borderRadius: 16, backgroundColor: colors.surface, padding: 12, gap: 8, borderWidth: 1.5, borderColor: withAlpha(colors.accent, 0.45) },
+    embedded: { gap: 8, paddingBottom: 10 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     badge: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: colors.accent },
     badgeSmall: { paddingHorizontal: 6, paddingVertical: 2, gap: 3, borderRadius: 8 },
