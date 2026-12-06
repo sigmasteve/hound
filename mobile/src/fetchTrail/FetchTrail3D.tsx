@@ -1,4 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import type { PowerKind } from './powers';
 import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
@@ -19,6 +20,9 @@ export interface TrailHandle {
   shift(dir: number): void;
   setLane(lane: number): void;
   use(key: GearKey): boolean;
+  // Seconds left on the timed gear and the power-ups (the countdowns).
+  gearTimes(): Partial<Record<GearKey, { left: number; total: number; jumps?: number }>>;
+  powerTimes(): Partial<Record<PowerKind, { left: number; total: number }>>;
   revive(): void;
   meters(): number;
   doors(): DoorsUsed;
@@ -58,6 +62,8 @@ export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function 
       shift: (d) => world.shift(d),
       setLane: (l) => world.setLane(l),
       use: (k) => world.use(k),
+      gearTimes: () => world.gearTimes(),
+      powerTimes: () => world.powerTimes(),
       revive: () => world.revive(),
       meters: () => world.meters,
       doors: () => world.doorsUsed(),

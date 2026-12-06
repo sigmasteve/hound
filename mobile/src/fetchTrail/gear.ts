@@ -11,8 +11,8 @@ export const GEAR: { key: GearKey; name: string; earn: (per: number) => string }
 ];
 
 export const GEAR_SAYS: Record<GearKey, string> = {
-  board: 'Hoverboard! One crash is free',
+  board: 'Hoverboard! It takes your next crash',
   rocket: 'Rocket! Grab the sky treats',
-  jump: 'Spring paws ready: jump!',
+  jump: 'Spring paws: 2 big jumps in 10 s!',
   magnet: 'Treat magnet!',
 };

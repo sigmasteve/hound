@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { POWER_SECONDS, type PowerKind } from './powers';
 import { board as boardLook, rocket as rocketLook, trail as trailTheme, type HoundLook, type TrailLooks } from './trailLooks';
 import { drawSign } from '../components/lanes/ledBoard';
 import {
@@ -60,6 +61,10 @@ export type TrailEvent =
   | { type: 'crash'; kind: CrashKind }
   | { type: 'boardLost' }
   | { type: 'gearDone'; key: GearKey }
+  // Power-ups (0338): picked up, run out, a shield that saved you.
+  | { type: 'power'; kind: PowerKind }
+  | { type: 'powerDone'; kind: PowerKind }
+  | { type: 'shieldUsed' }
   | { type: 'door'; kind: DoorKind }
   | { type: 'roomEnd' }
   | { type: 'downhill' }
@@ -80,11 +85,17 @@ const TEX_M = 200 / 12;
 const GX = 24;
 const GZ = 40;
 
-type ItemKind = 'log' | 'bush' | 'treat' | 'stick' | 'door' | 'fence' | 'root' | 'deco';
-type Item = { obj: THREE.Object3D; kind: ItemKind; lanes: number[]; x: number; y: number; z: number; spin: number; door?: DoorKind; flap?: THREE.MeshBasicMaterial };
+type ItemKind = 'log' | 'bush' | 'treat' | 'stick' | 'door' | 'fence' | 'root' | 'deco' | 'power';
+type Item = { obj: THREE.Object3D; kind: ItemKind; lanes: number[]; x: number; y: number; z: number; spin: number; door?: DoorKind; flap?: THREE.MeshBasicMaterial; power?: PowerKind };
 type Bend = { X: number; Y: number; yaw: number };
 // A ribbon's sides from the trail's half width (w) and how much bridge (b).
 type Ribbon = { geo: THREE.BufferGeometry; sides: (w: number, b: number) => [number, number]; lift: number; colors: boolean };
+
+// How long each timed gear lasts, in seconds (the buttons count them down;
+// Steve, Dec 2026). The Hoverboard isn't timed: it lasts until it takes a
+// crash. Spring paws is 10 seconds or 2 big jumps, whichever comes first.
+export const GEAR_SECONDS = { rocket: 7, magnet: 12, jump: 10 } as const;
+export const SPRING_JUMPS = 2;
 
 function std(color: string, roughness = 0.8) {
   return new THREE.MeshStandardMaterial({ color, roughness });
@@ -112,10 +123,13 @@ export class TrailWorld {
   private dist = 0;
   private nextRow = 22;
   private nextStick = 200;
+  private nextPower = 150;
+  private powerT: Record<PowerKind, number> = { double: 0, slow: 0, shield: 0 };
   private boardT = 0;
   private rocketT = 0;
   private magnetT = 0;
-  private spring = false;
+  private springT = 0;
+  private springJumps = 0;
   // A jump in the air (Steve, Dec 2026: "my daughter testing said you can't
   // double jump and she crashes"): one more each time you leave the ground,
   // and a tap just before landing jumps as you land.
@@ -701,7 +715,7 @@ export class TrailWorld {
     this.items = [];
     if (this.chase) this.root.remove(this.squirrel);
     this.chase = null;
-    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, spring: false, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
+    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextPower: 120 + Math.random() * 80, powerT: { double: 0, slow: 0, shield: 0 }, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, springT: 0, springJumps: 0, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
     this.doors = { skip: 0, room: 0, squirrel: 0, caught: 0 };
     this.paused = false;
     this.tint(null);
@@ -735,10 +749,13 @@ export class TrailWorld {
       return;
     }
     this.airJumps = 1;
-    if (this.spring) {
-      this.spring = false;
+    if (this.springT > 0 && this.springJumps > 0) {
+      this.springJumps -= 1;
       this.vy = 13;
-      this.onEvent({ type: 'gearDone', key: 'jump' });
+      if (this.springJumps === 0) {
+        this.springT = 0;
+        this.onEvent({ type: 'gearDone', key: 'jump' });
+      }
     } else this.vy = 7.5;
   }
 
@@ -763,23 +780,42 @@ export class TrailWorld {
     if (!this.running || this.paused) return false;
     if (key === 'board') {
       if (this.boardT > 0) return false;
-      this.boardT = 12;
+      // Until it takes a crash: not counted down.
+      this.boardT = 1;
     } else if (key === 'rocket') {
       if (this.rocketT > 0 || this.chase) return false;
-      this.rocketT = 5;
+      this.rocketT = GEAR_SECONDS.rocket;
       this.nextRow = 0;
     } else if (key === 'jump') {
-      if (this.spring) return false;
-      this.spring = true;
+      if (this.springT > 0) return false;
+      this.springT = GEAR_SECONDS.jump;
+      this.springJumps = SPRING_JUMPS;
     } else {
       if (this.magnetT > 0) return false;
-      this.magnetT = 9;
+      this.magnetT = GEAR_SECONDS.magnet;
     }
     return true;
   }
 
+  // The timed gear's seconds left, and how long it lasts (for the
+  // buttons' countdown; Steve, Dec 2026). Spring paws isn't timed: one jump.
+  gearTimes(): Partial<Record<GearKey, { left: number; total: number; jumps?: number }>> {
+    const t: Partial<Record<GearKey, { left: number; total: number; jumps?: number }>> = {};
+    if (this.springT > 0) t.jump = { left: this.springT, total: GEAR_SECONDS.jump, jumps: this.springJumps };
+    if (this.rocketT > 0) t.rocket = { left: this.rocketT, total: GEAR_SECONDS.rocket };
+    if (this.magnetT > 0) t.magnet = { left: this.magnetT, total: GEAR_SECONDS.magnet };
+    return t;
+  }
+
+  // The power-ups running now, with their seconds left.
+  powerTimes(): Partial<Record<PowerKind, { left: number; total: number }>> {
+    const t: Partial<Record<PowerKind, { left: number; total: number }>> = {};
+    for (const k of ['double', 'slow', 'shield'] as PowerKind[]) if (this.powerT[k] > 0) t[k] = { left: this.powerT[k], total: POWER_SECONDS[k] };
+    return t;
+  }
+
   active(): Record<GearKey, boolean> {
-    return { board: this.boardT > 0, rocket: this.rocketT > 0, jump: this.spring, magnet: this.magnetT > 0 };
+    return { board: this.boardT > 0, rocket: this.rocketT > 0, jump: this.springT > 0, magnet: this.magnetT > 0 };
   }
 
   // A Golden Bone: clear what's just ahead and run on.
@@ -962,6 +998,47 @@ export class TrailWorld {
     this.add(f, 'fence', [fl], fl, 0, z);
   }
 
+  // A power-up: a glowing token over a lane, with a beam of light so it shows
+  // from far off. 2× Treats is a gold pair of coins, Slow-mo a blue hourglass,
+  // Shield a green bubble.
+  private addPower(z: number) {
+    const kinds: PowerKind[] = ['double', 'slow', 'shield'];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const c = laneCenters(this.dist + z);
+    const x = c[Math.floor(Math.random() * c.length)];
+    const color = { double: '#ffd24a', slow: '#6cc6ff', shield: '#5ee0c1' }[kind];
+    const o = new THREE.Group();
+    const mat = glow(color);
+    if (kind === 'double') {
+      for (const dx of [-0.16, 0.16]) {
+        const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 18), mat);
+        coin.rotation.x = Math.PI / 2;
+        coin.position.set(dx, 0, dx * 0.4);
+        o.add(coin);
+      }
+    } else if (kind === 'slow') {
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.02, 0.34, 14), mat);
+      top.position.y = 0.17;
+      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.26, 0.34, 14), mat);
+      bot.position.y = -0.17;
+      o.add(top, bot);
+    } else {
+      const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 14), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, transparent: true, opacity: 0.7, roughness: 0.2 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 28), mat);
+      ring.rotation.x = Math.PI / 2;
+      o.add(bubble, ring);
+    }
+    // A third bigger than a treat's size, so it reads at speed.
+    for (const ch of o.children) {
+      ch.scale.multiplyScalar(1.35);
+      ch.position.multiplyScalar(1.35);
+    }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 7, 10, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false }));
+    beam.position.y = 3.2;
+    o.add(beam);
+    this.add(o, 'power', [x], x, 1.0, z, { power: kind });
+  }
+
   private addStick(z: number) {
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.2, 8), this.logMat);
     s.rotation.z = Math.PI / 2.4;
@@ -984,6 +1061,7 @@ export class TrailWorld {
       this.dist += SKIP_METERS;
       this.nextRow = 10;
       this.nextStick = Math.ceil(this.dist / 200) * 200;
+      this.nextPower = Math.max(this.nextPower, this.dist + 60);
       this.nextDoor = Math.max(this.nextDoor, this.dist + 200);
     } else if (kind === 'room') {
       this.roomT = ROOM_SECONDS;
@@ -1051,7 +1129,7 @@ export class TrailWorld {
     for (const it of this.items.slice()) if (it.kind === 'root') this.take(it);
     if (caught) {
       this.doors.caught += 1;
-      this.magnetT = 9;
+      this.magnetT = GEAR_SECONDS.magnet;
       this.onEvent({ type: 'treat', n: CAUGHT_TREATS });
     }
     if (!quiet) this.onEvent({ type: 'chaseEnd', caught });
@@ -1146,7 +1224,7 @@ export class TrailWorld {
     this.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
     this.bubble.visible = this.magnetT > 0;
     this.bubble.rotation.y += dt;
-    for (const s of this.springs) s.visible = this.spring;
+    for (const s of this.springs) s.visible = this.springT > 0;
     const extra = this.looks.extra;
     this.buddy.visible = extra === 'extra_squirrel';
     this.buddy.position.y = Math.abs(Math.sin(this.t * (run ? 10 : 5))) * 0.25;
@@ -1188,9 +1266,19 @@ export class TrailWorld {
   }
 
   private advance(dt: number, base: number) {
-    const boardWas = this.boardT > 0;
-    this.boardT = Math.max(0, this.boardT - dt);
-    if (boardWas && this.boardT === 0) this.onEvent({ type: 'gearDone', key: 'board' });
+    // The Hoverboard isn't timed (until a crash); Spring paws is.
+    if (this.springT > 0) {
+      this.springT = Math.max(0, this.springT - dt);
+      if (this.springT === 0) {
+        this.springJumps = 0;
+        this.onEvent({ type: 'gearDone', key: 'jump' });
+      }
+    }
+    for (const k of ['double', 'slow', 'shield'] as PowerKind[]) {
+      if (this.powerT[k] <= 0) continue;
+      this.powerT[k] = Math.max(0, this.powerT[k] - dt);
+      if (this.powerT[k] === 0) this.onEvent({ type: 'powerDone', kind: k });
+    }
     const magnetWas = this.magnetT > 0;
     this.magnetT = Math.max(0, this.magnetT - dt);
     if (magnetWas && this.magnetT === 0) this.onEvent({ type: 'gearDone', key: 'magnet' });
@@ -1209,6 +1297,8 @@ export class TrailWorld {
     const pace = trailPace(this.dist, this.pace);
     const slope = trailSlope(this.dist);
     this.speed = this.rocketT > 0 ? Math.min(25, pace * 1.5) : pace * (1 - Math.max(-0.15, Math.min(0.15, slope * 2)));
+    // Slow-mo (a power-up): the trail at 60% for a few seconds.
+    if (this.powerT.slow > 0 && this.rocketT === 0) this.speed *= 0.6;
     // "Downhill: faster!" once a hill.
     if (slope > 0) this.downSaid = false;
     else if (slope < -0.07 && !this.downSaid && !this.chase && this.roomT === 0 && this.rocketT === 0) {
@@ -1256,6 +1346,11 @@ export class TrailWorld {
       if (!this.chase && this.roomT === 0) this.addStick(SPAWN_Z);
       this.nextStick += 200;
     }
+    // A power-up about every 250-350 m, never in a door's way.
+    if (this.dist >= this.nextPower) {
+      if (!this.chase && this.roomT === 0 && this.rocketT === 0 && Math.abs(this.nextDoor - (this.dist + SPAWN_Z)) > 25) this.addPower(SPAWN_Z);
+      this.nextPower += 250 + Math.random() * 100;
+    }
     if (this.rocketT > 0) {
       this.y += (4 - this.y) * Math.min(1, dt * 4);
       this.vy = 0;
@@ -1295,6 +1390,7 @@ export class TrailWorld {
     for (const it of this.items.slice()) {
       it.z -= mv;
       const pickup = it.kind === 'treat' || it.kind === 'stick';
+      if (it.kind === 'power') it.spin += dt * 2;
       if (pickup) {
         it.spin += dt * 3;
         if (this.magnetT > 0 && it.z < 9 && it.z > -1) {
@@ -1309,7 +1405,15 @@ export class TrailWorld {
       if (near && inLane) {
         if (pickup && Math.abs(it.y - (h + 0.6)) < (it.kind === 'stick' ? 1.2 : 0.9)) {
           this.take(it);
-          this.onEvent({ type: 'treat', n: it.kind === 'stick' ? 5 : 1 });
+          this.onEvent({ type: 'treat', n: (it.kind === 'stick' ? 5 : 1) * (this.powerT.double > 0 ? 2 : 1) });
+          continue;
+        }
+        if (it.kind === 'power') {
+          if (Math.abs(it.y - (h + 0.6)) < 1.4 && it.power) {
+            this.take(it);
+            this.powerT[it.power] = POWER_SECONDS[it.power];
+            this.onEvent({ type: 'power', kind: it.power });
+          }
           continue;
         }
         if (it.kind === 'door') {
@@ -1321,6 +1425,14 @@ export class TrailWorld {
         }
         const hit = (it.kind === 'log' || it.kind === 'fence') ? h < 0.55 : it.kind === 'root' ? h < 0.4 : it.kind === 'bush' ? h < 1.6 : false;
         if (!pickup && hit && this.rocketT === 0 && this.safeT === 0) {
+          if (this.powerT.shield > 0) {
+            this.powerT.shield = 0;
+            this.safeT = 1.2;
+            this.take(it);
+            this.onEvent({ type: 'shieldUsed' });
+            this.onEvent({ type: 'powerDone', kind: 'shield' });
+            continue;
+          }
           if (this.boardT > 0) {
             this.boardT = 0;
             this.safeT = 1.2;

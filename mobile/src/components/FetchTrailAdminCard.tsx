@@ -77,6 +77,8 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
     ['Gear used this week', `Hoverboards ${data.gear7d.board} · Rockets ${data.gear7d.rocket} · Spring paws ${data.gear7d.jump} · Magnets ${data.gear7d.magnet}`],
     ['Dog doors this week', `+150 m ${data.doors7d.skip} · Treat room ${data.doors7d.room} · Squirrel ${data.doors7d.squirrel} (caught ${data.doors7d.caught}) · by ${data.doors7d.people} ${data.doors7d.people === 1 ? 'person' : 'people'}`],
     ['Trail shop this week', `${data.shopBones7d.toLocaleString()} Bones`],
+    // 0338: the power-ups found on the trail.
+    ['Power-ups this week', `2× Treats ${data.powers7d.double} · Slow-mo ${data.powers7d.slow} · Shield ${data.powers7d.shield} (saved ${data.powers7d.saved} crashes) · by ${data.powers7d.people} ${data.powers7d.people === 1 ? 'person' : 'people'}`],
     // 0336: the How to play card.
     ['How to play card', howToLine(howTo)],
     ['Most owned', data.shopTop.length ? data.shopTop.map((x) => `${x.name} ${x.owners}`).join(' · ') : '–'],

@@ -16,6 +16,7 @@ import { HAS_3D } from '../health/nativeBuild';
 import { buyGolden, finishRun, getFetchState, noteFetch, startRun, spendGear, type FetchState } from './fetchApi';
 import { GEAR, GEAR_SAYS, type GearKey } from './gear';
 import { FETCH_HOW_TO } from './howTo';
+import { POWERS, noPowers, type PowerKind } from './powers';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
 import { houndLookOf } from './houndLook';
 import { FetchBoard, GoldenBone, placeLine } from './FetchBoard';
@@ -84,7 +85,11 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const flash = useRef(new Animated.Value(0)).current;
   const trailRef = useRef<TrailHandle>(null);
   const run = useRef<string | null>(null);
-  const live = useRef({ phase, meters: 0, treats: 0, crash: 'log' as CrashKind | 'quit', doors: noDoors() });
+  const live = useRef({ phase, meters: 0, treats: 0, crash: 'log' as CrashKind | 'quit', doors: noDoors(), powers: noPowers() });
+  // The countdowns on the timed gear and the power-ups, read from the trail a few times a second.
+  type Times = Partial<Record<string, { left: number; total: number; jumps?: number }>>;
+  const [gearT, setGearT] = useState<Times>({});
+  const [powerT, setPowerT] = useState<Times>({});
   // Paused (Steve, Dec 2026: "Can we add a pause button?"), and the 3-2-1
   // before the run goes on again.
   const [paused, setPaused] = useState(false);
@@ -110,7 +115,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   useEffect(
     () => () => {
       if (run.current && (live.current.phase === 'running' || live.current.phase === 'down'))
-        finishRun(run.current, live.current.meters, live.current.treats, 'quit', live.current.doors).catch(() => {});
+        finishRun(run.current, live.current.meters, live.current.treats, 'quit', live.current.doors, live.current.powers).catch(() => {});
     },
     [],
   );
@@ -161,6 +166,13 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       if (e.n === 5) say('Fetched the stick! +5 treats', true);
     } else if (e.type === 'boardLost') say('Board knocked off, still running!', true);
     else if (e.type === 'gearDone') setActive((a) => ({ ...a, [e.key]: false }));
+    else if (e.type === 'power') {
+      live.current.powers[e.kind] += 1;
+      say(POWERS.find((x) => x.key === e.kind)?.says ?? 'Power-up!', true);
+    } else if (e.type === 'shieldUsed') {
+      live.current.powers.saved += 1;
+      say('Shield saved you!', true);
+    }
     else if (e.type === 'downhill') say('Downhill: faster!', true);
     else if (e.type === 'lanes') say(e.n === 4 ? 'Meadow! 4 lanes' : e.n === 2 ? 'Log bridge: 2 lanes' : e.from === 2 ? 'Off the bridge: 3 lanes' : 'Back to 3 lanes', e.n !== 3);
     else if (e.type === 'door') {
@@ -192,12 +204,27 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     }
   }, [flash]);
 
+  // Count the timed gear and power-ups down while running (Steve, Dec 2026:
+  // "a countdown timer for the short lived bonuses/gears").
+  useEffect(() => {
+    if (phase !== 'running' || paused) return;
+    const t = setInterval(() => {
+      const g = trailRef.current?.gearTimes() ?? {};
+      const p = trailRef.current?.powerTimes() ?? {};
+      setGearT((o) => (Object.keys(o).length || Object.keys(g).length ? g : o));
+      setPowerT((o) => (Object.keys(o).length || Object.keys(p).length ? p : o));
+    }, 200);
+    return () => clearInterval(t);
+  }, [phase, paused]);
+
   const start = async () => {
     if (busy || !st) return;
     setBusy(true);
     try {
       run.current = await startRun();
-      live.current = { phase: 'running', meters: 0, treats: 0, crash: 'log', doors: noDoors() };
+      live.current = { phase: 'running', meters: 0, treats: 0, crash: 'log', doors: noDoors(), powers: noPowers() };
+      setGearT({});
+      setPowerT({});
       setMeters(0);
       setTreats(0);
       setGolden(0);
@@ -266,7 +293,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     if (!id) return;
     run.current = null;
     try {
-      const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash, live.current.doors);
+      const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash, live.current.doors, live.current.powers);
       say(`${CRASH[live.current.crash]}${r.newBest ? ' · a new best!' : ''}`, r.newBest);
       setResult({ score: r.score, meters: r.meters, treats: r.treats, newBest: r.newBest });
     } catch {
@@ -455,17 +482,30 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             {GEAR.filter((g) => (st?.gear[g.key]?.left ?? 0) > 0 || active[g.key]).map((g) => {
               const n = st?.gear[g.key]?.left ?? 0;
               const on = !!active[g.key];
+              const tm = on ? gearT[g.key] : undefined;
               return (
                 <Pressable
                   key={g.key}
                   onPress={() => use(g.key)}
                   style={[styles.gearBtn, on && styles.gearBtnOn]}
                   accessibilityRole="button"
-                  accessibilityLabel={`${g.name}: ${n} left`}
+                  accessibilityLabel={tm ? `${g.name}: ${Math.ceil(tm.left)} seconds left${tm.jumps != null ? `, ${tm.jumps} ${tm.jumps === 1 ? 'jump' : 'jumps'}` : ''}` : on ? `${g.name}: on` : `${g.name}: ${n} left`}
                   hitSlop={4}
                 >
-                  <Text style={styles.gearBtnText}>{on ? `${g.name} · on` : `${g.name} ×${n}`}</Text>
+                  <Text style={styles.gearBtnText}>{tm ? `${g.name} · ${Math.ceil(tm.left)}s${tm.jumps != null ? ` · ${tm.jumps} ${tm.jumps === 1 ? 'jump' : 'jumps'}` : ''}` : on ? `${g.name} · on` : `${g.name} ×${n}`}</Text>
+                  {tm ? <Countdown left={tm.left} total={tm.total} color="#ffd24a" /> : null}
                 </Pressable>
+              );
+            })}
+            {POWERS.filter((p) => powerT[p.key]).map((p) => {
+              const tm = powerT[p.key]!;
+              return (
+                <View key={p.key} style={[styles.gearBtn, { borderColor: p.color }]} accessibilityLabel={`${p.name}: ${Math.ceil(tm.left)} seconds left`}>
+                  <Text style={styles.gearBtnText}>
+                    {p.name} · {Math.ceil(tm.left)}s
+                  </Text>
+                  <Countdown left={tm.left} total={tm.total} color={p.color} />
+                </View>
               );
             })}
           </View>
@@ -670,4 +710,14 @@ function makeStyles(colors: Palette) {
     sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
     sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, gap: 10, paddingBottom: 28, maxHeight: '85%' },
   });
+}
+
+// A gear or power-up's time left: a bar that drains, red for the last 2 seconds.
+function Countdown({ left, total, color }: { left: number; total: number; color: string }) {
+  const share = Math.max(0, Math.min(1, left / Math.max(0.1, total)));
+  return (
+    <View style={{ position: 'absolute', left: 10, right: 10, bottom: 5, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' }} pointerEvents="none">
+      <View style={{ width: `${Math.round(share * 100)}%`, height: 4, borderRadius: 2, backgroundColor: left <= 2 ? '#ff6b6b' : color }} />
+    </View>
+  );
 }
