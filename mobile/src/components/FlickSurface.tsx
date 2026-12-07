@@ -9,7 +9,9 @@ import { Text } from './Text';
 // trail while you drag, and letting go hands the swipe (page points and
 // times) to onFlick, which turns it into the ball (swipeToRoll,
 // flickToRoll). With onSideways, a drag that starts sideways moves you
-// along the line instead (Kennel Lanes' board).
+// along the line instead (Kennel Lanes' board). With path, the ball's own
+// path is drawn while you drag (Kennel Lanes: worked out on the lane from
+// the swipe so far), so you see where it'll go before letting go.
 
 export interface FlickPoint {
   x: number;
@@ -27,11 +29,15 @@ export function FlickSurface({
   ballColor = '#3a2f7a',
   ballRadius = 14,
   hint,
+  path,
 }: {
   enabled: boolean;
   // False: only the sideways drag works (Kennel Lanes with the meters on).
   canFlick?: boolean;
-  onFlick: (points: FlickPoint[]) => void;
+  // Page points, and the same points in this view's own pixels.
+  onFlick: (points: FlickPoint[], local: FlickPoint[]) => void;
+  // The ball's path for the swipe so far, in this view's pixels (null: none).
+  path?: (local: FlickPoint[]) => { x: number; y: number }[] | null;
   // dx in pixels since the drag started.
   onSideways?: (dx: number) => void;
   onSidewaysStart?: () => void;
@@ -42,11 +48,15 @@ export function FlickSurface({
   hint?: string | null;
 }) {
   const [trail, setTrail] = useState<{ x: number; y: number }[] | null>(null);
-  const live = useRef({ enabled, canFlick, onFlick, onSideways, onSidewaysStart, onDragging });
-  live.current = { enabled, canFlick, onFlick, onSideways, onSidewaysStart, onDragging };
+  const [guide, setGuide] = useState<{ x: number; y: number }[] | null>(null);
+  const live = useRef({ enabled, canFlick, onFlick, onSideways, onSidewaysStart, onDragging, path });
+  live.current = { enabled, canFlick, onFlick, onSideways, onSidewaysStart, onDragging, path };
   const mode = useRef<'none' | 'roll' | 'side'>('none');
   const points = useRef<FlickPoint[]>([]);
-  const local = useRef<{ x: number; y: number }[]>([]);
+  const local = useRef<FlickPoint[]>([]);
+  // This view's place on the page (from the first touch), so every point
+  // can be put in its own pixels.
+  const origin = useRef({ x: 0, y: 0 });
 
   const responder = useMemo(() => {
     const finish = () => {
@@ -54,6 +64,12 @@ export function FlickSurface({
       mode.current = 'none';
       local.current = [];
       setTrail(null);
+      setGuide(null);
+    };
+    const add = (pageX: number, pageY: number) => {
+      const t = Date.now();
+      points.current.push({ x: pageX, y: pageY, t });
+      local.current.push({ x: pageX - origin.current.x, y: pageY - origin.current.y, t });
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => live.current.enabled,
@@ -61,8 +77,11 @@ export function FlickSurface({
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         mode.current = 'none';
-        points.current = [{ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() }];
-        local.current = [{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }];
+        const n = e.nativeEvent;
+        origin.current = { x: n.pageX - n.locationX, y: n.pageY - n.locationY };
+        points.current = [];
+        local.current = [];
+        add(n.pageX, n.pageY);
       },
       onPanResponderMove: (e, g) => {
         const l = live.current;
@@ -80,16 +99,19 @@ export function FlickSurface({
           return;
         }
         if (mode.current === 'none' && !l.canFlick) return;
-        points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
-        local.current.push({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
-        if (mode.current === 'roll') setTrail([...local.current]);
+        add(e.nativeEvent.pageX, e.nativeEvent.pageY);
+        if (mode.current === 'roll') {
+          setTrail(local.current.map(({ x, y }) => ({ x, y })));
+          if (l.path) setGuide(l.path(local.current));
+        }
       },
       onPanResponderRelease: (e) => {
         if (mode.current === 'roll') {
-          points.current.push({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, t: Date.now() });
+          add(e.nativeEvent.pageX, e.nativeEvent.pageY);
           const pts = points.current;
+          const loc = local.current;
           finish();
-          live.current.onFlick(pts);
+          live.current.onFlick(pts, loc);
           return;
         }
         finish();
@@ -103,6 +125,29 @@ export function FlickSurface({
     <View style={StyleSheet.absoluteFill} {...responder.panHandlers}>
       {trail && last && (
         <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+          {guide && guide.length > 1 && (
+            <>
+              <Polyline
+                points={guide.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                stroke="#1d1846"
+                strokeWidth={6}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                opacity={0.35}
+              />
+              <Polyline
+                points={guide.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                stroke="#ffd23f"
+                strokeWidth={3}
+                strokeDasharray="8 6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <Circle cx={guide[guide.length - 1].x} cy={guide[guide.length - 1].y} r={5} fill="#ffd23f" stroke="#1d1846" strokeWidth={1.5} />
+            </>
+          )}
           <Polyline
             points={trail.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
             stroke="#ffffff"

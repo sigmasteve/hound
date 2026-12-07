@@ -26,6 +26,7 @@ import {
   type RollMode,
 } from '../challenges/lanesApi';
 import { swipeToRoll, type SwipePoint } from '../challenges/lanesSwipe';
+import { lane2DProjector, lane3DProjector, lanePath } from '../challenges/lanesAim';
 import { buzz, playSound } from '../celebrate/feedback';
 import { HAS_3D } from '../health/nativeBuild';
 import type { Lane3DProps, LaneLook } from '../components/lanes/Lane3D';
@@ -284,9 +285,25 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   const ready = phase === 'ready' && canRoll;
   const [holding, setHolding] = useState(false);
   const dragFrom = useRef(20);
-  const onFlick = (pts: SwipePoint[]) => {
-    const r = swipeToRoll(pts);
+  // The swipe is read on the lane through the view that draws it (lanesAim.ts),
+  // so the ball finishes where your line reaches the pins, and its path
+  // shows while you drag.
+  const laneView = useMemo(
+    () => (size.w > 0 ? (in3D && lane3D() ? lane3DProjector(board, size.w, size.h) : lane2DProjector(size.w, size.h)) : null),
+    [in3D, board, size.w, size.h],
+  );
+  const onFlick = (_page: SwipePoint[], local: SwipePoint[]) => {
+    const r = swipeToRoll(local, laneView ? { view: laneView, board } : undefined);
     if (r) send(r.aim, r.speed, r.hook, 'swipe');
+  };
+  const swipePath = (local: SwipePoint[]) => {
+    if (!laneView) return null;
+    const r = swipeToRoll(local, { view: laneView, board });
+    if (!r || r.target == null) return null;
+    const pts = lanePath(board, r.aim, r.speed, r.hook)
+      .map((p) => laneView.toScreen(p.x, p.y))
+      .filter((p): p is { x: number; y: number } => !!p);
+    return pts.length > 1 ? pts : null;
   };
 
   // The meters: Start, stop the line, stop the speed.
@@ -376,7 +393,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
             ball={fr?.ball ?? null}
             pose={playing || phase === 'waiting' ? 'throw' : 'ready'}
             heavy={s.perks.heavy}
-            guide={phase === 'ready' && canRoll}
+            guide={phase === 'ready' && canRoll && !holding}
             sign={roll?.strike && phase === 'result' ? 'STRIKE' : 'HOUND'}
             zoom={zoom}
             sponsor={s.sponsor ? { name: s.sponsor.name, color: sponsorColor({ name: s.sponsor.name, message: null, url: null, color: s.sponsor.color }) } : null}
@@ -388,6 +405,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
           enabled={ready}
           canFlick={mode === 'swipe'}
           onFlick={onFlick}
+          path={swipePath}
           onSidewaysStart={() => {
             dragFrom.current = board;
           }}

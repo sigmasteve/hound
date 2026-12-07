@@ -410,8 +410,14 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
         <View style={styles.titleRow}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={text.h4}>Fetch Trail</Text>
-            <Text style={styles.muted}>
-              Best today {(st?.best?.score ?? 0).toLocaleString()} · {currencyName}: {(st?.bones ?? 0).toLocaleString()} · Treats: {(st?.jar?.balance ?? 0).toLocaleString()}
+            {/* Always two lines high, and only the best during a run: the run's
+                numbers beside it change width as they count, and this line
+                re-wrapped between 2 and 3 lines, moving the trail under it up
+                and down (Steve's video, Dec 2026: "why does the screen shake?"). */}
+            <Text style={styles.subtitle} numberOfLines={2}>
+              {phase === 'ready'
+                ? `Best today ${(st?.best?.score ?? 0).toLocaleString()} · ${currencyName}: ${(st?.bones ?? 0).toLocaleString()} · Treats: ${(st?.jar?.balance ?? 0).toLocaleString()}`
+                : `Best today ${(st?.best?.score ?? 0).toLocaleString()}`}
             </Text>
           </View>
           {phase === 'ready' ? (
@@ -673,11 +679,12 @@ function makeStyles(colors: Palette) {
     pad: { paddingHorizontal: 16, paddingBottom: 8, gap: 6 },
     titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
     muted: { fontSize: 13, color: withAlpha(colors.text, 0.65) },
+    subtitle: { fontSize: 13, lineHeight: 17, height: 34, color: withAlpha(colors.text, 0.65) },
     stat: { alignItems: 'flex-end' },
     topBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: withAlpha(colors.text, 0.1) },
     topBtnText: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.text },
     statLabel: { fontSize: 11, fontFamily: font.headingSemibold, letterSpacing: 1, color: withAlpha(colors.text, 0.6) },
-    statValue: { fontSize: 20, fontFamily: font.heading, color: colors.text },
+    statValue: { fontSize: 20, fontFamily: font.heading, color: colors.text, fontVariant: ['tabular-nums'] },
     msgWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', gap: 8 },
     chase: { width: 230, backgroundColor: 'rgba(11,10,20,0.78)', borderColor: '#8fe36b', borderWidth: 2, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7, gap: 5 },
     chaseTitle: { color: '#f2f1f8', fontSize: 13, fontFamily: font.heading },
