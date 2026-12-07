@@ -248,8 +248,14 @@ who's leading and their frames today (`lanes_state`'s `leader`, Steve's
 ask). You drag sideways on the lane to move along the line (the board),
 then swipe the ball up the lane itself (`components/FlickSurface.tsx`,
 Steve: "use my finger on the game screen itself"; the ball follows your
-finger with a trail; `challenges/lanesSwipe.ts`: the direction is the
-line, the speed at the end the speed, the bow the hook) or use the meters
+finger with a trail; `challenges/lanesSwipe.ts`: the swipe is read on the
+lane, through the view that draws it (`challenges/lanesAim.ts`: the 3D
+camera at the line, `restCamera3D`, the same place as Lane3D's CameraRig,
+or LaneArt's project()), and the ball finishes where the line reaches the
+pins, hook included (`aimToFinish`, the same formula as `lanes_lane`:
+change them together); its path shows in yellow while you drag; a bow
+under 6% is straight, the speed is the swipe's fastest moment; Steve,
+Dec 2026: "the line I draw and the ball doesn't go that way") or use the meters
 ("Roll with", kept on the phone). The server rolls it (`lanes_roll` → `lanes_lane`, then
 `lanes_deck`: a small physics run of the ball and the pins, so the pocket
 carries and the nose leaves splits) and the app only plays the result
