@@ -44,3 +44,23 @@ export function whereSummary(o: WhereOverview): string {
 export function flagOf(code: string): string {
   return /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🏳️';
 }
+
+// 0351: kilometres vs miles, Globals for some countries, and holiday opt-ins.
+export interface RegionalOverview {
+  km: number;
+  mi: number;
+  regional: { name: string; countries: string[]; endsAt: string; players: number }[];
+  holidayOptIns: number;
+}
+export async function getRegionalOverview(): Promise<RegionalOverview | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('admin_regional_overview');
+  if (error) return null;
+  const d = (data ?? {}) as any;
+  return {
+    km: Number(d.km ?? 0),
+    mi: Number(d.mi ?? 0),
+    regional: ((d.regional_challenges ?? []) as any[]).map((c) => ({ name: String(c.name), countries: c.countries ?? [], endsAt: String(c.ends_at), players: Number(c.players ?? 0) })),
+    holidayOptIns: Number(d.holiday_opt_ins ?? 0),
+  };
+}

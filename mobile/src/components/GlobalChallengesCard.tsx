@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from './Text';
+import { useMyCountry } from '../regional/countries';
 import { CaretRightIcon, CheckCircleIcon, GlobeHemisphereWestIcon, TrophyIcon, UsersThreeIcon, XIcon } from 'phosphor-react-native';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import { useTheme } from '../theme/ThemeContext';
@@ -46,6 +47,8 @@ export function GlobalChallengesCard({
   // Challenges → Join's groups (0281): "Step races", "Sports"...
   title?: string;
 }) {
+  // 0351: how many are playing in your country.
+  const myCountry = useMyCountry();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currencyName = useCurrencyName();
@@ -178,7 +181,7 @@ export function GlobalChallengesCard({
               <View style={styles.metaRow}>
                 <UsersThreeIcon size={12} color={withAlpha(colors.text, 0.55)} />
                 <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1}>
-                  {typeName}{c.countsMove ? ' · Move points' : ''} · {globalTimingLine(c)} · {c.participantCount.toLocaleString()} joined
+                  {typeName}{c.countsMove ? ' · Move points' : ''} · {globalTimingLine(c)} · {c.participantCount.toLocaleString()} joined{c.localCount && myCountry && c.localCount < c.participantCount ? ` · ${c.localCount.toLocaleString()} in ${myCountry.name}` : ''}
                 </Text>
               </View>
               {c.prizes && (

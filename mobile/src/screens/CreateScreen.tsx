@@ -116,6 +116,7 @@ import { DEFAULT_RAMP_PRIZES, setupGlobalRamp } from '../challenges/rampApi';
 import { DEFAULT_PUTT_PRIZES, setupGlobalPutt, setupPutt } from '../challenges/puttApi';
 import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakawayApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
+import { AudiencePicker } from '../regional/AudiencePicker';
 import { SponsorEditor, emptySponsorDraft, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
 import { GOLF_COURSES, GOLF_FORMAT_NAME, GOLF_FORMAT_NOTE, GOLF_HOLES_PER_DAY, golfDays, type GolfCourseId, type GolfFormat } from '../challenges/golf';
 import {
@@ -153,6 +154,7 @@ import {
   globalStartDate,
   joinClosesAt,
   publishGlobalChallenge,
+  setChallengeAudience,
   setGlobalCountsMove,
   setChallengeSponsor,
   setChallengeSponsorV2,
@@ -531,6 +533,8 @@ export function CreateScreen({
   // Global challenges: an optional sponsor (0111_sponsored_challenges.sql)
   // and where they show (0203).
   const [sponsorDraft, setSponsorDraft] = useState(emptySponsorDraft);
+  // 0351: the countries a Global is for (empty = everyone).
+  const [audience, setAudience] = useState<string[]>([]);
   const sponsorName = sponsorDraft.name;
   // The Hound Open (0202): Bones for finishing every hole.
   const [golfFinishText, setGolfFinishText] = useState('10');
@@ -1152,6 +1156,16 @@ export function CreateScreen({
         }
         if (isDistance && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && !milesOnFoot) {
           await setMilesOnFoot(globalId, false).catch(() => {});
+        }
+        // Who it's for (0351), before anyone sees it: a failure takes it
+        // back down rather than show it to everyone.
+        if (audience.length > 0) {
+          try {
+            await setChallengeAudience(globalId, audience);
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
         }
         // The Hound Open: its course, right away. Without it nobody could
         // join, so a failure takes it back down.
@@ -3746,6 +3760,12 @@ export function CreateScreen({
                   maxLength={3}
                 />
               )}
+            </View>
+          )}
+          {global && (
+            <View style={styles.huntBlock}>
+              <Text style={styles.huntBlockLabel}>Who sees it</Text>
+              <AudiencePicker value={audience} onChange={setAudience} />
             </View>
           )}
           {global && (

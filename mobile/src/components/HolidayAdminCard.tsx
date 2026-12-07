@@ -9,7 +9,9 @@ import { ToggleRow } from './Selectable';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { localDayKey } from '../water/water';
-import { getHolidayOverview, saveHolidayRun, stopHolidayRun, type HolidayOverview, type HolidayRunStats } from '../holiday/holidayApi';
+import { getHolidayAudiences, getHolidayOverview, saveHolidayRun, setHolidayAudience, stopHolidayRun, type HolidayAudience, type HolidayOverview, type HolidayRunStats } from '../holiday/holidayApi';
+import { AudiencePicker } from '../regional/AudiencePicker';
+import { audienceText, flagOf } from '../regional/countries';
 import { HOLIDAY_THEME_IDS, HOLIDAY_THEMES, daysApart, shortDay as dayOnly, suggestedEnd, suggestedRun, type HolidayThemeId } from '../holiday/holidays';
 
 // Dates show their year when it isn't this year's.
@@ -48,6 +50,10 @@ export function HolidayAdminCard({ onChanged }: { onChanged?: (o: HolidayOvervie
   const [startsOn, setStartsOn] = useState(() => suggestedRun('christmas', today).startsOn);
   const [endsOn, setEndsOn] = useState(() => suggestedRun('christmas', today).endsOn);
   const [effects, setEffects] = useState(true);
+  // 0351: who sees it (empty = everyone), and whether anyone else can turn it on.
+  const [hAudience, setHAudience] = useState<string[]>([]);
+  const [hOptIn, setHOptIn] = useState(false);
+  const [audiences, setAudiences] = useState<Record<number, HolidayAudience> | null>(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   // Kept in a ref, so a new function from Admin each render doesn't
@@ -66,6 +72,8 @@ export function HolidayAdminCard({ onChanged }: { onChanged?: (o: HolidayOvervie
       setStartsOn(s.startsOn);
       setEndsOn(s.endsOn);
       setEffects(true);
+      setHAudience([]);
+      setHOptIn(false);
     },
     [today],
   );
@@ -73,7 +81,8 @@ export function HolidayAdminCard({ onChanged }: { onChanged?: (o: HolidayOvervie
   const load = useCallback(
     (fresh: boolean) =>
       getHolidayOverview(localDayKey())
-        .then((o) => {
+        .then(async (o) => {
+          setAudiences(await getHolidayAudiences().catch(() => null));
           setData(o);
           setError(null);
           changed.current?.(o);
@@ -147,7 +156,8 @@ export function HolidayAdminCard({ onChanged }: { onChanged?: (o: HolidayOvervie
     setSaving(true);
     setNote(null);
     try {
-      await saveHolidayRun({ id: editing, theme, startsOn, endsOn, effects });
+      const rid = await saveHolidayRun({ id: editing, theme, startsOn, endsOn, effects });
+      if (audiences !== null) await setHolidayAudience(rid, hAudience, hOptIn);
       setNote({ ok: true, text: `Saved. ${HOLIDAY_THEMES[theme].name} shows ${shortDay(startsOn)} to ${shortDay(endsOn)}, from everyone’s next open.` });
       await load(true);
     } catch (e) {
@@ -163,6 +173,8 @@ export function HolidayAdminCard({ onChanged }: { onChanged?: (o: HolidayOvervie
     setStartsOn(r.startsOn);
     setEndsOn(r.endsOn);
     setEffects(r.effects);
+    setHAudience(audiences?.[r.id]?.audience ?? []);
+    setHOptIn(!!audiences?.[r.id]?.optIn);
     setNote(null);
   };
 
@@ -246,6 +258,14 @@ export function HolidayAdminCard({ onChanged }: { onChanged?: (o: HolidayOvervie
                 <Text style={styles.label}>
                   {shortDay(r.startsOn)} to {shortDay(r.endsOn)} · {t.effectsName.toLowerCase()} {r.effects ? 'on' : 'off'}
                 </Text>
+                {audiences?.[r.id]?.audience?.length ? (
+                  <Text style={styles.label}>
+                    {audiences[r.id].audience!.map(flagOf).join(' ')} {audienceText(audiences[r.id].audience!)}
+                    {audiences[r.id].optIn ? ` · + anyone who turns it on (${audiences[r.id].optIns})` : ''}
+                  </Text>
+                ) : (
+                  <Text style={styles.label}>🌍 Everyone</Text>
+                )}
                 {r.startsOn <= today && (
                   <Text style={styles.stats}>
                     Seen by {r.seen}
@@ -294,6 +314,20 @@ export function HolidayAdminCard({ onChanged }: { onChanged?: (o: HolidayOvervie
               value={effects}
               onChange={setEffects}
             />
+            {audiences !== null && (
+              <View style={{ gap: 8 }}>
+                <Text style={styles.label}>Who sees it</Text>
+                <AudiencePicker value={hAudience} onChange={setHAudience} count={false} />
+                {hAudience.length > 0 && (
+                  <ToggleRow
+                    label="+ anyone who turns it on"
+                    note={hOptIn ? 'Others can add it in Customize Today' : 'Only these countries'}
+                    value={hOptIn}
+                    onChange={setHOptIn}
+                  />
+                )}
+              </View>
+            )}
             {note && <Text style={note.ok ? styles.saved : styles.loadError}>{note.text}</Text>}
             <Button label={saving ? 'Saving…' : editing === null ? 'Add to the schedule' : 'Save changes'} variant="primary" disabled={saving} onPress={save} />
             {editing !== null && <Button label="Cancel" variant="ghost" small onPress={() => freshForm(data)} />}

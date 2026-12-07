@@ -72,6 +72,7 @@ import { updateWidgets } from '../widgets/widgetData';
 import { houndFields, numbersFromProgress } from '../widgets/widgetModel';
 import type { ShareContent } from '../share/ShareCard';
 import { getAppBanner, isBannerActive, type AppBanner } from '../banner/supabaseBanner';
+import { flagOf, getMyMoveRankCountry, ordinal as ordinalOf } from '../regional/countries';
 import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type YourGame } from '../home/YourGamesCard';
@@ -1417,6 +1418,8 @@ export function HomeScreen({
   // Your rank among everyone on Hound today (0027_daily_step_totals.sql),
   // in Week in review's spot Thursday to Sunday.
   const [stepRank, setStepRank] = useState<StepRankChange | null>(null);
+  // Today's Move rank among your country (0351), from 5 people there.
+  const [countryRank, setCountryRank] = useState<{ code: string; name: string; rank: number; total: number } | null>(null);
   // The friends just above and below you today (0343), for the Step rank tile.
   const [stepNeighbors, setStepNeighbors] = useState<StepNeighborRow[]>([]);
   useFocusEffect(
@@ -1712,6 +1715,9 @@ export function HomeScreen({
         // Move rank (0346): by steps + Move points.
         .then(() => getMyDailyMoveRankChange())
         .then(setStepRank)
+        // Among your own country too (0351), from 5 people there.
+        .then(() => getMyMoveRankCountry())
+        .then(setCountryRank)
         .then(() => getMyMoveNeighbors())
         .then((n) => setStepNeighbors(n.rows))
         .catch(() => {});
@@ -3377,7 +3383,13 @@ export function HomeScreen({
             key: 'rank',
             render: (wide: boolean) => (
               <Tile
-                label={stepRank && stepNeighbors.length > 1 ? `Move rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}` : 'Move rank'}
+                label={
+                  stepRank && stepNeighbors.length > 1
+                    ? countryRank
+                      ? `Move rank · #${countryRank.rank.toLocaleString()} in ${flagOf(countryRank.code)} ${countryRank.name}`
+                      : `Move rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}`
+                    : 'Move rank'
+                }
                 wide={wide}
                 onPress={() => onGoTab('stats')}
                 accessibilityLabel={
@@ -3390,12 +3402,15 @@ export function HomeScreen({
                 ) : (
                 <TileValue
                   inline={wide}
-                  value={stepRank ? `#${stepRank.rank.toLocaleString()}` : '—'}
+                  value={countryRank ? `#${countryRank.rank.toLocaleString()}` : stepRank ? `#${stepRank.rank.toLocaleString()}` : '—'}
                   lines={
                     // In a line (Dec 2026): today's steps are on Your day.
-                    stepRank
-                      ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
-                      : ['Shows once your day syncs']
+                    // In your country first (0351), then worldwide.
+                    countryRank && stepRank
+                      ? [`in ${flagOf(countryRank.code)} ${countryRank.name}`, `${ordinalOf(stepRank.rank)} worldwide`, ...(rankMove ? [rankMove] : [])]
+                      : stepRank
+                        ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
+                        : ['Shows once your day syncs']
                   }
                 />
                 )}

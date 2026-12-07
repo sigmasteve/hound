@@ -378,6 +378,10 @@ export interface GlobalChallenge {
   // Who sponsors it (0111_sponsored_challenges.sql), or null.
   sponsor: ChallengeSponsor | null;
   joined: boolean;
+  // 0351: the countries it's for (null = everyone), and how many of its
+  // players are in your country (null when Hound can't tell yours).
+  audienceCountries?: string[] | null;
+  localCount?: number | null;
 }
 
 export interface ChallengeSponsor {
@@ -475,7 +479,20 @@ function rowToGlobal(r: any): GlobalChallenge {
     prizes: null,
     sponsor: null,
     joined: !!r.joined,
+    audienceCountries: Array.isArray(r.audience_countries) ? r.audience_countries : null,
+    localCount: r.local_count == null ? null : Number(r.local_count),
   };
+}
+
+// 0351: who a Global is for (Admin → Publish).
+export async function setChallengeAudience(challengeId: string, countries: string[]): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_challenge_audience', { p_challenge: challengeId, p_countries: countries });
+  if (error) throw new Error(error.message);
+}
+export async function audienceCount(countries: string[]): Promise<number> {
+  const { data, error } = await requireClient().rpc('admin_audience_count', { p_countries: countries });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
 }
 
 function requireClient() {

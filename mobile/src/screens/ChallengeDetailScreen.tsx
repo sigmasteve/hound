@@ -197,6 +197,7 @@ import { useCurrencyName } from '../organizations/useCurrencyName';
 import type { WorkoutSample } from '../health/types';
 import { boardSortFor, distanceKindLabel, stepsWord, usesDeviceSteps, usesDistanceRanking, usesWorkoutDistance } from '../challenges/scoring';
 import { formatStartsLabel, hasStarted, huntKindName, huntRoleLabel, HUNT_ROLE_TAG_VARIANT } from '../challenges/present';
+import { flagOf, getCountryBoard } from '../regional/countries';
 import type { Challenge, ChallengeBot, Participant, LeaderboardEntry, TagRound } from '../challenges/types';
 import {
   checkTagCatch,
@@ -395,6 +396,14 @@ export function ChallengeDetailScreen({
   const labels = labelsForOrg(challenge?.organizationId);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  // 0351: your country's tab on the board (from 5 players there).
+  const [countryBoard, setCountryBoard] = useState<{ code: string; name: string; members: Set<string> } | null>(null);
+  const [boardScope, setBoardScope] = useState<'all' | 'country'>('all');
+  useEffect(() => {
+    getCountryBoard(challengeId)
+      .then(setCountryBoard)
+      .catch(() => {});
+  }, [challengeId]);
   // Journey only: your place, and how many are ahead and behind
   // (journey_standing) — the one read that scales to a global one.
   const [standing, setStanding] = useState<JourneyStanding | null>(null);
@@ -3491,6 +3500,34 @@ export function ChallengeDetailScreen({
                 </Text>
               )}
               {hunterEffectiveNote && <Text style={styles.footNote}>{hunterEffectiveNote}</Text>}
+              {!isHound && countryBoard && (
+                <View style={{ gap: 6 }}>
+                  <View style={styles.scopeRow}>
+                    {(['all', 'country'] as const).map((sc) => (
+                      <Pressable
+                        key={sc}
+                        onPress={() => setBoardScope(sc)}
+                        style={[styles.scopeChip, boardScope === sc && styles.scopeChipOn]}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: boardScope === sc }}
+                      >
+                        <Text style={[styles.scopeText, boardScope === sc && styles.scopeTextOn]}>
+                          {sc === 'all' ? 'Everyone' : `${flagOf(countryBoard.code)} ${countryBoard.name}`}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  {boardScope === 'country' &&
+                    (() => {
+                      const at = streakBoard.findIndex((r) => r.userId === user?.id);
+                      return at >= 0 ? (
+                        <Text style={styles.footNote}>
+                          Worldwide: {ordinal(at + 1)} of {streakBoard.length.toLocaleString()} · prizes stay worldwide
+                        </Text>
+                      ) : null;
+                    })()}
+                </View>
+              )}
               {isHound
                 ? houndBoard.map((h, i) => {
                     const person = personFor(h.userId);
@@ -3558,7 +3595,7 @@ export function ChallengeDetailScreen({
                       {renderPersonActions(card.userId, card.name, false, 16 + 12 + 30 + 12)}
                     </Pressable>
                   ))
-                : streakBoard.map((row, i) => {
+                : (boardScope === 'country' && countryBoard ? streakBoard.filter((r) => countryBoard.members.has(r.userId)) : streakBoard).map((row, i) => {
                     // The Hunter's row shows their credited progress
                     // (huntEffectiveMetric), not their raw total — showing
                     // 50,610 here while the Chase progress card below says
@@ -4076,6 +4113,11 @@ function makeStyles(colors: Palette) {
     goalMetLabel: { fontSize: 12, fontFamily: font.heading, color: colors.green },
     // A leaderboard entry: the row itself, plus reactions and the
     // react/nudge bar under it (PersonActions).
+    scopeRow: { flexDirection: 'row', gap: 6 },
+    scopeChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.18) },
+    scopeChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    scopeText: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.text },
+    scopeTextOn: { color: '#fff' },
     boardItem: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: withAlpha(colors.text, 0.07),
