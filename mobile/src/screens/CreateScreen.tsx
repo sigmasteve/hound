@@ -1477,6 +1477,7 @@ export function CreateScreen({
               draftType === 'longshot' ||
               draftType === 'bullseye' ||
               draftType === 'puttputt' ||
+              draftType === 'ramproll' ||
               draftType === 'golf'
             ? []
             : BOT_PRESETS.filter((b) => selectedBots.includes(b.id));
@@ -2162,6 +2163,9 @@ export function CreateScreen({
                     : community
                       ? 3
                       : 2
+                  : // Ramp Roll (0345): a friends' game from a day.
+                    draftType === 'ramproll' && !global && !community
+                  ? 1
                   : draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'breakaway' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
                   ? 3
                   : community
@@ -3386,7 +3390,8 @@ export function CreateScreen({
               }
               if (draftType === 'ramproll') {
                 rows.push(['Games', '1 a day, then 1 per 1,500 Move points, up to 3; the best counts']);
-                rows.push(['Also', `4th–10th ${bonesOf(rampTop10Text, 500)} · high game ${bonesOf(rampHighText, 1000)} · Paw Coins every ball`]);
+                if (global) rows.push(['Also', `4th–10th ${bonesOf(rampTop10Text, 500)} · high game ${bonesOf(rampHighText, 1000)} · Paw Coins every ball`]);
+                else rows.push(['Also', 'Paw Coins come with Global games only']);
               }
               if (draftType === 'puttputt') {
                 rows.push(['Holes', puttUnlimited || puttShort ? 'Unlimited: 1 free a day, then 1 per 2,000 Move points' : '1 free a day, then 1 per 2,000 Move points, up to 3']);
@@ -3444,7 +3449,9 @@ export function CreateScreen({
                   : draftType === 'bowling'
                   ? 'Most pins over the week wins; ties go to the best game, then share the Bones of the places they cover'
                   : draftType === 'ramproll'
-                  ? 'Most points (each day’s best game) wins; ties go to the best game, then share the Bones of the places they cover'
+                  ? global
+                    ? 'Most points (each day’s best game) wins; ties go to the best game, then share the Bones of the places they cover'
+                    : 'Most points (each day’s best game) wins; ties go to the best game'
                   : draftType === 'puttputt'
                   ? 'Lowest to par wins (at the end every unfinished hole counts 6); ties share the Bones of the places they cover'
                   : draftType === 'breakaway'

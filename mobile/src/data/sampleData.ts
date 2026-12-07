@@ -309,11 +309,12 @@ export const CHALLENGE_TYPES: {
     tint: '#3a2f7a',
     iconColor: '#d9d4ff',
   },
-  // Global only (0314_ramp_roll.sql): an arcade lane, a ring target.
+  // An arcade lane, a ring target (0314_ramp_roll.sql): a Global, and since
+  // 0345 anyone's game (friends, solo or community; Paw Coins in a Global only).
   {
     id: 'ramproll',
     name: 'Ramp Roll',
-    desc: 'An arcade lane for everyone for a week: flick the ball up the ramp, over the hop and into the rings, 10 to 50, or a 100 pocket in the top corners. Nine balls a game; one game a day is free, and every 1,500 Move points opens another, up to 3. Your best game each day counts. Cardio Move points earn a hot ball (double points) and strength a big ball. Every ball pays Paw Coins for the Prize Counter.',
+    desc: 'An arcade lane: flick the ball up the ramp, over the hop and into the rings, 10 to 50, or a 100 pocket in the top corners (in 3D on Hound 1.3.0). Nine balls a game; one game a day is free, and every 1,500 Move points opens another, up to 3. Your best game each day counts. Cardio Move points earn a hot ball (double points) and strength a big ball. In a Global, every ball pays Paw Coins for the Prize Counter.',
     tint: '#2c1f5c',
     iconColor: '#ffd24a',
   },
@@ -410,7 +411,7 @@ export const CHALLENGE_GROUPS: {
   sub: string;
   sections: { title?: string; kinds: ChallengeKind[] }[];
 }[] = [
-  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'hoops', 'baseball', 'horse'] }] },
+  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'ramproll', 'hoops', 'baseball', 'horse'] }] },
   { id: 'one', label: 'One on one', chip: '1 on 1', sub: 'You against one friend, turn by turn.', sections: [{ kinds: ['chess', 'tictacgo', 'rally', 'bout'] }] },
   {
     id: 'group',

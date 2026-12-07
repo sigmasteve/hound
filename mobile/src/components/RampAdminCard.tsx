@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
 import { Card } from './Card';
+import { HowToPlayAdminLine } from './HowToPlay';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getRampOverview, type RampOverview } from '../challenges/rampApi';
@@ -36,6 +37,7 @@ export function RampAdminCard({ onChanged }: { onChanged?: (o: RampOverview) => 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Ramp Roll</Text>
+      <HowToPlayAdminLine game="ramproll" />
       {data === undefined ? (
         <ActivityIndicator color={colors.accent} />
       ) : data === null ? (

@@ -126,6 +126,8 @@ export interface RampLanding {
   v: number;
   ring: number;
   outcome: 'short' | 'pocket' | 'ring' | 'bounce' | 'over' | 'miss';
+  // 0345: the side wall it bounced off first (-1 left, 1 right, 0 none).
+  wall: number;
 }
 
 export interface RampRollResult {
@@ -155,7 +157,7 @@ export async function rampRoll(challengeId: string, angle: number, speed: number
     points: num(d?.points),
     coins: num(d?.coins),
     perk: d?.perk ?? null,
-    landing: { u: num(r.u), v: num(r.v), ring: num(r.ring), outcome: (r.outcome ?? 'miss') as RampLanding['outcome'] },
+    landing: { u: num(r.u), v: num(r.v), ring: num(r.ring), outcome: (r.outcome ?? 'miss') as RampLanding['outcome'], wall: num(r.wall) },
     state: toRampState(d?.state),
   };
 }
@@ -271,7 +273,7 @@ export function rampSummary(o: RampOverview): string {
 // degrees either way is all of it), as before.
 export const HOP_SPREAD = 0.3;
 
-function flickSpeed(points: { x: number; y: number; t: number }[]): number {
+export function flickSpeed(points: { x: number; y: number; t: number }[]): number {
   let v = 0;
   let j = 0;
   for (let i = 1; i < points.length; i++) {
@@ -313,7 +315,8 @@ export function flickToRoll(points: { x: number; y: number; t: number }[], view?
 
 export function rampLine(r: { ring: number; points: number; perk: RampPerk | null; landing: RampLanding }): string {
   if (r.landing.outcome === 'short') return 'Too soft: it rolled back';
-  if (r.ring === 0) return 'Off the rings';
-  if (r.ring === 100) return r.perk === 'hot' ? 'Corner pocket! 100 × 2' : 'Corner pocket! 100';
-  return `${r.ring}${r.perk === 'hot' ? ' × 2' : ''}${r.landing.outcome === 'bounce' || r.landing.outcome === 'over' ? ' off the board' : ''}`;
+  const wall = r.landing.wall ? 'Off the wall! ' : '';
+  if (r.ring === 0) return wall + 'Off the rings';
+  if (r.ring === 100) return wall + (r.perk === 'hot' ? 'Corner pocket! 100 × 2' : 'Corner pocket! 100');
+  return `${wall}${r.ring}${r.perk === 'hot' ? ' × 2' : ''}${r.landing.outcome === 'bounce' || r.landing.outcome === 'over' ? ' off the board' : ''}`;
 }

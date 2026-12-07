@@ -5,6 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeftIcon, ArrowUpIcon, CoinsIcon, LockSimpleIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { RAMP_HOW_TO } from '../components/ramp/howTo';
 import { FlickSurface } from '../components/FlickSurface';
 import { R, RampArt, T, rampView } from '../components/ramp/RampArt';
 import { useTheme } from '../theme/ThemeContext';
@@ -12,8 +14,14 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
 import { useStepsWord } from '../challenges/stepsWord';
 import { buzz } from '../celebrate/feedback';
-import { HOP_SPREAD, flickToRoll, getRampState, rampLine, rampRoll, type RampMode, type RampPerk, type RampRollResult, type RampState } from '../challenges/rampApi';
+import { HOP_SPREAD, flickSpeed, flickToRoll, getRampState, rampLine, rampRoll, type RampMode, type RampPerk, type RampRollResult, type RampState } from '../challenges/rampApi';
 import { ordinal } from '../challenges/lanesApi';
+import { HAS_3D } from '../health/nativeBuild';
+import { getKennel, type Kennel } from '../kennel/kennelApi';
+import { houndLookOf } from '../fetchTrail/houndLook';
+import { flick3DAngle, guide3D, ramp3DProjector, ramp3DTimes } from '../components/ramp/ramp3dGeom';
+import type { Ramp3DProps } from '../components/ramp/Ramp3D';
+import type { RampView } from '../components/ramp/rampWorld';
 
 // Ramp Roll (0314), at the lane: the nine balls of the game, the arcade lane
 // seen from behind the ball (RampArt, through perspective.ts), and, pinned
@@ -24,6 +32,26 @@ import { ordinal } from '../challenges/lanesApi';
 // a ring. The lane never scrolls away and the pad stays put (Steve's rule).
 
 type Phase = 'ready' | 'aim' | 'power' | 'waiting' | 'rolling' | 'result';
+
+// In 3D (Steve, Dec 2026: "build Ramp Roll 3D into the app"; mock-up
+// claude.ai/artifact/VTRzGvYgVKAkmHqV7yyHZ3): on a 1.3.0 build (HAS_3D) by
+// default, a 3D switch in the header kept on the phone; 2D before. The
+// cabinet is components/ramp/rampWorld.ts behind Ramp3D's lazy require; the
+// flick is read through its camera (ramp3dGeom.ts) and the replay runs at
+// the flick's speed. The server decides every ball either way.
+let Ramp3DView: React.ComponentType<Ramp3DProps> | null = null;
+function ramp3D(): React.ComponentType<Ramp3DProps> | null {
+  if (!HAS_3D) return null;
+  try {
+    // Only now: three and React Three Fiber load with it.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Ramp3DView) Ramp3DView = require('../components/ramp/Ramp3D').Ramp3D as React.ComponentType<Ramp3DProps>;
+  } catch {
+    return null;
+  }
+  return Ramp3DView;
+}
+const VIEW_KEY = 'hound.ramp.3d';
 
 const MODE_KEY = 'hound.ramp.rollWith';
 const UP_MS = 900;
@@ -92,6 +120,10 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   const [aim, setAim] = useState(0);
   const [roll, setRoll] = useState<RampRollResult | null>(null);
   const [rollAngle, setRollAngle] = useState(0);
+  const [rollSpeed, setRollSpeed] = useState(0);
+  const [in3D, setIn3D] = useState(HAS_3D);
+  const howTo = useHowToPlay(RAMP_HOW_TO);
+  const [kennel, setKennel] = useState<Kennel | null>(null);
   const [rollAt, setRollAt] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const busy = useRef(false);
@@ -101,7 +133,24 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
     AsyncStorage.getItem(MODE_KEY)
       .then((m) => (m === 'flick' || m === 'meters') && setModeState(m))
       .catch(() => {});
+    if (!HAS_3D) return;
+    AsyncStorage.getItem(VIEW_KEY)
+      .then((v) => v === '0' && setIn3D(false))
+      .catch(() => {});
+    getKennel()
+      .then(setKennel)
+      .catch(() => {});
   }, []);
+  const look3D = useMemo(() => houndLookOf(kennel), [kennel]);
+  const Three = in3D ? ramp3D() : null;
+  const flip3D = () => {
+    if (phase !== 'ready') return;
+    const next = !in3D;
+    setIn3D(next);
+    AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
+  };
+  // How long a replay runs: in 3D it rolls at the flick's speed.
+  const replayLen = (r: RampRollResult) => (Three ? ramp3DTimes(r, rollAngle, rollSpeed).total : replayMs(r));
   const setMode = (m: RampMode) => {
     setModeState(m);
     setPhase('ready');
@@ -127,8 +176,8 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   useEffect(() => {
     let until = 0;
     if (phase === 'aim' || phase === 'power') until = Infinity;
-    else if (phase === 'rolling' && roll) until = rollAt + replayMs(roll);
-    else if (phase === 'result' && roll) until = rollAt + replayMs(roll) + RESULT_MS;
+    else if (phase === 'rolling' && roll) until = rollAt + replayLen(roll);
+    else if (phase === 'result' && roll) until = rollAt + replayLen(roll) + RESULT_MS;
     if (Date.now() >= until) return;
     let raf = 0;
     const tick = () => {
@@ -164,6 +213,7 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
       const r = await rampRoll(challengeId, angle, speed, perk, m);
       setRoll(r);
       setRollAngle(angle);
+      setRollSpeed(speed);
       setRollAt(Date.now());
       setNow(Date.now());
       setPhase('rolling');
@@ -189,11 +239,25 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   // lane to the hop, then the column of the target it lands in (how high
   // is the flick's speed).
   const view = useMemo(() => (size.w > 0 ? rampView(size.w, size.h) : null), [size.w, size.h]);
+  // In 3D, through the camera at the lane (ramp3dGeom.ts).
+  const view3D = useMemo(() => (size.w > 0 && Three ? ramp3DProjector(size.w, size.h) : null), [size.w, size.h, Three]);
+  const flick3D = (local: { x: number; y: number; t: number }[]) => {
+    if (!view3D || local.length < 2) return null;
+    const a = local[0];
+    const b = local[local.length - 1];
+    if (b.y - a.y > -30 || Math.hypot(b.x - a.x, b.y - a.y) < 40) return null;
+    const angle = flick3DAngle(local, view3D);
+    return angle == null ? null : { angle, speed: flickSpeed(local) };
+  };
   const onFlick = (_page: { x: number; y: number; t: number }[], local: { x: number; y: number; t: number }[]) => {
-    const r = flickToRoll(local, view ?? undefined);
+    const r = view3D ? flick3D(local) : flickToRoll(local, view ?? undefined);
     if (r) send(r.angle, r.speed, 'flick');
   };
   const flickPath = (local: { x: number; y: number; t: number }[]) => {
+    if (view3D) {
+      const r = flick3D(local);
+      return r ? guide3D(r.angle, view3D) : null;
+    }
     if (!view) return null;
     const r = flickToRoll(local, view);
     if (!r || r.hopX == null) return null;
@@ -236,7 +300,16 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   }
 
   const playing = (phase === 'rolling' || phase === 'result') && roll;
-  const ms = playing ? Math.min(now - rollAt, replayMs(roll)) : 0;
+  const ms = playing ? Math.min(now - rollAt, replayLen(roll)) : 0;
+  // What the 3D cabinet shows (read each frame by the world).
+  const view3DNow = (): RampView => ({
+    holding,
+    perk,
+    play: playing && roll ? { roll, angle: rollAngle, speed: rollSpeed, perk: roll.perk, at: rollAt } : null,
+    lit: phase === 'result' && roll && roll.ring > 0 ? roll.ring : null,
+    score: shownScore,
+    ballNo: s.next.done ? null : s.next.ball,
+  });
   const ball: BallDraw | null =
     playing && size.w > 0 ? ballAt(roll, rollAngle, ms, size.w, size.h) : holding ? null : phase === 'ready' || phase === 'aim' || phase === 'power' ? { lane: [0.5, 0.95], hot: perk === 'hot', size: perk === 'big' ? 1.25 : 1 } : null;
   // The game on show: the one being played, or the last one once the day's done.
@@ -258,7 +331,7 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <Header styles={styles} colors={colors} onBack={onBack} />
+      <Header styles={styles} colors={colors} onBack={onBack} in3D={!!Three} onFlip3D={ramp3D() ? flip3D : undefined} />
       <View style={styles.strip}>
         <Text style={styles.small}>
           Day {s.dayNo} of {s.days} · best today {s.todayScore}
@@ -280,7 +353,9 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
       </View>
 
       <View style={styles.lane} onLayout={onLayout}>
-        {size.w > 0 && (
+        {size.w > 0 && Three ? (
+          <Three w={size.w} h={size.h} look={look3D} view={view3DNow} />
+        ) : size.w > 0 && (
           <RampArt
             w={size.w}
             h={size.h}
@@ -305,6 +380,8 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
             <Text style={styles.bannerText}>{banner}</Text>
           </View>
         )}
+        {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', left: 10, top: 10 }} />}
+        {phase === 'ready' && howTo.open && <HowToPlayCard guide={RAMP_HOW_TO} onClose={howTo.close} />}
       </View>
 
       <View style={styles.controls}>
@@ -395,13 +472,25 @@ function Meter({ label, value, min, max, green, ticks, styles, colors }: { label
   );
 }
 
-function Header({ styles, colors, onBack }: { styles: Styles; colors: Palette; onBack: () => void }) {
+function Header({ styles, colors, onBack, in3D, onFlip3D }: { styles: Styles; colors: Palette; onBack: () => void; in3D?: boolean; onFlip3D?: () => void }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
         <ArrowLeftIcon size={22} color={colors.accent} />
       </Pressable>
       <Text style={styles.title}>Ramp Roll</Text>
+      {onFlip3D && (
+        <Pressable
+          onPress={onFlip3D}
+          style={[styles.toggle, in3D && styles.toggleOn]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: !!in3D }}
+          accessibilityLabel="3D"
+          hitSlop={6}
+        >
+          <Text style={[styles.toggleText, in3D && { color: '#fff' }]}>3D</Text>
+        </Pressable>
+      )}
       <HomeButton />
     </View>
   );
@@ -413,6 +502,9 @@ function makeStyles(colors: Palette) {
     root: { flex: 1, backgroundColor: colors.bg },
     header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
     title: { flex: 1, textAlign: 'center', fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
+    toggle: { marginRight: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: withAlpha(colors.accent, 0.6) },
+    toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    toggleText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.accentActive },
     error: { padding: 20, color: colors.amber },
     strip: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 12, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface },
     stripBold: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.text },
