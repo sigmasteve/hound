@@ -871,7 +871,15 @@ them, so a ride after the last visit to Today never reached Move, and a
 Move points challenge's day counts them as its steps arrive), then the
 phone's daily steps into `progress_snapshots` for each challenge, plus
 today's total into `daily_step_totals`. Move runs it when it opens and
-reads again when it's done; the background sync sends the workouts too. Main runs it (`useAppSync`) when Hound opens, every
+reads again when it's done; the background sync sends the workouts too.
+What Health handed over and the server's answer are kept on the phone
+(`workouts/workoutSyncLog.ts`) and shown on You → Health data
+(`WorkoutSyncCard`: by app, sent, the refusal, Sync workouts now). Apple
+Health never says an app can't read workouts, it hands over only the
+app's own: after 1.3.0 asked to save workouts on its own, Workouts left
+Steve's read list (Dec 2026). Every iPhone request for saving now asks for
+`READ_TYPES` too, and when Health returns only Hound's own, Move and the
+card say so with Ask Apple Health again (`requestWorkoutAccess`). Main runs it (`useAppSync`) when Hound opens, every
 time it comes back to the front (whatever tab or screen is showing; Main
 draws only the current tab, so Today can't be relied on) and every 10
 minutes while it's open; Today calls it too and waits for it before
