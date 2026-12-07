@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, type AppStateStatus, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, AppState, type AppStateStatus, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -50,6 +50,7 @@ import type { MainTab } from '../navigation/types';
 import { useAuth } from '../auth/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { APP_VERSION } from '../lib/appVersion';
+import { resolveBannerMessage as resolveBanner } from '../lib/bannerTemplate';
 import { supabaseChallengesProvider, hasLoggedProgressToday, loadBoardInputs } from '../challenges/supabaseChallenges';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 import type { Friend } from '../friends/types';
@@ -309,56 +310,9 @@ interface TodayChallengesCache {
 const URL_PATTERN = /(https?:\/\/[^\s]+)/gi;
 const URL_TRAILING_PUNCTUATION = /[.,!?)'"]+$/;
 
-// Lets an admin write "{version}" in the banner message (see
-// AdminScreen's "Home banner" card) and have it read as this device's
-// own installed app version — the same value SettingsScreen shows as
-// "Hound v{APP_VERSION}" — rather than a version the admin has to
-// remember to type by hand and then update again on every release.
-function withVersionPlaceholder(message: string): string {
-  return message.replace(/\{version\}/g, APP_VERSION);
-}
-
-// A tiny extension of the same idea: an admin can write a whole
-// {if version=X}...{elseif version=Y}...{else}...{/if} block to show a
-// different message per installed version — e.g. nudging anyone still
-// on 0.9.0 to update, while 0.10.0 gets a "try the new Bones shop"
-// message instead. version is matched by exact string equality against
-// APP_VERSION (same value {version} itself interpolates), any number of
-// {elseif} branches is fine, and {else} is optional — if nothing
-// matches and there's no {else}, the banner resolves to nothing and
-// just doesn't show for that version, same as if it were disabled.
-//
-// Deliberately whole-message, not embeddable mid-sentence: a message
-// with no {if} block at all (the common case) is returned completely
-// unchanged, so every banner written before this existed keeps working
-// exactly as it did.
-interface ConditionalBranch {
-  version: string | null; // null = the {else} branch
-  text: string;
-}
-
-function parseConditionalBranches(raw: string): ConditionalBranch[] | null {
-  const match = raw.match(/\{if\s+version\s*=\s*([^}]+)\}([\s\S]*)\{\/if\}/i);
-  if (!match) return null;
-  const parts = match[2].split(/(\{elseif\s+version\s*=\s*[^}]+\}|\{else\})/i);
-  const branches: ConditionalBranch[] = [{ version: match[1].trim(), text: parts[0] }];
-  for (let i = 1; i < parts.length; i += 2) {
-    const elseifVersion = parts[i].match(/\{elseif\s+version\s*=\s*([^}]+)\}/i)?.[1];
-    branches.push({ version: elseifVersion ? elseifVersion.trim() : null, text: parts[i + 1] ?? '' });
-  }
-  return branches;
-}
-
-// The one function anything displaying the banner should call — resolves
-// any {if version=...} block down to plain text (or passes a plain
-// message through untouched), then applies {version} interpolation to
-// whichever text actually won.
-function resolveBannerMessage(raw: string): string {
-  const branches = parseConditionalBranches(raw);
-  if (!branches) return withVersionPlaceholder(raw);
-  const matched = branches.find((b) => b.version === APP_VERSION) ?? branches.find((b) => b.version === null);
-  return withVersionPlaceholder((matched?.text ?? '').trim());
-}
+// The banner's {if platform=ios version!=1.3.0}...{/if} blocks and
+// {version}: lib/bannerTemplate.ts, resolved for this phone.
+const resolveBannerMessage = (raw: string) => resolveBanner(raw, { version: APP_VERSION, platform: Platform.OS });
 
 function linkifyBannerText(resolved: string, linkColor: string): React.ReactNode[] {
   return resolved
