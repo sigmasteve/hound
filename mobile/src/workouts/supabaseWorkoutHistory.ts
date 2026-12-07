@@ -20,9 +20,13 @@ function requireClient() {
 // reasoning ChallengeDetailScreen's syncFromDevice and the steps sync
 // already rely on.
 export async function recordWorkoutHistory(userId: string, workouts: WorkoutSample[], health?: HealthProvider): Promise<void> {
-  // Workouts logged by hand are already on the server (0204), and the
-  // server won't take one written from here.
-  workouts = workouts.filter((w) => w.source !== 'manual');
+  // Workouts logged by hand (0204) and Hound's own timed and recorded
+  // sessions ('hound', 0270 / 0317) are already on the server, merged into
+  // the phone's list by withLoggedWorkouts, and the server won't take either
+  // from here. Sending a 'hound' one was refused, and that stopped every
+  // batch after it: a Peloton ride never arrived on the day Hound recorded
+  // walks (Steve, Dec 2026: "Cycling is missing").
+  workouts = workouts.filter((w) => w.source !== 'manual' && w.source !== 'hound');
   if (workouts.length === 0) return;
   const client = requireClient();
   const row = (w: WorkoutSample) => ({
@@ -78,6 +82,8 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
     const key = Object.keys(r).sort().join(',');
     batches.set(key, [...(batches.get(key) ?? []), r]);
   }
+  // Every batch is tried: one refused doesn't keep the others from arriving.
+  let failed: string | null = null;
   for (const batch of batches.values()) {
     let { error } = await client.from('workout_history').upsert(batch, { onConflict: 'user_id,source_id' });
     // Before 0280 (effort), 0293 (app) or 0308 (signals) is run: send the rest.
@@ -86,8 +92,9 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
         .from('workout_history')
         .upsert(batch.map(({ effort: _e, app: _a, signals: _s, ...rest }) => rest), { onConflict: 'user_id,source_id' }));
     }
-    if (error) throw new Error(error.message);
+    if (error) failed = failed ?? error.message;
   }
+  if (failed) throw new Error(failed);
 }
 
 // What counts as a walking minute (Admin → Bones → Move points; 0280).
