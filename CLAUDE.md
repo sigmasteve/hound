@@ -895,6 +895,26 @@ person's day, kept). Admin → Overview → Status → Time in Hound
 (`admin_time_in_app_person`). A new screen shows up by its route name.
 The privacy policy says so (site/privacy.html, "How you use the app").
 
+## Where people are
+
+Countries (0350, Steve, Dec 2026: "I'm going to get ready to market this
+worldwide ... folks in India or Europe or even Canada"), from the phone,
+no GPS: `profiles.time_zone` (sent on every open, by name, so
+America/Toronto is Canada and America/New_York the US) and
+`profiles.region` (the phone's region setting, "en-CA" → CA,
+`phoneRegion()` in `auth/launchReport.ts` through `note_region`, its own
+call so a server without it can't spoil the launch update).
+`country_of(time_zone, region)` reads the zone first (`tz_countries`,
+from the tz database's zone.tab and its old aliases like Asia/Calcutta and
+US/Eastern), the region when the zone says nothing (UTC). Admin →
+Overview → Status → Where people are (`admin_where_overview`: people,
+active and new this week by country, the top time zones with the time
+there now, phones set up in one country and now in another), test
+accounts left out. The privacy policy says so. Stores report installs by
+country themselves (App Store Connect → Analytics, Play Console →
+Statistics), and the website's campaign links (`site/store-links.js`)
+split them by channel.
+
 ## Step sync
 
 Steps reach every running challenge through `syncAllChallenges`

@@ -144,6 +144,8 @@ import { SportBonusAdminCard } from '../components/SportBonusAdminCard';
 import { LoggedWorkoutsAdminCard } from '../components/LoggedWorkoutsAdminCard';
 import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
+import { WhereAdminCard } from '../components/WhereAdminCard';
+import { whereSummary } from '../admin/whereOverview';
 import { PowerUsersPanel } from '../components/PowerUsersPanel';
 import { GlobalMembersPanel } from '../components/GlobalMembersPanel';
 import { AnnounceGlobalPanel, announceLine } from '../components/AnnounceGlobalPanel';
@@ -354,6 +356,7 @@ export function AdminScreen({
   // The Not seeing steps fold's line (0205).
   const [healthZeroLine, setHealthZeroLine] = useState<string | null>(null);
   const [autoJoinLine, setAutoJoinLine] = useState<string | null>(null);
+  const [whereLine, setWhereLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
   const [rouletteLine, setRouletteLine] = useState<string | null>(null);
@@ -1218,6 +1221,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="New users in Global challenges" summary={autoJoinLine ?? 'Auto-joined, played, left'}>
                     <AutoJoinAdminCard onChanged={(o) => setAutoJoinLine(autoJoinSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Where people are" summary={whereLine ?? 'Countries, from each phone’s time zone'}>
+                    <WhereAdminCard onChanged={(o) => setWhereLine(whereSummary(o))} />
                   </AdminFold>
                   </>
                 )}
