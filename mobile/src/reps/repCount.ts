@@ -169,9 +169,12 @@ export interface PoseCounterState {
   // 0 at the start of a rep, 1 at its far end (the depth bar).
   depth: number;
   seenAt: number;
+  // Reps that turned back before the far end (each one showed the cue):
+  // the coach's "lower!", and a × among the paw stamps.
+  shallow: number;
 }
 
-export const newPoseCounter = (): PoseCounterState => ({ reps: 0, phase: 'unknown', smoothed: null, furthest: null, cue: null, depth: 0, seenAt: 0 });
+export const newPoseCounter = (): PoseCounterState => ({ reps: 0, phase: 'unknown', smoothed: null, furthest: null, cue: null, depth: 0, seenAt: 0, shallow: 0 });
 
 export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: number): PoseCounterState {
   const rule = ex.pose;
@@ -183,7 +186,7 @@ export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: nu
   const atStart = rule.startAbove ? v >= rule.start : v <= rule.start;
   const atMid = rule.startAbove ? v <= rule.mid : v >= rule.mid;
   const depth = Math.max(0, Math.min(1, (v - rule.start) / (rule.mid - rule.start)));
-  let { reps, phase, furthest, cue } = st;
+  let { reps, phase, furthest, cue, shallow } = st;
   const further = (a: number, b: number | null) => (b == null ? a : rule.startAbove ? Math.min(a, b) : Math.max(a, b));
   if (phase === 'unknown') {
     if (atStart) phase = 'start';
@@ -195,7 +198,10 @@ export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: nu
     } else if (atStart && furthest != null) {
       // Back to the start without getting there: say how to.
       const halfway = (rule.start + rule.mid) / 2;
-      if (rule.startAbove ? furthest < halfway + (rule.start - rule.mid) * 0.25 : furthest > halfway - (rule.mid - rule.start) * 0.25) cue = rule.cue;
+      if (rule.startAbove ? furthest < halfway + (rule.start - rule.mid) * 0.25 : furthest > halfway - (rule.mid - rule.start) * 0.25) {
+        cue = rule.cue;
+        shallow += 1;
+      }
       furthest = null;
     }
   } else if (phase === 'mid' && atStart) {
@@ -203,7 +209,7 @@ export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: nu
     reps += 1;
     furthest = null;
   }
-  return { reps, phase, smoothed: v, furthest, cue, depth, seenAt: t };
+  return { reps, phase, smoothed: v, furthest, cue, depth, seenAt: t, shallow };
 }
 
 // ── The phone's motion ──

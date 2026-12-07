@@ -7,7 +7,8 @@ import { getCelebratePrefs } from './prefs';
 // native). The sounds are made for Hound (assets/sounds): a party horn when
 // every goal is done, a pop for one goal, a sad trombone for a missed day.
 // Kennel Lanes' own (Dec 2026, synthesized for Hound): the ball's roll,
-// the pins' crash in three sizes, and a gutter ball.
+// the pins' crash in three sizes, and a gutter ball. The rep coach's yip,
+// bark, whine and howl (0348).
 export type CelebrateSound =
   | 'party'
   | 'pop'
@@ -16,7 +17,11 @@ export type CelebrateSound =
   | 'lanesCrashSmall'
   | 'lanesCrashMid'
   | 'lanesCrashBig'
-  | 'lanesGutter';
+  | 'lanesGutter'
+  | 'repsYip'
+  | 'repsBark'
+  | 'repsWhine'
+  | 'repsHowl';
 
 const SOURCES: Record<CelebrateSound, number> = {
   party: require('../../assets/sounds/party.m4a'),
@@ -27,6 +32,11 @@ const SOURCES: Record<CelebrateSound, number> = {
   lanesCrashMid: require('../../assets/sounds/lanes_crash_mid.m4a'),
   lanesCrashBig: require('../../assets/sounds/lanes_crash_big.m4a'),
   lanesGutter: require('../../assets/sounds/lanes_gutter.m4a'),
+  // The rep coach (0348, synthesized: scripts/sounds/make_reps_sounds.py).
+  repsYip: require('../../assets/sounds/reps_yip.m4a'),
+  repsBark: require('../../assets/sounds/reps_bark.m4a'),
+  repsWhine: require('../../assets/sounds/reps_whine.m4a'),
+  repsHowl: require('../../assets/sounds/reps_howl.m4a'),
 };
 
 let audioModeSet = false;

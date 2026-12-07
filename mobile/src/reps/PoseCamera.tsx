@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
+import Svg from 'react-native-svg';
+import { DogBone } from './DogBone';
 import { Camera, useCameraDevice, useCameraPermission, useFrameOutput, type Frame } from 'react-native-vision-camera';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { TensorflowModel } from 'react-native-fast-tflite';
@@ -155,18 +156,13 @@ export function PoseCamera({
       <Camera style={StyleSheet.absoluteFill} device={device} isActive outputs={[output]} resizeMode="cover" />
       {map && pose && (
         <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+          {/* The skeleton in dog bones (0348), thicker on a bigger screen. */}
           {BONES.map(([a, b]) => {
             if (pose.kp[a * 3 + 2] < 0.3 || pose.kp[b * 3 + 2] < 0.3) return null;
             const p = map(pose.kp[a * 3], pose.kp[a * 3 + 1]);
             const q = map(pose.kp[b * 3], pose.kp[b * 3 + 1]);
-            return <Line key={`${a}-${b}`} x1={p.X} y1={p.Y} x2={q.X} y2={q.Y} stroke="#b9f2d4" strokeWidth={3} strokeLinecap="round" />;
+            return <DogBone key={`${a}-${b}`} x1={p.X} y1={p.Y} x2={q.X} y2={q.Y} t={Math.max(5, Math.min(12, view.w / 60))} />;
           })}
-          {Array.from({ length: 17 }, (_, k) => k)
-            .filter((k) => k >= 5 && pose.kp[k * 3 + 2] >= 0.3)
-            .map((k) => {
-              const p = map(pose.kp[k * 3], pose.kp[k * 3 + 1]);
-              return <Circle key={k} cx={p.X} cy={p.Y} r={6} fill="#fff" stroke="#2f9e6a" strokeWidth={2.5} />;
-            })}
         </Svg>
       )}
     </View>

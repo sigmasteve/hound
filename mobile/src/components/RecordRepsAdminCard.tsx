@@ -65,6 +65,12 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
     ['Counted reps this week', `${p.people7d} people · ${p.sets7d} sets · ${p.reps7d.toLocaleString()} reps`],
     ['How sets were counted', `Camera ${p.cameraSets7d} · Phone’s motion ${p.motionSets7d}`],
     ['Sets fixed with −1 / +1', `${p.adjustedSets7d} of ${p.sets7d}`],
+    // 0348: the hound coach.
+    ['Coach this week (sets)', (['hype', 'drill', 'roast'] as const).map((c) => `${{ hype: 'Hype', drill: 'Drill sergeant', roast: 'Roast me' }[c]} ${p.coach7d[c]?.sets ?? 0}`).join(' · ')],
+    ['Picked a coach other than Hype, ever', `${p.coachChangedPeople} ${p.coachChangedPeople === 1 ? 'person' : 'people'}`],
+    ['Reps too shallow to count this week', `${p.shallow7d}`],
+    ['Sets counted across the room', `${p.acrossSets7d}`],
+    ['Sets with the barks off', `${p.quietSets7d}`],
     ['Top exercises', p.exercises7d.length ? p.exercises7d.map((e) => `${e.exercise} ${e.sets}`).join(' · ') : '–'],
     ['Problems this week', ev.length ? ev.map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(' · ') : 'None'],
   ];
