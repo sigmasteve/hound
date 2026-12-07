@@ -6,6 +6,7 @@ import { AndroidLogoIcon, AppleLogoIcon, ArrowsClockwiseIcon, PawPrintIcon } fro
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataSourcesCard } from '../components/DataSourcesCard';
+import { WorkoutSyncCard } from '../components/WorkoutSyncCard';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
@@ -176,6 +177,9 @@ export function ConnectScreen({
           />
         </Card>
       )}
+
+      {/* What Health handed over and what reached Hound (Dec 2026). */}
+      {alreadyAuthorized && <WorkoutSyncCard health={health} />}
 
       {/* Android: which apps are actually sharing, and a setup checklist
           (health/dataSources.ts). Sample data shows the same card off

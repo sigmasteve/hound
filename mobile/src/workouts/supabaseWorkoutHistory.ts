@@ -3,6 +3,7 @@ import type { HealthProvider, WorkoutSample } from '../health/types';
 import { phoneStepsBetween } from './loggedWorkouts';
 import { wantsEffort, workoutEffort, type WorkoutEffort } from './workoutEffort';
 import { wantsSignals } from '../health/workoutSignals';
+import { noteWorkoutSync } from './workoutSyncLog';
 
 // Persists WorkoutSample rows (read live from HealthKit/Health Connect
 // via getRecentWorkouts()) so there's a real history to analyze later —
@@ -26,8 +27,31 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   // from here. Sending a 'hound' one was refused, and that stopped every
   // batch after it: a Peloton ride never arrived on the day Hound recorded
   // walks (Steve, Dec 2026: "Cycling is missing").
-  workouts = workouts.filter((w) => w.source !== 'manual' && w.source !== 'hound');
-  if (workouts.length === 0) return;
+  // What Health handed over, by app, for You → Health data (workoutSyncLog.ts).
+  const fromHealth = workouts.filter((w) => w.source !== 'manual' && w.source !== 'hound');
+  const byApp: Record<string, number> = {};
+  for (const w of [...fromHealth, ...fromHealth.flatMap((x) => x.copies ?? [])]) {
+    const a = w.app ?? 'Unknown app';
+    byApp[a] = (byApp[a] ?? 0) + 1;
+  }
+  const other = fromHealth
+    .flatMap((w) => [w, ...(w.copies ?? [])])
+    .filter((w) => w.app !== 'Hound')
+    .sort((a, b) => b.when.getTime() - a.when.getTime())[0];
+  const log = (sent: number, error: string | null) =>
+    noteWorkoutSync({
+      at: new Date().toISOString(),
+      read: Object.values(byApp).reduce((n, x) => n + x, 0),
+      byApp,
+      sent,
+      error,
+      newestOther: other ? { name: other.name, app: other.app ?? 'Unknown app', when: other.when.toISOString() } : null,
+    });
+  workouts = fromHealth;
+  if (workouts.length === 0) {
+    await log(0, null);
+    return;
+  }
   const client = requireClient();
   const row = (w: WorkoutSample) => ({
     user_id: userId,
@@ -94,6 +118,7 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
     }
     if (error) failed = failed ?? error.message;
   }
+  await log([...batches.values()].reduce((n, b) => n + b.length, 0), failed);
   if (failed) throw new Error(failed);
 }
 
