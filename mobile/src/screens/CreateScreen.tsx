@@ -17,6 +17,7 @@ import {
   DevicesIcon,
   GlobeHemisphereWestIcon,
   LockSimpleIcon,
+  MagnifyingGlassIcon,
   QrCodeIcon,
   UsersThreeIcon,
   TrophyIcon,
@@ -24,6 +25,7 @@ import {
   XIcon,
 } from 'phosphor-react-native';
 import { THREE_D_KINDS } from '../discover/discoverCatalog';
+import { WHAT_NAMES, WHO_NAMES, pickFiltering, pickMatches, type PickFilter, type PickWhat, type PickWho } from '../create/pickFilters';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { Button } from '../components/Button';
@@ -34,7 +36,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { huntKindName } from '../challenges/present';
 import { useLabels } from '../labels/LabelsContext';
 import { font, TINT_N, withAlpha, type Palette } from '../theme/tokens';
-import { CHALLENGE_GROUPS, CHALLENGE_TYPES, GAME_TAGS, type ChallengeGroupId, type ChallengeKind, type GameTagTone } from '../data/sampleData';
+import { CHALLENGE_GROUPS, CHALLENGE_TYPES, GAME_TAGS, type ChallengeKind, type GameTagTone } from '../data/sampleData';
 import { CHALLENGE_KIND_ICON } from '../data/challengeIcons';
 import { COURSES, courseById, formatMiles } from '../journeys/courses';
 import { JourneyMap } from '../journeys/JourneyMap';
@@ -808,34 +810,42 @@ export function CreateScreen({
   // "Pick the game" (Nov 2026): the groups that have something to show
   // here (a global or community challenge offers fewer games), the jump
   // chips that pin to the top, and Play again.
-  // Only the 3D games (Steve, Dec 2026: "We should have a filter on new
-  // challenges for 3D challenges"), from the chip row.
-  const [only3D, setOnly3D] = useState(false);
-  const kindShown = (k: ChallengeKind) =>
-    (!only3D || THREE_D_KINDS.has(k)) &&
+  // Above the list below, which reads it as it's worked out.
+  const lockedAt = (kind: ChallengeKind): number | null => {
+    // Unlock gates are about a player's own progress — they don't apply
+    // to an admin publishing for everyone.
+    if (global) return null;
+    const unlockBones = unlockGates[kind];
+    if (unlockBones === undefined) return null;
+    return bonesEarnedTotal === null || bonesEarnedTotal < unlockBones ? unlockBones : null;
+  };
+
+  // Find a game (Steve, Dec 2026, option A of
+  // claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY): a search, who's playing and
+  // what kind (3D among them), and only the games you can start, unless
+  // "Ready to start only" is turned off (create/pickFilters.ts).
+  const [pick, setPick] = useState<PickFilter>({ query: '', who: null, what: null });
+  const [readyOnly, setReadyOnly] = useState(true);
+  const filtering = pickFiltering(pick);
+  const pickText = (k: ChallengeKind) => {
+    const t = CHALLENGE_TYPES.find((ct) => ct.id === k);
+    return [t?.name ?? k, TAGLINES[k] ?? '', t?.desc ?? ''];
+  };
+  // The games this kind of challenge offers at all.
+  const kindOffered = (k: ChallengeKind) =>
     // A Global: its kinds. A community challenge: the ones the server takes (0335 added Putt-Putt).
     (!crowd || (global ? GLOBAL_KINDS.includes(k) : COMMUNITY_KINDS.includes(k))) &&
     // Pack Wars: invite-only games for admins while it's tested (global
     // ones come from the templates above); never a community challenge.
     (k !== 'packs' || (!!user?.isAdmin && !community));
+  // Offered and matching the search and filters, before Bones.
+  const kindMatching = (k: ChallengeKind) => kindOffered(k) && pickMatches(k, pick, pickText(k));
+  const kindShown = (k: ChallengeKind) => kindMatching(k) && (!readyOnly || lockedAt(k) === null);
   const visibleGroups = CHALLENGE_GROUPS.map((g) => ({
     ...g,
     sections: g.sections.map((sec) => ({ ...sec, kinds: sec.kinds.filter(kindShown) })).filter((sec) => sec.kinds.length > 0),
   })).filter((g) => g.sections.length > 0);
   const scrollRef = useRef<ScrollView>(null);
-  const [scrollY, setScrollY] = useState(0);
-  const [step1Y, setStep1Y] = useState(0);
-  const [chipsY, setChipsY] = useState<number | null>(null);
-  const groupYs = useRef<Partial<Record<ChallengeGroupId, number>>>({});
-  const setGroupY = (id: ChallengeGroupId, y: number) => {
-    groupYs.current[id] = y;
-  };
-  const jumpTo = (id: ChallengeGroupId) => {
-    const y = groupYs.current[id];
-    if (y == null) return;
-    // Under the pinned chips.
-    scrollRef.current?.scrollTo({ y: Math.max(0, step1Y + y - 64), animated: true });
-  };
   // Play again: the last three kinds of game you made yourself (not ones
   // you were invited to), newest first, with the last one's name. Only
   // for a friends' challenge, and only games this list offers.
@@ -864,15 +874,6 @@ export function CreateScreen({
       live = false;
     };
   }, [user?.id]);
-
-  const lockedAt = (kind: ChallengeKind): number | null => {
-    // Unlock gates are about a player's own progress — they don't apply
-    // to an admin publishing for everyone.
-    if (global) return null;
-    const unlockBones = unlockGates[kind];
-    if (unlockBones === undefined) return null;
-    return bonesEarnedTotal === null || bonesEarnedTotal < unlockBones ? unlockBones : null;
-  };
 
   const applyTemplate = (t: GlobalTemplate) => {
     // Set the kind first: picking 75 Day seeds its own length (see the
@@ -1734,15 +1735,20 @@ export function CreateScreen({
   const playAgain =
     crowd || rematch
       ? []
-      : recentKinds.filter((r) => CHALLENGE_GROUPS.some((g) => g.sections.some((sec) => sec.kinds.includes(r.kind))) && kindShown(r.kind) && lockedAt(r.kind) === null).slice(0, 3);
+      : recentKinds.filter((r) => CHALLENGE_GROUPS.some((g) => g.sections.some((sec) => sec.kinds.includes(r.kind))) && kindOffered(r.kind) && lockedAt(r.kind) === null).slice(0, 3);
+  // The matching games still locked, hidden while "Ready to start only" is on.
+  const lockedMatching = readyOnly
+    ? CHALLENGE_GROUPS.flatMap((g) => g.sections.flatMap((sec) => sec.kinds))
+        .filter((k, i, all) => all.indexOf(k) === i && kindMatching(k) && lockedAt(k) !== null)
+        .sort((a, b) => (lockedAt(a) ?? 0) - (lockedAt(b) ?? 0))
+    : [];
+  const shownCount = visibleGroups.reduce((n, g) => n + g.sections.reduce((m, sec) => m + sec.kinds.length, 0), 0);
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
     <View style={{ flex: 1 }}>
     <ScrollView
       ref={scrollRef}
-      onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
-      scrollEventThrottle={32}
       contentContainerStyle={styles.container}
       // The list's "Or your own" field and the sponsor fields sit low on
       // the screen; without these the keyboard covers what's being typed.
@@ -1760,7 +1766,7 @@ export function CreateScreen({
       <Text style={text.eyebrow}>STEP {step} OF 3</Text>
 
       {step === 1 && (
-        <View style={{ gap: 20 }} onLayout={(e) => setStep1Y(e.nativeEvent.layout.y)}>
+        <View style={{ gap: 20 }}>
           {!global && !rematch && communityStatus?.enabled && (
             // Two clear choices (Steve, Dec 2026: "make that more prominent,
             // the difference between invite with friends and anyone with a
@@ -1865,7 +1871,7 @@ export function CreateScreen({
               </View>
             </View>
           )}
-          {playAgain.length > 0 && (
+          {playAgain.length > 0 && !filtering && (
             <View style={{ gap: 8 }}>
               <Text style={styles.groupLabel}>Play again</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
@@ -1899,14 +1905,38 @@ export function CreateScreen({
               </ScrollView>
             </View>
           )}
-          {(visibleGroups.length > 1 || only3D) && (
-            <View onLayout={(e) => setChipsY(e.nativeEvent.layout.y)}>
-              <GroupChips groups={visibleGroups} onJump={jumpTo} styles={styles} only3D={only3D} onToggle3D={() => setOnly3D((v) => !v)} />
+          {/* Find a game: search, who, what kind, and only what you can start. */}
+          <View style={{ gap: 10 }}>
+            <TextField
+              label=""
+              icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+              placeholder="Search: golf, race, bingo, chess…"
+              value={pick.query}
+              onChangeText={(query) => setPick((f) => ({ ...f, query }))}
+              returnKeyType="search"
+              autoCorrect={false}
+              accessibilityLabel="Search games"
+            />
+            <PickChips label="Who’s playing" options={WHO_NAMES} value={pick.who} onChange={(who) => setPick((f) => ({ ...f, who }))} styles={styles} />
+            <PickChips label="What kind" options={WHAT_NAMES} value={pick.what} onChange={(what) => setPick((f) => ({ ...f, what }))} styles={styles} />
+            <View style={styles.pickCountRow}>
+              <Text style={styles.pickCount}>{shownCount === 1 ? '1 game' : `${shownCount} games`}</Text>
+              {!global && Object.keys(unlockGates).length > 0 && (
+                <View style={styles.pickReady}>
+                  <Text style={styles.typeDesc}>Ready to start only</Text>
+                  <Switch
+                    value={readyOnly}
+                    onValueChange={setReadyOnly}
+                    trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }}
+                    accessibilityLabel="Ready to start only"
+                  />
+                </View>
+              )}
             </View>
-          )}
+          </View>
           {visibleGroups.map((group) => (
-            <View key={group.id} style={{ gap: 10 }} onLayout={(e) => setGroupY(group.id, e.nativeEvent.layout.y)}>
-              {visibleGroups.length > 1 && (
+            <View key={group.id} style={{ gap: 10 }}>
+              {visibleGroups.length > 1 && !filtering && (
                 <View style={{ gap: 2 }}>
                   <Text style={styles.groupLabel}>{group.label}</Text>
                   <Text style={styles.groupSub}>{group.sub}</Text>
@@ -1914,7 +1944,7 @@ export function CreateScreen({
               )}
               {group.sections.map((section, si) => (
               <View key={si} style={{ gap: 10 }}>
-                {!!section.title && <Text style={styles.sectionTitle}>{section.title}</Text>}
+                {!!section.title && !filtering && <Text style={styles.sectionTitle}>{section.title}</Text>}
                 {section.kinds
                   .map((kindId) => {
                   const t = CHALLENGE_TYPES.find((ct) => ct.id === kindId);
@@ -1991,6 +2021,25 @@ export function CreateScreen({
               ))}
             </View>
           ))}
+          {shownCount === 0 && (
+            <View style={styles.pickEmpty}>
+              <Text style={styles.typeName}>{lockedMatching.length > 0 ? 'Nothing you can start yet matches that.' : 'Nothing matches that.'}</Text>
+              <Pressable onPress={() => setPick({ query: '', who: null, what: null })} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.pickClear}>Clear search and filters</Text>
+              </Pressable>
+            </View>
+          )}
+          {lockedMatching.length > 0 && bonesEarnedTotal !== null && (
+            // The next game to open, and a way to see the locked ones.
+            <Pressable onPress={() => setReadyOnly(false)} accessibilityRole="button" style={styles.pickLocked}>
+              <LockSimpleIcon size={16} color={withAlpha(colors.text, 0.5)} />
+              <Text style={[styles.typeDesc, { flex: 1 }]}>
+                {CHALLENGE_TYPES.find((ct) => ct.id === lockedMatching[0])?.name ?? lockedMatching[0]} opens at {(lockedAt(lockedMatching[0]) ?? 0).toLocaleString()}{' '}
+                {currencyName} earned ({Math.max(0, (lockedAt(lockedMatching[0]) ?? 0) - bonesEarnedTotal).toLocaleString()} to go)
+                {lockedMatching.length > 1 ? ` · ${lockedMatching.length - 1} more locked` : ''} · Show ›
+              </Text>
+            </Pressable>
+          )}
           {!global && Object.keys(unlockGates).length > 0 && (
             <Text style={styles.typeDesc}>Invited to a locked game? You can always join it.</Text>
           )}
@@ -4143,12 +4192,6 @@ export function CreateScreen({
         onClose={() => setLockedSheet(null)}
       />
     )}
-    {step === 1 && visibleGroups.length > 1 && chipsY != null && scrollY > step1Y + chipsY && (
-      // The chips, pinned to the top once the list's own row scrolls away.
-      <View style={styles.chipsPinned}>
-        <GroupChips groups={visibleGroups} onJump={jumpTo} styles={styles} only3D={only3D} onToggle3D={() => setOnly3D((v) => !v)} />
-      </View>
-    )}
     </View>
     </SafeAreaView>
   );
@@ -4181,6 +4224,15 @@ function makeStyles(colors: Palette) {
     threeDTag: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(colors.accent, 0.14) },
     threeDTagText: { fontSize: 11.5, fontFamily: font.headingSemibold, color: colors.accentActive },
     chip3D: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: withAlpha(colors.accent, 0.6) },
+    pickLabel: { fontSize: 12.5, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.6) },
+    pickChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    pickChip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: withAlpha(colors.text, 0.18), backgroundColor: colors.surface },
+    pickCountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 36 },
+    pickCount: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
+    pickReady: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    pickEmpty: { gap: 6, alignItems: 'flex-start', paddingVertical: 8 },
+    pickClear: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.accentActive },
+    pickLocked: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
     chip3DOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     chip3DText: { color: colors.accentActive },
     newTag: {
@@ -4368,48 +4420,42 @@ const TAG_TONE: Record<GameTagTone, string> = {
   group: '#4a8fd6',
   solo: '#b39a5a',
 };
-const CHIP_TONE: Record<ChallengeGroupId, string> = { play: TAG_TONE.you, one: TAG_TONE.one, group: TAG_TONE.group, own: TAG_TONE.solo };
 
-// The jump chips over "Pick the game": tap one to scroll to its group.
-function GroupChips({
-  groups,
-  onJump,
+// A row of chips over "Pick the game": one picked at a time, tap it again to clear.
+function PickChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
   styles,
-  only3D,
-  onToggle3D,
 }: {
-  groups: { id: ChallengeGroupId; chip: string }[];
-  onJump: (id: ChallengeGroupId) => void;
+  label: string;
+  options: [T, string][];
+  value: T | null;
+  onChange: (v: T | null) => void;
   styles: ReturnType<typeof makeStyles>;
-  // The 3D games only: a switch, first in the row.
-  only3D?: boolean;
-  onToggle3D?: () => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-      {onToggle3D && (
-        <Pressable
-          onPress={onToggle3D}
-          style={[styles.chip, styles.chip3D, only3D && styles.chip3DOn]}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: !!only3D }}
-          accessibilityLabel="Only 3D games"
-        >
-          <CubeIcon size={14} color={only3D ? '#fff' : styles.chip3DText.color} weight={only3D ? 'fill' : 'regular'} />
-          <Text style={[styles.chipText, styles.chip3DText, only3D && { color: '#fff' }]}>3D</Text>
-        </Pressable>
-      )}
-      {groups.map((g) => (
-        <Pressable
-          key={g.id}
-          onPress={() => onJump(g.id)}
-          style={[styles.chip, { backgroundColor: withAlpha(CHIP_TONE[g.id], 0.2) }]}
-          accessibilityRole="button"
-          accessibilityLabel={`Jump to ${g.chip}`}
-        >
-          <Text style={styles.chipText}>{g.chip}</Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+    <View style={{ gap: 6 }}>
+      <Text style={styles.pickLabel}>{label}</Text>
+      <View style={styles.pickChips}>
+        {options.map(([id, name]) => {
+          const on = value === id;
+          return (
+            <Pressable
+              key={id}
+              onPress={() => onChange(on ? null : id)}
+              style={[styles.chip, styles.pickChip, on && styles.chip3DOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={`${label}: ${name}`}
+            >
+              {id === '3d' && <CubeIcon size={14} color={on ? '#fff' : styles.chip3DText.color} weight={on ? 'fill' : 'regular'} />}
+              <Text style={[styles.chipText, on && { color: '#fff' }]}>{name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
