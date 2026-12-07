@@ -1,4 +1,5 @@
 import * as BackgroundTask from 'expo-background-task';
+import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
 import * as TaskManager from 'expo-task-manager';
 import { supabase } from '../lib/supabase';
 import { resolveHealthProvider } from '../health';
@@ -65,6 +66,9 @@ async function syncNow(): Promise<void> {
 
   const [snap, workouts] = await Promise.all([health.getSnapshot(), health.getRecentWorkouts(50)]);
   await recordDailyStepTotal(userId, snap.stepsToday).catch(() => {});
+  // The workouts too, before the challenges (a Move points challenge's day
+  // counts them). No extra Health reads here: Today adds those.
+  await recordWorkoutHistory(userId, workouts).catch(() => {});
 
   // Running challenges, plus ones that just ended (late steps count
   // until they settle), reading the phone's health data once for all.

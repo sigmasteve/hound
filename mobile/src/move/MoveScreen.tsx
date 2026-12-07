@@ -27,6 +27,7 @@ import { isNetworkError } from '../offline/network';
 import { ActivityIcon, StrengthWeeks, activityColor } from './MoveParts';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { onSynced } from '../offline/outbox';
+import { onAppSynced, syncAllChallenges } from '../challenges/appSync';
 import { RecordReps } from '../record/RecordReps';
 import { getMyRecordings, getPastRecordings, noteRecordingShare, type Recording } from '../record/recordApi';
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
@@ -203,10 +204,15 @@ export function MoveScreen({
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+      // Bring in Health's latest workouts (a ride since Hound last synced);
+      // when that's done, read again.
+      syncAllChallenges(health).catch(() => {});
+    }, [load, health]),
   );
-  // Something saved offline just synced (0271): show the real numbers.
+  // Something saved offline just synced (0271), or Health's workouts and
+  // steps did: show the real numbers.
   useEffect(() => onSynced(() => load()), [load]);
+  useEffect(() => onAppSynced(() => load()), [load]);
 
   // Walks, runs and hikes from a watch earn nothing on top of their steps,
   // so they're left out; anything Hound timed or recorded always shows
