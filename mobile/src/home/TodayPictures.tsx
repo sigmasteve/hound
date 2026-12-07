@@ -75,7 +75,7 @@ export function StepNeighbors({ rows }: { rows: StepNeighbor[] }) {
   return (
     <View style={{ gap: 5 }}>
       {rows.map((r) => (
-        <View key={`${r.place}-${r.name}`} style={styles.who} accessible accessibilityLabel={`${r.name}, ${r.steps.toLocaleString()} steps`}>
+        <View key={`${r.place}-${r.name}`} style={styles.who} accessible accessibilityLabel={`${r.name}, ${r.steps.toLocaleString()} steps and Move points`}>
           <View style={[styles.face, r.me && { backgroundColor: YOU }]}>
             <Text style={[styles.faceText, r.me && { color: mode === 'light' ? '#ffffff' : '#1b1d29' }]}>{(r.me ? 'Me' : r.initials || r.name.slice(0, 1)).slice(0, 2)}</Text>
           </View>

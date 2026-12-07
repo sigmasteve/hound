@@ -17,7 +17,7 @@ export type TodayExtras = Record<TodayExtra, boolean>;
 export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big'>; label: string; detail: string }[] = [
   { id: 'one_line', label: 'Your day in one line', detail: 'The sentence at the top, with links.' },
   { id: 'week', label: 'Week in review', detail: 'Last week’s recap, Monday until Tuesday noon.' },
-  { id: 'rank', label: 'Step rank', detail: 'Where today’s steps put you among your friends.' },
+  { id: 'rank', label: 'Move rank', detail: 'Where today’s steps and Move points put you among your friends.' },
   { id: 'journey', label: 'Journey', detail: 'Your Journey’s next stop, when you’re on one.' },
   { id: 'goals_card', label: 'Goals card', detail: 'Swipe Your day sideways to the Goals card: your goals as rings or hound trails.' },
   { id: 'fasting_card', label: 'Fasting card', detail: 'Swipe Your day sideways to the full fasting card.' },
