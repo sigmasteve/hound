@@ -78,6 +78,11 @@ update public.move_sessions set started_at = now() - interval '5 minutes' where 
 set local role authenticated;
 select is((public.move_session_finish(:'s2', 5, true,
   '[{"exercise": "goblet squat", "set_no": 1, "weight_lb": 40, "reps": 12}]', :'today')) -> 'prs' -> 0 ->> 'weight_lb', '40', 'Heavier is a new best');
+-- Just after midnight UTC on a Monday (CI at 00:15), a session finished
+-- now is recorded from 20 minutes back: last week. Keep them on today.
+reset role;
+update public.workout_history set occurred_at = greatest(occurred_at, :'midnight'::timestamptz) where user_id = :'ann' and source = 'hound';
+set local role authenticated;
 select is((public.move_set_strength_target(1, :'today')) ->> 'streak', '1', 'Goal 1 a week, met this week: a 1-week streak');
 select throws_ok($$update public.move_rates set per_min = 999 where activity = 'yoga'$$, '42501', null, 'Clients can''t change the rates');
 select throws_ok($$select public.admin_move_overview()$$, 'not authorized', 'Admin numbers are admins only');
