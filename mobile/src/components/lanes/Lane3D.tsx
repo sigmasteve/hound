@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BOARD_H, BOARD_W, SIGN_H, drawBoard, drawSign, type Pixels } from './ledBoard';
 import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
 import type { MovingPin } from './LaneArt';
+import { LANE3D_FOV, restCamera3D } from '../../challenges/lanesAim';
 
 // Kennel Lanes in 3D (Steve, Dec 2026; mock-up
 // claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi), the default on every 1.3.0
@@ -101,7 +102,7 @@ export function Lane3D(props: Lane3DProps) {
       {/* flat: no tone mapping, so the colours are the hex they're given
           (the default muted the purple shirt to navy, Dec 2026). A
           narrower view brings the far end, and the pins, closer. */}
-      <Canvas flat style={{ flex: 1 }} camera={{ fov: 34, near: 0.1, far: 200, position: [0, 3.6, -9] }}>
+      <Canvas flat style={{ flex: 1 }} camera={{ fov: LANE3D_FOV, near: 0.1, far: 200, position: [0, 3.6, -9] }}>
         <Scene {...props} />
       </Canvas>
     </View>
@@ -529,8 +530,10 @@ function CameraRig({ bx, ball, zoom }: { bx: number; ball: { x: number; y: numbe
       // Near the middle, not following your hound along the line, so a move
       // along it shows (Steve's video, Dec 2026: the board changed and the
       // picture didn't).
-      pos.set(b * 0.35 + 0.2, 3.6, -9);
       // Tipped down a little, so the ball on the line sits above the hint.
+      // restCamera3D (lanesAim.ts) is this same place: a swipe is read
+      // through it, so change them together.
+      pos.set(b * 0.35 + 0.2, 3.6, -9);
       at.set(b * 0.15, -0.8, 40);
     }
     const e = z * z * (3 - 2 * z);

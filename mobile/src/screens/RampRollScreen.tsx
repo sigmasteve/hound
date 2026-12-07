@@ -12,7 +12,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
 import { useStepsWord } from '../challenges/stepsWord';
 import { buzz } from '../celebrate/feedback';
-import { flickToRoll, getRampState, rampLine, rampRoll, type RampMode, type RampPerk, type RampRollResult, type RampState } from '../challenges/rampApi';
+import { HOP_SPREAD, flickToRoll, getRampState, rampLine, rampRoll, type RampMode, type RampPerk, type RampRollResult, type RampState } from '../challenges/rampApi';
 import { ordinal } from '../challenges/lanesApi';
 
 // Ramp Roll (0314), at the lane: the nine balls of the game, the arcade lane
@@ -46,7 +46,7 @@ type BallDraw = { lane?: [number, number]; target?: [number, number]; size?: num
 function ballAt(r: RampRollResult, angle: number, ms: number, w: number, h: number): BallDraw | null {
   const hot = r.perk === 'hot';
   const big = r.perk === 'big' ? 1.25 : 1;
-  const xh = 0.5 + (angle / 100) * 0.3;
+  const xh = 0.5 + (angle / 100) * HOP_SPREAD;
   if (r.landing.outcome === 'short') {
     const k = ms / (UP_MS * 1.6);
     const y = k < 0.55 ? 0.95 - (0.7 * k) / 0.55 : 0.25 + (0.7 * (k - 0.55)) / 0.45;
@@ -184,9 +184,22 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   // his finger on the game itself).
   const ready = phase === 'ready' && canRoll && mode === 'flick';
   const [holding, setHolding] = useState(false);
-  const onFlick = (pts: { x: number; y: number; t: number }[]) => {
-    const r = flickToRoll(pts);
+  // Read on the lane through the view that draws it, so the ball crosses
+  // the hop where your line does; the line shows while you drag: up the
+  // lane to the hop, then the column of the target it lands in (how high
+  // is the flick's speed).
+  const view = useMemo(() => (size.w > 0 ? rampView(size.w, size.h) : null), [size.w, size.h]);
+  const onFlick = (_page: { x: number; y: number; t: number }[], local: { x: number; y: number; t: number }[]) => {
+    const r = flickToRoll(local, view ?? undefined);
     if (r) send(r.angle, r.speed, 'flick');
+  };
+  const flickPath = (local: { x: number; y: number; t: number }[]) => {
+    if (!view) return null;
+    const r = flickToRoll(local, view);
+    if (!r || r.hopX == null) return null;
+    const xh = 0.5 + (r.angle / 100) * HOP_SPREAD;
+    const u = (r.angle / 100) * 1.05;
+    return [R(view, 0.5, 0.95), R(view, xh, 0.02), T(view, u, 0.08), T(view, u, 0.98)];
   };
 
   const pressMeters = () => {
@@ -281,6 +294,7 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
         <FlickSurface
           enabled={ready}
           onFlick={onFlick}
+          path={flickPath}
           onDragging={setHolding}
           ballColor={perk === 'hot' ? '#ff7a2f' : '#c98a4a'}
           ballRadius={perk === 'big' ? 18 : 14}

@@ -96,7 +96,7 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
 
   const on = !!sel && equippedId === sel.id;
   const afford = !!sel && (st?.bones ?? 0) >= sel.price;
-  const affordTreats = !!sel && (st?.jar.balance ?? 0) >= sel.priceTreats;
+  const affordTreats = !!sel && (st?.jar?.balance ?? 0) >= sel.priceTreats;
   // Not yours yet: buy it either way, Bones or treats.
   const buying = !!sel && !sel.owned;
   const label = !sel
@@ -128,7 +128,7 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={styles.statLabel}>TREATS</Text>
-            <Text style={[styles.statValue, { color: '#e0b84a' }]}>{(st?.jar.balance ?? 0).toLocaleString()}</Text>
+            <Text style={[styles.statValue, { color: '#e0b84a' }]}>{(st?.jar?.balance ?? 0).toLocaleString()}</Text>
           </View>
         </View>
       </View>
@@ -178,8 +178,8 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
             })}
           </View>
           <Text style={styles.muted}>
-            Pay with {currencyName} or treats. Each day the treats from your best run go into your jar (up to {(st?.jar.dayCap ?? 1000).toLocaleString()} a day;{' '}
-            {(st?.jar.perBone ?? 2.5).toLocaleString()} treats a {currencyName.replace(/s$/, '')}). Looks only: nothing here helps you run further. Gear comes from your Move
+            Pay with {currencyName} or treats. Each day the treats from your best run go into your jar (up to {(st?.jar?.dayCap ?? 1000).toLocaleString()} a day;{' '}
+            {(st?.jar?.perBone ?? 2.5).toLocaleString()} treats a {currencyName.replace(/s$/, '')}). Looks only: nothing here helps you run further. Gear comes from your Move
             points, and Golden Bones keep a run going after a crash (100 to 500 {currencyName}, bought when you need one).
           </Text>
         </ScrollView>
@@ -193,7 +193,7 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
             </View>
             <View style={{ flex: 1 }}>
               <Button
-                label={affordTreats ? `${sel.priceTreats.toLocaleString()} treats` : `${(sel.priceTreats - (st?.jar.balance ?? 0)).toLocaleString()} more treats`}
+                label={affordTreats ? `${sel.priceTreats.toLocaleString()} treats` : `${(sel.priceTreats - (st?.jar?.balance ?? 0)).toLocaleString()} more treats`}
                 variant="secondary"
                 onPress={() => act('treats')}
                 disabled={!affordTreats || busy}
