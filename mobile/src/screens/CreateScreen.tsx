@@ -13,6 +13,7 @@ import {
   ArrowRightIcon,
   CheckCircleIcon,
   CircleIcon,
+  CubeIcon,
   DevicesIcon,
   GlobeHemisphereWestIcon,
   LockSimpleIcon,
@@ -22,6 +23,7 @@ import {
   RobotIcon,
   XIcon,
 } from 'phosphor-react-native';
+import { THREE_D_KINDS } from '../discover/discoverCatalog';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { Button } from '../components/Button';
@@ -806,7 +808,11 @@ export function CreateScreen({
   // "Pick the game" (Nov 2026): the groups that have something to show
   // here (a global or community challenge offers fewer games), the jump
   // chips that pin to the top, and Play again.
+  // Only the 3D games (Steve, Dec 2026: "We should have a filter on new
+  // challenges for 3D challenges"), from the chip row.
+  const [only3D, setOnly3D] = useState(false);
   const kindShown = (k: ChallengeKind) =>
+    (!only3D || THREE_D_KINDS.has(k)) &&
     // A Global: its kinds. A community challenge: the ones the server takes (0335 added Putt-Putt).
     (!crowd || (global ? GLOBAL_KINDS.includes(k) : COMMUNITY_KINDS.includes(k))) &&
     // Pack Wars: invite-only games for admins while it's tested (global
@@ -1893,9 +1899,9 @@ export function CreateScreen({
               </ScrollView>
             </View>
           )}
-          {visibleGroups.length > 1 && (
+          {(visibleGroups.length > 1 || only3D) && (
             <View onLayout={(e) => setChipsY(e.nativeEvent.layout.y)}>
-              <GroupChips groups={visibleGroups} onJump={jumpTo} styles={styles} />
+              <GroupChips groups={visibleGroups} onJump={jumpTo} styles={styles} only3D={only3D} onToggle3D={() => setOnly3D((v) => !v)} />
             </View>
           )}
           {visibleGroups.map((group) => (
@@ -1932,6 +1938,12 @@ export function CreateScreen({
                         <View style={styles.typeNameRow}>
                           <Text style={[styles.typeName, { flexShrink: 1 }]}>{t.id === 'hunt' ? huntKindName() : t.name}</Text>
                           {!locked && newlyOpen.has(t.id) && <Text style={styles.newTag}>New</Text>}
+                          {THREE_D_KINDS.has(t.id) && (
+                            <View style={styles.threeDTag}>
+                              <CubeIcon size={11} color={colors.accentActive} weight="fill" />
+                              <Text style={styles.threeDTagText}>3D</Text>
+                            </View>
+                          )}
                           {locked && unlockBones !== undefined && bonesEarnedTotal !== null && (
                             <Text style={[styles.toGo, { color: earnedGreen(colors) }]}>
                               {Math.max(0, unlockBones - bonesEarnedTotal).toLocaleString()} to go
@@ -4134,7 +4146,7 @@ export function CreateScreen({
     {step === 1 && visibleGroups.length > 1 && chipsY != null && scrollY > step1Y + chipsY && (
       // The chips, pinned to the top once the list's own row scrolls away.
       <View style={styles.chipsPinned}>
-        <GroupChips groups={visibleGroups} onJump={jumpTo} styles={styles} />
+        <GroupChips groups={visibleGroups} onJump={jumpTo} styles={styles} only3D={only3D} onToggle3D={() => setOnly3D((v) => !v)} />
       </View>
     )}
     </View>
@@ -4166,6 +4178,11 @@ function makeStyles(colors: Palette) {
     typeRowOn: { borderWidth: 1, borderColor: colors.accent },
     typeRowLocked: { opacity: 0.5 },
     typeNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    threeDTag: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(colors.accent, 0.14) },
+    threeDTagText: { fontSize: 11.5, fontFamily: font.headingSemibold, color: colors.accentActive },
+    chip3D: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: withAlpha(colors.accent, 0.6) },
+    chip3DOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chip3DText: { color: colors.accentActive },
     newTag: {
       borderRadius: 6,
       paddingHorizontal: 6,
@@ -4358,13 +4375,30 @@ function GroupChips({
   groups,
   onJump,
   styles,
+  only3D,
+  onToggle3D,
 }: {
   groups: { id: ChallengeGroupId; chip: string }[];
   onJump: (id: ChallengeGroupId) => void;
   styles: ReturnType<typeof makeStyles>;
+  // The 3D games only: a switch, first in the row.
+  only3D?: boolean;
+  onToggle3D?: () => void;
 }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+      {onToggle3D && (
+        <Pressable
+          onPress={onToggle3D}
+          style={[styles.chip, styles.chip3D, only3D && styles.chip3DOn]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: !!only3D }}
+          accessibilityLabel="Only 3D games"
+        >
+          <CubeIcon size={14} color={only3D ? '#fff' : styles.chip3DText.color} weight={only3D ? 'fill' : 'regular'} />
+          <Text style={[styles.chipText, styles.chip3DText, only3D && { color: '#fff' }]}>3D</Text>
+        </Pressable>
+      )}
       {groups.map((g) => (
         <Pressable
           key={g.id}

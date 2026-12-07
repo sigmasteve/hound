@@ -363,6 +363,12 @@ Unlimited, until a friend has putted. At the end
 `settle_challenge_score_core` ranks Putt-Putt by its board (35 / 25 / 15,
 5 for playing), and a non-Global's places and push come from `putt_pay`.
 Create's community picker now shows only `COMMUNITY_KINDS`, the server's list.
+The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
+Putt-Putt, Ramp Roll, Kennel Lanes, the Shootout and Breakaway) have a "3D"
+tag and a filter (Steve, Dec 2026: "We should have a filter on new
+challenges for 3D challenges"): the 3D switch beside Discover's (the Join
+tab's) search, for Open to join and Start your own, and a 3D chip first in
+Create's "Pick the game" chips. A game that gets a 3D view joins the set.
 
 Breakaway (0333/0334, `BreakawayScreen.tsx`, kind `breakaway`, Global-first;
 Steve, Dec 2026: "Let's build Breakaway next as a standalone challenge") is

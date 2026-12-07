@@ -110,6 +110,19 @@ export const KIND_INFO: KindInfo[] = [
     howToWin: 'Fewest strokes, most skins, or win the match.', who: 'Just you, or friends.',
     length: '4 days (9 holes) or a week (18)', words: ['golf', 'putt', 'birdie', 'par', 'tee', 'skins', 'course', 'sport', 'pga'], suits: ['sports'],
   },
+  // Anyone can make these two (0335, 0345); both in 3D on Hound 1.3.0.
+  {
+    kind: 'puttputt', format: 'game', counts: ['steps', 'workouts'], players: ['solo', 'group'], level: 'easy', bots: false,
+    summary: 'Mini golf in 3D: 18 holes, Move points open them.',
+    howToWin: 'Lowest to par; an unfinished hole counts 6.', who: 'Just you, or friends.',
+    length: 'From 2 days (Unlimited) or a week (3 holes a day)', words: ['mini golf', 'putt putt', 'windmill', 'golf', '3d'], suits: ['sports'],
+  },
+  {
+    kind: 'ramproll', format: 'game', counts: ['steps', 'workouts'], players: ['solo', 'group'], level: 'easy', bots: false,
+    summary: 'An arcade lane: flick the ball over the hop into the rings.',
+    howToWin: 'Most points, each day’s best game added up.', who: 'Just you, or friends.',
+    length: 'From a day', words: ['skee ball', 'skeeball', 'arcade', 'rings', 'ramp', '3d'], suits: ['sports'],
+  },
   {
     kind: 'bingo', format: 'game', counts: ['steps', 'workouts'], players: ['solo', 'group'], level: 'medium', bots: true,
     summary: 'A bingo card of steps, workouts and goals.',
@@ -153,12 +166,19 @@ export interface Filters {
   counts: Counts[];
   players: Players[];
   level: Level[];
+  // Only the games with a 3D view (Steve, Dec 2026: "We should have a
+  // filter on new challenges for 3D challenges").
+  threeD: boolean;
 }
 
-export const NO_FILTERS: Filters = { query: '', format: [], counts: [], players: [], level: [] };
+export const NO_FILTERS: Filters = { query: '', format: [], counts: [], players: [], level: [], threeD: false };
+
+// The challenges you play in 3D on Hound 1.3.0 (HAS_3D): their own 3D
+// screens, a 3D switch kept on the phone (Putt-Putt is 3D only).
+export const THREE_D_KINDS: ReadonlySet<ChallengeKind> = new Set<ChallengeKind>(['golf', 'puttputt', 'ramproll', 'bowling', 'shootout', 'breakaway']);
 
 export function isFiltered(f: Filters): boolean {
-  return !!f.query.trim() || f.format.length + f.counts.length + f.players.length + f.level.length > 0;
+  return !!f.query.trim() || f.threeD || f.format.length + f.counts.length + f.players.length + f.level.length > 0;
 }
 
 const INFO_BY_KIND = new Map(KIND_INFO.map((i) => [i.kind, i] as const));
@@ -197,6 +217,7 @@ function anyOf<T>(picked: T[], have: T[]): boolean {
 export function kindMatches(info: KindInfo, f: Filters): boolean {
   const desc = CHALLENGE_TYPES.find((t) => t.id === info.kind)?.desc ?? '';
   return (
+    (!f.threeD || THREE_D_KINDS.has(info.kind)) &&
     anyOf(f.format, [info.format]) &&
     anyOf(f.counts, info.counts) &&
     anyOf(f.players, info.players) &&
@@ -206,8 +227,9 @@ export function kindMatches(info: KindInfo, f: Filters): boolean {
 }
 
 export function globalMatches(c: GlobalChallenge, f: Filters): boolean {
+  if (f.threeD && !THREE_D_KINDS.has(c.kind)) return false;
   const info = kindInfo(c.kind);
-  if (!info) return !isFiltered(f) || matchesQuery(f.query, [c.name]);
+  if (!info) return !isFiltered(f) || (f.format.length + f.counts.length + f.players.length + f.level.length === 0 && matchesQuery(f.query, [c.name, kindName(c.kind)]));
   return (
     anyOf(f.format, [info.format]) &&
     anyOf(f.counts, info.counts) &&
