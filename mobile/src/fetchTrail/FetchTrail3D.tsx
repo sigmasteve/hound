@@ -35,10 +35,12 @@ export interface FetchTrail3DProps {
   look: HoundLook;
   looks: TrailLooks;
   preview?: boolean;
+  // The preview's gear: the rocket on the shop's Rockets tab, else the board.
+  previewGear?: 'board' | 'rocket';
   onEvent?: (e: TrailEvent) => void;
 }
 
-export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function FetchTrail3D({ w, h, look, looks, preview, onEvent }, ref) {
+export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function FetchTrail3D({ w, h, look, looks, preview, previewGear, onEvent }, ref) {
   const world = useMemo(
     () => new TrailWorld(look, looks, !!preview),
     // A new hound only when the Kennel look changes; the shop's looks are set below.
@@ -48,6 +50,9 @@ export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function 
   const handler = useRef(onEvent);
   handler.current = onEvent;
   world.onEvent = (e) => handler.current?.(e);
+  useEffect(() => {
+    world.setPreviewGear(previewGear ?? 'board');
+  }, [world, previewGear]);
   useEffect(() => {
     world.setLooks(looks);
   }, [world, looks.board, looks.rocket, looks.trail, looks.extra]); // eslint-disable-line react-hooks/exhaustive-deps

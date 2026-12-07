@@ -223,6 +223,9 @@ export class TrailWorld {
   // video, Dec 2026: the pale ones were hard to see in the grass).
   private treatMat = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#b07400', emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.15 });
   private looks: TrailLooks;
+  // The shop's preview: what your hound shows off (Steve, Dec 2026: "The
+  // rocket isn't appearing in the preview"; it only showed mid-run).
+  private previewGear: 'board' | 'rocket' = 'board';
 
   constructor(look: HoundLook, looks: TrailLooks, private preview = false) {
     this.looks = looks;
@@ -652,6 +655,11 @@ export class TrailWorld {
       this.dust.push(m);
       this.hound.add(m);
     }
+  }
+
+  // The shop's preview on the Rockets tab wears the rocket; elsewhere the board.
+  setPreviewGear(g: 'board' | 'rocket') {
+    this.previewGear = g;
   }
 
   // The Trail shop's looks: the board, the rocket, the trail, the extra.
@@ -1252,8 +1260,10 @@ export class TrailWorld {
       l.rotation.x = riding ? (i < 2 ? -0.3 : 0.3) : Math.sin(ph + (i < 2 ? 0 : Math.PI)) * (run ? 0.8 : 0.15) * (this.y > 0 ? 0.3 : 1);
     });
     this.tail.rotation.z = Math.sin(this.t * (run ? 14 : 8)) * 0.5;
-    this.board.visible = this.boardT > 0 || this.preview;
-    this.rocket.visible = this.rocketT > 0;
+    this.board.visible = this.boardT > 0 || (this.preview && this.previewGear === 'board');
+    this.rocket.visible = this.rocketT > 0 || (this.preview && this.previewGear === 'rocket');
+    // A little bigger in the shop, so its colours read.
+    this.rocket.scale.setScalar(this.preview ? 1.5 : 1);
     this.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
     this.bubble.visible = this.magnetT > 0;
     this.bubble.rotation.y += dt;
@@ -1267,7 +1277,7 @@ export class TrailWorld {
       m.position.set(Math.cos(a) * 1.1, 1.2 + Math.sin(a * 2) * 0.4, Math.sin(a) * 1.1);
     });
     this.dust.forEach((m) => (m.visible = extra === 'extra_dust'));
-    this.rig.position.y = (this.preview ? 0.32 : base) + (run && this.y === 0 && !riding ? Math.abs(Math.sin(ph)) * 0.08 : 0);
+    this.rig.position.y = (this.preview ? (this.previewGear === 'board' ? 0.32 : 0) : base) + (run && this.y === 0 && !riding ? Math.abs(Math.sin(ph)) * 0.08 : 0);
     // The double jump's twirl.
     this.flipT = Math.max(0, this.flipT - dt);
     this.rig.rotation.y = this.flipT > 0 ? (1 - this.flipT / 0.4) * Math.PI * 2 : 0;
