@@ -181,6 +181,13 @@ lines win: Steve's 3 in 8, 7 in 9 and 17 in 20). Spins come from steps, a
 workout and Paw Coins only; Paw Coins leave only as the pool paid by place
 at the end: nothing in it may take Bones or money in.
 
+Paw Coins reach the Prize Counter's wallet (0243) from Global challenges
+only (0347, Steve, Dec 2026: "Paw coins only for Global challenges"): a
+Global Paw Slots' coins when it's settled, and a Global Ramp Roll's balls
+(0345). A friends' or community game can be made by anyone, as often as
+they like, so its coins are only its score. A new game that pays Paw Coins
+checks `is_global` the same way.
+
 Long Shot (0247, `LongShotScreen.tsx`) is a range seen from behind your
 bench (`LongShotRange.tsx`: the lane from the far berm (y 0) to the bench
 (y 1) through `perspective.ts` and `project()`, plates at `plateY()`), with

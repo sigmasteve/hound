@@ -22,10 +22,13 @@ export function SlotsCard({
   game,
   onPlay,
   onOpenPrizes,
+  isGlobal,
 }: {
   challengeId: string;
   game: SlotsGame | null;
   onPlay: () => void;
+  // Paw Coins go to the Prize Counter's wallet from a Global only (0347).
+  isGlobal: boolean;
   // Over: the Kennel's Prize Counter, where the coins went (0243).
   onOpenPrizes: () => void;
 }) {
@@ -112,7 +115,7 @@ export function SlotsCard({
         </View>
       )}
 
-      {game.over && game.me.joined && game.me.coins > 0 && (() => {
+      {isGlobal && game.over && game.me.joined && game.me.coins > 0 && (() => {
         const credit = wallet?.credits.find((c) => c.challengeId === challengeId);
         return (
           <View style={styles.walletBox}>
