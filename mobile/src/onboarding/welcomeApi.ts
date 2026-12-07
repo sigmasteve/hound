@@ -38,3 +38,46 @@ export async function finishWelcome(): Promise<void> {
   const { error } = await supabase.rpc('finish_welcome');
   if (error) throw new Error(error.message);
 }
+
+// ── New users: in, then guided (0349) ──
+
+// The wizard's games page: the 3 Globals Today's first open would have
+// joined, ticked; the person keeps the ones they want. Null when it can't
+// tell (0349 not run, or offline): the wizard falls back to Jump in.
+export interface WelcomePick {
+  id: string;
+  name: string;
+  kind: import('../data/sampleData').ChallengeKind;
+  startsAt: string;
+  endsAt: string;
+}
+export async function getWelcomePicks(): Promise<{ picks: WelcomePick[]; more: number } | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('welcome_pick_globals');
+  if (error || !data) return null;
+  const d = data as { picks?: any[]; more?: number };
+  return {
+    picks: (d.picks ?? []).map((p) => ({ id: String(p.id), name: String(p.name), kind: p.kind, startsAt: String(p.starts_at), endsAt: String(p.ends_at) })),
+    more: Number(d.more ?? 0),
+  };
+}
+
+// Joins the kept ones; after this Today neither sweeps nor shows "You're in".
+export async function joinWelcomePicks(keep: string[]): Promise<number> {
+  if (!supabase) return 0;
+  const { data, error } = await supabase.rpc('welcome_join_globals', { p_keep: keep });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}
+
+// Today's 3-tap tour, once, after the wizard.
+export async function getTodayTour(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.rpc('my_today_tour');
+  if (error || !data) return false;
+  return (data as { show?: boolean }).show === true;
+}
+export function noteTodayTour(what: 'shown' | 'done' | 'skip', step?: number): void {
+  if (!supabase) return;
+  Promise.resolve(supabase.rpc('note_today_tour', { p_what: what, p_step: step ?? null })).catch(() => {});
+}

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
@@ -7,7 +7,10 @@ import { STARTER_TEXT, starterLeft, type StarterPath, type StarterStep, type Sta
 
 // Your first week (0282) on Today, under Your day: a row per step with its
 // button, Bones as each is done, "Not for me" to drop one, and the claim
-// (Bones and the Starter Bandana) once every step left is done.
+// (Bones and the Starter Bandana) once every step left is done. Since 0349
+// (Steve, Dec 2026: a new user's Today had "so many words") it's one line:
+// the step you're on, a bar a step, its button; tapping the line opens the
+// whole list.
 export function StarterCard({
   path,
   houndName,
@@ -32,6 +35,7 @@ export function StarterCard({
   const total = counted.reduce((n, s) => n + s.bones, 0) + path.finishBones;
   const by = path.endsAt ? new Date(path.endsAt).toLocaleDateString([], { weekday: 'long' }) : null;
   const finished = !!path.finishedAt;
+  const [open, setOpen] = useState(false);
 
   const row = (s: StarterStep, i: number) => {
     const t = STARTER_TEXT[s.id];
@@ -87,14 +91,47 @@ export function StarterCard({
     );
   };
 
+  const nextStep = left[0] ?? null;
+  if (!open && !finished && nextStep) {
+    const t = STARTER_TEXT[nextStep.id];
+    return (
+      <View style={[styles.card, styles.slim]}>
+        <Pressable onPress={() => setOpen(true)} style={styles.slimMain} accessibilityRole="button" accessibilityLabel={`Your first week, ${done} of ${counted.length}. ${t.title}. Show all`}>
+          <Text style={styles.paw}>🐾</Text>
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Text style={styles.title} numberOfLines={1}>
+              {t.title}
+            </Text>
+            <View style={styles.bars}>
+              {counted.map((st) => (
+                <View key={st.id} style={[styles.bar, !!st.doneAt && styles.barDone, st.id === nextStep.id && styles.barOn]} />
+              ))}
+              <Text style={styles.barText}>
+                {done + 1} of {counted.length} · +{total} Bones
+              </Text>
+            </View>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={() => onStep(nextStep.id)}
+          style={({ pressed }) => [styles.btn, styles.btnMain, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${t.button}: ${t.title}`}
+        >
+          <Text style={[styles.btnText, { color: '#fff' }]}>{t.button}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.card}>
-      <View style={styles.head}>
+      <Pressable onPress={() => setOpen(false)} style={styles.head} accessibilityRole="button" accessibilityLabel="Show less">
         <Text style={styles.kicker}>
           YOUR FIRST WEEK · {done} OF {counted.length}
         </Text>
         <Text style={styles.headBones}>{path.bonesPaid > 0 ? `+${path.bonesPaid} so far` : `+${total} Bones`}</Text>
-      </View>
+      </Pressable>
       {path.steps.map(row)}
       {finished ? (
         <Pressable
@@ -124,6 +161,14 @@ export function StarterCard({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     card: { borderRadius: 20, backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
+    slim: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderWidth: 1.5, borderColor: withAlpha(colors.accent, 0.55), backgroundColor: withAlpha(colors.accent, 0.1) },
+    slimMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+    paw: { fontSize: 20 },
+    bars: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    bar: { width: 22, height: 5, borderRadius: 3, backgroundColor: withAlpha(colors.text, 0.15) },
+    barOn: { backgroundColor: withAlpha(colors.accent, 0.55) },
+    barDone: { backgroundColor: colors.green },
+    barText: { fontSize: 11.5, color: withAlpha(colors.text, 0.6), marginLeft: 4 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
     kicker: { fontSize: 11.5, letterSpacing: 0.8, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.6) },
     headBones: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.amber },

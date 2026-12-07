@@ -45,11 +45,16 @@ import { DEFAULT_WATER_GOAL } from '../water/water';
 import { DEFAULT_STEPS_GOAL } from '../goals/GoalsContext';
 import type { GoalDraft } from '../goals/goals';
 import { setBreathless } from '../breathless/breathlessApi';
+import { kindIcon } from '../data/challengeIcons';
+import { KIND_INFO } from '../discover/discoverCatalog';
 import {
   CONNECT_PROMPT_SEEN_KEY,
   finishWelcome,
   getWelcome,
+  getWelcomePicks,
+  joinWelcomePicks,
   type HoundUse,
+  type WelcomePick,
 } from './welcomeApi';
 
 // Five pages at most (November 2026: ten was too many). Daily goals and
@@ -87,16 +92,19 @@ export function SetupWizardScreen({
   const [uses, setUses] = useState<HoundUse[]>([]);
   // Global challenges still open to join when the wizard opened.
   const [openGlobals, setOpenGlobals] = useState<GlobalChallenge[]>([]);
+  // A new account's 3 Globals, ticked (0349); null falls back to Jump in.
+  const [picks, setPicks] = useState<{ picks: WelcomePick[]; more: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [auth, status, welcome, globals, push] = await Promise.all([
+      const [auth, status, welcome, globals, push, offered] = await Promise.all([
         health.getAuthorizationStatus().catch(() => null),
         getOnboardingStatus().catch(() => null),
         getWelcome(),
         listGlobalChallenges().catch(() => [] as GlobalChallenge[]),
         getPushPermission().catch(() => null),
+        getWelcomePicks().catch(() => null),
       ]);
       if (cancelled) return;
       const saved = welcome?.uses ?? [];
@@ -110,8 +118,11 @@ export function SetupWizardScreen({
       // What they'll use Hound for: always for a new account, and when
       // finishing setup if it was never answered.
       if (!resume || saved.length === 0) steps.push('uses');
-      // Join a challenge open to everyone, when any are taking players.
-      if (joinable.length > 0) steps.push('jump');
+      // A new account's first games (0349: the 3 Today would have put
+      // them in, ticked), or else Jump in: any challenge open to everyone.
+      const firstGames = offered && offered.picks.length > 0 ? offered : null;
+      setPicks(firstGames);
+      if (firstGames || joinable.length > 0) steps.push('jump');
       // Notifications, while the phone hasn't been asked (not on web).
       if (push === 'undetermined') steps.push('push');
       if (!resume) steps.push('hound');
@@ -158,7 +169,8 @@ export function SetupWizardScreen({
   const next = () => (last ? finish() : setIndex((i) => i + 1));
   // Health can't be skipped from the top, only after trying it, and a
   // missing name can't be skipped at all.
-  const canSkip = step !== 'health' && !(step === 'about' && user?.needsName);
+  // First games has its own Not now.
+  const canSkip = step !== 'health' && !(step === 'about' && user?.needsName) && !(step === 'jump' && picks);
 
   const skip = () => {
     if (step === 'about' && user?.id) markAskedForUsername(user.id);
@@ -197,7 +209,12 @@ export function SetupWizardScreen({
           }}
         />
       )}
-      {step === 'jump' && <JumpInStep styles={styles} initialGlobals={sortForUses(openGlobals, uses)} onNext={next} />}
+      {step === 'jump' &&
+        (picks ? (
+          <FirstGamesStep styles={styles} picks={picks.picks} more={picks.more} onNext={next} />
+        ) : (
+          <JumpInStep styles={styles} initialGlobals={sortForUses(openGlobals, uses)} onNext={next} />
+        ))}
       {step === 'push' && <PushStep styles={styles} onNext={next} />}
       {step === 'hound' && <HoundStep styles={styles} last={last} onNext={next} />}
     </SafeAreaView>
@@ -544,6 +561,94 @@ function sortForUses(list: GlobalChallenge[], uses: HoundUse[]): GlobalChallenge
   return list.map((c, i) => ({ c, i, f: fit(c) })).sort((a, b) => b.f - a.f || a.i - b.i).map((x) => x.c);
 }
 
+// Page 4 for a new account (0349; Steve, Dec 2026: the wizard asked to
+// join, then Today said "you're already in"): the 3 Globals Hound picked,
+// ticked. Keep the ones you like; you're in only those, and Today doesn't
+// add any or show "You're in".
+function FirstGamesStep({ styles, picks, more, onNext }: { styles: Styles; picks: WelcomePick[]; more: number; onNext: () => void }) {
+  const { colors } = useTheme();
+  const [keep, setKeep] = useState<Set<string>>(new Set(picks.map((p) => p.id)));
+  const [busy, setBusy] = useState(false);
+  const kennel = useWizardKennel();
+  const go = async () => {
+    setBusy(true);
+    try {
+      await joinWelcomePicks([...keep]);
+    } catch (e) {
+      Alert.alert("Couldn't join", e instanceof Error ? e.message : 'Try again.');
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    onNext();
+  };
+  const n = keep.size;
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.firstPage}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <HoundArt rank="pup" mood="happy" size={84} animate={false} variant="avatar" ears={kennel?.ears} coatId={kennel?.coatId} />
+          <View style={[styles.firstBubble, { backgroundColor: colors.surface }]}>
+            <Text style={styles.firstBubbleText}>I picked {picks.length === 1 ? 'a game' : `${picks.length} games`} everyone’s playing. Keep the ones you like!</Text>
+          </View>
+        </View>
+        <Text style={styles.title}>Your first games</Text>
+        {picks.map((p) => {
+          const on = keep.has(p.id);
+          const Icon = kindIcon(p.kind);
+          const line = KIND_INFO.find((k) => k.kind === p.kind)?.summary ?? '';
+          return (
+            <Pressable
+              key={p.id}
+              onPress={() =>
+                setKeep((cur) => {
+                  const next = new Set(cur);
+                  if (next.has(p.id)) next.delete(p.id);
+                  else next.add(p.id);
+                  return next;
+                })
+              }
+              style={[styles.firstRow, { borderColor: on ? colors.accent : 'transparent', backgroundColor: on ? withAlpha(colors.accent, 0.12) : colors.surface }]}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+            >
+              <View style={[styles.firstIcon, { backgroundColor: withAlpha(colors.text, 0.08) }]}>
+                <Icon size={24} color={colors.text} weight="bold" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.optionName}>{p.name}</Text>
+                {!!line && (
+                  <Text style={styles.optionDetail} numberOfLines={1}>
+                    {line}
+                  </Text>
+                )}
+              </View>
+              <View style={[styles.firstTick, { borderColor: on ? colors.accent : withAlpha(colors.text, 0.35), backgroundColor: on ? colors.accent : 'transparent' }]}>
+                {on && <Text style={{ color: '#fff', fontFamily: font.headingSemibold }}>✓</Text>}
+              </View>
+            </Pressable>
+          );
+        })}
+        {more > 0 && <Text style={[styles.optionDetail, { textAlign: 'center' }]}>+ {more} more on Challenges, any time</Text>}
+      </ScrollView>
+      <View style={styles.footer}>
+        <Button label={busy ? 'Joining…' : n === 0 ? 'Not now' : n === 1 ? 'Play this one' : `Play these ${n}`} variant={n === 0 ? 'secondary' : 'primary'} block disabled={busy} onPress={go} />
+      </View>
+    </View>
+  );
+}
+
+// Your hound's look for the wizard's bubble (named on the last page).
+function useWizardKennel(): Kennel | null {
+  const [k, setK] = useState<Kennel | null>(null);
+  useEffect(() => {
+    getKennel()
+      .then(setK)
+      .catch(() => {});
+  }, []);
+  return k;
+}
+
 // Page 4: the challenges open to everyone, each with its own Join, as many
 // as they like. Or none: they're on Today too, and starting their own is
 // one tap from there.
@@ -870,6 +975,12 @@ function makeStyles(colors: Palette) {
     title: { fontFamily: font.headingSemibold, fontSize: 26, letterSpacing: -0.4, color: colors.text, textAlign: 'center' },
     body: { fontSize: 15, lineHeight: 21, color: withAlpha(colors.text, 0.7), textAlign: 'center', maxWidth: 420 },
     footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 10 },
+    firstPage: { padding: 20, paddingTop: 16, gap: 14 },
+    firstBubble: { flex: 1, borderRadius: 18, borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 12 },
+    firstBubbleText: { fontFamily: font.headingSemibold, fontSize: 16, lineHeight: 21, color: colors.text },
+    firstRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 12, borderWidth: 2 },
+    firstIcon: { width: 46, height: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    firstTick: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
     problem: { fontSize: 13, color: colors.amber, textAlign: 'center' },
     success: { fontSize: 13.5, color: colors.accentActive, textAlign: 'center' },
     option: {

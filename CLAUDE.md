@@ -927,7 +927,15 @@ when the phone allows.
 
 The welcome wizard (`src/onboarding/SetupWizardScreen.tsx`) is Connect
 Health, About you (name and username, only when missing), "What will you
-use Hound for?" (0272), Jump in, notifications and Meet your hound. The
+use Hound for?" (0272), Your first games (Jump in for an older account),
+notifications and Meet your hound. Your first games (0349, Steve, Dec 2026:
+the wizard asked to join and then Today said "I'm already in"; mock-up
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, the new-user row): the 3
+Globals Today's first open would have joined (`auto_join_candidates`,
+0222's choice), ticked, with the hound's bubble; keep the ones you like
+(`welcome_join_globals`), and Today neither sweeps more in nor shows
+"You're in". "Not now" keeps none. Admin → Overview → Status → New users
+in Global challenges counts what was kept and unticked, and the tour. The
 checkboxes (`src/onboarding/UsesStep.tsx`: Steps, Intermittent fasting,
 Workouts and rides (Peloton, the gym or a watch; it's the one that puts
 Move points on Today for them), Activities with no watch, Strength training with its days a
@@ -1156,7 +1164,14 @@ Inside the scroll, in order:
    claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY: "a lot of words" in a
    pop-up) turns the Holiday decorations extra off at once, with Undo on
    a toast; Customize Today turns it back on.
-1. For a new account, "You're in" (YoureInCard, 0222): the Global
+- Today's tour (0349, Steve, Dec 2026: "New users should be able to get
+  in and then be guided"; `home/TodayTour.tsx`): once, after the welcome
+  wizard (`my_today_tour`), the hound shows Your day, Your games and
+  itself (the Kennel and Fetch Trail, or its strip), one at a time with
+  the rest dimmed, each with Skip and Next (Got it on the last;
+  `note_today_tour`). The parts report where they are in the scroll
+  (`tourMark`); Today doesn't scroll while it shows.
+1. For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
    challenges it was put in (up to 3, once, on the first open after the
    welcome wizard), each with what to do now and Leave / Undo, until
    Got it. After that, in the same spot, Try this (`home/TryThisCard.tsx`,
@@ -1267,7 +1282,9 @@ Inside the scroll, in order:
      Your day now, not a tile.)
    - Journey, full width, when you're on one and the extra is on.
    - Your first week (`home/StarterCard.tsx`, 0282, Steve's mock-up
-     claude.ai/artifact/KdjJsJ8YK3tvsFXHyn8MMf), right under Your day, for
+     claude.ai/artifact/KdjJsJ8YK3tvsFXHyn8MMf; one line since 0349: the
+     step you're on, a bar a step and its button, tap for the list; and no
+     "track your water" offer in Your day while it lasts), right under Your day, for
      new accounts (made after `starter_config.start_after`): a step for each
      part they ticked in the welcome wizard (goal: hit the step goal for a
      day, always; fast: start a fast, ticked Intermittent fasting and not
