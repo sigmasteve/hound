@@ -251,7 +251,7 @@ import { cancelBounty, canPostToday, postBounty, type Bounty, type BountyCounts 
 import { GoalSetupCard } from '../components/GoalSetupCard';
 import { GoalsTile, SheetLink, Tile, TileSheet, TileValue, tileGrid, tileRow } from '../home/TodayTiles';
 import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/todayPrefs';
-import { noteTodayTap, useTodayExtras } from '../home/todayExtras';
+import { noteTodayTap, setTodayExtra, useTodayExtras } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
 import { CustomizeTodaySheet } from '../home/CustomizeTodaySheet';
 import { NoticeSlot, NoticeTurn } from '../components/NoticeSlot';
@@ -1252,6 +1252,24 @@ export function HomeScreen({
   const pushToast = useCallback((t: ToastMessage) => {
     setToasts((cur) => (cur.length >= 4 ? cur : [...cur, t]));
     notifyBonesChanged();
+  }, []);
+  // The ✕ on the holiday pill: decorations off at once, Undo first in line.
+  const hideHoliday = useCallback(() => {
+    setTodayExtra('holiday', false)
+      .then(() =>
+        setToasts((cur) => [
+          {
+            id: `holiday-hidden-${Date.now()}`,
+            text: 'Decorations hidden',
+            action: 'Undo',
+            onPress: () => {
+              setTodayExtra('holiday', true).catch(() => {});
+            },
+          },
+          ...cur.slice(0, 3),
+        ]),
+      )
+      .catch((e: Error) => Alert.alert('Couldn’t hide them', e.message));
   }, []);
   const pushStarterToast = (text: string, id: string) => pushToast({ id: `starter-${id}`, text, Icon: BoneIcon });
   // A challenge from the Your challenges sheet becomes the one pinned on
@@ -3411,7 +3429,7 @@ export function HomeScreen({
   );
 
   return (
-    <HolidayProvider enabled={extras.holiday}>
+    <HolidayProvider enabled={extras.holiday} onHide={hideHoliday}>
     <View style={{ flex: 1 }}>
       {sharing && <ShareSheet content={sharing} onClose={() => setSharing(null)} />}
       {kennel && <WidgetHound kennel={kennel} />}

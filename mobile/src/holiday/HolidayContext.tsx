@@ -5,7 +5,6 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { localDayKey } from '../water/water';
 import { getHolidayTheme, holidayCountdownTap, holidayThemeSeen, type HolidayRun } from './holidayApi';
 import { HOLIDAY_THEMES, holidayPill, type HolidayTheme } from './holidays';
-import { setTodayExtra } from '../home/todayExtras';
 
 // The holiday theme showing on Today (0184), for the decorations in
 // HolidayDecor.tsx. Today wraps itself in HolidayProvider, which asks
@@ -22,6 +21,9 @@ export interface HolidayValue {
   // False with Reduce Motion on: everything stays still.
   motion: boolean;
   onPillTap: () => void;
+  // The ✕ on the pill (Steve, Dec 2026): turns Customize Today's Holiday
+  // decorations off from Today, with Undo on a toast.
+  onHide?: () => void;
 }
 
 const HolidayCtx = createContext<HolidayValue | null>(null);
@@ -73,7 +75,7 @@ const SEEN_KEY = 'hound:holiday-seen';
 
 // `enabled` false (Customize Today → Holiday decorations off, the default
 // since the streamlining) shows no theme at all and asks for none.
-export function HolidayProvider({ children, enabled = true }: { children: React.ReactNode; enabled?: boolean }) {
+export function HolidayProvider({ children, enabled = true, onHide }: { children: React.ReactNode; enabled?: boolean; onHide?: () => void }) {
   const [run, setRun] = useState<HolidayRun | null>(null);
   const [day, setDay] = useState(localDayKey());
   const [prefOn] = useHolidayEffectsPref();
@@ -131,21 +133,11 @@ export function HolidayProvider({ children, enabled = true }: { children: React.
       motion: !reduceMotion,
       onPillTap: () => {
         holidayCountdownTap(run.theme, day).catch(() => {});
-        // Hide decorations (Steve, Dec 2026): turns Customize Today's
-        // Holiday decorations off from here, so no one has to find it.
-        Alert.alert(`${theme.emoji} ${pill}`, `${theme.note}\n\nNot for you? Hide the decorations. Customize Today turns them back on.`, [
-          {
-            text: 'Hide decorations',
-            style: 'destructive',
-            onPress: () => {
-              setTodayExtra('holiday', false).catch((e: Error) => Alert.alert('Couldn’t hide them', e.message));
-            },
-          },
-          { text: 'OK', style: 'cancel' },
-        ]);
+        Alert.alert(`${theme.emoji} ${pill}`, theme.note);
       },
+      onHide,
     };
-  }, [run, day, prefOn, reduceMotion]);
+  }, [run, day, prefOn, reduceMotion, onHide]);
 
   return <HolidayCtx.Provider value={value}>{children}</HolidayCtx.Provider>;
 }
