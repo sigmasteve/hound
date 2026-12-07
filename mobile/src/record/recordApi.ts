@@ -75,6 +75,12 @@ export interface CountedSet {
   method: 'camera' | 'motion';
   reps: number;
   adjusted: number;
+  // The hound coach (0348): who coached it, reps too shallow to count,
+  // counted from across the room, and whether the barks were on.
+  coach?: 'hype' | 'drill' | 'roast';
+  shallow?: number;
+  across?: boolean;
+  sounds?: boolean;
 }
 
 export async function noteRepCounts(sessionId: string | null, sets: CountedSet[]): Promise<void> {
@@ -114,6 +120,12 @@ export interface RecordRepsOverview {
     reps7d: number;
     cameraSets7d: number;
     motionSets7d: number;
+    // 0348: the hound coach.
+    coach7d: Record<string, { sets: number; people: number }>;
+    coachChangedPeople: number;
+    shallow7d: number;
+    acrossSets7d: number;
+    quietSets7d: number;
     adjustedSets7d: number;
     exercises7d: { exercise: string; sets: number; reps: number }[];
     events7d: Record<string, number>;
@@ -152,6 +164,11 @@ export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null
         reps7d: num(p.reps_7d),
         cameraSets7d: num(p.camera_sets_7d),
         motionSets7d: num(p.motion_sets_7d),
+        coach7d: Object.fromEntries(Object.entries<any>(p.coach_7d ?? {}).map(([k, v]) => [k, { sets: num(v?.sets), people: num(v?.people) }])),
+        coachChangedPeople: num(p.coach_changed_people),
+        shallow7d: num(p.shallow_7d),
+        acrossSets7d: num(p.across_sets_7d),
+        quietSets7d: num(p.quiet_sets_7d),
         adjustedSets7d: num(p.adjusted_sets_7d),
         exercises7d: (p.exercises_7d ?? []).map((e: any) => ({ exercise: String(e.exercise), sets: num(e.sets), reps: num(e.reps) })),
         events7d: Object.fromEntries(Object.entries<any>(p.events_7d ?? {}).map(([k, v]) => [k, num(v)])),

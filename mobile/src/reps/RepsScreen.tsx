@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Polyline } from 'react-native-svg';
-import * as Haptics from 'expo-haptics';
 import { CheckIcon, LightningIcon, MinusIcon, PlusIcon, StarIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { BackRow } from '../components/HomeButton';
@@ -16,16 +15,34 @@ import { isNetworkError, reportNetworkFailure } from '../offline/network';
 import { cancelMoveSession, finishMoveSession, saveSessionOffline, startMoveSession, type MoveFinish } from '../move/moveApi';
 import { getRepConfig, noteRepCounts, noteRepEvent, type CountedSet, type RepConfig } from '../record/recordApi';
 import { EXERCISES, exerciseById, motionStep, newMotionCounter, newPoseCounter, poseStep, type Exercise, type RepMethod } from './repCount';
+import { allowedCoach, COACHES, coachSays, getRepBests, isSlowRep, keepRepBest, useCoachPrefs, type Coach, type CoachPrefs } from './coach';
+import { CoachBubble, CoachHound, PawRow, TreatBowl, useCoachKennel, useCoachVoice } from './CoachPieces';
+import { DogBone } from './DogBone';
+import { getMyFasting } from '../fasting/fastingApi';
+import type { Kennel } from '../kennel/kennelApi';
 
 // Count reps (0317; Steve's mock-up claude.ai/artifact/We2rZ5xVdk5St2d8Yd7wSp):
 // pick an exercise and how to count it (the camera on 1.3.0 builds, or the
 // phone's motion), count each set (−1 / +1 fixes a miss), rest, then
 // finish: a strength session (move_session_finish: Move points, bests, the
 // strength goal), how each set was counted for Admin, and Health when asked.
+// Your hound coaches every set (0348, `coach.ts`, `CoachPieces.tsx`): Hype,
+// Drill sergeant or Roast me, picked here, with its lines in a speech
+// bubble, barks, a treat in its bowl each rep, paw stamps, the skeleton in
+// dog bones, and a big view when you're across the room or on a tablet.
 
 type Phase = 'pick' | 'count' | 'rest' | 'done';
 interface DoneSet extends CountedSet {
   setNo: number;
+  target: number;
+  best: boolean;
+}
+// What a set hands back when it ends.
+export interface SetEnd {
+  reps: number;
+  adjusted: number;
+  shallow: number;
+  across: boolean;
 }
 const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
 
@@ -46,9 +63,18 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
   const [queued, setQueued] = useState(false);
   const [savedToHealth, setSavedToHealth] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [prefs, setPrefs] = useCoachPrefs();
+  const [under16, setUnder16] = useState(false);
+  const kennel = useCoachKennel();
+  const coach = allowedCoach(prefs.coach, under16);
+  const houndName = kennel?.name || 'Your hound';
 
   useEffect(() => {
     getRepConfig().then(setConfig);
+    // Roast me isn't for anyone who told Fasting they're under 16.
+    getMyFasting()
+      .then((f) => setUnder16(f.age === 'under'))
+      .catch(() => {});
   }, []);
   const canCamera = HAS_POSE && Platform.OS !== 'web' && config?.cameraEnabled !== false;
   const canMotion = Platform.OS !== 'web' && !!packFunModules();
@@ -79,8 +105,12 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
     setPhase('count');
   };
 
-  const endSet = (reps: number, adjusted: number) => {
-    if (reps > 0) setDone((d) => [...d, { exercise: ex.name, method, reps, adjusted, setNo: nextSetNo }]);
+  const endSet = async ({ reps, adjusted, shallow, across }: SetEnd) => {
+    if (reps > 0) {
+      const before = (await getRepBests())[ex.id] ?? 0;
+      keepRepBest(ex.id, reps);
+      setDone((d) => [...d, { exercise: ex.name, method, reps, adjusted, setNo: nextSetNo, coach, shallow, across, sounds: prefs.sounds, target, best: before > 0 && reps > before }]);
+    }
     setPhase('rest');
   };
 
@@ -105,7 +135,10 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
       else {
         try {
           setResult(await finishMoveSession(session.id, minutes, false, logged));
-          noteRepCounts(session.id, done.map(({ exercise, method: m, reps, adjusted }) => ({ exercise, method: m, reps, adjusted }))).catch(() => {});
+          noteRepCounts(
+            session.id,
+            done.map(({ exercise, method: m, reps, adjusted, coach: c, shallow, across, sounds }) => ({ exercise, method: m, reps, adjusted, coach: c, shallow, across, sounds })),
+          ).catch(() => {});
         } catch (e) {
           if (!(offlineEnabled() && isNetworkError(e))) throw e;
           reportNetworkFailure();
@@ -139,10 +172,11 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
   };
 
   if (phase === 'count') {
+    const coachProps = { coach, prefs, kennel, houndName };
     return method === 'camera' ? (
-      <CameraCount styles={styles} colors={colors} ex={ex} setNo={nextSetNo} sets={sets} target={target} config={config} onEnd={endSet} onUseMotion={canMotion && ex.methods.includes('motion') ? () => setMethod('motion') : null} onBack={() => setPhase('pick')} />
+      <CameraCount styles={styles} colors={colors} ex={ex} setNo={nextSetNo} sets={sets} target={target} config={config} onEnd={endSet} onUseMotion={canMotion && ex.methods.includes('motion') ? () => setMethod('motion') : null} onBack={() => setPhase('pick')} {...coachProps} />
     ) : (
-      <MotionCount styles={styles} colors={colors} ex={ex} setNo={nextSetNo} sets={sets} target={target} onEnd={endSet} onBack={() => setPhase('pick')} />
+      <MotionCount styles={styles} colors={colors} ex={ex} setNo={nextSetNo} sets={sets} target={target} onEnd={endSet} onBack={() => setPhase('pick')} {...coachProps} onBuzz={(on) => setPrefs({ buzz: on })} />
     );
   }
 
@@ -156,6 +190,9 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
         </View>
         <ScrollView contentContainerStyle={styles.scroll}>
           <Text style={styles.h1}>{allDone ? `${ex.name}: done` : `Rest, then set ${mine.length + 1}`}</Text>
+          {done.length > 0 && done[done.length - 1].exercise === ex.name && (
+            <SetVerdict styles={styles} set={done[done.length - 1]} ex={ex} coach={coach} kennel={kennel} houndName={houndName} />
+          )}
           <SetsCard styles={styles} done={done} />
           {!allDone && <RestTimer styles={styles} seconds={60} />}
         </ScrollView>
@@ -185,6 +222,9 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
           <BackRow label="Move" onBack={onBack} />
         </View>
         <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.doneHound}>
+            <CoachHound kennel={kennel} coach={coach} size={110} cheer />
+          </View>
           <Text style={styles.h1}>
             {total} reps{result ? ` in ${result.minutes} minutes` : ''}
           </Text>
@@ -269,6 +309,42 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
           </View>
         )}
         <Text style={styles.small}>{method === 'camera' ? `${ex.cameraHint} It counts on your phone; nothing is recorded.` : ex.motionHint ?? ''}</Text>
+        <Text style={styles.strong}>Who’s coaching?</Text>
+        <View style={{ gap: 8 }}>
+          {COACHES.map((c) => {
+            const locked = c.id === 'roast' && under16;
+            const on = coach === c.id;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => !locked && setPrefs({ coach: c.id })}
+                disabled={locked}
+                style={[styles.coachCard, on && styles.coachOn, locked && { opacity: 0.5 }]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on, disabled: locked }}
+              >
+                <CoachHound kennel={kennel} coach={c.id} size={52} head />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.strong}>
+                    {c.icon} {c.name}
+                  </Text>
+                  <Text style={styles.small}>{locked ? 'For 16 and over.' : c.pitch}</Text>
+                </View>
+                <View style={[styles.radio, on && styles.radioOn]} />
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.card}>
+          <View style={styles.switchRow}>
+            <Text style={[styles.body, { flex: 1 }]}>Barks and howls</Text>
+            <Switch value={prefs.sounds} onValueChange={(v) => setPrefs({ sounds: v })} accessibilityLabel="Barks and howls" />
+          </View>
+          <View style={styles.switchRow}>
+            <Text style={[styles.body, { flex: 1 }]}>A tap you can feel on each rep</Text>
+            <Switch value={prefs.buzz} onValueChange={(v) => setPrefs({ buzz: v })} accessibilityLabel="A tap you can feel on each rep" />
+          </View>
+        </View>
         <View style={styles.card}>
           <Stepper styles={styles} colors={colors} label="Sets" value={sets} min={1} max={6} onChange={setSets} />
           <Stepper styles={styles} colors={colors} label="Reps a set" value={target} min={3} max={60} onChange={setTarget} />
@@ -296,17 +372,99 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
 
 // ── Counting with the camera ──
 
-type CountProps = P & { ex: Exercise; setNo: number; sets: number; target: number; onEnd: (reps: number, adjusted: number) => void; onBack: () => void };
+type CoachProps = { coach: Coach; prefs: CoachPrefs; kennel: Kennel | null; houndName: string };
+type CountProps = P & CoachProps & { ex: Exercise; setNo: number; sets: number; target: number; onEnd: (end: SetEnd) => void; onBack: () => void };
 
-function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, onUseMotion, onBack }: CountProps & { config: RepConfig | null; onUseMotion: (() => void) | null }) {
+// How wide your shoulders are in the frame (a share of its width): small
+// means you're across the room.
+function shoulderShare(kp: number[]): number | null {
+  if (kp[5 * 3 + 2] < 0.3 || kp[6 * 3 + 2] < 0.3) return null;
+  return Math.abs(kp[5 * 3 + 1] - kp[6 * 3 + 1]);
+}
+
+// The coach's side of a set: turns what the counter saw into moments
+// (a rep, a shallow one, a slow one, a pause, a new best, out of view).
+function useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow, lost, active }: CoachProps & { ex: Exercise; target: number; reps: number; shallow: number; lost: boolean; active: boolean }) {
+  const { say, tell } = useCoachVoice({ prefs, coach, ex, name: houndName });
+  const best = useRef<number | null>(null);
+  const last = useRef({ reps: 0, shallow: 0, at: Date.now(), idleTold: false, lostTold: false, slowAt: -10 });
+  const durations = useRef<number[]>([]);
+  const [now, setNow] = useState(Date.now());
+  const [marks, setMarks] = useState<('rep' | 'shallow')[]>([]);
+  useEffect(() => {
+    getRepBests().then((b) => (best.current = b[ex.id] ?? 0));
+  }, [ex.id]);
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => tell({ kind: 'start' }), 600);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(tick);
+    };
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const L = last.current;
+    if (reps > L.reps) {
+      const t = Date.now();
+      const took = t - L.at;
+      if (L.reps > 0) durations.current.push(took);
+      setMarks((m) => [...m, ...Array.from({ length: reps - L.reps }, () => 'rep' as const)]);
+      const b = best.current ?? 0;
+      if (b > 0 && reps === b + 1 && target - reps > 1) tell({ kind: 'best', n: reps });
+      else if (L.reps > 0 && reps < target - 1 && reps - L.slowAt >= 4 && isSlowRep(durations.current, took)) {
+        L.slowAt = reps;
+        tell({ kind: 'rep', n: reps, target });
+        tell({ kind: 'slow', secs: took / 1000 });
+      } else tell({ kind: 'rep', n: reps, target });
+      Object.assign(L, { reps, at: t, idleTold: false });
+    } else if (reps < L.reps) {
+      // −1: take the last stamp off.
+      setMarks((m) => {
+        const i = m.lastIndexOf('rep');
+        return i < 0 ? m : [...m.slice(0, i), ...m.slice(i + 1)];
+      });
+      L.reps = reps;
+    }
+  }, [reps]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (shallow > last.current.shallow) {
+      last.current.shallow = shallow;
+      setMarks((m) => [...m, 'shallow']);
+      tell({ kind: 'shallow' });
+    }
+  }, [shallow]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const L = last.current;
+    if (lost && !L.lostTold) {
+      L.lostTold = true;
+      tell({ kind: 'lost' });
+    } else if (!lost) L.lostTold = false;
+  }, [lost]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const L = last.current;
+    if (active && !lost && reps > 0 && reps < target && !L.idleTold && now - L.at > 9000) {
+      L.idleTold = true;
+      tell({ kind: 'idle' });
+    }
+  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { say, marks };
+}
+
+function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, onUseMotion, onBack, coach, prefs, kennel, houndName }: CountProps & { config: RepConfig | null; onUseMotion: (() => void) | null }) {
   const [model, setModel] = useState<import('react-native-fast-tflite').TensorflowModel | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [counter, setCounter] = useState(newPoseCounter());
   const [adjust, setAdjust] = useState(0);
   const [lastSeen, setLastSeen] = useState(Date.now());
   const [now, setNow] = useState(Date.now());
+  const [far, setFar] = useState(false);
+  const farSince = useRef<{ far: number | null; near: number | null }>({ far: null, near: null });
   const ref = useRef(counter);
   const noted = useRef(false);
+  const flash = useRef(new Animated.Value(0)).current;
+  const { width, height } = useWindowDimensions();
+  const tablet = Math.min(width, height) >= 600;
 
   useEffect(() => {
     if (!config) return;
@@ -328,12 +486,30 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
   const onPose = (kp: number[]) => {
     const t = Date.now();
     const next = poseStep(ref.current, ex, kp, t);
-    if (next.reps > ref.current.reps) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (next.seenAt === t) setLastSeen(t);
+    // Across the room: shoulders under 14% of the frame for over a second
+    // (back near once they're over 18%).
+    const share = shoulderShare(kp);
+    if (share != null) {
+      const f = farSince.current;
+      if (share < 0.14) {
+        f.near = null;
+        f.far = f.far ?? t;
+        if (t - f.far > 1200) setFar(true);
+      } else if (share > 0.18) {
+        f.far = null;
+        f.near = f.near ?? t;
+        if (t - f.near > 1200) setFar(false);
+      }
+    }
+    if (next.reps > ref.current.reps) {
+      flash.setValue(1);
+      Animated.timing(flash, { toValue: 0, duration: 500, useNativeDriver: true }).start();
+    }
     ref.current = next;
     setCounter(next);
   };
-  const lost = model && now - lastSeen > 6000;
+  const lost = !!model && now - lastSeen > 6000;
   useEffect(() => {
     if (lost && !noted.current) {
       noted.current = true;
@@ -342,8 +518,15 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
   }, [lost]);
 
   const reps = Math.max(0, counter.reps + adjust);
+  const big = far || tablet;
+  const { say, marks } = useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow: counter.shallow, lost, active: !!model, kennel });
+  const left = target - reps;
+  const toGo = left > 0 ? `${left} to go` : left === 0 ? 'Goal!' : `${-left} past your goal`;
+  const end = () => onEnd({ reps, adjusted: adjust, shallow: counter.shallow, across: far });
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const PoseCamera = model ? (require('./PoseCamera') as typeof import('./PoseCamera')).PoseCamera : null;
+  const tint = COACHES.find((c) => c.id === coach)?.tint ?? colors.accent;
+  const houndSize = big ? Math.min(width, height) * 0.36 : 140;
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: '#14131c' }]} edges={['bottom']}>
@@ -371,6 +554,8 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
             )}
           </View>
         )}
+        {/* Each rep flashes the edge in the coach's colour (read from across the room). */}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: big ? 14 : 6, borderColor: tint, opacity: flash }]} />
         <SafeAreaView edges={['top']} style={styles.camTop} pointerEvents="box-none">
           <Pressable onPress={onBack} style={styles.camChip} accessibilityRole="button" accessibilityLabel="Back">
             <Text style={styles.camChipText}>‹</Text>
@@ -384,40 +569,59 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
           {model && (
             <View style={styles.camChip}>
               <View style={[styles.dot, { backgroundColor: lost ? colors.amber : '#57d68d' }]} />
-              <Text style={styles.camChipText}>{lost ? 'Can’t see you' : 'Seeing you'}</Text>
+              {!big && <Text style={styles.camChipText}>{lost ? 'Can’t see you' : 'Seeing you'}</Text>}
             </View>
           )}
         </SafeAreaView>
-        <View style={styles.camCount} pointerEvents="none">
-          <Text style={styles.camBig}>{reps}</Text>
-          <Text style={styles.camOf}>of {target}</Text>
-        </View>
-        {model && (
-          <View style={styles.depth} pointerEvents="none">
-            <View style={[styles.depthFill, { height: `${Math.round(counter.depth * 100)}%` }]} />
+        {big ? (
+          // Across the room, or a tablet: the count huge on the left, the
+          // hound big on the right, its words in big letters.
+          <View style={styles.bigWrap} pointerEvents="none">
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.camBig, { fontSize: Math.min(width, height) * 0.42, lineHeight: Math.min(width, height) * 0.46 }]}>{reps}</Text>
+              <Text style={[styles.togo, { fontSize: Math.min(width, height) * 0.055 }]}>{toGo}</Text>
+            </View>
+            <View style={{ flex: 1, alignItems: 'flex-end', gap: 10 }}>
+              <CoachBubble say={say} coach={coach} size={Math.min(width, height) * 0.06} maxWidth={Math.max(width, height) * 0.4} />
+              <CoachHound kennel={kennel} coach={coach} size={houndSize} cheer={left <= 0} />
+            </View>
           </View>
+        ) : (
+          <>
+            <View style={styles.camCount} pointerEvents="none">
+              <Text style={styles.camBig}>{reps}</Text>
+              <Text style={styles.togo}>{toGo}</Text>
+              <TreatBowl n={reps} target={target} name={houndName} width={118} />
+              <PawRow marks={marks} target={target} />
+            </View>
+            <View style={styles.coachWrap} pointerEvents="none">
+              <CoachHound kennel={kennel} coach={coach} size={houndSize} cheer={left <= 0} />
+              <View style={{ flex: 1, paddingBottom: 40 }}>
+                <CoachBubble say={say} coach={coach} />
+              </View>
+            </View>
+          </>
         )}
-        {(counter.cue || lost) && (
-          <View style={styles.cueWrap} pointerEvents="none">
-            <Text style={styles.cue}>{lost ? 'Step back so it sees all of you' : counter.cue}</Text>
+        {model && (
+          // Full depth is the paw line: a rep counts once the bar reaches it.
+          <View style={[styles.depth, big && { height: 260, width: 22, top: 120 }]} pointerEvents="none">
+            <View style={[styles.depthFill, { height: `${Math.round(Math.min(1, counter.depth) * 80)}%` }, counter.cue ? { backgroundColor: colors.amber } : null]} />
+            <View style={styles.depthLine} />
           </View>
         )}
       </View>
-      <CountButtons styles={styles} dark onMinus={() => setAdjust((a) => (reps > 0 ? a - 1 : a))} onPlus={() => setAdjust((a) => a + 1)} onEnd={() => onEnd(reps, adjust)} />
+      <CountButtons styles={styles} dark onMinus={() => setAdjust((a) => (reps > 0 ? a - 1 : a))} onPlus={() => setAdjust((a) => a + 1)} onEnd={end} />
     </SafeAreaView>
   );
 }
 
 // ── Counting with the phone's motion ──
 
-function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack }: CountProps) {
+function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack, coach, prefs, kennel, houndName, onBuzz }: CountProps & { onBuzz: (on: boolean) => void }) {
   const [counter, setCounter] = useState(newMotionCounter());
   const [adjust, setAdjust] = useState(0);
-  const [buzz, setBuzz] = useState(true);
   const [w, setW] = useState(0);
   const ref = useRef(counter);
-  const buzzRef = useRef(buzz);
-  buzzRef.current = buzz;
 
   useEffect(() => {
     const m = packFunModules();
@@ -437,7 +641,6 @@ function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack }:
         sub = A.addListener(({ x, y, z }: { x: number; y: number; z: number }) => {
           const prev = ref.current;
           const next = motionStep(prev, x * k, y * k, z * k, Date.now());
-          if (next.reps > prev.reps && buzzRef.current) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
           ref.current = next;
           // The screen needs a few updates a second, not 50.
           shown += 1;
@@ -449,6 +652,8 @@ function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack }:
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reps = Math.max(0, counter.reps + adjust);
+  // The coach (its buzz on each rep is the coach's switch).
+  const { say, marks } = useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow: 0, lost: false, active: true, kennel });
   const pct = Math.min(1, reps / Math.max(1, target));
   const R = 98;
   const C = 2 * Math.PI * R;
@@ -465,6 +670,12 @@ function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack }:
         <Text style={[styles.small, { textAlign: 'center' }]}>
           {ex.name} · set {setNo} of {sets}
         </Text>
+        <View style={styles.coachRow}>
+          <CoachHound kennel={kennel} coach={coach} size={72} cheer={reps >= target} />
+          <View style={{ flex: 1 }}>
+            <CoachBubble say={say} coach={coach} size={17} />
+          </View>
+        </View>
         <View style={{ alignItems: 'center' }}>
           <Svg width={230} height={230} accessibilityLabel={`${reps} of ${target} reps`}>
             <CircleRing r={R} c={C} pct={pct} colors={colors} />
@@ -474,6 +685,7 @@ function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack }:
             <Text style={styles.small}>of {target}</Text>
           </View>
         </View>
+        <PawRow marks={marks} target={target} />
         <View style={styles.card} onLayout={(e) => setW(e.nativeEvent.layout.width - 28)}>
           <View style={styles.spread}>
             <Text style={styles.small}>The phone’s motion</Text>
@@ -499,12 +711,12 @@ function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack }:
         <View style={styles.card}>
           <View style={styles.switchRow}>
             <Text style={[styles.body, { flex: 1 }]}>A tap you can feel on each rep</Text>
-            <Switch value={buzz} onValueChange={setBuzz} accessibilityLabel="A tap you can feel on each rep" />
+            <Switch value={prefs.buzz} onValueChange={onBuzz} accessibilityLabel="A tap you can feel on each rep" />
           </View>
         </View>
         {ex.motionHint && <Text style={styles.small}>{ex.motionHint}</Text>}
       </ScrollView>
-      <CountButtons styles={styles} onMinus={() => setAdjust((a) => (reps > 0 ? a - 1 : a))} onPlus={() => setAdjust((a) => a + 1)} onEnd={() => onEnd(reps, adjust)} />
+      <CountButtons styles={styles} onMinus={() => setAdjust((a) => (reps > 0 ? a - 1 : a))} onPlus={() => setAdjust((a) => a + 1)} onEnd={() => onEnd({ reps, adjusted: adjust, shallow: 0, across: false })} />
     </SafeAreaView>
   );
 }
@@ -536,6 +748,46 @@ function CountButtons({ styles, dark, onMinus, onPlus, onEnd }: { styles: Styles
       <Pressable onPress={onEnd} style={styles.primaryFlex} accessibilityRole="button">
         <Text style={styles.primaryText}>End set</Text>
       </Pressable>
+    </View>
+  );
+}
+
+// After a set: the hound's verdict, the paws, a new best, and bones
+// everywhere when the goal was hit.
+function SetVerdict({ styles, set, ex, coach, kennel, houndName }: { styles: Styles; set: DoneSet; ex: Exercise; coach: Coach; kennel: Kennel | null; houndName: string }) {
+  const hit = set.reps >= set.target;
+  const line = useMemo(
+    () => coachSays(set.coach ?? coach, { kind: 'done', n: set.reps, target: set.target, shallow: set.shallow ?? 0 }, { name: houndName, ex, seq: set.setNo + set.reps })?.text ?? '',
+    [set], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const marks: ('rep' | 'shallow')[] = [...Array.from({ length: set.reps }, () => 'rep' as const), ...Array.from({ length: set.shallow ?? 0 }, () => 'shallow' as const)];
+  const bones = useMemo(
+    () =>
+      Array.from({ length: 14 }, (_, i) => ({ x: (i * 71) % 300 + 10, y: (i * 47) % 120 + 6, a: (i * 53) % 180, c: ['#fff4d6', '#ffd166', '#f2a65a'][i % 3] })),
+    [],
+  );
+  return (
+    <View style={styles.verdict}>
+      {hit && (
+        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+          {bones.map((b, i) => {
+            const r = (b.a * Math.PI) / 180;
+            return <DogBone key={i} x1={b.x} y1={b.y} x2={b.x + Math.cos(r) * 20} y2={b.y + Math.sin(r) * 20} t={4} fill={b.c} />;
+          })}
+        </Svg>
+      )}
+      <View style={styles.verdictTop}>
+        <CoachHound kennel={kennel} coach={set.coach ?? coach} size={86} cheer={hit} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={styles.strong}>
+            {set.reps} {ex.name.toLowerCase()}
+            {set.shallow ? ` · ${set.shallow} too shallow` : ''}
+          </Text>
+          <Text style={styles.body}>“{line}”</Text>
+          {set.best && <Text style={styles.bestPill}>New best: {set.reps}</Text>}
+        </View>
+      </View>
+      <PawRow marks={marks} target={set.target} size={16} />
     </View>
   );
 }
@@ -660,12 +912,25 @@ function makeStyles(colors: Palette) {
     camTop: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 6 },
     camChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, minWidth: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.5)' },
     camChipText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 14 },
-    camCount: { position: 'absolute', top: 90, left: 0, right: 0, alignItems: 'center' },
+    camCount: { position: 'absolute', top: 78, left: 24, right: 24, alignItems: 'center', gap: 4 },
     camBig: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 112, lineHeight: 120, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 12 },
     camOf: { color: '#e6e4f0', fontSize: 17, fontFamily: font.headingSemibold },
-    depth: { position: 'absolute', right: 16, top: 250, width: 14, height: 150, borderRadius: 7, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'flex-end', overflow: 'hidden' },
+    depth: { position: 'absolute', right: 16, top: 250, width: 14, height: 180, borderRadius: 7, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'flex-end' },
     depthFill: { backgroundColor: '#57d68d', borderRadius: 7 },
     cueWrap: { position: 'absolute', left: 16, right: 16, bottom: 16, alignItems: 'center' },
     cue: { backgroundColor: '#ffd166', color: '#2a1c00', borderRadius: 16, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, fontFamily: font.headingSemibold },
+    togo: { color: '#fff', fontSize: 15, fontFamily: font.headingSemibold, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 999, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 4, alignSelf: 'center' },
+    coachWrap: { position: 'absolute', left: 8, right: 50, bottom: 8, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+    coachRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, minHeight: 96 },
+    bigWrap: { position: 'absolute', top: 70, left: 28, right: 56, bottom: 16, flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+    depthLine: { position: 'absolute', left: -6, right: -6, top: '20%', borderTopWidth: 2.5, borderColor: '#fff', borderStyle: 'dashed' },
+    coachCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 10, backgroundColor: colors.surface, borderWidth: 2, borderColor: 'transparent' },
+    coachOn: { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.1) },
+    radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: withAlpha(colors.text, 0.35) },
+    radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+    doneHound: { alignItems: 'center' },
+    verdict: { borderRadius: 18, padding: 14, gap: 12, backgroundColor: colors.surface, overflow: 'hidden' },
+    verdictTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    bestPill: { alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: withAlpha(colors.amber, 0.2), color: colors.text, fontFamily: font.headingSemibold, fontSize: 13 },
   });
 }

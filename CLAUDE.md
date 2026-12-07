@@ -795,6 +795,29 @@ top of Move, which becomes "Your walk is recording" while one is going).
   `HAS_POSE` (1.3.0), by require. Nothing from the camera is kept.
   `move_session_start` no longer closes a recording, so reps can be counted
   halfway round a walk.
+- Your hound coaches every set (0348, Steve, Dec 2026: "have the Hound
+  offering words of encouragement, roasting, 'get down lower', 'come on
+  you got this'"; mock-up claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, the
+  coach rows): Hype, Drill sergeant or Roast me, picked on Count reps and
+  kept on the phone (`reps/coach.ts`; before a pick, Settings'
+  celebrations that roast you mean Roast me), never Roast me for anyone
+  who told Fasting they're under 16. The lines are picked on the phone
+  from what the counter saw (`coachSays`: the start, reps, halfway, the
+  last three, the goal, a rep too shallow to count (`shallow` in
+  `poseStep`), a slow one, a pause, a new best (kept on the phone), out of
+  view), in the hound's speech bubble with a yip, bark, whine or howl
+  (`assets/sounds/reps_*.m4a`, synthesized by
+  `scripts/sounds/make_reps_sounds.py`, through `playSound`) and a buzz
+  each rep (`CoachPieces.tsx`: your hound in its Kennel look with the
+  coach's badge, its bowl a treat drops into each rep, paw stamps with ×
+  for a shallow one). The skeleton is drawn in dog bones (`DogBone.tsx`);
+  the depth bar's paw line is where a rep counts. Across the room
+  (shoulders under 14% of the frame) or on a tablet the view goes big:
+  the count huge, the hound and its words big, the edge flashing each
+  rep. After a set, the hound's verdict and the paws. Each counted set
+  tells `note_rep_counts` its coach, shallow reps, across and the barks
+  (Admin → Fitness → Record & reps). Spoken lines would need recorded
+  clips (by update) or text to speech (a new build).
 - What Hound did shows as Hound's (0320, Steve, Dec 2026: "we need to give
   folks the visibility into the things done by Hound"). Move lists the
   day's recordings first, a row each at the top of the day's list (time,
