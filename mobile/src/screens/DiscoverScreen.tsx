@@ -4,7 +4,7 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-nat
 import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, MagnifyingGlassIcon, RobotIcon, SlidersHorizontalIcon, SparkleIcon, XIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, CubeIcon, MagnifyingGlassIcon, RobotIcon, SlidersHorizontalIcon, SparkleIcon, XIcon } from 'phosphor-react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { TextField } from '../components/TextField';
@@ -24,6 +24,7 @@ import {
   LEVEL_NAMES,
   NO_FILTERS,
   PLAYERS_NAMES,
+  THREE_D_KINDS,
   globalMatches,
   isFiltered,
   kindName,
@@ -167,6 +168,17 @@ export function DiscoverContent({
             <SlidersHorizontalIcon size={17} color={colors.accentActive} />
             <Text style={styles.filtersText}>{chipCount > 0 ? `Filters · ${chipCount}` : 'Filters'}</Text>
           </Pressable>
+          {/* The 3D games only (Steve, Dec 2026), always in view. */}
+          <Pressable
+            onPress={() => setFilters((f) => ({ ...f, threeD: !f.threeD }))}
+            style={[styles.filtersButton, filters.threeD && styles.threeDOn]}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: filters.threeD }}
+            accessibilityLabel="Only 3D games"
+          >
+            <CubeIcon size={17} color={filters.threeD ? '#fff' : colors.accentActive} weight={filters.threeD ? 'fill' : 'regular'} />
+            <Text style={[styles.filtersText, filters.threeD && { color: '#fff' }]}>3D</Text>
+          </Pressable>
         </View>
 
         <View style={{ gap: 10 }}>
@@ -300,6 +312,12 @@ function KindRow({ info, forYou, onPress }: { info: KindInfo; forYou: boolean; o
           <View style={{ flex: 1, gap: 3 }}>
             <View style={styles.nameRow}>
               <Text style={styles.name}>{kindName(info.kind)}</Text>
+              {THREE_D_KINDS.has(info.kind) && (
+                <View style={styles.threeDTag}>
+                  <CubeIcon size={11} color={colors.accentActive} weight="fill" />
+                  <Text style={styles.threeDTagText}>3D</Text>
+                </View>
+              )}
               {forYou && (
                 <View style={styles.forYou}>
                   <SparkleIcon size={11} color={colors.amber} weight="fill" />
@@ -391,6 +409,9 @@ function makeStyles(colors: Palette) {
     },
     filtersButtonOn: { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.1) },
     filtersText: { fontFamily: font.heading, fontSize: 14, color: colors.accentActive },
+    threeDOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+    threeDTag: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(colors.accent, 0.14) },
+    threeDTagText: { fontSize: 11.5, fontFamily: font.headingSemibold, color: colors.accentActive },
     clearText: { fontFamily: font.heading, fontSize: 13.5, color: colors.accentActive },
     note: { fontSize: 13, color: withAlpha(colors.text, 0.6) },
     kindRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
