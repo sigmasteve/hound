@@ -363,6 +363,17 @@ Unlimited, until a friend has putted. At the end
 `settle_challenge_score_core` ranks Putt-Putt by its board (35 / 25 / 15,
 5 for playing), and a non-Global's places and push come from `putt_pay`.
 Create's community picker now shows only `COMMUNITY_KINDS`, the server's list.
+Create's "Pick the game" is found by search and filters, not scrolled
+(Steve, Dec 2026: "clicking New Challenge is a daunting task, there's over
+20 options ... only display ones that they search for and have enough
+bones for"; option A of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY): a
+search (name, lines and search words), Who's playing (Just me, Me + 1, A
+group, Teams) and What kind (Races, Sports, Board & casino, Habits, 3D),
+one chip each, tap again to clear; while either is on the list is flat,
+with a count. "Ready to start only" (on by default) hides games locked by
+Bones earned, with the next one to open and Show under the list. Who and
+what each game is, and extra search words, are `create/pickFilters.ts`
+(`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
 Putt-Putt, Ramp Roll, Kennel Lanes, the Shootout and Breakaway) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
