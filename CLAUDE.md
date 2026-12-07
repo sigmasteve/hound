@@ -1117,7 +1117,9 @@ Inside the scroll, in order:
    turned Holiday decorations on (an extra). Decoration only: the tiles
    get a trim (snow, marigolds) and Your day a corner piece, and
    snow / leaves / confetti drift over Today (off in Settings → Today,
-   still with Reduce Motion).
+   still with Reduce Motion). Tapping the pill shows the theme's note
+   with Hide decorations beside OK (Steve, Dec 2026), which turns the
+   Holiday decorations extra off; Customize Today turns it back on.
 1. For a new account, "You're in" (YoureInCard, 0222): the Global
    challenges it was put in (up to 3, once, on the first open after the
    welcome wizard), each with what to do now and Leave / Undo, until
