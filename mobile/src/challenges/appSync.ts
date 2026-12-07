@@ -44,10 +44,11 @@ function usable(health: HealthProvider): boolean {
 // the server). One at a time: a call while one is running gets that one;
 // a call within a minute of the last does nothing, unless the health
 // provider changed. `challenges` saves a fetch when the caller has them.
-export function syncAllChallenges(health: HealthProvider, opts: { challenges?: Challenge[] } = {}): Promise<void> {
+export function syncAllChallenges(health: HealthProvider, opts: { challenges?: Challenge[]; force?: boolean } = {}): Promise<void> {
   if (running) return running;
   if (!isSupabaseConfigured || !usable(health)) return Promise.resolve();
-  if (health === lastHealth && Date.now() - lastAt < MIN_GAP_MS) return Promise.resolve();
+  // force: right after asking Health again (Move's notice), not a minute later.
+  if (!opts.force && health === lastHealth && Date.now() - lastAt < MIN_GAP_MS) return Promise.resolve();
   lastAt = Date.now();
   lastHealth = health;
   running = (async () => {

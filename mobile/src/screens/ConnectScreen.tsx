@@ -189,10 +189,11 @@ export function ConnectScreen({
       )}
 
       <View style={styles.notice}>
-        <Text style={styles.noticeTitle}>Read-only, five metrics</Text>
+        <Text style={styles.noticeTitle}>What Hound reads and saves</Text>
         <Text style={styles.noticeBody}>
-          Steps · Distance · Workouts · Heart rate · Weight. Nothing else is requested, nothing is
-          written back, and you can revoke it from your phone&rsquo;s settings at any time.
+          Hound reads steps, distance, workouts, heart rate and weight (and water or sleep if you use
+          them). It saves only the walks, runs, hikes and rides you record in Hound. You can change
+          either in your phone&rsquo;s settings at any time.
         </Text>
       </View>
 

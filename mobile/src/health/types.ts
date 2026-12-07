@@ -90,6 +90,8 @@ export interface HealthProvider {
   isAvailable(): Promise<boolean>;
   getAuthorizationStatus(): Promise<HealthAuthStatus>;
   requestAuthorization(): Promise<HealthAuthStatus>;
+  // iPhone: ask again to read workouts, with what Hound saves (Dec 2026).
+  requestWorkoutAccess?(): Promise<boolean>;
 
   getSnapshot(): Promise<HealthSnapshot>;
   getWeeklySteps(): Promise<DailySteps[]>;

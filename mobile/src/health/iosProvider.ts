@@ -70,6 +70,10 @@ const SIGNAL_STATS = [
   ['HKQuantityTypeIdentifierFlightsClimbed', 'count'],
 ] as const;
 
+// What 1.3.0 saves (HAS_HEALTH_WRITE): a recorded workout, its route and a
+// ride's distance. Always asked for together with READ_TYPES.
+const WRITE_TYPES = ['HKWorkoutTypeIdentifier', 'HKWorkoutRouteTypeIdentifier', 'HKQuantityTypeIdentifierDistanceCycling'] as const;
+
 // Not in READ_TYPES: asked for only once someone sets a water goal.
 const WATER_TYPE = 'HKQuantityTypeIdentifierDietaryWater' as const;
 // Not in READ_TYPES either: asked for by the Hound's bedtime (#494).
@@ -512,6 +516,18 @@ export const iosHealthProvider: HealthProvider = {
       .filter((d) => d.max > 0 && d.day !== '');
   },
 
+  // Ask again to read workouts (and everything else Hound reads), with what
+  // it saves on a 1.3.0 build: iOS shows its sheet for any type it hasn't
+  // asked about, so Workouts comes back if it fell off the read list.
+  async requestWorkoutAccess(): Promise<boolean> {
+    try {
+      await requestAuthorization({ toRead: READ_TYPES, toShare: HAS_HEALTH_WRITE ? WRITE_TYPES : [] });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   // Heart rate is among READ_TYPES, asked for when Health was connected;
   // asking again only shows anything for a type never asked about.
   async requestHeartRateAccess(): Promise<boolean> {
@@ -539,10 +555,10 @@ export const iosHealthProvider: HealthProvider = {
               ? WorkoutActivityType.cycling
               : WorkoutActivityType.traditionalStrengthTraining;
     try {
-      await requestAuthorization({
-        toRead: [],
-        toShare: ['HKWorkoutTypeIdentifier', 'HKWorkoutRouteTypeIdentifier', 'HKQuantityTypeIdentifierDistanceCycling'],
-      });
+      // Reading in the same request as saving (Steve, Dec 2026: after 1.3.0
+      // asked to save workouts on its own, Workouts left Hound's read list
+      // and Health handed Hound only its own workouts).
+      await requestAuthorization({ toRead: READ_TYPES, toShare: WRITE_TYPES });
       const quantities =
         w.kind === 'ride' && (w.distanceM ?? 0) > 0
           ? [{ quantityType: 'HKQuantityTypeIdentifierDistanceCycling' as const, quantity: w.distanceM as number, unit: 'm', startDate: w.start, endDate: w.end }]

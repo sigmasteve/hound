@@ -49,6 +49,14 @@ export function WorkoutSyncCard({ health }: { health: HealthProvider }) {
     }
   }, [health, user?.id]);
 
+  const askAgain = useCallback(async () => {
+    if (!health.requestWorkoutAccess) return;
+    setBusy(true);
+    await health.requestWorkoutAccess().catch(() => false);
+    setBusy(false);
+    await syncNow();
+  }, [health, syncNow]);
+
   const apps = log ? Object.entries(log.byApp).sort((a, b) => b[1] - a[1]) : [];
   const onlyHound = !!log && log.read > 0 && apps.every(([a]) => a === 'Hound');
   const error = problem ?? log?.error ?? null;
@@ -69,8 +77,9 @@ export function WorkoutSyncCard({ health }: { health: HealthProvider }) {
           )}
           {onlyHound && (
             <Text style={[styles.line, { color: colors.amber }]}>
-              {health.platformLabel} is giving Hound only its own workouts. On iPhone: Settings → Health → Data Access & Devices → Hound,
-              and turn on Workouts under reading.
+              {health.platformLabel} is giving Hound only its own workouts, so rides and gym sessions from your other apps aren't counting.
+              Tap Ask Apple Health again and allow Workouts. If nothing appears: Settings → Health → Data Access & Devices → Hound, and
+              set Workouts to Full Access under reading.
             </Text>
           )}
         </>
@@ -78,7 +87,12 @@ export function WorkoutSyncCard({ health }: { health: HealthProvider }) {
         <Text style={styles.line}>Not sent from this phone yet.</Text>
       )}
       {error && <Text style={[styles.line, { color: colors.amber }]}>The server said: {error}</Text>}
-      <Button label={busy ? 'Syncing workouts…' : 'Sync workouts now'} small variant="secondary" disabled={busy || !user?.id} onPress={syncNow} />
+      <View style={styles.buttons}>
+        {onlyHound && health.requestWorkoutAccess && (
+          <Button label="Ask Apple Health again" small disabled={busy || !user?.id} onPress={askAgain} />
+        )}
+        <Button label={busy ? 'Syncing workouts…' : 'Sync workouts now'} small variant="secondary" disabled={busy || !user?.id} onPress={syncNow} />
+      </View>
     </Card>
   );
 }
@@ -88,5 +102,6 @@ function makeStyles(colors: Palette) {
     card: { gap: 6, alignSelf: 'stretch' },
     title: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
     line: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.75) },
+    buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   });
 }

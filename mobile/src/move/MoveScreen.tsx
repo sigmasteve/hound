@@ -28,6 +28,7 @@ import { ActivityIcon, StrengthWeeks, activityColor } from './MoveParts';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { onSynced } from '../offline/outbox';
 import { onAppSynced, syncAllChallenges } from '../challenges/appSync';
+import { getWorkoutSyncLog, onWorkoutSync, type WorkoutSyncLog } from '../workouts/workoutSyncLog';
 import { RecordReps } from '../record/RecordReps';
 import { getMyRecordings, getPastRecordings, noteRecordingShare, type Recording } from '../record/recordApi';
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
@@ -95,6 +96,23 @@ export function MoveScreen({
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Apple Health handing Hound only its own workouts (Dec 2026: after 1.3.0
+  // asked to save workouts, Workouts could fall off Hound's read list), so
+  // rides and gym sessions from other apps stop counting: say so here.
+  const [syncLog, setSyncLog] = useState<WorkoutSyncLog | null>(null);
+  useEffect(() => {
+    getWorkoutSyncLog().then(setSyncLog);
+    return onWorkoutSync(setSyncLog);
+  }, []);
+  const onlyHound = !!syncLog && syncLog.read > 0 && Object.keys(syncLog.byApp).every((a) => a === 'Hound');
+  const [asking, setAsking] = useState(false);
+  const askHealthAgain = async () => {
+    if (!health.requestWorkoutAccess) return;
+    setAsking(true);
+    await health.requestWorkoutAccess().catch(() => false);
+    setAsking(false);
+    syncAllChallenges(health, { force: true }).catch(() => {});
+  };
   const health = useHealthProvider();
   const { user } = useAuth();
   const [me, setMe] = useState<MyMove | null | undefined>(undefined);
@@ -250,6 +268,16 @@ export function MoveScreen({
       </View>
       <OfflineStrip cacheKeys={['move:my', 'move:rates']} />
       <ScrollView contentContainerStyle={styles.body}>
+        {onlyHound && health.requestWorkoutAccess && (
+          <View style={styles.healthWarn}>
+            <Text style={styles.strong}>Workouts from your other apps aren’t reaching Hound</Text>
+            <Text style={styles.small}>
+              {health.platformLabel} is sharing only the workouts Hound saved, so rides and gym sessions from your watch or other apps don’t count. Ask
+              again and allow Workouts (or Settings → Health → Data Access & Devices → Hound → Workouts: Full Access).
+            </Text>
+            <Button label={asking ? 'Asking…' : 'Ask Apple Health again'} small onPress={askHealthAgain} disabled={asking} />
+          </View>
+        )}
         <RecordReps onRecord={onRecord} onReps={onReps} />
         {hasPast && (
           <Pressable onPress={onPastRecordings} style={styles.pastRow} accessibilityRole="button" accessibilityLabel="Your walks and rides, to see or share one">
@@ -692,6 +720,7 @@ function makeStyles(colors: Palette) {
     root: { flex: 1, backgroundColor: colors.bg },
     top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 12 },
     body: { padding: 16, gap: 12, paddingBottom: 24 },
+    healthWarn: { gap: 6, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: colors.amber, backgroundColor: withAlpha(colors.amber, 0.1), alignItems: 'flex-start' },
     card: { borderRadius: 16, backgroundColor: colors.surface, padding: 12, gap: 6 },
     pastRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.surface },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
