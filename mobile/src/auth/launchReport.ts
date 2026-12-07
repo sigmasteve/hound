@@ -11,6 +11,8 @@ import { registerForPushNotifications, touchLastActive } from '../notifications/
 //   app_install_*           Android: Play or the website APK (0163)
 //   push_permission         Admin, and who gets the push ask (0081)
 //   time_zone               reminders in their own evening (0088)
+// and, on its own (0350), the phone's region setting (en-CA → CA): with the
+// time zone, Admin → Where people are.
 // Then it registers the phone for push once notifications are allowed.
 // Never throws: a failed report just leaves the last one in place.
 export async function reportLaunch(userId: string): Promise<void> {
@@ -34,5 +36,19 @@ export async function reportLaunch(userId: string): Promise<void> {
   } catch {
     // Offline.
   }
+  // Its own call, so a server without 0350 can't spoil the update above.
+  const region = phoneRegion();
+  if (region) Promise.resolve(supabase.rpc('note_region', { p_region: region })).catch(() => {});
   if (permission === 'granted') await registerForPushNotifications(userId).catch(() => {});
+}
+
+// The phone's region from its locale ("en-CA" → "CA", "zh-Hans-CN" → "CN").
+export function phoneRegion(): string | null {
+  try {
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale ?? '';
+    const part = locale.split(/[-_]/).slice(1).find((x) => /^[A-Za-z]{2}$/.test(x));
+    return part ? part.toUpperCase() : null;
+  } catch {
+    return null;
+  }
 }
