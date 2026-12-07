@@ -10,6 +10,7 @@ import {
   syncSeventyFiveFromDevice,
 } from './deviceSync';
 import { recordDailyStepTotal, recordYesterdayStepTotal } from '../leaderboard/supabaseStepsRank';
+import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
 import { localDayKey } from '../goals/goals';
 import { isSupabaseConfigured, signedInUserId } from '../lib/supabase';
 import type { Challenge } from './types';
@@ -52,6 +53,14 @@ export function syncAllChallenges(health: HealthProvider, opts: { challenges?: C
   running = (async () => {
     const userId = await signedInUserId().catch(() => null);
     if (!userId) return;
+    // Health's workouts first (Steve, Dec 2026: "Why isn't my Hound syncing
+    // with Apple Health yet? Cycling is missing"): only Today sent them, so a
+    // ride after your last visit to Today never reached Move, and a Move
+    // points challenge's day is worked out from them as its steps arrive.
+    await health
+      .getRecentWorkouts(50)
+      .then((w) => recordWorkoutHistory(userId, w, health))
+      .catch(() => {});
     const challenges = opts.challenges ?? (await supabaseChallengesProvider.listMyChallenges().catch(() => [] as Challenge[]));
     const toSync = challenges.filter((c) => isWorthSyncing(c));
     const shared = sharedHealthReads(health, toSync);

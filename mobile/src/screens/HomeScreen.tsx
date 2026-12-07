@@ -72,7 +72,6 @@ import { getAppBanner, isBannerActive, type AppBanner } from '../banner/supabase
 import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type YourGame } from '../home/YourGamesCard';
-import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
 import {
   buildBoard,
   hasHeadStartElapsed,
@@ -1745,16 +1744,11 @@ export function HomeScreen({
     }).catch(() => {
       // Same convention: a health read that fails leaves the last numbers.
     });
-    // Today's workout count, plus the history record. 50 most recent is
-    // the same window the Data tab's readiness card uses.
+    // Today's workout count. 50 most recent is the same window the Data
+    // tab's readiness card uses. The app-wide sync (syncAllChallenges, run
+    // above and on every return to Hound) sends them to the server.
     health.getRecentWorkouts(50).then((w) => {
       setWorkouts(w);
-      if (isSupabaseConfigured && user?.id) {
-        recordWorkoutHistory(user.id, w, health).catch(() => {
-          // Same "never break the screen" convention as the rest of
-          // Home's own fetches.
-        });
-      }
     });
     // Your Journey's miles, and a notification when you pass a stop
     // (never throws); then the journey itself, for its tile.

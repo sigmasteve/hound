@@ -864,9 +864,14 @@ The privacy policy says so (site/privacy.html, "How you use the app").
 ## Step sync
 
 Steps reach every running challenge through `syncAllChallenges`
-(`challenges/appSync.ts`): the phone's daily steps into
-`progress_snapshots` for each challenge, plus today's total into
-`daily_step_totals`. Main runs it (`useAppSync`) when Hound opens, every
+(`challenges/appSync.ts`): first Health's recent workouts into
+`workout_history` (`recordWorkoutHistory`; Steve, Dec 2026: "Why isn't my
+Hound syncing with Apple Health yet? Cycling is missing": only Today sent
+them, so a ride after the last visit to Today never reached Move, and a
+Move points challenge's day counts them as its steps arrive), then the
+phone's daily steps into `progress_snapshots` for each challenge, plus
+today's total into `daily_step_totals`. Move runs it when it opens and
+reads again when it's done; the background sync sends the workouts too. Main runs it (`useAppSync`) when Hound opens, every
 time it comes back to the front (whatever tab or screen is showing; Main
 draws only the current tab, so Today can't be relied on) and every 10
 minutes while it's open; Today calls it too and waits for it before
