@@ -5,7 +5,7 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getAutoJoinOverview, playedPct, type AutoJoinOverview } from '../challenges/autoJoinApi';
+import { getAutoJoinOverview, getNewUserGuideOverview, playedPct, type AutoJoinOverview, type NewUserGuideOverview } from '../challenges/autoJoinApi';
 
 function pct(part: number, whole: number): string {
   return whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–';
@@ -20,9 +20,11 @@ export function AutoJoinAdminCard({ onChanged }: { onChanged?: (o: AutoJoinOverv
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<AutoJoinOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [guide, setGuide] = useState<NewUserGuideOverview | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      getNewUserGuideOverview().then(setGuide);
       getAutoJoinOverview()
         .then((d) => {
           setData(d);
@@ -48,6 +50,17 @@ export function AutoJoinAdminCard({ onChanged }: { onChanged?: (o: AutoJoinOverv
         ['Played within 3 days', `${data.played.toLocaleString()} of ${data.eligiblePlayed.toLocaleString()} (${playedPct(data)}): synced steps, a kick, a swing or a shot`],
         ['Left', `${data.leftOne.toLocaleString()} left one (${pct(data.leftOne, data.peopleAll)}) · ${data.leftAll.toLocaleString()} left all of them`],
         ['Joined late (after the window closed)', `${data.late7d.toLocaleString()} this week`],
+        // 0349: the wizard's first games, and Today's tour.
+        ...(guide
+          ? ([
+              ['Wizard’s first games this week', `${guide.wizardPeople7d} people · kept ${guide.kept7d} of ${guide.offered7d} offered (${pct(guide.kept7d, guide.offered7d)}) · ${guide.keptNone7d} kept none`],
+              ['Unticked most', guide.unticked7d.filter((u) => u.unticked > 0).length ? guide.unticked7d.filter((u) => u.unticked > 0).slice(0, 4).map((u) => `${u.name} ${u.unticked} of ${u.offered}`).join(' · ') : 'None'],
+              [
+                'Today’s tour this week',
+                `${guide.tourShown7d} shown · ${guide.tourDone7d} finished (${pct(guide.tourDone7d, guide.tourShown7d)}) · skipped at ${['1', '2', '3'].map((k) => `step ${k}: ${guide.tourSkipped7d[k] ?? 0}`).join(', ')}`,
+              ],
+            ] as [string, string][])
+          : []),
         [
           'Still syncing steps a week later',
           `${data.weekLaterAuto == null ? '–' : `${data.weekLaterAuto}%`} auto-joined · ${data.weekLaterBefore == null ? '–' : `${data.weekLaterBefore}%`} of new accounts the month before`,
@@ -59,7 +72,7 @@ export function AutoJoinAdminCard({ onChanged }: { onChanged?: (o: AutoJoinOverv
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>New users in Global challenges</Text>
       <Text style={styles.note}>
-        New accounts join the open Global challenges on their first open of Today: up to 3, not 75 Day or Accountability, and late during their first 7 days.
+        New accounts pick their first Global challenges in the welcome wizard (0349: the 3 Hound would choose, ticked, keep the ones they like); anyone who never reached that page joins up to 3 on their first open of Today. Not 75 Day or Accountability, and late during their first 7 days.
       </Text>
       {error ? (
         <Text style={styles.note}>{error}</Text>

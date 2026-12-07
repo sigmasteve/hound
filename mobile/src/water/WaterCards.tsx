@@ -58,7 +58,11 @@ export function WaterRow({
   onOfferDismissed,
   compact = false,
   slim = false,
+  noOffer = false,
 }: {
+  // No "New: track your water" offer (a new account's first week, 0349:
+  // Steve, Dec 2026, "so many words").
+  noOffer?: boolean;
   // Slim (Steve, Dec 2026, Today cleaner): a row like Breathless minutes
   // under it, the drop, "3 of 8 cups", a bar a glass, a small +. The panel
   // with the glass (compact) is Customize Today's "Big panel".
@@ -78,7 +82,7 @@ export function WaterRow({
   const [adding, setAdding] = useState(false);
   const goal = water.goal;
   if (!goal) {
-    if (!water.available || !water.loaded || water.offerDismissed) return null;
+    if (noOffer || !water.available || !water.loaded || water.offerDismissed) return null;
     const add = async () => {
       setAdding(true);
       try {

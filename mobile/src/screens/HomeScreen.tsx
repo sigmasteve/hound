@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, type AppStateStatus, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, AppState, type AppStateStatus, type LayoutChangeEvent, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -39,6 +39,8 @@ import { syncJourney } from '../journeys/journeySync';
 import { friendsOnCourse, getMyJourney, type MyJourney } from '../journeys/journeyApi';
 import { JourneyTile } from '../journeys/JourneyTile';
 import { HolidayProvider } from '../holiday/HolidayContext';
+import { TodayTour, type TourRect, type TourStep } from '../home/TodayTour';
+import { getTodayTour, noteTodayTour } from '../onboarding/welcomeApi';
 import { HolidayHeader, HolidayParticles } from '../holiday/HolidayDecor';
 import { StopReachedModal } from '../journeys/StopReachedModal';
 import { courseById, type Course, type CourseStop } from '../journeys/courses';
@@ -2020,6 +2022,38 @@ export function HomeScreen({
   // once per account, on this first open after the welcome wizard, and
   // after that this only reads the "You're in" card until Got it.
   const [youreIn, setYoureIn] = useState<AutoJoinCard | null>(null);
+  // Today's tour (0349): once, for a new account after the welcome wizard.
+  // The parts it points at report where they are in the scroll.
+  const scrollRef = useRef<ScrollView>(null);
+  const [tourOn, setTourOn] = useState(false);
+  const [tourAt, setTourAt] = useState(0);
+  const [tourBox, setTourBox] = useState<Record<string, TourRect>>({});
+  const [scrollSize, setScrollSize] = useState({ w: 0, h: 0 });
+  const tourGrid = useRef<{ x: number; y: number } | null>(null);
+  const tourRaw = useRef<Record<string, { r: TourRect; grid: boolean }>>({});
+  const tourShown = useRef(false);
+  useEffect(() => {
+    getTodayTour()
+      .then(setTourOn)
+      .catch(() => {});
+  }, []);
+  const placeTour = useCallback(() => {
+    const g = tourGrid.current;
+    const out: Record<string, TourRect> = {};
+    for (const [k, v] of Object.entries(tourRaw.current)) {
+      if (v.grid && !g) continue;
+      out[k] = v.grid && g ? { ...v.r, x: v.r.x + g.x, y: v.r.y + g.y } : v.r;
+    }
+    setTourBox(out);
+  }, []);
+  const tourMark = useCallback(
+    (key: string, grid: boolean) => (e: LayoutChangeEvent) => {
+      const { x, y, width, height } = e.nativeEvent.layout;
+      tourRaw.current[key] = { r: { x, y, w: width, h: height }, grid };
+      placeTour();
+    },
+    [placeTour],
+  );
   const autoJoinTried = useRef<string | null>(null);
   useEffect(() => {
     if (!isSupabaseConfigured || !user?.id || autoJoinTried.current === user.id) return;
@@ -3105,6 +3139,38 @@ export function HomeScreen({
       />
     ) : null;
 
+  // The tour's three stops (0349), the ones on screen.
+  const tourSteps: TourStep[] = [
+    { key: 'day', text: 'This is your day. Steps and anything you do fill these rings.' },
+    { key: 'games', text: 'Your games live here. The orange dot means it’s your turn.' },
+    {
+      key: 'hound',
+      text: `${kennel?.name ? `I’m ${kennel.name}!` : 'That’s me!'} ${kennelTrail ? 'Visit me, and take me on Fetch Trail.' : 'Tap here to visit me.'}`,
+    },
+  ].filter((st) => tourBox[st.key]);
+  const tourShowing = tourOn && !youreIn?.show && !setupOpen && !!tourBox.day && !!tourBox.games && tourAt < tourSteps.length && scrollSize.h > 0;
+  const tourRect = tourShowing ? tourBox[tourSteps[tourAt].key] : null;
+  useEffect(() => {
+    if (!tourShowing || !tourRect) return;
+    if (!tourShown.current) {
+      tourShown.current = true;
+      noteTodayTour('shown');
+    }
+    scrollRef.current?.scrollTo({ y: Math.max(0, tourRect.y - 90), animated: true });
+  }, [tourShowing, tourAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tourNext = () => {
+    if (tourAt >= tourSteps.length - 1) {
+      noteTodayTour('done');
+      setTourOn(false);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    } else setTourAt((i) => i + 1);
+  };
+  const tourSkip = () => {
+    noteTodayTour('skip', tourAt + 1);
+    setTourOn(false);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
   // Leaving Today from inside a sheet closes the sheet first, so it isn't
   // still open on the way back.
   const closeTile = useCallback(() => setOpenTile(null), []);
@@ -3403,7 +3469,12 @@ export function HomeScreen({
         {announcementBar}
       </NoticeTurn>
       </NoticeSlot>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.container}
+        scrollEnabled={!tourShowing}
+        onContentSizeChange={(w, h) => setScrollSize({ w, h })}
+      >
       {/* A holiday theme (0184), when one's on: its countdown and garland
           across the top. Decoration only; nothing moves. */}
       <HolidayHeader />
@@ -3489,10 +3560,16 @@ export function HomeScreen({
           hound, what needs you, your challenges and last week. Each opens
           a sheet with the full cards. Testers found the long stack of
           cards too much at once. */}
-      <View style={tileGrid}>
-        {!setupOpen &&
-          goalProgress &&
-          (() => {
+      <View
+        style={tileGrid}
+        onLayout={(e) => {
+          tourGrid.current = { x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y };
+          placeTour();
+        }}
+      >
+        {!setupOpen && goalProgress && (
+          <View onLayout={tourMark('day', true)}>
+          {(() => {
             // Your day (the streamlining): Steps & workouts, Fasting and
             // Move side by side, in place of the Goals tile and the Fasting
             // tile. Fasting shows for people who fast or ticked it; Move for
@@ -3552,6 +3629,7 @@ export function HomeScreen({
                   <WaterRow
                     compact={extras.water_big}
                     slim={!extras.water_big}
+                    noOffer={inFirstWeek}
                     onOpen={() => {
                       noteTodayTap('water');
                       setOpenTile('water');
@@ -3612,6 +3690,8 @@ export function HomeScreen({
               />
             );
           })()}
+          </View>
+        )}
         {starter?.show && (
           <StarterCard
             path={starter}
@@ -3622,9 +3702,10 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
-        {kennelTrail}
-        {!kennelTrail && houndOnTop && houndStrip}
+        {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
+        {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}
         {/* Your games (Steve, Dec 2026, version i): Up next and Challenges in one card. */}
+        <View onLayout={tourMark('games', true)}>
         <YourGamesCard
           games={yourGames}
           running={activeCount}
@@ -3649,6 +3730,7 @@ export function HomeScreen({
           onMute={muteNeeds}
           onStart={() => onGoTab('challenges')}
         />
+        </View>
         {/* Two to a row, in rows of their own: a wrapping row let a tile
             with long text take the whole width on some phones. */}
         {smallTiles
@@ -3684,7 +3766,7 @@ export function HomeScreen({
         />
       )}
 
-      {!kennelTrail && !houndOnTop && houndStrip}
+      {!kennelTrail && !houndOnTop && houndStrip && <View onLayout={tourMark('hound', false)}>{houndStrip}</View>}
 
       {/* Customize Today (0278): the extras, off until turned on. */}
       <Pressable
@@ -3699,6 +3781,9 @@ export function HomeScreen({
         <Text style={styles.customizeText}>Customize Today ›</Text>
       </Pressable>
 
+      {tourShowing && tourRect && (
+        <TodayTour steps={tourSteps} at={tourAt} rect={tourRect} contentW={scrollSize.w} contentH={scrollSize.h} kennel={kennel} onNext={tourNext} onSkip={tourSkip} />
+      )}
     </ScrollView>
     {/* The theme's snow, leaves or confetti, over Today but under the
         sheets, letting every tap through. */}

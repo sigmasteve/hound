@@ -113,3 +113,34 @@ export function autoJoinSummary(o: AutoJoinOverview): string {
   if (o.peopleAll === 0) return 'Nobody auto-joined yet';
   return `${o.people7d.toLocaleString()} auto-joined this week · ${playedPct(o)} played within 3 days`;
 }
+
+// The wizard's first games and Today's tour (0349).
+export interface NewUserGuideOverview {
+  wizardPeople7d: number;
+  offered7d: number;
+  kept7d: number;
+  keptNone7d: number;
+  unticked7d: { name: string; offered: number; unticked: number }[];
+  tourShown7d: number;
+  tourDone7d: number;
+  tourSkipped7d: Record<string, number>;
+}
+
+export async function getNewUserGuideOverview(): Promise<NewUserGuideOverview | null> {
+  try {
+    const d = await rpc<any>('admin_new_user_guide_overview');
+    return {
+      wizardPeople7d: num(d?.wizard_people_7d),
+      offered7d: num(d?.offered_7d),
+      kept7d: num(d?.kept_7d),
+      keptNone7d: num(d?.kept_none_7d),
+      unticked7d: ((d?.unticked_7d ?? []) as any[]).map((r) => ({ name: String(r.name ?? 'A challenge'), offered: num(r.offered), unticked: num(r.unticked) })),
+      tourShown7d: num(d?.tour_shown_7d),
+      tourDone7d: num(d?.tour_done_7d),
+      tourSkipped7d: Object.fromEntries(Object.entries<any>(d?.tour_skipped_7d ?? {}).map(([k, v]) => [k, num(v)])),
+    };
+  } catch {
+    // Before 0349 is run.
+    return null;
+  }
+}
