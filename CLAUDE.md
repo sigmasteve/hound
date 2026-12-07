@@ -978,7 +978,7 @@ you log or time in Hound: Move points). Everything else is an extra in
 Customize Today (`home/CustomizeTodaySheet.tsx`, also Settings → Today),
 off for everyone until they turn it on, saved per account (0278,
 `today_prefs`; `useTodayExtras` in `home/todayExtras.ts`): Week in
-review, Step rank, Journey, the Goals card (0287: the Goals tile from
+review, Move rank, Journey, the Goals card (0287: the Goals tile from
 before Your day, rings or hound trails, `GoalsTile` in
 `home/TodayTiles.tsx`; Steve, Nov 2026: some users liked it), the Fasting card, holiday decorations, and
 your hound at the top (`hound_top`), and the one line (`one_line`; it was
@@ -1011,11 +1011,14 @@ the Challenges tile ("Challenges · 4") is each running challenge's game
 icon with your place under it ("2nd"), or its short name where Today has
 no place (a game ranks on its own board), and the short names in a line
 (`ChallengeIcons` in `home/TodayPictures.tsx`; icons and short names are
-`kindIcon` / `kindShort` in `data/challengeIcons.ts`); Step rank ("Step
-rank · #1 of 38") is the friends just above and below you on today's
-steps, you highlighted (`StepNeighbors`, `my_step_neighbors`, 0343:
-friends only, since Hound shows no stranger's name or steps), or the
-number as before with no friend walking; and Up next with two or more
+`kindIcon` / `kindShort` in `data/challengeIcons.ts`); Move rank ("Move
+rank · #1 of 38"; Step rank until 0346, Steve, Dec 2026: "Instead of Step
+Rank, can we make it Move Rank?") ranks by today's steps + Move points,
+the Move ring's total (`my_daily_move_rank_change`), and shows the friends
+just above and below you on it, you highlighted (`StepNeighbors`,
+`my_move_neighbors`, 0346, on 0343's `my_step_neighbors`: friends only,
+since Hound shows no stranger's name or steps), or the number as before
+with no friend moving; Stats & records keeps the step ranks; and Up next with two or more
 games shows them as icons with short names under Play your turns ("PPK ·
 Lanes", +N more) instead of a sentence.
 
@@ -1164,7 +1167,7 @@ Inside the scroll, in order:
      strip (its number with its lines beside it, not a half tile's
      height stretched across; Steve, Nov 2026): Up next (only when caught up or muted), Your
      challenges, and the extras that are on: Week in review (Monday
-     until Tuesday noon, local), else today's Step rank. (Fasting is in
+     until Tuesday noon, local), else today's Move rank. (Fasting is in
      Your day now, not a tile.)
    - Journey, full width, when you're on one and the extra is on.
    - Your first week (`home/StarterCard.tsx`, 0282, Steve's mock-up

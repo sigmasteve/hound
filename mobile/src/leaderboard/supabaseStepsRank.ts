@@ -92,6 +92,20 @@ export async function getMyDailyStepRankChange(): Promise<StepRankChange | null>
   return row ? { rank: row.rank, totalUsers: row.total_users, yesterdayRank: row.yesterday_rank } : null;
 }
 
+// Move rank (0346, Steve, Dec 2026: "Instead of Step Rank, can we make it
+// Move Rank?"): the same, by today's steps + Move points (the Move ring's
+// total). Before 0346 has run, the step rank.
+export async function getMyDailyMoveRankChange(): Promise<StepRankChange | null> {
+  let data: unknown;
+  try {
+    data = await rpcForDay('my_daily_move_rank_change');
+  } catch {
+    return getMyDailyStepRankChange();
+  }
+  const row = (data as { rank: number; total_users: number; yesterday_rank: number | null }[] | null)?.[0];
+  return row ? { rank: row.rank, totalUsers: row.total_users, yesterdayRank: row.yesterday_rank } : null;
+}
+
 export function getMyWeeklyStepRank(): Promise<StepRank | null> {
   return callRank('my_weekly_step_rank');
 }
@@ -106,6 +120,27 @@ export interface StepNeighborRow {
   steps: number;
   me: boolean;
 }
+// The friends round you by steps + Move points (0346); `steps` holds the
+// total. Before 0346 has run, by steps.
+export async function getMyMoveNeighbors(): Promise<{ rows: StepNeighborRow[]; friends: number }> {
+  let data: { rows?: any[]; friends?: number } | null;
+  try {
+    data = (await rpcForDay('my_move_neighbors')) as { rows?: any[]; friends?: number } | null;
+  } catch {
+    return getMyStepNeighbors();
+  }
+  return {
+    rows: (data?.rows ?? []).map((r) => ({
+      place: Number(r.place ?? 0),
+      name: String(r.name ?? 'Someone'),
+      initials: String(r.initials ?? ''),
+      steps: Number(r.total ?? r.steps ?? 0),
+      me: !!r.me,
+    })),
+    friends: Number(data?.friends ?? 0),
+  };
+}
+
 export async function getMyStepNeighbors(): Promise<{ rows: StepNeighborRow[]; friends: number }> {
   const data = (await rpcForDay('my_step_neighbors')) as { rows?: any[]; friends?: number } | null;
   return {

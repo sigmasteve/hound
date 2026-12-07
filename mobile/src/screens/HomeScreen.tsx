@@ -69,7 +69,7 @@ import { updateWidgets } from '../widgets/widgetData';
 import { houndFields, numbersFromProgress } from '../widgets/widgetModel';
 import type { ShareContent } from '../share/ShareCard';
 import { getAppBanner, isBannerActive, type AppBanner } from '../banner/supabaseBanner';
-import { getMyDailyStepRankChange, getMyStepNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
+import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type YourGame } from '../home/YourGamesCard';
 import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
@@ -1736,9 +1736,10 @@ export function HomeScreen({
           // Same "never break the screen" convention as the rest of
           // Home's own fetches.
         })
-        .then(() => getMyDailyStepRankChange())
+        // Move rank (0346): by steps + Move points.
+        .then(() => getMyDailyMoveRankChange())
         .then(setStepRank)
-        .then(() => getMyStepNeighbors())
+        .then(() => getMyMoveNeighbors())
         .then((n) => setStepNeighbors(n.rows))
         .catch(() => {});
     }).catch(() => {
@@ -3344,11 +3345,11 @@ export function HomeScreen({
             key: 'rank',
             render: (wide: boolean) => (
               <Tile
-                label={stepRank && stepNeighbors.length > 1 ? `Step rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}` : 'Step rank'}
+                label={stepRank && stepNeighbors.length > 1 ? `Move rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}` : 'Move rank'}
                 wide={wide}
                 onPress={() => onGoTab('stats')}
                 accessibilityLabel={
-                  stepRank ? `Step rank today, ${stepRank.rank} of ${stepRank.totalUsers}. Open stats` : 'Step rank. Open stats'
+                  stepRank ? `Move rank today, steps and Move points, ${stepRank.rank} of ${stepRank.totalUsers}. Open stats` : 'Move rank. Open stats'
                 }
               >
                 {stepRank && stepNeighbors.length > 1 ? (
@@ -3362,7 +3363,7 @@ export function HomeScreen({
                     // In a line (Dec 2026): today's steps are on Your day.
                     stepRank
                       ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
-                      : ['Shows once your steps sync today']
+                      : ['Shows once your day syncs']
                   }
                 />
                 )}
