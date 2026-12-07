@@ -13,7 +13,7 @@ select public.soccer_today(:'ann') as today \gset
 
 -- ── Landing ──
 
-select is(public.ramp_land(0, 55, 0, 0, false), '{"u": 0.000, "v": 0.603, "ring": 50, "outcome": "ring"}'::jsonb, 'Straight up at 55: the 50');
+select is(public.ramp_land(0, 55, 0, 0, false), '{"u": 0.000, "v": 0.603, "ring": 50, "wall": 0, "outcome": "ring"}'::jsonb, 'Straight up at 55: the 50');
 select is(public.ramp_land(77, 83, 0, 0, false) ->> 'ring', '100', 'Into the top right corner: 100');
 select is(public.ramp_land(-77, 83, 0, 0, false) ->> 'ring', '100', '... and the top left');
 select is(public.ramp_land(0, 15, 0, 0, false) ->> 'outcome', 'short', 'Too soft to clear the hop');
@@ -21,7 +21,8 @@ select is(public.ramp_land(0, 15, 0, 0, false) ->> 'ring', '0', '... 0');
 select is(public.ramp_land(0, 100, 0, 0, false) ->> 'outcome', 'over', 'Past the top: it comes back down');
 select ok((public.ramp_land(0, 100, 0, 0, false) ->> 'ring')::int > 0, '... into a ring');
 select is(public.ramp_land(0, 76, 0, 0, false) ->> 'outcome', 'bounce', 'Above the rings: it drops down the board');
-select is(public.ramp_land(100, 40, 0, 0, false) ->> 'ring', '0', 'Way off to the side: nothing');
+-- 0345: past the edge it bounces off the wall; this one comes back just outside the 10.
+select is(public.ramp_land(86, 40, 0, 0, false) ->> 'ring', '0', 'Off the wall, just outside the 10: nothing');
 select ok((select count(*) from generate_series(-5, 5) a, generate_series(-5, 5) b
            where (public.ramp_land(0, 55, a / 5.0, b / 5.0, true) ->> 'ring')::int = 50)
         > (select count(*) from generate_series(-5, 5) a, generate_series(-5, 5) b

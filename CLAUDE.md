@@ -303,6 +303,26 @@ counts; cardio Move points earn a hot ball (×2), strength a big ball, one
 of each a game. Every ball pays Paw Coins (points / 10) into the Prize
 Counter's wallet (0243, the one Paw Slots fills): nothing in it takes
 Bones or money in. Admin → Overview → Games → Ramp Roll.
+Anyone can make one (0345, Steve, Dec 2026: "build Ramp Roll 3D into the
+app as both global and regular challenge"): Create → Play it yourself,
+with friends (from a day) or as a community challenge
+(`publish_community_challenge` takes 'ramproll'); a trigger on `challenges`
+(`ramp_on_create`) sets a non-Global one up as it's made (no Bones prizes,
+Move points on), and Paw Coins come with a Global only, so a game anyone
+can make can't print them. At the end `settle_challenge_score_core` ranks
+Ramp Roll by its board (35 / 25 / 15, 5 for rolling), and a non-Global's
+places and push come from `ramp_pay`. A ball the server lands past the
+board's edge (|u| > 0.88) bounces off the side wall, mirrored, and scores
+where it ends up (`ramp_land`'s `wall`). In 3D on a 1.3.0 build (`HAS_3D`,
+a 3D switch kept on the phone; mock-up
+claude.ai/artifact/VTRzGvYgVKAkmHqV7yyHZ3): a skee-ball cabinet in a night
+arcade (`components/ramp/rampWorld.ts` behind `Ramp3D.tsx`'s lazy require),
+your hound beside the lane, the rings and pockets the server's
+(`rampTarget.ts`, shared with RampArt), the flick read through the 3D
+camera with the column it lands in drawn while you drag, and the replay
+rolling at the flick's speed from the start over the hop (`ramp3dGeom.ts`:
+`ramp3DProjector`, `ball3DAt`; rampWorld's resting camera is `REST_POS` /
+`REST_LOOK`, so change them together).
 
 Putt-Putt (0330/0331, `PuttPuttScreen.tsx`, kind `puttputt`, Global-first;
 Steve, Dec 2026: "a Putt-putt global game for 7 days - 18 holes (3 holes a
@@ -473,7 +493,8 @@ Admin card shows the line (`HowToPlayAdminLine`, or `getHowToStats` /
 `howToLine`). Fetch Trail (over the trail before a run), Kennel Lanes
 (`components/lanes/howTo.tsx`, over the lane while ready to roll),
 Breakaway (`breakaway/howTo.tsx`, over the field before a run),
-Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right), and in
+Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right), Ramp
+Roll (`components/ramp/howTo.tsx`, over the lane while ready), and in
 3D the Shootout (`shootout/howTo.tsx`) and Golf (`golf3d/howTo.tsx`) have
 one. Steve: every new interactive game gets one.
 

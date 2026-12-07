@@ -141,7 +141,9 @@ export function RampCard({
             </View>
           ))}
           <Text style={styles.note}>
-            {board.players} rolling · prizes in {currency} at the end
+            {board.players} rolling
+            {/* A friends' or community game (0345) has no prizes. */}
+            {state?.prizes && (state.prizes.places.some((n) => n > 0) || state.prizes.top10 > 0 || state.prizes.highGame > 0) ? ` · prizes in ${currency} at the end` : ''}
           </Text>
         </View>
       )}
