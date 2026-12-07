@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { unproject, type Perspective } from '../components/perspective';
 
 // Ramp Roll (0312_lanes_ramproll_kinds.sql, 0314_ramp_roll.sql): a Global
 // Hound Challenge on an arcade lane. Nine balls a game, flicked up the ramp
@@ -258,21 +259,56 @@ export function rampSummary(o: RampOverview): string {
   return `${o.players7d} rolled this week · ${o.balls7d} balls · ${o.rings7d['100'] ?? 0} hundreds`;
 }
 
-// A flick up the pad: its direction is the angle (about 25 degrees either
-// way is all of it), how fast it was going at the end is the speed.
-export function flickToRoll(points: { x: number; y: number; t: number }[]): { angle: number; speed: number } | null {
+// A flick up the lane: where it crosses the hop is the angle, how fast it
+// went the speed. Since Dec 2026 (Kennel Lanes' fix, Steve: "do the same
+// fix for Ramp Roll") the flick is read on the lane, through the view that
+// draws it (RampArt's rampView and unproject()): the line you drew,
+// carried on to the hop, is where the ball crosses it (the replay's
+// 0.5 + angle/100 x 0.3), so it lands in that column of the target (u =
+// 1.05 angle/100 in ramp_land). The speed is the flick's fastest moment,
+// so holding the ball to read the line doesn't make it fall short.
+// Points in px in the lane's view; without the view, the screen angle (about 25
+// degrees either way is all of it), as before.
+export const HOP_SPREAD = 0.3;
+
+function flickSpeed(points: { x: number; y: number; t: number }[]): number {
+  let v = 0;
+  let j = 0;
+  for (let i = 1; i < points.length; i++) {
+    while (j < i - 1 && points[i].t - points[j + 1].t >= 80) j++;
+    v = Math.max(v, Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) / Math.max(16, points[i].t - points[j].t));
+  }
+  return Math.round(Math.max(0, Math.min(100, ((v - 0.3) / 2.2) * 100)));
+}
+
+// Where the flick's line crosses the hop, in shares across the lane.
+export function flickHopX(points: { x: number; y: number }[], view: Perspective): number | null {
+  const a = unproject(view, points[0].x, points[0].y);
+  if (!a) return null;
+  for (let i = points.length - 1; i > 0; i--) {
+    const b = unproject(view, points[i].x, points[i].y);
+    if (!b) continue;
+    if (a.y - b.y < 0.03) return null;
+    return a.x + ((b.x - a.x) / (a.y - b.y)) * a.y;
+  }
+  return null;
+}
+
+export function flickToRoll(points: { x: number; y: number; t: number }[], view?: Perspective): { angle: number; speed: number; hopX?: number } | null {
   if (points.length < 2) return null;
   const a = points[0];
   const b = points[points.length - 1];
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   if (dy > -30 || Math.hypot(dx, dy) < 40) return null;
+  const speed = flickSpeed(points);
+  const hopX = view ? flickHopX(points, view) : null;
+  if (hopX != null) {
+    const angle = Math.max(-100, Math.min(100, ((hopX - 0.5) / HOP_SPREAD) * 100));
+    return { angle: Math.round(angle), speed, hopX };
+  }
   const angle = Math.max(-100, Math.min(100, (Math.atan2(dx, -dy) / 0.44) * 100));
-  const tail = points.filter((p) => p.t >= b.t - 80);
-  const t0 = tail[0];
-  const v = Math.hypot(b.x - t0.x, b.y - t0.y) / Math.max(16, b.t - t0.t);
-  const speed = Math.max(0, Math.min(100, ((v - 0.3) / 2.2) * 100));
-  return { angle: Math.round(angle), speed: Math.round(speed) };
+  return { angle: Math.round(angle), speed };
 }
 
 export function rampLine(r: { ring: number; points: number; perk: RampPerk | null; landing: RampLanding }): string {

@@ -36,6 +36,16 @@ export function project(v: Perspective, x: number, y: number): { x: number; y: n
   return { x: v.w / 2 + (x - 0.5) * v.botW * s, y: v.y0 + u * (v.y1 - v.y0), s };
 }
 
+// Screen to ground: project()'s inverse (null above the far end). For
+// reading a swipe where it is on the ground, not on the flat screen.
+export function unproject(v: Perspective, sx: number, sy: number): { x: number; y: number } | null {
+  const u = (sy - v.y0) / (v.y1 - v.y0);
+  if (u <= 0.001) return null;
+  const y = u / (v.b + u * (1 - v.b));
+  const s = v.a + (1 - v.a) * u;
+  return { x: 0.5 + (sx - v.w / 2) / (v.botW * s), y };
+}
+
 // How big something drawn at s is, from its size up close: the far end
 // at 72%, so faces stay readable.
 export function sizeAt(v: Perspective, s: number, full: number): number {

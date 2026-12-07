@@ -290,7 +290,10 @@ from inside).
 
 Ramp Roll (0312/0314, `RampRollScreen.tsx`, kind `ramproll`, Global-first)
 is an arcade lane with a ring target: nine balls a game, grabbed and
-flicked up the lane itself (`FlickSurface`, `flickToRoll`) or rolled with
+flicked up the lane itself (`FlickSurface`, `flickToRoll`: read on the lane
+through `rampView` and `unproject()`, where your line crosses the hop is
+where the ball does, and the column it lands in shows while you drag; the
+same fix as Kennel Lanes', Dec 2026) or rolled with
 the meters. The lane goes through
 `project()` up to the hop; the target stands behind it in the server's own
 numbers (u across, v up; `components/ramp/RampArt.tsx`'s `RINGS` and
