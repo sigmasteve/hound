@@ -3201,7 +3201,7 @@ export function ChallengeDetailScreen({
 
           {challenge.kind === 'longshot' && <LongShotCard game={longshot} onPlay={() => onPlayLongShot?.()} />}
 
-          {challenge.kind === 'slots' && <SlotsCard challengeId={challengeId} game={slots} onPlay={() => onPlaySlots?.()} onOpenPrizes={() => onOpenPrizes?.()} />}
+          {challenge.kind === 'slots' && <SlotsCard challengeId={challengeId} game={slots} isGlobal={isGlobal} onPlay={() => onPlaySlots?.()} onOpenPrizes={() => onOpenPrizes?.()} />}
 
           {challenge.kind === 'roulette' && (
             <RouletteCard
