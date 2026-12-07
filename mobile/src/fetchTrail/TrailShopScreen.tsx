@@ -132,7 +132,7 @@ export function TrailShopScreen({ onBack }: { onBack: () => void }) {
           </View>
         </View>
       </View>
-      {View3D ? <View3D w={width} h={260} look={look} looks={looks} preview /> : <View style={{ height: 12 }} />}
+      {View3D ? <View3D w={width} h={260} look={look} looks={looks} preview previewGear={tab === 'rocket' ? 'rocket' : 'board'} /> : <View style={{ height: 12 }} />}
       {st === undefined ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 30 }} />
       ) : (
