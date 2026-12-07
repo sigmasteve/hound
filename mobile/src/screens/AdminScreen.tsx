@@ -1689,7 +1689,10 @@ export function AdminScreen({
                       <>
                         Use {'{version}'} anywhere for the reader&rsquo;s installed version, or wrap the whole message in{' '}
                         {'{if version=X}...{elseif version=Y}...{else}...{/if}'} to show a different message per version
-                        (any number of {'{elseif}'} branches, {'{else}'} optional).
+                        (any number of {'{elseif}'} branches, {'{else}'} optional). A condition can check the phone too,
+                        and several checks must all hold: {'{if version=1.2.0 platform=ios}'} is iPhones on 1.2.0
+                        ({'platform=android'}, and {'!='} for &ldquo;not&rdquo;). Start with {'version='}: a phone without
+                        the latest update shows anything else as raw text.
                       </>
                     }
                   />

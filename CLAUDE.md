@@ -14,6 +14,17 @@ version in place of `X.Y.Z`:
 
 - The banner matches versions exactly, so this shows to every version
   except the new one.
+- When one store approves first, a condition can also check the phone
+  (`lib/bannerTemplate.ts`, Steve, Dec 2026: "offer the users on which
+  platform approves first ... their app store link"); several checks
+  must all hold, and `!=` is "not". Start every condition with
+  `version=` (never `!=`, never `platform` first): a phone that hasn't
+  fetched this update yet only understands `{if version=...}`, and
+  shows anything else as raw text. iPhones first, one branch per older
+  version:
+  `{if version=1.2.0 platform=ios}Hound X.Y.Z is here: update in the App Store at https://apps.apple.com/app/id6816764199{elseif version=1.1.0 platform=ios}(the same){/if}`
+  (`platform=android` with the Google Play link for the other way round),
+  then the full template above once both are live.
 - Turn it on only once the builds are installable: released on the
   App Store (approved by Apple and released, not just uploaded), and
   released to production on Google Play (live since Nov 2026; the app is
