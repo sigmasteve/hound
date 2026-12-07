@@ -937,7 +937,8 @@ ideas are the doc claude.ai/artifact/LVgpiNqreyzHr7vw1koiU9):
   who turned it on (Customize Today under Holiday decorations,
   `holiday_opt_in_offers`, `set_holiday_opt_in`, `reloadHolidayTheme`).
 - Kilometres: `units/distance.ts` (the phone's region sets the default:
-  miles for the US and a few others, km elsewhere; Settings → Distance),
+  miles for the US and a few others, km elsewhere; Settings → Appearance →
+  Distance),
   every distance shown through it; stored in miles as before;
   `profiles.distance_unit` for Admin.
 Admin → Where people are adds km vs miles, the Globals for some
