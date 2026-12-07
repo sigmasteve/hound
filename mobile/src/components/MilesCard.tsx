@@ -14,6 +14,7 @@ import { syncChallengeProgressFromDevice } from '../challenges/deviceSync';
 import { hasMilesChoices, milesCount, mphText, onFootWhy } from '../challenges/milesCount';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
+import { toUnit, unitLong, useDistanceUnit } from '../units/distance';
 import type { BoardEntry } from '../challenges/board';
 import type { Challenge } from '../challenges/types';
 import {
@@ -65,6 +66,11 @@ export function MilesCard({
   onChanged: () => void;
 }) {
   const { colors, text } = useTheme();
+  // In the person's unit (0351); everything underneath stays in miles.
+  const u = useDistanceUnit();
+  const km = u === 'km';
+  const d = (mi: number) => milesText(toUnit(mi, u));
+  const whole = (mi: number) => (km ? Math.round(toUnit(mi, u)).toLocaleString() : milesText(mi));
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [state, setState] = useState<HandMilesState | null>(null);
   const [open, setOpen] = useState(false);
@@ -145,7 +151,7 @@ export function MilesCard({
     setEditing(null);
     setOpen(true);
   };
-  usePinnedAction(canAdd ? { label: 'Add miles', onPress: addNew } : null);
+  usePinnedAction(canAdd ? { label: km ? 'Add distance' : 'Add miles', onPress: addNew } : null);
 
   const changed = (s: HandMilesState) => {
     setState(s);
@@ -167,7 +173,7 @@ export function MilesCard({
         <>
           <View style={styles.head}>
             <TargetIcon size={16} color={colors.accent} />
-            <Text style={[text.h4, { flex: 1 }]}>{milesText(goal)} miles each</Text>
+            <Text style={[text.h4, { flex: 1 }]}>{whole(goal)} {unitLong(undefined, u)} each</Text>
             <Text style={styles.headNote}>
               {reached} of {people.length} there
             </Text>
@@ -188,20 +194,20 @@ export function MilesCard({
                       </Text>
                       {done && <CheckCircleIcon size={15} color={colors.green} weight="fill" />}
                       <Text style={styles.miles}>
-                        {milesText(Math.floor(r.totalDistanceMi * 10) / 10)}
-                        <Text style={styles.of}> / {milesText(goal)} mi</Text>
+                        {milesText(Math.floor(toUnit(r.totalDistanceMi, u) * 10) / 10)}
+                        <Text style={styles.of}> / {whole(goal)} {u}</Text>
                       </Text>
                     </View>
                     <View style={styles.track}>
                       <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: done ? colors.green : colors.accent }]} />
                     </View>
-                    {hand > 0 && <Text style={styles.hand}>✎ {milesText(hand)} mi added by hand</Text>}
+                    {hand > 0 && <Text style={styles.hand}>✎ {d(hand)} {u} added by hand</Text>}
                   </View>
                 </View>
               );
             })}
           </View>
-          <Text style={styles.note}>Everyone has their own {milesText(goal)} miles to cover. The board ranks the most miles.</Text>
+          <Text style={styles.note}>Everyone has their own {whole(goal)} {unitLong(undefined, u)} to cover. The board ranks the most {km ? 'distance' : 'miles'}.</Text>
         </>
       )}
 
@@ -209,12 +215,12 @@ export function MilesCard({
         <View style={{ gap: 8 }}>
           <View style={styles.head}>
             <PencilSimpleIcon size={16} color={colors.accent} />
-            <Text style={[text.h4, { flex: 1 }]}>Your miles by hand</Text>
-            {state?.cap != null && <Text style={styles.headNote}>up to {milesText(state.cap)} a day</Text>}
+            <Text style={[text.h4, { flex: 1 }]}>{km ? 'Your distance by hand' : 'Your miles by hand'}</Text>
+            {state?.cap != null && <Text style={styles.headNote}>up to {d(state.cap)} {u} a day</Text>}
           </View>
           {mine.length === 0 ? (
             <Text style={styles.note}>
-              Your phone&rsquo;s miles count on their own. Add the ones it missed: a walk without your phone, a treadmill. Missed a few days? Add them back to the start.
+              Your phone&rsquo;s {km ? 'distance counts on its' : 'miles count on their'} own. Add what it missed: a walk without your phone, a treadmill. Missed a few days? Add them back to the start.
             </Text>
           ) : (
             mine.slice(0, 10).map((e) => (
@@ -227,11 +233,11 @@ export function MilesCard({
                 }}
                 style={styles.entry}
                 accessibilityRole="button"
-                accessibilityLabel={`${dayLabel(e.day)}, ${e.activity}, ${milesText(e.miles)} miles${e.canEdit ? '. Change it' : ''}`}
+                accessibilityLabel={`${dayLabel(e.day)}, ${e.activity}, ${d(e.miles)} ${unitLong(undefined, u)}${e.canEdit ? '. Change it' : ''}`}
               >
                 <Text style={styles.entryDay}>{dayLabel(e.day)}</Text>
                 <Text style={styles.entryText}>
-                  {MILES_ACTIVITIES.find((a) => a.id === e.activity)?.label} · <Text style={styles.entryMiles}>{milesText(e.miles)} mi</Text>
+                  {MILES_ACTIVITIES.find((a) => a.id === e.activity)?.label} · <Text style={styles.entryMiles}>{d(e.miles)} {u}</Text>
                 </Text>
                 {e.canEdit && <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />}
               </Pressable>
@@ -240,7 +246,7 @@ export function MilesCard({
           {mine.length > 0 && canAdd && <Text style={styles.note}>Tap one to change it or delete it.</Text>}
           {canAdd && (
             <Pressable onPress={addNew} style={styles.add} accessibilityRole="button">
-              <Text style={styles.addText}>Add miles</Text>
+              <Text style={styles.addText}>{km ? 'Add distance' : 'Add miles'}</Text>
             </Pressable>
           )}
         </View>
@@ -268,13 +274,13 @@ export function MilesCard({
           <Text style={styles.note}>
             {onFoot
               ? 'Walks, runs and hikes count. Rides and other workouts don’t.'
-              : 'Every workout’s miles count, rides too.'}{' '}
+              : km ? 'Every workout’s distance counts, rides too.' : 'Every workout’s miles count, rides too.'}{' '}
             Leave out any of yours that shouldn&rsquo;t count.
           </Text>
           {workouts == null ? (
             <ActivityIndicator color={colors.accent} />
           ) : workouts.length === 0 ? (
-            <Text style={styles.note}>No workouts with miles on your phone in this challenge yet.</Text>
+            <Text style={styles.note}>No workouts with {km ? 'a distance' : 'miles'} on your phone in this challenge yet.</Text>
           ) : (
             listed.map((w) => {
               const how = milesCount({ milesOnFoot: onFoot }, w, skips);
@@ -283,7 +289,7 @@ export function MilesCard({
                 <View key={w.id} style={[styles.entry, how !== 'counts' && { opacity: 0.6 }]}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.entryText} numberOfLines={1}>
-                      {w.name} · <Text style={styles.entryMiles}>{milesText(Math.round((w.distanceMi ?? 0) * 100) / 100)} mi</Text>
+                      {w.name} · <Text style={styles.entryMiles}>{d(w.distanceMi ?? 0)} {u}</Text>
                     </Text>
                     <Text style={styles.wDay}>
                       {day}

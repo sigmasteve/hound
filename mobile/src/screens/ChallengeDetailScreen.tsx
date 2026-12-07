@@ -282,6 +282,7 @@ import {
 import { useHealthProvider } from '../health/HealthContext';
 import { useLabels } from '../labels/LabelsContext';
 import { getMyMove } from '../move/moveApi';
+import { fmtDist, unitLong, unitShort } from '../units/distance';
 
 // The generic detail view for a real, Supabase-backed challenge of any
 // kind — there's no per-kind template yet (the old Hunt demo was one specific
@@ -1978,7 +1979,7 @@ export function ChallengeDetailScreen({
   // lower than they'd expect from their real day.
   const hunterRow = board.find((r) => r.role === 'hunter');
   const formatMetric = (value: number) =>
-    scoredByDistance ? `${value.toFixed(1)} mi` : `${Math.round(value).toLocaleString()} ${stepsWord(challenge)}`;
+    scoredByDistance ? fmtDist(value) : `${Math.round(value).toLocaleString()} ${stepsWord(challenge)}`;
   const hunterEffectiveNote =
     challenge.kind === 'hunt' && !!challenge.headStartDays && headStartDaysLeft === 0 && hunterRow
       ? `Head start credit applied — steps the ${labels.hunter} logged before it ended don't count toward catching up.`
@@ -2139,7 +2140,7 @@ export function ChallengeDetailScreen({
           return { type: 'hunted', caught: mine.role === 'zombie' };
         }
         const metric = scoredByDistance
-          ? `${mine.totalDistanceMi.toFixed(1)} mi`
+          ? fmtDist(mine.totalDistanceMi)
           : `${mine.totalSteps.toLocaleString()} ${stepsWord(challenge)}`;
         return { type: 'ranked', rank: idx + 1, of: board.length, metric };
       }
@@ -2156,7 +2157,7 @@ export function ChallengeDetailScreen({
           type: 'journey',
           rank: idx + 1,
           of: board.length,
-          miles: `${mine.totalDistanceMi.toFixed(1)} mi`,
+          miles: fmtDist(mine.totalDistanceMi),
           finished: !!challenge.distanceGoalMi && mine.totalDistanceMi >= challenge.distanceGoalMi,
           courseName: courseById(challenge.courseId ?? '')?.name ?? 'course',
         };
@@ -2180,7 +2181,7 @@ export function ChallengeDetailScreen({
       case 'distance':
         return {
           type: 'pool',
-          total: challenge.distanceGoalUnit === 'steps' ? `${groupTotal.toLocaleString()} steps` : `${groupTotal.toFixed(1)} mi`,
+          total: challenge.distanceGoalUnit === 'steps' ? `${groupTotal.toLocaleString()} steps` : fmtDist(groupTotal),
           goalMet,
         };
       case 'tag':
@@ -2684,7 +2685,7 @@ export function ChallengeDetailScreen({
                   {mine && (
                     <>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                        <Text style={styles.groupTotal}>{formatMiles(myMiles)} mi</Text>
+                        <Text style={styles.groupTotal}>{formatMiles(myMiles)} {unitShort()}</Text>
                         <Text style={styles.footNote}>of {formatMiles(courseMi)} · you</Text>
                       </View>
                       <ProgressBar pct={Math.min(100, (myMiles / courseMi) * 100)} fillColor={colors.accent} height={6} />
@@ -2701,11 +2702,11 @@ export function ChallengeDetailScreen({
                     {courseDone
                       ? `${leader?.name ?? 'Someone'} reached the end of the course.`
                       : next && mine
-                        ? `Next stop: ${next.name}, ${formatMiles(next.mi - myMiles)} mi ahead.${
-                            leader && leader.userId !== user?.id ? ` ${leader.name} leads at ${formatMiles(leader.totalDistanceMi)} mi.` : ''
+                        ? `Next stop: ${next.name}, ${formatMiles(next.mi - myMiles)} ${unitShort()} ahead.${
+                            leader && leader.userId !== user?.id ? ` ${leader.name} leads at ${formatMiles(leader.totalDistanceMi)} ${unitShort()}.` : ''
                           }`
                         : leader
-                          ? `${leader.name} leads at ${formatMiles(leader.totalDistanceMi)} mi.`
+                          ? `${leader.name} leads at ${formatMiles(leader.totalDistanceMi)} ${unitShort()}.`
                           : 'Nobody has logged a mile yet.'}
                   </Text>
                 </Card>
@@ -2759,7 +2760,7 @@ export function ChallengeDetailScreen({
                         {along >= course.miles
                           ? `The group has walked the whole ${course.name}.`
                           : next
-                            ? `${course.name}, ${course.place}. Next stop: ${next.name}, ${formatMiles(next.mi - along)} mi ahead.`
+                            ? `${course.name}, ${course.place}. Next stop: ${next.name}, ${formatMiles(next.mi - along)} ${unitShort()} ahead.`
                             : `${course.name}, ${course.place}.`}
                       </Text>
                     </>
@@ -2767,10 +2768,10 @@ export function ChallengeDetailScreen({
                 })()}
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
                 <Text style={styles.groupTotal}>
-                  {challenge.distanceGoalUnit === 'steps' ? groupTotal.toLocaleString() : groupTotal.toFixed(1) + ' mi'}
+                  {challenge.distanceGoalUnit === 'steps' ? groupTotal.toLocaleString() : fmtDist(groupTotal)}
                 </Text>
                 <Text style={styles.footNote}>
-                  of {challenge.distanceGoalUnit === 'steps' ? distanceGoal.toLocaleString() : `${distanceGoal} mi`} goal
+                  of {challenge.distanceGoalUnit === 'steps' ? distanceGoal.toLocaleString() : fmtDist(distanceGoal, { whole: true })} goal
                 </Text>
               </View>
               <ProgressBar
@@ -3061,7 +3062,7 @@ export function ChallengeDetailScreen({
                           <Text style={styles.boardName}>{w.name}</Text>
                           <Text style={styles.footNote}>
                             {formatWorkoutTime(w.when)}
-                            {w.distanceMi ? ` · ${w.distanceMi.toFixed(1)} mi` : ''}
+                            {w.distanceMi ? ` · ${fmtDist(w.distanceMi)}` : ''}
                           </Text>
                         </View>
                         {linkingWorkoutId === w.id ? (
@@ -3442,7 +3443,7 @@ export function ChallengeDetailScreen({
                       ? 'The chase is over — nobody’s left to catch.'
                       : 'The chase’s clock ran out.'
                     : challenge.kind === 'distance' && challenge.distancePerPerson && challenge.distanceGoalMi
-                      ? `${board.filter((r) => !r.isBot && r.totalDistanceMi >= (challenge.distanceGoalMi ?? 0)).length} of ${board.filter((r) => !r.isBot).length} reached ${formatMiles(challenge.distanceGoalMi)} miles.`
+                      ? `${board.filter((r) => !r.isBot && r.totalDistanceMi >= (challenge.distanceGoalMi ?? 0)).length} of ${board.filter((r) => !r.isBot).length} reached ${formatMiles(challenge.distanceGoalMi)} ${unitLong()}.`
                     : challenge.kind === 'distance'
                       ? goalMet
                         ? 'The group hit its target — this pool is complete.'
@@ -3450,7 +3451,7 @@ export function ChallengeDetailScreen({
                       : challenge.kind === 'journey'
                         ? journeyCourseFinished(challenge, board)
                           ? `${board[0]?.name ?? 'Someone'} reached the end of the course first!`
-                          : `Time ran out — ${board[0]?.name ?? 'Someone'} got furthest, ${formatMiles(board[0]?.totalDistanceMi ?? 0)} mi along.`
+                          : `Time ran out — ${board[0]?.name ?? 'Someone'} got furthest, ${formatMiles(board[0]?.totalDistanceMi ?? 0)} ${unitShort()} along.`
                       : challenge.kind === 'streak'
                         ? (() => {
                             const survivors = board.filter((r) => streakStatuses.get(r.userId)?.eliminatedOnDay == null);
@@ -3621,13 +3622,13 @@ export function ChallengeDetailScreen({
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                           {scoredByDistance ? (
-                            <Text style={styles.boardSteps}>{displayMi.toFixed(1)} mi</Text>
+                            <Text style={styles.boardSteps}>{fmtDist(displayMi)}</Text>
                           ) : (
                             <>
                               <Text style={styles.boardSteps} accessibilityLabel={`${displaySteps.toLocaleString()} ${stepsWord(challenge)}`}>
                                 {displaySteps.toLocaleString()}
                               </Text>
-                              {displayMi > 0 && <Text style={styles.boardDistance}>{displayMi.toFixed(1)} mi</Text>}
+                              {displayMi > 0 && <Text style={styles.boardDistance}>{fmtDist(displayMi)}</Text>}
                             </>
                           )}
                         </View>
@@ -3757,7 +3758,7 @@ export function ChallengeDetailScreen({
             ) : (
               <Text style={styles.footNote}>
                 {challenge.kind === 'distance' && challenge.distancePerPerson
-                  ? `Everyone has their own ${challenge.distanceGoalMi ?? 100} miles to cover. Your miles count only toward yours, and the board ranks the most miles.`
+                  ? `Everyone has their own ${fmtDist(challenge.distanceGoalMi ?? 100, { whole: true, long: true })} to cover. Yours count only toward your own, and the board ranks the furthest.`
                   : typeDef?.desc}
               </Text>
             )}
@@ -3896,11 +3897,11 @@ export function ChallengeDetailScreen({
                       ? null
                       : reached
                         ? group
-                          ? `The group's ${formatMiles(along)} miles got here together.`
+                          ? `The group's ${formatMiles(along)} ${unitLong()} got here together.`
                           : undefined
                         : group
-                          ? `${ahead} mi ahead of the group.`
-                          : `${ahead} mi ahead of you.`
+                          ? `${ahead} ${unitShort()} ahead of the group.`
+                          : `${ahead} ${unitShort()} ahead of you.`
                   }
                   buttonLabel={reached ? undefined : 'Back to the map'}
                   onClose={() => setStopCard(null)}

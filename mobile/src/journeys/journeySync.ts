@@ -6,6 +6,7 @@ import { localDayKey } from '../goals/goals';
 import type { HealthProvider, WorkoutSample } from '../health/types';
 import { courseById, formatMiles, nextStop, stopsPassed } from './courses';
 import { checkJourneyFinish, getMyJourney, recordDailyMiles, type DailyMiles } from './journeyApi';
+import { unitLong, unitShort } from '../units/distance';
 
 // Keeps Journeys moving: uploads each day's miles (0120_journeys.sql),
 // lets the server mark a finish (and tell your friends), and shows a
@@ -84,7 +85,7 @@ export async function syncJourney(userId: string, health: HealthProvider): Promi
     // The furthest stop passed since the last notification.
     const already = Number((await AsyncStorage.getItem(NOTIFIED_KEY(journey.id)).catch(() => null)) ?? '0');
     if (finished) {
-      await notify('You finished! 🏅', `You walked the whole ${journey.courseName}. ${formatMiles(journey.courseMiles)} miles.`);
+      await notify('You finished! 🏅', `You walked the whole ${journey.courseName}. ${formatMiles(journey.courseMiles)} ${unitLong()}.`);
       await AsyncStorage.setItem(NOTIFIED_KEY(journey.id), String(journey.courseMiles)).catch(() => {});
       return;
     }
@@ -96,7 +97,7 @@ export async function syncJourney(userId: string, health: HealthProvider): Promi
     const left = Math.max(0, course.miles - journey.miles);
     await notify(
       `You passed ${latest.name}`,
-      `Mile ${formatMiles(latest.mi)} on the ${course.name}.${next ? ` Next: ${next.name}.` : ''} ${formatMiles(left)} to go.`,
+      `${unitShort() === 'km' ? 'Km' : 'Mile'} ${formatMiles(latest.mi)} on the ${course.name}.${next ? ` Next: ${next.name}.` : ''} ${formatMiles(left)} ${unitShort()} to go.`,
     );
     await AsyncStorage.setItem(NOTIFIED_KEY(journey.id), String(latest.mi)).catch(() => {});
   } catch {

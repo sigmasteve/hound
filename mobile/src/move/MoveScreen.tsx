@@ -35,6 +35,7 @@ import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCa
 import { ShareSheet } from '../share/ShareSheet';
 import type { ShareContent } from '../share/ShareCard';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
+import { fmtDist } from '../units/distance';
 
 // Move (0270): today's Move points by where they came from (your phone's
 // steps, workouts from a watch, logged by hand, timed in Hound), what's
@@ -354,7 +355,7 @@ export function MoveScreen({
                       onPress={() => setOpenRec(open ? null : r.id)}
                       accessibilityRole="button"
                       accessibilityState={{ expanded: open }}
-                      accessibilityLabel={`${RECORDING_NAME[r.kind]} recorded in Hound at ${time}, ${r.distanceMi.toFixed(2)} miles in ${r.minutes} minutes. ${open ? 'Hide' : 'Show'} the route and numbers`}
+                      accessibilityLabel={`${RECORDING_NAME[r.kind]} recorded in Hound at ${time}, ${fmtDist(r.distanceMi, { digits: 2, long: true })} in ${r.minutes} minutes. ${open ? 'Hide' : 'Show'} the route and numbers`}
                     >
                       <ActivityIcon activity={r.kind === 'ride' ? 'cycling' : 'steps'} />
                       <View style={{ flex: 1 }}>
@@ -368,7 +369,7 @@ export function MoveScreen({
                           {time} · {r.minutes} min{r.steps != null && r.kind !== 'ride' ? ` · ${fmtPts(r.steps)} steps` : ''}
                         </Text>
                       </View>
-                      <Text style={styles.pts}>{r.distanceMi.toFixed(2)} mi</Text>
+                      <Text style={styles.pts}>{fmtDist(r.distanceMi, { digits: 2 })}</Text>
                       <CaretDownIcon size={14} color={colors.accentActive} weight="bold" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
                     </Pressable>
                     {open && <RecordingCard r={r} kennel={kennel} embedded onShare={(content, rec) => setSharing({ content, id: rec.id })} />}

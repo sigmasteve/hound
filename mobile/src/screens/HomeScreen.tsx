@@ -275,6 +275,7 @@ import { useMyUses } from '../onboarding/myUses';
 import { declineFastPack, getFastingWaiting, getMyFasting, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
 import { scheduleFastingReminders } from '../fasting/fastingReminders';
 import { DEFAULT_HUNT_LABELS, type HuntLabels } from '../labels/types';
+import { fmtDist, unitShort } from '../units/distance';
 
 interface PrimaryChallenge {
   challenge: Challenge;
@@ -365,7 +366,7 @@ function huntLeadMetric(
 }
 
 function formatLead(value: number, unit: 'mi' | 'steps'): string {
-  return unit === 'mi' ? `${value.toFixed(1)} mi` : `${Math.round(value).toLocaleString()} steps`;
+  return unit === 'mi' ? fmtDist(value) : `${Math.round(value).toLocaleString()} steps`;
 }
 
 function ticTacGoHeadline(name: string, game: TicTacGoGame | null, userId: string | null, board: BoardEntry[]): string {
@@ -789,7 +790,7 @@ function heroCopy(
     if (!finished) {
       const { lead, unit, meTotal, rivalTotal } = huntLeadMetric(me, rival, challenge);
       if (meTotal === 0 && rivalTotal === 0) {
-        return { eyebrow, headline: `${challenge.name} just started — no ${unit === 'mi' ? 'miles' : 'steps'} logged yet.` };
+        return { eyebrow, headline: `${challenge.name} just started — no ${unit === 'mi' ? (unitShort() === 'km' ? 'distance' : 'miles') : 'steps'} logged yet.` };
       }
       const relation = lead >= 0 ? 'behind you' : 'ahead of you';
       return { eyebrow, headline: `${rival.name} is ${formatLead(Math.abs(lead), unit)} ${relation}.` };
@@ -843,8 +844,8 @@ function heroCopy(
       eyebrow,
       headline:
         reached > 0
-          ? `${challenge.name} wrapped up: ${reached} of ${board.length} reached ${goalMi} miles.`
-          : `${challenge.name} wrapped up. Nobody reached ${goalMi} miles this time.`,
+          ? `${challenge.name} wrapped up: ${reached} of ${board.length} reached ${fmtDist(goalMi, { whole: true, long: true })}.`
+          : `${challenge.name} wrapped up. Nobody reached ${fmtDist(goalMi, { whole: true, long: true })} this time.`,
     };
   }
   if (challenge.kind === 'distance' && finished) {
@@ -854,7 +855,7 @@ function heroCopy(
       0,
     );
     const totalDisplay =
-      challenge.distanceGoalUnit === 'steps' ? `${Math.round(total).toLocaleString()} steps` : `${total.toFixed(1)} mi`;
+      challenge.distanceGoalUnit === 'steps' ? `${Math.round(total).toLocaleString()} steps` : fmtDist(total);
     const met = !!goal && total >= goal;
     return {
       eyebrow,
@@ -4797,7 +4798,7 @@ function LiveLeaderboardCard({
               />
             </View>
             <Text style={[styles.raceSteps, isMe && { color: colors.accentActive }]}>
-              {scoredByDistance ? `${row.totalDistanceMi.toFixed(1)} mi` : row.totalSteps.toLocaleString()}
+              {scoredByDistance ? fmtDist(row.totalDistanceMi) : row.totalSteps.toLocaleString()}
             </Text>
           </View>
         );

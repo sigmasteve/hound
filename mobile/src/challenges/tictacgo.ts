@@ -1,5 +1,6 @@
 import type { WorkoutSample } from '../health/types';
 import { classifyWorkout } from './bingo';
+import { fmtDist } from '../units/distance';
 
 // Pure game rules for Tic-Tac-Go — no Supabase/RN imports, same as
 // bingo.ts and streak.ts. The server (0057_tictacgo_game.sql) owns turn
@@ -208,7 +209,7 @@ export interface GoalCheck {
 
 function formatAmount(g: TicTacGoGoal, n: number): string {
   if (g.kind === 'steps') return n.toLocaleString();
-  if (g.kind === 'walk_mi' || g.kind === 'run_mi') return `${(Math.floor(n * 10) / 10).toString()} mi`;
+  if (g.kind === 'walk_mi' || g.kind === 'run_mi') return fmtDist(Math.floor(n * 10) / 10);
   return `${Math.floor(n)} min`;
 }
 

@@ -5,6 +5,7 @@ import { CheckIcon, MinusIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon, PlusIc
 import { Text } from './Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
+import { fromUnit, toUnit, unitLong, useDistanceUnit } from '../units/distance';
 import {
   addHandMiles,
   handMilesDays,
@@ -26,7 +27,9 @@ import {
 // day; the day's room shows. Editing an entry opens the same sheet filled
 // in, with Save and Delete.
 
+// The quick amounts, in the person's unit (0351): 5K and 10K either way.
 const QUICK = [1, 2, 3.1, 5, 6.2];
+const QUICK_KM = [2, 5, 8, 10];
 const STEP = 0.5;
 
 function keyOf(d: Date): string {
@@ -61,6 +64,10 @@ export function AddMilesSheet({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const days = useMemo(() => handMilesDays(state), [state]);
+  // Typed and shown in the person's unit (0351); saved in miles.
+  const u = useDistanceUnit();
+  const km = u === 'km';
+  const d = (mi: number) => milesText(toUnit(mi, u));
   const today = state.lastDay;
   const [activity, setActivity] = useState<MilesActivity>('walk');
   const [day, setDay] = useState(today);
@@ -73,7 +80,7 @@ export function AddMilesSheet({
     if (!visible) return;
     setDay(editing?.day ?? today);
     setActivity(editing?.activity ?? 'walk');
-    setText(editing ? milesText(editing.miles) : '');
+    setText(editing ? d(editing.miles) : '');
     setError(null);
     setDone(null);
   }, [visible, today, editing]);
@@ -82,13 +89,17 @@ export function AddMilesSheet({
   // The day's room, not counting the entry being changed.
   const used = (state.byDay[day] ?? 0) - (editing && editing.day === day ? editing.miles : 0);
   const room = Math.max(0, round2(cap - used));
-  const miles = Number(text.replace(',', '.'));
-  const valid = text !== '' && Number.isFinite(miles) && miles > 0 && miles <= room;
-  const unchanged = !!editing && editing.day === day && editing.activity === activity && round2(miles) === editing.miles;
+  const typed = Number(text.replace(',', '.'));
+  const miles = Number.isFinite(typed) ? fromUnit(typed, u) : NaN;
+  // A little give, so typing back the room shown (rounded) still fits.
+  const valid = text !== '' && Number.isFinite(miles) && miles > 0 && miles <= room + 0.005;
+  const keep = round2(Math.min(miles, room));
+  const unchanged = !!editing && editing.day === day && editing.activity === activity && keep === editing.miles;
 
-  const nudge = (d: number) => {
-    const cur = Number.isFinite(miles) && text !== '' ? miles : 0;
-    const next = Math.max(0, Math.min(room || cap, round2(cur + d)));
+  const nudge = (step: number) => {
+    const cur = Number.isFinite(typed) && text !== '' ? typed : 0;
+    const top = toUnit(room || cap, u);
+    const next = Math.max(0, Math.min(top, round2(cur + step)));
     setText(next > 0 ? milesText(next) : '');
   };
 
@@ -98,8 +109,8 @@ export function AddMilesSheet({
     setError(null);
     try {
       const next = editing
-        ? await updateHandMiles(editing.id, day, activity, round2(miles))
-        : await addHandMiles(challengeId, day, activity, round2(miles));
+        ? await updateHandMiles(editing.id, day, activity, keep)
+        : await addHandMiles(challengeId, day, activity, keep);
       onChanged(next);
       setDone({ miles, day, activity, saved: !!editing });
       setText('');
@@ -112,7 +123,7 @@ export function AddMilesSheet({
 
   const remove = () => {
     if (!editing) return;
-    Alert.alert(`Delete ${milesText(editing.miles)} mi?`, 'They come off the board.', [
+    Alert.alert(`Delete ${d(editing.miles)} ${u}?`, 'They come off the board.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -146,7 +157,7 @@ export function AddMilesSheet({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <Text style={styles.title}>{editing ? 'Change miles' : 'Add miles'}</Text>
+          <Text style={styles.title}>{editing ? (km ? 'Change distance' : 'Change miles') : km ? 'Add distance' : 'Add miles'}</Text>
           <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
             <XIcon size={20} color={withAlpha(colors.text, 0.65)} />
           </Pressable>
@@ -158,9 +169,9 @@ export function AddMilesSheet({
                 <CheckIcon size={26} color={colors.green} weight="bold" />
               </View>
               <Text style={styles.doneTitle}>
-                {milesText(done.miles)} mi {MILES_ACTIVITIES.find((a) => a.id === done.activity)?.label.toLowerCase()} {done.saved ? 'saved' : 'added'}
+                {d(done.miles)} {u} {MILES_ACTIVITIES.find((a) => a.id === done.activity)?.label.toLowerCase()} {done.saved ? 'saved' : 'added'}
               </Text>
-              <Text style={styles.doneNote}>{when(done.day)} · on the board now. Tap it under Your miles by hand to change it.</Text>
+              <Text style={styles.doneNote}>{when(done.day)} · on the board now. Tap it under Your {km ? 'distance' : 'miles'} by hand to change it.</Text>
               <View style={styles.row}>
                 {!done.saved && (
                   <Pressable onPress={() => setDone(null)} style={styles.ghost} accessibilityRole="button">
@@ -175,7 +186,7 @@ export function AddMilesSheet({
           ) : (
             <>
               <View style={styles.milesBox}>
-                <Pressable onPress={() => nudge(-STEP)} style={styles.step} hitSlop={6} accessibilityRole="button" accessibilityLabel="Half a mile less">
+                <Pressable onPress={() => nudge(-STEP)} style={styles.step} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Half a ${unitLong(1, u)} less`}>
                   <MinusIcon size={20} color={colors.text} weight="bold" />
                 </Pressable>
                 <View style={styles.milesMid}>
@@ -186,20 +197,22 @@ export function AddMilesSheet({
                     placeholderTextColor={withAlpha(colors.text, 0.3)}
                     keyboardType="decimal-pad"
                     style={styles.milesInput}
-                    accessibilityLabel="Miles"
+                    accessibilityLabel={km ? 'Kilometres' : 'Miles'}
                     maxLength={5}
                     selectTextOnFocus
                   />
-                  <Text style={styles.milesUnit}>miles</Text>
+                  <Text style={styles.milesUnit}>{unitLong(undefined, u)}</Text>
                 </View>
-                <Pressable onPress={() => nudge(STEP)} style={styles.step} hitSlop={6} accessibilityRole="button" accessibilityLabel="Half a mile more">
+                <Pressable onPress={() => nudge(STEP)} style={styles.step} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Half a ${unitLong(1, u)} more`}>
                   <PlusIcon size={20} color={colors.text} weight="bold" />
                 </Pressable>
               </View>
               <View style={styles.quickRow}>
-                {QUICK.filter((q) => q <= Math.max(room, 1)).map((q) => (
-                  <Pressable key={q} onPress={() => setText(milesText(q))} style={[styles.quick, round2(miles) === q && styles.quickOn]} accessibilityRole="button">
-                    <Text style={styles.quickText}>{q === 3.1 ? '5K' : q === 6.2 ? '10K' : `${q} mi`}</Text>
+                {(km ? QUICK_KM : QUICK).filter((q) => q <= Math.max(toUnit(room, u), 1)).map((q) => (
+                  <Pressable key={q} onPress={() => setText(milesText(q))} style={[styles.quick, round2(typed) === q && styles.quickOn]} accessibilityRole="button">
+                    <Text style={styles.quickText}>
+                      {km ? (q === 5 ? '5K' : q === 10 ? '10K' : `${q} km`) : q === 3.1 ? '5K' : q === 6.2 ? '10K' : `${q} mi`}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -221,7 +234,7 @@ export function AddMilesSheet({
 
               <View style={styles.dayHead}>
                 <Text style={styles.label}>Day</Text>
-                <Text style={styles.room}>{room > 0 ? `room for ${milesText(room)} mi` : 'this day is full'}</Text>
+                <Text style={styles.room}>{room > 0 ? `room for ${d(room)} ${u}` : 'this day is full'}</Text>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
                 {days.map((k) => {
@@ -235,7 +248,7 @@ export function AddMilesSheet({
                       style={[styles.day, on && styles.dayOn]}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: on }}
-                      accessibilityLabel={`${c.top} ${c.bottom}${has ? `, ${milesText(state.byDay[k])} miles added` : ''}`}
+                      accessibilityLabel={`${c.top} ${c.bottom}${has ? `, ${d(state.byDay[k])} ${unitLong(undefined, u)} added` : ''}`}
                     >
                       <Text style={[styles.dayTop, on && { color: colors.text }]}>{c.top}</Text>
                       <Text style={styles.dayBottom}>{c.bottom}</Text>
@@ -245,14 +258,14 @@ export function AddMilesSheet({
                 })}
               </ScrollView>
 
-              {text !== '' && Number.isFinite(miles) && miles > room && <Text style={styles.error}>That&rsquo;s more than this day has room for ({milesText(room)} mi).</Text>}
+              {text !== '' && Number.isFinite(miles) && miles > room + 0.005 && <Text style={styles.error}>That&rsquo;s more than this day has room for ({d(room)} {u}).</Text>}
               {error && <Text style={styles.error}>{error}</Text>}
               <Pressable onPress={save} disabled={!valid || busy || unchanged} style={[styles.primary, (!valid || busy || unchanged) && { opacity: 0.45 }]} accessibilityRole="button">
                 {busy ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <Text style={styles.primaryText}>
-                    {editing ? (unchanged ? 'No changes' : 'Save') : valid ? `Add ${milesText(miles)} mi · ${when(day)}` : 'Add miles'}
+                    {editing ? (unchanged ? 'No changes' : 'Save') : valid ? `Add ${milesText(typed)} ${u} · ${when(day)}` : km ? 'Add distance' : 'Add miles'}
                   </Text>
                 )}
               </Pressable>
@@ -262,7 +275,7 @@ export function AddMilesSheet({
                 </Pressable>
               )}
               <Text style={styles.note}>
-                Your phone&rsquo;s miles count on their own. Add what it missed: a walk without your phone, a treadmill. Up to {milesText(cap)} mi a day by hand.
+                Your phone&rsquo;s {km ? 'distance counts' : 'miles count'} on {km ? 'its' : 'their'} own. Add what it missed: a walk without your phone, a treadmill. Up to {d(cap)} {u} a day by hand.
               </Text>
             </>
           )}

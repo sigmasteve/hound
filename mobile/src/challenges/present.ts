@@ -8,6 +8,7 @@ import { CHALLENGE_TYPES, type ChallengeCard } from '../data/sampleData';
 import { TINT_A, TINT_N } from '../theme/tokens';
 import { DEFAULT_HUNT_LABELS, type HuntLabels } from '../labels/types';
 import type { Challenge, ChallengeBot, HuntRole, LeaderboardEntry, Participant } from './types';
+import { fmtDist, toUnit, unitShort } from '../units/distance';
 
 // What a role's <Tag> actually reads — HuntRole's own values ('hunter',
 // 'hunted', 'zombie') are internal identifiers that never change; this is
@@ -264,9 +265,9 @@ export function toChallengeCard(
     const mine = currentUserId ? allLeaderboard.find((p) => p.userId === currentUserId) : undefined;
     if (mine) {
       stat = `${Math.floor((mine.totalDistanceMi / distanceGoal) * 100)}%`;
-      statLabel = `of ${compactNumber(distanceGoal)} mi · ${mine.totalDistanceMi.toFixed(1)} so far`;
+      statLabel = `of ${compactNumber(Math.round(toUnit(distanceGoal)))} ${unitShort()} · ${toUnit(mine.totalDistanceMi).toFixed(1)} so far`;
     } else {
-      stat = `${compactNumber(distanceGoal)} mi`;
+      stat = `${compactNumber(Math.round(toUnit(distanceGoal)))} ${unitShort()}`;
       statLabel = `each · ${peopleLabel}`;
     }
   } else if (distanceGoal) {
@@ -284,7 +285,7 @@ export function toChallengeCard(
     } else {
       const groupTotalMi = allLeaderboard.reduce((sum, p) => sum + p.totalDistanceMi, 0);
       stat = `${Math.floor((groupTotalMi / distanceGoal) * 100)}%`;
-      statLabel = `of ${compactNumber(distanceGoal)} mi · ${groupTotalMi.toFixed(1)} so far`;
+      statLabel = `of ${compactNumber(Math.round(toUnit(distanceGoal)))} ${unitShort()} · ${toUnit(groupTotalMi).toFixed(1)} so far`;
     }
   } else if (challenge.kind === 'journey') {
     // Your place by miles, and how far along the course you are. The
@@ -294,9 +295,9 @@ export function toChallengeCard(
     if (myRank >= 0) {
       const mine = board[myRank];
       stat = ordinal(myRank + 1);
-      statLabel = `of ${board.length} · ${mine.totalDistanceMi.toFixed(1)} of ${courseMi} mi`;
+      statLabel = `of ${board.length} · ${toUnit(mine.totalDistanceMi).toFixed(1)} of ${Math.round(toUnit(courseMi))} ${unitShort()}`;
     } else {
-      stat = `${courseMi} mi`;
+      stat = `${Math.round(toUnit(courseMi))} ${unitShort()}`;
       statLabel = board.length === 1 ? '1 person on the course' : `${board.length} people on the course`;
     }
   } else if (challenge.kind === 'streak') {
@@ -317,7 +318,7 @@ export function toChallengeCard(
       const mine = board[myRank];
       stat = ordinal(myRank + 1);
       statLabel = `of ${board.length} · ${
-        sortBy === 'distance' ? `${mine.totalDistanceMi.toFixed(1)} mi` : `${mine.totalSteps.toLocaleString()} ${stepsWord(challenge)}`
+        sortBy === 'distance' ? fmtDist(mine.totalDistanceMi) : `${mine.totalSteps.toLocaleString()} ${stepsWord(challenge)}`
       }`;
     } else {
       stat = String(board.length);

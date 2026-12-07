@@ -16,6 +16,7 @@ import {
 } from '../challenges/houndBingo';
 import type { WorkoutSample } from '../health/types';
 import { ordinal } from '../challenges/shareResult';
+import { fmtDist } from '../units/distance';
 
 // Your hound Bingo card (houndBingo.ts): the column letters, the grid, a
 // banner once you have a BINGO, and what a tapped square takes, with any
@@ -189,7 +190,7 @@ export function HoundBingoCard({
                       <Text style={styles.note}>
                         {formatWhen(w.when)}
                         {w.durationMin ? ` · ${Math.round(w.durationMin)} min` : ''}
-                        {w.distanceMi ? ` · ${w.distanceMi.toFixed(1)} mi` : ''}
+                        {w.distanceMi ? ` · ${fmtDist(w.distanceMi)}` : ''}
                         {taken ? ` · on ${SQUARES[taken as HoundSquare]?.label ?? 'another square'}` : ''}
                       </Text>
                     </View>

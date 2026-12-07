@@ -10,6 +10,7 @@ import { CheeringCrowd } from './CheeringCrowd';
 import { JourneyMap } from './JourneyMap';
 import { formatMiles, pointAt, type Course, type CourseStop } from './courses';
 import { stopNote, stopPicture } from './stopNotes';
+import { unitLong, unitShort } from '../units/distance';
 
 // The moment you reach a stop on your Journey: a postcard from it (its
 // picture, or a map of where it is until there's one), what's there, who
@@ -116,7 +117,7 @@ export function StopReachedModal({
                 {course.name.toUpperCase()} · {course.place.toUpperCase()}
               </Text>
               <View style={styles.postmark}>
-                <Text style={styles.postmarkText}>MI</Text>
+                <Text style={styles.postmarkText}>{unitShort().toUpperCase()}</Text>
                 <Text style={styles.postmarkMile}>{formatMiles(stop.mi)}</Text>
               </View>
             </View>
@@ -126,7 +127,7 @@ export function StopReachedModal({
           <Text style={styles.title}>{stop.name}</Text>
           {isFinish ? (
             <Text style={styles.sub} maxFontSizeMultiplier={LONG_FORM_SCALE_CAP}>
-              The whole {course.name}, {formatMiles(course.miles)} miles. {note ?? ''}
+              The whole {course.name}, {formatMiles(course.miles)} {unitLong()}. {note ?? ''}
             </Text>
           ) : (
             note && <Text style={styles.sub} maxFontSizeMultiplier={LONG_FORM_SCALE_CAP}>{note}</Text>

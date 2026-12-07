@@ -39,6 +39,7 @@ import { AvatarSheet } from '../dogPhotos/AvatarSheet';
 import { photoTokenFromIcon } from '../dogPhotos/dogPhotos';
 import { setBreathless } from '../breathless/breathlessApi';
 import { useHealthProvider } from '../health/HealthContext';
+import { distanceUnitChosen, regionName, setDistanceUnit, useDistanceUnit } from '../units/distance';
 import {
   askForPush,
   getPushPermission,
@@ -583,6 +584,8 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
             Makes every screen's text bigger and clearer. Your phone's own text size setting still applies on top.
           </Text>
         </View>
+        {/* Kilometres or miles (0351): every distance in Hound follows it. */}
+        <DistanceChoice styles={styles} accent={colors.accent} />
       </Card>
 
 
@@ -956,6 +959,43 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       <Text style={styles.versionNote}>Hound v{APP_VERSION}</Text>
       <Text style={styles.versionNote}>{runningOnLabel()}</Text>
     </ScrollView>
+  );
+}
+
+// Settings → Distance (0351): kilometres or miles, from the phone's region
+// until picked.
+function DistanceChoice({ styles, accent }: { styles: ReturnType<typeof makeStyles>; accent: string }) {
+  const unit = useDistanceUnit();
+  const region = regionName();
+  const opts: { id: 'km' | 'mi'; name: string }[] = [
+    { id: 'km', name: 'Kilometres' },
+    { id: 'mi', name: 'Miles' },
+  ];
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.sourceName}>Distance</Text>
+      <View style={styles.sizeRow}>
+        {opts.map((o) => {
+          const on = unit === o.id;
+          return (
+            <Pressable
+              key={o.id}
+              style={[styles.sizeChip, on && { backgroundColor: accent, borderColor: accent }]}
+              onPress={() => setDistanceUnit(o.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={o.name}
+            >
+              <Text style={[styles.sizeChipText, on && { color: '#ffffff' }]}>{o.name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.footNote}>
+        {!distanceUnitChosen() && region ? `Set from your phone's region: ${region}. ` : ''}
+        Every distance in Hound follows this: walks you record, Move, Journeys and distance challenges.
+      </Text>
+    </View>
   );
 }
 

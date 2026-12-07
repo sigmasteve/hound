@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fmtDist } from '../units/distance';
 
 // Trash talk: a short message wall on each challenge (0083_trash_talk.sql).
 
@@ -142,7 +143,7 @@ function firstName(name: string): string {
 }
 
 export function formatAmount(n: number, unit: TauntUnit): string {
-  if (unit === 'mi') return `${n.toFixed(1)} mi`;
+  if (unit === 'mi') return fmtDist(n);
   const whole = Math.round(n);
   const word = unit === 'squares' ? 'square' : unit === 'days' ? 'day' : 'step';
   return `${whole.toLocaleString('en-US')} ${word}${whole === 1 ? '' : 's'}`;
