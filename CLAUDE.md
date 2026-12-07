@@ -17,8 +17,12 @@ version in place of `X.Y.Z`:
 - When one store approves first, a condition can also check the phone
   (`lib/bannerTemplate.ts`, Steve, Dec 2026: "offer the users on which
   platform approves first ... their app store link"); several checks
-  must all hold, and `!=` is "not". iPhones first:
-  `{if platform=ios version!=X.Y.Z}Hound X.Y.Z is here: update in the App Store at https://apps.apple.com/app/id6816764199{/if}`
+  must all hold, and `!=` is "not". Start every condition with
+  `version=` (never `!=`, never `platform` first): a phone that hasn't
+  fetched this update yet only understands `{if version=...}`, and
+  shows anything else as raw text. iPhones first, one branch per older
+  version:
+  `{if version=1.2.0 platform=ios}Hound X.Y.Z is here: update in the App Store at https://apps.apple.com/app/id6816764199{elseif version=1.1.0 platform=ios}(the same){/if}`
   (`platform=android` with the Google Play link for the other way round),
   then the full template above once both are live.
 - Turn it on only once the builds are installable: released on the
