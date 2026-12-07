@@ -35,13 +35,24 @@ export function HolidayHeader() {
     <View style={styles.header} onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))}>
       <Pressable
         onPress={h.onPillTap}
-        style={({ pressed }) => [styles.pill, { backgroundColor: withAlpha(pill.tint, 0.15) }, pressed && { opacity: 0.7 }]}
+        style={({ pressed }) => [styles.pill, h.onHide && styles.pillWithHide, { backgroundColor: withAlpha(pill.tint, 0.15) }, pressed && { opacity: 0.7 }]}
         accessibilityRole="button"
         accessibilityLabel={`${h.pill}. Open the ${h.theme.name} note`}
       >
         <Text style={[styles.pillText, { color: mode === 'light' ? pill.onLight : pill.onDark }]}>
           {h.theme.emoji} {h.pill}
         </Text>
+        {h.onHide && (
+          <Pressable
+            onPress={h.onHide}
+            hitSlop={10}
+            style={({ pressed }) => [styles.hide, { backgroundColor: withAlpha(pill.tint, 0.25) }, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Hide the holiday decorations"
+          >
+            <Text style={[styles.hideX, { color: mode === 'light' ? pill.onLight : pill.onDark }]}>✕</Text>
+          </Pressable>
+        )}
       </Pressable>
       {w > 0 && <Garland theme={h.theme.id} w={w} still={!h.motion} />}
     </View>
@@ -454,7 +465,10 @@ export function holidayNoteTitle(id: HolidayThemeId): string {
 
 const styles = StyleSheet.create({
   header: { marginHorizontal: -16, marginTop: -8, marginBottom: -8, alignItems: 'center', gap: 4 },
-  pill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
+  pill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, flexDirection: 'row', alignItems: 'center' },
+  pillWithHide: { paddingRight: 4, paddingVertical: 3 },
+  hide: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
+  hideX: { fontFamily: font.headingSemibold, fontSize: 11 },
   pillText: { fontFamily: font.headingSemibold, fontSize: 13 },
   cap: { position: 'absolute', top: 0, left: 0, right: 0 },
   corner: { position: 'absolute', top: 6, right: 6 },
