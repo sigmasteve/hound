@@ -9,6 +9,7 @@
 // race's own (trademarked) name.
 
 import { COURSE_GEOMETRY } from './courseGeometry';
+import { distNumber } from '../units/distance';
 
 export type LatLng = [number, number];
 
@@ -271,6 +272,8 @@ export function stopsPassed(course: Course, miles: number): CourseStop[] {
   return course.stops.filter((s) => s.mi > 0 && s.mi <= miles);
 }
 
+// In the person's unit (0351): kilometres or miles, the number only; whole
+// from 100, else one decimal.
 export function formatMiles(miles: number): string {
-  return miles >= 100 ? Math.round(miles).toLocaleString('en-US') : (Math.round(miles * 10) / 10).toString();
+  return distNumber(miles);
 }

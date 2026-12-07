@@ -33,6 +33,7 @@ import {
   type FriendOnCourse,
   type MyJourney,
 } from '../journeys/journeyApi';
+import { unitLong, unitShort } from '../units/distance';
 
 // Friends on the map, in the order they're listed.
 const FRIEND_COLORS = ['#f4a7b9', '#7fd39b', '#8fc1ff', '#e0a94f', '#c9a7f4', '#f49b7a'];
@@ -129,7 +130,7 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
     ]);
 
   const confirmEnd = () =>
-    Alert.alert('End this Journey?', `Your ${formatMiles(miles)} miles on the ${course.name} won’t carry over.`, [
+    Alert.alert('End this Journey?', `Your ${formatMiles(miles)} ${unitLong()} on the ${course.name} won’t carry over.`, [
       { text: 'Keep going', style: 'cancel' },
       {
         text: 'End it',
@@ -167,7 +168,7 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
         <Card style={{ gap: 8 }} elevated={false}>
           <View style={styles.milesRow}>
             <Text style={styles.miles}>
-              {formatMiles(miles)} <Text style={styles.ofMiles}>of {formatMiles(journey.courseMiles)} mi</Text>
+              {formatMiles(miles)} <Text style={styles.ofMiles}>of {formatMiles(journey.courseMiles)} {unitShort()}</Text>
             </Text>
             <Text style={styles.pct}>{Math.floor((miles / journey.courseMiles) * 100)}%</Text>
           </View>
@@ -176,8 +177,8 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
             {finished
               ? `You walked the whole thing. ${journey.finishedCount} ${journey.finishedCount === 1 ? 'course' : 'courses'} finished so far.`
               : next
-                ? `Next: ${next.name}, ${formatMiles(next.mi - miles)} mi away. ${formatMiles(journey.courseMiles - miles)} mi to the finish.`
-                : `${formatMiles(journey.courseMiles - miles)} mi to the finish.`}
+                ? `Next: ${next.name}, ${formatMiles(next.mi - miles)} ${unitShort()} away. ${formatMiles(journey.courseMiles - miles)} ${unitShort()} to the finish.`
+                : `${formatMiles(journey.courseMiles - miles)} ${unitShort()} to the finish.`}
           </Text>
           {finished && <Button label="Pick your next course" variant="primary" onPress={onPick} />}
           {finished && <Button label="Done for now" variant="ghost" onPress={confirmDone} disabled={busy} />}
@@ -202,7 +203,7 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
                   <Text style={styles.rowLabel} numberOfLines={1}>
                     {f.name}
                   </Text>
-                  <Text style={styles.rowDetail}>{f.finishedAt ? 'Finished 🏅' : `${formatMiles(f.miles)} mi`}</Text>
+                  <Text style={styles.rowDetail}>{f.finishedAt ? 'Finished 🏅' : `${formatMiles(f.miles)} ${unitShort()}`}</Text>
                 </View>
               ))}
             </Card>
@@ -222,10 +223,10 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
                 accessibilityRole="button"
                 accessibilityLabel={
                   !passed
-                    ? `${s.name}, mile ${formatMiles(s.mi)}`
+                    ? `${s.name}, ${unitShort() === 'km' ? 'km' : 'mile'} ${formatMiles(s.mi)}`
                     : s.mi === 0
                       ? `${s.name}, the start. See its postcard`
-                      : `${s.name}, mile ${formatMiles(s.mi)}, reached. See its postcard`
+                      : `${s.name}, ${unitShort() === 'km' ? 'km' : 'mile'} ${formatMiles(s.mi)}, reached. See its postcard`
                 }
               >
                 {passed ? (
@@ -236,7 +237,7 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
                 <Text style={[styles.rowLabel, !passed && { color: withAlpha(colors.text, 0.7) }]} numberOfLines={1}>
                   {s.name}
                 </Text>
-                <Text style={styles.rowDetail}>mi {formatMiles(s.mi)}</Text>
+                <Text style={styles.rowDetail}>{unitShort()} {formatMiles(s.mi)}</Text>
               </Pressable>
             );
           })}

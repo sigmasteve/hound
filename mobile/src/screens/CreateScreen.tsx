@@ -170,6 +170,10 @@ import {
   COMMUNITY_KINDS,
   type CommunityStatus,
 } from '../challenges/communityApi';
+import { distanceUnit, fmtDist, goalToMiles, toUnit, unitLong, unitShort, useDistanceUnit } from '../units/distance';
+
+// A goal typed in km, kept in miles to 4 decimals so it reads back the same.
+const kmGoal = (k: number) => Math.round(goalToMiles(k, 'km') * 10000) / 10000;
 
 const SCORING_METHODS: { id: ScoringMethod; label: string }[] = [
   { id: 'gps_distance', label: 'GPS distance from runs & walks' },
@@ -378,7 +382,11 @@ export function CreateScreen({
   const [golfDailyCap, setGolfDailyCap] = useState(true);
   const [myPosition, setMyPosition] = useState<SoccerPosition>('forward');
   const [soccerSeats, setSoccerSeats] = useState<Map<string, { team: 'a' | 'b'; position: SoccerPosition }>>(new Map());
-  const [distanceGoalMi, setDistanceGoalMi] = useState(rematch?.distanceGoalMi ?? 100);
+  // A distance goal is typed in the person's unit and kept in miles (0351):
+  // 100 km is 62.1371 mi, shown back as 100 km.
+  const du = useDistanceUnit();
+  const km = du === 'km';
+  const [distanceGoalMi, setDistanceGoalMi] = useState(rematch?.distanceGoalMi ?? (distanceUnit() === 'km' ? kmGoal(100) : 100));
   const [distanceGoalSteps, setDistanceGoalSteps] = useState(rematch?.distanceGoalSteps ?? 500_000);
   const [dailyGoalSteps, setDailyGoalSteps] = useState(rematch?.dailyGoalSteps ?? 10_000);
   // Journey only: the course everyone walks (src/journeys/courses.ts).
@@ -2322,12 +2330,12 @@ export function CreateScreen({
               <View style={styles.huntBlockHeader}>
                 <Text style={styles.huntBlockLabel}>{milesOnly && milesEach ? 'Each person’s goal' : 'Group target'}</Text>
                 <Text style={styles.huntBlockValue}>
-                  {distanceGoalUnit === 'miles' ? `${distanceGoalMi.toLocaleString()} mi` : `${distanceGoalSteps.toLocaleString()} steps`}
+                  {distanceGoalUnit === 'miles' ? fmtDist(distanceGoalMi, { whole: true }) : `${distanceGoalSteps.toLocaleString()} steps`}
                 </Text>
               </View>
               <SegmentedControl
                 options={[
-                  { value: 'miles', label: 'Miles' },
+                  { value: 'miles', label: km ? 'Distance' : 'Miles' },
                   { value: 'steps', label: 'Steps' },
                 ]}
                 value={distanceGoalUnit}
@@ -2340,8 +2348,8 @@ export function CreateScreen({
                   minimumValue={global ? 100 : 10}
                   maximumValue={global ? 50_000 : 1000}
                   step={global ? 100 : 10}
-                  value={distanceGoalMi}
-                  onValueChange={(v) => setDistanceGoalMi(Math.round(v))}
+                  value={Math.round(toUnit(distanceGoalMi))}
+                  onValueChange={(v) => setDistanceGoalMi(km ? kmGoal(Math.round(v)) : Math.round(v))}
                   minimumTrackTintColor={colors.accent}
                   maximumTrackTintColor={colors.neutral700}
                   thumbTintColor={colors.accent}
@@ -2374,29 +2382,29 @@ export function CreateScreen({
                   />
                   <Text style={styles.footNote}>
                     {milesEach
-                      ? `Everyone has their own ${distanceGoalMi.toLocaleString()} miles to cover; the board ranks the most miles.`
-                      : `Everyone’s miles add up to ${distanceGoalMi.toLocaleString()} together.`}
+                      ? `Everyone has their own ${fmtDist(distanceGoalMi, { whole: true, long: true })} to cover; the board ranks the furthest.`
+                      : `Everyone’s ${km ? 'distance adds' : 'miles add'} up to ${fmtDist(distanceGoalMi, { whole: true })} together.`}
                   </Text>
                 </View>
               )}
               {milesOnly && (
                 <View style={{ gap: 8 }}>
-                  <Text style={styles.fieldLabel}>Miles by hand</Text>
+                  <Text style={styles.fieldLabel}>{km ? 'Distance by hand' : 'Miles by hand'}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {([null, 5, 10, 15, 20, 30] as (number | null)[]).map((c) => (
-                      <RadioPill key={String(c)} label={c == null ? 'Off' : `${c} a day`} selected={handCap === c} onPress={() => setHandCap(c)} />
+                      <RadioPill key={String(c)} label={c == null ? 'Off' : `${km ? fmtDist(c, { whole: true }) : c} a day`} selected={handCap === c} onPress={() => setHandCap(c)} />
                     ))}
                   </View>
                   <Text style={styles.footNote}>
                     {handCap == null
-                      ? 'Only the miles phones track count.'
-                      : `Anyone can add miles their phone missed (a walk without it, a treadmill), up to ${handCap} a day, on any day back to the start. They're marked on the board.`}
+                      ? km ? 'Only the distance phones track counts.' : 'Only the miles phones track count.'
+                      : `Anyone can add ${km ? 'distance' : 'miles'} their phone missed (a walk without it, a treadmill), up to ${fmtDist(handCap, { whole: km })} a day, on any day back to the start. They're marked on the board.`}
                   </Text>
                 </View>
               )}
               {draftType === 'distance' && distanceGoalUnit === 'miles' && !(milesOnly && milesEach) && (
                 <View style={{ gap: 8 }}>
-                  <Text style={styles.fieldLabel}>Show the miles on a map</Text>
+                  <Text style={styles.fieldLabel}>{km ? 'Show the distance on a map' : 'Show the miles on a map'}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     <RadioPill label="No map" selected={poolCourseId === null} onPress={() => setPoolCourseId(null)} />
                     {COURSES.map((c) => (
@@ -2443,8 +2451,12 @@ export function CreateScreen({
                       />
                       <Text style={styles.huntBlockNote}>
                         {milesOnFoot
-                          ? 'Walks, runs and hikes. A bike ride’s miles don’t count.'
-                          : 'Every workout’s miles, bike rides too.'}{' '}
+                          ? km
+                            ? 'Walks, runs and hikes. A bike ride’s distance doesn’t count.'
+                            : 'Walks, runs and hikes. A bike ride’s miles don’t count.'
+                          : km
+                            ? 'Every workout’s distance, bike rides too.'
+                            : 'Every workout’s miles, bike rides too.'}{' '}
                         Anyone can leave out a workout of theirs, and you can change this later on the challenge.
                       </Text>
                     </>
@@ -2503,7 +2515,7 @@ export function CreateScreen({
             <View style={styles.huntBlock}>
               <View style={styles.huntBlockHeader}>
                 <Text style={styles.huntBlockLabel}>Course</Text>
-                <Text style={styles.huntBlockValue}>{formatMiles(course.miles)} mi</Text>
+                <Text style={styles.huntBlockValue}>{formatMiles(course.miles)} {unitShort()}</Text>
               </View>
               <View style={{ gap: 8 }}>
                 {COURSES.map((c) => {
@@ -2514,7 +2526,7 @@ export function CreateScreen({
                       onPress={() => pickCourse(c.id)}
                       style={[styles.typeRow, picked && styles.typeRowOn]}
                       accessibilityRole="button"
-                      accessibilityLabel={`${c.name}, ${formatMiles(c.miles)} miles`}
+                      accessibilityLabel={`${c.name}, ${formatMiles(c.miles)} ${unitLong()}`}
                     >
                       <View style={styles.courseThumb}>
                         <JourneyMap course={c} width={56} height={56} miles={null} labels="none" compact />
@@ -2522,7 +2534,7 @@ export function CreateScreen({
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={styles.typeName}>{c.name}</Text>
                         <Text style={styles.typeDesc}>
-                          {c.place} · {formatMiles(c.miles)} mi
+                          {c.place} · {formatMiles(c.miles)} {unitShort()}
                         </Text>
                       </View>
                       {picked ? (
@@ -3429,16 +3441,16 @@ export function CreateScreen({
                 rows.push([
                   milesOnly && milesEach ? 'Each person' : 'Group target',
                   distanceGoalUnit === 'miles'
-                    ? `${distanceGoalMi.toLocaleString()} mi`
+                    ? fmtDist(distanceGoalMi, { whole: true })
                     : `${distanceGoalSteps.toLocaleString()} steps`,
                 ]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles')
                 rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : milesOnFoot ? 'Walks, runs and hikes' : 'Workouts, rides too']);
-              if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${handCap} mi a day`]);
+              if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${fmtDist(handCap, { whole: km })} a day`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)
                 rows.push(['Map', courseById(poolCourseId)?.name ?? poolCourseId]);
               if (draftType === 'bingo') rows.push(['Card', bingoCardLabel(bingoSize)]);
-              if (draftType === 'journey') rows.push(['Course', `${course.name} · ${formatMiles(course.miles)} mi`]);
+              if (draftType === 'journey') rows.push(['Course', `${course.name} · ${formatMiles(course.miles)} ${unitShort()}`]);
               if (draftType === 'checklist') rows.push(['List', `${checklistItems.length} item${checklistItems.length === 1 ? '' : 's'} a day`]);
               if (canHavePrizes)
                 rows.push([

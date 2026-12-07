@@ -40,6 +40,7 @@ import { CLUB_USERNAME_WHY, useUsernameAsk } from '../profiles/UsernameAsk';
 import { PackActivitiesCard } from '../packFun/PackActivitiesCard';
 import { FastingClubCard } from '../fasting/FastingClubCard';
 import { currentPackFuns, myPackFuns, type MyPackFun } from '../packFun/packFunApi';
+import { fmtDist, toUnit } from '../units/distance';
 
 // This week's Monday, on the phone.
 function weekStart(): string {
@@ -48,7 +49,8 @@ function weekStart(): string {
   return localDayKey(d);
 }
 
-const mi = (n: number) => `${n.toFixed(n >= 100 ? 0 : 1)} mi`;
+// In the person's unit (0351).
+const mi = (n: number) => fmtDist(n, { digits: toUnit(n) >= 100 ? 0 : 1 });
 
 // A club's page (0185): what's on to join, how the club's doing this
 // week, and who's in it. Someone not in a public club sees enough to
@@ -390,7 +392,7 @@ export function ClubScreen({
               />
             </View>
             {member && club.top.length > 0 && (
-              <Text style={styles.meta}>Most this week: {club.top.map((t) => `${t.me ? 'You' : t.name} ${t.mi.toFixed(1)}`).join(' · ')}</Text>
+              <Text style={styles.meta}>Most this week: {club.top.map((t) => `${t.me ? 'You' : t.name} ${toUnit(t.mi).toFixed(1)}`).join(' · ')}</Text>
             )}
           </Card>
           )}

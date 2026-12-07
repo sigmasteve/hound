@@ -79,6 +79,7 @@ import { useHealthProvider } from '../health/HealthContext';
 import { useNotificationTaps } from '../notifications/notificationTaps';
 import { SetupWizardScreen } from '../onboarding/SetupWizardScreen';
 import { CONNECT_PROMPT_SEEN_KEY, getWelcome } from '../onboarding/welcomeApi';
+import { loadDistanceUnit } from '../units/distance';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 // A separate, untyped single-screen navigator just for the connect-gate
@@ -132,6 +133,10 @@ export function RootNavigator() {
   useChallengeCodeLinks(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady);
   // Time in Hound (0310): each visit, split by tab and screen.
   useTimeInApp(status === 'signedIn' ? user?.id : null);
+  // Kilometres or miles (0351), ready before anything shows a distance.
+  useEffect(() => {
+    loadDistanceUnit().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (status !== 'signedIn') {

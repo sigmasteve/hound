@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { HoundArt } from '../kennel/HoundArt';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
+import { fmtDist } from '../units/distance';
 
 // A Distance pool's trail (0233; mockup claude.ai/artifact/17YoJpFbHGVeWq335R1hj1,
 // board 3): the group walks one trail up a mountain together, the pack of
@@ -79,7 +80,7 @@ export function PoolTrail({
   const sum = walkers.reduce((a, w) => a + w.amount, 0) || 1;
   const pick = LANDMARKS[picked];
   const reached = pick.at <= f;
-  const fmt = (x: number) => (unit === 'mi' ? `${Math.round(x).toLocaleString()} mi` : `${Math.round(x).toLocaleString()} steps`);
+  const fmt = (x: number) => (unit === 'mi' ? fmtDist(x, { whole: true }) : `${Math.round(x).toLocaleString()} steps`);
   const ordered = [...walkers].sort((a, b) => b.amount - a.amount);
   return (
     <View style={{ gap: 10 }}>
