@@ -1,6 +1,7 @@
 import { BINGO_CATEGORY_LABEL, classifyWorkout, type ClassicBingoCategory } from './bingo';
 import { addDaysToKey, localDayKey } from './challengeDays';
 import type { WorkoutSample } from '../health/types';
+import { fmtDist } from '../units/distance';
 
 // Bingo that plays like real bingo (0117_hound_bingo.sql): the 'hound'
 // card type. Pure, like bingo.ts.
@@ -304,7 +305,7 @@ export function planBingoMarks(
       if (!onCard.has(square) || marked.has(square) || usedKeys.has(dayKey(square, d.day))) return;
       add({ square, key: dayKey(square, d.day), name, when: dayDate(d.day), day: d.day });
     };
-    if (d.distanceMi >= 3) dayMark('miles_3', `${d.distanceMi.toFixed(1)} mi`);
+    if (d.distanceMi >= 3) dayMark('miles_3', fmtDist(d.distanceMi));
     const n = workoutDays.get(d.day)?.length ?? 0;
     if (n >= 2) dayMark('two_a_day', `${n} workouts`);
     if (n >= 1 && workoutDays.has(addDaysToKey(d.day, -1)) && workoutDays.has(addDaysToKey(d.day, -2))) {

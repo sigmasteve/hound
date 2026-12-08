@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import type { DailyStepsWithDate, HealthProvider, WorkoutSample } from '../health/types';
+import { fmtDist } from '../units/distance';
 
 // Personal records (0084_personal_records.sql): best step day, longest
 // 10k streak, longest workout and farthest day. Worked out on the phone
@@ -42,7 +43,7 @@ export function formatRecordValue(kind: RecordKind, value: number): string {
     case 'longest_streak_days':
       return `${Math.round(value)} ${Math.round(value) === 1 ? 'day' : 'days'}`;
     case 'farthest_day_mi':
-      return `${value.toFixed(1)} mi`;
+      return fmtDist(value);
     case 'longest_workout_min': {
       const mins = Math.round(value);
       if (mins < 60) return `${mins} min`;

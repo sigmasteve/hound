@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getActiveRecording, movingMs, onRecording, type ActiveRecording } from './recorder';
 import { clock, metersToMiles } from './track';
+import { fmtDist } from '../units/distance';
 
 // The top of Move (0317): start a walk, run, hike or ride, or count reps;
 // while a recording is going, the strip to get back to it.
@@ -36,7 +37,7 @@ export function RecordReps({ onRecord, onReps }: { onRecord: () => void; onReps:
             Your {DOING[active.kind]} is {active.pausedAt != null ? 'paused' : 'recording'}
           </Text>
           <Text style={styles.liveSub}>
-            {clock(movingMs(active))} · {metersToMiles(active.track.distanceM).toFixed(2)} mi
+            {clock(movingMs(active))} · {fmtDist(metersToMiles(active.track.distanceM), { digits: 2 })}
           </Text>
         </View>
         <Text style={styles.liveGo}>Open ›</Text>

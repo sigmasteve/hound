@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
@@ -8,6 +8,11 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { TODAY_EXTRAS, setTodayExtra, useTodayExtras, type TodayExtra } from './todayExtras';
 import { setGoalsTileStyle, useGoalsTileStyle, type GoalsTileStyle } from './todayPrefs';
 import { useWater } from '../water/WaterContext';
+import { getHolidayOffers, setHolidayOptIn, type HolidayOffer } from '../holiday/holidayApi';
+import { HOLIDAY_THEMES } from '../holiday/holidays';
+import { reloadHolidayTheme } from '../holiday/HolidayContext';
+import { localDayKey } from '../water/water';
+import { audienceText } from '../regional/countries';
 
 // Customize Today (0278): the extras Today can show, each off until it's
 // turned on, saved for the account. The three parts of Your day follow
@@ -82,6 +87,8 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
               trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.15) }}
             />
           </Pressable>
+          {/* Other countries' holidays that anyone can add (0351). */}
+          {x.id === 'holiday' && extras.holiday && <HolidayOffers />}
           {/* The Goals card's look (0287), once it's on. */}
           {x.id === 'goals_card' && extras.goals_card && tileStyle && (
             <View style={{ paddingBottom: 12, gap: 6 }}>
@@ -100,6 +107,44 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
       </View>
       <Text style={styles.detail}>Fasting and Move show in Your day when you use them.</Text>
       <SheetLink label="What you use Hound for" onPress={onOpenUses} />
+    </View>
+  );
+}
+
+// Holidays on now in other countries that you can add to your Today
+// ("🪔 Diwali, for India"), when Admin opened them to anyone (0351).
+function HolidayOffers() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [offers, setOffers] = useState<HolidayOffer[]>([]);
+  useEffect(() => {
+    getHolidayOffers(localDayKey())
+      .then(setOffers)
+      .catch(() => {});
+  }, []);
+  if (!offers.length) return null;
+  const flip = (o: HolidayOffer, on: boolean) => {
+    setOffers((cur) => cur.map((x) => (x.id === o.id ? { ...x, on } : x)));
+    setHolidayOptIn(o.id, on)
+      .then(reloadHolidayTheme)
+      .catch((e) => {
+        setOffers((cur) => cur.map((x) => (x.id === o.id ? { ...x, on: !on } : x)));
+        Alert.alert('Holiday decorations', e instanceof Error ? e.message : 'Couldn’t save that.');
+      });
+  };
+  return (
+    <View style={{ paddingBottom: 12, gap: 8 }}>
+      {offers.map((o) => (
+        <View key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.label}>
+              {HOLIDAY_THEMES[o.theme]?.emoji} {HOLIDAY_THEMES[o.theme]?.name ?? 'A holiday'} too
+            </Text>
+            <Text style={styles.detail}>For {audienceText(o.audience)}; add it to your Today.</Text>
+          </View>
+          <Switch value={o.on} onValueChange={(v) => flip(o, v)} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.15) }} />
+        </View>
+      ))}
     </View>
   );
 }

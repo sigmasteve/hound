@@ -8,6 +8,7 @@ import { JourneyMap } from './JourneyMap';
 import { courseById, formatMiles, nextStop } from './courses';
 import type { MyJourney } from './journeyApi';
 import { HolidayTileCap } from '../holiday/HolidayDecor';
+import { unitLong, unitShort } from '../units/distance';
 
 // Today's Journey, under the two-by-two: one slim row, so it still fits
 // above the tab bar on a phone without scrolling — a small map with you
@@ -35,14 +36,14 @@ export function JourneyTile({ journey, onOpen }: { journey: MyJourney; onOpen: (
   const mapWidth = Math.round(Math.max(44, Math.min(96, MAP_HEIGHT * (lngSpan / latSpan))));
   const line = finished
     ? 'Finished 🏅 · tap to pick your next course'
-    : `${formatMiles(miles)} of ${formatMiles(journey.courseMiles)} mi · ${pct}%${next ? ` · Next: ${next.name}` : ''}`;
+    : `${formatMiles(miles)} of ${formatMiles(journey.courseMiles)} ${unitShort()} · ${pct}%${next ? ` · Next: ${next.name}` : ''}`;
 
   return (
     <Pressable
       onPress={onOpen}
       style={({ pressed }) => [styles.tile, pressed && { opacity: 0.75 }]}
       accessibilityRole="button"
-      accessibilityLabel={`Your Journey, ${journey.courseName}, ${formatMiles(miles)} of ${formatMiles(journey.courseMiles)} miles. Open`}
+      accessibilityLabel={`Your Journey, ${journey.courseName}, ${formatMiles(miles)} of ${formatMiles(journey.courseMiles)} ${unitLong()}. Open`}
     >
       <HolidayTileCap />
       <View style={styles.map}>

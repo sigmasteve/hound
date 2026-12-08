@@ -78,7 +78,7 @@ function show(r: ActiveRecording | null): void {
         identifier: ID,
         content: {
           title: `${card.word} · ${card.clock}`,
-          body: `${card.miles} mi · ${card.pace} ${card.paceUnit}`,
+          body: `${card.miles} ${card.unitShort ?? 'mi'} · ${card.pace} ${card.paceUnit}`,
           sticky: true,
           autoDismiss: false,
           color: '#7b6ee0',

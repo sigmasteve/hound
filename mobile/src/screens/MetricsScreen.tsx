@@ -18,6 +18,7 @@ import { computeReadiness, READINESS_COPY, type ReadinessResult } from '../healt
 import { HistoryCard, type HistoryDay } from '../move/HistoryCard';
 import { localDayKey } from '../fasting/fasting';
 import { getMyMoveHistory, type MoveHistory } from '../move/moveApi';
+import { fmtDist } from '../units/distance';
 
 // Steps moved to the Last 30 days card (Steve, Dec 2026: it replaces the
 // 7-day steps chart); this week's distance and workouts stay here.
@@ -275,7 +276,7 @@ export function MetricsScreen() {
 
   const headline =
     tab === 'distance'
-      ? { value: `${(distanceByDay.at(-1) ?? 0).toFixed(1)} mi`, sub: 'today' }
+      ? { value: fmtDist(distanceByDay.at(-1) ?? 0), sub: 'today' }
       : { value: formatDuration(totalWorkoutMinutes), sub: `${workoutCount} workouts · last 7 days` };
 
   return (
@@ -358,7 +359,7 @@ export function MetricsScreen() {
             colors={colors}
             styles={styles}
             showTrend
-            formatValue={(v) => `${v.toFixed(1)} mi`}
+            formatValue={(v) => fmtDist(v)}
           />
         ) : (
           // A ranked list by activity, not a day-by-day chart — a second
@@ -461,7 +462,7 @@ function WorkoutGroup({
           <Text style={[styles.td, styles.tdMuted, { flex: 1 }]}>
             {w.when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
           </Text>
-          <Text style={[styles.td, styles.tdRight]}>{w.distanceMi ? `${w.distanceMi.toFixed(1)} mi` : '—'}</Text>
+          <Text style={[styles.td, styles.tdRight]}>{w.distanceMi ? fmtDist(w.distanceMi) : '—'}</Text>
           <Text style={[styles.td, styles.tdRight]}>{w.durationMin ? `${w.durationMin} min` : '—'}</Text>
         </View>
       ))}

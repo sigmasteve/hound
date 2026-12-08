@@ -1,4 +1,5 @@
 import type { StepBucket } from '../health/types';
+import { toUnit, unitShort } from '../units/distance';
 
 // Walks (0161_hound_walks.sql): your walks become the Hound's walks.
 // Pure helpers: spotting walks in a day's 15-minute step buckets, their
@@ -132,8 +133,8 @@ export function walkMiles(w: Pick<HoundWalk, 'distanceM' | 'steps'>): number {
 
 // "1.3 mi · 24 min"
 export function walkStats(w: HoundWalk): string {
-  const mi = walkMiles(w);
-  return `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi · ${walkMinutes(w)} min`;
+  const d = toUnit(walkMiles(w));
+  return `${d < 10 ? d.toFixed(1) : Math.round(d)} ${unitShort()} · ${walkMinutes(w)} min`;
 }
 
 export const SEASON_NAMES: Record<Season, string> = {

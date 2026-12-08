@@ -73,6 +73,13 @@ export function useHolidayEffectsPref(): [boolean, (on: boolean) => void] {
 
 const SEEN_KEY = 'hound:holiday-seen';
 
+// Ask Today's theme again now (0351: someone turned on another country's
+// holiday in Customize Today).
+const reloaders = new Set<() => void>();
+export function reloadHolidayTheme(): void {
+  reloaders.forEach((r) => r());
+}
+
 // `enabled` false (Customize Today → Holiday decorations off, the default
 // since the streamlining) shows no theme at all and asks for none.
 export function HolidayProvider({ children, enabled = true, onHide }: { children: React.ReactNode; enabled?: boolean; onHide?: () => void }) {
@@ -103,10 +110,14 @@ export function HolidayProvider({ children, enabled = true, onHide }: { children
 
   useEffect(() => {
     load();
+    reloaders.add(load);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') load();
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      reloaders.delete(load);
+    };
   }, [load]);
 
   // Once a day a person (and again if they change the effects switch).

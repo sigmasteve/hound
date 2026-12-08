@@ -5,7 +5,7 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { flagOf, getWhereOverview, type WhereOverview } from '../admin/whereOverview';
+import { flagOf, getRegionalOverview, getWhereOverview, type RegionalOverview, type WhereOverview } from '../admin/whereOverview';
 
 // Admin → Overview → Status → Where people are (0350; Steve, Dec 2026:
 // "I'm going to get ready to market this worldwide"): countries from each
@@ -17,9 +17,11 @@ export function WhereAdminCard({ onChanged }: { onChanged?: (o: WhereOverview) =
   const [data, setData] = useState<WhereOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const [regional, setRegional] = useState<RegionalOverview | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      getRegionalOverview().then(setRegional);
       getWhereOverview()
         .then((d) => {
           setData(d);
@@ -82,6 +84,35 @@ export function WhereAdminCard({ onChanged }: { onChanged?: (o: WhereOverview) =
             )}
             <Text style={styles.note}>Active and new: the last 7 days.</Text>
           </View>
+          {regional && (
+            <>
+              <View style={styles.row}>
+                <Text style={styles.label}>Distances in (0351)</Text>
+                <Text style={styles.value}>
+                  {regional.km.toLocaleString()} km · {regional.mi.toLocaleString()} miles · the rest haven’t opened the new version yet
+                </Text>
+              </View>
+              <View style={[styles.row, { gap: 6 }]}>
+                <Text style={styles.label}>Globals for some countries</Text>
+                {regional.regional.length === 0 ? (
+                  <Text style={styles.small}>None yet. Create → Global → Who sees it.</Text>
+                ) : (
+                  regional.regional.map((c) => (
+                    <View key={c.name + c.endsAt} style={styles.head}>
+                      <Text style={[styles.small, { flex: 1 }]} numberOfLines={1}>
+                        {c.countries.map(flagOf).join('')} {c.name}
+                      </Text>
+                      <Text style={[styles.small, styles.num]}>{c.players}</Text>
+                    </View>
+                  ))
+                )}
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.label}>Turned on another country’s holiday</Text>
+                <Text style={styles.value}>{regional.holidayOptIns.toLocaleString()}</Text>
+              </View>
+            </>
+          )}
           <View style={[styles.row, { gap: 6 }]}>
             <Text style={styles.label}>Top time zones, and the time there now (for timing a push)</Text>
             {data.byZone.map((z) => (

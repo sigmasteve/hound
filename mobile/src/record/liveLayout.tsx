@@ -50,7 +50,7 @@ export function RecordingLiveLayout(props: LiveCard | undefined, env: LiveActivi
         <Spacer />
         <VStack spacing={2} alignment="trailing">
           <Text modifiers={[font({ size: 26, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(primary), lineLimit(1), minimumScaleFactor(0.7)]}>{miles}</Text>
-          <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>miles</Text>
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>{p && p.unitLong ? p.unitLong : 'miles'}</Text>
           <Text modifiers={[font({ size: 12, weight: 'semibold' }), monospacedDigit(), foregroundStyle(secondary), lineLimit(1)]}>{pace}</Text>
         </VStack>
       </HStack>
@@ -62,7 +62,7 @@ export function RecordingLiveLayout(props: LiveCard | undefined, env: LiveActivi
       </HStack>
     ),
     compactTrailing: (
-      <Text modifiers={[font({ size: 14, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(primary)]}>{`${miles} mi`}</Text>
+      <Text modifiers={[font({ size: 14, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(primary)]}>{`${miles} ${p && p.unitShort ? p.unitShort : 'mi'}`}</Text>
     ),
     minimal: <Image systemName={symbol} size={14} color={paused ? amber : accent} />,
     expandedLeading: (
@@ -77,7 +77,7 @@ export function RecordingLiveLayout(props: LiveCard | undefined, env: LiveActivi
     expandedTrailing: (
       <VStack spacing={2} alignment="trailing" modifiers={[padding({ trailing: 6 })]}>
         <Text modifiers={[font({ size: 24, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(primary)]}>{miles}</Text>
-        <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>miles</Text>
+        <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>{p && p.unitLong ? p.unitLong : 'miles'}</Text>
       </VStack>
     ),
     expandedBottom: (

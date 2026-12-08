@@ -915,6 +915,35 @@ country themselves (App Store Connect → Analytics, Play Console →
 Statistics), and the website's campaign links (`site/store-links.js`)
 split them by channel.
 
+Regional, the first batch (0351, Steve, Dec 2026: "build it as drawn";
+mock-up claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, the regional row; the
+ideas are the doc claude.ai/artifact/LVgpiNqreyzHr7vw1koiU9):
+- A Global for some countries: Create → Global → Who sees it
+  (`regional/AudiencePicker.tsx`: Everyone, countries, or a region that
+  adds its countries, with how many people that reaches;
+  `challenges.audience_countries`, `admin_set_challenge_audience`). Only
+  those people see it in Join (`list_global_challenges`, first under
+  "🇮🇳 For India"), Try this and new users' first games
+  (`auto_join_candidates`), and a trigger lets only them join (admins too).
+  Join's cards say how many are playing in your country (`local_count`).
+- Your country on the boards: a challenge's board gets a "🇨🇦 Canada" tab
+  beside Everyone once 5 of its players are in your country
+  (`challenge_country_board`), with your worldwide place under it; prizes
+  stay worldwide. Today's Move rank reads "#3 in 🇮🇳 India" and "812th
+  worldwide" from 5 people in your country (`my_move_rank_country`).
+- Holidays by country: a theme run's audience and "+ anyone who turns it
+  on" (`holiday_theme_runs.audience_countries` / `opt_in`, Admin → Holiday
+  themes); `get_holiday_theme` shows a run to its countries and to anyone
+  who turned it on (Customize Today under Holiday decorations,
+  `holiday_opt_in_offers`, `set_holiday_opt_in`, `reloadHolidayTheme`).
+- Kilometres: `units/distance.ts` (the phone's region sets the default:
+  miles for the US and a few others, km elsewhere; Settings → Appearance →
+  Distance),
+  every distance shown through it; stored in miles as before;
+  `profiles.distance_unit` for Admin.
+Admin → Where people are adds km vs miles, the Globals for some
+countries and holiday opt-ins (`admin_regional_overview`).
+
 ## Step sync
 
 Steps reach every running challenge through `syncAllChallenges`

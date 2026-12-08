@@ -16,6 +16,7 @@ import { useActiveRecording } from '../record/useActiveRecording';
 import { useRouteHound } from '../record/RecordingCard';
 import { movingMs } from '../record/recorder';
 import { clock, metersToMiles } from '../record/track';
+import { toUnit, unitLong, unitShort } from '../units/distance';
 
 // Your day (Steve, Nov 2026: "I love the proposed Your day card"): the
 // three things people come to Hound for, side by side at the top of
@@ -121,7 +122,7 @@ export function YourDayCard({
     // Once when a recording first shows here, not every second.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recording]);
-  const recMi = rec ? metersToMiles(rec.track.distanceM).toFixed(2) : '';
+  const recMi = rec ? toUnit(metersToMiles(rec.track.distanceM)).toFixed(2) : '';
   const recClock = rec ? clock(movingMs(rec)) : '';
 
   const steps0 = steps ?? 0;
@@ -189,10 +190,10 @@ export function YourDayCard({
               />
             }
             big={recClock}
-            sub={`${recMi} mi · Open`}
+            sub={`${recMi} ${unitShort()} · Open`}
             onPress={onOpenRecording}
             styles={styles}
-            a11y={`Your ${rec.kind} is ${rec.pausedAt != null ? 'paused' : 'recording'}: ${recClock}, ${recMi} miles. Open`}
+            a11y={`Your ${rec.kind} is ${rec.pausedAt != null ? 'paused' : 'recording'}: ${recClock}, ${recMi} ${unitLong()}. Open`}
           />
         ) : pillars.move ? (
           <Pillar

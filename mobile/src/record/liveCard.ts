@@ -1,4 +1,9 @@
 import { clock, metersToMiles, paceText, type RecordKind } from './track';
+import { distanceUnit, loadDistanceUnit, toUnit, unitLong } from '../units/distance';
+
+// The background task that keeps the card current may start before the
+// app has read the person's unit (0351).
+loadDistanceUnit().catch(() => {});
 import type { ActiveRecording } from './recorder';
 
 // What the live display on the lock screen shows for a recording (0332):
@@ -16,7 +21,11 @@ export interface LiveCard {
   // The clock counts up from here (ms) while it's running; paused, `clock` says it.
   base: number;
   clock: string;
+  // The distance, in the person's unit (0351; the name stays `miles` for
+  // the layouts already out there), and that unit.
   miles: string;
+  unitShort?: string;
+  unitLong?: string;
   pace: string;
   paceUnit: string;
   url: string;
@@ -33,9 +42,11 @@ export function liveCard(r: ActiveRecording, url: string, now = Date.now()): Liv
     paused: r.pausedAt != null,
     base: now - moving,
     clock: clock(moving),
-    miles: metersToMiles(r.track.distanceM).toFixed(2),
+    miles: toUnit(metersToMiles(r.track.distanceM)).toFixed(2),
+    unitShort: distanceUnit(),
+    unitLong: unitLong(),
     pace: p.value,
-    paceUnit: p.unit === 'a mile' ? '/mi' : p.unit,
+    paceUnit: p.unit === 'a mile' ? '/mi' : p.unit === 'a km' ? '/km' : p.unit,
     url,
   };
 }

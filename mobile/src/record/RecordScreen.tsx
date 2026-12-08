@@ -11,7 +11,7 @@ import { HAS_HEALTH_WRITE } from '../health/nativeBuild';
 import { packFunModules, pedometerStepsSince } from '../packFun/packFunSensors';
 import { RouteMap } from './RouteMap';
 import { useRouteHound } from './RecordingCard';
-import { clock, metersToFeet, metersToMiles, mileSplits, paceText, type RecordKind } from './track';
+import { climbText, clock, metersToMiles, mileSplits, paceText, type RecordKind } from './track';
 import {
   beginRecording,
   canRecord,
@@ -25,6 +25,7 @@ import {
   type ActiveRecording,
   type FinishedRecording,
 } from './recorder';
+import { toUnit, unitLong, unitShort } from '../units/distance';
 
 // Start a walk, run, hike or ride and record it with the GPS (0317; Steve's
 // mock-up claude.ai/artifact/We2rZ5xVdk5St2d8Yd7wSp): pick, then the live
@@ -32,10 +33,10 @@ import {
 // Hound and, when you leave the switch on, to Health with its route.
 
 const KINDS: { kind: RecordKind; name: string; sub: string; Icon: React.ComponentType<any> }[] = [
-  { kind: 'walk', name: 'Walk', sub: 'Steps and miles', Icon: PersonSimpleWalkIcon },
+  { kind: 'walk', name: 'Walk', sub: 'Steps and distance', Icon: PersonSimpleWalkIcon },
   { kind: 'run', name: 'Run', sub: 'Pace and splits', Icon: PersonSimpleRunIcon },
   { kind: 'hike', name: 'Hike', sub: 'Climb and trail', Icon: MountainsIcon },
-  { kind: 'ride', name: 'Ride', sub: 'Speed and miles', Icon: BicycleIcon },
+  { kind: 'ride', name: 'Ride', sub: 'Speed and distance', Icon: BicycleIcon },
 ];
 const kindName = (k: RecordKind) => KINDS.find((x) => x.kind === k)?.name ?? 'Walk';
 const DOING: Record<RecordKind, string> = { walk: 'Walking', run: 'Running', hike: 'Hiking', ride: 'Riding' };
@@ -272,8 +273,8 @@ function Recording({
           <Text style={styles.clock}>{clock(ms)}</Text>
         </View>
         <View style={styles.stats}>
-          <Stat styles={styles} label="Distance" value={metersToMiles(r.track.distanceM).toFixed(2)} unit="miles" />
-          <Stat styles={styles} label="Climb" value={String(Math.round(metersToFeet(r.track.climbM)))} unit="feet" />
+          <Stat styles={styles} label="Distance" value={toUnit(metersToMiles(r.track.distanceM)).toFixed(2)} unit={unitLong()} />
+          <Stat styles={styles} label="Climb" value={climbText(r.track.climbM).value} unit={climbText(r.track.climbM).unit} />
           <Stat styles={styles} label={pace.label} value={pace.value} unit={pace.unit} />
         </View>
         {steps != null && (
@@ -325,7 +326,8 @@ function Stat({ styles, label, value, unit }: { styles: Styles; label: string; v
 }
 
 function Summary({ styles, colors, done, onDone }: P & { done: FinishedRecording; onDone: () => void }) {
-  const splits = mileSplits(done.points, done.segStarts);
+  const km = unitShort() === 'km';
+  const splits = mileSplits(done.points, done.segStarts, km ? 1000 : 1609.344);
   const slowest = Math.max(1, ...splits);
   const when = new Date(done.startedAt);
   const span = `${when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} to ${new Date(done.endedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
@@ -341,9 +343,9 @@ function Summary({ styles, colors, done, onDone }: P & { done: FinishedRecording
           <RouteMap points={done.points} height={160} />
         </View>
         <View style={styles.stats}>
-          <Stat styles={styles} label="Distance" value={done.distanceMi.toFixed(2)} unit="miles" />
+          <Stat styles={styles} label="Distance" value={toUnit(done.distanceMi).toFixed(2)} unit={unitLong()} />
           <Stat styles={styles} label="Time" value={clock(done.movingMs)} unit="moving" />
-          <Stat styles={styles} label="Climb" value={Math.round(done.climbFt).toLocaleString()} unit="feet" />
+          <Stat styles={styles} label="Climb" value={km ? Math.round(done.climbFt / 3.28084).toLocaleString() : Math.round(done.climbFt).toLocaleString()} unit={km ? 'metres' : 'feet'} />
         </View>
         <View style={styles.card}>
           <View style={styles.cardRow0}>
@@ -353,10 +355,10 @@ function Summary({ styles, colors, done, onDone }: P & { done: FinishedRecording
           <Text style={styles.small}>{done.kind === 'ride' ? 'For the ride' : 'Your steps on it'} · {done.today.toLocaleString()} from activities today</Text>
           {splits.length > 0 && (
             <View style={{ gap: 6, marginTop: 6 }}>
-              <Text style={styles.small}>{done.kind === 'ride' ? 'Each mile' : 'Pace each mile'}</Text>
+              <Text style={styles.small}>{done.kind === 'ride' ? (km ? 'Each km' : 'Each mile') : km ? 'Pace each km' : 'Pace each mile'}</Text>
               {splits.map((s, i) => (
                 <View key={i} style={styles.splitRow}>
-                  <Text style={styles.splitLabel}>Mile {i + 1}</Text>
+                  <Text style={styles.splitLabel}>{km ? 'Km' : 'Mile'} {i + 1}</Text>
                   <View style={styles.splitTrack}>
                     <View style={[styles.splitBar, { width: `${Math.max(12, (s / slowest) * 100)}%` }]} />
                   </View>

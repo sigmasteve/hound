@@ -1,5 +1,6 @@
 import { classifyWorkout, DEFAULT_BINGO_CARD_TYPE } from '../challenges/bingo';
 import type { DailyStepsWithDate, WorkoutSample } from '../health/types';
+import { fmtDist } from '../units/distance';
 
 // A goal (0097_goals.sql): a target for one metric, per day or per week,
 // worked out from the phone's own health data.
@@ -63,7 +64,7 @@ export function roundTarget(metric: GoalMetric, value: number): number {
 }
 
 export function formatAmount(metric: GoalMetric, value: number): string {
-  if (metric === 'distance_mi') return `${(Math.round(value * 10) / 10).toLocaleString()} mi`;
+  if (metric === 'distance_mi') return fmtDist(value);
   if (metric === 'steps') return Math.round(value).toLocaleString();
   if (metric === 'workout_minutes') return `${Math.round(value).toLocaleString()} min`;
   const n = Math.round(value);

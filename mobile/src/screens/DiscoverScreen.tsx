@@ -10,6 +10,7 @@ import { Card } from '../components/Card';
 import { TextField } from '../components/TextField';
 import { GlobalChallengesCard } from '../components/GlobalChallengesCard';
 import { GLOBAL_GROUPS, globalGroup } from '../home/tryThis';
+import { flagOf, useMyCountry } from '../regional/countries';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { CHALLENGE_TYPES, type ChallengeKind } from '../data/sampleData';
@@ -137,6 +138,8 @@ export function DiscoverContent({
   };
 
   const openGlobals = globals.filter((c) => globalMatches(c, filters));
+  const myCountry = useMyCountry();
+  const forHere = openGlobals.filter((c) => !!c.audienceCountries?.length);
   const kinds = rankKinds(filters, interests);
   const filtered = isFiltered(filters);
   const chipCount = filters.format.length + filters.counts.length + filters.players.length + filters.level.length;
@@ -217,8 +220,20 @@ export function DiscoverContent({
             <Text style={text.h4}>Open to join</Text>
             {/* Grouped (0281): Today shows one at a time as Try this; the
                 whole list is here. */}
+            {/* 0351: Globals for your country first. */}
+            {forHere.length > 0 && (
+              <GlobalChallengesCard
+                title={myCountry ? `${flagOf(myCountry.code)} For ${myCountry.name}` : 'For where you are'}
+                challenges={forHere}
+                joiningId={joiningId}
+                onJoin={(c) => (c.kind === 'slots' ? setSlotsPreview(c) : join(c))}
+                onOpen={(c) => onOpenChallenge(c.id)}
+                where="challenges"
+              />
+            )}
+            {forHere.length > 0 && <Text style={styles.note}>🌍 For everyone</Text>}
             {GLOBAL_GROUPS.map((g) => {
-              const list = openGlobals.filter((c) => globalGroup(c.kind) === g.id);
+              const list = openGlobals.filter((c) => !c.audienceCountries?.length && globalGroup(c.kind) === g.id);
               return list.length === 0 ? null : (
                 <GlobalChallengesCard
                   key={g.id}

@@ -15,6 +15,7 @@ import { friendsCourseCounts, getMyJourney, startJourney, type MyJourney } from 
 import { todayMiles } from '../journeys/journeySync';
 import { useHealthProvider } from '../health/HealthContext';
 import { useAuth } from '../auth/AuthContext';
+import { unitLong, unitShort } from '../units/distance';
 
 const KIND_ORDER: CourseKind[] = ['landmark', 'city', 'ultra', 'trail'];
 
@@ -53,7 +54,7 @@ export function JourneyPickerScreen({ onBack, onStarted }: { onBack: () => void;
     if (active) {
       Alert.alert(
         `Switch to the ${course.name}?`,
-        `You'll leave the ${active.courseName} at mile ${formatMiles(active.miles)}. Your new course starts from now.`,
+        `You'll leave the ${active.courseName} at ${unitShort() === 'km' ? 'km' : 'mile'} ${formatMiles(active.miles)}. Your new course starts from now.`,
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Switch', onPress: go },
@@ -87,7 +88,7 @@ export function JourneyPickerScreen({ onBack, onStarted }: { onBack: () => void;
                   onPress={() => (isCurrent ? onBack() : start(course))}
                   disabled={busy}
                   accessibilityRole="button"
-                  accessibilityLabel={`${course.name}, ${formatMiles(course.miles)} miles`}
+                  accessibilityLabel={`${course.name}, ${formatMiles(course.miles)} ${unitLong()}`}
                   style={({ pressed }) => pressed && { opacity: 0.8 }}
                 >
                   <Card style={isCurrent ? [styles.courseCard, styles.currentCard] : styles.courseCard} elevated={false}>
@@ -102,7 +103,7 @@ export function JourneyPickerScreen({ onBack, onStarted }: { onBack: () => void;
                         {isCurrent && <Text style={styles.chip}>ON IT</Text>}
                       </View>
                       <Text style={styles.meta}>
-                        {course.place} · {formatMiles(course.miles)} mi
+                        {course.place} · {formatMiles(course.miles)} {unitShort()}
                         {friends > 0 && <Text style={styles.friends}>{` · ${friends} ${friends === 1 ? 'friend' : 'friends'}`}</Text>}
                       </Text>
                       <Text style={styles.blurb} numberOfLines={3}>

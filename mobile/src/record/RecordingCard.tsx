@@ -13,6 +13,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { RouteMap } from './RouteMap';
 import { fmtPts } from '../move/move';
 import type { Recording } from './recordApi';
+import { fmtDist, paceText, toUnit, unitLong, unitShort } from '../units/distance';
 
 // A walk, run, hike or ride recorded in Hound, on Move (0320; Steve, Dec
 // 2026: "for workouts initiated by Hound, it should look different", and
@@ -26,17 +27,15 @@ const NAME = RECORDING_NAME;
 
 function pace(r: Recording): string | null {
   if (r.distanceMi < 0.05 || r.minutes <= 0) return null;
-  if (r.kind === 'ride') return `${(r.distanceMi / (r.minutes / 60)).toFixed(1)} mph`;
-  const per = r.minutes / r.distanceMi;
-  const m = Math.floor(per);
-  const s = Math.round((per - m) * 60);
-  return `${m}:${String(s === 60 ? 0 : s).padStart(2, '0')} /mi`;
+  // In the person's unit (0351).
+  if (r.kind === 'ride') return `${(toUnit(r.distanceMi) / (r.minutes / 60)).toFixed(1)} ${unitShort() === 'km' ? 'km/h' : 'mph'}`;
+  return paceText(r.minutes, r.distanceMi);
 }
 
 function recordingStats(r: Recording): { v: string; l: string }[] {
   const p = pace(r);
   return [
-    { v: `${r.distanceMi.toFixed(2)}`, l: 'miles' },
+    { v: `${toUnit(r.distanceMi).toFixed(2)}`, l: unitLong() },
     { v: `${r.minutes}`, l: 'min' },
     ...(p ? [{ v: p.split(' ')[0], l: p.split(' ')[1] }] : []),
     ...(r.kind === 'ride' ? [{ v: fmtPts(r.pts), l: 'Move points' }] : r.steps != null ? [{ v: fmtPts(r.steps), l: 'steps' }] : []),
@@ -50,9 +49,9 @@ const VERB: Record<Recording['kind'], string> = { walk: 'walked', run: 'ran', hi
 export function recordingShare(r: Recording): ShareContent {
   return {
     kind: 'route',
-    title: `${NAME[r.kind]} · ${r.distanceMi.toFixed(2)} mi`,
+    title: `${NAME[r.kind]} · ${fmtDist(r.distanceMi, { digits: 2 })}`,
     stats: recordingStats(r),
-    line: `I ${VERB[r.kind]} ${r.distanceMi.toFixed(2)} miles in ${r.minutes} min with my hound on Hound 🐾`,
+    line: `I ${VERB[r.kind]} ${fmtDist(r.distanceMi, { digits: 2, long: true })} in ${r.minutes} min with my hound on Hound 🐾`,
     points: r.points,
   };
 }

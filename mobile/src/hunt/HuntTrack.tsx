@@ -9,6 +9,7 @@ import { HoundArt } from '../kennel/HoundArt';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import type { HuntLabels } from '../labels/types';
+import { fmtDist } from '../units/distance';
 
 // Chase (kind 'hunt') on its scene (0182, the track or a trail): the
 // Foxes run ahead with their head start, the Chaser closes in on logged
@@ -41,7 +42,7 @@ export function plural(word: string): string {
 }
 
 const fmt = (v: number, unit: 'mi' | 'steps') =>
-  unit === 'mi' ? `${v.toFixed(1)} mi` : `${Math.round(v).toLocaleString()} steps`;
+  unit === 'mi' ? fmtDist(v) : `${Math.round(v).toLocaleString()} steps`;
 
 // Where the Chaser stands against each Fox, and how it's going.
 export function HuntStatusCard({

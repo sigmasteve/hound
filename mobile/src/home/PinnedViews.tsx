@@ -40,6 +40,7 @@ import { SlotSymbolArt } from '../components/SlotSymbol';
 import { SEGMENTS, stakeName, taskTitle as rouletteTaskTitle } from '../challenges/roulette';
 import { chessHeadline, getChess, type ChessGame } from '../challenges/chessApi';
 import { parseFen } from '../challenges/chess';
+import { unitShort } from '../units/distance';
 
 // A pinned challenge on Today's "Your challenges" sheet, for the games
 // that used to fall back to a plain list (Steve, Nov 2026: "each
@@ -273,14 +274,14 @@ function MilesEachPinned({ challenge, board, userId, onOpen }: PinnedProps) {
             {formatMiles(have)}
           </SvgText>
           <SvgText x={62} y={80} textAnchor="middle" fontSize={11} fontFamily={font.body} fill={withAlpha(colors.text, 0.6)}>
-            {`of ${formatMiles(goal)} mi`}
+            {`of ${formatMiles(goal)} ${unitShort()}`}
           </SvgText>
         </Svg>
         <View style={{ flex: 1, gap: 6 }}>
-          <Text style={styles.big}>{have >= goal ? 'You made it!' : `${formatMiles(goal - have)} mi to go`}</Text>
+          <Text style={styles.big}>{have >= goal ? 'You made it!' : `${formatMiles(goal - have)} ${unitShort()} to go`}</Text>
           {have < goal && need > 0 && (
             <Text style={styles.note}>
-              {formatMiles(need)} mi a day to finish. Everyone has their own {formatMiles(goal)}.
+              {formatMiles(need)} {unitShort()} a day to finish. Everyone has their own {formatMiles(goal)}.
             </Text>
           )}
         </View>
@@ -292,7 +293,7 @@ function MilesEachPinned({ challenge, board, userId, onOpen }: PinnedProps) {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={[styles.small, r.userId === userId && styles.bold]}>{r.userId === userId ? 'You' : first(r.name)}</Text>
                 <Text style={[styles.small, r.userId === userId && styles.bold]}>
-                  {formatMiles(r.totalDistanceMi)} / {formatMiles(goal)} mi
+                  {formatMiles(r.totalDistanceMi)} / {formatMiles(goal)} {unitShort()}
                 </Text>
               </View>
               <View style={{ height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: withAlpha(colors.text, 0.1) }}>
@@ -324,7 +325,7 @@ function GroupDistancePinned({ challenge, board, userId, onOpen }: PinnedProps) 
   const total = board.reduce((s, r) => s + of(r), 0);
   const share = goal > 0 ? Math.min(1, total / goal) : 0;
   const fmt = (v: number) => (steps ? Math.round(v).toLocaleString() : formatMiles(v));
-  const unit = steps ? 'steps' : 'mi';
+  const unit = steps ? 'steps' : unitShort();
   const day = challengeDayNumber(challenge);
   const left = Math.max(0, challenge.durationDays - day + 1);
   const need = goal > total && left > 0 ? (goal - total) / left : 0;
@@ -572,16 +573,16 @@ export function JourneyPinned({ challenge, board, userId, onOpen }: PinnedProps)
       </View>
       <View style={styles.rowBetween}>
         <Text style={styles.small}>
-          You: <Text style={styles.bold}>{formatMiles(miles)} mi</Text> of {formatMiles(course.miles)}
+          You: <Text style={styles.bold}>{formatMiles(miles)} {unitShort()}</Text> of {formatMiles(course.miles)}
         </Text>
-        {next && <Text style={styles.small}>{next.name} in {formatMiles(Math.max(0, next.mi - miles))} mi</Text>}
+        {next && <Text style={styles.small}>{next.name} in {formatMiles(Math.max(0, next.mi - miles))} {unitShort()}</Text>}
       </View>
       <Bar share={course.miles ? miles / course.miles : 0} color={colors.accent} styles={styles} />
       {others.length > 0 && (
         <Text style={styles.small}>
           {others
             .slice(0, 3)
-            .map((r) => `${first(r.name)} ${formatMiles(r.totalDistanceMi)} mi`)
+            .map((r) => `${first(r.name)} ${formatMiles(r.totalDistanceMi)} ${unitShort()}`)
             .join(' · ')}
         </Text>
       )}

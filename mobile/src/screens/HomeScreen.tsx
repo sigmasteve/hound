@@ -72,6 +72,7 @@ import { updateWidgets } from '../widgets/widgetData';
 import { houndFields, numbersFromProgress } from '../widgets/widgetModel';
 import type { ShareContent } from '../share/ShareCard';
 import { getAppBanner, isBannerActive, type AppBanner } from '../banner/supabaseBanner';
+import { flagOf, getMyMoveRankCountry, ordinal as ordinalOf } from '../regional/countries';
 import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type YourGame } from '../home/YourGamesCard';
@@ -275,6 +276,7 @@ import { useMyUses } from '../onboarding/myUses';
 import { declineFastPack, getFastingWaiting, getMyFasting, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
 import { scheduleFastingReminders } from '../fasting/fastingReminders';
 import { DEFAULT_HUNT_LABELS, type HuntLabels } from '../labels/types';
+import { fmtDist, unitShort } from '../units/distance';
 
 interface PrimaryChallenge {
   challenge: Challenge;
@@ -365,7 +367,7 @@ function huntLeadMetric(
 }
 
 function formatLead(value: number, unit: 'mi' | 'steps'): string {
-  return unit === 'mi' ? `${value.toFixed(1)} mi` : `${Math.round(value).toLocaleString()} steps`;
+  return unit === 'mi' ? fmtDist(value) : `${Math.round(value).toLocaleString()} steps`;
 }
 
 function ticTacGoHeadline(name: string, game: TicTacGoGame | null, userId: string | null, board: BoardEntry[]): string {
@@ -789,7 +791,7 @@ function heroCopy(
     if (!finished) {
       const { lead, unit, meTotal, rivalTotal } = huntLeadMetric(me, rival, challenge);
       if (meTotal === 0 && rivalTotal === 0) {
-        return { eyebrow, headline: `${challenge.name} just started — no ${unit === 'mi' ? 'miles' : 'steps'} logged yet.` };
+        return { eyebrow, headline: `${challenge.name} just started — no ${unit === 'mi' ? (unitShort() === 'km' ? 'distance' : 'miles') : 'steps'} logged yet.` };
       }
       const relation = lead >= 0 ? 'behind you' : 'ahead of you';
       return { eyebrow, headline: `${rival.name} is ${formatLead(Math.abs(lead), unit)} ${relation}.` };
@@ -843,8 +845,8 @@ function heroCopy(
       eyebrow,
       headline:
         reached > 0
-          ? `${challenge.name} wrapped up: ${reached} of ${board.length} reached ${goalMi} miles.`
-          : `${challenge.name} wrapped up. Nobody reached ${goalMi} miles this time.`,
+          ? `${challenge.name} wrapped up: ${reached} of ${board.length} reached ${fmtDist(goalMi, { whole: true, long: true })}.`
+          : `${challenge.name} wrapped up. Nobody reached ${fmtDist(goalMi, { whole: true, long: true })} this time.`,
     };
   }
   if (challenge.kind === 'distance' && finished) {
@@ -854,7 +856,7 @@ function heroCopy(
       0,
     );
     const totalDisplay =
-      challenge.distanceGoalUnit === 'steps' ? `${Math.round(total).toLocaleString()} steps` : `${total.toFixed(1)} mi`;
+      challenge.distanceGoalUnit === 'steps' ? `${Math.round(total).toLocaleString()} steps` : fmtDist(total);
     const met = !!goal && total >= goal;
     return {
       eyebrow,
@@ -1417,6 +1419,8 @@ export function HomeScreen({
   // Your rank among everyone on Hound today (0027_daily_step_totals.sql),
   // in Week in review's spot Thursday to Sunday.
   const [stepRank, setStepRank] = useState<StepRankChange | null>(null);
+  // Today's Move rank among your country (0351), from 5 people there.
+  const [countryRank, setCountryRank] = useState<{ code: string; name: string; rank: number; total: number } | null>(null);
   // The friends just above and below you today (0343), for the Step rank tile.
   const [stepNeighbors, setStepNeighbors] = useState<StepNeighborRow[]>([]);
   useFocusEffect(
@@ -1712,6 +1716,9 @@ export function HomeScreen({
         // Move rank (0346): by steps + Move points.
         .then(() => getMyDailyMoveRankChange())
         .then(setStepRank)
+        // Among your own country too (0351), from 5 people there.
+        .then(() => getMyMoveRankCountry())
+        .then(setCountryRank)
         .then(() => getMyMoveNeighbors())
         .then((n) => setStepNeighbors(n.rows))
         .catch(() => {});
@@ -3377,7 +3384,13 @@ export function HomeScreen({
             key: 'rank',
             render: (wide: boolean) => (
               <Tile
-                label={stepRank && stepNeighbors.length > 1 ? `Move rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}` : 'Move rank'}
+                label={
+                  stepRank && stepNeighbors.length > 1
+                    ? countryRank
+                      ? `Move rank · #${countryRank.rank.toLocaleString()} in ${flagOf(countryRank.code)} ${countryRank.name}`
+                      : `Move rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}`
+                    : 'Move rank'
+                }
                 wide={wide}
                 onPress={() => onGoTab('stats')}
                 accessibilityLabel={
@@ -3390,12 +3403,15 @@ export function HomeScreen({
                 ) : (
                 <TileValue
                   inline={wide}
-                  value={stepRank ? `#${stepRank.rank.toLocaleString()}` : '—'}
+                  value={countryRank ? `#${countryRank.rank.toLocaleString()}` : stepRank ? `#${stepRank.rank.toLocaleString()}` : '—'}
                   lines={
                     // In a line (Dec 2026): today's steps are on Your day.
-                    stepRank
-                      ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
-                      : ['Shows once your day syncs']
+                    // In your country first (0351), then worldwide.
+                    countryRank && stepRank
+                      ? [`in ${flagOf(countryRank.code)} ${countryRank.name}`, `${ordinalOf(stepRank.rank)} worldwide`, ...(rankMove ? [rankMove] : [])]
+                      : stepRank
+                        ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
+                        : ['Shows once your day syncs']
                   }
                 />
                 )}
@@ -4797,7 +4813,7 @@ function LiveLeaderboardCard({
               />
             </View>
             <Text style={[styles.raceSteps, isMe && { color: colors.accentActive }]}>
-              {scoredByDistance ? `${row.totalDistanceMi.toFixed(1)} mi` : row.totalSteps.toLocaleString()}
+              {scoredByDistance ? fmtDist(row.totalDistanceMi) : row.totalSteps.toLocaleString()}
             </Text>
           </View>
         );

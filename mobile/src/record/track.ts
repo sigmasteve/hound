@@ -1,4 +1,5 @@
 import type { RoutePoint } from '../health/types';
+import { distanceUnit, toUnit, type DistanceUnit } from '../units/distance';
 
 // The GPS track of a walk, run, hike or ride recorded in Hound (0317): its
 // points, and the distance and climb worked out from them. Pure, so the
@@ -72,16 +73,23 @@ export function thin(points: RoutePoint[], n = 500): RoutePoint[] {
 export const metersToMiles = (m: number) => m / 1609.344;
 export const metersToFeet = (m: number) => m * 3.28084;
 
-// "21:15" a mile; a ride shows its speed instead.
-export function paceText(kind: RecordKind, distanceM: number, movingMs: number): { label: string; value: string; unit: string } {
+// "21:15" a mile (or a km, 0351); a ride shows its speed instead.
+export function paceText(kind: RecordKind, distanceM: number, movingMs: number, u: DistanceUnit = distanceUnit()): { label: string; value: string; unit: string } {
   const mi = metersToMiles(distanceM);
+  const d = toUnit(mi, u);
   if (kind === 'ride') {
-    const mph = mi > 0.01 && movingMs > 0 ? mi / (movingMs / 3_600_000) : 0;
-    return { label: 'Speed', value: mph ? mph.toFixed(1) : '–', unit: 'mph' };
+    const speed = d > 0.01 && movingMs > 0 ? d / (movingMs / 3_600_000) : 0;
+    return { label: 'Speed', value: speed ? speed.toFixed(1) : '–', unit: u === 'km' ? 'km/h' : 'mph' };
   }
-  if (mi < 0.05 || movingMs <= 0) return { label: 'Pace', value: '–', unit: 'a mile' };
-  const secs = Math.round(movingMs / 1000 / mi);
-  return { label: 'Pace', value: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, unit: 'a mile' };
+  const per = u === 'km' ? 'a km' : 'a mile';
+  if (mi < 0.05 || movingMs <= 0) return { label: 'Pace', value: '–', unit: per };
+  const secs = Math.round(movingMs / 1000 / d);
+  return { label: 'Pace', value: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, unit: per };
+}
+
+// A climb in feet, or metres for km people.
+export function climbText(climbM: number, u: DistanceUnit = distanceUnit()): { value: string; unit: string } {
+  return u === 'km' ? { value: Math.round(climbM).toLocaleString(), unit: 'metres' } : { value: Math.round(metersToFeet(climbM)).toLocaleString(), unit: 'feet' };
 }
 
 export function clock(ms: number): string {
@@ -92,9 +100,9 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 
-// Each whole mile's time, from the points (a mile that crosses a pause
-// leaves the pause out).
-export function mileSplits(points: RoutePoint[], segStarts: number[]): number[] {
+// Each whole mile's time (or km's: `stepM` 1000), from the points (a mile
+// that crosses a pause leaves the pause out).
+export function mileSplits(points: RoutePoint[], segStarts: number[], stepM = 1609.344): number[] {
   const splits: number[] = [];
   let acc = 0;
   let mileStart = points[0]?.at ?? 0;
@@ -105,9 +113,9 @@ export function mileSplits(points: RoutePoint[], segStarts: number[]): number[] 
       continue;
     }
     acc += metersBetween(points[i - 1], points[i]);
-    if (acc >= 1609.344) {
+    if (acc >= stepM) {
       splits.push(points[i].at - mileStart - paused);
-      acc -= 1609.344;
+      acc -= stepM;
       mileStart = points[i].at;
       paused = 0;
     }
