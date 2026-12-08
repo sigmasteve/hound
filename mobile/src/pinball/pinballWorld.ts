@@ -86,6 +86,8 @@ export class PinballWorld {
   private slings: { mesh: THREE.Mesh; flash: number }[] = [];
   private targets: THREE.Group[] = [];
   private lanes: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
+  // The kickbacks: a paw at the foot of each outlane, lit while it's ready.
+  private kicks: { mat: THREE.MeshBasicMaterial; flash: number }[] = [];
   private spinner: THREE.Mesh;
   private spin = 0;
   private rampCurve: THREE.CatmullRomCurve3;
@@ -235,6 +237,24 @@ export class PinballWorld {
       this.root.add(m);
       this.lanes.push({ mesh: m, mat });
     });
+
+    // The kickbacks: a paw print at the foot of each outlane.
+    for (const k of TABLE.kick) {
+      const mat = new THREE.MeshBasicMaterial({ color: L.unlit });
+      const g = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), mat);
+      pad.scale.set(1.15, 0.9, 1);
+      g.add(pad);
+      for (const [tx, ty] of [[-0.06, 0.05], [-0.022, 0.085], [0.022, 0.085], [0.06, 0.05]]) {
+        const toe = new THREE.Mesh(new THREE.CircleGeometry(0.022, 14), mat);
+        toe.position.set(tx, ty, 0);
+        g.add(toe);
+      }
+      g.rotation.x = -Math.PI / 2;
+      g.position.set(X(k.x), 0.004, Z(k.y));
+      this.root.add(g);
+      this.kicks.push({ mat, flash: 0 });
+    }
 
     // The dog house (in this look's dress), where the ball is kicked back.
     this.root.add(this.feature(L));
@@ -439,6 +459,10 @@ export class PinballWorld {
       else if (e.k === 'hole') this.say('GOOD DOG');
       else if (e.k === 'hound') this.say('H O U N D');
       else if (e.k === 'targets') this.say(`BONUS X${e.n ?? s.mult}`);
+      else if (e.k === 'kickback' && e.i != null) {
+        this.kicks[e.i].flash = 1;
+        this.say('KICKBACK');
+      } else if (e.k === 'kickLit') this.say('KICKBACK IS LIT');
       else if (e.k === 'launch') {
         this.snap = 1;
         this.charge = 0;
@@ -530,6 +554,11 @@ export class PinballWorld {
     // Lights and things that move.
     s.lanes.forEach((on, i) => {
       this.lanes[i].mat.color.set(on ? this.look.lit : this.look.unlit);
+    });
+    s.kick.forEach((on, i) => {
+      const k = this.kicks[i];
+      k.flash = Math.max(0, k.flash - dt * 3);
+      k.mat.color.set(k.flash > 0 ? '#ffffff' : on ? this.look.lit : this.look.unlit);
     });
     s.targets.forEach((down, i) => {
       const tg = this.targets[i];

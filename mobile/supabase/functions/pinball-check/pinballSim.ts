@@ -20,8 +20,8 @@
 // wall, 20 the right, the shooter lane 18.6 to 20), y up the table (0 the
 // drain, 42 the top). Gravity is the playfield's 6.5° slope.
 
-// 2 (0354): the Hound stopper.
-export const PB_VERSION = 2;
+// 2 (0354): the Hound stopper. 3: the kickbacks.
+export const PB_VERSION = 3;
 export const PB_HZ = 120;
 export const PB_MAX_SECONDS = 300;
 export const PB_MAX_TICKS = PB_HZ * PB_MAX_SECONDS;
@@ -54,6 +54,7 @@ export const PTS = {
   targets: 3000,
   spin: 50,
   houndSave: 250,
+  kickback: 500,
   bonusRamp: 500,
   bonusTarget: 100,
   bonusLane: 200,
@@ -160,6 +161,17 @@ function houndRules(h?: Partial<HoundRules> | null): HoundRules {
 }
 const HOUND_MAX_SECONDS = 30;
 
+// The kickbacks (rules version 3; Steve, Dec 2026: "the ball seems to drop
+// out of play often": two balls in three went down an outlane): a lit paw
+// at the foot of each outlane fires a ball back up it. Both are lit as a
+// ball starts, each fires once, and spelling H-O-U-N-D lights one again.
+const KICK_Y = 3.2;
+const KICK_VY = 46;
+const KICK = [
+  { x0: 0, x1: 2.6, x: 0.75 },
+  { x0: 16.0, x1: 18.6, x: 17.85 },
+];
+
 // What the 3D world draws.
 export const TABLE = {
   width: 20,
@@ -181,6 +193,7 @@ export const TABLE = {
   rampExit: { x: 16.4, y: 10.5 },
   rampTicks: RAMP_TICKS,
   hound: HOUND,
+  kick: KICK.map((k) => ({ x: k.x, y: 1.6 })),
 };
 
 // ── Fixed maths ──
@@ -256,6 +269,9 @@ export type PbState = {
   topTicks: number;
   houndUp: boolean;
   houndSaves: number;
+  // The kickbacks: lit or not (left, right), and how many have fired.
+  kick: boolean[];
+  kickbacks: number;
   events: PbEvent[];
 };
 
@@ -297,6 +313,8 @@ export function pbCreate(opts: PbOpts): PbState {
     topTicks: 0,
     houndUp: false,
     houndSaves: 0,
+    kick: [true, true],
+    kickbacks: 0,
     events: [],
   };
 }
@@ -604,6 +622,7 @@ function spellCheck(s: PbState) {
     s.lanes = [false, false, false, false, false];
     s.hounds++;
     add(s, 'hound', PTS.hound);
+    relightKick(s);
     if (!s.multiball && liveBalls(s) === 1 && s.queue.length === 0) {
       s.multiball = true;
       s.jackpotLit = true;
@@ -627,6 +646,20 @@ function hitTargets(s: PbState, b: Ball) {
       }
     }
   }
+}
+
+// One kickback back on (the left first), not both.
+function relightKick(s: PbState) {
+  const i = s.kick[0] ? (s.kick[1] ? -1 : 1) : 0;
+  if (i < 0) return;
+  s.kick[i] = true;
+  s.events.push({ k: 'kickLit', i });
+}
+
+// Which outlane a ball is in, under the flippers' level: 0 left, 1 right, -1 neither.
+function kickSide(b: Ball): number {
+  for (let i = 0; i < 2; i++) if (b.x > KICK[i].x0 && b.x < KICK[i].x1) return i;
+  return -1;
 }
 
 // ── One tick ──
@@ -712,6 +745,15 @@ export function pbTick(s: PbState, inputs?: PbInput[]) {
         b.holdOff = 30 * SUB;
         s.events.push({ k: 'kickout' });
       }
+    } else if (b.mode === 'play' && b.y < KICK_Y && b.vy < 0 && kickSide(b) >= 0 && s.kick[kickSide(b)]) {
+      const i = kickSide(b);
+      s.kick[i] = false;
+      s.kickbacks++;
+      b.x = KICK[i].x;
+      b.y = KICK_Y;
+      b.vx = 0;
+      b.vy = KICK_VY;
+      add(s, 'kickback', PTS.kickback, i);
     } else if (b.mode === 'play' && b.y < -1.5) {
       b.mode = 'gone';
       const left = liveBalls(s) + s.queue.length;
@@ -771,12 +813,13 @@ export type PbResult = {
   saveUsed: number;
   nudgesUsed: number;
   houndSaves: number;
+  kickbacks: number;
 };
 
 export function pbResult(s: PbState): PbResult {
   return {
     v: s.v, score: s.score, ticks: s.tick, jackpots: s.jackpots, ramps: s.ramps, hounds: s.hounds,
-    targets: s.targetsHit, mult: s.mult, bonus: s.bonus, saveUsed: s.saveUsed, nudgesUsed: s.nudgesUsed, houndSaves: s.houndSaves,
+    targets: s.targetsHit, mult: s.mult, bonus: s.bonus, saveUsed: s.saveUsed, nudgesUsed: s.nudgesUsed, houndSaves: s.houndSaves, kickbacks: s.kickbacks,
   };
 }
 

@@ -166,6 +166,9 @@ export function PinballScreen({
         // Your hound barks as it comes up, and when it bats one back.
         playSound('repsBark');
         if (e.k === 'houndSave') buzz('light');
+      } else if (e.k === 'kickback') {
+        playSound('pinballRamp');
+        buzz('light');
       } else if (e.k === 'save') {
         playSound('pop');
         buzz('light');
