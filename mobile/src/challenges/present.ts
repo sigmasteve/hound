@@ -217,8 +217,8 @@ export function toChallengeCard(
     statLabel = 'balls a game · best game a day counts';
   } else if (challenge.kind === 'pinball') {
     // The balls live in pinball_balls, on the detail screen.
-    stat = '1';
-    statLabel = 'free ball a day · Move points add more';
+    stat = '3';
+    statLabel = 'free balls a day · Move points add more';
   } else if (challenge.kind === 'puttputt') {
     // The card lives in putt_players and putt_holes, on the detail screen.
     stat = '18';

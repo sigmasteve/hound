@@ -22,6 +22,8 @@ import type { PinballGame } from './game';
 // whole table, so the flippers are always in view. Every look has the same shapes in its own colours.
 
 const S = 0.1;
+// The plunger's spring, from its head back to the knob, in metres.
+const COIL_LEN = 0.17;
 const WALL_H = 0.11;
 const X = (x: number) => (x - 10) * S;
 const Z = (y: number) => -y * S;
@@ -89,6 +91,14 @@ export class PinballWorld {
   private rampCurve: THREE.CatmullRomCurve3;
   private hound: Hound3D;
   private houndGlow: THREE.Mesh;
+  private stopGlow: THREE.Mesh;
+  private plunger: THREE.Group;
+  private plungerHead: THREE.Group;
+  private coil: THREE.Mesh;
+  // The plunger: how far it's pulled back (0-1), and its spring after a launch.
+  private charge = 0;
+  private snap = 0;
+  private houndRise = 0;
   private glass: THREE.Mesh;
   private glassMat: THREE.MeshBasicMaterial;
   private wordMat: THREE.MeshBasicMaterial;
@@ -97,7 +107,6 @@ export class PinballWorld {
   private word = '';
   private wordUntil = 0;
   private t = 0;
-  private readonly camZ = 1.4;
   private readonly lookZ = -1.6;
   private houndHop = 0;
   private sponsor: string | null;
@@ -154,8 +163,9 @@ export class PinballWorld {
     const back = box(TABLE.width * S + 0.16, 0.28, 0.08, wood);
     back.position.set(0, 0.1, Z(42.4));
     this.root.add(side, side2, back);
-    const apron = box(TABLE.width * S, 0.06, 0.32, std('#16131f', 0.6));
-    apron.position.set(0, 0.03, Z(-1.8));
+    // The apron stops at the shooter lane, so the plunger and its spring show.
+    const apron = box(18.6 * S, 0.06, 0.32, std('#16131f', 0.6));
+    apron.position.set(X(9.3), 0.03, Z(-1.8));
     this.root.add(apron);
 
     // Walls and guides, each segment a rail.
@@ -270,11 +280,31 @@ export class PinballWorld {
       this.flippers.push(pivot);
     }
 
-    // The plunger.
-    const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 10), std('#c9c5dc', 0.3, 0.7));
-    plunger.rotation.x = Math.PI / 2;
-    plunger.position.set(X(19.3), 0.04, Z(-0.2));
-    this.root.add(plunger);
+    // The plunger and its spring (Steve, Dec 2026: "a spring where the ball
+    // shoots out"): the head the ball sits on, the rod, and a coil that
+    // squeezes as Launch is held and springs back when it's let go.
+    this.plunger = new THREE.Group();
+    this.plunger.position.set(X(TABLE.shooter.x), 0.04, Z(0.8));
+    const steel = std('#c9c5dc', 0.25, 0.8);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 14), std('#f08a24', 0.4));
+    head.rotation.x = Math.PI / 2;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 8), steel);
+    rod.rotation.x = Math.PI / 2;
+    rod.position.z = 0.15;
+    this.plungerHead = new THREE.Group();
+    this.plungerHead.add(head, rod);
+    const coilPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 160; i++) {
+      const a = (i / 160) * Math.PI * 2 * 9;
+      coilPts.push(new THREE.Vector3(Math.cos(a) * 0.03, Math.sin(a) * 0.03, i / 160));
+    }
+    this.coil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coilPts), 320, 0.0065, 6, false), steel);
+    this.coil.position.z = 0.015;
+    this.coil.scale.z = COIL_LEN;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), std('#e5484d', 0.4));
+    knob.position.z = 0.32;
+    this.plunger.add(this.plungerHead, this.coil, knob);
+    this.root.add(this.plunger);
 
     // Balls: a few, shared, shown as needed (multiball has three).
     this.ballGeo = new THREE.SphereGeometry(BALL_R * S, 20, 16);
@@ -298,6 +328,12 @@ export class PinballWorld {
     this.houndGlow.position.set(0, 0.065, Z(-1.3));
     this.houndGlow.visible = false;
     this.root.add(this.houndGlow);
+    // The Hound stopper's ring between the flippers.
+    this.stopGlow = new THREE.Mesh(new THREE.RingGeometry(TABLE.hound.r * S, TABLE.hound.r * S + 0.02, 32), new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.9 }));
+    this.stopGlow.rotation.x = -Math.PI / 2;
+    this.stopGlow.position.set(X(TABLE.hound.x), 0.004, Z(TABLE.hound.y));
+    this.stopGlow.visible = false;
+    this.root.add(this.stopGlow);
 
     // The backglass: the score, and under it the word of the moment.
     this.glassMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
@@ -385,6 +421,11 @@ export class PinballWorld {
     this.wordUntil = this.t + seconds;
   }
 
+  // How far Launch is pulled back, 0 to 1, while it's held.
+  setCharge(p: number) {
+    this.charge = Math.max(0, Math.min(1, p));
+  }
+
   // What the table does when something happens (the game's events).
   hear(events: PbEvent[], s: PbState) {
     for (const e of events) {
@@ -398,6 +439,14 @@ export class PinballWorld {
       else if (e.k === 'hole') this.say('GOOD DOG');
       else if (e.k === 'hound') this.say('H O U N D');
       else if (e.k === 'targets') this.say(`BONUS X${e.n ?? s.mult}`);
+      else if (e.k === 'launch') {
+        this.snap = 1;
+        this.charge = 0;
+      } else if (e.k === 'houndUp') this.say(e.i === 0 ? 'HOUND IS UP' : 'GOOD BOY STAYS UP', 2.5);
+      else if (e.k === 'houndSave') {
+        this.say('SAVED BY THE HOUND');
+        this.houndHop = 1;
+      } else if (e.k === 'houndDown') this.say('HOUND IS DOWN', 1.5);
       else if (e.k === 'save') {
         this.say('BALL SAVED');
         this.houndHop = 1;
@@ -422,8 +471,37 @@ export class PinballWorld {
 
     // The camera holds still on the whole table (Steve's recordings, Dec
     // 2026: leaning up after the ball pushed the flippers off the screen
-    // just as it came back down).
-    camera.position.set(0, 2.45, this.camZ);
+    // just as it came back down), backed off as far as the screen's shape
+    // needs to show all of it, the shooter lane at the bottom right included.
+    this.fit(camera);
+  }
+
+  private fitAspect = 0;
+  private fitK = 1;
+  private fit(camera: THREE.Camera) {
+    const cam = camera as THREE.PerspectiveCamera;
+    const aspect = cam.aspect || 0.65;
+    if (Math.abs(aspect - this.fitAspect) > 0.001) {
+      this.fitAspect = aspect;
+      const corners = [
+        new THREE.Vector3(X(0) - 0.05, 0, Z(-2.2)),
+        new THREE.Vector3(X(20) + 0.05, 0, Z(-2.2)),
+        new THREE.Vector3(X(0) - 0.05, 0.25, Z(42.4)),
+        new THREE.Vector3(X(20) + 0.05, 0.25, Z(42.4)),
+        new THREE.Vector3(0, 0.72, Z(43.2)),
+      ];
+      const p = new THREE.Vector3();
+      let k = 1;
+      for (; k < 2.6; k += 0.04) {
+        cam.position.set(0, 2.45 * k, this.lookZ + 3.0 * k);
+        cam.lookAt(0, 0, this.lookZ);
+        cam.updateMatrixWorld();
+        cam.updateProjectionMatrix?.();
+        if (corners.every((c) => (p.copy(c).project(cam), Math.abs(p.x) <= 0.97 && Math.abs(p.y) <= 0.97))) break;
+      }
+      this.fitK = k;
+    }
+    camera.position.set(0, 2.45 * this.fitK, this.lookZ + 3.0 * this.fitK);
     camera.lookAt(0, 0, this.lookZ);
   }
 
@@ -476,8 +554,30 @@ export class PinballWorld {
     this.houndGlow.visible = saving;
     if (saving) (this.houndGlow.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(this.t * 6);
     this.houndHop = Math.max(0, this.houndHop - dt * 1.5);
-    this.hound.g.position.y = 0.06 + Math.sin(this.houndHop * Math.PI) * 0.05;
-    animateHound(this.hound, this.t, saving ? 0.3 : 0);
+    // The Hound stopper: your hound comes up from the apron to stand
+    // between the flippers while it's up, and goes back down after.
+    const stop = s.houndUntil > s.tick;
+    this.houndRise += ((stop ? 1 : 0) - this.houndRise) * Math.min(1, dt * 6);
+    const r = this.houndRise;
+    this.hound.g.position.set(
+      0,
+      0.06 + Math.sin(this.houndHop * Math.PI) * 0.05 + Math.sin(r * Math.PI) * 0.08,
+      Z(-1.3) + (Z(TABLE.hound.y) - Z(-1.3)) * r,
+    );
+    this.hound.g.scale.setScalar(0.11 + 0.05 * r);
+    this.houndGlow.position.z = this.hound.g.position.z;
+    this.stopGlow.visible = stop;
+    if (stop) {
+      const left = (s.houndUntil - s.tick) / 120;
+      (this.stopGlow.material as THREE.MeshBasicMaterial).opacity = left < 3 ? 0.4 + 0.5 * Math.abs(Math.sin(this.t * 8)) : 0.9;
+    }
+    animateHound(this.hound, this.t, saving || stop ? 0.3 : 0);
+    // The plunger: pulled back as Launch is held; after a launch the spring
+    // overshoots and settles.
+    this.snap = Math.max(0, this.snap - dt * 3);
+    const back = this.charge - Math.sin(this.snap * Math.PI * 3) * this.snap * 0.25;
+    this.plungerHead.position.z = back * 0.1;
+    this.coil.scale.z = COIL_LEN * (1 - 0.55 * Math.max(0, back));
     // The backglass.
     const word = this.t < this.wordUntil ? this.word : s.multiball ? 'MULTIBALL' : s.jackpotLit ? 'JACKPOT IS LIT' : this.sponsor ? this.sponsor.toUpperCase() : 'HOUND PINBALL';
     this.setGlass(s.score, word);

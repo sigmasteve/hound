@@ -32,8 +32,8 @@ import { PinballGame } from '../pinball/game';
 import { SAVE_SECONDS, PB_HZ, type PbEvent, type PbInput, type PbResult, type PbState } from '../pinball/sim';
 import type { Pinball3DProps, PinballHandle } from '../pinball/Pinball3D';
 
-// Hound Pinball (0353): the table in 3D, a ball at a time. One ball a day
-// is free and Move points add more (pinball_state). Launch holds back the
+// Hound Pinball (0353): the table in 3D, a ball at a time. Three balls a
+// day are free (0354) and Move points add more (pinball_state). Launch holds back the
 // plunger; touch the left or right half of the table to flip, both at
 // once if you like (raw touches, so two thumbs work); Nudge is there when
 // strength Move points gave you nudges. The ball is played here against the
@@ -78,7 +78,7 @@ export function PinballScreen({
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [phase, setPhase] = useState<Phase>('ready');
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [hud, setHud] = useState({ score: 0, balls: 1, saveLeft: 0, nudgesLeft: 0, inLane: true, multiball: false });
+  const [hud, setHud] = useState({ score: 0, balls: 1, saveLeft: 0, houndLeft: 0, nudgesLeft: 0, inLane: true, multiball: false });
   const [power, setPower] = useState(0);
   const [paused, setPaused] = useState(false);
   const [last, setLast] = useState<PinballBallResult | null>(null);
@@ -133,7 +133,8 @@ export function PinballScreen({
       setHud({
         score: st.score,
         balls: st.balls.filter((b) => b.mode !== 'gone').length,
-        saveLeft: st.saves > st.saveUsed && st.savedUntil > st.tick ? Math.ceil((st.savedUntil - st.tick) / PB_HZ) : 0,
+        saveLeft: st.saves > st.saveUsed && st.savedUntil > st.tick ? Math.ceil((st.savedUntil - st.tick) / PB_HZ / (s?.speed ?? 1)) : 0,
+        houndLeft: st.houndUntil > st.tick ? Math.ceil((st.houndUntil - st.tick) / PB_HZ / (s?.speed ?? 1)) : 0,
         nudgesLeft: st.nudges - st.nudgesUsed,
         inLane: g.ballInLane(),
         multiball: st.multiball,
@@ -161,6 +162,10 @@ export function PinballScreen({
       } else if (e.k === 'multiball') {
         playSound('pinballMultiball');
         buzz('success');
+      } else if (e.k === 'houndUp' || e.k === 'houndSave') {
+        // Your hound barks as it comes up, and when it bats one back.
+        playSound('repsBark');
+        if (e.k === 'houndSave') buzz('light');
       } else if (e.k === 'save') {
         playSound('pop');
         buzz('light');
@@ -203,7 +208,7 @@ export function PinballScreen({
     setPhase('starting');
     try {
       const b = await pinballBallStart(challengeId);
-      const g = new PinballGame({ seed: b.seed, saves: b.saves, nudges: b.nudges });
+      const g = new PinballGame({ seed: b.seed, saves: b.saves, nudges: b.nudges, speed: s.speed });
       g.onEvents = onEvents;
       g.onOver = onOver;
       game.current = g;
@@ -212,7 +217,7 @@ export function PinballScreen({
       flips.current = { left: false, right: false };
       setLast(null);
       setPaused(false);
-      setHud({ score: 0, balls: 1, saveLeft: b.saves ? SAVE_SECONDS : 0, nudgesLeft: b.nudges, inLane: true, multiball: false });
+      setHud({ score: 0, balls: 1, saveLeft: b.saves ? SAVE_SECONDS : 0, houndLeft: 0, nudgesLeft: b.nudges, inLane: true, multiball: false });
       setPhase('playing');
       table.current?.say(`BALL ${b.ball}`);
     } catch (e) {
@@ -242,7 +247,11 @@ export function PinballScreen({
   const launchIn = () => {
     if (!game.current || !hud.inLane) return;
     const at = Date.now();
-    const timer = setInterval(() => setPower(Math.min(100, ((Date.now() - at) / 1000) * 100)), 40);
+    const timer = setInterval(() => {
+      const p = Math.min(100, ((Date.now() - at) / 1000) * 100);
+      setPower(p);
+      table.current?.setCharge(p / 100);
+    }, 40);
     charge.current = { at, timer };
   };
   const launchOut = () => {
@@ -252,6 +261,7 @@ export function PinballScreen({
     charge.current = null;
     const p = Math.min(100, ((Date.now() - c.at) / 1000) * 100);
     setPower(0);
+    table.current?.setCharge(0);
     game.current?.launch(Math.max(25, p));
   };
 
@@ -332,6 +342,11 @@ export function PinballScreen({
             <Pressable onPress={togglePause} style={styles.round} accessibilityRole="button" accessibilityLabel={paused ? 'Resume' : 'Pause'}>
               <PauseIcon size={18} color="#fff" weight="fill" />
             </Pressable>
+            {hud.houndLeft > 0 && (
+              <View style={[styles.pill, { backgroundColor: 'rgba(58,45,10,0.88)' }]}>
+                <Text style={[styles.pillText, { color: '#ffd24a' }]}>Your hound is up · 0:{String(hud.houndLeft).padStart(2, '0')}</Text>
+              </View>
+            )}
             {hud.saveLeft > 0 && (
               <View style={styles.pill}>
                 <Text style={styles.pillText}>Ball save · your hound’s on guard · 0:{String(hud.saveLeft).padStart(2, '0')}</Text>
@@ -431,21 +446,22 @@ function BallsRow({ s, sw, styles, colors }: { s: PinballState; sw: string; styl
     <View style={{ gap: 8 }}>
       <View style={styles.balls}>
         {slots.map((i) => {
-          const at = i === 0 ? 0 : i * s.perBall;
+          const free = i < s.freeBalls;
+          const at = free ? 0 : (i - s.freeBalls + 1) * s.perBall;
           const used = i < s.ballsUsed;
           const open = i < s.ballsOpen;
           return (
             <View key={i} style={styles.ballCol}>
               <View style={[styles.ballDot, open ? (used ? styles.ballUsed : styles.ballOpen) : styles.ballLocked]} />
               <Text style={[styles.ballText, !open && i === s.ballsOpen && { color: colors.amber }]} numberOfLines={1}>
-                {i === 0 ? (used ? 'Free · used' : 'Free') : open ? at.toLocaleString() : i === s.ballsOpen ? `${Math.max(0, at - s.points).toLocaleString()} more` : at.toLocaleString()}
+                {free ? (used ? 'Free · used' : 'Free') : open ? at.toLocaleString() : i === s.ballsOpen ? `${Math.max(0, at - s.points).toLocaleString()} more` : at.toLocaleString()}
               </Text>
             </View>
           );
         })}
       </View>
       <Text style={styles.small}>
-        1 free ball a day, then 1 per {s.perBall.toLocaleString()} {sw}
+        {s.freeBalls} free {s.freeBalls === 1 ? 'ball' : 'balls'} a day, then 1 per {s.perBall.toLocaleString()} {sw}
         {s.perks.save ? ' · Ball save on' : s.perks.saveNeed > 0 ? ` · Ball save at ${s.perks.saveNeed.toLocaleString()} cardio` : ''}
         {s.perks.nudges > 0 ? ` · ${s.perks.nudges} nudges` : s.perks.nudgeNeed > 0 ? ` · nudges at ${s.perks.nudgeNeed.toLocaleString()} strength` : ''}
       </Text>

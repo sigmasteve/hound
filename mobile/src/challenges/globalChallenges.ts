@@ -179,7 +179,7 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     name: 'Hound Pinball',
     kind: 'pinball',
     durationDays: 7,
-    blurb: 'A week at the pinball table, in 3D: a free ball a day, more from Move points. Your best ball each day counts. Every ball pays Paw Coins.',
+    blurb: 'A week at the pinball table, in 3D: 3 free balls a day, more from Move points. Your best ball each day counts. Every ball pays Paw Coins.',
     joinWindow: '3',
   },
   {

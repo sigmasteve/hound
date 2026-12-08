@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase';
 import type { PbInput, PbResult } from '../pinball/sim';
 
 // Hound Pinball (0352_pinball_kind.sql, 0353_pinball.sql): a table in 3D.
-// One ball a day is free; every 1,500 Move points adds one, up to 5. The
+// Three balls a day are free (0354); every 1,500 Move points adds one, up to 7. The
 // phone plays the ball live with the table's rules (src/pinball/sim.ts) and
 // sends the inputs and the score; the server keeps it and replays it
 // (pinball-check). The day counts its best ball or all its balls, as the
@@ -46,6 +46,9 @@ export interface PinballState {
   nextBallAt: number | null;
   perBall: number;
   maxBalls: number;
+  // 0354: the free balls a day, and how fast the phone plays the table.
+  freeBalls: number;
+  speed: number;
   perks: { save: boolean; nudges: number; cardioPts: number; strengthPts: number; saveNeed: number; nudgeNeed: number };
   today: { ball: number; score: number; jackpots: number; done: boolean }[];
   todayScore: number;
@@ -86,6 +89,8 @@ export function toPinballState(d: any): PinballState {
     nextBallAt: numOrNull(d?.next_ball_at),
     perBall: num(d?.per_ball) || 1500,
     maxBalls: num(d?.max_balls) || 5,
+    freeBalls: num(d?.free_balls) || 1,
+    speed: Math.min(1, Math.max(0.3, Number(d?.speed ?? 1) || 1)),
     perks: {
       save: !!d?.perks?.save,
       nudges: num(d?.perks?.nudges),
@@ -322,6 +327,9 @@ export interface PinballConfig {
   pawRate: number;
   jackpotBones: number;
   checkOn: boolean;
+  freeBalls: number;
+  // A share of real time, 0.3 to 1.
+  speed: number;
 }
 
 function toConfig(c: any): PinballConfig {
@@ -333,6 +341,8 @@ function toConfig(c: any): PinballConfig {
     pawRate: num(c?.paw_rate),
     jackpotBones: num(c?.jackpot_bones),
     checkOn: !!c?.check_on,
+    freeBalls: num(c?.free_balls) || 1,
+    speed: Number(c?.speed ?? 1) || 1,
   };
 }
 
@@ -378,6 +388,8 @@ export async function setPinballConfig(c: Partial<PinballConfig>): Promise<Pinba
       paw_rate: c.pawRate,
       jackpot_bones: c.jackpotBones,
       check_on: c.checkOn,
+      free_balls: c.freeBalls,
+      speed: c.speed,
     },
   });
   return toConfig(d);

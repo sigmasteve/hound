@@ -33,9 +33,13 @@ export class PinballGame {
   onEvents?: (events: PbEvent[], s: PbState) => void;
   onOver?: (result: PbResult, inputs: PbInput[]) => void;
   private ended = false;
+  // 0354: how fast the table plays against the clock (0.75 = three quarters
+  // of real time). Only how many ticks a second: the rules are the same.
+  private speed: number;
 
-  constructor(opts: { seed: number; saves: number; nudges: number }) {
+  constructor(opts: { seed: number; saves: number; nudges: number; speed?: number }) {
     this.state = pbCreate(opts);
+    this.speed = Math.min(1, Math.max(0.3, opts.speed ?? 1));
   }
 
   private push(code: number, value?: number) {
@@ -82,7 +86,7 @@ export class PinballGame {
 
   advance(dt: number) {
     if (this.paused || this.state.over) return;
-    this.acc += Math.min(dt, 0.1);
+    this.acc += Math.min(dt, 0.1) * this.speed;
     let n = 0;
     while (this.acc >= 1 / PB_HZ && n < MAX_TICKS_A_FRAME && !this.state.over) {
       this.acc -= 1 / PB_HZ;
