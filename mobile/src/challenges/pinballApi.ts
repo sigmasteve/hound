@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import type { PbInput, PbResult } from '../pinball/sim';
+import type { HoundRules, PbInput, PbResult } from '../pinball/sim';
 
 // Hound Pinball (0352_pinball_kind.sql, 0353_pinball.sql): a table in 3D.
 // Three balls a day are free (0354); every 1,500 Move points adds one, up to 7. The
@@ -135,6 +135,8 @@ export interface PinballBallStart {
   nudges: number;
   look: PinballLook;
   v: number;
+  // The Hound stopper's numbers for this ball (0354), as the server keeps them.
+  hound: Partial<HoundRules> | null;
 }
 
 export async function pinballBallStart(challengeId: string): Promise<PinballBallStart> {
@@ -147,6 +149,7 @@ export async function pinballBallStart(challengeId: string): Promise<PinballBall
     nudges: num(d?.nudges),
     look: (d?.look ?? 'kennel') as PinballLook,
     v: num(d?.v) || 1,
+    hound: d?.hound ?? null,
   };
 }
 
@@ -330,6 +333,11 @@ export interface PinballConfig {
   freeBalls: number;
   // A share of real time, 0.3 to 1.
   speed: number;
+  // The Hound stopper (0354).
+  houndEvery: number;
+  houndScoreSecs: number;
+  houndTopSecs: number;
+  houndTopUpSecs: number;
 }
 
 function toConfig(c: any): PinballConfig {
@@ -343,6 +351,10 @@ function toConfig(c: any): PinballConfig {
     checkOn: !!c?.check_on,
     freeBalls: num(c?.free_balls) || 1,
     speed: Number(c?.speed ?? 1) || 1,
+    houndEvery: num(c?.hound_every),
+    houndScoreSecs: num(c?.hound_score_secs),
+    houndTopSecs: num(c?.hound_top_secs),
+    houndTopUpSecs: num(c?.hound_top_up_secs),
   };
 }
 
@@ -390,6 +402,10 @@ export async function setPinballConfig(c: Partial<PinballConfig>): Promise<Pinba
       check_on: c.checkOn,
       free_balls: c.freeBalls,
       speed: c.speed,
+      hound_every: c.houndEvery,
+      hound_score_secs: c.houndScoreSecs,
+      hound_top_secs: c.houndTopSecs,
+      hound_top_up_secs: c.houndTopUpSecs,
     },
   });
   return toConfig(d);

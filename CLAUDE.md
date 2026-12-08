@@ -475,10 +475,13 @@ starts as 1 on 1 from there), and with two players the card shows them head
 to head (`HeadToHead` in `PinballCard.tsx`). The Hound stopper (rules version 2,
 0354; Steve: "bonuses which may pull up the Hound as a stopper, based on
 certain point totals or positions over time"): your hound rises between the
-flippers and bats back a ball going down the middle, 15 s every 20,000
-points and 12 s for every 10 s the ball spends in the top half
-(`HOUND_*` in pinballSim.ts; a ball keeps the rules version it was played
-with, `pinball_balls.v`, and pinball-check leaves an older one be). The
+flippers and bats back a ball going down the middle, 8 s every 20,000
+points and 6 s for every 10 s the ball spends in the top half: Admin's
+numbers (`pinball_config.hound_*`; Steve: "15 and 12 seconds seems like a
+lot"), handed to each ball as it starts and kept with it
+(`pinball_balls.hound`, `PbOpts.hound`), so a change never alters a ball
+already played; a ball keeps the rules version it was played with too
+(`pinball_balls.v`), and pinball-check leaves an older one be. The
 plunger has a spring that squeezes as Launch is held (`setCharge`), and the
 camera backs off to fit the whole table to any screen, the shooter lane
 included (`fit()` in pinballWorld.ts). Admin → Overview → Games → Hound

@@ -26,6 +26,10 @@ const FIELDS: { key: NumKey; label: string }[] = [
   { key: 'nudgeNeed', label: 'Strength Move points for 2 nudges (3 at twice it; 0 = never)' },
   { key: 'pawRate', label: 'Points for 1 Paw Coin, in a Global (100 to 1,000,000)' },
   { key: 'jackpotBones', label: 'Bones a Jackpot, in a Global (0 to 1,000)' },
+  { key: 'houndEvery', label: 'Hound stopper: every this many points it comes up (1,000 to 1,000,000)' },
+  { key: 'houndScoreSecs', label: '... for this many seconds (0 to 30; 0 = never for points)' },
+  { key: 'houndTopSecs', label: 'Hound stopper: every this many seconds the ball spends up top (1 to 120)' },
+  { key: 'houndTopUpSecs', label: '... it comes up for this many seconds (0 to 30; 0 = never for that)' },
 ];
 
 export function PinballAdminCard({ onChanged }: { onChanged?: (o: PinballOverview) => void }) {

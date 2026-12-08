@@ -208,7 +208,7 @@ export function PinballScreen({
     setPhase('starting');
     try {
       const b = await pinballBallStart(challengeId);
-      const g = new PinballGame({ seed: b.seed, saves: b.saves, nudges: b.nudges, speed: s.speed });
+      const g = new PinballGame({ seed: b.seed, saves: b.saves, nudges: b.nudges, hound: b.hound, speed: s.speed });
       g.onEvents = onEvents;
       g.onOver = onOver;
       game.current = g;

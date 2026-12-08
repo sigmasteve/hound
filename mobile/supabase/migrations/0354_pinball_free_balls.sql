@@ -16,9 +16,9 @@
 -- Both are Admin's (Admin → Overview → Games → Hound Pinball).
 --
 --   the Hound   version 2 of the rules (pinballSim.ts, PB_VERSION 2): your
---               hound rises between the flippers as a stopper, for 15 s
---               every 20,000 points and 12 s for every 10 s the ball spends
---               in the top half. pinball_ball_finish keeps the version the
+--               hound rises between the flippers as a stopper, for 8 s
+--               every 20,000 points and 6 s for every 10 s the ball spends
+--               in the top half (Admin's numbers, below). pinball_ball_finish keeps the version the
 --               phone played (its stats' v), so pinball-check replays a
 --               ball with the rules it was played with, and leaves one from
 --               an older version be ('off'). Redeploy pinball-check with
@@ -29,6 +29,16 @@
 alter table public.pinball_config add column if not exists free_balls integer not null default 3 check (free_balls between 1 and 20);
 alter table public.pinball_config add column if not exists speed numeric not null default 0.75 check (speed between 0.3 and 1);
 update public.pinball_config set max_balls = 7 where max_balls = 5;
+-- The Hound stopper's numbers (Steve, Dec 2026: "Can the stopper time be
+-- adjusted in admin (15 and 12 seconds seems like a lot to me)"): every
+-- hound_every points it's up hound_score_secs, and every hound_top_secs up
+-- top hound_top_up_secs (0 turns that one off). Each ball keeps the numbers
+-- it started with (pinball_balls.hound), so the replay uses the same.
+alter table public.pinball_config add column if not exists hound_every integer not null default 20000 check (hound_every between 1000 and 1000000);
+alter table public.pinball_config add column if not exists hound_score_secs integer not null default 8 check (hound_score_secs between 0 and 30);
+alter table public.pinball_config add column if not exists hound_top_secs integer not null default 10 check (hound_top_secs between 1 and 120);
+alter table public.pinball_config add column if not exists hound_top_up_secs integer not null default 6 check (hound_top_up_secs between 0 and 30);
+alter table public.pinball_balls add column if not exists hound jsonb;
 
 CREATE OR REPLACE FUNCTION public.pinball_allow(p_challenge uuid, p_user uuid, p_day date)
  RETURNS TABLE(points integer, balls_open integer, next_ball_at integer, strength_pts integer, cardio_pts integer, save boolean, nudges integer)
@@ -227,6 +237,10 @@ begin
     check_on = coalesce((p_config ->> 'check_on')::boolean, check_on),
     free_balls = coalesce((p_config ->> 'free_balls')::int, free_balls),
     speed = coalesce((p_config ->> 'speed')::numeric, speed),
+    hound_every = coalesce((p_config ->> 'hound_every')::int, hound_every),
+    hound_score_secs = coalesce((p_config ->> 'hound_score_secs')::int, hound_score_secs),
+    hound_top_secs = coalesce((p_config ->> 'hound_top_secs')::int, hound_top_secs),
+    hound_top_up_secs = coalesce((p_config ->> 'hound_top_up_secs')::int, hound_top_up_secs),
     updated_at = now()
   where id;
   return to_jsonb((select c from public.pinball_config c)) - 'id';
@@ -303,5 +317,69 @@ begin
 
   return jsonb_build_object('ball', b.ball_no, 'score', v_score, 'coins', v_coins, 'jackpots', v_jack,
     'best_today', v_score > v_best, 'state', public.pinball_state(b.challenge_id, null));
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.pinball_ball_start(p_challenge uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  cfg public.pinball_config;
+  v_hound jsonb;
+  me uuid := auth.uid();
+  c public.challenges%rowtype;
+  a record;
+  today date;
+  v_reason text;
+  v_used int;
+  v_no int;
+  v_seed int;
+  v_look text;
+  v_id bigint;
+  v_word text;
+begin
+  if me is null then
+    raise exception 'Sign in to do that.';
+  end if;
+  select * into c from public.challenges where id = p_challenge;
+  if c.id is null or c.kind::text <> 'pinball' or not exists (select 1 from public.pinball_games g where g.challenge_id = p_challenge) then
+    raise exception 'That isn''t a Hound Pinball game.';
+  end if;
+  perform 1 from public.pinball_players x where x.challenge_id = p_challenge and x.user_id = me for update;
+  v_reason := public.pinball_reason(p_challenge, me);
+  if v_reason is not null then
+    raise exception '%', v_reason;
+  end if;
+  -- A ball left open (the app closed mid-ball) is over: it scored nothing.
+  update public.pinball_balls b set check_state = 'lost', finished_at = now(), score = 0
+    where b.challenge_id = p_challenge and b.user_id = me and b.check_state = 'open';
+  if found then
+    perform public.pinball_refresh(p_challenge, me);
+  end if;
+
+  today := public.soccer_today(me);
+  select * into a from public.pinball_allow(p_challenge, me, today);
+  select count(*) into v_used from public.pinball_balls b where b.challenge_id = p_challenge and b.user_id = me and b.day = today;
+  if v_used >= a.balls_open then
+    v_word := case when c.counts = 'move' then ' Move points' else ' steps' end;
+    if a.next_ball_at is null then
+      raise exception 'That''s all your balls today. Back tomorrow.';
+    end if;
+    raise exception 'Ball % comes at %.', v_used + 1, to_char(a.next_ball_at, 'FM999,999') || v_word;
+  end if;
+  v_no := v_used + 1;
+  v_seed := hashtext(p_challenge::text || ':' || me::text || ':' || today::text || ':' || v_no::text);
+  v_look := public.pinball_look_of(me);
+  -- 0354: the Hound stopper's numbers as they are now, kept with the ball.
+  select * into cfg from public.pinball_config;
+  v_hound := jsonb_build_object('every', cfg.hound_every, 'scoreSec', cfg.hound_score_secs, 'topSec', cfg.hound_top_secs, 'topUpSec', cfg.hound_top_up_secs);
+  insert into public.pinball_balls (challenge_id, user_id, day, ball_no, seed, saves, nudges, look, hound)
+    values (p_challenge, me, today, v_no, v_seed, case when a.save then 1 else 0 end, a.nudges, v_look, v_hound)
+    returning id into v_id;
+  return jsonb_build_object('ball_id', v_id, 'ball', v_no, 'seed', v_seed, 'saves', case when a.save then 1 else 0 end,
+    'nudges', a.nudges, 'look', v_look, 'v', 2, 'hound', v_hound, 'balls_open', a.balls_open);
 end;
 $function$;

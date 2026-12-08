@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, key, { auth: { persistSession: false } });
   const { data: ball, error } = await db
     .from('pinball_balls')
-    .select('id, seed, saves, nudges, v, inputs, claimed, check_state')
+    .select('id, seed, saves, nudges, hound, v, inputs, claimed, check_state')
     .eq('id', ballId)
     .maybeSingle();
   if (error) return json({ error: error.message }, 500);
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     return json({ skipped: 'version' });
   }
   const inputs = (Array.isArray(ball.inputs) ? ball.inputs : []) as PbInput[];
-  const r = pbReplay({ seed: ball.seed, saves: ball.saves, nudges: ball.nudges }, inputs);
+  const r = pbReplay({ seed: ball.seed, saves: ball.saves, nudges: ball.nudges, hound: ball.hound }, inputs);
   const { error: e2 } = await db.rpc('pinball_check_result', {
     p_ball: ball.id,
     p_replay: r.score,

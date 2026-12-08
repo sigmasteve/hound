@@ -136,16 +136,28 @@ export const SAVE_SECONDS = 20;
 // The Hound stopper (0354; Steve, Dec 2026: "bonuses which may pull up the
 // Hound as a stopper, based on certain point totals or positions over
 // time"): your hound rises between the flippers and bats back a ball going
-// down the middle. Every HOUND_EVERY points raises it for HOUND_SCORE_SECONDS,
-// and every HOUND_TOP_SECONDS the ball spends in the top half (y above
-// HOUND_TOP_Y, all told) for HOUND_TOP_UP_SECONDS. Up to HOUND_MAX_SECONDS
+// down the middle. Every `every` points raises it for `scoreSec`, and every
+// `topSec` the ball spends in the top half (y above HOUND_TOP_Y, all told)
+// for `topUpSec`: Admin's numbers (pinball_config), handed to each ball when
+// it starts and kept with it, so the replay uses the same. Up to HOUND_MAX_SECONDS
 // at once.
 const HOUND = { x: 9.3, y: 2.3, r: 0.72 };
-export const HOUND_EVERY = 20000;
-export const HOUND_SCORE_SECONDS = 15;
 export const HOUND_TOP_Y = 21;
-export const HOUND_TOP_SECONDS = 10;
-export const HOUND_TOP_UP_SECONDS = 12;
+export type HoundRules = { every: number; scoreSec: number; topSec: number; topUpSec: number };
+export const HOUND_DEFAULT: HoundRules = { every: 20000, scoreSec: 8, topSec: 10, topUpSec: 6 };
+// Within reason, whatever a ball was handed. 0 seconds turns that half off.
+function houndRules(h?: Partial<HoundRules> | null): HoundRules {
+  const n = (v: unknown, d: number, lo: number, hi: number) => {
+    const x = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : d;
+    return Math.max(lo, Math.min(hi, x));
+  };
+  return {
+    every: n(h?.every, HOUND_DEFAULT.every, 1000, 1000000),
+    scoreSec: n(h?.scoreSec, HOUND_DEFAULT.scoreSec, 0, 30),
+    topSec: n(h?.topSec, HOUND_DEFAULT.topSec, 1, 120),
+    topUpSec: n(h?.topUpSec, HOUND_DEFAULT.topUpSec, 0, 30),
+  };
+}
 const HOUND_MAX_SECONDS = 30;
 
 // What the 3D world draws.
@@ -238,6 +250,7 @@ export type PbState = {
   bonus: number;
   // The Hound stopper: up until this tick; the next score that raises it;
   // ticks spent up top toward the next; whether it's up now (for its events).
+  hound: HoundRules;
   houndUntil: number;
   houndNext: number;
   topTicks: number;
@@ -246,7 +259,10 @@ export type PbState = {
   events: PbEvent[];
 };
 
-export function pbCreate(opts: { seed: number; saves: number; nudges: number }): PbState {
+export type PbOpts = { seed: number; saves: number; nudges: number; hound?: Partial<HoundRules> | null };
+
+export function pbCreate(opts: PbOpts): PbState {
+  const hound = houndRules(opts.hound);
   return {
     v: PB_VERSION,
     tick: 0,
@@ -276,7 +292,8 @@ export function pbCreate(opts: { seed: number; saves: number; nudges: number }):
     over: false,
     bonus: 0,
     houndUntil: 0,
-    houndNext: HOUND_EVERY,
+    hound,
+    houndNext: hound.every,
     topTicks: 0,
     houndUp: false,
     houndSaves: 0,
@@ -715,13 +732,13 @@ export function pbTick(s: PbState, inputs?: PbInput[]) {
   if (!s.over) {
     let up = false;
     for (const b of s.balls) if ((b.mode === 'play' && b.y > HOUND_TOP_Y) || b.mode === 'ramp' || b.mode === 'hole') up = true;
-    if (up && ++s.topTicks >= HOUND_TOP_SECONDS * PB_HZ) {
+    if (up && ++s.topTicks >= s.hound.topSec * PB_HZ) {
       s.topTicks = 0;
-      raiseHound(s, HOUND_TOP_UP_SECONDS, 'top');
+      if (s.hound.topUpSec > 0) raiseHound(s, s.hound.topUpSec, 'top');
     }
     while (s.score >= s.houndNext) {
-      s.houndNext += HOUND_EVERY;
-      raiseHound(s, HOUND_SCORE_SECONDS, 'score');
+      s.houndNext += s.hound.every;
+      if (s.hound.scoreSec > 0) raiseHound(s, s.hound.scoreSec, 'score');
     }
     if (s.houndUp && s.houndUntil <= s.tick) {
       s.houndUp = false;
@@ -764,7 +781,7 @@ export function pbResult(s: PbState): PbResult {
 }
 
 // The server's replay: the same ball from its seed and the phone's inputs.
-export function pbReplay(opts: { seed: number; saves: number; nudges: number }, inputs: PbInput[]): PbResult {
+export function pbReplay(opts: PbOpts, inputs: PbInput[]): PbResult {
   const s = pbCreate(opts);
   const sorted = inputs
     .filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]))

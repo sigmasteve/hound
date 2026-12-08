@@ -13,6 +13,7 @@ import {
   type PbEvent,
   type PbInput,
   type PbResult,
+  type PbOpts,
   type PbState,
 } from './sim';
 
@@ -37,7 +38,7 @@ export class PinballGame {
   // of real time). Only how many ticks a second: the rules are the same.
   private speed: number;
 
-  constructor(opts: { seed: number; saves: number; nudges: number; speed?: number }) {
+  constructor(opts: PbOpts & { speed?: number }) {
     this.state = pbCreate(opts);
     this.speed = Math.min(1, Math.max(0.3, opts.speed ?? 1));
   }
