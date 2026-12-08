@@ -1,6 +1,6 @@
 // Hound Pinball's replay (0353). When a ball ends, pinball_ball_finish keeps
 // the phone's score and asks this function to play the ball again: the same
-// table and rules (../_shared/pinballSim.ts, the file the phone plays), the
+// table and rules (./pinballSim.ts, beside this file: the file the phone plays), the
 // ball's seed, its Ball save and nudges, and the inputs the phone sent. The
 // replay's score goes to pinball_check_result, which keeps it when it's lower
 // than the phone said ('fixed'), else marks the ball 'ok'.
@@ -8,11 +8,14 @@
 // Only the database calls it, with the service role key (pg_net from
 // pinball_ball_finish); anyone else gets a 403.
 //
-// Deploy with the Supabase CLI (staging deploys from CI):
+// Two files, this one and pinballSim.ts beside it. Deploy with the Supabase
+// CLI (staging deploys from CI):
 //   supabase functions deploy pinball-check
+// or in the dashboard's editor with both files in it (Add file:
+// pinballSim.ts, pasted from this folder).
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { PB_VERSION, pbReplay, type PbInput } from '../_shared/pinballSim.ts';
+import { PB_VERSION, pbReplay, type PbInput } from './pinballSim.ts';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -49,7 +52,7 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, key, { auth: { persistSession: false } });
   const { data: ball, error } = await db
     .from('pinball_balls')
-    .select('id, seed, saves, nudges, v, inputs, claimed, check_state')
+    .select('id, seed, saves, nudges, hound, v, inputs, claimed, check_state')
     .eq('id', ballId)
     .maybeSingle();
   if (error) return json({ error: error.message }, 500);
@@ -61,7 +64,7 @@ Deno.serve(async (req) => {
     return json({ skipped: 'version' });
   }
   const inputs = (Array.isArray(ball.inputs) ? ball.inputs : []) as PbInput[];
-  const r = pbReplay({ seed: ball.seed, saves: ball.saves, nudges: ball.nudges }, inputs);
+  const r = pbReplay({ seed: ball.seed, saves: ball.saves, nudges: ball.nudges, hound: ball.hound }, inputs);
   const { error: e2 } = await db.rpc('pinball_check_result', {
     p_ball: ball.id,
     p_replay: r.score,

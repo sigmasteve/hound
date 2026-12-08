@@ -125,7 +125,7 @@ export const KIND_INFO: KindInfo[] = [
   },
   {
     kind: 'pinball', format: 'game', counts: ['steps', 'workouts'], players: ['solo', 'group'], level: 'easy', bots: false,
-    summary: 'A pinball table in 3D: a free ball a day, Move points add more.',
+    summary: 'A pinball table in 3D: 3 free balls a day, Move points add more.',
     howToWin: 'Most points: each day’s best ball (or all of them) added up.', who: 'Just you, or friends.',
     length: 'From a day', words: ['pinball', 'flipper', 'arcade', 'multiball', 'jackpot', '3d'], suits: ['sports'],
   },

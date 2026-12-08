@@ -433,7 +433,8 @@ are added by move points"; mock-up's pinball row,
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY) is a real pinball table, 3D
 only on a 1.3.0 build (`HAS_3D`; Steve: "Only 3D right now"): older builds
 see the board and Update Hound. The table and its rules are ONE file,
-`supabase/functions/_shared/pinballSim.ts` (re-exported by
+`supabase/functions/pinball-check/pinballSim.ts`, in the function's own
+folder so it deploys from the dashboard too (re-exported by
 `src/pinball/sim.ts`): inches, x across (the shooter lane 18.6 to 20), y up
 (the drain 0, the top 42), 120 ticks a second, only + - * / and Math.sqrt
 (`sinT`, a fixed generator), so the phone and the server get the same ball;
@@ -443,7 +444,9 @@ sends the inputs and score to `pinball_ball_finish`, which checks the time
 and the points it could make, keeps the score, and asks the `pinball-check`
 Edge Function (pg_net) to replay it; `pinball_check_result` keeps the
 replay's score when it's lower ('fixed'). A ball left open is lost at the
-next start. 1 free ball a day, +1 per 1,500 Move points, up to 5; per ball a
+next start. 3 free balls a day (`pinball_config.free_balls`, 0354; Steve,
+Dec 2026: "this is pretty fun, let's give 3 free balls"), +1 per 1,500 Move
+points, up to 7 (`max_balls`); per ball a
 Ball save (20 s, your hound on the apron guards the drain) from 1,500
 cardio Move points and 2 nudges (3 at twice it) from strength: all
 `pinball_config`, Admin's. H-O-U-N-D's lanes (a flip moves the lit letters)
@@ -460,7 +463,28 @@ plain three.js behind `Pinball3D.tsx`'s lazy require; `PinballArt.tsx`
 draws the same table in 2D for the card and Today). Touch the left or right
 half of the table to flip (raw touches, so two thumbs work), hold Launch to
 pull the plunger. Sounds: `assets/sounds/pinball_*.m4a`
-(`scripts/sounds/make_pinball_sounds.py`). Admin → Overview → Games → Hound
+(`scripts/sounds/make_pinball_sounds.py`). The camera holds still on the
+whole table (following the ball pushed the flippers off a phone's screen).
+The phone plays the table at `pinball_config.speed` of real time (0.75; Steve:
+"ball seemed to shoot up pretty fast": the table is a real one's size and
+speed, too fast on a 3-inch picture): only the ticks a second change
+(`PinballGame`'s `speed`), so the rules and the replay don't. One on one
+(Steve: "can pinball also be a 1 on 1 game"): Create's "Who's playing" (1 on
+1 limits it to one friend; Pinball is listed under One on one too, and
+starts as 1 on 1 from there), and with two players the card shows them head
+to head (`HeadToHead` in `PinballCard.tsx`). The Hound stopper (rules version 2,
+0354; Steve: "bonuses which may pull up the Hound as a stopper, based on
+certain point totals or positions over time"): your hound rises between the
+flippers and bats back a ball going down the middle, 8 s every 20,000
+points and 6 s for every 10 s the ball spends in the top half: Admin's
+numbers (`pinball_config.hound_*`; Steve: "15 and 12 seconds seems like a
+lot"), handed to each ball as it starts and kept with it
+(`pinball_balls.hound`, `PbOpts.hound`), so a change never alters a ball
+already played; a ball keeps the rules version it was played with too
+(`pinball_balls.v`), and pinball-check leaves an older one be. The
+plunger has a spring that squeezes as Launch is held (`setCharge`), and the
+camera backs off to fit the whole table to any screen, the shooter lane
+included (`fit()` in pinballWorld.ts). Admin → Overview → Games → Hound
 Pinball (`admin_pinball_overview`: balls, Move-point balls, Jackpots, the
 replays agreed / lowered / waiting, the looks bought; the numbers to change).
 

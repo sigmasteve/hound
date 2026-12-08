@@ -17,6 +17,8 @@ export interface PinballHandle {
   setGame(game: PinballGame | null): void;
   hear(events: PbEvent[], s: PbState): void;
   say(word: string, seconds?: number): void;
+  // How far Launch is pulled back, 0 to 1 (the plunger's spring).
+  setCharge(p: number): void;
 }
 
 export interface Pinball3DProps {
@@ -43,6 +45,7 @@ export const Pinball3D = forwardRef<PinballHandle, Pinball3DProps>(function Pinb
       },
       hear: (e, s) => world.hear(e, s),
       say: (word, seconds) => world.say(word, seconds),
+      setCharge: (p) => world.setCharge(p),
     }),
     [world],
   );

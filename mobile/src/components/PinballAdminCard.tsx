@@ -17,14 +17,19 @@ import { getPinballOverview, setPinballConfig, type PinballConfig, type PinballO
 // table looks bought and played on, the prize Bones, and the numbers
 // (pinball_config) to change.
 
-type NumKey = Exclude<keyof PinballConfig, 'checkOn'>;
+type NumKey = Exclude<keyof PinballConfig, 'checkOn' | 'speed'>;
 const FIELDS: { key: NumKey; label: string }[] = [
+  { key: 'freeBalls', label: 'Free balls a day (1 to 20)' },
   { key: 'perBall', label: 'Move points for another ball (100 to 50,000)' },
-  { key: 'maxBalls', label: 'Most balls a day (1 to 20, the free one included)' },
+  { key: 'maxBalls', label: 'Most balls a day (1 to 20, the free ones included)' },
   { key: 'saveNeed', label: 'Cardio Move points for a Ball save (0 = never)' },
   { key: 'nudgeNeed', label: 'Strength Move points for 2 nudges (3 at twice it; 0 = never)' },
   { key: 'pawRate', label: 'Points for 1 Paw Coin, in a Global (100 to 1,000,000)' },
   { key: 'jackpotBones', label: 'Bones a Jackpot, in a Global (0 to 1,000)' },
+  { key: 'houndEvery', label: 'Hound stopper: every this many points it comes up (1,000 to 1,000,000)' },
+  { key: 'houndScoreSecs', label: '... for this many seconds (0 to 30; 0 = never for points)' },
+  { key: 'houndTopSecs', label: 'Hound stopper: every this many seconds the ball spends up top (1 to 120)' },
+  { key: 'houndTopUpSecs', label: '... it comes up for this many seconds (0 to 30; 0 = never for that)' },
 ];
 
 export function PinballAdminCard({ onChanged }: { onChanged?: (o: PinballOverview) => void }) {
@@ -33,6 +38,7 @@ export function PinballAdminCard({ onChanged }: { onChanged?: (o: PinballOvervie
   const [data, setData] = useState<PinballOverview | null | undefined>(undefined);
   const [form, setForm] = useState<Partial<Record<NumKey, string>>>({});
   const [checkOn, setCheckOn] = useState(true);
+  const [speedPct, setSpeedPct] = useState('75');
   const [saving, setSaving] = useState(false);
   const changed = useRef(onChanged);
   changed.current = onChanged;
@@ -44,6 +50,7 @@ export function PinballAdminCard({ onChanged }: { onChanged?: (o: PinballOvervie
         if (d) {
           setForm(Object.fromEntries(FIELDS.map((f) => [f.key, String(d.config[f.key])])));
           setCheckOn(d.config.checkOn);
+          setSpeedPct(String(Math.round(d.config.speed * 100)));
           changed.current?.(d);
         }
       })
@@ -53,6 +60,7 @@ export function PinballAdminCard({ onChanged }: { onChanged?: (o: PinballOvervie
 
   const save = async () => {
     const c: Partial<PinballConfig> = { checkOn };
+    if (speedPct !== '' && Number.isFinite(Number(speedPct))) c.speed = Math.min(100, Math.max(30, Number(speedPct))) / 100;
     for (const f of FIELDS) {
       const v = form[f.key];
       if (v != null && v !== '' && Number.isFinite(Number(v))) c[f.key] = Math.round(Number(v));
@@ -141,6 +149,16 @@ export function PinballAdminCard({ onChanged }: { onChanged?: (o: PinballOvervie
               />
             </View>
           ))}
+          <View style={styles.field}>
+            <Text style={styles.label}>Table speed, % of a real table (30 to 100; slower is easier to follow on a phone)</Text>
+            <TextInput
+              value={speedPct}
+              onChangeText={(v) => setSpeedPct(v.replace(/[^0-9]/g, ''))}
+              keyboardType="number-pad"
+              style={styles.input}
+              accessibilityLabel="Table speed"
+            />
+          </View>
           <View style={styles.switchRow}>
             <Text style={[styles.label, { flex: 1 }]}>Replay every ball on the server (pinball-check)</Text>
             <Switch value={checkOn} onValueChange={setCheckOn} />

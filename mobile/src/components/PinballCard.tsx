@@ -86,7 +86,7 @@ export function PinballCard({
       {needsUpdate && (
         <View style={styles.update}>
           <Text style={styles.updateTitle}>Hound Pinball is in 3D: update Hound to 1.3.0 to play</Text>
-          <Text style={styles.updateNote}>A pinball table with your hound guarding the drain, one ball a day free and more from your {sw}. The update is free.</Text>
+          <Text style={styles.updateNote}>A pinball table with your hound guarding the drain, three balls a day free and more from your {sw}. The update is free.</Text>
           <Pressable onPress={() => void openStoreForUpdate()} style={styles.play} accessibilityRole="button">
             <Text style={styles.playText}>Update Hound</Text>
           </Pressable>
@@ -101,13 +101,13 @@ export function PinballCard({
             {state.jackpots > 0 ? ` · ${state.jackpots} ${state.jackpots === 1 ? 'Jackpot' : 'Jackpots'}` : ''}
           </Text>
           <Text style={styles.note}>
-            One ball a day is free; every {state.perBall.toLocaleString()} {sw} adds one, up to {state.maxBalls}.{' '}
+            {state.freeBalls} {state.freeBalls === 1 ? 'ball' : 'balls'} a day {state.freeBalls === 1 ? 'is' : 'are'} free; every {state.perBall.toLocaleString()} {sw} adds one, up to {state.maxBalls}.{' '}
             {state.dayScore === 'total' ? 'All your balls each day add up.' : 'Your best ball each day counts.'}
             {state.isGlobal ? ` Every ball pays Paw Coins (1 per ${state.pawRate.toLocaleString()} points).` : ''}
           </Text>
         </>
       ) : state ? (
-        <Text style={styles.note}>Join to play: a ball a day free, more with your {sw}. Spell H-O-U-N-D for multiball.</Text>
+        <Text style={styles.note}>Join to play: three balls a day free, more with your {sw}. Spell H-O-U-N-D for multiball.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
@@ -118,6 +118,10 @@ export function PinballCard({
             {ready > 1 ? ` · ${ready} balls ready` : ''}
           </Text>
         </Pressable>
+      )}
+
+      {state && !state.isGlobal && state.players === 2 && board && board.rows.length === 2 && (
+        <HeadToHead rows={board.rows} styles={styles} colors={colors} />
       )}
 
       <View style={styles.tabs}>
@@ -157,6 +161,43 @@ export function PinballCard({
   );
 }
 
+// One on one (Steve, Dec 2026: "can pinball also be a 1 on 1 game"): you
+// and your friend side by side, today and over the days, and who leads.
+function HeadToHead({ rows, styles, colors }: { rows: PinballBoard['rows']; styles: ReturnType<typeof makeStyles>; colors: Palette }) {
+  const me = rows.find((r) => r.isMe) ?? rows[0];
+  const them = rows.find((r) => r !== me) ?? rows[1];
+  const gap = me.total - them.total;
+  const line =
+    me.total === 0 && them.total === 0
+      ? 'No balls yet. First ball sets the pace.'
+      : gap > 0
+        ? `You lead by ${gap.toLocaleString()}`
+        : gap < 0
+          ? `${them.name} leads by ${(-gap).toLocaleString()}`
+          : 'All square';
+  const side = (r: (typeof rows)[number], mine: boolean) => (
+    <View style={[styles.vsSide, mine && { backgroundColor: withAlpha(colors.accent, 0.14) }]}>
+      <Text style={styles.vsName} numberOfLines={1}>
+        {mine ? 'You' : r.name}
+      </Text>
+      <Text style={styles.vsTotal}>{r.total.toLocaleString()}</Text>
+      <Text style={styles.sub}>
+        today {r.today.toLocaleString()} · best {r.bestBall.toLocaleString()}
+      </Text>
+    </View>
+  );
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={styles.vsRow}>
+        {side(me, true)}
+        <Text style={styles.vs}>vs</Text>
+        {side(them, false)}
+      </View>
+      <Text style={[styles.note, { textAlign: 'center' }]}>{line}</Text>
+    </View>
+  );
+}
+
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     h: { fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
@@ -178,5 +219,10 @@ function makeStyles(colors: Palette) {
     name: { flex: 1, fontSize: 14, color: colors.text },
     sub: { fontSize: 11.5, color: withAlpha(colors.text, 0.55) },
     total: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text, minWidth: 56, textAlign: 'right' },
+    vsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    vsSide: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.05) },
+    vsName: { fontSize: 13, color: withAlpha(colors.text, 0.75) },
+    vsTotal: { fontFamily: font.heading, fontSize: 22, color: colors.text },
+    vs: { fontFamily: font.headingSemibold, fontSize: 13, color: withAlpha(colors.text, 0.5) },
   });
 }

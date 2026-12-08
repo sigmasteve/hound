@@ -1,9 +1,9 @@
--- 0353: Hound Pinball. Publishing and setup, the free ball and balls from
+-- 0353: Hound Pinball (with 0354's three free balls). Publishing and setup, the free ball and balls from
 -- Move points, Ball save from cardio, the phone's ball checked against the
 -- time it took, the replay's say (lower is kept), Paw Coins in a Global
 -- only, the best ball or the total a day, the shop, the board, the end, a
 -- friends' game and a community one, and Admin.
-select plan(46);
+select plan(49);
 
 select tests.new_user('Ada', true) as ada \gset
 select tests.new_user('Ann') as ann \gset
@@ -46,11 +46,12 @@ reset role;
 select tests.sign_in(:'ann');
 set local role authenticated;
 select public.pinball_state(:'g', 1000) as st \gset
-select is(((:'st'::jsonb) ->> 'balls_open')::int, 1, '1,000 Move points: the free ball');
+select is(((:'st'::jsonb) ->> 'balls_open')::int, 3, '1,000 Move points: the three free balls (0354)');
 select is(((:'st'::jsonb) ->> 'next_ball_at')::int, 1500, '... the next at 1,500');
 select is((:'st'::jsonb) -> 'perks' -> 'save', 'false'::jsonb, 'No cardio: no Ball save');
 select public.pinball_ball_start(:'g') as b1 \gset
 select is(((:'b1'::jsonb) ->> 'ball')::int, 1, 'Ball 1');
+select is((:'b1'::jsonb) -> 'hound', '{"every": 20000, "topSec": 10, "scoreSec": 8, "topUpSec": 6}'::jsonb, '... handed the Hound stopper''s numbers (0354)');
 select is(((:'b1'::jsonb) ->> 'seed')::int, hashtext(:'g' || ':' || :'ann' || ':' || :'today' || ':1'), '... with its seed');
 select throws_ok(format($q$select public.pinball_ball_finish(%s, '[]'::jsonb, 5000, 6000)$q$, (:'b1'::jsonb) ->> 'ball_id'),
   'That ball finished faster than it was played.', 'A 50-second ball can''t end at once');
@@ -58,8 +59,6 @@ select throws_ok(format($q$select public.pinball_ball_finish(%s, '[]'::jsonb, 90
   'That''s more than a ball that long can score.', 'Nor score more than its time allows');
 select public.pinball_ball_finish(((:'b1'::jsonb) ->> 'ball_id')::bigint, '[[0,5,80],[40,1],[52,2]]'::jsonb, 12000, 300, '{"jackpots":0,"hounds":1}'::jsonb) as f1 \gset
 select is(((:'f1'::jsonb) ->> 'coins')::int, 6, 'A Global pays score / 2,000 in Paw Coins');
-select throws_ok(format($q$select public.pinball_ball_start(%L)$q$, :'g'), 'Ball 2 comes at 1,500 Move points.', 'Ball 2 waits for Move points');
-select is((public.pinball_state(:'g', 3100) ->> 'balls_left')::int, 2, '3,100 Move points: two more balls');
 select public.pinball_ball_start(:'g') as b2 \gset
 reset role;
 select is((select balance from public.paw_wallets where user_id = :'ann'), 6, '... into the Prize Counter''s wallet');
@@ -77,6 +76,8 @@ set local role authenticated;
 select public.pinball_ball_finish(((:'b3'::jsonb) ->> 'ball_id')::bigint, '[]'::jsonb, 40000, 9000, '{"jackpots":1}'::jsonb) as f3 \gset
 select is(public.pinball_day_score(:'g', :'ann', :'today'), 40000, 'The day is the best ball');
 select is((public.pinball_state(:'g') ->> 'balls_left')::int, 0, 'All three used');
+select throws_ok(format($q$select public.pinball_ball_start(%L)$q$, :'g'), 'Ball 4 comes at 1,500 Move points.', 'Ball 4 waits for Move points');
+select is((public.pinball_state(:'g', 3100) ->> 'balls_left')::int, 2, '3,100 Move points: two more balls');
 reset role;
 
 -- ── The replay ──
@@ -104,8 +105,10 @@ select tests.sign_in(:'bob');
 set local role authenticated;
 select public.pinball_ball_start(:'g') as bb \gset
 select is(((:'bb'::jsonb) ->> 'saves')::int, 1, 'Bob''s ride: his ball has a Ball save');
-select public.pinball_ball_finish(((:'bb'::jsonb) ->> 'ball_id')::bigint, '[]'::jsonb, 9000, 300) as fb \gset
+select public.pinball_ball_finish(((:'bb'::jsonb) ->> 'ball_id')::bigint, '[]'::jsonb, 9000, 300, '{"v":2}'::jsonb) as fb \gset
 reset role;
+
+select is((select v from public.pinball_balls where id = ((:'bb'::jsonb) ->> 'ball_id')::bigint), 2, 'A ball keeps the rules version it was played with (0354)');
 
 -- ── The shop ──
 
@@ -180,6 +183,7 @@ set local role authenticated;
 select ok((public.admin_pinball_overview() ->> 'balls_7d')::int >= 6, 'Admin counts the balls');
 select is((public.admin_pinball_overview() -> 'checks_7d' ->> 'fixed')::int, 1, '... and the replays that fixed one');
 select is((public.admin_set_pinball_config('{"per_ball":2000}'::jsonb) ->> 'per_ball')::int, 2000, 'Admin sets the numbers');
+select is((public.admin_set_pinball_config('{"hound_score_secs":5,"hound_top_up_secs":0}'::jsonb) ->> 'hound_score_secs')::int, 5, '... the Hound stopper''s too');
 reset role;
 select tests.sign_in(:'ann');
 set local role authenticated;

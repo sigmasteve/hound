@@ -237,7 +237,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   football: 'Punt, pass, kick and Breakaway runs every day. Most points wins.',
   bowling: 'A game of bowling every day: swipe to roll, Move points open the frames. Most pins wins.',
   ramproll: 'An arcade lane: flick nine balls a game into the rings. Your best game a day counts.',
-  pinball: 'A pinball table in 3D: a free ball a day, Move points add more. Spell H-O-U-N-D for multiball.',
+  pinball: 'A pinball table in 3D: 3 free balls a day, Move points add more. Spell H-O-U-N-D for multiball.',
   puttputt: '18 holes of mini golf in 3D, opened by Move points. Lowest to par wins.',
   breakaway: 'Run back the kickoff through 12 tacklers. Your best run a day counts.',
   bout: 'Boxing, one on one: punch, slip, set your guard. A round a day.',
@@ -577,6 +577,8 @@ export function CreateScreen({
   const [rampHighText, setRampHighText] = useState(String(DEFAULT_RAMP_PRIZES.highGame));
   // Hound Pinball (0353): a day's best ball or all its balls, and 4th-10th's Bones.
   const [pinballDayScore, setPinballDayScore] = useState<DayScore>('best');
+  // Hound Pinball one on one (Steve, Dec 2026: "can pinball also be a 1 on 1 game"): one friend, head to head.
+  const [pinballDuel, setPinballDuel] = useState(false);
   const [pinballTop10Text, setPinballTop10Text] = useState(String(DEFAULT_PINBALL_PRIZES.top10));
   // Putt-Putt (0331): 3 holes a day or Unlimited, and Bones past the top
   // three and for every hole in one.
@@ -858,9 +860,21 @@ export function CreateScreen({
   // Offered and matching the search and filters, before Bones.
   const kindMatching = (k: ChallengeKind) => kindOffered(k) && pickMatches(k, pick, pickText(k));
   const kindShown = (k: ChallengeKind) => kindMatching(k) && (!readyOnly || lockedAt(k) === null);
+  // A game can sit in two groups (Hound Pinball: Play it yourself and One
+  // on one); in the flat, filtered list it shows once.
+  const seenKinds = new Set<ChallengeKind>();
   const visibleGroups = CHALLENGE_GROUPS.map((g) => ({
     ...g,
-    sections: g.sections.map((sec) => ({ ...sec, kinds: sec.kinds.filter(kindShown) })).filter((sec) => sec.kinds.length > 0),
+    sections: g.sections
+      .map((sec) => ({
+        ...sec,
+        kinds: sec.kinds.filter((k) => {
+          if (!kindShown(k) || (filtering && seenKinds.has(k))) return false;
+          seenKinds.add(k);
+          return true;
+        }),
+      }))
+      .filter((sec) => sec.kinds.length > 0),
   })).filter((g) => g.sections.length > 0);
   const scrollRef = useRef<ScrollView>(null);
   const insets = useSafeAreaInsets();
@@ -932,7 +946,7 @@ export function CreateScreen({
   const toggleFriend = (userId: string) => {
     // Tic-Tac-Go and Rally singles are strictly 1v1 — picking someone
     // replaces the last pick.
-    if (draftType === 'tictacgo' || draftType === 'horse' || draftType === 'bout' || draftType === 'chess' || (draftType === 'golf' && golfFormat === 'match') || (draftType === 'rally' && !rallyDoubles)) {
+    if (draftType === 'tictacgo' || draftType === 'horse' || draftType === 'bout' || draftType === 'chess' || (draftType === 'golf' && golfFormat === 'match') || (draftType === 'rally' && !rallyDoubles) || (draftType === 'pinball' && pinballDuel)) {
       setInvited((cur) => (cur.includes(userId) ? [] : [userId]));
       setRallyPartnerId(null);
       return;
@@ -1391,8 +1405,8 @@ export function CreateScreen({
       setStep(1);
       return;
     }
-    if ((draftType === 'tictacgo' || draftType === 'horse' || draftType === 'bout' || (draftType === 'chess' && chessOpp === 'friend') || (draftType === 'golf' && golfFormat === 'match') || (draftType === 'rally' && !rallyDoubles)) && invited.length !== 1) {
-      setSaveError(draftType === 'golf' ? 'Match play is one on one: pick one friend.' : draftType === 'bout' ? 'A Hound Bout is one on one: pick one friend to fight.' : draftType === 'chess' ? 'Hound Chess is one on one: pick one friend, or play the Hound bot.' : 'Pick one friend to play against.');
+    if ((draftType === 'tictacgo' || draftType === 'horse' || draftType === 'bout' || (draftType === 'chess' && chessOpp === 'friend') || (draftType === 'golf' && golfFormat === 'match') || (draftType === 'rally' && !rallyDoubles) || (draftType === 'pinball' && pinballDuel && !global && !community)) && invited.length !== 1) {
+      setSaveError(draftType === 'golf' ? 'Match play is one on one: pick one friend.' : draftType === 'pinball' ? 'One on one: pick one friend to play against.' : draftType === 'bout' ? 'A Hound Bout is one on one: pick one friend to fight.' : draftType === 'chess' ? 'Hound Chess is one on one: pick one friend, or play the Hound bot.' : 'Pick one friend to play against.');
       return;
     }
     if (draftType === 'rally' && rallyDoubles && (!rallyPartnerId || invited.length !== 3)) {
@@ -2007,7 +2021,15 @@ export function CreateScreen({
                   return (
                     <Pressable
                       key={t.id}
-                      onPress={() => (locked ? setLockedSheet(t.id) : setDraftType(t.id))}
+                      onPress={() => {
+                        if (locked) {
+                          setLockedSheet(t.id);
+                          return;
+                        }
+                        // Hound Pinball from One on one starts as 1 on 1.
+                        if (t.id === 'pinball') setPinballDuel(group.id === 'one');
+                        setDraftType(t.id);
+                      }}
                       style={[styles.typeRow, picked && styles.typeRowOn]}
                       accessibilityRole="button"
                       accessibilityLabel={locked ? `${t.name}, locked: opens at ${unlockBones} ${currencyName} earned` : t.name}
@@ -2716,6 +2738,31 @@ export function CreateScreen({
 
           {draftType === 'pinball' && (
             <View style={styles.huntBlock}>
+              {!global && !community && (
+                <>
+                  <Text style={styles.friendName}>Who’s playing</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {[false, true].map((duel) => {
+                      const on = pinballDuel === duel;
+                      return (
+                        <Pressable
+                          key={String(duel)}
+                          onPress={() => {
+                            setPinballDuel(duel);
+                            if (duel) setInvited((cur) => cur.slice(0, 1));
+                          }}
+                          style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 10, backgroundColor: on ? colors.accent : withAlpha(colors.text, 0.08) }}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: on }}
+                        >
+                          <Text style={{ fontSize: 13.5, color: on ? '#fff' : colors.text }}>{duel ? '1 on 1' : 'Friends or just me'}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {pinballDuel && <Text style={styles.footNote}>You against one friend: the game shows you head to head, today and over the days.</Text>}
+                </>
+              )}
               <Text style={styles.friendName}>How a day counts</Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 {(['best', 'total'] as DayScore[]).map((d) => {
@@ -2739,7 +2786,7 @@ export function CreateScreen({
                   : 'Each day adds up all your balls: more Move points, more balls, more points.'}
               </Text>
               <Text style={styles.huntBlockNote}>
-                A pinball table in 3D: one ball a day free, then one per 1,500 Move points, up to 5. It needs Hound 1.3.0: anyone on an older
+                A pinball table in 3D: three balls a day free, then one per 1,500 Move points, up to 7. It needs Hound 1.3.0: anyone on an older
                 version sees the board and how to update.
               </Text>
             </View>
@@ -3541,7 +3588,7 @@ export function CreateScreen({
                 else rows.push(['Also', 'Paw Coins come with Global games only']);
               }
               if (draftType === 'pinball') {
-                rows.push(['Balls', '1 free a day, then 1 per 1,500 Move points, up to 5']);
+                rows.push(['Balls', '3 free a day, then 1 per 1,500 Move points, up to 7']);
                 rows.push(['A day', pinballDayScore === 'total' ? 'Every ball adds up' : 'The best ball counts']);
                 if (global) rows.push(['Also', `4th–10th ${bonesOf(pinballTop10Text, 500)} · 10 a Jackpot · Paw Coins every ball`]);
                 else rows.push(['Also', 'Paw Coins come with Global games only']);

@@ -5,7 +5,8 @@
 //   the phone        src/pinball/ plays a ball live with it, 120 ticks a
 //                    second, and draws the table from its state (the 3D
 //                    world reads TABLE for where everything is).
-//   the server       supabase/functions/pinball-check replays the inputs
+//   the server       supabase/functions/pinball-check (this file's folder,
+//                    so the function deploys as one folder) replays the inputs
 //                    the phone sent (the flips, launches and nudges, by
 //                    tick) with the same rules and keeps that score.
 //
@@ -19,7 +20,8 @@
 // wall, 20 the right, the shooter lane 18.6 to 20), y up the table (0 the
 // drain, 42 the top). Gravity is the playfield's 6.5° slope.
 
-export const PB_VERSION = 1;
+// 2 (0354): the Hound stopper.
+export const PB_VERSION = 2;
 export const PB_HZ = 120;
 export const PB_MAX_SECONDS = 300;
 export const PB_MAX_TICKS = PB_HZ * PB_MAX_SECONDS;
@@ -51,6 +53,7 @@ export const PTS = {
   target: 750,
   targets: 3000,
   spin: 50,
+  houndSave: 250,
   bonusRamp: 500,
   bonusTarget: 100,
   bonusLane: 200,
@@ -130,6 +133,32 @@ const RAMP_TICKS = 144;
 const HOLE_TICKS = 72;
 const SHOOTER = { x: 19.3, y: 1.4 };
 export const SAVE_SECONDS = 20;
+// The Hound stopper (0354; Steve, Dec 2026: "bonuses which may pull up the
+// Hound as a stopper, based on certain point totals or positions over
+// time"): your hound rises between the flippers and bats back a ball going
+// down the middle. Every `every` points raises it for `scoreSec`, and every
+// `topSec` the ball spends in the top half (y above HOUND_TOP_Y, all told)
+// for `topUpSec`: Admin's numbers (pinball_config), handed to each ball when
+// it starts and kept with it, so the replay uses the same. Up to HOUND_MAX_SECONDS
+// at once.
+const HOUND = { x: 9.3, y: 2.3, r: 0.72 };
+export const HOUND_TOP_Y = 21;
+export type HoundRules = { every: number; scoreSec: number; topSec: number; topUpSec: number };
+export const HOUND_DEFAULT: HoundRules = { every: 20000, scoreSec: 8, topSec: 10, topUpSec: 6 };
+// Within reason, whatever a ball was handed. 0 seconds turns that half off.
+function houndRules(h?: Partial<HoundRules> | null): HoundRules {
+  const n = (v: unknown, d: number, lo: number, hi: number) => {
+    const x = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : d;
+    return Math.max(lo, Math.min(hi, x));
+  };
+  return {
+    every: n(h?.every, HOUND_DEFAULT.every, 1000, 1000000),
+    scoreSec: n(h?.scoreSec, HOUND_DEFAULT.scoreSec, 0, 30),
+    topSec: n(h?.topSec, HOUND_DEFAULT.topSec, 1, 120),
+    topUpSec: n(h?.topUpSec, HOUND_DEFAULT.topUpSec, 0, 30),
+  };
+}
+const HOUND_MAX_SECONDS = 30;
 
 // What the 3D world draws.
 export const TABLE = {
@@ -151,6 +180,7 @@ export const TABLE = {
   shooter: SHOOTER,
   rampExit: { x: 16.4, y: 10.5 },
   rampTicks: RAMP_TICKS,
+  hound: HOUND,
 };
 
 // ── Fixed maths ──
@@ -218,10 +248,21 @@ export type PbState = {
   launched: boolean;
   over: boolean;
   bonus: number;
+  // The Hound stopper: up until this tick; the next score that raises it;
+  // ticks spent up top toward the next; whether it's up now (for its events).
+  hound: HoundRules;
+  houndUntil: number;
+  houndNext: number;
+  topTicks: number;
+  houndUp: boolean;
+  houndSaves: number;
   events: PbEvent[];
 };
 
-export function pbCreate(opts: { seed: number; saves: number; nudges: number }): PbState {
+export type PbOpts = { seed: number; saves: number; nudges: number; hound?: Partial<HoundRules> | null };
+
+export function pbCreate(opts: PbOpts): PbState {
+  const hound = houndRules(opts.hound);
   return {
     v: PB_VERSION,
     tick: 0,
@@ -250,6 +291,12 @@ export function pbCreate(opts: { seed: number; saves: number; nudges: number }):
     launched: false,
     over: false,
     bonus: 0,
+    houndUntil: 0,
+    hound,
+    houndNext: hound.every,
+    topTicks: 0,
+    houndUp: false,
+    houndSaves: 0,
     events: [],
   };
 }
@@ -352,6 +399,40 @@ function hitSeg(s: PbState, b: Ball, g: Seg, r: number): boolean {
     return true;
   }
   return false;
+}
+
+// The Hound stopper: a post between the flippers while it's up. It bats a
+// ball back up toward them.
+function hitHound(s: PbState, b: Ball) {
+  const dx = b.x - HOUND.x;
+  const dy = b.y - HOUND.y;
+  const R = BALL_R + HOUND.r;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= R * R) return;
+  const d = Math.sqrt(d2) || 1e-6;
+  const nx = dx / d;
+  const ny = dy / d;
+  b.x = HOUND.x + nx * R;
+  b.y = HOUND.y + ny * R;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) {
+    b.vx -= 1.5 * vn * nx;
+    b.vy -= 1.5 * vn * ny;
+    const out = b.vx * nx + b.vy * ny;
+    if (out < 45) {
+      b.vx += nx * (45 - out);
+      b.vy += ny * (45 - out);
+    }
+    s.houndSaves++;
+    add(s, 'houndSave', PTS.houndSave);
+  }
+}
+
+function raiseHound(s: PbState, seconds: number, why: string) {
+  const from = Math.max(s.houndUntil, s.tick);
+  s.houndUntil = Math.min(s.tick + HOUND_MAX_SECONDS * PB_HZ, from + seconds * PB_HZ);
+  s.houndUp = true;
+  s.events.push({ k: 'houndUp', n: seconds, i: why === 'score' ? 0 : 1 });
 }
 
 function hitCirc(s: PbState, b: Ball, c: Circ) {
@@ -600,6 +681,7 @@ export function pbTick(s: PbState, inputs?: PbInput[]) {
       for (const c of BUMPERS) hitCirc(s, b, c);
       hitFlipper(s, b, 0);
       hitFlipper(s, b, 1);
+      if (s.houndUntil > s.tick) hitHound(s, b);
       if (b.holdOff > 0) b.holdOff--;
       sensors(s, b, px, py);
     }
@@ -646,6 +728,23 @@ export function pbTick(s: PbState, inputs?: PbInput[]) {
     s.multiball = false;
     s.events.push({ k: 'multiballOver' });
   }
+  // The Hound stopper: points and time up top raise it; it goes down when its time is up.
+  if (!s.over) {
+    let up = false;
+    for (const b of s.balls) if ((b.mode === 'play' && b.y > HOUND_TOP_Y) || b.mode === 'ramp' || b.mode === 'hole') up = true;
+    if (up && ++s.topTicks >= s.hound.topSec * PB_HZ) {
+      s.topTicks = 0;
+      if (s.hound.topUpSec > 0) raiseHound(s, s.hound.topUpSec, 'top');
+    }
+    while (s.score >= s.houndNext) {
+      s.houndNext += s.hound.every;
+      if (s.hound.scoreSec > 0) raiseHound(s, s.hound.scoreSec, 'score');
+    }
+    if (s.houndUp && s.houndUntil <= s.tick) {
+      s.houndUp = false;
+      s.events.push({ k: 'houndDown' });
+    }
+  }
   // Drop the gone ones once there's no reference left to keep.
   if (s.balls.length > 1) s.balls = s.balls.filter((b) => b.mode !== 'gone');
 
@@ -671,17 +770,18 @@ export type PbResult = {
   bonus: number;
   saveUsed: number;
   nudgesUsed: number;
+  houndSaves: number;
 };
 
 export function pbResult(s: PbState): PbResult {
   return {
     v: s.v, score: s.score, ticks: s.tick, jackpots: s.jackpots, ramps: s.ramps, hounds: s.hounds,
-    targets: s.targetsHit, mult: s.mult, bonus: s.bonus, saveUsed: s.saveUsed, nudgesUsed: s.nudgesUsed,
+    targets: s.targetsHit, mult: s.mult, bonus: s.bonus, saveUsed: s.saveUsed, nudgesUsed: s.nudgesUsed, houndSaves: s.houndSaves,
   };
 }
 
 // The server's replay: the same ball from its seed and the phone's inputs.
-export function pbReplay(opts: { seed: number; saves: number; nudges: number }, inputs: PbInput[]): PbResult {
+export function pbReplay(opts: PbOpts, inputs: PbInput[]): PbResult {
   const s = pbCreate(opts);
   const sorted = inputs
     .filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]))
