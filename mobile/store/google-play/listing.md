@@ -241,6 +241,40 @@ advertising, never sold, never shared with third parties; the privacy
 policy's health-data section covers it; the app shows a permissions
 rationale screen (the Health Connect plugin's rationale activity).
 
+#### Steps: the full answer
+
+1.3.0's review (Dec 8, 2026) refused the Steps answer: "Insufficient
+Information to Verify Health Connect Usage ... do not clearly explain
+their specific purpose, the corresponding in-app feature, and the direct
+benefit to the user: StepsCadence/Steps". The table's one line is too
+short for the Console; each answer names the feature, what it does with
+the data, and the benefit. Steps' answer (cut item 4, then the last
+sentence, if the box is shorter):
+
+> Hound is a step-tracking and fitness challenge app, and steps are its
+> core data. It reads the user's daily step count from Health Connect so
+> they never have to type their steps in. Hound only reads steps; it
+> never writes them.
+>
+> In-app features that use Steps:
+> 1. Today screen: the Steps ring shows today's steps against the user's
+>    daily step goal (for example "7,347 of 10,000") and their goal streak.
+> 2. Step challenges with friends: Step Race, Daily Streak and the other
+>    step challenges rank players by their daily steps on a leaderboard.
+> 3. Move points: today's steps plus logged workouts make the user's Move
+>    total, shown on Today and on the Move screen.
+> 4. Stats & records: a chart of the user's last 30 days of steps.
+>
+> Benefit to the user: every walk counts automatically toward their own
+> goal and their challenges with friends, with no manual logging. Hound
+> reads only today's and recent days' steps. They are shown to the user,
+> and to friends in the same challenge on its leaderboard. They are never
+> sold or used for advertising.
+
+If the form asks for a video: a short screen recording, unlisted on
+YouTube, opening Hound on Today's Steps ring and then a step challenge's
+leaderboard. A data type refused later gets an answer in the same shape.
+
 ### Advertising ID
 
 Yes, the app uses the advertising ID (AdMob). The AD_ID permission is in
