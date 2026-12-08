@@ -214,6 +214,22 @@ showing, until the Pack Activity ends." There is no background location
 permission, so no background-location declaration is needed. Activity
 recognition counts live steps during a Pack Activity.
 
+App content → *Location permissions* (asked again for 1.3.0, Dec 2026):
+which features need `ACCESS_FINE_LOCATION`? Tick **Live tracking** (a
+walk, run, hike or ride recorded in Hound; a Pack Activity's live map)
+and **Geofencing (area-specific actions)** (a Pack Activity's bones,
+picked up only once you reach them). Why coarse location isn't enough:
+
+> Hound uses precise location only while the user is recording a walk,
+> run, hike or ride, or is in a Pack Activity they joined. Recording
+> draws the route on a map and measures its distance and pace, which
+> needs GPS to within a few metres; approximate location (about 2 km)
+> can't measure a walk. In a Pack Activity, each member's spot shows on
+> that group's live map, and bones placed on the map can be picked up
+> only once the user walks to them, a few metres away. Location stops
+> when the recording or the Pack Activity ends, and Hound has no
+> background location permission.
+
 ### Government apps, Financial features
 
 No, and none.
