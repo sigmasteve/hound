@@ -18,8 +18,8 @@ import type { PinballGame } from './game';
 //
 // The table in inches (x across, y up it) becomes metres here: X = (x -
 // 10) / 10 and Z = -y / 10, so the far end is away from the camera. The
-// camera sits behind the flippers, a little up, and leans up the table as
-// the ball goes up it. Every look has the same shapes in its own colours.
+// camera sits behind the flippers, a little up, and holds still on the
+// whole table, so the flippers are always in view. Every look has the same shapes in its own colours.
 
 const S = 0.1;
 const WALL_H = 0.11;
@@ -97,8 +97,8 @@ export class PinballWorld {
   private word = '';
   private wordUntil = 0;
   private t = 0;
-  private camZ = 1.4;
-  private lookZ = -1.6;
+  private readonly camZ = 1.4;
+  private readonly lookZ = -1.6;
   private houndHop = 0;
   private sponsor: string | null;
 
@@ -420,13 +420,9 @@ export class PinballWorld {
     const s = g?.state;
     if (s) this.draw(s, dt);
 
-    // The camera leans up the table after the highest ball.
-    let top = 8;
-    if (s) for (const b of s.balls) if (b.mode !== 'gone') top = Math.max(top, b.mode === 'ramp' ? 30 : b.y);
-    const f = Math.max(0, Math.min(1, (top - 10) / 26));
-    const k = Math.min(1, dt * 3);
-    this.camZ += (1.4 - 0.45 * f - this.camZ) * k;
-    this.lookZ += (-1.6 - 0.75 * f - this.lookZ) * k;
+    // The camera holds still on the whole table (Steve's recordings, Dec
+    // 2026: leaning up after the ball pushed the flippers off the screen
+    // just as it came back down).
     camera.position.set(0, 2.45, this.camZ);
     camera.lookAt(0, 0, this.lookZ);
   }

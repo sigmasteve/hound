@@ -3,7 +3,7 @@ import { canCountMove, moveBonusSport } from '../challenges/scoring';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Slider from '@react-native-community/slider';
 import {
   ArrowLeftIcon,
@@ -863,6 +863,7 @@ export function CreateScreen({
     sections: g.sections.map((sec) => ({ ...sec, kinds: sec.kinds.filter(kindShown) })).filter((sec) => sec.kinds.length > 0),
   })).filter((g) => g.sections.length > 0);
   const scrollRef = useRef<ScrollView>(null);
+  const insets = useSafeAreaInsets();
   // Play again: the last three kinds of game you made yourself (not ones
   // you were invited to), newest first, with the last one's name. Only
   // for a friends' challenge, and only games this list offers.
@@ -4251,8 +4252,11 @@ export function CreateScreen({
         </View>
       )}
 
+    </ScrollView>
+    {/* Pinned under the form (Steve, Dec 2026: "the Continue button is way at the bottom"): Back and
+        Continue / Start are always in view, whatever the step's length. */}
+    <View style={[styles.pinnedBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       {saveError && <Text style={styles.saveError}>{saveError}</Text>}
-
       <View style={styles.footer}>
         {step > 1 ? (
           <Button
@@ -4294,7 +4298,7 @@ export function CreateScreen({
           }}
         />
       </View>
-    </ScrollView>
+    </View>
     {lockedSheet && unlockGates[lockedSheet] !== undefined && (
       <LockedGameSheet
         name={CHALLENGE_TYPES.find((ct) => ct.id === lockedSheet)?.name ?? 'This game'}
@@ -4515,7 +4519,8 @@ function makeStyles(colors: Palette) {
     footNote: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     friendsLoadingRow: { paddingVertical: 20, alignItems: 'center' },
     saveError: { fontSize: 12.5, color: colors.amber, textAlign: 'center' },
-    footer: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6 },
+    footer: { flexDirection: 'row', justifyContent: 'space-between' },
+    pinnedBar: { gap: 8, paddingHorizontal: 16, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.15), backgroundColor: colors.bg },
   });
 }
 
