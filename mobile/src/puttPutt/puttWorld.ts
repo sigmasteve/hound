@@ -103,11 +103,14 @@ interface Playback {
   ended: number;
 }
 
+export type PuttView = 'ball' | 'top' | 'hole';
+
 export class PuttWorld {
   root = new THREE.Group();
   sky = THEMES.yard.sky;
   onEvent: (e: PuttWorldEvent) => void = () => {};
-  view: 'ball' | 'hole' = 'ball';
+  // 'ball' behind the ball, 'top' looking down on it, 'hole' the whole hole.
+  view: PuttView = 'ball';
   yaw = 0;
 
   private hole: PuttHole | null = null;
@@ -801,7 +804,7 @@ export class PuttWorld {
 
   // Your hound beside the ball, on the screen's left of it, facing it.
   private placeHound() {
-    const yaw = this.view === 'ball' ? this.viewYaw() : this.hole ? Math.atan2(this.aimPoint()[0] - this.pos[0], this.aimPoint()[1] - this.pos[1]) : 0;
+    const yaw = this.view !== 'hole' ? this.viewYaw() : this.hole ? Math.atan2(this.aimPoint()[0] - this.pos[0], this.aimPoint()[1] - this.pos[1]) : 0;
     const lx = Math.cos(yaw);
     const lz = -Math.sin(yaw);
     this.hound.position.set(this.pos[0] + lx * 0.65, FELT_Y, this.pos[1] + lz * 0.65);
@@ -811,13 +814,13 @@ export class PuttWorld {
 
   turn(d: number) {
     this.yaw += d;
-    this.view = 'ball';
+    if (this.view === 'hole') this.view = 'ball';
     if (!this.isPlaying()) this.placeHound();
   }
 
-  setView(v: 'ball' | 'hole') {
+  setView(v: PuttView) {
+    if (v === 'ball' && this.view === 'hole') this.yaw = 0;
     this.view = v;
-    if (v === 'ball') this.yaw = 0;
     if (!this.isPlaying()) this.placeHound();
   }
 
@@ -841,7 +844,7 @@ export class PuttWorld {
   playPutt(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number]) {
     this.aim(null);
     this.swing = 0.25;
-    this.rollYaw = this.view === 'ball' ? this.viewYaw() : this.rollYaw;
+    this.rollYaw = this.view !== 'hole' ? this.viewYaw() : this.rollYaw;
     this.play = { path: path.length ? path : [this.pos], events, outcome, rest, t: -0.15, fired: 0, ended: 0 };
   }
 
@@ -885,6 +888,10 @@ export class PuttWorld {
     const sx = Math.sin(yaw);
     const sz = Math.cos(yaw);
     const [bx, bz] = this.play ? [this.ball.position.x, this.ball.position.z] : this.pos;
+    // Above: high over the ball, looking nearly straight down on it, so
+    // nothing on the course can stand between (Steve, Dec 2026: the ball
+    // under the Doghouse's roof on hole 2).
+    if (this.view === 'top') return { pos: new THREE.Vector3(bx - sx * 1.6, 10.5, bz - sz * 1.6), look: new THREE.Vector3(bx + sx * 0.9, 0, bz + sz * 0.9) };
     return { pos: new THREE.Vector3(bx - sx * 4.4, 6.4, bz - sz * 4.4), look: new THREE.Vector3(bx + sx * 3.5, 0, bz + sz * 3.5) };
   }
 
@@ -919,7 +926,7 @@ export class PuttWorld {
       const ez = bz - az;
       const L2 = ex * ex + ez * ez || 1;
       const t = Math.max(0, Math.min(1, ((b.x - ax) * ex + (b.z - az) * ez) / L2));
-      const near = this.view === 'ball' && Math.hypot(b.x - (ax + ex * t), b.z - (az + ez * t)) < b.r;
+      const near = this.view !== 'hole' && Math.hypot(b.x - (ax + ex * t), b.z - (az + ez * t)) < b.r;
       const op = near ? 0.28 : 1;
       if (op === b.op) continue;
       b.op = op;
@@ -930,6 +937,10 @@ export class PuttWorld {
         mat.transparent = op < 1;
         mat.opacity = op;
         mat.depthWrite = op === 1;
+        // A material drawn solid was built with its alpha fixed at 1
+        // (three's OPAQUE), so it has to be rebuilt to fade: without this
+        // the Doghouse stayed solid over the ball on a phone (Dec 2026).
+        mat.needsUpdate = true;
         mesh.castShadow = op === 1;
       });
     }

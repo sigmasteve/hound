@@ -2,7 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } fr
 import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
-import { PuttWorld, type PuttWorldEvent } from './puttWorld';
+import { PuttWorld, type PuttView, type PuttWorldEvent } from './puttWorld';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { PuttEvent, PuttHole } from '../challenges/puttApi';
 
@@ -22,7 +22,7 @@ export interface PuttHandle {
   play(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number]): void;
   phase(): number;
   turn(d: number): void;
-  setView(v: 'ball' | 'hole'): void;
+  setView(v: PuttView): void;
   playing(): boolean;
 }
 

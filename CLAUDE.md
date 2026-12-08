@@ -358,8 +358,11 @@ windmill and props; the app draws whatever hole `putt_state` sends
 require). The server rolls every putt (`putt_sim`: 120 steps a second,
 angle and power, and the windmill's phase as the phone showed it) and
 returns the path at 20 a second; the phone only plays it back. Drag back
-from anywhere like a slingshot; ⟲ ⟳ and Whole hole turn the view; a
-building between the camera and the ball fades. The first hole each day is
+from anywhere like a slingshot; ⟲ ⟳ and Whole hole turn the view, and
+Above looks down on the ball (kept for the next hole; Steve, Dec 2026: the
+ball hid under hole 2's Doghouse); a building between the camera and the
+ball fades. Fading a material that was drawn solid needs `needsUpdate`
+(three builds a solid one with its alpha fixed at 1), or it stays solid. The first hole each day is
 free and every 2,000 Move points opens another (`putt_games.per_hole`), 3
 a day, or no cap with Unlimited (`putt_games.unlimited`, Create's switch).
 6 is the most on a hole, water is +1 and back, Back to the tee +1. The
