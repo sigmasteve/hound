@@ -8,7 +8,8 @@ import { getCelebratePrefs } from './prefs';
 // every goal is done, a pop for one goal, a sad trombone for a missed day.
 // Kennel Lanes' own (Dec 2026, synthesized for Hound): the ball's roll,
 // the pins' crash in three sizes, and a gutter ball. The rep coach's yip,
-// bark, whine and howl (0348).
+// bark, whine and howl (0348). Hound Pinball's flipper, bumper, ramp, drain
+// and multiball (0353, scripts/sounds/make_pinball_sounds.py).
 export type CelebrateSound =
   | 'party'
   | 'pop'
@@ -21,7 +22,12 @@ export type CelebrateSound =
   | 'repsYip'
   | 'repsBark'
   | 'repsWhine'
-  | 'repsHowl';
+  | 'repsHowl'
+  | 'pinballFlip'
+  | 'pinballBumper'
+  | 'pinballRamp'
+  | 'pinballDrain'
+  | 'pinballMultiball';
 
 const SOURCES: Record<CelebrateSound, number> = {
   party: require('../../assets/sounds/party.m4a'),
@@ -37,6 +43,12 @@ const SOURCES: Record<CelebrateSound, number> = {
   repsBark: require('../../assets/sounds/reps_bark.m4a'),
   repsWhine: require('../../assets/sounds/reps_whine.m4a'),
   repsHowl: require('../../assets/sounds/reps_howl.m4a'),
+  // Hound Pinball (0353, synthesized: scripts/sounds/make_pinball_sounds.py).
+  pinballFlip: require('../../assets/sounds/pinball_flip.m4a'),
+  pinballBumper: require('../../assets/sounds/pinball_bumper.m4a'),
+  pinballRamp: require('../../assets/sounds/pinball_ramp.m4a'),
+  pinballDrain: require('../../assets/sounds/pinball_drain.m4a'),
+  pinballMultiball: require('../../assets/sounds/pinball_multiball.m4a'),
 };
 
 let audioModeSet = false;

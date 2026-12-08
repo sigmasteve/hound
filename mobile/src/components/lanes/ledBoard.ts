@@ -148,3 +148,11 @@ export function drawSign(label: string, bg: string, fg: string): Pixels {
   centered(p, shown, w / 2, 2, fg, w - 4);
   return p;
 }
+
+// One letter on its own (Hound Pinball's lane lights, 0353): 5×7 dots in
+// a 7×9 square.
+export function drawGlyph(ch: string, bg: string, fg: string): Pixels {
+  const p = canvas(7, 9, bg);
+  text(p, ch, 1, 1, fg);
+  return p;
+}

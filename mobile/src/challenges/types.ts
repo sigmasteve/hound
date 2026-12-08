@@ -37,7 +37,9 @@ export type ChallengeKind =
   // Putt-Putt (0331).
   | 'puttputt'
   // Breakaway (0333/0334).
-  | 'breakaway';
+  | 'breakaway'
+  // Hound Pinball (0352/0353).
+  | 'pinball';
 
 // A hunt has exactly one Hunter and one or more Hunted — never set for
 // any other challenge kind. 'zombie' is a one-way transition a Hunted

@@ -87,6 +87,7 @@ export type ChallengeKind =
   | 'bowling'
   | 'ramproll'
   | 'puttputt'
+  | 'pinball'
   | 'breakaway'
   | 'bout'
   | 'titlebout'
@@ -326,6 +327,14 @@ export const CHALLENGE_TYPES: {
     tint: '#1f5a3a',
     iconColor: '#bff0c8',
   },
+  // A pinball table in 3D (0353_pinball.sql): a Global, or anyone's game.
+  {
+    id: 'pinball',
+    name: 'Hound Pinball',
+    desc: 'A pinball table in 3D: hold Launch to fire, touch the left or right half to flip. Spell H-O-U-N-D up top for multiball, take the Fetch ramp three times to light the Jackpot, and drop the bones for a bonus. One ball a day is free and every 1,500 Move points adds another, up to 5. Cardio Move points give a Ball save and strength Move points nudges. Each day counts your best ball (or all of them, as the game is made). New table looks for Bones in the shop. Needs Hound 1.3.0.',
+    tint: '#1b1d3a',
+    iconColor: '#ffb36b',
+  },
   // Global only (0334_breakaway.sql): Punt, Pass & Kick's kickoff return on its own.
   {
     id: 'breakaway',
@@ -411,7 +420,7 @@ export const CHALLENGE_GROUPS: {
   sub: string;
   sections: { title?: string; kinds: ChallengeKind[] }[];
 }[] = [
-  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'ramproll', 'hoops', 'baseball', 'horse'] }] },
+  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'ramproll', 'pinball', 'hoops', 'baseball', 'horse'] }] },
   { id: 'one', label: 'One on one', chip: '1 on 1', sub: 'You against one friend, turn by turn.', sections: [{ kinds: ['chess', 'tictacgo', 'rally', 'bout'] }] },
   {
     id: 'group',
