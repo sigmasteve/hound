@@ -31,6 +31,7 @@ const WHO: Partial<Record<ChallengeKind, PickWho[]>> = {
   golf: ['me', 'two', 'group'],
   puttputt: ['me', 'two', 'group'],
   ramproll: ['me', 'two', 'group'],
+  pinball: ['me', 'two', 'group'],
   hoops: ['teams', 'group'],
   baseball: ['teams', 'group'],
   horse: ['two'],
@@ -75,6 +76,7 @@ const WHAT: Partial<Record<ChallengeKind, Exclude<PickWhat, '3d'>>> = {
   golf: 'sports',
   puttputt: 'sports',
   ramproll: 'sports',
+  pinball: 'sports',
   hoops: 'sports',
   baseball: 'sports',
   horse: 'sports',
@@ -106,6 +108,7 @@ const WHAT: Partial<Record<ChallengeKind, Exclude<PickWhat, '3d'>>> = {
 // More words people search for, beyond the name and the lines Create shows.
 const WORDS: Partial<Record<ChallengeKind, string>> = {
   ramproll: 'skee ball skeeball arcade rings ramp',
+  pinball: 'pinball flipper flippers arcade multiball jackpot',
   puttputt: 'mini golf putt putt windmill',
   bowling: 'bowling lanes pins strike',
   shootout: 'soccer penalty kicks football goal',

@@ -393,7 +393,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Kennel Lanes, the Shootout and Breakaway) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Kennel Lanes, the Shootout and Breakaway) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -425,6 +425,44 @@ Bones a touchdown. Every build plays it: 3D on 1.3.0 (`HAS_3D`, the 3D
 switch kept on the phone; `breakaway/bkWorld.ts`, plain three.js behind
 `Breakaway3D.tsx`'s lazy require: the stadium, the big screen in dots),
 2D before (`breakaway/BkField2D.tsx`, FootballArt through `project()`).
+
+Hound Pinball (0352/0353, `PinballScreen.tsx`, kind `pinball`, Global-first,
+then anyone's game like Ramp Roll; Steve, Dec 2026: "a 3D interactive
+pinball game, where the first ball is free for everyone to use, then balls
+are added by move points"; mock-up's pinball row,
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY) is a real pinball table, 3D
+only on a 1.3.0 build (`HAS_3D`; Steve: "Only 3D right now"): older builds
+see the board and Update Hound. The table and its rules are ONE file,
+`supabase/functions/_shared/pinballSim.ts` (re-exported by
+`src/pinball/sim.ts`): inches, x across (the shooter lane 18.6 to 20), y up
+(the drain 0, the top 42), 120 ticks a second, only + - * / and Math.sqrt
+(`sinT`, a fixed generator), so the phone and the server get the same ball;
+a change there bumps `PB_VERSION`. The phone plays the ball live
+(`pinball/game.ts`: every flip, launch and nudge kept with its tick) and
+sends the inputs and score to `pinball_ball_finish`, which checks the time
+and the points it could make, keeps the score, and asks the `pinball-check`
+Edge Function (pg_net) to replay it; `pinball_check_result` keeps the
+replay's score when it's lower ('fixed'). A ball left open is lost at the
+next start. 1 free ball a day, +1 per 1,500 Move points, up to 5; per ball a
+Ball save (20 s, your hound on the apron guards the drain) from 1,500
+cardio Move points and 2 nudges (3 at twice it) from strength: all
+`pinball_config`, Admin's. H-O-U-N-D's lanes (a flip moves the lit letters)
+start multiball, 3 Fetch ramps light the Jackpot, the dog house lights a
+letter, the three bone drop targets raise the bonus. A day counts its best
+ball or all its balls (`pinball_games.day_score`, the creator's pick in
+Create; `pinball_setup` until a friend has played). A Global's balls pay
+Paw Coins (score / 2,000) and its prizes add 10 Bones a Jackpot. Table
+looks are each person's own, bought for Bones (`pinball_shop`, `_buy`,
+`_equip`; the Tables button): The Kennel free, Dog Park and Beach Day 400,
+Snow Day 600, Moon Night 800, the holiday table free while a holiday theme
+shows; every look is the same shapes (`LOOKS` in `pinball/pinballWorld.ts`,
+plain three.js behind `Pinball3D.tsx`'s lazy require; `PinballArt.tsx`
+draws the same table in 2D for the card and Today). Touch the left or right
+half of the table to flip (raw touches, so two thumbs work), hold Launch to
+pull the plunger. Sounds: `assets/sounds/pinball_*.m4a`
+(`scripts/sounds/make_pinball_sounds.py`). Admin → Overview → Games → Hound
+Pinball (`admin_pinball_overview`: balls, Move-point balls, Jackpots, the
+replays agreed / lowered / waiting, the looks bought; the numbers to change).
 
 The Hound Shootout and Golf in 3D (Steve, Dec 2026: "Let's do Shootout and
 Golf in 3D"; mock-ups on claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9): on a
@@ -529,7 +567,8 @@ Admin card shows the line (`HowToPlayAdminLine`, or `getHowToStats` /
 (`components/lanes/howTo.tsx`, over the lane while ready to roll),
 Breakaway (`breakaway/howTo.tsx`, over the field before a run),
 Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right), Ramp
-Roll (`components/ramp/howTo.tsx`, over the lane while ready), and in
+Roll (`components/ramp/howTo.tsx`, over the lane while ready), Hound
+Pinball (`pinball/howTo.tsx`, over the table before a ball), and in
 3D the Shootout (`shootout/howTo.tsx`) and Golf (`golf3d/howTo.tsx`) have
 one. Steve: every new interactive game gets one.
 

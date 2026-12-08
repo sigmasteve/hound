@@ -129,6 +129,8 @@ export type RootStackParamList = {
   PuttPutt: { challengeId: string };
   // Breakaway's kickoff return (0334): 3D on 1.3.0, 2D before.
   Breakaway: { challengeId: string };
+  // Hound Pinball's table, in 3D (0353).
+  Pinball: { challengeId: string };
   // Hound Bout, in the ring (0225): throwing, or slipping what's incoming.
   // kind 'titlebout': the Title Bout (0227), in the same ring.
   BoutRing: { challengeId: string; mode?: 'throw' | 'slip'; kind?: 'bout' | 'titlebout' };

@@ -125,6 +125,8 @@ import { ShootoutAdminCard } from '../components/ShootoutAdminCard';
 import { FootballAdminCard } from '../components/FootballAdminCard';
 import { LanesAdminCard } from '../components/LanesAdminCard';
 import { RampAdminCard } from '../components/RampAdminCard';
+import { PinballAdminCard } from '../components/PinballAdminCard';
+import { getPinballOverview, pinballSummary } from '../challenges/pinballApi';
 import { getLanesOverview, lanesSummary } from '../challenges/lanesApi';
 import { getRampOverview, rampSummary } from '../challenges/rampApi';
 import { PuttAdminCard } from '../components/PuttAdminCard';
@@ -326,6 +328,7 @@ export function AdminScreen({
   const [footballLine, setFootballLine] = useState<string | null>(null);
   const [lanesLine, setLanesLine] = useState<string | null>(null);
   const [rampLine, setRampLine] = useState<string | null>(null);
+  const [pinballLine, setPinballLine] = useState<string | null>(null);
   const [puttLine, setPuttLine] = useState<string | null>(null);
   const [bkLine, setBkLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
@@ -485,6 +488,9 @@ export function AdminScreen({
         .catch(() => {});
       getRampOverview()
         .then((o) => o && setRampLine(rampSummary(o)))
+        .catch(() => {});
+      getPinballOverview()
+        .then((o) => o && setPinballLine(pinballSummary(o)))
         .catch(() => {});
       getPuttOverview()
         .then((o) => o && setPuttLine(puttSummary(o)))
@@ -1292,6 +1298,9 @@ export function AdminScreen({
                   <AdminFold title="Ramp Roll" summary={rampLine ?? 'Balls rolled, 100 pockets and Paw Coins'}>
                     <RampAdminCard onChanged={(o) => setRampLine(rampSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Hound Pinball" summary={pinballLine ?? 'Balls played, Jackpots and the replays'}>
+                    <PinballAdminCard onChanged={(o) => setPinballLine(pinballSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
                   </AdminFold>
@@ -1863,7 +1872,7 @@ export function AdminScreen({
                       more="New players meet the core loop first and unlock the rest by sticking around. Bought Bones never count toward this. Leave a kind off to keep it always available."
                     />
                     <View style={{ gap: 12 }}>
-                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'football' && t.id !== 'bowling' && t.id !== 'ramproll' && t.id !== 'puttputt' && t.id !== 'breakaway' && t.id !== 'titlebout').map((t) => {
+                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'football' && t.id !== 'bowling' && t.id !== 'ramproll' && t.id !== 'puttputt' && t.id !== 'pinball' && t.id !== 'breakaway' && t.id !== 'titlebout').map((t) => {
                         const gated = gatedKinds.has(t.id);
                         return (
                           <View key={t.id} style={{ gap: 8 }}>
