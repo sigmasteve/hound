@@ -7,6 +7,9 @@ import {
   BoneIcon,
   CaretRightIcon,
   PushPinIcon,
+  PushPinSlashIcon,
+  EyeIcon,
+  EyeSlashIcon,
   CrosshairIcon,
   EnvelopeOpenIcon,
   FireIcon,
@@ -75,7 +78,10 @@ import { getAppBanner, isBannerActive, type AppBanner } from '../banner/supabase
 import { flagOf, getMyMoveRankCountry, ordinal as ordinalOf } from '../regional/countries';
 import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
-import { YourGamesCard, type YourGame } from '../home/YourGamesCard';
+import { YourGamesCard, type GamesPart, type YourGame } from '../home/YourGamesCard';
+import { FIRST_TOUR_EXTRAS, WHATS_NEW, getMyTodayGames, getWhatsNew, noteWhatsNew, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
+import { GameHoldMenu } from '../home/GameHoldMenu';
+import { ReorderRows } from '../home/ReorderRows';
 import {
   buildBoard,
   hasHeadStartElapsed,
@@ -1239,6 +1245,68 @@ export function HomeScreen({
   // A challenge from the Your challenges sheet becomes the one pinned on
   // Today (the old one is unpinned), and the sheet shows it at once.
   const pinning = useRef(false);
+  // Your games on Today, your way (0356): the pinned one, each game's
+  // hidden / place / who you play, the hold menu, and a drag in the sheet.
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [gamePrefs, setGamePrefs] = useState<Map<string, TodayGamePref>>(new Map());
+  const [holdGame, setHoldGame] = useState<YourGame | null>(null);
+  const [sheetDragging, setSheetDragging] = useState(false);
+  const setPref = (id: string, patch: Partial<TodayGamePref>) =>
+    setGamePrefs((prev) => {
+      const m = new Map(prev);
+      const p = m.get(id);
+      m.set(id, { id, hidden: p?.hidden ?? false, pos: p?.pos ?? null, vs: p?.vs ?? null, ...patch });
+      return m;
+    });
+  const unpinFromToday = async (id: string, name: string) => {
+    if (pinning.current) return;
+    pinning.current = true;
+    try {
+      await supabaseChallengesProvider.setHighlighted(id, false);
+      noteTodayTap('games_unpin');
+      setPinnedId(null);
+      setRefreshKey((k) => k + 1);
+      setToasts((cur) => [...cur.slice(0, 3), { id: `unpin-${id}-${Date.now()}`, text: `${name} is unpinned`, Icon: PushPinSlashIcon }]);
+    } catch (e) {
+      Alert.alert('Could not unpin it', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      pinning.current = false;
+    }
+  };
+  const hideFromToday = async (id: string, name: string, hidden: boolean): Promise<void> => {
+    const was = gamePrefs.get(id)?.hidden ?? false;
+    setPref(id, { hidden });
+    try {
+      // A hidden game can't stay pinned.
+      if (hidden && pinnedId === id) {
+        await supabaseChallengesProvider.setHighlighted(id, false);
+        setPinnedId(null);
+        setRefreshKey((k) => k + 1);
+      }
+      await setTodayGameHidden(id, hidden);
+      if (hidden) {
+        setToasts((cur) => [
+          ...cur.slice(0, 3),
+          { id: `hide-${id}-${Date.now()}`, text: `${name} is hidden from Today`, Icon: EyeSlashIcon, action: 'Undo', onPress: () => hideFromToday(id, name, false) },
+        ]);
+      }
+    } catch (e) {
+      setPref(id, { hidden: was });
+      Alert.alert('Your games', e instanceof Error ? e.message : 'Couldn’t save that.');
+    }
+  };
+  const reorderOnToday = (ids: string[]) => {
+    setGamePrefs((prev) => {
+      const m = new Map(prev);
+      ids.forEach((id, i) => {
+        const p = m.get(id);
+        m.set(id, { id, hidden: p?.hidden ?? false, vs: p?.vs ?? null, pos: i + 1 });
+      });
+      return m;
+    });
+    noteTodayTap('games_order');
+    setTodayGameOrder(ids).catch((e) => Alert.alert('Your games', e instanceof Error ? e.message : 'Couldn’t save your order.'));
+  };
   const pinFromToday = async (id: string, name: string) => {
     if (pinning.current) return;
     pinning.current = true;
@@ -2049,7 +2117,8 @@ export function HomeScreen({
   useEffect(() => {
     getTodayTour()
       .then(setTourOn)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setTourChecked(true));
   }, []);
   const placeTour = useCallback(() => {
     const g = tourGrid.current;
@@ -2068,6 +2137,22 @@ export function HomeScreen({
     },
     [placeTour],
   );
+  useEffect(() => {
+    if (!user?.id) return;
+    getMyTodayGames()
+      .then(setGamePrefs)
+      .catch(() => {});
+  }, [user?.id, refreshKey]);
+  // What's new on Today (0356): the tours not seen yet; a new account's
+  // first tour waits for its own answer first, so it never flashes.
+  const [whatsNew, setWhatsNew] = useState<string[]>([]);
+  const [tourChecked, setTourChecked] = useState(false);
+  useEffect(() => {
+    if (!user?.id) return;
+    getWhatsNew()
+      .then(setWhatsNew)
+      .catch(() => {});
+  }, [user?.id]);
   const autoJoinTried = useRef<string | null>(null);
   useEffect(() => {
     if (!isSupabaseConfigured || !user?.id || autoJoinTried.current === user.id) return;
@@ -2190,6 +2275,7 @@ export function HomeScreen({
         getFeatureNewest(),
       ]);
       const primaryId = pickPrimaryChallenge(challenges, highlighted, featureNewest)?.id ?? null;
+      setPinnedId(highlighted?.id ?? null);
 
       // Every running challenge's steps (appSync.ts, which Main also runs
       // on every open and comeback, whatever tab is showing): one at a
@@ -3175,17 +3261,40 @@ export function HomeScreen({
       />
     ) : null;
 
-  // The tour's three stops (0349), the ones on screen.
+  // Your games' own parts (0356), in Today's scroll: the card's place plus
+  // the part's place in the card.
+  const [gamesParts, setGamesParts] = useState<Partial<Record<GamesPart, TourRect>>>({});
+  const markGamesPart = useCallback((part: GamesPart, r: TourRect) => {
+    setGamesParts((prev) => {
+      const o = prev[part];
+      return o && o.x === r.x && o.y === r.y && o.w === r.w && o.h === r.h ? prev : { ...prev, [part]: r };
+    });
+  }, []);
+  const tourRects: Record<string, TourRect> = { ...tourBox };
+  if (tourBox.games) {
+    for (const [k, r] of Object.entries(gamesParts)) {
+      if (r) tourRects[k] = { x: tourBox.games.x + r.x, y: tourBox.games.y + r.y, w: r.w, h: r.h };
+    }
+  }
+  // The tour's stops (0349), the ones on screen; What's new steps a new
+  // account would otherwise see later ride along after Your games (0356).
   const tourSteps: TourStep[] = [
     { key: 'day', text: 'This is your day. Steps and anything you do fill these rings.' },
     { key: 'games', text: 'Your games live here. The orange dot means it’s your turn.' },
+    ...((challengeCounts?.active ?? 0) > 0 ? FIRST_TOUR_EXTRAS.map((x) => ({ key: x.key, text: x.text })) : []),
     {
       key: 'hound',
       text: `${kennel?.name ? `I’m ${kennel.name}!` : 'That’s me!'} ${kennelTrail ? 'Visit me, and take me on Fetch Trail.' : 'Tap here to visit me.'}`,
     },
-  ].filter((st) => tourBox[st.key]);
+  ].filter((st) => tourRects[st.key]);
   const tourShowing = tourOn && !youreIn?.show && !setupOpen && !!tourBox.day && !!tourBox.games && tourAt < tourSteps.length && scrollSize.h > 0;
-  const tourRect = tourShowing ? tourBox[tourSteps[tourAt].key] : null;
+  const tourRect = tourShowing ? tourRects[tourSteps[tourAt].key] : null;
+  // The What's new tours its steps covered need not show again.
+  const coverWhatsNew = () => {
+    const covered = FIRST_TOUR_EXTRAS.filter((x) => tourSteps.some((st) => st.key === x.key)).map((x) => x.covers);
+    for (const id of covered) noteWhatsNew(id, 'covered');
+    setWhatsNew((w) => w.filter((id) => !covered.includes(id)));
+  };
   useEffect(() => {
     if (!tourShowing || !tourRect) return;
     if (!tourShown.current) {
@@ -3197,15 +3306,55 @@ export function HomeScreen({
   const tourNext = () => {
     if (tourAt >= tourSteps.length - 1) {
       noteTodayTour('done');
+      coverWhatsNew();
       setTourOn(false);
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } else setTourAt((i) => i + 1);
   };
   const tourSkip = () => {
     noteTodayTour('skip', tourAt + 1);
+    coverWhatsNew();
     setTourOn(false);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
+
+  // What's new on Today (0356; Steve, Dec 2026: "a guided flow that can
+  // show new and existing users how to use this section ... for any major
+  // changes to the Today screen"): the first tour not yet seen, once its
+  // parts are on screen, never over a new account's own tour, a sheet or
+  // the hold menu.
+  const [wnAt, setWnAt] = useState(0);
+  const wnShown = useRef<string | null>(null);
+  const wnTour = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id)) ?? null : null;
+  const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => tourRects[st.key]) : [];
+  const wnShowing =
+    !!wnTour &&
+    !tourShowing &&
+    !youreIn?.show &&
+    !setupOpen &&
+    openTile === null &&
+    !holdGame &&
+    wnSteps.length === wnTour.steps.length &&
+    (challengeCounts?.active ?? 0) >= 2 &&
+    scrollSize.h > 0 &&
+    wnAt < wnSteps.length;
+  const wnRect = wnShowing ? tourRects[wnSteps[wnAt].key] : null;
+  useEffect(() => {
+    if (!wnShowing || !wnRect || !wnTour) return;
+    if (wnShown.current !== wnTour.id) {
+      wnShown.current = wnTour.id;
+      noteWhatsNew(wnTour.id, 'shown');
+    }
+    scrollRef.current?.scrollTo({ y: Math.max(0, wnRect.y - 90), animated: true });
+  }, [wnShowing, wnAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wnFinish = (what: 'done' | 'skip') => {
+    if (!wnTour) return;
+    noteWhatsNew(wnTour.id, what, what === 'skip' ? wnAt + 1 : undefined);
+    setWhatsNew((w) => w.filter((id) => id !== wnTour.id));
+    setWnAt(0);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+  const wnNext = () => (wnAt >= wnSteps.length - 1 ? wnFinish('done') : setWnAt((i) => i + 1));
 
   // Leaving Today from inside a sheet closes the sheet first, so it isn't
   // still open on the way back.
@@ -3257,7 +3406,9 @@ export function HomeScreen({
   // rest; "Quiet this one" leaves a challenge out (0279). Everything that
   // isn't a game folds into "+N more".
   const quietIds = useQuietChallenges();
-  const rankedActions = rankActions(pendingActions, primary?.challenge.id ?? null);
+  // Hidden from Today (0356): off Today altogether, turns too.
+  const hiddenIds = new Set([...gamePrefs.values()].filter((p) => p.hidden).map((p) => p.id));
+  const rankedActions = rankActions(pendingActions, primary?.challenge.id ?? null).filter((a) => !hiddenIds.has(a.challengeId));
   const upActions = rankedActions.filter((a) => !quietIds.includes(a.challengeId));
   const turnGroups = groupByChallenge(upActions);
   const quietGroups = groupByChallenge(rankedActions.filter((a) => quietIds.includes(a.challengeId)));
@@ -3391,7 +3542,7 @@ export function HomeScreen({
   // then every other running challenge, each once.
   const waitingIds = new Set(turnGroups.map((g) => g.challengeId));
   const iconById = new Map(challengeIcons.map((c) => [c.key, c]));
-  const yourGames: YourGame[] = [
+  const yourGamesAll: YourGame[] = [
     ...turnGroups.map((g) => ({
       id: g.challengeId,
       kind: (g.challengeKind ?? iconById.get(g.challengeId)?.kind ?? null) as YourGame['kind'],
@@ -3401,6 +3552,13 @@ export function HomeScreen({
     })),
     ...challengeIcons.filter((c) => !waitingIds.has(c.key)).map((c) => ({ id: c.key, kind: c.kind, name: c.name, place: c.place, waiting: false })),
   ];
+  // Who you play in a game of two, the pinned one first, then your own
+  // order; hidden ones left out (0356).
+  const yourGames: YourGame[] = orderGames(
+    yourGamesAll.map((g) => ({ ...g, vs: gamePrefs.get(g.id)?.vs ?? null, pinned: g.id === pinnedId })),
+    gamePrefs,
+    pinnedId,
+  );
 
   // The small tiles, two to a row; an odd last one spans the row.
   const smallTiles: { key: string; render: (wide: boolean) => React.ReactNode }[] = [
@@ -3754,7 +3912,7 @@ export function HomeScreen({
         <View onLayout={tourMark('games', true)}>
         <YourGamesCard
           games={yourGames}
-          running={activeCount}
+          running={Math.max(0, activeCount - hiddenIds.size)}
           turns={needsMuted ? 0 : turnGroups.length}
           next={needsMuted ? null : upNext}
           muted={needsMuted}
@@ -3775,6 +3933,11 @@ export function HomeScreen({
           onMore={() => setOpenTile('needs')}
           onMute={muteNeeds}
           onStart={() => onGoTab('challenges')}
+          onHold={(g) => {
+            noteTodayTap('games_hold');
+            setHoldGame(g);
+          }}
+          onMark={markGamesPart}
         />
         </View>
         {/* Two to a row, in rows of their own: a wrapping row let a tile
@@ -3829,6 +3992,19 @@ export function HomeScreen({
 
       {tourShowing && tourRect && (
         <TodayTour steps={tourSteps} at={tourAt} rect={tourRect} contentW={scrollSize.w} contentH={scrollSize.h} kennel={kennel} onNext={tourNext} onSkip={tourSkip} />
+      )}
+      {wnShowing && wnRect && (
+        <TodayTour
+          badge="New on Today"
+          steps={wnSteps}
+          at={wnAt}
+          rect={wnRect}
+          contentW={scrollSize.w}
+          contentH={scrollSize.h}
+          kennel={kennel}
+          onNext={wnNext}
+          onSkip={() => wnFinish('skip')}
+        />
       )}
     </ScrollView>
     {/* The theme's snow, leaves or confetti, over Today but under the
@@ -4183,7 +4359,7 @@ export function HomeScreen({
       </TileSheet>
     )}
     {openTile === 'challenges' && (
-      <TileSheet title="Your challenges" onClose={closeTile}>
+      <TileSheet title="Your challenges" onClose={closeTile} scrollEnabled={!sheetDragging}>
         {/* Nothing featured though challenges are running (Settings → don't
             feature my newest challenge): they're all in the list below. */}
         {!loadingPrimary && (primary || !challengeCounts || challengeCounts.active === 0) && (
@@ -4207,6 +4383,25 @@ export function HomeScreen({
           </View>
         )}
 
+        {/* Pinned by you (0356; Steve, Dec 2026: "I want to be able to also
+            UNPIN from today, from this same screen"). */}
+        {primary && pinnedId === primary.challenge.id && (
+          <View style={styles.pinnedStrip}>
+            <PushPinIcon size={16} color={colors.accentActive} weight="fill" />
+            <Text style={styles.pinnedStripText} numberOfLines={1}>
+              Pinned first on Today
+            </Text>
+            <Pressable
+              onPress={() => unpinFromToday(primary.challenge.id, primary.challenge.name)}
+              style={({ pressed }) => [styles.unpinBtn, pressed && { opacity: 0.7 }]}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Unpin ${primary.challenge.name} from Today`}
+            >
+              <Text style={styles.unpinText}>Unpin</Text>
+            </Pressable>
+          </View>
+        )}
         {/* Your pinned (highlighted) challenge, then the rest. */}
         {/* Last time's featured challenge, by name only, while its
             standings load: steps on Today are never old ones. */}
@@ -4377,38 +4572,79 @@ export function HomeScreen({
               <Text style={styles.yoursSeeAll}>See all</Text>
               <CaretRightIcon size={13} color={withAlpha(colors.text, 0.4)} />
             </Pressable>
-            {otherActive.map((c) => {
-              const isGlobal = globalIds.has(c.id);
-              const KindIcon = isGlobal ? GlobeHemisphereWestIcon : CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
-              const typeName =
-                c.kind === 'hunt' ? huntKindName() : CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge';
-              return (
-                <Pressable
-                  key={c.id}
-                  style={({ pressed }) => [styles.yoursRow, pressed && { opacity: 0.7 }]}
-                  onPress={() => sheetOpenChallenge(c.id)}
-                  accessibilityRole="button"
-                >
-                  <KindIcon size={16} color={colors.accentActive} />
-                  <Text style={styles.otherText} numberOfLines={1}>
-                    <Text style={styles.otherName}>{c.name}</Text>
-                    {' · '}
-                    {c.rank ? `${ordinal(c.rank)} of ${c.total}` : typeName} · {timeLeftLabel(c.endsAt)}
-                  </Text>
-                  {/* Pin this one to Today instead, right here (Steve, Nov 2026). */}
+            {(() => {
+              // On Today in your order (drag the grip), then the hidden ones (0356).
+              const onToday = orderGames(otherActive, gamePrefs, null);
+              const hidden = otherActive.filter((c) => gamePrefs.get(c.id)?.hidden);
+              const row = (c: (typeof otherActive)[number], grip: React.ReactNode, isHidden: boolean) => {
+                const isGlobal = globalIds.has(c.id);
+                const KindIcon = isGlobal ? GlobeHemisphereWestIcon : CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
+                const typeName =
+                  c.kind === 'hunt' ? huntKindName() : CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge';
+                return (
                   <Pressable
-                    onPress={() => pinFromToday(c.id, c.name)}
-                    hitSlop={8}
-                    style={styles.pinOther}
+                    style={({ pressed }) => [styles.yoursRow, pressed && { opacity: 0.7 }]}
+                    onPress={() => sheetOpenChallenge(c.id)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Pin ${c.name} to Today`}
                   >
-                    <PushPinIcon size={16} color={colors.accentActive} />
+                    {grip}
+                    <View style={isHidden ? { opacity: 0.45 } : null}>
+                      <KindIcon size={16} color={colors.accentActive} />
+                    </View>
+                    <Text style={[styles.otherText, isHidden && { opacity: 0.5 }]} numberOfLines={1}>
+                      <Text style={styles.otherName}>{c.name}</Text>
+                      {' · '}
+                      {c.rank ? `${ordinal(c.rank)} of ${c.total}` : typeName} · {timeLeftLabel(c.endsAt)}
+                    </Text>
+                    {/* Pin this one to Today instead, right here (Steve, Nov 2026). */}
+                    {!isHidden && (
+                      <Pressable
+                        onPress={() => pinFromToday(c.id, c.name)}
+                        hitSlop={8}
+                        style={styles.pinOther}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Pin ${c.name} first on Today`}
+                      >
+                        <PushPinIcon size={16} color={colors.accentActive} />
+                      </Pressable>
+                    )}
+                    <Pressable
+                      onPress={() => hideFromToday(c.id, c.name, !isHidden)}
+                      hitSlop={8}
+                      style={styles.pinOther}
+                      accessibilityRole="button"
+                      accessibilityLabel={isHidden ? `Show ${c.name} on Today` : `Hide ${c.name} from Today`}
+                    >
+                      {isHidden ? (
+                        <EyeSlashIcon size={17} color={withAlpha(colors.text, 0.5)} />
+                      ) : (
+                        <EyeIcon size={17} color={withAlpha(colors.text, 0.7)} />
+                      )}
+                    </Pressable>
+                    <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
                   </Pressable>
-                  <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
-                </Pressable>
+                );
+              };
+              return (
+                <>
+                  {onToday.length > 1 && <Text style={styles.sheetSection}>On Today · drag to reorder</Text>}
+                  <ReorderRows
+                    items={onToday}
+                    onReorder={reorderOnToday}
+                    onDragging={setSheetDragging}
+                    render={(c, grip) => row(c, onToday.length > 1 ? grip : null, false)}
+                  />
+                  {hidden.length > 0 && (
+                    <>
+                      <Text style={styles.sheetSection}>Hidden from Today · {hidden.length}</Text>
+                      {hidden.map((c) => (
+                        <View key={c.id}>{row(c, null, true)}</View>
+                      ))}
+                    </>
+                  )}
+                </>
               );
-            })}
+            })()}
           </Card>
         )}
         <SheetLink label="All challenges" onPress={() => sheetGoTab('challenges')} />
@@ -4425,6 +4661,22 @@ export function HomeScreen({
           />
         )}
       </TileSheet>
+    )}
+    {holdGame && (
+      // Hold a game on Today (0356, option D): its menu.
+      <GameHoldMenu
+        game={holdGame}
+        quiet={quietIds.includes(holdGame.id)}
+        onPlay={(() => {
+          const waiting = turnGroups.find((t) => t.challengeId === holdGame.id);
+          return waiting ? () => onOpenAction(actionRoute(waiting.actions[0])) : null;
+        })()}
+        onPin={() => (holdGame.pinned ? unpinFromToday(holdGame.id, holdGame.name) : pinFromToday(holdGame.id, holdGame.name))}
+        onHide={() => hideFromToday(holdGame.id, holdGame.name, true)}
+        onQuiet={() => quietOne(holdGame.id, !quietIds.includes(holdGame.id))}
+        onOpen={() => onOpenChallenge(holdGame.id)}
+        onClose={() => setHoldGame(null)}
+      />
     )}
     {bountyModal !== 'closed' && (
       <PostBountyModal
@@ -5712,6 +5964,11 @@ function makeStyles(colors: Palette) {
     // Same accent-wash look the separate invite cards had, now one card.
     otherText: { flex: 1, fontSize: 13.5, color: withAlpha(colors.text, 0.7) },
     pinOther: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+    pinnedStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.12) },
+    pinnedStripText: { flex: 1, fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
+    unpinBtn: { paddingHorizontal: 12, minHeight: 32, borderRadius: 9, borderWidth: 1.5, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+    unpinText: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
+    sheetSection: { fontSize: 11.5, letterSpacing: 0.7, textTransform: 'uppercase', fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55), marginTop: 10, marginBottom: 2 },
     otherName: { fontFamily: font.heading, color: colors.text },
     needsCard: {
       gap: 0,

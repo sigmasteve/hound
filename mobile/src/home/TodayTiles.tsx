@@ -389,7 +389,7 @@ function Rings({
 // A tile's details, sliding up over Today. Drawn inside the screen rather
 // than as a Modal, so the dig, share and celebration popups (which are
 // Modals) still open on top of it: iOS shows only one Modal at a time.
-export function TileSheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function TileSheet({ title, onClose, children, scrollEnabled = true }: { title: string; onClose: () => void; children: React.ReactNode; scrollEnabled?: boolean }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const slide = useRef(new Animated.Value(0)).current;
@@ -422,7 +422,7 @@ export function TileSheet({ title, onClose, children }: { title: string; onClose
             <XIcon size={18} color={withAlpha(colors.text, 0.6)} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.sheetBody}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={styles.sheetBody} scrollEnabled={scrollEnabled}>{children}</ScrollView>
       </Animated.View>
     </View>
   );
