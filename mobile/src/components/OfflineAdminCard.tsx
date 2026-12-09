@@ -151,7 +151,7 @@ export function OfflineAdminCard({ onChanged }: { onChanged?: (d: OfflineOvervie
               value={data.enabled}
               disabled={busy}
               onValueChange={(v) => save({ enabled: v })}
-              trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }}
+              trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
             />
           </View>
           <TextField label="Minutes a day that can be timed offline" value={cap} onChangeText={setCap} keyboardType="number-pad" />

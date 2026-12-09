@@ -108,7 +108,7 @@ export function GlobalMembersPanel({
       <TextField label="Add a person" value={find} onChangeText={setFind} placeholder="Name, username or email" autoCapitalize="none" />
       <View style={styles.pushRow}>
         <Text style={[styles.small, { flex: 1 }]}>Send them a push (“You’re in …”)</Text>
-        <Switch value={push} onValueChange={setPush} />
+        <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={push} onValueChange={setPush} />
       </View>
       {found?.map((u) => (
         <View key={u.id} style={styles.row}>

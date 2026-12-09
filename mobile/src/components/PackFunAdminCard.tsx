@@ -119,7 +119,7 @@ export function PackFunAdminCard({ onChanged }: { onChanged?: (o: PackFunOvervie
               <Text style={styles.value}>Pack Activities are on</Text>
               <Text style={styles.label}>Off: nobody can start a new one. Live ones carry on.</Text>
             </View>
-            <Switch value={data.config.enabled} disabled={saving} onValueChange={(v) => save({ enabled: v })} trackColor={{ true: colors.accent }} />
+            <Switch ios_backgroundColor={withAlpha(colors.text, 0.3)} value={data.config.enabled} disabled={saving} onValueChange={(v) => save({ enabled: v })} trackColor={{ true: colors.accent }} />
           </View>
           {stats.map(([label, value]) => (
             <View key={label} style={styles.row}>

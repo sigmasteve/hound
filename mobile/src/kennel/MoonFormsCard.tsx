@@ -72,7 +72,7 @@ export function MoonFormsCard({ kennel, level }: { kennel: Kennel; level: number
       </View>
       <View style={styles.head}>
         <Text style={[styles.body, { flex: 1 }]}>Show my hound’s moon look</Text>
-        <Switch
+        <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
           value={on}
           onValueChange={(v) => {
             setState((s) => (s ? { ...s, on: v } : s));

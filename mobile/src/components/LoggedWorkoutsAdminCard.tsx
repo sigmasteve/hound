@@ -183,7 +183,7 @@ export function LoggedWorkoutsAdminCard({ onChanged }: { onChanged?: (o: Workout
               <Text style={styles.value}>Logging is on</Text>
               <Text style={styles.label}>Off: nobody can log a new one. Ones already logged stay.</Text>
             </View>
-            <Switch value={data.config.enabled} disabled={saving} onValueChange={(v) => save({ enabled: v })} trackColor={{ true: colors.accent }} />
+            <Switch ios_backgroundColor={withAlpha(colors.text, 0.3)} value={data.config.enabled} disabled={saving} onValueChange={(v) => save({ enabled: v })} trackColor={{ true: colors.accent }} />
           </View>
           <View style={styles.field}>
             <View style={{ flex: 1 }}>

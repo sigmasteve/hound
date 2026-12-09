@@ -1167,6 +1167,14 @@ it to the bottom; the card then leaves its own copy out. New games do the
 same, and other screens keep their main action in view (pinned, or above
 anything that scrolls).
 
+## Switches show when they're off
+
+Every `<Switch>` sets `trackColor`'s `false` and `ios_backgroundColor`,
+both `withAlpha(colors.text, 0.3)` (Steve, Dec 2026: Admin's Test account
+switch was "invisible to me"): an iPhone draws an off switch's track from
+`ios_backgroundColor` alone, so without it a white thumb sits on the white
+card in light mode. New switches do the same.
+
 ## Home is one tap away
 
 Every screen opened over the tabs has a round house at the right of its

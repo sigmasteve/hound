@@ -122,7 +122,7 @@ export function CommunityAdminCard({ onQueueChange }: { onQueueChange?: (n: numb
           <Switch
             value={config[s.key]}
             onValueChange={(v) => setSwitch(s.key, v)}
-            trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }}
+            trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
           />
         </View>
       ))}

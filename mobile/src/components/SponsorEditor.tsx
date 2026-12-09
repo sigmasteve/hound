@@ -154,7 +154,7 @@ export function SponsorEditor({
         <Text style={styles.label}>{label}</Text>
         <Text style={styles.note}>{note}</Text>
       </View>
-      <Switch value={on} onValueChange={flip} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} accessibilityLabel={label} />
+      <Switch value={on} onValueChange={flip} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} accessibilityLabel={label} />
     </View>
   );
 

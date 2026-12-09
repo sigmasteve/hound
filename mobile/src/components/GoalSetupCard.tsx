@@ -120,7 +120,7 @@ export function GoalSetupCard({
             <Switch
               value={!!waterDraft}
               onValueChange={(on) => changeWater(on ? water.goal ?? DEFAULT_WATER_GOAL : null)}
-              trackColor={{ true: waterColors(mode).water, false: withAlpha(colors.text, 0.2) }}
+              trackColor={{ true: waterColors(mode).water, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
               accessibilityLabel="Track water"
             />
           </View>
