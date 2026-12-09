@@ -151,7 +151,22 @@ export type TodayTap =
   // 0356: Your games' hold menu, Unpin, and a drag in the sheet.
   | 'games_hold'
   | 'games_unpin'
-  | 'games_order';
+  | 'games_order'
+  // 0357: holding a Your day ring, and the shortcut picked.
+  | 'ring_hold_steps'
+  | 'ring_hold_fasting'
+  | 'ring_hold_move'
+  | 'ring_record'
+  | 'ring_recording'
+  | 'ring_reps'
+  | 'ring_log'
+  | 'ring_move'
+  | 'ring_fast_start'
+  | 'ring_fast_end'
+  | 'ring_fasting'
+  | 'ring_goals'
+  | 'ring_rank'
+  | 'ring_stats';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

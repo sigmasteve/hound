@@ -32,8 +32,8 @@ export function TodayGamesAdminCard({ onChanged }: { onChanged?: (o: TodayGamesO
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={text.h4}>Your games on Today</Text>
-      <Text style={styles.note}>Who you play on each icon, hold for a menu, and the sheet’s Unpin, hide and drag. Test accounts left out.</Text>
+      <Text style={text.h4}>Your games and ring shortcuts</Text>
+      <Text style={styles.note}>Who you play on each icon, hold a game or a Your day ring for its menu, and the sheet’s Unpin, hide and drag. Test accounts left out.</Text>
       {error ? (
         <Text style={styles.note}>{error}</Text>
       ) : !data ? (
@@ -44,6 +44,14 @@ export function TodayGamesAdminCard({ onChanged }: { onChanged?: (o: TodayGamesO
           <Line label="Their own order" value={`${data.orderedPeople} people · ${data.order7d} drags this week`} styles={styles} />
           <Line label="Held a game for its menu, this week" value={`${data.holdPeople7d} people · ${data.hold7d} times`} styles={styles} />
           <Line label="Unpinned, this week" value={String(data.unpin7d)} styles={styles} />
+          <Line
+            label="Held a Your day ring, this week (0357)"
+            value={`${data.ringHoldPeople7d} people · Move ${data.ringHolds7d.move} · Fasting ${data.ringHolds7d.fasting} · Steps ${data.ringHolds7d.steps}`}
+            styles={styles}
+          />
+          {data.ringActions7d.length > 0 && (
+            <Line label="Shortcuts picked" value={data.ringActions7d.map((a) => `${a.action.replace(/_/g, ' ')} ${a.n}`).join(' · ')} styles={styles} />
+          )}
           {data.tours.length > 0 && (
             <View style={[styles.row, { gap: 4 }]}>
               <Text style={styles.label}>What’s new tours</Text>

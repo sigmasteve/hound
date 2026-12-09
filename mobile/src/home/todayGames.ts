@@ -76,22 +76,32 @@ export interface WhatsNewTour {
   id: string;
   // TodayTour steps: the key is a part of Today that reports where it is.
   steps: { key: string; text: string }[];
+  // Only for someone with two games or more (it's about the Your games row).
+  needsGames?: boolean;
 }
 
 export const WHATS_NEW: WhatsNewTour[] = [
   {
     id: 'games-2026-12',
+    needsGames: true,
     steps: [
       { key: 'gamesRow', text: 'Your games show who you’re playing now. Swipe the row to see all of them.' },
       { key: 'gamesFirst', text: 'Hold any game to pin it, hide it from Today, quiet it, or play.' },
       { key: 'gamesHead', text: 'Tap Your games to unpin, hide, or drag them into your own order.' },
     ],
   },
+  {
+    // 0357: hold a Your day ring for its shortcuts.
+    id: 'rings-2026-12',
+    steps: [{ key: 'day', text: 'Hold a ring for shortcuts: hold Move to record a walk or count reps, hold Fasting to start or end a fast.' }],
+  },
 ];
 
 // The steps a new account's first tour adds for each tour (so it covers it).
-export const FIRST_TOUR_EXTRAS: { key: string; text: string; covers: string }[] = [
-  { key: 'gamesFirst', text: 'Hold any game to pin it, hide it from Today, or quiet it.', covers: 'games-2026-12' },
+// `after`: the first tour's step it follows.
+export const FIRST_TOUR_EXTRAS: { key: string; text: string; covers: string; after: 'day' | 'games' }[] = [
+  { key: 'day', text: 'Hold any ring for shortcuts, like recording a walk or starting a fast.', covers: 'rings-2026-12', after: 'day' },
+  { key: 'gamesFirst', text: 'Hold any game to pin it, hide it from Today, or quiet it.', covers: 'games-2026-12', after: 'games' },
 ];
 
 export async function getWhatsNew(): Promise<string[]> {
@@ -115,6 +125,10 @@ export interface TodayGamesOverview {
   holdPeople7d: number;
   unpin7d: number;
   order7d: number;
+  // 0357: holding a Your day ring, by ring, and the shortcuts picked.
+  ringHolds7d: { steps: number; fasting: number; move: number };
+  ringHoldPeople7d: number;
+  ringActions7d: { action: string; n: number }[];
   tours: { tour: string; shown: number; done: number; skipped: number; covered: number }[];
 }
 export async function getTodayGamesOverview(): Promise<TodayGamesOverview> {
@@ -131,10 +145,12 @@ export async function getTodayGamesOverview(): Promise<TodayGamesOverview> {
     holdPeople7d: n(d.hold_people_7d),
     unpin7d: n(d.unpin_7d),
     order7d: n(d.order_7d),
+    ringHolds7d: { steps: n(d.ring_holds_7d?.steps), fasting: n(d.ring_holds_7d?.fasting), move: n(d.ring_holds_7d?.move) },
+    ringHoldPeople7d: n(d.ring_hold_people_7d),
+    ringActions7d: ((d.ring_actions_7d ?? []) as any[]).map((x) => ({ action: String(x.action), n: n(x.n) })),
     tours: ((d.tours ?? []) as any[]).map((t) => ({ tour: String(t.tour), shown: n(t.shown), done: n(t.done), skipped: n(t.skipped), covered: n(t.covered) })),
   };
 }
 export function todayGamesSummary(o: TodayGamesOverview): string {
-  const t = o.tours.find((x) => x.tour === WHATS_NEW[WHATS_NEW.length - 1].id);
-  return `${o.hidingPeople} hiding games · ${o.holdPeople7d} held one this week${t ? ` · tour seen ${t.shown + t.covered}` : ''}`;
+  return `${o.hidingPeople} hiding games · ${o.holdPeople7d} held a game · ${o.ringHoldPeople7d} held a ring this week`;
 }

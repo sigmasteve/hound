@@ -1174,7 +1174,10 @@ marks those tours covered, so nobody sees it twice. It never shows over the
 first tour, You're in, a sheet or a menu. Admin's card for the change counts
 it (shown, finished, skipped, covered). The first: `games-2026-12` (Your
 games: who you play and the row that scrolls, hold for the menu, the
-sheet's Unpin, hide and drag).
+sheet's Unpin, hide and drag), then `rings-2026-12` (hold a Your day ring
+for shortcuts). A tour about Your games waits for two games
+(`needsGames`); `FIRST_TOUR_EXTRAS` say which first-tour step they follow
+(`after`).
 
 ## Actions are on screen without scrolling
 
@@ -1419,6 +1422,17 @@ Inside the scroll, in order:
      `set_today_game_hidden`; a pinned one is unpinned), and stays on the
      Challenges tab with its pushes. Admin → Overview → Status → Your games
      on Today (`admin_today_games_overview`).
+     Hold a Your day ring for its shortcuts too (0357; Steve, Dec 2026: "Let's
+     do the same for the main circles"; `home/RingHoldMenu.tsx` over
+     `HoldMenu`, the shared menu): Move (Record a walk, run or ride, or Open
+     your walk while one records; Count reps; Log an activity; Open Move),
+     Fasting (End your fast now, after a confirm that says whether it still
+     counts toward the streak, or Start one on your plan from this minute; a
+     plan or start time of your own and Open Fasting; before Fasting's age
+     question, Start opens Fasting) and Steps (Goals and the last 7 days,
+     Move rank, Log an activity, Stats & records). `note_today_tap` counts
+     each hold ('ring_hold_<ring>') and the shortcut picked ('ring_<action>'),
+     on the same Admin card, now "Your games and ring shortcuts".
    - Up next (it was Needs you), full width, while anything is waiting
      (`UpNextTile` in `src/home/NeedsYouTile.tsx`, the streamlining's
      second part, 0279): the one most urgent turn, with its button that

@@ -197,7 +197,8 @@ export function YourGamesCard({
                     </View>
                   )}
                 </View>
-                <Text style={[styles.word, !g.vs && g.place ? { color: youColor } : null]} numberOfLines={1}>
+                {/* Long names shrink to fit rather than cut ("Putt-P…"). */}
+                <Text style={[styles.word, !g.vs && g.place ? { color: youColor } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {word}
                 </Text>
               </Pressable>
