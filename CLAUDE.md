@@ -491,8 +491,13 @@ at the foot of each outlane fires a ball back up it once; both are lit as
 a ball starts and spelling H-O-U-N-D relights one (a bot's ball lasts 35 s
 on average, from 14.5; relighting both on the bone targets made it 83). The
 plunger has a spring that squeezes as Launch is held (`setCharge`), and the
-camera backs off to fit the whole table to any screen, the shooter lane
-included (`fit()` in pinballWorld.ts). Admin → Overview → Games → Hound
+camera fits the whole table to any screen, the shooter lane included
+(`fit()` in pinballWorld.ts): on a tall phone it looks down more steeply
+(39° to `MAX_TILT`, 56°) so the table fills the height as well as the width,
+and the picture is centred with a lens shift (`setViewOffset`) rather than
+leaving a band at one end (Steve, Dec 2026: "make this fit more of the
+screen and still keep everything intact"); its corners are the frame and the
+apron's front, the back of the frame and the scoreboard's top. Admin → Overview → Games → Hound
 Pinball (`admin_pinball_overview`: balls, Move-point balls, Jackpots, the
 replays agreed / lowered / waiting, the looks bought; the numbers to change).
 

@@ -501,32 +501,70 @@ export class PinballWorld {
   }
 
   private fitAspect = 0;
-  private fitK = 1;
+  private fitPose = { a: 0.685, d: 3.87, shift: 0 };
+  // The camera's pose for this screen's shape (Steve, Dec 2026: "Is there a
+  // way to make this fit more of the screen and still keep everything
+  // intact"): it looks down a little more steeply on a tall screen, between
+  // the old 39° and MAX_TILT, so the table reads taller and fills the height
+  // as well as the width, backs off only as far as every corner needs (the
+  // scoreboard, the apron, the shooter lane), and the picture is centred
+  // with a lens shift (setViewOffset) instead of leaving a band at one end.
+  private static readonly MIN_TILT = 39;
+  private static readonly MAX_TILT = 56;
   private fit(camera: THREE.Camera) {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = cam.aspect || 0.65;
+    const look = new THREE.Vector3(0, 0, this.lookZ);
+    const place = (a: number, d: number) => {
+      cam.position.set(0, d * Math.sin(a), this.lookZ + d * Math.cos(a));
+      cam.lookAt(look);
+    };
     if (Math.abs(aspect - this.fitAspect) > 0.001) {
       this.fitAspect = aspect;
       const corners = [
-        new THREE.Vector3(X(0) - 0.05, 0, Z(-2.2)),
-        new THREE.Vector3(X(20) + 0.05, 0, Z(-2.2)),
-        new THREE.Vector3(X(0) - 0.05, 0.25, Z(42.4)),
-        new THREE.Vector3(X(20) + 0.05, 0.25, Z(42.4)),
+        // The front of the apron and the wooden frame (nearest the camera, so
+        // they grow fastest as it comes closer), the back of the frame, and
+        // the scoreboard's top.
+        new THREE.Vector3(X(0) - 0.09, 0.24, Z(-4.0)),
+        new THREE.Vector3(X(20) + 0.09, 0.24, Z(-4.0)),
+        new THREE.Vector3(X(0) - 0.09, 0, Z(-4.0)),
+        new THREE.Vector3(X(20) + 0.09, 0, Z(-4.0)),
+        new THREE.Vector3(X(0) - 0.09, 0.25, Z(42.4)),
+        new THREE.Vector3(X(20) + 0.09, 0.25, Z(42.4)),
         new THREE.Vector3(0, 0.72, Z(43.2)),
       ];
       const p = new THREE.Vector3();
-      let k = 1;
-      for (; k < 2.6; k += 0.04) {
-        cam.position.set(0, 2.45 * k, this.lookZ + 3.0 * k);
-        cam.lookAt(0, 0, this.lookZ);
-        cam.updateMatrixWorld();
-        cam.updateProjectionMatrix?.();
-        if (corners.every((c) => (p.copy(c).project(cam), Math.abs(p.x) <= 0.97 && Math.abs(p.y) <= 0.97))) break;
+      cam.clearViewOffset?.();
+      let best = { a: 0.685, d: 3.87, shift: 0, fill: -1 };
+      for (let deg = PinballWorld.MIN_TILT; deg <= PinballWorld.MAX_TILT; deg += 1) {
+        const a = (deg * Math.PI) / 180;
+        for (let d = 2; d < 14; d += 0.04) {
+          place(a, d);
+          cam.updateMatrixWorld();
+          cam.updateProjectionMatrix?.();
+          let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+          for (const c of corners) {
+            p.copy(c).project(cam);
+            x0 = Math.min(x0, p.x);
+            x1 = Math.max(x1, p.x);
+            y0 = Math.min(y0, p.y);
+            y1 = Math.max(y1, p.y);
+          }
+          // Fits once centred: the width within the edges, the height within the frame.
+          if (Math.max(-x0, x1) <= 0.97 && y1 - y0 <= 1.94) {
+            const fill = (x1 - x0) * (y1 - y0);
+            if (fill > best.fill + 0.01) best = { a, d, shift: (y0 + y1) / 2, fill };
+            break;
+          }
+        }
       }
-      this.fitK = k;
+      this.fitPose = { a: best.a, d: best.d, shift: best.shift };
     }
-    camera.position.set(0, 2.45 * this.fitK, this.lookZ + 3.0 * this.fitK);
-    camera.lookAt(0, 0, this.lookZ);
+    place(this.fitPose.a, this.fitPose.d);
+    // Centre the picture: shift the lens by half the gap (NDC y up, view y down).
+    const H = 1000;
+    const W = H * aspect;
+    cam.setViewOffset?.(W, H, 0, -(this.fitPose.shift * H) / 2, W, H);
   }
 
   private draw(s: PbState, dt: number) {
