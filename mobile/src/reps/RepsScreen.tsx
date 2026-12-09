@@ -338,11 +338,11 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
         <View style={styles.card}>
           <View style={styles.switchRow}>
             <Text style={[styles.body, { flex: 1 }]}>Barks and howls</Text>
-            <Switch value={prefs.sounds} onValueChange={(v) => setPrefs({ sounds: v })} accessibilityLabel="Barks and howls" />
+            <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={prefs.sounds} onValueChange={(v) => setPrefs({ sounds: v })} accessibilityLabel="Barks and howls" />
           </View>
           <View style={styles.switchRow}>
             <Text style={[styles.body, { flex: 1 }]}>A tap you can feel on each rep</Text>
-            <Switch value={prefs.buzz} onValueChange={(v) => setPrefs({ buzz: v })} accessibilityLabel="A tap you can feel on each rep" />
+            <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={prefs.buzz} onValueChange={(v) => setPrefs({ buzz: v })} accessibilityLabel="A tap you can feel on each rep" />
           </View>
         </View>
         <View style={styles.card}>
@@ -351,7 +351,7 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
           {healthOk && (
             <View style={styles.switchRow}>
               <Text style={[styles.body, { flex: 1 }]}>Save to {healthName}</Text>
-              <Switch value={toHealth} onValueChange={setToHealth} accessibilityLabel={`Save to ${healthName}`} />
+              <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={toHealth} onValueChange={setToHealth} accessibilityLabel={`Save to ${healthName}`} />
             </View>
           )}
         </View>
@@ -711,7 +711,7 @@ function MotionCount({ styles, colors, ex, setNo, sets, target, onEnd, onBack, c
         <View style={styles.card}>
           <View style={styles.switchRow}>
             <Text style={[styles.body, { flex: 1 }]}>A tap you can feel on each rep</Text>
-            <Switch value={prefs.buzz} onValueChange={onBuzz} accessibilityLabel="A tap you can feel on each rep" />
+            <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={prefs.buzz} onValueChange={onBuzz} accessibilityLabel="A tap you can feel on each rep" />
           </View>
         </View>
         {ex.motionHint && <Text style={styles.small}>{ex.motionHint}</Text>}

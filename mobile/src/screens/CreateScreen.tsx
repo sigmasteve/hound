@@ -1992,7 +1992,7 @@ export function CreateScreen({
                   <Switch
                     value={readyOnly}
                     onValueChange={setReadyOnly}
-                    trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }}
+                    trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
                     accessibilityLabel="Ready to start only"
                   />
                 </View>
@@ -2161,7 +2161,7 @@ export function CreateScreen({
                 <Text style={styles.fieldLabel}>Only my organization</Text>
                 <Text style={styles.footNote}>Only people in your organization can join with the code.</Text>
               </View>
-              <Switch value={orgOnly} onValueChange={setOrgOnly} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+              <Switch value={orgOnly} onValueChange={setOrgOnly} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
             </View>
           )}
           {crowd ? (
@@ -2700,7 +2700,7 @@ export function CreateScreen({
                       : 'Off: every ball plays itself overnight.'}
                   </Text>
                 </View>
-                <Switch value={cricketHandsOn} onValueChange={setCricketHandsOnPick} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={cricketHandsOn} onValueChange={setCricketHandsOnPick} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
             </View>
           )}
@@ -2731,7 +2731,7 @@ export function CreateScreen({
                       : 'Off: your steps bat for you overnight.'}
                   </Text>
                 </View>
-                <Switch value={baseballHandsOn} onValueChange={setBaseballHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={baseballHandsOn} onValueChange={setBaseballHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
             </View>
           )}
@@ -2807,7 +2807,7 @@ export function CreateScreen({
                   value={puttUnlimited || puttShort}
                   disabled={puttShort}
                   onValueChange={setPuttUnlimited}
-                  trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }}
+                  trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
                 />
               </View>
               {puttShort && <Text style={styles.footNote}>Under 6 days it’s Unlimited: at 3 a day, the 18 holes take 6.</Text>}
@@ -2829,7 +2829,7 @@ export function CreateScreen({
                       : 'Off: steps only, from a phone or watch.'}
                   </Text>
                 </View>
-                <Switch value={stepCountsMove} onValueChange={setStepCountsMove} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={stepCountsMove} onValueChange={setStepCountsMove} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
             </View>
           )}
@@ -2845,21 +2845,21 @@ export function CreateScreen({
                       : 'Off: steps only, from a phone or watch.'}
                   </Text>
                 </View>
-                <Switch value={stepCountsMove} onValueChange={setStepCountsMove} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={stepCountsMove} onValueChange={setStepCountsMove} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.friendName}>A rival every day</Text>
                   <Text style={styles.footNote}>Each morning, catch the person just ahead of you (or hold off the one behind). Out-walk them that day for a rival badge.</Text>
                 </View>
-                <Switch value={stepRivals} onValueChange={setStepRivals} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={stepRivals} onValueChange={setStepRivals} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.friendName}>Daily bounties</Text>
                   <Text style={styles.footNote}>One small goal a day for everyone (10,000 steps, the biggest day, beat your yesterday...). Stars show on the board; they don’t change the score.</Text>
                 </View>
-                <Switch value={stepBounties} onValueChange={setStepBounties} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={stepBounties} onValueChange={setStepBounties} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -2868,7 +2868,7 @@ export function CreateScreen({
                     {stepBlackout ? 'For the last 24 hours the standings go dark: everyone sees only their own steps, until the finish is revealed.' : 'Off: the standings show the whole way.'}
                   </Text>
                 </View>
-                <Switch value={stepBlackout} onValueChange={setStepBlackout} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={stepBlackout} onValueChange={setStepBlackout} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
             </View>
           )}
@@ -2969,7 +2969,7 @@ export function CreateScreen({
                         {golfHandsOn ? 'Pull to aim, then time your swing.' : 'Off: each walk of 10 minutes or more plays a shot tonight.'}
                       </Text>
                     </View>
-                    <Switch value={golfHandsOn} onValueChange={setGolfHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                    <Switch value={golfHandsOn} onValueChange={setGolfHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
                   </View>
                 </>
               )}
@@ -2978,7 +2978,7 @@ export function CreateScreen({
                   <Text style={styles.friendName}>Up to {GOLF_HOLES_PER_DAY} holes a day</Text>
                   <Text style={styles.huntBlockNote}>So nobody plays the whole round on day one.</Text>
                 </View>
-                <Switch value={golfDailyCap} onValueChange={setGolfDailyCap} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={golfDailyCap} onValueChange={setGolfDailyCap} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
               <Text style={styles.huntBlockNote}>
                 Every 10 steps bank a yard, and workouts bank power (strength counts double, golf triple). Every shot
@@ -3263,7 +3263,7 @@ export function CreateScreen({
                       : 'Off: the daily step targets play it (a layup is 6,000 steps, a three 10,000).'}
                   </Text>
                 </View>
-                <Switch value={horseHandsOn} onValueChange={setHorseHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={horseHandsOn} onValueChange={setHorseHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
               {horseHandsOn && (
                 <View style={{ gap: 6 }}>
@@ -3976,7 +3976,7 @@ export function CreateScreen({
                   <Text style={styles.friendName}>Fill to 5 with bots</Text>
                   <Text style={styles.footNote}>Bots walk about 7,000 steps a day and take a friend’s place when one joins.</Text>
                 </View>
-                <Switch value={hoopsFillBots} onValueChange={setHoopsFillBots} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={hoopsFillBots} onValueChange={setHoopsFillBots} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -3987,7 +3987,7 @@ export function CreateScreen({
                       : 'Off: your steps play every shot for you overnight.'}
                   </Text>
                 </View>
-                <Switch value={hoopsHandsOn} onValueChange={setHoopsHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+                <Switch value={hoopsHandsOn} onValueChange={setHoopsHandsOn} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
               </View>
               <Text style={[text.h4, { marginTop: 4 }]}>Friends</Text>
             </View>

@@ -596,7 +596,7 @@ export function MoveScreen({
           </Text>
           <View style={styles.between}>
             <Text style={styles.strong}>Nudge me</Text>
-            <Switch
+            <Switch ios_backgroundColor={withAlpha(colors.text, 0.3)}
               value={snacks.enabled}
               onValueChange={(v) => saveSnacks(v, v && snacks.windows.length === 0 ? ['midday', 'afternoon'] : snacks.windows)}
               trackColor={{ true: colors.accent }}

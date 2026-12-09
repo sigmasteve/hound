@@ -152,7 +152,7 @@ export function PowerUsersPanel({ challengeId, challengeName, onAdded }: { chall
       </View>
       <View style={styles.rowBetween}>
         <Text style={styles.label}>Send them a push</Text>
-        <Switch value={f.push} onValueChange={(push) => setF({ ...f, push })} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.15) }} />
+        <Switch value={f.push} onValueChange={(push) => setF({ ...f, push })} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
       </View>
       {!valid && <Text style={[styles.note, { color: colors.amber }]}>At least 1, and the most no fewer than the least.</Text>}
       {error && <Text style={[styles.note, { color: colors.amber }]}>{error}</Text>}

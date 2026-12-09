@@ -734,7 +734,7 @@ export function FastingScreen({
       <Text style={styles.small}>Your streak is the days you fast in a row: any fast of 12 h or more counts for every day it covers, even short of your goal. Rest days don’t break it, and neither does one missed day a week.</Text>
       <View style={[styles.rowBetween, { marginTop: 6 }]}>
         <Text style={[styles.body, { flex: 1 }]}>Friends and clubmates see when I’m fasting</Text>
-        <Switch
+        <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
           value={me.share}
           onValueChange={(v) =>
             run(async () => {

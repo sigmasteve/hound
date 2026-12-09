@@ -226,7 +226,7 @@ export function FastingBonesCard() {
               />
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={styles.value}>Phase games on</Text>
-                <Switch
+                <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
                   value={gamesOn}
                   onValueChange={(v) => {
                     setGamesOn(v);

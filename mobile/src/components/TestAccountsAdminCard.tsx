@@ -127,7 +127,7 @@ export function TestAccountSwitch({ userId, name, onChanged }: { userId: string;
     <Card style={{ gap: 8, padding: 18 }} elevated={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Text style={[text.h4, { flex: 1 }]}>Test account</Text>
-        <Switch value={on} onValueChange={flip} disabled={busy} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.15) }} />
+        <Switch value={on} onValueChange={flip} disabled={busy} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
       </View>
       <Text style={styles.footNote}>
         For accounts Google Play&rsquo;s pre-launch robots make. Out of Globals (and can&rsquo;t join one), the user count, engagement, the

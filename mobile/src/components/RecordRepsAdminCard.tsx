@@ -86,7 +86,7 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
       <View style={styles.row}>
         <View style={styles.switchRow}>
           <Text style={[styles.value, { flex: 1 }]}>Count with the camera</Text>
-          <Switch value={data.config.cameraEnabled} disabled={saving} onValueChange={(v) => save(null, v)} accessibilityLabel="Count with the camera" />
+          <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={data.config.cameraEnabled} disabled={saving} onValueChange={(v) => save(null, v)} accessibilityLabel="Count with the camera" />
         </View>
         <Text style={styles.label}>The pose model (MoveNet Lightning, .tflite), downloaded once by each phone</Text>
         <TextInput value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} style={styles.input} accessibilityLabel="Pose model address" />

@@ -183,14 +183,14 @@ export function PackFunStartScreen({ clubId: initialClub, onBack, onStarted }: {
               <Text style={styles.rowText}>Scent trails</Text>
               <Text style={styles.small}>A puzzle every so many pack steps</Text>
             </View>
-            <Switch value={trails} onValueChange={setTrails} trackColor={{ true: colors.accent }} />
+            <Switch ios_backgroundColor={withAlpha(colors.text, 0.3)} value={trails} onValueChange={setTrails} trackColor={{ true: colors.accent }} />
           </View>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowText}>Flash challenges</Text>
               <Text style={styles.small}>Anyone can start a quick race</Text>
             </View>
-            <Switch value={flash} onValueChange={setFlash} trackColor={{ true: colors.accent }} />
+            <Switch ios_backgroundColor={withAlpha(colors.text, 0.3)} value={flash} onValueChange={setFlash} trackColor={{ true: colors.accent }} />
           </View>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
@@ -199,7 +199,7 @@ export function PackFunStartScreen({ clubId: initialClub, onBack, onStarted }: {
                 {live ? 'See the pack on a map, and bones to walk to. Shared with the pack only, until it ends.' : 'Comes with the newest Hound update.'}
               </Text>
             </View>
-            <Switch value={map && live} onValueChange={setMap} disabled={!live} trackColor={{ true: colors.accent }} />
+            <Switch ios_backgroundColor={withAlpha(colors.text, 0.3)} value={map && live} onValueChange={setMap} disabled={!live} trackColor={{ true: colors.accent }} />
           </View>
         </View>
         <Button label={saving ? 'Starting…' : when === 'now' ? 'Start now' : 'Schedule it'} variant="primary" block onPress={saving ? undefined : start} />

@@ -84,7 +84,7 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
               value={extras[x.id]}
               onValueChange={(v) => flip(x.id, v)}
               disabled={saving === x.id}
-              trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.15) }}
+              trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
             />
           </Pressable>
           {/* Other countries' holidays that anyone can add (0351). */}
@@ -142,7 +142,7 @@ function HolidayOffers() {
             </Text>
             <Text style={styles.detail}>For {audienceText(o.audience)}; add it to your Today.</Text>
           </View>
-          <Switch value={o.on} onValueChange={(v) => flip(o, v)} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.15) }} />
+          <Switch value={o.on} onValueChange={(v) => flip(o, v)} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
         </View>
       ))}
     </View>

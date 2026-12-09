@@ -163,7 +163,7 @@ export function MaintenanceAdminCard({ onChanged }: { onChanged?: (o: Maintenanc
               <Text style={styles.value}>Maintenance now</Text>
               <Text style={styles.footNote}>Everyone sees the maintenance screen, even while the server is up. Admins can continue past it.</Text>
             </View>
-            <Switch
+            <Switch ios_backgroundColor={withAlpha(colors.text, 0.3)}
               value={data.nowOn}
               disabled={saving}
               onValueChange={(on) =>

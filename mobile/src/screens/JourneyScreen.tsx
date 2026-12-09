@@ -264,8 +264,8 @@ export function JourneyScreen({ onBack, onPick }: { onBack: () => void; onPick: 
                   onValueChange={toggleCountAll}
                   // The off track too: iOS's default light grey vanishes
                   // against a white card in light mode.
-                  trackColor={{ false: withAlpha(colors.text, 0.22), true: colors.accent }}
-                  ios_backgroundColor={withAlpha(colors.text, 0.22)}
+                  trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+                  ios_backgroundColor={withAlpha(colors.text, 0.3)}
                   accessibilityLabel="Count every walking and running mile"
                 />
               </View>

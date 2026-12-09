@@ -160,7 +160,7 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
           <View style={styles.card}>
             <View style={styles.switchRow}>
               <Text style={[styles.body, { flex: 1 }]}>Save to {healthName}</Text>
-              <Switch value={toHealth} onValueChange={setToHealth} accessibilityLabel={`Save to ${healthName}`} />
+              <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={toHealth} onValueChange={setToHealth} accessibilityLabel={`Save to ${healthName}`} />
             </View>
           </View>
         )}

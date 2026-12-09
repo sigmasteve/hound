@@ -161,7 +161,7 @@ export function PinballAdminCard({ onChanged }: { onChanged?: (o: PinballOvervie
           </View>
           <View style={styles.switchRow}>
             <Text style={[styles.label, { flex: 1 }]}>Replay every ball on the server (pinball-check)</Text>
-            <Switch value={checkOn} onValueChange={setCheckOn} />
+            <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={checkOn} onValueChange={setCheckOn} />
           </View>
           <Button label="Save the numbers" small disabled={saving} onPress={() => void save()} />
         </>

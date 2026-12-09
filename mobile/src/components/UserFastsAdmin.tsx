@@ -108,7 +108,7 @@ export function UserFastsAdmin({ userId, name }: { userId: string; name: string 
                 {edit.wasOpen && (
                   <View style={styles.rowBetween}>
                     <Text style={styles.body}>End it</Text>
-                    <Switch
+                    <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
                       value={!!edit.end}
                       onValueChange={(on) => setEdit({ ...edit, end: on ? new Date(Math.min(Date.now(), edit.start.getTime() + edit.goalHours * 3600000)) : null })}
                     />

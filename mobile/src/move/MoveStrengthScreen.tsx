@@ -291,7 +291,7 @@ export function MoveStrengthScreen({ templateId, onBack }: { templateId: string;
               <Text style={styles.strong}>A hard session</Text>
               <Text style={styles.small}>Heavy weights or circuits with little rest: worth more a minute.</Text>
             </View>
-            <Switch value={hard} onValueChange={setHard} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.2) }} />
+            <Switch value={hard} onValueChange={setHard} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
           </View>
           {error && <Text style={styles.error}>{error}</Text>}
         </ScrollView>
