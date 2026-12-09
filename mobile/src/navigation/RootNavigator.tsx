@@ -36,6 +36,7 @@ import { RecordScreen } from '../record/RecordScreen';
 import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
 import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
+import { MoveRankScreen } from '../rank/MoveRankScreen';
 import { RepsScreen } from '../reps/RepsScreen';
 import { HAS_3D, HAS_POSE } from '../health/nativeBuild';
 import { FastingGameScreen } from '../fasting/FastingGameScreen';
@@ -626,6 +627,9 @@ export function RootNavigator() {
                   onRecord={() => navigation.navigate('Record')}
                 />
               )}
+            </Stack.Screen>
+            <Stack.Screen name="MoveRank" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => <MoveRankScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
             </Stack.Screen>
             <Stack.Screen name="Reps" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {({ navigation }) => <RepsScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}

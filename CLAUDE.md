@@ -1230,7 +1230,16 @@ the Move ring's total (`my_daily_move_rank_change`), and shows the friends
 just above and below you on it, you highlighted (`StepNeighbors`,
 `my_move_neighbors`, 0346, on 0343's `my_step_neighbors`: friends only,
 since Hound shows no stranger's name or steps), or the number as before
-with no friend moving; Stats & records keeps the step ranks; and Up next with two or more
+with no friend moving; the tile opens the Move rank screen (0355, Steve,
+Dec 2026: "an overall ranking card that gives a summary of folks on Hound,
+with country flag and place"; `rank/MoveRankScreen.tsx`, `move_rank_board`:
+today or the last 7 days, your place on Hound and in your country (from 3
+there) and against the day or week before, steps + Move points = total,
+your best place this week, everyone together, the top 10 with flags (friends
+by name, anyone else by their hound's name, a paw beside it), the countries
+by their average per person, and you and your friends with each one's
+place on Hound; opens counted for Admin → Overview → Status → Move rank,
+`admin_move_rank_overview`); Stats & records keeps the step ranks; and Up next with two or more
 games shows them as icons with short names under Play your turns ("PPK ·
 Lanes", +N more) instead of a sentence.
 

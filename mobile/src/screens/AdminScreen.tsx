@@ -147,6 +147,8 @@ import { LoggedWorkoutsAdminCard } from '../components/LoggedWorkoutsAdminCard';
 import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
 import { WhereAdminCard } from '../components/WhereAdminCard';
+import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
+import { moveRankSummary } from '../rank/moveRankApi';
 import { whereSummary } from '../admin/whereOverview';
 import { PowerUsersPanel } from '../components/PowerUsersPanel';
 import { GlobalMembersPanel } from '../components/GlobalMembersPanel';
@@ -360,6 +362,7 @@ export function AdminScreen({
   const [healthZeroLine, setHealthZeroLine] = useState<string | null>(null);
   const [autoJoinLine, setAutoJoinLine] = useState<string | null>(null);
   const [whereLine, setWhereLine] = useState<string | null>(null);
+  const [moveRankLine, setMoveRankLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
   const [rouletteLine, setRouletteLine] = useState<string | null>(null);
@@ -1230,6 +1233,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Where people are" summary={whereLine ?? 'Countries, from each phone’s time zone'}>
                     <WhereAdminCard onChanged={(o) => setWhereLine(whereSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Move rank" summary={moveRankLine ?? 'The screen behind Today’s Move rank tile'}>
+                    <MoveRankAdminCard onChanged={(o) => setMoveRankLine(moveRankSummary(o))} />
                   </AdminFold>
                   </>
                 )}

@@ -3421,9 +3421,10 @@ export function HomeScreen({
                     : 'Move rank'
                 }
                 wide={wide}
-                onPress={() => onGoTab('stats')}
+                // The Move rank screen (0355): everyone, the countries, your friends.
+                onPress={() => onOpenAction(['MoveRank', undefined])}
                 accessibilityLabel={
-                  stepRank ? `Move rank today, steps and Move points, ${stepRank.rank} of ${stepRank.totalUsers}. Open stats` : 'Move rank. Open stats'
+                  stepRank ? `Move rank today, steps and Move points, ${stepRank.rank} of ${stepRank.totalUsers}. Open Move rank` : 'Move rank. Open Move rank'
                 }
               >
                 {stepRank && stepNeighbors.length > 1 ? (
