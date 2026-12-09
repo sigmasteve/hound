@@ -506,6 +506,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'Three balls a day are free, and every 1,500 Move points adds another, up to 7. 1,500 cardio Move points today gives every ball a Ball save: your hound guards the drain for the first 20 seconds. 1,500 strength Move points gives 2 nudges a ball (3 at 3,000).',
         'Each day counts your best ball, or all your balls added up: whoever made the game picked. The days add up for the week.',
         'Every 20,000 points, and every 10 seconds the ball spends in the top half of the table, raise your hound between the flippers as a stopper for a few seconds: it bats back a ball going down the middle.',
+        'A lit paw at the bottom of each side lane is a kickback: a ball that goes down that side is fired back up, once. Both are lit as each ball starts, and spelling H-O-U-N-D lights one again.',
         'In a Global, every ball pays Paw Coins (1 per 2,000 points) into your Prize Counter wallet, and the top places, 4th to 10th and every Jackpot get Bones at the end. A game with friends has places only.',
         'Tables (the shop button on the game) has new looks for Bones: Dog Park, Beach Day, Snow Day and Moon Night, and a holiday table while a holiday theme is on. The table underneath is the same, so the boards stay fair.',
         'Hound plays the ball again on its server from what you did, so the score is the same one everyone gets. The table plays a little slower than a real one, so it’s easier to follow on a phone.',

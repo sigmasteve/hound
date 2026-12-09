@@ -485,6 +485,11 @@ lot"), handed to each ball as it starts and kept with it
 (`pinball_balls.hound`, `PbOpts.hound`), so a change never alters a ball
 already played; a ball keeps the rules version it was played with too
 (`pinball_balls.v`), and pinball-check leaves an older one be. The
+kickbacks (rules version 3; Steve, Dec 2026: "the ball seems to drop out
+of play often": two lost balls in three went down an outlane): a lit paw
+at the foot of each outlane fires a ball back up it once; both are lit as
+a ball starts and spelling H-O-U-N-D relights one (a bot's ball lasts 35 s
+on average, from 14.5; relighting both on the bone targets made it 83). The
 plunger has a spring that squeezes as Launch is held (`setCharge`), and the
 camera backs off to fit the whole table to any screen, the shooter lane
 included (`fit()` in pinballWorld.ts). Admin → Overview → Games → Hound
