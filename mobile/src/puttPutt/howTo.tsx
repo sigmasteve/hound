@@ -6,11 +6,11 @@ import type { HowToGuide } from '../components/HowToPlay';
 const C = '#7b6ee0';
 export const PUTT_HOW_TO: HowToGuide = {
   id: 'puttputt',
-  version: 1,
+  version: 2,
   title: 'How to play Putt-Putt',
   steps: [
     { icon: <HandGrabbingIcon size={20} color={C} weight="fill" />, text: 'Drag back like a slingshot: pull further to hit harder.' },
-    { icon: <ArrowCounterClockwiseIcon size={20} color={C} weight="bold" />, text: '⟲ ⟳ turn the view; Whole hole shows all of it.' },
+    { icon: <ArrowCounterClockwiseIcon size={20} color={C} weight="bold" />, text: '⟲ ⟳ turn the view; Above looks down; Whole hole shows all.' },
     { icon: <FlagPennantIcon size={20} color="#e5484d" weight="fill" />, text: 'Rails and posts bounce; sand slows; tunnels carry you through.' },
     { icon: <TimerIcon size={20} color={C} weight="fill" />, text: 'Time the windmill: its blades block the door.' },
     { icon: <WavesIcon size={20} color="#3ba3e0" weight="bold" />, text: 'Water is +1 and back. Too fast and it lips out.' },

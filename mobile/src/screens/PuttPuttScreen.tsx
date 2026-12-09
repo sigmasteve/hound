@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, MapTrifoldIcon, CrosshairIcon } from 'phosphor-react-native';
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, MapTrifoldIcon, CrosshairIcon, EyeIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
@@ -18,7 +18,7 @@ import { houndLookOf } from '../fetchTrail/houndLook';
 import { ordinal } from '../challenges/lanesApi';
 import { getPuttState, holeWord, puttDrop, puttStroke, THEME_NAMES, toParText, type PuttResult, type PuttState } from '../challenges/puttApi';
 import type { PuttHandle, PuttPutt3DProps } from '../puttPutt/PuttPutt3D';
-import type { PuttWorldEvent } from '../puttPutt/puttWorld';
+import type { PuttView, PuttWorldEvent } from '../puttPutt/puttWorld';
 
 // Putt-Putt (0331), on the course in 3D: the hole the server sends, your
 // hound by the ball. Drag back from anywhere, like a slingshot: the way the
@@ -61,7 +61,9 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   const howTo = useHowToPlay(PUTT_HOW_TO);
   const [message, setMessage] = useState<{ text: string; good?: boolean } | null>(null);
   const [power, setPower] = useState(0);
-  const [view, setView] = useState<'ball' | 'hole'>('ball');
+  const [view, setView] = useState<PuttView>('ball');
+  // Behind the ball or Above it: the one picked is kept for the next hole.
+  const near = useRef<'ball' | 'top'>('ball');
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [last, setLast] = useState<PuttResult | null>(null);
   const world = useRef<PuttHandle | null>(null);
@@ -226,10 +228,16 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
 
   const turn = (d: number) => {
     world.current?.turn(d);
-    setView('ball');
+    setView((v) => (v === 'hole' ? 'ball' : v));
   };
   const toggleView = () => {
-    const v = view === 'ball' ? 'hole' : 'ball';
+    const v = view === 'hole' ? near.current : 'hole';
+    world.current?.setView(v);
+    setView(v);
+  };
+  const toggleAbove = () => {
+    const v = view === 'top' ? 'ball' : 'top';
+    near.current = v;
     world.current?.setView(v);
     setView(v);
   };
@@ -257,8 +265,8 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
     setMessage(null);
     setLast(null);
     shownHole.current = '';
-    setView('ball');
-    world.current?.setView('ball');
+    setView(near.current);
+    world.current?.setView(near.current);
     setPhase('ready');
   };
 
@@ -352,10 +360,16 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
           <RoundButton onPress={() => turn(0.45)} label="Turn the view left" styles={styles}>
             <ArrowCounterClockwiseIcon size={18} color="#fff" weight="bold" />
           </RoundButton>
-          <Pressable onPress={toggleView} style={styles.viewBtn} accessibilityRole="button">
-            {view === 'ball' ? <MapTrifoldIcon size={16} color="#fff" /> : <CrosshairIcon size={16} color="#fff" />}
-            <Text style={styles.viewText}>{view === 'ball' ? 'Whole hole' : 'Ball view'}</Text>
-          </Pressable>
+          <View style={styles.viewPair}>
+            <Pressable onPress={toggleAbove} style={styles.viewBtn} accessibilityRole="button" accessibilityLabel={view === 'top' ? 'View from behind the ball' : 'View from above the ball'}>
+              {view === 'top' ? <CrosshairIcon size={16} color="#fff" /> : <EyeIcon size={16} color="#fff" />}
+              <Text style={styles.viewText}>{view === 'top' ? 'Behind' : 'Above'}</Text>
+            </Pressable>
+            <Pressable onPress={toggleView} style={styles.viewBtn} accessibilityRole="button">
+              {view !== 'hole' ? <MapTrifoldIcon size={16} color="#fff" /> : <CrosshairIcon size={16} color="#fff" />}
+              <Text style={styles.viewText}>{view !== 'hole' ? 'Whole hole' : 'Ball view'}</Text>
+            </Pressable>
+          </View>
           <RoundButton onPress={() => turn(-0.45)} label="Turn the view right" styles={styles}>
             <ArrowClockwiseIcon size={18} color="#fff" weight="bold" />
           </RoundButton>
@@ -488,7 +502,8 @@ function makeStyles(colors: Palette) {
     spinner: { position: 'absolute', top: '45%', alignSelf: 'center' },
     camRow: { position: 'absolute', bottom: 10, left: 10, right: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,20,32,0.55)' },
-    viewBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(20,20,32,0.55)' },
+    viewPair: { flexDirection: 'row', gap: 8 },
+    viewBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 18, backgroundColor: 'rgba(20,20,32,0.55)' },
     viewText: { color: '#fff', fontSize: 13, fontFamily: font.headingSemibold },
     bottom: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, minHeight: 92, justifyContent: 'center' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
