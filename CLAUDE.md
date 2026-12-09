@@ -1156,6 +1156,26 @@ server" screen (MaintenanceGate) lets people in instead of blocking
 the phone (`auth/userCache.ts`) when it can't read it or refresh the
 session; signing out forgets it.
 
+## What's new on Today
+
+Every major change to Today ships with a short guided tour (Steve, Dec
+2026: "think of a guided flow that can show new and existing users how to
+use this section. The changes we made to onboarding wizard and adding that
+guide has been great. Let's do that for any major changes to the Today
+screen"). It's the new-user tour's look (`TodayTour`, with a "New on Today"
+badge): your hound points at each new part, one at a time, the rest dimmed,
+with Skip and Next, once per person (`today_whats_new`,
+`my_today_whats_new`, `note_today_whats_new`; 0356). A new tour joins
+`WHATS_NEW` in `home/todayGames.ts` with a new id (never reuse one): up to
+three steps, each a key of a part of Today that reports where it is
+(`tourMark`, or a card's own `onMark` like Your games') and one short line.
+A new account's first tour carries the same news in `FIRST_TOUR_EXTRAS` and
+marks those tours covered, so nobody sees it twice. It never shows over the
+first tour, You're in, a sheet or a menu. Admin's card for the change counts
+it (shown, finished, skipped, covered). The first: `games-2026-12` (Your
+games: who you play and the row that scrolls, hold for the menu, the
+sheet's Unpin, hide and drag).
+
 ## Actions are on screen without scrolling
 
 Steve's rule (Nov 2026): every action a user can take is seen when the
@@ -1374,6 +1394,23 @@ Inside the scroll, in order:
      challenge; muted, the button and dots go ("Turns muted · back ...").
      What follows about Up next is its sheet and Play your turns, which
      the card still runs; the Up next and Challenges tiles are gone.
+     Your way (0356; Steve, Dec 2026: four Pinballs looked the same, and
+     "I want to be able to also UNPIN from today, from this same screen";
+     options A + C + D of the mock-up row "Your games on Today",
+     claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY): a game of two shows who
+     you play (their initial on the icon, their first name under it;
+     `my_today_games`' `vs`), the row scrolls to every game (five and a half
+     show, so the last peeks) instead of "+N", and the pinned one comes first,
+     then your own order, then the rest (`orderGames` in
+     `home/todayGames.ts`). Hold an icon for its menu (`GameHoldMenu`: Play
+     now, Pin first / Unpin, Hide from Today, Quiet its turns, Open). The
+     Your challenges sheet has "Pinned first on Today" with Unpin, and on
+     each row a pin, an eye (Hide from Today / Show) and a grip to drag the
+     order (`ReorderRows`; the sheet stops scrolling while you drag). A
+     hidden game is off Today altogether, turns too (`today_games.hidden`,
+     `set_today_game_hidden`; a pinned one is unpinned), and stays on the
+     Challenges tab with its pushes. Admin → Overview → Status → Your games
+     on Today (`admin_today_games_overview`).
    - Up next (it was Needs you), full width, while anything is waiting
      (`UpNextTile` in `src/home/NeedsYouTile.tsx`, the streamlining's
      second part, 0279): the one most urgent turn, with its button that

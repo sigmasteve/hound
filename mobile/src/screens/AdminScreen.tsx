@@ -148,6 +148,8 @@ import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
 import { WhereAdminCard } from '../components/WhereAdminCard';
 import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
+import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
+import { todayGamesSummary } from '../home/todayGames';
 import { moveRankSummary } from '../rank/moveRankApi';
 import { whereSummary } from '../admin/whereOverview';
 import { PowerUsersPanel } from '../components/PowerUsersPanel';
@@ -363,6 +365,7 @@ export function AdminScreen({
   const [autoJoinLine, setAutoJoinLine] = useState<string | null>(null);
   const [whereLine, setWhereLine] = useState<string | null>(null);
   const [moveRankLine, setMoveRankLine] = useState<string | null>(null);
+  const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
   const [rouletteLine, setRouletteLine] = useState<string | null>(null);
@@ -1236,6 +1239,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Move rank" summary={moveRankLine ?? 'The screen behind Today’s Move rank tile'}>
                     <MoveRankAdminCard onChanged={(o) => setMoveRankLine(moveRankSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Your games on Today" summary={todayGamesLine ?? 'Hide, pin, your own order, and its tour'}>
+                    <TodayGamesAdminCard onChanged={(o) => setTodayGamesLine(todayGamesSummary(o))} />
                   </AdminFold>
                   </>
                 )}

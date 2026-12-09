@@ -147,7 +147,11 @@ export type TodayTap =
   | 'recording_seen'
   | 'recording'
   // 0328: Fetch Trail on the Hound card.
-  | 'fetch_trail';
+  | 'fetch_trail'
+  // 0356: Your games' hold menu, Unpin, and a drag in the sheet.
+  | 'games_hold'
+  | 'games_unpin'
+  | 'games_order';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

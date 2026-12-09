@@ -38,6 +38,7 @@ export function TodayTour({
   kennel,
   onNext,
   onSkip,
+  badge,
 }: {
   steps: TourStep[];
   at: number;
@@ -47,6 +48,8 @@ export function TodayTour({
   kennel: Kennel | null;
   onNext: () => void;
   onSkip: () => void;
+  // What's new on Today (0356): "New on Today" over the words.
+  badge?: string;
 }) {
   const step = steps[at];
   const last = at >= steps.length - 1;
@@ -85,6 +88,7 @@ export function TodayTour({
           )}
         </View>
         <View style={styles.tip} accessibilityLiveRegion="polite">
+          {badge ? <Text style={styles.badge}>{badge}</Text> : null}
           <Text style={styles.tipText}>{step.text}</Text>
           <View style={styles.tipFoot}>
             <Pressable onPress={onSkip} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip the tour">
@@ -120,6 +124,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 10,
   },
+  badge: { alignSelf: 'flex-start', marginBottom: -4, fontSize: 11.5, letterSpacing: 0.6, textTransform: 'uppercase', color: '#6b5bd6', fontFamily: font.headingSemibold },
   tipText: { color: '#221a12', fontSize: 16.5, lineHeight: 21, fontFamily: font.headingSemibold },
   tipFoot: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   skip: { color: '#6b6258', fontSize: 14, textDecorationLine: 'underline' },

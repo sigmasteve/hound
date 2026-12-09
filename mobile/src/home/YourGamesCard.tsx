@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { BellSlashIcon, CaretRightIcon, PlayIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
@@ -8,6 +8,8 @@ import { kindIcon, kindShort } from '../data/challengeIcons';
 import type { ChallengeKind } from '../data/sampleData';
 import type { PendingAction } from '../challenges/pendingActions';
 import { ACTION_VERB, isUrgent } from './needsYouActions';
+import { firstName } from './todayGames';
+import type { TourRect } from './TodayTour';
 
 // Your games (Steve, Dec 2026: Today was "overly crowded", the same games in
 // Up next and in Challenges; version i of the mock-up's "Your games" row,
@@ -15,7 +17,11 @@ import { ACTION_VERB, isUrgent } from './needsYouActions';
 // turns on top (or the one turn's button, "Bowl · Lanes"), then each
 // running challenge once as its game's icon, an orange dot where a turn is
 // waiting, and one word under it: your place where Today knows it ("2nd"),
-// else the game's short name. Five at most (four and "+N" past that).
+// else the game's short name. Since 0356 (Steve, Dec 2026: four Pinballs
+// looked the same; option A of the mock-up row "Your games on Today"): a
+// game of two shows who you play, their initial on the icon and their first
+// name under it; the row scrolls to every game instead of "+N"; and holding
+// one opens its menu (option D: pin, hide from Today, quiet, play).
 // Everything waiting that isn't a game (invites, friend requests, Bone Dig)
 // is "+N more" by the title, which opens the Up next sheet.
 
@@ -27,7 +33,12 @@ export interface YourGame {
   name: string;
   place: string | null;
   waiting: boolean;
+  // A game of two: the other player (0356).
+  vs?: { name: string; initials: string } | null;
+  pinned?: boolean;
 }
+
+export type GamesPart = 'gamesRow' | 'gamesFirst' | 'gamesHead';
 
 export function YourGamesCard({
   games,
@@ -44,6 +55,8 @@ export function YourGamesCard({
   onMore,
   onMute,
   onStart,
+  onHold,
+  onMark,
 }: {
   games: YourGame[];
   // How many challenges are running (the title's count).
@@ -62,19 +75,44 @@ export function YourGamesCard({
   onMore: () => void;
   onMute?: () => void;
   onStart: () => void;
+  // Hold a game: its menu (0356).
+  onHold?: (g: YourGame) => void;
+  // Where the parts What's new points at are, in the card's own numbers.
+  onMark?: (part: GamesPart, r: TourRect) => void;
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const urgent = !!next && isUrgent(next.kind);
   const ink = urgent ? '#1b1d29' : mode === 'light' ? '#a8560c' : '#f5a54a';
   const youColor = mode === 'light' ? '#9a5a0a' : '#f0b866';
-  const shown = games.length > 5 ? games.slice(0, 4) : games;
-  const extra = games.length - shown.length;
   const count = Math.max(running, games.length);
+  // The row's place in the card, for its first icon's.
+  // (A row's children lay out before it does, so the first icon is
+  // reported again once the row's place is known.)
+  const rowAt = useRef<{ x: number; y: number } | null>(null);
+  const firstAt = useRef<TourRect | null>(null);
+  const sendFirst = () => {
+    const f = firstAt.current;
+    const r = rowAt.current;
+    if (f && r) onMark?.('gamesFirst', { x: r.x + f.x, y: r.y + f.y, w: f.w, h: f.h });
+  };
+  const mark = (part: GamesPart) => (e: LayoutChangeEvent) => {
+    const { x, y, width, height } = e.nativeEvent.layout;
+    if (part === 'gamesFirst') {
+      firstAt.current = { x, y, w: width, h: height };
+      sendFirst();
+      return;
+    }
+    onMark?.(part, { x, y, w: width, h: height });
+    if (part === 'gamesRow') {
+      rowAt.current = { x, y };
+      sendFirst();
+    }
+  };
 
   return (
     <View style={styles.card}>
-      <View style={styles.head}>
+      <View style={styles.head} onLayout={mark('gamesHead')}>
         <Pressable onPress={onAll} style={{ flex: 1 }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Your games, ${count}. Open`}>
           <Text style={styles.label}>{count > 0 ? `Your games · ${count}` : 'Your games'}</Text>
         </Pressable>
@@ -126,41 +164,46 @@ export function YourGamesCard({
           <Text style={styles.mutedText}>No games yet. Start one with friends ›</Text>
         </Pressable>
       ) : (
-        <View style={styles.icons}>
-          {shown.map((g) => {
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          onLayout={mark('gamesRow')}
+          contentContainerStyle={styles.icons}
+          // Inside Today's own scroll: a sideways swipe is this row's.
+          nestedScrollEnabled
+        >
+          {games.map((g, i) => {
             const Icon = kindIcon(g.kind);
+            const word = g.vs ? firstName(g.vs.name) : g.place ?? kindShort(g.kind, g.name);
             return (
               <Pressable
                 key={g.id}
                 onPress={() => onGame(g)}
+                onLongPress={onHold ? () => onHold(g) : undefined}
+                delayLongPress={350}
+                onLayout={i === 0 ? mark('gamesFirst') : undefined}
                 style={styles.cell}
                 hitSlop={4}
                 accessibilityRole="button"
-                accessibilityLabel={`${g.name}${g.place ? `, ${g.place}` : ''}${g.waiting ? ', your turn' : ''}`}
+                accessibilityLabel={`${g.name}${g.vs ? `, with ${g.vs.name}` : ''}${g.place ? `, ${g.place}` : ''}${g.waiting ? ', your turn' : ''}`}
+                accessibilityHint={onHold ? 'Hold for pin, hide and quiet' : undefined}
               >
-                <View style={styles.circle}>
+                <View style={[styles.circle, g.pinned && { borderWidth: 2, borderColor: colors.accent }]}>
                   <Icon size={21} color={colors.text} weight="bold" />
                   {g.waiting && <View style={[styles.dot, { borderColor: colors.surface }]} />}
+                  {g.vs && (
+                    <View style={[styles.face, { borderColor: colors.surface }]}>
+                      <Text style={styles.faceText}>{(g.vs.initials || g.vs.name).slice(0, 1).toUpperCase()}</Text>
+                    </View>
+                  )}
                 </View>
-                <Text style={[styles.word, g.place ? { color: youColor } : null]} numberOfLines={1}>
-                  {g.place ?? kindShort(g.kind, g.name)}
+                <Text style={[styles.word, !g.vs && g.place ? { color: youColor } : null]} numberOfLines={1}>
+                  {word}
                 </Text>
               </Pressable>
             );
           })}
-          {extra > 0 && (
-            <Pressable onPress={onAll} style={styles.cell} hitSlop={4} accessibilityRole="button" accessibilityLabel={`${extra} more games. Open`}>
-              <View style={[styles.circle, styles.extra]}>
-                <Text style={styles.extraText}>+{extra}</Text>
-              </View>
-              <Text style={styles.word}>more</Text>
-            </Pressable>
-          )}
-          {/* Fewer than five: keep the icons their size, at the left. */}
-          {Array.from({ length: Math.max(0, 5 - shown.length - (extra > 0 ? 1 : 0)) }, (_, i) => (
-            <View key={`pad-${i}`} style={styles.cell} />
-          ))}
-        </View>
+        </ScrollView>
       )}
     </View>
   );
@@ -178,12 +221,13 @@ function makeStyles(colors: Palette) {
     solid: { backgroundColor: ORANGE },
     playText: { fontFamily: font.headingSemibold, fontSize: 16 },
     mutedText: { fontSize: 13, color: withAlpha(colors.text, 0.6) },
-    icons: { flexDirection: 'row', justifyContent: 'space-between' },
-    cell: { width: '19%', alignItems: 'center', gap: 4 },
+    // Five and a half on a phone, so the last one peeking says it scrolls.
+    icons: { flexDirection: 'row', gap: 2 },
+    cell: { width: 58, alignItems: 'center', gap: 4 },
     circle: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
     dot: { position: 'absolute', top: 0, right: 0, width: 13, height: 13, borderRadius: 7, backgroundColor: ORANGE, borderWidth: 2 },
-    extra: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: withAlpha(colors.text, 0.25), backgroundColor: 'transparent' },
-    extraText: { fontSize: 14, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.75) },
+    face: { position: 'absolute', bottom: -3, left: -4, width: 20, height: 20, borderRadius: 10, borderWidth: 2, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+    faceText: { fontSize: 10, fontFamily: font.headingSemibold, color: '#ffffff' },
     word: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
   });
 }
