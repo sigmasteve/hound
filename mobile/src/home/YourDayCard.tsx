@@ -48,6 +48,8 @@ export interface DayPillars {
   move: boolean;
 }
 
+export type RingKind = 'steps' | 'fasting' | 'move';
+
 export function YourDayCard({
   progress,
   streak,
@@ -66,6 +68,7 @@ export function YourDayCard({
   onOpenRecording,
   onRecordingSeen,
   onSetGoals,
+  onHold,
 }: {
   progress: GoalProgress[];
   streak: GoalStreak | null;
@@ -88,6 +91,8 @@ export function YourDayCard({
   onOpenRecording: () => void;
   onRecordingSeen?: () => void;
   onSetGoals: () => void;
+  // Hold a ring for its shortcuts (0357).
+  onHold?: (ring: RingKind) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -156,6 +161,7 @@ export function YourDayCard({
                 : 'steps today'
           }
           onPress={onOpenSteps}
+          onLongPress={onHold ? () => onHold('steps') : undefined}
           styles={styles}
           wide={cols === 1}
           a11y={pillars.move ? `Steps: ${steps0} steps. Open` : `Steps and workouts: ${steps0} steps, ${workouts} workouts. Open`}
@@ -173,6 +179,7 @@ export function YourDayCard({
             big={o ? (fastDone ? 'Goal hit' : leftText(o.goalHours - h)) : 'Start'}
             sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left · ${planLabel(o.goalHours)}`) : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
             onPress={onOpenFasting}
+            onLongPress={onHold ? () => onHold('fasting') : undefined}
             styles={styles}
             a11y={o ? `Fasting, ${clockText(h)} of ${o.goalHours} hours. Open` : 'Fasting. Start a fast'}
           />
@@ -192,6 +199,7 @@ export function YourDayCard({
             big={recClock}
             sub={`${recMi} ${unitShort()} · Open`}
             onPress={onOpenRecording}
+            onLongPress={onHold ? () => onHold('move') : undefined}
             styles={styles}
             a11y={`Your ${rec.kind} is ${rec.pausedAt != null ? 'paused' : 'recording'}: ${recClock}, ${recMi} ${unitLong()}. Open`}
           />
@@ -210,6 +218,7 @@ export function YourDayCard({
             big={moveTotal === null ? '—' : fmtPts(moveTotal)}
             sub={moveTotal === null ? 'Move points' : moveDone ? 'Goal hit' : `of ${moveTarget.toLocaleString()}`}
             onPress={onOpenMove}
+            onLongPress={onHold ? () => onHold('move') : undefined}
             styles={styles}
             a11y={`Move: ${steps0 + (movePts ?? 0)} of ${moveTarget} Move points today${moveDone ? ', goal hit' : ''}, ${workoutsText}. Open`}
           />
@@ -233,6 +242,7 @@ function Pillar({
   sub,
   sub2,
   onPress,
+  onLongPress,
   styles,
   wide,
   a11y,
@@ -244,12 +254,21 @@ function Pillar({
   // A third line (Move's workouts).
   sub2?: string;
   onPress: () => void;
+  onLongPress?: () => void;
   styles: ReturnType<typeof makeStyles>;
   wide?: boolean;
   a11y: string;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.pillar, wide && styles.pillarWide]} accessibilityRole="button" accessibilityLabel={a11y}>
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      style={[styles.pillar, wide && styles.pillarWide]}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityHint={onLongPress ? 'Hold for shortcuts' : undefined}
+    >
       {ring}
       <View style={wide ? { flex: 1 } : { alignItems: 'center' }}>
         <Text style={[styles.label, wide && { textAlign: 'left' }]} numberOfLines={1}>

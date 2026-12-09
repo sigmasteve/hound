@@ -263,7 +263,7 @@ import { cancelBounty, canPostToday, postBounty, type Bounty, type BountyCounts 
 import { GoalSetupCard } from '../components/GoalSetupCard';
 import { GoalsTile, SheetLink, Tile, TileSheet, TileValue, tileGrid, tileRow } from '../home/TodayTiles';
 import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/todayPrefs';
-import { noteTodayTap, setTodayExtra, useTodayExtras } from '../home/todayExtras';
+import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
 import { CustomizeTodaySheet } from '../home/CustomizeTodaySheet';
 import { NoticeSlot, NoticeTurn } from '../components/NoticeSlot';
@@ -281,7 +281,11 @@ import { currentPackFuns, isLive, myPackFuns, type MyPackFun } from '../packFun/
 import { declineMovePack, getMovePackWaiting, getMyMove, type MovePackInvite } from '../move/moveApi';
 import { refreshSnackNudges } from '../move/snackNudges';
 import { useMyUses } from '../onboarding/myUses';
-import { declineFastPack, getFastingWaiting, getMyFasting, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
+import { declineFastPack, endFast, getFastingWaiting, getMyFasting, startFast, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
+import { RingHoldMenu, type RingAction } from '../home/RingHoldMenu';
+import type { RingKind } from '../home/YourDayCard';
+import { useActiveRecording } from '../record/useActiveRecording';
+import { PLANS, planLabel as fastPlanLabel } from '../fasting/fasting';
 import { scheduleFastingReminders } from '../fasting/fastingReminders';
 import { DEFAULT_HUNT_LABELS, type HuntLabels } from '../labels/types';
 import { fmtDist, unitShort } from '../units/distance';
@@ -1085,6 +1089,72 @@ export function HomeScreen({
       })
       .catch(() => {});
   }, []);
+  // Hold a Your day ring for its shortcuts (0357).
+  const [ringHold, setRingHold] = useState<RingKind | null>(null);
+  const recordingNow = useActiveRecording();
+  const ringAct = (a: RingAction) => {
+    noteTodayTap(`ring_${a}` as TodayTap);
+    switch (a) {
+      case 'record':
+      case 'recording':
+        return onOpenAction(['Record', undefined]);
+      case 'reps':
+        return onOpenAction(['Reps', undefined]);
+      case 'log':
+        return onOpenAction(['Move', { log: true }]);
+      case 'move':
+        return onOpenAction(['Move', undefined]);
+      case 'fasting':
+        return onOpenAction(['Fasting', undefined]);
+      case 'goals':
+        return setOpenTile('goals');
+      case 'rank':
+        return onOpenAction(['MoveRank', undefined]);
+      case 'stats':
+        return navRef.current.onGoTab('stats');
+      case 'fast_start': {
+        // Fasting asks the age question on its first open: until then, start there.
+        if (!fasting || fasting.age !== 'ok') return onOpenAction(['Fasting', undefined]);
+        const plan = fasting.planHours;
+        startFast(plan, null)
+          .then(() => {
+            loadFasting();
+            setToasts((cur) => [...cur.slice(0, 3), { id: `fast-start-${Date.now()}`, text: `Your ${fastPlanLabel(plan)} fast has started`, Icon: HourglassMediumIcon }]);
+          })
+          .catch((e) => Alert.alert('Couldn’t start your fast', e instanceof Error ? e.message : 'Try again.'));
+        return;
+      }
+      case 'fast_end': {
+        const o = fasting?.open;
+        if (!o) return;
+        const hours = Math.max(0, (Date.now() - new Date(o.startedAt).getTime()) / 3600000);
+        Alert.alert(
+          'End your fast?',
+          hours >= o.goalHours
+            ? `${hours.toFixed(1)} hours: your ${fastPlanLabel(o.goalHours)} goal is done.`
+            : `${hours.toFixed(1)} of ${o.goalHours} hours. ${hours >= PLANS[0].hours ? 'It still counts toward your streak.' : `A fast under ${PLANS[0].hours} hours doesn’t count toward your streak.`}`,
+          [
+            { text: 'Keep going', style: 'cancel' },
+            {
+              text: 'End fast',
+              style: 'destructive',
+              onPress: () =>
+                endFast(null, new Date(), fasting)
+                  .then((res) => {
+                    loadFasting();
+                    const text = res.pending
+                      ? 'Your fast is ended. It syncs when you’re back online'
+                      : `Fast ended: ${res.hours.toFixed(1)} h${res.onPlan ? ', on plan' : ''}${res.bones + res.milestoneBones > 0 ? ` · +${res.bones + res.milestoneBones} Bones` : ''}`;
+                    setToasts((cur) => [...cur.slice(0, 3), { id: `fast-end-${Date.now()}`, text, Icon: HourglassMediumIcon, onPress: () => onOpenAction(['Fasting', undefined]) }]);
+                  })
+                  .catch((e) => Alert.alert('Couldn’t end your fast', e instanceof Error ? e.message : 'Try again.')),
+            },
+          ],
+        );
+        return;
+      }
+    }
+  };
   useFocusEffect(
     useCallback(() => {
       loadFasting();
@@ -3280,8 +3350,9 @@ export function HomeScreen({
   // account would otherwise see later ride along after Your games (0356).
   const tourSteps: TourStep[] = [
     { key: 'day', text: 'This is your day. Steps and anything you do fill these rings.' },
+    ...FIRST_TOUR_EXTRAS.filter((x) => x.after === 'day').map((x) => ({ key: x.key, text: x.text })),
     { key: 'games', text: 'Your games live here. The orange dot means it’s your turn.' },
-    ...((challengeCounts?.active ?? 0) > 0 ? FIRST_TOUR_EXTRAS.map((x) => ({ key: x.key, text: x.text })) : []),
+    ...((challengeCounts?.active ?? 0) > 0 ? FIRST_TOUR_EXTRAS.filter((x) => x.after === 'games').map((x) => ({ key: x.key, text: x.text })) : []),
     {
       key: 'hound',
       text: `${kennel?.name ? `I’m ${kennel.name}!` : 'That’s me!'} ${kennelTrail ? 'Visit me, and take me on Fetch Trail.' : 'Tap here to visit me.'}`,
@@ -3335,7 +3406,7 @@ export function HomeScreen({
     openTile === null &&
     !holdGame &&
     wnSteps.length === wnTour.steps.length &&
-    (challengeCounts?.active ?? 0) >= 2 &&
+    (!wnTour.needsGames || (challengeCounts?.active ?? 0) >= 2) &&
     scrollSize.h > 0 &&
     wnAt < wnSteps.length;
   const wnRect = wnShowing ? tourRects[wnSteps[wnAt].key] : null;
@@ -3815,6 +3886,10 @@ export function HomeScreen({
                 }}
                 onRecordingSeen={() => noteTodayTap('recording_seen')}
                 onSetGoals={() => setSetupOpen(true)}
+                onHold={(ring) => {
+                  noteTodayTap(`ring_hold_${ring}` as TodayTap);
+                  setRingHold(ring);
+                }}
                 breathless={
                   breathless.prefs?.enabled ? (
                     <BreathlessRow
@@ -4661,6 +4736,10 @@ export function HomeScreen({
           />
         )}
       </TileSheet>
+    )}
+    {ringHold && (
+      // Hold a Your day ring (0357): its shortcuts.
+      <RingHoldMenu ring={ringHold} fasting={fasting} recording={recordingNow} onAction={ringAct} onClose={() => setRingHold(null)} />
     )}
     {holdGame && (
       // Hold a game on Today (0356, option D): its menu.

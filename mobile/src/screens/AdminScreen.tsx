@@ -1240,7 +1240,7 @@ export function AdminScreen({
                   <AdminFold title="Move rank" summary={moveRankLine ?? 'The screen behind Today’s Move rank tile'}>
                     <MoveRankAdminCard onChanged={(o) => setMoveRankLine(moveRankSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Your games on Today" summary={todayGamesLine ?? 'Hide, pin, your own order, and its tour'}>
+                  <AdminFold title="Your games and ring shortcuts" summary={todayGamesLine ?? 'Hide, pin, your own order, hold menus, tours'}>
                     <TodayGamesAdminCard onChanged={(o) => setTodayGamesLine(todayGamesSummary(o))} />
                   </AdminFold>
                   </>
