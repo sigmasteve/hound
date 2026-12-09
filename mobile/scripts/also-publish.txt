@@ -5,5 +5,4 @@
 # version for the new build, list the old version here so phones still
 # on it keep getting updates. Remove it once Admin → App versions'
 # minimum version is raised to the new one. See publish-update.sh.
-1.1.0
 1.2.0
