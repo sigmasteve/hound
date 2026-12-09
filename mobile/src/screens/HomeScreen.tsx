@@ -79,7 +79,7 @@ import { flagOf, getMyMoveRankCountry, ordinal as ordinalOf } from '../regional/
 import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type GamesPart, type YourGame } from '../home/YourGamesCard';
-import { FIRST_TOUR_EXTRAS, WHATS_NEW, getMyTodayGames, getWhatsNew, noteWhatsNew, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
+import { FIRST_TOUR_EXTRAS, WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
 import { GameHoldMenu } from '../home/GameHoldMenu';
 import { ReorderRows } from '../home/ReorderRows';
 import {
@@ -3396,7 +3396,9 @@ export function HomeScreen({
   // the hold menu.
   const [wnAt, setWnAt] = useState(0);
   const wnShown = useRef<string | null>(null);
-  const wnTour = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id)) ?? null : null;
+  // One tour per open: the next waits for Hound to come back to the front.
+  useWhatsNewOpen();
+  const wnTour = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id) && whatsNewTurn(t.id)) ?? null : null;
   const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => tourRects[st.key]) : [];
   const wnShowing =
     !!wnTour &&
@@ -3414,6 +3416,7 @@ export function HomeScreen({
     if (!wnShowing || !wnRect || !wnTour) return;
     if (wnShown.current !== wnTour.id) {
       wnShown.current = wnTour.id;
+      markWhatsNewShown(wnTour.id);
       noteWhatsNew(wnTour.id, 'shown');
     }
     scrollRef.current?.scrollTo({ y: Math.max(0, wnRect.y - 90), animated: true });

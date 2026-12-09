@@ -1171,7 +1171,11 @@ three steps, each a key of a part of Today that reports where it is
 (`tourMark`, or a card's own `onMark` like Your games') and one short line.
 A new account's first tour carries the same news in `FIRST_TOUR_EXTRAS` and
 marks those tours covered, so nobody sees it twice. It never shows over the
-first tour, You're in, a sheet or a menu. Admin's card for the change counts
+first tour, You're in, a sheet or a menu, and only one per open (Steve,
+Dec 2026: "Space out to one per open"): after one shows, the next waits
+until Hound comes back to the front or starts again (`whatsNewTurn`,
+`markWhatsNewShown`, `useWhatsNewOpen` in `home/todayGames.ts`); a tour
+waits for its person however long, nothing expires. Admin's card for the change counts
 it (shown, finished, skipped, covered). The first: `games-2026-12` (Your
 games: who you play and the row that scrolls, hold for the menu, the
 sheet's Unpin, hide and drag), then `rings-2026-12` (hold a Your day ring

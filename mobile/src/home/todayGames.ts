@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { supabase } from '../lib/supabase';
 
 // Your games on Today, your way (0356; Steve, Dec 2026: four Pinballs
@@ -103,6 +105,40 @@ export const FIRST_TOUR_EXTRAS: { key: string; text: string; covers: string; aft
   { key: 'day', text: 'Hold any ring for shortcuts, like recording a walk or starting a fast.', covers: 'rings-2026-12', after: 'day' },
   { key: 'gamesFirst', text: 'Hold any game to pin it, hide it from Today, or quiet it.', covers: 'games-2026-12', after: 'games' },
 ];
+
+// One tour per open (Steve, Dec 2026: "Space out to one per open"): once a
+// tour has shown, the next waits until Hound comes back to the front after
+// being away (or starts again). Kept in memory, so a fresh start counts too.
+let tourThisOpen: string | null = null;
+let awayFromFront = false;
+const openListeners = new Set<() => void>();
+AppState.addEventListener('change', (state) => {
+  if (state === 'background') awayFromFront = true;
+  else if (state === 'active' && awayFromFront) {
+    awayFromFront = false;
+    tourThisOpen = null;
+    openListeners.forEach((f) => f());
+  }
+});
+// May this tour show now? Yes if none has this open, or it's the one that did.
+export function whatsNewTurn(id: string): boolean {
+  return tourThisOpen === null || tourThisOpen === id;
+}
+export function markWhatsNewShown(id: string): void {
+  tourThisOpen = id;
+}
+// A new open: Today looks again for a tour waiting.
+export function useWhatsNewOpen(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const f = () => setN((x) => x + 1);
+    openListeners.add(f);
+    return () => {
+      openListeners.delete(f);
+    };
+  }, []);
+  return n;
+}
 
 export async function getWhatsNew(): Promise<string[]> {
   if (!supabase) return [];
