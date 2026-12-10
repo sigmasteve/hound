@@ -3669,12 +3669,26 @@ export function HomeScreen({
     pinnedId,
   );
 
+  // The Move board (0359). Today's board, once the check-in is collected,
+  // sits under the Kennel and Fetch Trail (Steve, Dec 2026: "the Kennel /
+  // Fetch Trail should still be above it"), or right under Your day with
+  // Customize Today's "Move board higher" (board_high). The morning
+  // check-in is at the very top of Today instead (Steve: "that's the whole
+  // engagement and it allows them hit collect and see a streak").
+  const moveBoard = !checkin?.collected ? null : checkin.today ? (
+    <View onLayout={tourMark('board', true)}>
+      <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+    </View>
+  ) : null;
+
   // The small tiles, two to a row; an odd last one spans the row.
   const smallTiles: { key: string; render: (wide: boolean) => React.ReactNode }[] = [
     // (Up next and Challenges are one card now, Your games, above these.)
     // Extras, only when turned on in Customize Today (0278): Monday until
-    // Tuesday noon last week's recap, else today's step rank.
-    ...(extras.rank && !(weeklyRecap && extras.week)
+    // Tuesday noon last week's recap, else today's step rank. Not while the
+    // Move board card (0359) is on Today: it's the same board, so the tile
+    // only repeated it (Steve, Dec 2026: "why 2 move cards").
+    ...(extras.rank && !(weeklyRecap && extras.week) && !checkin
       ? [
           {
             key: 'rank',
@@ -3791,6 +3805,12 @@ export function HomeScreen({
       {/* A holiday theme (0184), when one's on: its countdown and garland
           across the top. Decoration only; nothing moves. */}
       <HolidayHeader />
+      {/* The Move board's morning check-in (0359): first, until collected. */}
+      {checkin && !checkin.collected && (
+        <View onLayout={tourMark('board', false)}>
+          <MoveBoardMorning state={checkin} collecting={collecting} onCollect={collectCheckin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+        </View>
+      )}
       {/* The day in one sentence (version A), above everything. */}
       {/* Not for a new account (Steve, Nov 2026: "totally confusing for
           someone's first time"): the line waits until the first week's
@@ -3880,17 +3900,6 @@ export function HomeScreen({
           placeTour();
         }}
       >
-        {/* The Move board's morning check-in (0359): above Your day until collected. */}
-        {checkin && !checkin.collected && (
-          <View onLayout={tourMark('board', true)}>
-            <MoveBoardMorning
-              state={checkin}
-              collecting={collecting}
-              onCollect={collectCheckin}
-              onOpen={() => onOpenAction(['MoveRank', undefined])}
-            />
-          </View>
-        )}
         {!setupOpen && goalProgress && (
           <View onLayout={tourMark('day', true)}>
           {(() => {
@@ -4030,14 +4039,10 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
-        {/* Then, the rest of the day, today's board under Your day. */}
-        {checkin?.collected && checkin.today && (
-          <View onLayout={tourMark('board', true)}>
-            <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
-          </View>
-        )}
+        {extras.board_high && moveBoard}
         {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
         {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}
+        {!extras.board_high && moveBoard}
         {/* Your games (Steve, Dec 2026, version i): Up next and Challenges in one card. */}
         <View onLayout={tourMark('games', true)}>
         <YourGamesCard

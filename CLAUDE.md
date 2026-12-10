@@ -1002,13 +1002,13 @@ Overview → Status → Daily reasons to open Hound
 (`admin_daily_reasons_overview`).
 
 - The Move board check-in (`home/MoveBoardCard.tsx`, `rank/moveBoardApi.ts`):
-  each morning, above Your day until collected, yesterday's place on the
+  each morning, at the very top of Today until collected, yesterday's place on the
   Move board (steps + Move points, `move_rank_totals`), the people beside
   you and Collect (`move_checkin_claim`: the daily bonus through
   `claim_daily_bonus`, so one streak, plus Bones for the place: top 3, top
   10, anyone who moved, Admin's numbers). While it's on Today doesn't
-  claim the daily bonus on open; it waits for Collect. Then, under Your
-  day, today's board (`move_checkin_state`'s `today`): your place, who
+  claim the daily bonus on open; it waits for Collect. Then, in the same
+  spot (see Today screen layout), today's board (`move_checkin_state`'s `today`): your place, who
   passed you, the Move points to pass the next one (a friend first) as
   minutes of walking (`board_walk`, 100 a minute), and the people around
   you. The Move rank screen adds the gap and tomorrow's Bones. Its What's
@@ -1453,8 +1453,15 @@ Inside the scroll, in order:
      phone remembers which was showing (`useTodayTopCard` in
      `home/todayPrefs.ts`), and tapping it opens Fasting.
    - The Move board (0359, while Admin has it on; "Daily reasons to open
-     Hound" above): the morning check-in sits above Your day until it's
-     collected, then today's board sits right under Your day.
+     Hound" above): the morning check-in is the very first thing on Today,
+     above the one line and Try this, until it's collected (Steve, Dec 2026:
+     "that's the whole engagement and it allows them hit collect and see a
+     streak"); then today's board sits under the Kennel and Fetch Trail (or
+     the hound strip at the top), above Your games (Steve, Dec 2026: "the Kennel / Fetch
+     Trail should still be above it"), or right under Your day with
+     Customize Today's "Move board higher" (0360, `board_high`). While it's
+     on, the Move rank extra's tile doesn't show (the same board twice;
+     Steve, Dec 2026: "why 2 move cards").
    - The Kennel and Fetch Trail, two tiles side by side (0342's batch;
      Steve, Dec 2026: Fetch Trail is "pretty popular, so I want to make it
      more prominent"; option D of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY;

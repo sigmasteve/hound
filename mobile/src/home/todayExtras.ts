@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase';
 // water_big isn't a switch: it's Customize Today's "Water on Your day"
 // choice (0318, Steve, Dec 2026): the big panel with the glass instead of
 // the slim row. People who had a water goal before it got it on.
-export type TodayExtra = 'one_line' | 'week' | 'rank' | 'journey' | 'goals_card' | 'fasting_card' | 'holiday' | 'hound_top' | 'water_big';
+export type TodayExtra = 'one_line' | 'week' | 'rank' | 'journey' | 'goals_card' | 'fasting_card' | 'holiday' | 'hound_top' | 'board_high' | 'water_big';
 export type TodayExtras = Record<TodayExtra, boolean>;
 
 export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big'>; label: string; detail: string }[] = [
@@ -23,10 +23,12 @@ export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big'>; label: string
   { id: 'fasting_card', label: 'Fasting card', detail: 'Swipe Your day sideways to the full fasting card.' },
   { id: 'holiday', label: 'Holiday decorations', detail: 'The countdown, the trims and the falling snow.' },
   { id: 'hound_top', label: 'Your hound at the top', detail: 'Its strip above Up next instead of at the bottom.' },
+  // 0360: where the Move board sits (0359), when it shows.
+  { id: 'board_high', label: 'Move board higher', detail: 'Right under Your day’s rings, above the Kennel and Fetch Trail.' },
 ];
 
 // Before anything's saved: every extra off, the one line too (0342).
-export const NO_EXTRAS: TodayExtras = { one_line: false, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, water_big: false };
+export const NO_EXTRAS: TodayExtras = { one_line: false, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, board_high: false, water_big: false };
 
 const KEY = 'today:extras';
 let cache: TodayExtras | null = null;
