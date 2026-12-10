@@ -6,9 +6,7 @@ import {
   CAUGHT_TREATS,
   CHASE_SECONDS,
   DEFAULT_SPEED,
-  DOOR_EVERY,
-  DOOR_FIRST,
-  DOORS,
+    DOORS,
   LANE_SIGNS,
   bridgeAmount,
   halfWidth,
@@ -52,6 +50,7 @@ import {
 // lane when they change.
 
 import type { GearKey } from './gear';
+import { FLAG, SALT, SPAWN_Z, TraceRecorder, TrailPlan, ghostAt, newSeed, rngFor } from './ghost';
 
 export type { GearKey, DoorKind, DoorsUsed, TrailSpeed };
 export type CrashKind = 'log' | 'bush' | 'fence' | 'root';
@@ -74,10 +73,12 @@ export type TrailEvent =
   | { type: 'chase'; secs: number; close: number }
   | { type: 'chaseEnd'; caught: boolean }
   // A sponsor's bone picked up (0363): worth SPONSOR_BONE_TREATS.
-  | { type: 'sponsorBone' };
+  | { type: 'sponsorBone' }
+  // Ghost mode (0372): you passed the ghost, it passed you, or its run ended
+  // (where it stopped).
+  | { type: 'ghost'; what: 'passed' | 'passedBy' | 'done'; at?: number };
 
 const LANE = 1.45;
-const SPAWN_Z = 56;
 const TREES = 34;
 // The drawn trail: from just behind the camera to past the fog.
 const ZFROM = -10;
@@ -144,15 +145,37 @@ export class TrailWorld {
   private zone: LaneCount = 3;
   private aheadZone: LaneCount = 3;
   private nextDeco = 0;
-  private lastDoorAt = -1000;
   private x = 0;
   private y = 0;
   private vy = 0;
   private speed = 0;
   private dist = 0;
-  private nextRow = 22;
+  // The trail's plan from the run's seed (ghost.ts): the row slots and
+  // fences, and the numbers each draws from, so a ghost race runs the same
+  // trail as the run it races.
+  private seed = 1;
+  private plan = new TrailPlan();
   private nextStick = 200;
   private nextPower = 150;
+  private powerN = 0;
+  private sponsorN = 0;
+  private nextRoomRow = 0;
+  // The run's time (running only: not paused, not at a crash), its treats,
+  // and the trace a ghost of it plays back.
+  private runT = 0;
+  private treatsN = 0;
+  private rec = new TraceRecorder();
+  private ghost: {
+    trace: number[];
+    obj: THREE.Group;
+    legs: THREE.Group[];
+    tail: THREE.Group;
+    rig: THREE.Group;
+    tag: THREE.Mesh;
+    mats: THREE.Material[];
+    ahead: number;
+    doneSaid: boolean;
+  } | null = null;
   // A sponsor's billboards (every 500 m) and bones (every ~350 m), 0363.
   private sponsor: TrailSponsor | null = null;
   private nextBillboard = 80;
@@ -177,7 +200,6 @@ export class TrailWorld {
   private items: Item[] = [];
   private lastMeters = -1;
   private pace: TrailSpeed = DEFAULT_SPEED;
-  private nextDoor = DOOR_FIRST;
   private roomT = 0;
   private chase: { t: number; gap: number; idx: number; tx: number; x: number; y: number; hopT: number; rootT: number; crumbT: number; hop: number; run: number; secs: number; close: number } | null = null;
   private doors: DoorsUsed = { skip: 0, room: 0, squirrel: 0, caught: 0 };
@@ -393,12 +415,15 @@ export class TrailWorld {
 
   // A sign in LED dots (a phone's 3D can't draw text): over a dog door, or
   // by the trail before the lanes change.
-  private signMat(kind: DoorKind | `lanes${LaneCount}` | 'sponsor') {
+  private ghostName = '';
+  private signMat(kind: DoorKind | `lanes${LaneCount}` | 'sponsor' | 'ghost') {
     if (!this.signMats[kind]) {
       const lanes = kind.startsWith('lanes') ? (Number(kind.slice(5)) as LaneCount) : null;
       const p =
         kind === 'sponsor'
           ? drawSign(ledText(this.sponsor?.sign ?? ''), '#14141f', '#ffffff')
+          : kind === 'ghost'
+            ? drawSign(ledText(this.ghostName) || 'GHOST', '#241a4a', '#d9ccff')
           : lanes
             ? drawSign(LANE_SIGNS[lanes], '#5a3d22', lanes === 4 ? '#8fe36b' : lanes === 2 ? '#7fe8ff' : '#ffd24a')
             : drawSign(DOORS[kind as DoorKind].sign, '#1b1a2b', DOORS[kind as DoorKind].color);
@@ -529,6 +554,19 @@ export class TrailWorld {
   // that curls up from the top of the rump and wags; eyes, a nose and
   // eyebrows on the face, which the shop's turning preview shows.
   private buildHound(look: HoundLook) {
+    const p = this.houndParts(look);
+    this.rig = p.rig;
+    this.legs = p.legs;
+    this.tail = p.tail;
+    this.hound.add(this.rig);
+    this.root.add(this.hound);
+  }
+
+  // A hound's body in its Kennel look: yours, or a ghost's (0372).
+  private houndParts(look: HoundLook) {
+    const rig = new THREE.Group();
+    const legs: THREE.Group[] = [];
+    const tail = new THREE.Group();
     const fur = std(look.coat, 0.85);
     const dark = std(look.dark, 0.9);
     const light = std(look.light, 0.85);
@@ -542,20 +580,20 @@ export class TrailWorld {
     const chest = new THREE.Mesh(this.sg('Sphere', [0.36, 16, 12], () => new THREE.SphereGeometry(0.36, 16, 12)), light);
     chest.scale.set(0.85, 1, 0.8);
     chest.position.set(0, 1.05, 0.52);
-    this.rig.add(body, chest);
+    rig.add(body, chest);
     for (const sx of [-1, 1]) {
       const haunch = new THREE.Mesh(this.sg('Sphere', [0.17, 12, 10], () => new THREE.SphereGeometry(0.17, 12, 10)), fur);
       haunch.scale.set(0.8, 1.2, 1.25);
       haunch.position.set(sx * 0.17, 0.95, -0.42);
-      this.rig.add(haunch);
+      rig.add(haunch);
     }
     const neck = new THREE.Mesh(this.sg('Cylinder', [0.17, 0.22, 0.5, 12], () => new THREE.CylinderGeometry(0.17, 0.22, 0.5, 12)), fur);
     neck.position.set(0, 1.38, 0.62);
     neck.rotation.x = 0.55;
-    this.rig.add(neck);
+    rig.add(neck);
     const head = new THREE.Group();
     head.position.set(0, 1.72, 0.78);
-    this.rig.add(head);
+    rig.add(head);
     const skull = new THREE.Mesh(this.sg('Sphere', [0.3, 18, 14], () => new THREE.SphereGeometry(0.3, 18, 14)), fur);
     skull.scale.set(1, 0.95, 1.05);
     const snout = new THREE.Mesh(this.sg('Capsule', [0.13, 0.16, 6, 12], () => new THREE.CapsuleGeometry(0.13, 0.16, 6, 12)), light);
@@ -603,12 +641,12 @@ export class TrailWorld {
       const ring = new THREE.Mesh(this.sg('Torus', [0.22, look.neckKind === 'bandana' ? 0.08 : 0.045, 8, 20], () => new THREE.TorusGeometry(0.22, look.neckKind === 'bandana' ? 0.08 : 0.045, 8, 20)), neckMat);
       ring.position.set(0, 1.42, 0.6);
       ring.rotation.x = 1.1;
-      this.rig.add(ring);
+      rig.add(ring);
       if (look.neckKind === 'bandana') {
         const knot = new THREE.Mesh(this.sg('Cone', [0.14, 0.26, 4], () => new THREE.ConeGeometry(0.14, 0.26, 4)), neckMat);
         knot.position.set(0, 1.24, 0.74);
         knot.rotation.x = Math.PI + 0.4;
-        this.rig.add(knot);
+        rig.add(knot);
       }
     }
     for (const [x, z] of [[-0.2, 0.5], [0.2, 0.5], [-0.2, -0.5], [0.2, -0.5]]) {
@@ -620,11 +658,11 @@ export class TrailWorld {
       paw.scale.set(1, 0.7, 1.3);
       paw.position.set(0, -0.8, 0.03);
       pivot.add(leg, paw);
-      this.legs.push(pivot);
-      this.rig.add(pivot);
+      legs.push(pivot);
+      rig.add(pivot);
     }
     // The tail: from the top of the rump, curling up, with a light tip.
-    this.tail.position.set(0, 1.22, -0.78);
+    tail.position.set(0, 1.22, -0.78);
     const t1 = new THREE.Mesh(this.sg('Cylinder', [0.05, 0.075, 0.32, 8], () => new THREE.CylinderGeometry(0.05, 0.075, 0.32, 8)), fur);
     t1.position.y = 0.16;
     const t2 = new THREE.Mesh(this.sg('Cylinder', [0.035, 0.05, 0.26, 8], () => new THREE.CylinderGeometry(0.035, 0.05, 0.26, 8)), fur);
@@ -632,11 +670,10 @@ export class TrailWorld {
     t2.rotation.x = 0.45;
     const tip = new THREE.Mesh(this.sg('Sphere', [0.05, 8, 6], () => new THREE.SphereGeometry(0.05, 8, 6)), light);
     tip.position.set(0, 0.52, 0.12);
-    this.tail.add(t1, t2, tip);
-    this.tail.rotation.x = -0.55;
-    this.rig.add(this.tail);
-    this.hound.add(this.rig);
-    this.root.add(this.hound);
+    tail.add(t1, t2, tip);
+    tail.rotation.x = -0.55;
+    rig.add(tail);
+    return { rig, legs, tail };
   }
 
   private buildGear() {
@@ -779,15 +816,25 @@ export class TrailWorld {
     this.pace = speed;
   }
 
-  start() {
-    for (const it of this.items) this.root.remove(it.obj);
+  // seed: the trail to run (a ghost's, to race it on its own trail), or a
+  // new one. The seed it ran is `seedOf`.
+  start(seed?: number) {
+    for (const it of this.items.slice()) this.take(it);
     this.items = [];
     if (this.chase) this.root.remove(this.squirrel);
     this.chase = null;
-    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextPower: 120 + Math.random() * 80, powerT: { double: 0, slow: 0, shield: 0 }, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, springT: 0, springJumps: 0, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
+    this.seed = seed && seed > 0 ? Math.floor(seed) : newSeed();
+    this.plan = new TrailPlan(this.pace);
+    Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextStick: 200, powerN: 0, sponsorN: 0, nextRoomRow: 0, runT: 0, treatsN: 0, powerT: { double: 0, slow: 0, shield: 0 }, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, springT: 0, springJumps: 0, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
+    this.nextPower = 120 + rngFor(this.seed, 0, SALT.powerGap)() * 80;
+    this.rec.reset();
+    if (this.ghost) {
+      this.ghost.ahead = 0;
+      this.ghost.doneSaid = false;
+    }
     this.doors = { skip: 0, room: 0, squirrel: 0, caught: 0 };
     this.nextBillboard = 80;
-    this.nextSponsorBone = 160 + Math.random() * 60;
+    this.nextSponsorBone = 160 + rngFor(this.seed, 0, SALT.sponsor)() * 60;
     this.sponsorSeenNow = { arch: { views: 0, seconds: 0 }, billboards: { views: 0, seconds: 0 }, bones: { views: 0, seconds: 0 } };
     if (this.sponsor?.arch) this.addSponsorArch(16);
     this.paused = false;
@@ -797,6 +844,132 @@ export class TrailWorld {
 
   get meters() {
     return Math.floor(this.dist);
+  }
+
+  get seedOf() {
+    return this.seed;
+  }
+
+  // The run's trace so far, with a last sample for where it ended (ghost.ts).
+  trace(): number[] {
+    this.sample(true);
+    return this.rec.data.slice();
+  }
+
+  // Ghost mode (0372): a run to race, its hound see-through on the trail,
+  // its name over it. null takes it away.
+  setGhost(g: { trace: number[]; look: HoundLook; name: string } | null) {
+    if (this.ghost) {
+      this.root.remove(this.ghost.obj);
+      for (const m of this.ghost.mats) m.dispose();
+      this.ghost = null;
+    }
+    const old = this.signMats.ghost;
+    if (old) {
+      old.map?.dispose();
+      old.dispose();
+      delete this.signMats.ghost;
+    }
+    if (!g || g.trace.length < 5) return;
+    this.ghostName = g.name;
+    const p = this.houndParts(g.look);
+    const obj = new THREE.Group();
+    obj.add(p.rig);
+    // See-through and a little lilac: a ghost, not a second hound.
+    const mats: THREE.Material[] = [];
+    const made = new Set<THREE.Material>();
+    p.rig.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const src = mesh.material as THREE.MeshStandardMaterial;
+      made.add(src);
+      const m = new THREE.MeshStandardMaterial({ color: src.color, emissive: '#8f7bff', emissiveIntensity: 0.35, transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.6 });
+      mats.push(m);
+      mesh.material = m;
+      mesh.castShadow = false;
+    });
+    for (const m of made) m.dispose();
+    const sm = this.signMat('ghost');
+    const tw = sm.userData.w * 0.022;
+    const th = sm.userData.h * 0.022;
+    const tag = new THREE.Mesh(this.sg('Plane', [tw, th], () => new THREE.PlaneGeometry(tw, th)), sm);
+    tag.position.y = 2.6;
+    tag.rotation.y = Math.PI;
+    obj.add(tag);
+    obj.visible = false;
+    this.root.add(obj);
+    this.ghost = { trace: g.trace, obj, legs: p.legs, tail: p.tail, rig: p.rig, tag, mats, ahead: 0, doneSaid: false };
+  }
+
+  // Where the ghost is against you: meters ahead (+) or behind (-), its
+  // treats so far, and whether its run has ended.
+  ghostInfo(): { gap: number; dist: number; treats: number; done: boolean } | null {
+    if (!this.ghost) return null;
+    const g = ghostAt(this.ghost.trace, this.runT);
+    if (!g) return null;
+    return { gap: g.dist - this.dist, dist: g.dist, treats: g.treats, done: g.done };
+  }
+
+  private stepGhost(dt: number, run: boolean) {
+    const gh = this.ghost;
+    if (!gh) return;
+    const g = ghostAt(gh.trace, this.runT);
+    if (!g) return;
+    const z = g.dist - this.dist;
+    gh.obj.visible = z > -9 && z < 80;
+    // Side by side with yours: nudged over so both show.
+    const x = Math.abs(z) < 2.5 && Math.abs(g.x - this.x) < 0.6 ? g.x + (this.x <= 0 ? 0.75 : -0.75) : g.x;
+    const down = g.done || (g.flags & FLAG.down) !== 0;
+    const air = (g.flags & FLAG.air) !== 0;
+    const ph = this.t * (run && !down ? this.speed * 1.1 : 3);
+    gh.legs.forEach((l, i) => {
+      l.rotation.x = down ? 0.9 : Math.sin(ph + (i < 2 ? 0 : Math.PI)) * (run ? 0.8 : 0.15) * (air ? 0.3 : 1);
+    });
+    gh.tail.rotation.z = Math.sin(this.t * (down ? 3 : 14)) * 0.5;
+    const ride = (g.flags & FLAG.rocket) !== 0 ? 4 : (g.flags & FLAG.board) !== 0 ? 0.3 : 0;
+    const y = ride + (air && !ride ? 0.9 + Math.sin(this.t * 9) * 0.25 : 0);
+    this.place(gh.obj, x, y, Math.max(-9, z));
+    // Its run ended: it lies down where it stopped, and the name stays up.
+    gh.rig.rotation.z = down ? 1.25 : 0;
+    gh.rig.position.y = down ? 0.35 : 0;
+    gh.tag.position.y = down ? 1.6 : 2.6;
+    if (!run || this.preview) return;
+    // Passing and being passed (2 m either way, so it doesn't flicker).
+    if (gh.ahead >= 0 && z < -2) {
+      gh.ahead = -1;
+      this.onEvent({ type: 'ghost', what: 'passed' });
+    } else if (gh.ahead <= 0 && z > 2) {
+      if (gh.ahead < 0) this.onEvent({ type: 'ghost', what: 'passedBy' });
+      gh.ahead = 1;
+    }
+    if (g.done && !gh.doneSaid) {
+      gh.doneSaid = true;
+      this.onEvent({ type: 'ghost', what: 'done', at: Math.floor(g.dist) });
+    }
+    void dt;
+  }
+
+  private flags() {
+    return (this.boardT > 0 ? FLAG.board : 0) | (this.rocketT > 0 ? FLAG.rocket : 0) | (this.y > 0.05 ? FLAG.air : 0) | (this.running ? 0 : FLAG.down);
+  }
+
+  private sample(force = false) {
+    this.rec.add(this.runT, this.dist, this.x, this.treatsN, this.flags(), force);
+  }
+
+  private gotTreats(n: number) {
+    this.treatsN += n;
+    this.onEvent({ type: 'treat', n });
+  }
+
+  private stepPower() {
+    this.powerN += 1;
+    this.nextPower += 250 + rngFor(this.seed, this.powerN, SALT.powerGap)() * 100;
+  }
+
+  private stepSponsorBone() {
+    this.sponsorN += 1;
+    this.nextSponsorBone += 320 + rngFor(this.seed, this.sponsorN, SALT.sponsor)() * 80;
   }
 
   // The dog doors this run went through, for fetch_run_finish.
@@ -869,7 +1042,6 @@ export class TrailWorld {
     } else if (key === 'rocket') {
       if (this.rocketT > 0 || this.chase) return false;
       this.rocketT = GEAR_SECONDS.rocket;
-      this.nextRow = 0;
     } else if (key === 'jump') {
       if (this.springT > 0) return false;
       this.springT = GEAR_SECONDS.jump;
@@ -979,17 +1151,17 @@ export class TrailWorld {
   }
 
   // A row over however many lanes there are there; on a bridge, logs only.
-  private spawnRow(z: number) {
+  private spawnRow(z: number, rnd: () => number) {
     const c = laneCenters(this.dist + z);
     const n = c.length;
-    const pick = (a: number[]) => a[Math.floor(Math.random() * a.length)];
+    const pick = (a: number[]) => a[Math.floor(rnd() * a.length)];
     if (this.rocketT > 0.6) {
       for (let k = 0; k < 5; k++) this.addTreat(c[(Math.floor(this.dist) + k) % n], z + k * 1.4, 4.6);
       return;
     }
-    if (n === 2 || Math.random() < 0.45) {
-      const span = 1 + Math.floor(Math.random() * n);
-      const first = Math.floor(Math.random() * (n - span + 1));
+    if (n === 2 || rnd() < 0.45) {
+      const span = 1 + Math.floor(rnd() * n);
+      const first = Math.floor(rnd() * (n - span + 1));
       const covers = c.slice(first, first + span);
       const obj = this.logObj(span * LANE);
       this.add(obj, 'log', covers, (covers[0] + covers[covers.length - 1]) / 2, 0.28, z);
@@ -997,8 +1169,8 @@ export class TrailWorld {
       const at = free.length ? pick(free) : covers[0];
       for (let k = 0; k < 3; k++) this.addTreat(at, z - 1 + k * 1.1, free.length ? 0.6 : 1.1 + Math.sin((k / 2) * Math.PI) * 0.3);
     } else {
-      const gi = Math.floor(Math.random() * n);
-      let blocked = c.filter((_, i) => i !== gi && Math.random() < 0.8);
+      const gi = Math.floor(rnd() * n);
+      let blocked = c.filter((_, i) => i !== gi && rnd() < 0.8);
       if (!blocked.length) blocked = [c[gi === n - 1 ? gi - 1 : gi + 1]];
       for (const x of blocked) this.add(this.bushObj(), 'bush', [x], x, 0, z);
       for (let k = 0; k < 4; k++) this.addTreat(c[gi], z - 2 + k * 1.1, 0.6);
@@ -1075,7 +1247,7 @@ export class TrailWorld {
   }
 
   // A sponsor's bone: a treat in its colour, worth SPONSOR_BONE_TREATS.
-  private addSponsorBone(z: number) {
+  private addSponsorBone(z: number, rnd: () => number) {
     if (!this.sponsor) return;
     const mat = glow(this.sponsor.color);
     mat.userData.own = true;
@@ -1085,7 +1257,7 @@ export class TrailWorld {
     });
     b.scale.setScalar(2);
     const c = laneCenters(this.dist + z);
-    const x = c[Math.floor(Math.random() * c.length)];
+    const x = c[Math.floor(rnd() * c.length)];
     this.add(b, 'treat', [x], x, 0.8, z, { sponsor: 'bones' });
   }
 
@@ -1118,8 +1290,8 @@ export class TrailWorld {
 
   // A fence across the trail with two dog doors in it: run through one, or
   // jump the fence in the third lane.
-  private spawnDoors(z: number) {
-    const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+  private spawnDoors(z: number, rnd: () => number) {
+    const shuffle = <T,>(a: T[]) => a.map((v) => [rnd(), v] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
     // One door fewer than lanes (two on 3 lanes, all three in a meadow's 4), and a fence.
     const lanes = shuffle(laneCenters(this.dist + z));
     const kinds = shuffle<DoorKind>(['skip', 'room', 'squirrel']).slice(0, lanes.length - 1);
@@ -1164,11 +1336,11 @@ export class TrailWorld {
   // A power-up: a glowing token over a lane, with a beam of light so it shows
   // from far off. 2× Treats is a gold pair of coins, Slow-mo a blue hourglass,
   // Shield a green bubble.
-  private addPower(z: number) {
+  private addPower(z: number, rnd: () => number) {
     const kinds: PowerKind[] = ['double', 'slow', 'shield'];
-    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const kind = kinds[Math.floor(rnd() * kinds.length)];
     const c = laneCenters(this.dist + z);
-    const x = c[Math.floor(Math.random() * c.length)];
+    const x = c[Math.floor(rnd() * c.length)];
     const color = { double: '#ffd24a', slow: '#6cc6ff', shield: '#5ee0c1' }[kind];
     const o = new THREE.Group();
     const mat = this.powerMat(kind, () => glow(color)) as THREE.MeshStandardMaterial;
@@ -1202,11 +1374,11 @@ export class TrailWorld {
     this.add(o, 'power', [x], x, 1.0, z, { power: kind });
   }
 
-  private addStick(z: number) {
+  private addStick(z: number, rnd: () => number) {
     const s = new THREE.Mesh(this.sg('Cylinder', [0.06, 0.08, 1.2, 8], () => new THREE.CylinderGeometry(0.06, 0.08, 1.2, 8)), this.logMat);
     s.rotation.z = Math.PI / 2.4;
     const c = laneCenters(this.dist + z);
-    const x = c[Math.floor(Math.random() * c.length)];
+    const x = c[Math.floor(rnd() * c.length)];
     this.add(s, 'stick', [x], x, 0.6, z);
   }
 
@@ -1222,13 +1394,15 @@ export class TrailWorld {
     this.doors[kind] += 1;
     if (kind === 'skip') {
       this.dist += SKIP_METERS;
-      this.nextRow = 10;
+      // What was on the 150 m skipped, and up to the horizon, is gone: the
+      // trail picks up where the plan has it (the same for everyone).
+      while (this.plan.peek() <= this.dist + SPAWN_Z) this.plan.next();
       this.nextStick = Math.ceil(this.dist / 200) * 200;
-      this.nextPower = Math.max(this.nextPower, this.dist + 60);
-      this.nextDoor = Math.max(this.nextDoor, this.dist + 200);
+      while (this.nextPower < this.dist + 60) this.stepPower();
+      while (this.nextSponsorBone < this.dist) this.stepSponsorBone();
     } else if (kind === 'room') {
       this.roomT = ROOM_SECONDS;
-      this.nextRow = 6;
+      this.nextRoomRow = 6;
       this.tint('room');
       for (let z = 6; z < SPAWN_Z; z += 6) this.spawnTreatRow(z);
     } else {
@@ -1288,12 +1462,11 @@ export class TrailWorld {
     this.root.remove(this.squirrel);
     this.chase = null;
     this.tint(null);
-    this.nextRow = 10;
     for (const it of this.items.slice()) if (it.kind === 'root') this.take(it);
     if (caught) {
       this.doors.caught += 1;
       this.magnetT = GEAR_SECONDS.magnet;
-      this.onEvent({ type: 'treat', n: CAUGHT_TREATS });
+      this.gotTreats(CAUGHT_TREATS);
     }
     if (!quiet) this.onEvent({ type: 'chaseEnd', caught });
   }
@@ -1375,6 +1548,7 @@ export class TrailWorld {
     if (this.running && !this.paused && !this.preview) this.advance(dt, base);
     this.draw();
     const run = this.running && !this.preview && !this.paused;
+    this.stepGhost(dt, run);
     const riding = this.boardT > 0 || this.rocketT > 0;
     const pace = run ? this.speed * 1.1 : 3;
     const ph = this.t * pace;
@@ -1431,6 +1605,7 @@ export class TrailWorld {
   }
 
   private advance(dt: number, base: number) {
+    this.runT += dt;
     // The Hoverboard isn't timed (until a crash); Spring paws is.
     if (this.springT > 0) {
       this.springT = Math.max(0, this.springT - dt);
@@ -1482,39 +1657,41 @@ export class TrailWorld {
     if (ahead !== this.aheadZone) {
       this.aheadZone = ahead;
       this.addLaneSign(ahead, SPAWN_Z + 6);
-      if (ahead === 4) this.nextDoor = Math.max(Math.min(this.nextDoor, this.dist + 25), this.lastDoorAt + 200);
     }
     this.nextDeco -= mv;
     if (this.nextDeco <= 0) {
       this.addDeco(SPAWN_Z);
       this.nextDeco = 2.4;
     }
-    this.nextRow -= mv;
-    if (this.nextRow <= 0) {
-      if (this.chase) this.nextRow = 4;
-      else if (lanesChangeNear(this.dist + SPAWN_Z)) this.nextRow = 3;
-      else if (this.roomT > 0) {
+    // A treat room: a row of treats every 6 m in every lane while it lasts.
+    if (this.roomT > 0) {
+      this.nextRoomRow -= mv;
+      if (this.nextRoomRow <= 0) {
         this.spawnTreatRow(SPAWN_Z);
-        this.nextRow = 6;
-      } else if (this.dist >= this.nextDoor && this.rocketT === 0 && ahead !== 2) {
-        this.spawnDoors(SPAWN_Z);
-        this.lastDoorAt = this.dist;
-        this.nextDoor = Math.max(this.nextDoor + DOOR_EVERY, this.dist + 250);
-        this.nextRow = 16;
-      } else {
-        this.spawnRow(SPAWN_Z);
-        // Rows close up to 8 m, but never under 0.45 s apart at this speed.
-        this.nextRow = Math.max(8, 13 - this.dist / 120, this.speed * 0.45);
+        this.nextRoomRow = 6;
       }
     }
+    // The rows and fences come from the plan (ghost.ts): fixed along the
+    // trail by the run's seed, so a ghost race meets the same ones. In a
+    // treat room or a squirrel chase the slots that come up go unused, as
+    // the rows did before.
+    while (this.plan.peek() <= this.dist + SPAWN_Z) {
+      const slot = this.plan.next();
+      const z = slot.at - this.dist;
+      if (this.chase || this.roomT > 0 || z < 8) continue;
+      const rnd = rngFor(this.seed, slot.k, slot.kind === 'doors' ? SALT.doors : SALT.row);
+      if (slot.kind === 'doors') this.spawnDoors(z, rnd);
+      else this.spawnRow(z, rnd);
+    }
     if (this.dist >= this.nextStick) {
-      if (!this.chase && this.roomT === 0) this.addStick(SPAWN_Z);
+      if (!this.chase && this.roomT === 0) this.addStick(this.nextStick + SPAWN_Z - this.dist, rngFor(this.seed, Math.round(this.nextStick / 200), SALT.stick));
       this.nextStick += 200;
     }
     // A power-up about every 250-350 m, never in a door's way.
     if (this.dist >= this.nextPower) {
-      if (!this.chase && this.roomT === 0 && this.rocketT === 0 && Math.abs(this.nextDoor - (this.dist + SPAWN_Z)) > 25) this.addPower(SPAWN_Z);
-      this.nextPower += 250 + Math.random() * 100;
+      if (!this.chase && this.roomT === 0 && this.rocketT === 0 && Math.abs(this.plan.doorDue - this.nextPower) > 25)
+        this.addPower(this.nextPower + SPAWN_Z - this.dist, rngFor(this.seed, this.powerN, SALT.power));
+      this.stepPower();
     }
     // The sponsor's billboards every 500 m and bones about every 350 m.
     if (this.sponsor?.billboards && this.dist >= this.nextBillboard) {
@@ -1522,8 +1699,9 @@ export class TrailWorld {
       this.nextBillboard += 500;
     }
     if (this.sponsor?.bones && this.dist >= this.nextSponsorBone) {
-      if (!this.chase && this.roomT === 0 && this.rocketT === 0 && Math.abs(this.nextDoor - (this.dist + SPAWN_Z)) > 25) this.addSponsorBone(SPAWN_Z - 3);
-      this.nextSponsorBone += 320 + Math.random() * 80;
+      if (!this.chase && this.roomT === 0 && this.rocketT === 0 && Math.abs(this.plan.doorDue - this.nextSponsorBone) > 25)
+        this.addSponsorBone(this.nextSponsorBone + SPAWN_Z - 3 - this.dist, rngFor(this.seed, this.sponsorN, SALT.sponsor + 10));
+      this.stepSponsorBone();
     }
     if (this.rocketT > 0) {
       this.y += (4 - this.y) * Math.min(1, dt * 4);
@@ -1555,7 +1733,6 @@ export class TrailWorld {
       this.roomT = Math.max(0, this.roomT - dt);
       if (this.roomT === 0) {
         this.tint(null);
-        this.nextRow = 10;
         this.onEvent({ type: 'roomEnd' });
       }
     }
@@ -1588,7 +1765,7 @@ export class TrailWorld {
         if (pickup && Math.abs(it.y - (h + 0.6)) < (it.kind === 'stick' ? 1.2 : 0.9)) {
           this.take(it);
           const worth = it.sponsor === 'bones' ? SPONSOR_BONE_TREATS : it.kind === 'stick' ? 5 : 1;
-          this.onEvent({ type: 'treat', n: worth * (this.powerT.double > 0 ? 2 : 1) });
+          this.gotTreats(worth * (this.powerT.double > 0 ? 2 : 1));
           if (it.sponsor === 'bones') this.onEvent({ type: 'sponsorBone' });
           continue;
         }
@@ -1626,6 +1803,7 @@ export class TrailWorld {
             continue;
           }
           this.running = false;
+          this.sample(true);
           this.endChase(false, true);
           if (this.roomT > 0) {
             this.roomT = 0;
@@ -1638,6 +1816,7 @@ export class TrailWorld {
       if (it.z < -6) this.take(it);
     }
     for (const k of seenNow) this.sponsorSeenNow[k].seconds += dt;
+    this.sample();
     if (this.meters !== this.lastMeters) {
       this.lastMeters = this.meters;
       this.onEvent({ type: 'meters', m: this.meters });

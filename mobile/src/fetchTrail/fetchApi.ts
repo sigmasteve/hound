@@ -118,11 +118,143 @@ export async function checkpointRun(run: string, meters: number, treats: number,
   await rpc('fetch_run_checkpoint', { p_run: run, p_meters: meters, p_treats: treats, p_doors: doors ?? {}, p_powers: powers ?? {} });
 }
 
-export async function finishRun(run: string, meters: number, treats: number, crash: RunCrash, doors?: DoorsUsed, powers?: PowersUsed) {
-  // 0338: the run's power-ups (the server allows for 2× Treats and keeps them for Admin).
-  const d = await rpc<any>('fetch_run_finish', { p_run: run, p_meters: meters, p_treats: treats, p_crash: crash, p_doors: doors ?? {}, p_powers: powers ?? {} });
-  return { meters: num(d.meters), treats: num(d.treats), score: num(d.score), best: num(d.best), newBest: !!d.new_best };
+// 0372: the run's trail (seed) and trace, so it can be raced as a ghost, and
+// the ghost it raced, if any.
+export interface RunGhostPart {
+  seed: number;
+  trace: number[];
+  ghost: string | null;
 }
+export async function finishRun(run: string, meters: number, treats: number, crash: RunCrash, doors?: DoorsUsed, powers?: PowersUsed, g?: RunGhostPart) {
+  // 0338: the run's power-ups (the server allows for 2× Treats and keeps them for Admin).
+  const d = await rpc<any>('fetch_run_finish', {
+    p_run: run,
+    p_meters: meters,
+    p_treats: treats,
+    p_crash: crash,
+    p_doors: doors ?? {},
+    p_powers: powers ?? {},
+    ...(g ? { p_seed: g.seed, p_trace: g.trace, p_ghost: g.ghost } : {}),
+  });
+  return {
+    meters: num(d.meters),
+    treats: num(d.treats),
+    score: num(d.score),
+    best: num(d.best),
+    newBest: !!d.new_best,
+    ghost: d.ghost ? { won: !!d.ghost.won, score: num(d.ghost.score), by: num(d.ghost.by) } : null,
+  };
+}
+
+// ── Ghost mode (0372) ──
+
+export type GhostKind = 'back' | 'today' | 'best' | 'mine_best' | 'mine_today' | 'mine' | 'friend';
+export interface GhostRow {
+  run: string;
+  userId: string;
+  me: boolean;
+  name: string;
+  hound: string | null;
+  kind: GhostKind;
+  score: number;
+  meters: number;
+  treats: number;
+  day: string;
+  tries: number;
+  beaten: boolean;
+  // 'back': how much their run beat your ghost by.
+  by?: number;
+}
+export interface GhostList {
+  back: GhostRow[];
+  today: GhostRow[];
+  best: GhostRow[];
+  mine: GhostRow[];
+  friends: number;
+}
+const toGhostRow = (r: any): GhostRow => ({
+  run: String(r.run),
+  userId: String(r.user_id),
+  me: !!r.me,
+  name: String(r.name ?? ''),
+  hound: r.hound ? String(r.hound) : null,
+  kind: r.kind,
+  score: num(r.score),
+  meters: num(r.meters),
+  treats: num(r.treats),
+  day: String(r.day ?? ''),
+  tries: num(r.tries),
+  beaten: !!r.beaten,
+  by: r.by == null ? undefined : num(r.by),
+});
+export async function getGhosts(now = new Date()): Promise<GhostList> {
+  const d = await rpc<any>('fetch_ghosts', { p_local_date: localDayKey(now) });
+  return {
+    back: (d?.back ?? []).map(toGhostRow),
+    today: (d?.today ?? []).map(toGhostRow),
+    best: (d?.best ?? []).map(toGhostRow),
+    mine: (d?.mine ?? []).map(toGhostRow),
+    friends: num(d?.friends),
+  };
+}
+export interface Ghost extends GhostRow {
+  seed: number;
+  trace: number[];
+  // The hound's Kennel look, for drawing it (houndLookOf takes these).
+  look: { coatId: string | null; breedId: string | null; ears: string | null; neckId: string | null } | null;
+}
+export async function getGhost(run: string): Promise<Ghost> {
+  const d = await rpc<any>('fetch_ghost', { p_run: run });
+  return {
+    ...toGhostRow(d),
+    seed: num(d.seed),
+    trace: Array.isArray(d.trace) ? d.trace.map(num) : [],
+    look: d.look ? { coatId: d.look.coat_id ?? null, breedId: d.look.breed_id ?? null, ears: d.look.ears ?? null, neckId: d.look.neck_id ?? null } : null,
+  };
+}
+
+export interface GhostOverview {
+  pushOn: boolean;
+  tried: number;
+  races: number;
+  racers7d: number;
+  races7d: number;
+  friendRaces7d: number;
+  ownRaces7d: number;
+  wins7d: number;
+  friendWins7d: number;
+  raceBacks7d: number;
+  pushes7d: number;
+  pushOpens7d: number;
+  tracedRuns7d: number;
+  runs7d: number;
+  top: { name: string; races: number }[];
+}
+export async function getGhostOverview(): Promise<GhostOverview | null> {
+  try {
+    const d = await rpc<any>('admin_fetch_ghost_overview');
+    return {
+      pushOn: d.push_on !== false,
+      tried: num(d.tried),
+      races: num(d.races),
+      racers7d: num(d.racers_7d),
+      races7d: num(d.races_7d),
+      friendRaces7d: num(d.friend_races_7d),
+      ownRaces7d: num(d.own_races_7d),
+      wins7d: num(d.wins_7d),
+      friendWins7d: num(d.friend_wins_7d),
+      raceBacks7d: num(d.race_backs_7d),
+      pushes7d: num(d.pushes_7d),
+      pushOpens7d: num(d.push_opens_7d),
+      tracedRuns7d: num(d.traced_runs_7d),
+      runs7d: num(d.runs_7d),
+      top: (d.top ?? []).map((x: any) => ({ name: String(x.name), races: num(x.races) })),
+    };
+  } catch {
+    return null;
+  }
+}
+export const ghostSummary = (o: GhostOverview) => `${o.racers7d} raced a ghost this week · ${o.friendRaces7d} against a friend`;
 export function noteFetch(event: 'packs_open' | 'pack_bought', run: string | null): void {
   if (!supabase) return;
   Promise.resolve(supabase.rpc('fetch_note', { p_event: event, p_run: run })).catch(() => {});
@@ -225,6 +357,7 @@ export const setFetchConfig = (
     speed_max: number;
     treats_per_bone: number;
     treats_day_cap: number;
+    ghost_push: boolean;
   }>,
 ) => rpc<void>('admin_set_fetch_config', { p });
 

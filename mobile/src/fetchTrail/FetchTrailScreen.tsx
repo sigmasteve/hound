@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PauseIcon, ShoppingBagIcon, TrophyIcon } from 'phosphor-react-native';
+import { GhostIcon, PauseIcon, ShoppingBagIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { BackRow } from '../components/HomeButton';
@@ -13,7 +13,8 @@ import { BonesPacksCard } from '../bones/BonesPacksCard';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { HAS_3D } from '../health/nativeBuild';
-import { buyGolden, checkpointRun, finishRun, getFetchState, noteFetch, startRun, spendGear, type FetchState } from './fetchApi';
+import { buyGolden, checkpointRun, finishRun, getFetchState, getGhost, getGhosts, noteFetch, startRun, spendGear, type FetchState, type Ghost, type GhostList, type GhostRow } from './fetchApi';
+import type { Kennel as KennelT } from '../kennel/kennelApi';
 import { GEAR, GEAR_SAYS, type GearKey } from './gear';
 import { FETCH_HOW_TO } from './howTo';
 import { POWERS, noPowers, type PowerKind } from './powers';
@@ -56,6 +57,14 @@ import {
 
 type Phase = 'ready' | 'running' | 'down' | 'over';
 
+// Ghost mode (0372): how a ghost is named on the screen and over its hound.
+const ghostWho = (g: GhostRow) => (g.me ? (g.kind === 'mine_today' ? 'Your best today' : 'Your best') : g.name);
+const ghostOf = (g: GhostRow) => (g.me ? 'your best' : `${g.name}’s ghost`);
+const shortDay = (d: string) => {
+  const t = new Date(`${d}T12:00:00`);
+  return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
+
 const CRASH: Record<CrashKind | 'quit', string> = { log: 'Tripped on a log', bush: 'Into the bushes', fence: 'Into the fence', root: 'Tripped on a root', quit: 'Run ended' };
 const noDoors = (): DoorsUsed => ({ skip: 0, room: 0, squirrel: 0, caught: 0 });
 
@@ -71,7 +80,7 @@ function trail3D() {
   return Trail3D;
 }
 
-export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; onOpenShop: () => void }) {
+export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () => void; onOpenShop: () => void; ghostRun?: string }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width, height } = useWindowDimensions();
@@ -105,7 +114,15 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const [chase, setChase] = useState<{ secs: number; close: number } | null>(null);
   // The run just ended, for the card over the trail (Steve: "shouldn't there
   // be something to either start again or something under the message").
-  const [result, setResult] = useState<{ score: number; meters: number; treats: number; newBest: boolean } | null>(null);
+  const [result, setResult] = useState<{ score: number; meters: number; treats: number; newBest: boolean; ghost?: { won: boolean; by: number } | null } | null>(null);
+  // Ghost mode (0372): the run being raced, the list to pick from, and where
+  // the ghost is against you while you run.
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const [ghostOpen, setGhostOpen] = useState(false);
+  const [ghosts, setGhosts] = useState<GhostList | null>(null);
+  const [ghostLive, setGhostLive] = useState<{ gap: number; dist: number; treats: number; done: boolean } | null>(null);
+  const ghostRef = useRef<Ghost | null>(null);
+  ghostRef.current = ghost;
   const flash = useRef(new Animated.Value(0)).current;
   const trailRef = useRef<TrailHandle>(null);
   const run = useRef<string | null>(null);
@@ -136,6 +153,13 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       .then(setTarget)
       .catch(() => {});
   }, []);
+  // From a push ("Sam beat your ghost"): their run, ready to race back.
+  useEffect(() => {
+    if (!ghostRun) return;
+    getGhost(ghostRun)
+      .then(setGhost)
+      .catch(() => {});
+  }, [ghostRun]);
   useEffect(() => {
     load();
     getKennel()
@@ -245,6 +269,12 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
         setActive((a) => ({ ...a, magnet: true }));
         say(`Caught it! +${CAUGHT_TREATS} treats and a Treat magnet`, true);
       } else say('It got away! Back to the trail');
+    } else if (e.type === 'ghost') {
+      const g = ghostRef.current;
+      if (!g) return;
+      if (e.what === 'passed') say(g.me ? 'Past your best run’s ghost!' : `You passed ${g.name}!`, true);
+      else if (e.what === 'passedBy') say(g.me ? 'Your best run’s ghost got ahead' : `${g.name} passed you`);
+      else say(`${g.me ? 'Your best run' : g.name} stopped at ${(e.at ?? 0).toLocaleString()} m · ${g.score.toLocaleString()} to beat`, true);
     } else if (e.type === 'crash') {
       live.current.crash = e.kind;
       checkpoint();
@@ -264,9 +294,43 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       const p = trailRef.current?.powerTimes() ?? {};
       setGearT((o) => (Object.keys(o).length || Object.keys(g).length ? g : o));
       setPowerT((o) => (Object.keys(o).length || Object.keys(p).length ? p : o));
+      if (ghostRef.current) setGhostLive(trailRef.current?.ghostInfo() ?? null);
     }, 200);
     return () => clearInterval(t);
   }, [phase, paused]);
+
+  // The ghost on the trail: its hound in its own Kennel look, its name over it.
+  useEffect(() => {
+    if (st === undefined) return;
+    const t = trailRef.current;
+    if (!t) return;
+    if (!ghost || ghost.trace.length < 5) {
+      t.setGhost(null);
+      return;
+    }
+    const k = ghost.look ? ({ breedId: ghost.look.breedId, coatId: ghost.look.coatId, ears: ghost.look.ears, neckId: ghost.look.neckId } as unknown as KennelT) : null;
+    t.setGhost({ trace: ghost.trace, look: houndLookOf(k), name: ghost.me ? 'Your best' : ghost.name });
+  }, [ghost, st]);
+
+  const openGhosts = () => {
+    setGhostOpen(true);
+    getGhosts()
+      .then(setGhosts)
+      .catch(() => setGhosts({ back: [], today: [], best: [], mine: [], friends: 0 }));
+  };
+  const pickGhost = async (row: GhostRow) => {
+    setGhostOpen(false);
+    try {
+      const g = await getGhost(row.run);
+      setGhost(g);
+      setResult(null);
+      setPhase('ready');
+      // The banner over the trail says what to beat.
+      setMessage({ text: '', good: false });
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Couldn’t load that ghost.');
+    }
+  };
 
   const start = async () => {
     if (busy || !st) return;
@@ -282,6 +346,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       setActive({});
       setChase(null);
       setResult(null);
+      setGhostLive(null);
       setPaused(false);
       setCount(null);
       setVisitUsed(false);
@@ -296,10 +361,10 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             }
           : null,
       );
-      trailRef.current?.start(st.speed);
+      trailRef.current?.start(st.speed, ghost?.seed);
       setPhase('running');
       live.current.phase = 'running';
-      say(`${kennel?.name ?? 'Your hound'} is off!`, true);
+      say(ghost ? `Racing ${ghostOf(ghost)}!` : `${kennel?.name ?? 'Your hound'} is off!`, true);
     } catch (e) {
       say(e instanceof Error ? e.message : 'Couldn’t start a run.');
     } finally {
@@ -370,9 +435,11 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     if (!id) return;
     run.current = null;
     try {
-      const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash, live.current.doors, live.current.powers);
+      const t = trailRef.current;
+      const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash, live.current.doors, live.current.powers,
+        t ? { seed: t.seed(), trace: t.trace(), ghost: ghost?.run ?? null } : undefined);
       say(`${CRASH[live.current.crash]}${r.newBest ? ' · a new best!' : ''}`, r.newBest);
-      setResult({ score: r.score, meters: r.meters, treats: r.treats, newBest: r.newBest });
+      setResult({ score: r.score, meters: r.meters, treats: r.treats, newBest: r.newBest, ghost: r.ghost });
       // A good moment to ask for notifications (0358), once the result shows.
       if (r.score > 0) offerPushAsk('fetch_trail', ASK_COPY.fetchTrail(r.score, !!target?.pushOn), 1600);
     } catch {
@@ -518,7 +585,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
                 and down (Steve's video, Dec 2026: "why does the screen shake?"). */}
             <Text style={styles.subtitle} numberOfLines={2}>
               {phase === 'ready'
-                ? `Best today ${(st?.best?.score ?? 0).toLocaleString()} · ${currencyName}: ${(st?.bones ?? 0).toLocaleString()} · Treats: ${(st?.jar?.balance ?? 0).toLocaleString()}`
+                ? `Best today ${(st?.best?.score ?? 0).toLocaleString()}\n${(st?.bones ?? 0).toLocaleString()} ${currencyName}`
                 : `Best today ${(st?.best?.score ?? 0).toLocaleString()}`}
             </Text>
             {phase === 'ready' && shows(sponsor, 'chip') ? (
@@ -545,6 +612,10 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
               <Pressable onPress={() => setBoardOpen(true)} style={styles.topBtn} accessibilityRole="button" accessibilityLabel={`Today's runs. ${st ? placeLine(st) : ''}`}>
                 <TrophyIcon size={18} color={colors.amber} weight="fill" />
                 <Text style={styles.topBtnText}>{st?.myPlace ? ordinal(st.myPlace) : 'Board'}</Text>
+              </Pressable>
+              <Pressable onPress={openGhosts} style={[styles.topBtn, ghost && styles.topBtnOn]} accessibilityRole="button" accessibilityLabel="Race a ghost: a friend's run or your best, on the same trail">
+                <GhostIcon size={18} color="#8f7bff" weight="fill" />
+                <Text style={styles.topBtnText}>Ghost</Text>
               </Pressable>
               <Pressable onPress={onOpenShop} style={styles.topBtn} accessibilityRole="button" accessibilityLabel="Trail shop: boards, rockets, trails">
                 <ShoppingBagIcon size={18} color={colors.accentActive} weight="fill" />
@@ -579,6 +650,18 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#ffffff', opacity: flash }]} pointerEvents="none" />
         <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />
         <View style={styles.msgWrap} pointerEvents="none">
+          {ghost && ghostLive && (phase === 'running' || phase === 'down') ? (
+            // Where the ghost is: ahead or behind, and its score then.
+            <View style={styles.ghostChip} accessibilityLabel={ghostLive.done ? `${ghostWho(ghost)} stopped at ${Math.floor(ghostLive.dist)} meters` : `${ghostWho(ghost)} ${Math.abs(Math.round(ghostLive.gap))} meters ${ghostLive.gap >= 0 ? 'ahead' : 'behind'}`}>
+              <GhostIcon size={15} color="#d9ccff" weight="fill" />
+              <Text style={styles.ghostChipText} numberOfLines={1}>
+                {ghostWho(ghost)}{' '}
+                {ghostLive.done
+                  ? `stopped · ${ghost.score.toLocaleString()} to beat`
+                  : `${ghostLive.gap >= 0 ? '+' : '−'}${Math.abs(Math.round(ghostLive.gap)).toLocaleString()} m · ${fetchScore(ghostLive.dist, ghostLive.treats).toLocaleString()}`}
+              </Text>
+            </View>
+          ) : null}
           {message.text ? <Text style={[styles.msg, message.good && { color: '#ffd24a' }]}>{message.text}</Text> : null}
           {chase && phase === 'running' ? (
             <View style={styles.chase} accessibilityLabel={`Squirrel chase, ${chase.secs} seconds left`}>
@@ -647,7 +730,26 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             })}
           </View>
         ) : null}
-        {phase === 'ready' && !howTo.open && target?.target ? (
+        {(phase === 'ready' || phase === 'over') && !howTo.open && ghost && !(phase === 'over' && result) ? (
+          // The ghost to race (0372): whose run, what to beat, and ✕ to run alone.
+          <View style={[styles.target, styles.ghostBanner]}>
+            <View style={[styles.targetFace, { backgroundColor: '#e4ddff' }]}>
+              <GhostIcon size={20} color="#6b5bd6" weight="fill" />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={styles.targetTitle} numberOfLines={1}>
+                Race {ghostOf(ghost)}: {ghost.score.toLocaleString()}
+              </Text>
+              <Text style={styles.targetSub} numberOfLines={1}>
+                {ghost.meters.toLocaleString()} m · {ghost.treats} treats · same trail{ghost.tries > 0 ? ` · try ${ghost.tries + 1}` : ''}
+              </Text>
+            </View>
+            <Pressable onPress={() => setGhost(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Run without the ghost">
+              <XIcon size={18} color="#ffffff" weight="bold" />
+            </Pressable>
+          </View>
+        ) : null}
+        {phase === 'ready' && !howTo.open && !ghost && target?.target ? (
           // The score to beat (0359; the mock-up's Trail2): the person just
           // above your best today, or before your first run the last of
           // today's top 10.
@@ -685,6 +787,15 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
               <Text style={styles.resultScore}>{result ? `${result.score.toLocaleString()} points` : 'Saving your run…'}</Text>
               {result?.newBest ? <Text style={styles.bestTag}>New best</Text> : null}
             </View>
+            {result?.ghost && ghost ? (
+              <Text style={[styles.tookBack, !result.ghost.won && { color: '#d9ccff' }]}>
+                {result.ghost.won
+                  ? ghost.me
+                    ? `You beat your best by ${result.ghost.by.toLocaleString()}`
+                    : `You beat ${ghost.name}’s ghost by ${result.ghost.by.toLocaleString()}`
+                  : `${ghost.me ? 'Your best' : `${ghost.name}’s ghost`} won by ${Math.abs(result.ghost.by).toLocaleString()}`}
+              </Text>
+            ) : null}
             {result && target?.youPassed && target.youPassed.score === result.score ? (
               <Text style={styles.tookBack}>
                 {target.youPassed.place ? `You’re ${ordinal(target.youPassed.place)} now · ` : ''}past {target.youPassed.name} by{' '}
@@ -710,7 +821,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
               </View>
             ) : null}
             <View style={styles.twoCol}>
-              <Button label="Run again" variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} style={{ flex: 1 }} />
+              <Button label={ghost ? (result?.ghost?.won ? 'Race again' : 'Try again') : 'Run again'} variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} style={{ flex: 1 }} />
               <Button label="Done" variant="secondary" onPress={onBack} style={{ flex: 1 }} />
             </View>
           </View>
@@ -817,6 +928,37 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
         </Pressable>
       </Modal>
 
+      <Modal visible={ghostOpen} transparent animationType="slide" onRequestClose={() => setGhostOpen(false)}>
+        <Pressable style={styles.sheetWrap} onPress={() => setGhostOpen(false)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <View style={styles.rowGap}>
+              <GhostIcon size={22} color="#8f7bff" weight="fill" />
+              <Text style={text.h4}>Race a ghost</Text>
+            </View>
+            <Text style={styles.muted}>Their hound runs beside yours on the very same trail: the same logs, bushes and doors. Beat their score.</Text>
+            {ghosts === null ? (
+              <ActivityIndicator color={colors.accent} style={{ marginVertical: 24 }} />
+            ) : (
+              <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={{ gap: 6 }}>
+                <GhostSection title="BEAT YOUR GHOST · RACE BACK" rows={ghosts.back} onPick={pickGhost} styles={styles} action="Race back" />
+                <GhostSection title="FRIENDS TODAY" rows={ghosts.today} onPick={pickGhost} styles={styles} />
+                <GhostSection title="FRIENDS’ BEST" rows={ghosts.best} onPick={pickGhost} styles={styles} />
+                {ghosts.back.length + ghosts.today.length + ghosts.best.length === 0 ? (
+                  <Text style={styles.muted}>
+                    {ghosts.friends === 0
+                      ? 'Add friends on the Friends tab to race their ghosts.'
+                      : 'No ghosts from your friends yet: their next runs will be here. Send them a nudge to run!'}
+                  </Text>
+                ) : null}
+                <GhostSection title="YOU" rows={ghosts.mine} onPick={pickGhost} styles={styles} />
+                {ghosts.mine.length === 0 ? <Text style={styles.muted}>Finish a run and it’s a ghost you can race.</Text> : null}
+              </ScrollView>
+            )}
+            <Button label={ghost ? 'Run without a ghost' : 'Done'} variant="secondary" block onPress={() => { setGhost(null); setGhostOpen(false); }} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <Modal visible={packs} transparent animationType="slide" onRequestClose={() => setPacks(false)}>
         <View style={styles.sheetWrap}>
           <View style={styles.sheet}>
@@ -843,6 +985,35 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   );
 }
 
+// A list of ghosts in the picker: who, their score and run, and a button.
+function GhostSection({ title, rows, onPick, styles, action }: { title: string; rows: GhostRow[]; onPick: (r: GhostRow) => void; styles: ReturnType<typeof makeStyles>; action?: string }) {
+  if (rows.length === 0) return null;
+  return (
+    <View style={{ gap: 6, marginTop: 4 }}>
+      <Text style={styles.label}>{title}</Text>
+      {rows.map((r) => (
+        <Pressable key={r.run} onPress={() => onPick(r)} style={styles.ghostRow} accessibilityRole="button" accessibilityLabel={`Race ${ghostWho(r)}: ${r.score} points`}>
+          <View style={styles.ghostFace}>
+            <Text style={styles.ghostFaceText}>{r.me ? '★' : r.name.slice(0, 1).toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={styles.ghostName} numberOfLines={1}>
+              {ghostWho(r)}
+              {r.beaten ? <Text style={styles.ghostBeaten}>  ✓ beaten</Text> : null}
+            </Text>
+            <Text style={styles.muted} numberOfLines={1}>
+              {r.score.toLocaleString()} · {r.meters.toLocaleString()} m
+              {r.kind === 'back' && r.by ? ` · beat yours by ${r.by.toLocaleString()}` : r.kind === 'best' || r.kind === 'mine_best' ? ` · ${shortDay(r.day)}` : ''}
+              {r.tries > 0 && !r.beaten ? ` · ${r.tries} ${r.tries === 1 ? 'try' : 'tries'}` : ''}
+            </Text>
+          </View>
+          <Text style={styles.ghostGo}>{action ?? 'Race'}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
@@ -851,7 +1022,18 @@ function makeStyles(colors: Palette) {
     muted: { fontSize: 13, color: withAlpha(colors.text, 0.65) },
     subtitle: { fontSize: 13, lineHeight: 17, height: 34, color: withAlpha(colors.text, 0.65) },
     stat: { alignItems: 'flex-end' },
-    topBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: withAlpha(colors.text, 0.1) },
+    topBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 40, paddingHorizontal: 10, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: withAlpha(colors.text, 0.1) },
+    topBtnOn: { borderColor: '#8f7bff', backgroundColor: withAlpha('#8f7bff', 0.14) },
+    // Clear of the ? at the top left.
+    ghostBanner: { borderWidth: 1.5, borderColor: '#8f7bff', left: 62, right: 12, top: 10 },
+    ghostChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(36,26,74,0.82)', borderColor: '#8f7bff', borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '90%' },
+    ghostChipText: { color: '#efeaff', fontSize: 13.5, fontFamily: font.headingSemibold },
+    ghostRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: withAlpha(colors.text, 0.08) },
+    ghostFace: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#e4ddff', alignItems: 'center', justifyContent: 'center' },
+    ghostFaceText: { color: '#4b3bb0', fontFamily: font.heading, fontSize: 15 },
+    ghostName: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
+    ghostBeaten: { fontSize: 12.5, color: colors.green, fontFamily: font.headingSemibold },
+    ghostGo: { fontSize: 14, fontFamily: font.headingSemibold, color: '#6b5bd6' },
     topBtnText: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.text },
     statLabel: { fontSize: 11, fontFamily: font.headingSemibold, letterSpacing: 1, color: withAlpha(colors.text, 0.6) },
     statValue: { fontSize: 20, fontFamily: font.heading, color: colors.text, fontVariant: ['tabular-nums'] },

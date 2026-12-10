@@ -50,7 +50,8 @@ export type RootStackParamList = {
   // tab: open on one of its tabs (the Prize Counter, from Paw Slots).
   Kennel: { tab?: 'prizes' } | undefined;
   // Fetch Trail (0325) and its Trail shop.
-  FetchTrail: undefined;
+  // A ghost to race (0372: the push when someone beat yours).
+  FetchTrail: { ghost?: string } | undefined;
   TrailShop: undefined;
   // Journeys: yours (from the You tab), and the course picker.
   Journey: undefined;

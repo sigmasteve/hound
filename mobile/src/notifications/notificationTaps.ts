@@ -107,7 +107,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // Today, where the check-in and today's board are; a beaten score opens
   // the trail, with the score to beat over it.
   if (data.type === 'move_board') return () => ['Main', { tab: 'home' }];
-  if (data.type === 'fetch_trail') return () => ['FetchTrail', undefined];
+  // Someone beat your ghost (0372): their run, ready to race back.
+  if (data.type === 'fetch_trail') return () => ['FetchTrail', typeof data.ghost === 'string' ? { ghost: data.ghost } : undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {
     if (typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
     return () => ['Main', { tab: 'home' }];
