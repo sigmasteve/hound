@@ -117,6 +117,15 @@ import { HoopsAdminCard } from '../components/HoopsAdminCard';
 import { getHoopsOverview, hoopsSummary } from '../challenges/hoopsApi';
 import { GolfAdminCard } from '../components/GolfAdminCard';
 import { SponsorAdminCard } from '../components/SponsorAdminCard';
+import {
+  SponsorEditor,
+  draftFromSponsor,
+  emptySponsorDraft,
+  sponsorDraftProblem,
+  sponsorFromDraft,
+  usesPlacements,
+  type SponsorDraft,
+} from '../components/SponsorEditor';
 import { getGolfOverview, golfSummary } from '../challenges/golfApi';
 import { getDerbyOverview, derbySummary } from '../challenges/derbyApi';
 import { DerbyAdminCard } from '../components/DerbyAdminCard';
@@ -218,6 +227,7 @@ import {
   sponsorSummary,
   listGlobalChallenges,
   setChallengeSponsor,
+  setChallengeSponsorV2,
   setGlobalCountsMove,
   type GlobalChallenge,
   type SponsorClicks,
@@ -737,19 +747,24 @@ export function AdminScreen({
   const [powerFor, setPowerFor] = useState<string | null>(null);
   // The Global challenge whose Announce panel is open.
   const [announceFor, setAnnounceFor] = useState<string | null>(null);
-  const [sponsorDraft, setSponsorDraft] = useState({ name: '', message: '', url: '' });
+  // Picked from the shared sponsors, or typed in (SponsorEditor, 0368).
+  const [sponsorDraft, setSponsorDraft] = useState<SponsorDraft>(emptySponsorDraft);
   const [savingSponsor, setSavingSponsor] = useState(false);
   const editSponsor = (c: GlobalChallenge) => {
     setSponsorFor(c.id);
-    setSponsorDraft({ name: c.sponsor?.name ?? '', message: c.sponsor?.message ?? '', url: c.sponsor?.url ?? '' });
+    setSponsorDraft(draftFromSponsor(c.sponsor ?? null));
   };
   const saveSponsor = (c: GlobalChallenge) => {
-    const name = sponsorDraft.name.trim();
+    const problem = sponsorDraftProblem(sponsorDraft);
+    if (problem) {
+      Alert.alert('Sponsor', problem);
+      return;
+    }
+    const sponsor = sponsorFromDraft(sponsorDraft, c.kind === 'golf');
     setSavingSponsor(true);
-    setChallengeSponsor(
-      c.id,
-      name ? { name, message: sponsorDraft.message.trim() || null, url: sponsorDraft.url.trim() || null } : null,
-    )
+    (sponsor && usesPlacements(sponsor)
+      ? setChallengeSponsorV2(c.id, sponsor).catch(() => setChallengeSponsor(c.id, sponsor))
+      : setChallengeSponsor(c.id, sponsor))
       .then(() => {
         setSponsorFor(null);
         loadGlobal();
@@ -1698,30 +1713,7 @@ export function AdminScreen({
                           )}
                           {sponsorFor === c.id && (
                             <View style={{ gap: 8 }}>
-                              <TextField
-                                label="Sponsor name"
-                                value={sponsorDraft.name}
-                                onChangeText={(name) => setSponsorDraft((d) => ({ ...d, name }))}
-                                placeholder="Blank takes the sponsor off"
-                                maxLength={40}
-                              />
-                              <TextField
-                                label="Message"
-                                value={sponsorDraft.message}
-                                onChangeText={(message) => setSponsorDraft((d) => ({ ...d, message }))}
-                                placeholder="e.g. Winner gets a $50 gift card"
-                                maxLength={100}
-                              />
-                              <TextField
-                                label="Link"
-                                value={sponsorDraft.url}
-                                onChangeText={(url) => setSponsorDraft((d) => ({ ...d, url }))}
-                                placeholder="https://"
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                keyboardType="url"
-                                maxLength={200}
-                              />
+                              <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={c.kind === 'golf'} />
                               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
                                 <Button label="Cancel" variant="ghost" small onPress={() => setSponsorFor(null)} />
                                 <Button
