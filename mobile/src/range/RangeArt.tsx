@@ -69,6 +69,13 @@ export function RangeArt({ w, h, targets, aim, ball, marks, lit, next, flashTarg
       {stripes.map((s, i) => (
         <Path key={i} d={s.d} fill={s.fill} />
       ))}
+      {/* A line across the grass every 25 yards (the screen labels them down
+          both edges), the 50s stronger. */}
+      {[25, 50, 75, 100, 125, 150, 175, 200].map((d) => {
+        const a = P(v, d, -HALF_W_YD);
+        const b = P(v, d, HALF_W_YD);
+        return <Line key={d} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ffffff" strokeOpacity={d % 50 === 0 ? 0.5 : 0.25} strokeWidth={Math.max(0.8, 2 * a.s)} />;
+      })}
       {/* The back wall: HOUND RANGE and the sponsor's boards. */}
       <Rect x={0} y={horizon - wallH} width={w} height={wallH} fill="#2b3442" />
       {[0.18, 0.5, 0.82].map((k, i) => {

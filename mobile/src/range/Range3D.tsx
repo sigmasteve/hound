@@ -6,6 +6,7 @@ import { RangeWorld, type RangeSponsor3D, type RangeView3D } from './rangeWorld'
 import { FOV_3D, restPose, type RangeLevel } from './rangeGeom';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { RangeTarget } from './rangeApi';
+import type { GolferPref } from '../three/golferPref';
 
 // Hound Range in 3D: React Three Fiber around rangeWorld.ts. Loaded by a lazy
 // require behind HAS_3D (1.3.0), like Ramp Roll and Kennel Lanes, so 1.2.0
@@ -20,10 +21,12 @@ export interface Range3DProps {
   sponsor: RangeSponsor3D | null;
   // The ground floor or the upper deck.
   level: RangeLevel;
+  // Who swings: your hound or a person (GolferPicker).
+  golfer: GolferPref;
   view: () => RangeView3D;
 }
 
-export function Range3D({ w, h, look, targets, sponsor, level, view }: Range3DProps) {
+export function Range3D({ w, h, look, targets, sponsor, level, golfer, view }: Range3DProps) {
   const sKey = sponsor ? `${sponsor.color}|${sponsor.sign}|${sponsor.target}|${sponsor.wall}` : '';
   const tKey = targets.map((t) => `${t.yd}:${t.x}:${t.r}`).join(',');
   const world = useMemo(
@@ -34,6 +37,7 @@ export function Range3D({ w, h, look, targets, sponsor, level, view }: Range3DPr
   const viewRef = useRef(view);
   viewRef.current = view;
   useEffect(() => () => world.dispose(), [world]);
+  world.setGolfer(golfer);
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
       <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: FOV_3D, near: 0.1, far: 700, position: restPose(level).pos }}>

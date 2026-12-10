@@ -19,6 +19,8 @@ import { ordinal } from '../challenges/lanesApi';
 import { getPuttState, holeWord, puttDrop, puttStroke, THEME_NAMES, toParText, type PuttResult, type PuttState } from '../challenges/puttApi';
 import type { PuttHandle, PuttPutt3DProps } from '../puttPutt/PuttPutt3D';
 import type { PuttView, PuttWorldEvent } from '../puttPutt/puttWorld';
+import { GolferPicker } from '../components/GolferPicker';
+import { useGolfer } from '../three/golferPref';
 
 // Putt-Putt (0331), on the course in 3D: the hole the server sends, your
 // hound by the ball. Drag back from anywhere, like a slingshot: the way the
@@ -59,6 +61,7 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   const [phase, setPhase] = useState<Phase>('loading');
   // How to play (0336's card): over the course until it's closed.
   const howTo = useHowToPlay(PUTT_HOW_TO);
+  const [golfer] = useGolfer();
   const [message, setMessage] = useState<{ text: string; good?: boolean } | null>(null);
   const [power, setPower] = useState(0);
   const [view, setView] = useState<PuttView>('ball');
@@ -343,7 +346,7 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
         style={styles.course}
         onLayout={(e) => setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}
       >
-        {size.w > 0 && <Course ref={onWorld} w={size.w} h={size.h} look={look} onEvent={onEvent} />}
+        {size.w > 0 && <Course ref={onWorld} w={size.w} h={size.h} look={look} golfer={golfer} onEvent={onEvent} />}
         <View style={StyleSheet.absoluteFill} {...(canPutt ? pan.panHandlers : {})} />
         {message && (
           <View style={styles.banner} pointerEvents="none">
@@ -375,6 +378,7 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
           </RoundButton>
         </View>
         {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, top: 10 }} />}
+        {phase === 'ready' && !howTo.open && <GolferPicker game="puttputt" style={{ position: 'absolute', left: 10, top: 10 }} />}
         {phase === 'ready' && howTo.open && <HowToPlayCard guide={PUTT_HOW_TO} onClose={howTo.close} />}
       </View>
 

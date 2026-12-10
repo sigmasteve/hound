@@ -7,6 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { GolfHole, type GolfFlight } from '../components/GolfHole';
+import { GolfHoleMap } from '../components/GolfHoleMap';
+import { GolferPicker } from '../components/GolferPicker';
+import { useGolfer } from '../three/golferPref';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { buzz } from '../celebrate/feedback';
@@ -146,6 +149,9 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const [pace, setPace] = useState(0);
   // 3D (a 1.3.0 build, unless switched off) and your hound's look in it.
   const [in3D, setIn3D] = useState(HAS_3D);
+  // 3D's hole from above, small in the corner or big (tap to switch).
+  const [mapBig, setMapBig] = useState(false);
+  const [golfer] = useGolfer();
   const [kennel, setKennel] = useState<Kennel | null>(null);
   useEffect(() => {
     if (!HAS_3D) return;
@@ -628,6 +634,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               cameraAt={phase === 'holed' ? holedFrom : null}
               holed={phase === 'holed'}
               look={look3D}
+              golfer={golfer}
               wind={game.wind}
               // The slingshot's line, its first stretch only: the length is yours to judge.
               puttLine={sling && putt ? putt.line.slice(0, 9) : null}
@@ -686,6 +693,20 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               <Text style={styles.hintText}>Drag back from anywhere, like a slingshot, to set the line and strength. Then tap Putt.</Text>
             </View>
           )}
+          {/* In 3D the camera is behind the ball, so the hole's shape and
+              length show on a map in the corner (Steve, Dec 2026). */}
+          {Three && !howTo.open && (
+            <View style={{ position: 'absolute', left: 10, bottom: 10 }}>
+              <GolfHoleMap
+                hole={hole}
+                ball={flight && phase !== 'aim' ? flight.from : ball}
+                plan={plan && phase !== 'waiting' ? { to: plan.to, putt: plan.club === 'putter' } : null}
+                big={mapBig}
+                onToggle={() => setMapBig((b) => !b)}
+              />
+            </View>
+          )}
+          {Three && phase === 'aim' && !pull && !howTo.open && <GolferPicker game="golf" style={{ position: 'absolute', right: 10, bottom: 58 }} />}
           {Three && phase === 'aim' && !pull && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} />}
           {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={GOLF_HOW_TO} onClose={howTo.close} />}
           {phase === 'aim' && !pull && strokes === 0 && canPlay && !putting && (

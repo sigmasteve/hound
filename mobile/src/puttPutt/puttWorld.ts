@@ -1,3 +1,6 @@
+import { disposeTree as freeTree } from '../three/hound3d';
+import { makeGolfer, type Golfer } from '../three/golfer3d';
+import type { GolferPref } from '../three/golferPref';
 import * as THREE from 'three';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { PuttEvent, PuttHole, PuttTheme } from '../challenges/puttApi';
@@ -133,6 +136,11 @@ export class PuttWorld {
   private sinking = 0;
   private splash = 0;
   private swing = 0;
+  // A person in place of your hound, when that's the pick (golferPref.ts),
+  // and how long since the putt was struck (null at address).
+  private person: Golfer | null = null;
+  private personKey = 'hound';
+  private strokeT: number | null = null;
   private time = 0;
   private camPos = new THREE.Vector3(0, 6, -4);
   private camLook = new THREE.Vector3(0, 0, 4);
@@ -761,6 +769,7 @@ export class PuttWorld {
 
   setBall(p: [number, number]) {
     this.pos = [p[0], p[1]];
+    this.strokeT = null;
     this.ball.visible = true;
     this.ball.position.set(p[0], FELT_Y + BALL_R, p[1]);
     this.placeHound();
@@ -809,7 +818,33 @@ export class PuttWorld {
     const lz = -Math.sin(yaw);
     this.hound.position.set(this.pos[0] + lx * 0.65, FELT_Y, this.pos[1] + lz * 0.65);
     this.hound.rotation.y = Math.atan2(-lx, -lz);
-    this.hound.visible = true;
+    this.hound.visible = !this.person;
+    if (this.person) {
+      // A person, 1.8 tall, at the putter's reach.
+      const r = this.person.reach() * 1.8;
+      this.person.g.position.set(this.pos[0] + lx * r, FELT_Y, this.pos[1] + lz * r);
+      this.person.g.rotation.y = this.hound.rotation.y;
+      this.person.g.visible = true;
+    }
+  }
+
+  // Who putts: your hound, or a person.
+  setGolfer(p: GolferPref) {
+    const key = p.kind === 'hound' ? 'hound' : `${p.kind}:${p.tone}`;
+    if (key === this.personKey) return;
+    this.personKey = key;
+    if (this.person) {
+      this.root.remove(this.person.g);
+      freeTree(this.person.g);
+      this.person = null;
+    }
+    if (p.kind !== 'hound') {
+      this.person = makeGolfer(p.tone, p.kind);
+      this.person.setClub('putter');
+      this.person.g.scale.setScalar(1.8);
+      this.root.add(this.person.g);
+    }
+    if (!this.isPlaying()) this.placeHound();
   }
 
   turn(d: number) {
@@ -844,6 +879,7 @@ export class PuttWorld {
   playPutt(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number]) {
     this.aim(null);
     this.swing = 0.25;
+    this.strokeT = 0;
     this.rollYaw = this.view !== 'hole' ? this.viewYaw() : this.rollYaw;
     this.play = { path: path.length ? path : [this.pos], events, outcome, rest, t: -0.15, fired: 0, ended: 0 };
   }
@@ -902,6 +938,12 @@ export class PuttWorld {
     if (this.flag) this.flag.rotation.y = Math.sin(this.time * 3) * 0.25;
     for (const [i, d] of this.ducks.entries()) d.position.y = FELT_Y + Math.sin(this.time * 2 + i) * 0.03;
     for (const m of this.water) m.color.setHSL(0.56, 0.7, 0.55 + Math.sin(this.time * 1.5) * 0.03);
+    if (this.person) {
+      // The stroke: back and through as the ball leaves, then held.
+      if (this.strokeT != null) this.strokeT += dt;
+      const t = this.strokeT;
+      this.person.pose(t == null ? null : t < 0.15 ? (0.58 * t) / 0.15 : Math.min(1, 0.58 + (0.42 * (t - 0.15)) / 0.4), this.time, true);
+    }
     if (this.swing > 0) {
       this.swing = Math.max(0, this.swing - dt);
       this.putter.rotation.x = -Math.sin((1 - this.swing / 0.25) * Math.PI) * 0.6;

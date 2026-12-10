@@ -7,6 +7,7 @@ import type { GolfHole, GolfSpot } from '../challenges/golfApi';
 import type { GolfCourseId } from '../challenges/golf';
 import type { GolfFlight } from '../components/GolfHole';
 import type { HoundLook } from '../fetchTrail/trailLooks';
+import type { GolferPref } from '../three/golferPref';
 
 // Golf in 3D: React Three Fiber around golfWorld.ts. It takes GolfHole's
 // props as they are (GolfPlayScreen swaps one for the other), so the
@@ -29,6 +30,8 @@ export interface Golf3DProps {
   look: HoundLook;
   wind: { mph: number; deg: number };
   puttLine?: GolfSpot[] | null;
+  // Who swings: your hound or a person (GolferPicker).
+  golfer?: GolferPref;
 }
 
 export function Golf3D(props: Golf3DProps) {
@@ -48,6 +51,7 @@ export function Golf3D(props: Golf3DProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, props.hole, props.course, sp?.name, sp?.color, sp?.boards, sp?.holeSign, sp?.holeLabel]);
   world.setWind(props.wind);
+  world.setGolfer(props.golfer ?? { kind: 'hound', tone: 3 });
   const view = useRef<GolfView>({
     ball: props.ball,
     plan: null,

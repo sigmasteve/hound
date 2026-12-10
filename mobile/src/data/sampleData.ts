@@ -340,7 +340,7 @@ export const CHALLENGE_TYPES: {
   {
     id: 'range',
     name: 'Hound Range',
-    desc: 'A target driving range, in 3D on Hound 1.3.0. Pick a club, drag the line to where the ball should stop, then hold Swing and let go in the green. Seven targets from 25 to 200 yards, bullseye ×3. A new game each day, the same for everyone: Target Points, Around the Range, Closest to the Lit Target or Long Bomb. 6 balls a day are free and every 1,500 Move points adds 2 more, up to 18; strength Move points give Power and cardio Steady. Open a bay and up to 4 friends are ranked together.',
+    desc: 'A target driving range, in 3D on Hound 1.3.0. It plays like Golf: pull down on the range for distance and sideways to aim, the caddie picks the club, then Swing and Hit in the middle. Seven targets from 25 to 200 yards, bullseye ×3. A new game each day, the same for everyone: Target Points, Around the Range, Closest to the Lit Target or Long Bomb. 6 balls a day are free and every 1,500 Move points adds 2 more, up to 18; strength Move points give Power and cardio Steady. Open a bay and up to 4 friends are ranked together.',
     tint: '#1f5a3a',
     iconColor: '#c8f0d4',
   },

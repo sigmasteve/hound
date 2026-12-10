@@ -99,6 +99,36 @@ Steve merges fast, often before the next message. So, every time:
   Connect keys live in `ASC_ISSUER_ID`, `ASC_KEY_ID`, `ASC_PRIVATE_KEY`;
   the Play service account in `GPLAY_SERVICE_ACCOUNT_JSON`.
 
+## Similar games play the same
+
+Steve's rule (Dec 2026, after Hound Range shipped with its own controls:
+"the mechanics are inverse from other games, I'm used to pulling back to
+deeper ... Please notate going forward for similar games, the mechanics
+MUST be the same. This way, players can jump in and figure it out
+faster"): a new game that's like one already in Hound copies its controls
+exactly, and the same words for them. Before building one, find the game
+it's like and read its screen first; change both together if the controls
+ever change.
+
+- Hitting a ball to a distance (Golf, Hound Range, any new golf-like game):
+  Golf's controls (`GolfPlayScreen.tsx`). Put a finger anywhere on the view
+  and pull down toward you, farther for longer (a full pull is `PULL_PX`,
+  150 points), sideways to aim (pull left to aim right, `-dx / 2.5`
+  degrees); the caddie picks the club for the yards (Auto, the shortest club
+  that reaches), and a club tapped is yours for that shot only; tap Swing,
+  then Hit as the marker crosses the middle (560 ms each way; early hooks or
+  pulls it left, late slices or pushes it right). The same hint words:
+  "Put your finger on the ... and pull down toward you. Pull left or right
+  to aim."
+- Putting: Putt-Putt's slingshot (drag back from anywhere: the direction the
+  line, the length the strength), which Golf's 3D putting already follows.
+- Rolling or flicking a ball up a lane (Kennel Lanes, Ramp Roll): swipe it up
+  the lane itself (`FlickSurface`), read through the view that draws it, or
+  the meters.
+- Who swings (Golf, Putt-Putt, Hound Range in 3D): the same golfer pick
+  (`GolferPicker`, `three/golferPref.ts`); a new 3D golf-like game uses it
+  too.
+
 ## Sports fields are 2.5D
 
 A camera that zooms (a `<G transform>`) always gets a transform string,
@@ -534,9 +564,42 @@ flagstick), textures made on the phone (`range/rangeTex.ts`: mown grass,
 turf, the mat, net mesh, panels), real grass blades up close (one
 InstancedMesh swaying in its shader), a sky dome, hills and trees. Ground or
 Upper deck (Steve: "an option of shooting from the ground level or an
-elevated level"; `RangeLevel`, kept on the phone): only the picture, the
+elevated level"; `RangeLevel`, kept on the phone; the upper deck is the
+default, Steve: "make upper deck the default"): only the picture, the
 server's ball is the same. Admin → Overview → Games → Hound Range
-(`admin_range_overview`, the numbers to change).
+(`admin_range_overview`, the numbers to change). Its controls are Golf's
+(Steve, Dec 2026: "the mechanics are inverse from other games ... the
+distance should dictate the club, similar to the Golf challenge"; see
+"Similar games play the same"): pull down anywhere on the range, farther for
+longer, sideways to aim; the caddie picks the club (`caddiePick`), a tapped
+club is yours for one shot; Swing, then Hit in the middle. The golfer swings
+first and the ball leaves `SWING_LEAD` (250 ms) in, as in Golf 3D.
+Distances (Steve, Dec 2026: "i cannot see the distance markers ... add
+distance on the sides"): a line across the grass every 25 yards (the 50s
+stronger), the yards labelled down the right screen edge level with them
+(one side: Steve, "both sides ... crowds it up")
+(`yardRuler` in HoundRangeScreen, through the 3D resting camera or the 2D
+view; at rest only, far ones dropped where they'd crowd), and the target
+flags grow with distance from the camera, up to 4x, like Golf's pin.
+
+Who swings in 3D golf (0366; Steve, Dec 2026: "some users want a more
+human-centric experience potential with the club moving as well - can we
+modify Putt-putt, Hound Range and Golf to allow a selection"; "if we going
+to a guy, we should also have a woman with a cap"): your hound (everyone
+starts there), a man or a woman, each in a cap, with a skin tone of five.
+One choice for all three games, kept on the phone (`three/golferPref.ts`,
+`useGolfer`), picked from the pill over the game's view (`GolferPicker`) and
+noted for Admin (`note_golfer`; Admin → Overview → Games → Who swings in 3D
+golf, `admin_golfer_overview`). Only the picture. The figures are
+`three/golfer3d.ts` (`makeGolfer(tone, 'man' | 'woman')`): one unit tall,
+facing +z with the ball at `reachFor(club)` and the target to their left,
+so a world stands them beside the ball like its hound and scales them to a
+person's height (1.95 yards in Golf and Hound Range, 1.8 in Putt-Putt). The
+club swings in a real swing plane (a pivot between the shoulders pointed at
+the ball; the arms and club turn about it, the wrists hinge, the shoulders
+and hips turn, the head stays down past impact): `pose(phase)`, address 0,
+top 0.42, impact 0.58, finish 1, a putt a pendulum; impact as the ball
+leaves. The hounds' clubs follow the same curve (`clubAngle`).
 
 The Hound Shootout and Golf in 3D (Steve, Dec 2026: "Let's do Shootout and
 Golf in 3D"; mock-ups on claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9): on a
@@ -578,6 +641,13 @@ with lips, water in a hollow; the ball, hound, pin, dots and camera all
 stand on it (`at()` and `gy()` are ground-relative). The pin is drawn bigger
 from afar (up to 7x) and the aim dots keep one size on screen (Steve: "The
 flag is too hard to see", "the yellow line is also thick"). Both have How to play (`shootout/howTo.tsx`, `golf3d/howTo.tsx`).
+Golf 3D's hole map (Steve, Dec 2026: "what happened to the mini-map that
+shows the length of the course, right now I'm not sure what I'm looking
+at"): the 3D camera stands behind the ball, so the hole from above sits in
+the corner (`components/GolfHoleMap.tsx`: the fairway along its bend,
+hazards, out of bounds, the green and pin, a tick every 100 yards, your ball
+and where the shot you've lined up lands; tap it to make it big). The 2D
+hole frames the whole hole itself, so it has none.
 
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's

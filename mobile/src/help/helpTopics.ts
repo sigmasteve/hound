@@ -501,7 +501,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       summary: 'A target driving range. A bucket of balls a day; Move points add more.',
       steps: [
         'A Global Hound Challenge, usually a week, or a game you make for yourself, with friends or as a community challenge. In 3D on Hound 1.3.0, and drawn flat on older versions.',
-        'Pick a club (Wedge 25 to 75 yards, Iron 75 to 160, Driver 150 to 210), then drag on the range to where you want the ball to stop. Hold Swing and let go when the needle is in the green: early pulls it left and short, late pushes it right and short.',
+        'It plays like Golf: put your finger on the range and pull down toward you, farther for longer, and pull left or right to aim. The caddie picks the club for the yards (Wedge to 75, Iron to 160, Driver to 210); tap a club to choose your own for one shot. Tap Swing, then tap Hit as the marker crosses the middle: early pulls it left, late pushes it right, and off the middle it comes up short.',
         'Seven targets from 25 to 200 yards; the farther, the more each is worth. The bullseye scores ×3, the middle ring ×2. The day’s wind (shown top right) carries the ball, so aim into it.',
         'A new game each day, the same for everyone: Target Points (any target), Around the Range (25 to 200 in order, +50 a lap), Closest to the Lit Target, or Long Bomb (a ball in a target scores its yards ÷ 4).',
         '6 balls a day are free and every 1,500 Move points adds 2 more, up to 18. 1,500 strength Move points today gives Power (10 more yards at the top of every club); 1,500 cardio gives Steady (less wobble across the aim). One ball a day is golden: ×3 wherever it lands.',
