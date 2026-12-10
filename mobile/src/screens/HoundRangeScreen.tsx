@@ -23,7 +23,10 @@ import { useGolfer } from '../three/golferPref';
 import {
   ballsLeft,
   CLUB_NAME,
-  GAME_LINE,
+  GAME_SHORT,
+  getRangeSponsorOffer,
+  rangeSponsorVisit,
+  type RangeSponsorOffer,
   GAME_NAME,
   getRangeState,
   hitLine,
@@ -62,6 +65,10 @@ function range3D(): React.ComponentType<Range3DProps> | null {
   return Range3DView;
 }
 const VIEW_KEY = 'hound.range.3d';
+// Set once you've pulled to aim: the "put your finger on the range" hint
+// is for the first ball only (Steve, Dec 2026: "Why does the instruction
+// keep coming back? After the first hole, I know to pull down").
+const PULLED_KEY = 'hound.range.pulled';
 // In 3D, where you hit from: the upper deck (the default: it sees into the
 // bowls and the most yardages; Steve, Dec 2026) or the ground floor, kept on
 // the phone.
@@ -115,6 +122,13 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   // this shot (null: the caddie picks).
   const [pull, setPull] = useState<{ dx: number; dy: number } | null>(null);
   const [manual, setManual] = useState<RangeClub | null>(null);
+  // A finger is down pulling: the 3D camera moves in on the spot.
+  const [dragging, setDragging] = useState(false);
+  // Has this phone ever pulled to aim (null until read).
+  const [pulledOnce, setPulledOnce] = useState<boolean | null>(null);
+  // The sponsor's bonus ball for a visit (0369), and the line once it's given.
+  const [offer, setOffer] = useState<RangeSponsorOffer>({ balls: 0, done: false });
+  const [gift, setGift] = useState<string | null>(null);
   const [golfer] = useGolfer();
   const [phase, setPhase] = useState<Phase>('ready');
   const [t0, setT0] = useState(0);
@@ -132,6 +146,10 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
 
   useEffect(() => {
     getLiveSponsor('range').then(setSponsor).catch(() => {});
+    getRangeSponsorOffer(challengeId).then(setOffer);
+    AsyncStorage.getItem(PULLED_KEY)
+      .then((v) => setPulledOnce(v === '1'))
+      .catch(() => setPulledOnce(false));
     if (!HAS_3D) return;
     AsyncStorage.getItem(LEVEL_KEY)
       .then((v) => (v === 'deck' || v === 'ground') && setLevel(v))
@@ -289,8 +307,17 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
       PanResponder.create({
         onStartShouldSetPanResponder: () => live.current.phase === 'ready' && live.current.canHit,
         onMoveShouldSetPanResponder: () => live.current.phase === 'ready' && live.current.canHit,
-        onPanResponderGrant: () => setPull({ dx: 0, dy: 0 }),
+        onPanResponderGrant: () => {
+          setPull({ dx: 0, dy: 0 });
+          setDragging(true);
+        },
         onPanResponderMove: (_e, g) => setPull({ dx: g.dx, dy: g.dy }),
+        onPanResponderRelease: () => {
+          setDragging(false);
+          setPulledOnce(true);
+          AsyncStorage.setItem(PULLED_KEY, '1').catch(() => {});
+        },
+        onPanResponderTerminate: () => setDragging(false),
         onPanResponderTerminationRequest: () => false,
       }),
     [],
@@ -332,10 +359,31 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
     flash,
     goldenNext: s.golden.next,
     club: plan?.club ?? manual ?? 'iron',
+    aiming: dragging && phase === 'ready',
   });
   const ballNow = fNow ? { d: fNow.d, x: fNow.x, h: fNow.h, golden: hit?.golden } : phase === 'ready' || phase === 'meter' ? { d: 0, x: 0, h: 0, golden: s.golden.next } : null;
   const meter = phase === 'meter' ? meterAt(now - t0) : null;
   const shownClub = plan?.club ?? manual;
+
+  // Their page, then (once a day) a ball more today.
+  const offerOpen = offer.balls > 0 && !offer.done && s.joined && !s.reason;
+  const visitSponsor = async (placement: SponsorPlacement) => {
+    if (!sponsor) return;
+    await openSponsor(sponsor, placement);
+    if (!offerOpen) return;
+    try {
+      const n = await rangeSponsorVisit(challengeId);
+      setOffer((o) => ({ ...o, done: true }));
+      if (n > 0) {
+        setGift(`+${n} ${n === 1 ? 'ball' : 'balls'} from ${sponsor.name}`);
+        buzz('success');
+        setTimeout(() => setGift(null), 2600);
+        load();
+      }
+    } catch {
+      // The offer ended meanwhile: their page still opened.
+    }
+  };
 
   const waitLine = !s.joined
     ? 'Join Hound Range to play.'
@@ -364,7 +412,9 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
             {GAME_NAME[s.game]}
           </Text>
           <Text style={styles.small} numberOfLines={1}>
-            Day {s.dayNo} of {s.days} · today {s.todayScore.toLocaleString()}
+            Day {s.dayNo} of {s.days} · {GAME_SHORT[s.game]}
+            {s.game === 'around' ? ` · on the ${s.aroundNext}` : s.game === 'lit' ? ` · lit: the ${s.lit}` : ''}
+            {s.sponsorTarget ? ` · the ${s.sponsorTarget} ×${s.sponsorMult}` : ''}
           </Text>
         </View>
         <Text style={styles.stripBold}>
@@ -414,16 +464,16 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
               : 'The range: pull down on it to aim, farther for longer'
           }
         />
-        {phase === 'ready' && !pull && canHit && !howTo.open && (
+        {phase === 'ready' && !pull && canHit && !howTo.open && pulledOnce === false && (
           <View style={styles.hint} pointerEvents="none">
             <Text style={styles.hintText}>Put your finger on the range and pull down toward you. Pull left or right to aim.</Text>
           </View>
         )}
         {plan && (phase === 'ready' || phase === 'meter') && (
           <View style={styles.pullInfo} pointerEvents="none">
-            <Text style={styles.pullText}>
+            <Text style={styles.pullText} numberOfLines={1}>
               <Text style={{ fontFamily: font.headingSemibold, color: '#fff' }}>{plan.yd} yd</Text> · {CLUB_NAME[plan.club]}
-              {manual ? ' (yours)' : ''} · {Math.abs(plan.aim) < 2 ? 'straight' : `${Math.round(Math.abs(plan.aim))}° ${plan.aim > 0 ? 'right' : 'left'}`}
+              {manual ? ' (yours)' : ''} · {Math.abs(plan.aim) < 2 ? 'straight' : `${Math.round(Math.abs(plan.aim))}° ${plan.aim > 0 ? 'R' : 'L'}`}
             </Text>
           </View>
         )}
@@ -431,19 +481,29 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
             (Steve, Dec 2026: "add distance on the sides"; one side, "both
             sides ... crowds it up"); at rest only, as the camera moves in
             flight. */}
-        {size.w > 0 && (phase === 'ready' || phase === 'meter') &&
+        {size.w > 0 && (phase === 'ready' || phase === 'meter') && !(dragging && Three) &&
           yardRuler(size.w, size.h, Three ? level : null).map((r) => (
             <View key={r.d} style={[styles.yd, { right: 0, top: r.y - 9 }]} pointerEvents="none">
               <Text style={styles.ydText}>{r.d}</Text>
             </View>
           ))}
-        <View style={styles.wind} pointerEvents="none">
-          <WindIcon size={14} color="#fff" />
-          <Text style={styles.windText}>
-            {Math.abs(s.wind.x) < 1 && Math.abs(s.wind.y) < 1
-              ? 'Calm'
-              : `${Math.round(Math.hypot(s.wind.x, s.wind.y))} mph ${s.wind.x > 0 ? '→' : s.wind.x < 0 ? '←' : ''}${s.wind.y > 0 ? ' helping' : s.wind.y < 0 ? ' against' : ''}`}
-          </Text>
+        {/* One row at the top right: the wind, then (at rest, 3D) where you
+            hit from and who swings. */}
+        <View style={styles.topRow} pointerEvents="box-none">
+          <View style={styles.wind} pointerEvents="none">
+            <WindIcon size={14} color="#fff" />
+            <Text style={styles.windText}>
+              {Math.abs(s.wind.x) < 1 && Math.abs(s.wind.y) < 1
+                ? 'Calm'
+                : `${Math.round(Math.hypot(s.wind.x, s.wind.y))} mph ${s.wind.x > 0 ? '→' : s.wind.x < 0 ? '←' : ''}${s.wind.y > 0 ? ' helping' : s.wind.y < 0 ? ' against' : ''}`}
+            </Text>
+          </View>
+          {Three && phase === 'ready' && !plan && (
+            <Pressable onPress={flipLevel} hitSlop={8} style={styles.levelPill} accessibilityRole="button" accessibilityLabel={level === 'deck' ? 'Hitting from the upper deck. Switch to the ground floor' : 'Hitting from the ground floor. Switch to the upper deck'}>
+              <Text style={styles.levelText}>{level === 'deck' ? '▲ Deck' : '▼ Ground'}</Text>
+            </Pressable>
+          )}
+          {Three && phase === 'ready' && !plan && !howTo.open && <GolferPicker game="range" />}
         </View>
         {phase === 'flying' && fNow && (
           <View style={styles.follow} pointerEvents="none">
@@ -457,31 +517,27 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
           </View>
         )}
         {bayScreen && sponsor && (
-          <Pressable onPress={() => void openSponsor(sponsor, 'bay_screen')} style={[styles.bayAd, { borderColor: sponsor.color }]} accessibilityRole="link">
+          <Pressable onPress={() => void visitSponsor('bay_screen')} style={[styles.bayAd, { borderColor: sponsor.color }]} accessibilityRole="link">
             <View style={[styles.chipDot, { backgroundColor: sponsor.color }]} />
-            <Text style={styles.small} numberOfLines={1}>
+            <Text style={[styles.small, { flexShrink: 1 }]} numberOfLines={1}>
               <Text style={styles.chipName}>{sponsor.name}</Text>
-              {sponsor.message ? ` · ${sponsor.message}` : ''}
+              {offerOpen ? '' : sponsor.message ? ` · ${sponsor.message}` : ''}
             </Text>
-            <Text style={[styles.bayLink, { color: sponsor.color }]}>{sponsor.label} ›</Text>
+            <Text style={[styles.bayLink, { color: sponsor.color }]} numberOfLines={1}>
+              {offerOpen ? `${sponsor.label}: +${offer.balls} ${offer.balls === 1 ? 'ball' : 'balls'} ›` : `${sponsor.label} ›`}
+            </Text>
           </Pressable>
         )}
-        {Three && phase === 'ready' && !howTo.open && <GolferPicker game="range" style={{ position: 'absolute', right: 10, top: 82 }} />}
-        {Three && phase === 'ready' && (
-          <Pressable onPress={flipLevel} hitSlop={8} style={styles.levelPill} accessibilityRole="button" accessibilityLabel={level === 'deck' ? 'Hitting from the upper deck. Switch to the ground floor' : 'Hitting from the ground floor. Switch to the upper deck'}>
-            <Text style={styles.levelText}>{level === 'deck' ? '▲ Upper deck' : '▼ Ground'}</Text>
-          </Pressable>
+        {gift && (
+          <View style={[styles.banner, { backgroundColor: sponsor?.color ?? colors.accent }]} pointerEvents="none">
+            <Text style={styles.bannerText}>{gift}</Text>
+          </View>
         )}
         {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', left: 10, top: 10 }} />}
         {phase === 'ready' && howTo.open && <HowToPlayCard guide={RANGE_HOW_TO} onClose={howTo.close} />}
       </View>
 
       <View style={styles.controls}>
-        <Text style={styles.note} numberOfLines={2}>
-          {GAME_LINE[s.game]}
-          {s.game === 'around' ? ` You’re on the ${s.aroundNext}.` : s.game === 'lit' ? ` Lit today: the ${s.lit}.` : ''}
-          {s.sponsorTarget ? ` The ${s.sponsorTarget} scores ×${s.sponsorMult}.` : ''}
-        </Text>
         {/* Golf's club row: Auto (the caddie picks from the yards) and each
             club, the one in hand marked; tap one for this shot only. */}
         <View style={styles.seg}>
@@ -497,7 +553,7 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
           ))}
         </View>
         <View style={styles.row}>
-          <Text style={[styles.perk, s.perks.power && styles.perkOn]}>💪 Power +{s.perks.powerYd} yd{s.perks.power ? ' ✓' : ` · ${Math.max(0, s.perks.powerNeed - s.perks.strengthPts).toLocaleString()} strength`}</Text>
+          <Text style={[styles.perk, s.perks.power && styles.perkOn]}>💪 +{s.perks.powerYd} yd{s.perks.power ? ' ✓' : ` · ${Math.max(0, s.perks.powerNeed - s.perks.strengthPts).toLocaleString()} strength`}</Text>
           <Text style={[styles.perk, s.perks.steady && styles.perkOn]}>🫀 Steady{s.perks.steady ? ' ✓' : ` · ${Math.max(0, s.perks.steadyNeed - s.perks.cardioPts).toLocaleString()} cardio`}</Text>
           {s.golden.next && <Text style={[styles.perk, { backgroundColor: withAlpha(goldenColor, 0.3) }]}>★ Golden ball ×{s.golden.mult}</Text>}
         </View>
@@ -510,12 +566,21 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
               {!finished && left === 0 && <LockSimpleIcon size={20} color={withAlpha(colors.text, 0.5)} />}
               <Text style={styles.waitText}>{waitLine}</Text>
             </View>
-            {finished && shows(sponsor, 'finish') && (
-              <Pressable onPress={() => void openSponsor(sponsor, 'finish')} style={[styles.finish, { backgroundColor: sponsor.color }]} accessibilityRole="link">
+            {sponsor && left === 0 && s.joined && !s.reason && offerOpen && (shows(sponsor, 'finish') || shows(sponsor, 'bay_screen')) ? (
+              <Pressable onPress={() => void visitSponsor(shows(sponsor, 'finish') ? 'finish' : 'bay_screen')} style={[styles.finish, { backgroundColor: sponsor.color }]} accessibilityRole="link">
                 <Text style={styles.finishText} numberOfLines={2}>
-                  {sponsor.message ?? sponsor.name} · {sponsor.label} ›
+                  One more ball: {sponsor.label.toLowerCase()} from {sponsor.name} ›
                 </Text>
               </Pressable>
+            ) : (
+              finished &&
+              shows(sponsor, 'finish') && (
+                <Pressable onPress={() => void visitSponsor('finish')} style={[styles.finish, { backgroundColor: sponsor.color }]} accessibilityRole="link">
+                  <Text style={styles.finishText} numberOfLines={2}>
+                    {sponsor.message ?? sponsor.name} · {sponsor.label} ›
+                  </Text>
+                </Pressable>
+              )
             )}
           </View>
         ) : (
@@ -594,14 +659,15 @@ function makeStyles(colors: Palette) {
     ballNow: { backgroundColor: withAlpha(colors.accent, 0.18), borderWidth: 2, borderColor: colors.accent },
     ballText: { fontFamily: font.headingSemibold, fontSize: 10.5, color: colors.text },
     range: { flex: 1, marginTop: 6, overflow: 'hidden' },
-    wind: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
+    topRow: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    wind: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
     yd: { position: 'absolute', minWidth: 30, height: 18, paddingHorizontal: 4, justifyContent: 'center', alignItems: 'center', borderTopLeftRadius: 6, borderBottomLeftRadius: 6, backgroundColor: 'rgba(20,28,40,0.6)' },
     ydText: { color: '#fff', fontSize: 11.5, fontFamily: font.headingSemibold },
     hint: { position: 'absolute', left: 16, right: 16, bottom: 60, padding: 10, borderRadius: 12, backgroundColor: 'rgba(20,28,40,0.75)' },
     hintText: { color: '#fff', fontSize: 13.5, textAlign: 'center' },
-    pullInfo: { position: 'absolute', left: 60, right: 10, top: 124, padding: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.75)' },
-    pullText: { color: 'rgba(255,255,255,0.85)', fontSize: 13.5 },
-    levelPill: { position: 'absolute', right: 10, top: 42, minHeight: 32, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
+    pullInfo: { position: 'absolute', left: 60, top: 12, maxWidth: '55%', paddingVertical: 5, paddingHorizontal: 9, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.75)' },
+    pullText: { color: 'rgba(255,255,255,0.85)', fontSize: 12.5 },
+    levelPill: { minHeight: 30, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
     levelText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
     windText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
     follow: { position: 'absolute', alignSelf: 'center', top: 12, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(20,28,40,0.75)' },

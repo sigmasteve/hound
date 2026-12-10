@@ -195,6 +195,9 @@ export interface SponsorCampaign {
     // Hound Range.
     targetHits: number;
     goldenBalls: number;
+    // Bonus balls given for a visit, and to how many people (0369).
+    bonusBalls: number;
+    visitors: number;
   };
 }
 
@@ -246,6 +249,8 @@ export async function getSponsorCampaigns(): Promise<SponsorOverview> {
         lookers: n(c.report?.lookers),
         targetHits: n(c.report?.targetHits),
         goldenBalls: n(c.report?.goldenBalls),
+        bonusBalls: n(c.report?.bonusBalls),
+        visitors: n(c.report?.visitors),
       },
     })),
     week: { live: n(d.week?.live), people: n(d.week?.people), views: n(d.week?.views), seconds: n(d.week?.seconds), taps: n(d.week?.taps) },
