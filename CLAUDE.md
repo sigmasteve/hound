@@ -810,7 +810,13 @@ challenge's own sponsor (0111/0203).
   campaign, a Global, or a payment on its own like a package; one per game
   or Global), Agreed / Invoiced / Paid with its dates and a note, in cents.
   Admin only, its own table: a Global's row is readable by anyone signed in,
-  so a price never goes on it. Set on the sponsor's report ("What they
+  so a price never goes on it. A Global's price is also set as it's made
+  (Steve, Dec 2026: "Where do I put in ... how much I'm charging when I
+  initiate a global challenge"): "What they're paying" under the sponsor in
+  Create and on the Global's sponsor button (`SponsorEditor`'s `withPrice`:
+  dollars and Agreed / Invoiced / Paid; `saveDraftPrice` after the sponsor
+  saves, the sponsor of a new one found from the Global; `draftPriceFor`
+  fills it back in; clearing it or None takes the price off). Set on the sponsor's report ("What they
   paid": each thing with its price or Set price, + Add a payment;
   `SponsorDealSheet`, `admin_save_sponsor_deal` / `_delete_`), which shows
   booked, paid, owed and the cost a person reached, a 1,000 views and a link

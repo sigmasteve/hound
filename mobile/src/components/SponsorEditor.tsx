@@ -8,6 +8,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { canAddPhoto, pickPhoto } from '../dogPhotos/dogPhotos';
 import { uploadSponsorLogo, type ChallengeSponsor } from '../challenges/globalChallenges';
 import { listSponsors, type Sponsor } from '../sponsors/sponsorApi';
+import { DEAL_STATUS_WORD, deleteSponsorDeal, getSponsorValue, saveSponsorDeal, type DealStatus } from '../sponsors/sponsorMoney';
 
 // A Global challenge's sponsor, as an admin types it (0111, and 0203's
 // placements): the logo, name, link and message, then where they show.
@@ -20,6 +21,13 @@ import { listSponsors, type Sponsor } from '../sponsors/sponsorApi';
 export interface SponsorDraft {
   // The shared sponsor picked (0368); null for one typed in.
   sponsorId: string | null;
+  // What they're paying for this Global (0371), dollars as typed; blank for
+  // no price. Only admins see it.
+  priceText?: string;
+  priceStatus?: DealStatus;
+  priceDealId?: string | null;
+  // The sponsor that price was for, to notice a change of sponsor.
+  priceSponsorId?: string | null;
   name: string;
   message: string;
   url: string;
@@ -42,6 +50,9 @@ export const SPONSOR_COLORS = ['#f08a24', '#e5484d', '#3fb37f', '#3e8ed0', '#918
 export function emptySponsorDraft(): SponsorDraft {
   return {
     sponsorId: null,
+    priceText: '',
+    priceStatus: 'agreed',
+    priceDealId: null,
     name: '',
     message: '',
     url: '',
@@ -112,6 +123,8 @@ export function usesPlacements(s: ChallengeSponsor): boolean {
 
 // A sentence to show, or null when it's fine to save.
 export function sponsorDraftProblem(d: SponsorDraft): string | null {
+  const price = (d.priceText ?? '').replace(/[$,\s]/g, '');
+  if (price && (!Number.isFinite(Number(price)) || Number(price) < 0)) return 'Write what they’re paying in dollars, like 500.';
   if (d.sponsorId) return null;
   const name = d.name.trim();
   const anything = d.message.trim() || d.url.trim() || d.logoUrl.trim() || d.finishMessage.trim() || d.prizeNote.trim();
@@ -122,15 +135,53 @@ export function sponsorDraftProblem(d: SponsorDraft): string | null {
   return null;
 }
 
+// The price on a Global's draft, saved once the Global and its sponsor are
+// (0371): a price typed in sets it, a price cleared takes it off. The
+// sponsor of a new one typed in is found from the Global.
+export async function saveDraftPrice(d: SponsorDraft, challengeId: string, sponsorId: string | null): Promise<void> {
+  const price = (d.priceText ?? '').replace(/[$,\s]/g, '');
+  if (!price) {
+    if (d.priceDealId) await deleteSponsorDeal(d.priceDealId);
+    return;
+  }
+  if (!sponsorId) throw new Error('No sponsor to price.');
+  let id = d.priceDealId ?? null;
+  // Another sponsor now: the old one's price comes off, this one's goes on.
+  if (id && d.priceSponsorId && d.priceSponsorId !== sponsorId) {
+    await deleteSponsorDeal(id);
+    id = null;
+  }
+  await saveSponsorDeal({
+    id,
+    sponsorId,
+    challengeId,
+    amount: Math.round(Number(price) * 100) / 100,
+    status: d.priceStatus ?? 'agreed',
+  });
+}
+
+// A Global's price as it is now, to fill the draft (0371); nothing before it.
+export async function draftPriceFor(sponsorId: string | null | undefined, challengeId: string): Promise<Partial<SponsorDraft>> {
+  if (!sponsorId) return {};
+  const v = await getSponsorValue(sponsorId).catch(() => null);
+  const item = v?.items.find((i) => i.kind === 'global' && i.refId === challengeId);
+  if (!item || item.amount == null) return {};
+  return { priceText: String(item.amount / 100), priceStatus: item.status ?? 'agreed', priceDealId: item.dealId, priceSponsorId: sponsorId };
+}
+
 export function SponsorEditor({
   value,
   onChange,
   golf,
+  withPrice = false,
 }: {
   value: SponsorDraft;
   onChange: (next: SponsorDraft) => void;
   // Golf (the Hound Open): the course boards, the hole sponsor, the finish.
   golf: boolean;
+  // What they're paying for this Global (0371): Create, and the Global's
+  // sponsor button on Admin.
+  withPrice?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -299,6 +350,39 @@ export function SponsorEditor({
       </>
       )}
 
+      {mode !== 'none' && withPrice && (
+        <View style={styles.priceBox}>
+          <Text style={styles.heading}>What they’re paying (optional)</Text>
+          <TextField
+            label="Price in dollars"
+            value={value.priceText ?? ''}
+            onChangeText={(t: string) => set({ priceText: t })}
+            placeholder="e.g. 500"
+            keyboardType="decimal-pad"
+            maxLength={12}
+          />
+          <View style={styles.pickRow}>
+            {(['agreed', 'invoiced', 'paid'] as DealStatus[]).map((st) => {
+              const on = (value.priceStatus ?? 'agreed') === st;
+              return (
+                <Pressable
+                  key={st}
+                  onPress={() => set({ priceStatus: st })}
+                  style={[styles.pickChip, on && styles.pickChipOn]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                >
+                  <Text style={[styles.pickText, on && { color: colors.bg }]}>{DEAL_STATUS_WORD[st]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.note}>
+            Only admins see it. It goes on their report and Sponsor finances, against what this Global brings them; dates and notes are on their report.
+          </Text>
+        </View>
+      )}
+
       {mode !== 'none' && (
       <>
       <Text style={styles.heading}>Where they show</Text>
@@ -400,6 +484,7 @@ function makeStyles(colors: Palette) {
     },
     pickChipOn: { backgroundColor: colors.text, borderColor: colors.text },
     pickText: { flexShrink: 1, fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },
+    priceBox: { gap: 8, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: withAlpha(colors.text, 0.12) },
     pickedCard: { gap: 8, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.05) },
     swatch: { width: 30, height: 30, borderRadius: 15 },
     swatchOn: { borderWidth: 3, borderColor: colors.text },
