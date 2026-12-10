@@ -191,6 +191,8 @@ export function MoveRatesCard() {
   const [social, setSocial] = useState<Record<string, string> | null>(null);
   // A workout with no type, by heart rate (0280): null before it's run.
   const [hr, setHr] = useState<{ walk: string; bands: BandInput[]; cardio: BandInput[] | null } | null>(null);
+  // Short workouts by heart rate (0362): null before it's run.
+  const [short, setShort] = useState<{ min: string; cap: string } | null>(null);
   // Rides by heart rate (0292): null before it's run.
   const [hrOv, setHrOv] = useState<MoveHrOverview | null>(null);
   // One session from two apps, counted once (0293): null before it's run.
@@ -214,6 +216,9 @@ export function MoveRatesCard() {
           setHr(c ? { walk: String(c.walkSpm), bands: toInput(c.bands), cardio: c.cardioBands ? toInput(c.cardioBands) : null } : null),
         )
         .catch(() => setHr(null));
+      getMoveHrConfig()
+        .then((c) => setShort(c?.short ? { min: String(c.short.min), cap: String(c.short.cap) } : null))
+        .catch(() => setShort(null));
       getMoveHrOverview()
         .then(setHrOv)
         .catch(() => setHrOv(null));
@@ -287,10 +292,24 @@ export function MoveRatesCard() {
       }
       hrOut = { hrWalkSpm: w, hrBands: bands, ...(cardio ? { hrCardioBands: cardio } : {}) };
     }
+    let shortOut: { shortMin: number; shortCap: number } | null = null;
+    if (short) {
+      const sm = Number(short.min);
+      const sc = Number(short.cap);
+      if (!Number.isInteger(sm) || sm < 0 || sm > 60) {
+        setError('Short workouts: whole minutes, 0 to 60.');
+        return;
+      }
+      if (!Number.isInteger(sc) || sc < 0 || sc > 1000) {
+        setError('A short workout’s most a minute: a whole number, 0 to 1,000.');
+        return;
+      }
+      shortOut = { shortMin: sm, shortCap: sc };
+    }
     setSaving(true);
     setError(null);
     try {
-      await setMoveConfig({ rates: out, handCapMin: c, ...(hrOut ?? {}) });
+      await setMoveConfig({ rates: out, handCapMin: c, ...(hrOut ?? {}), ...(shortOut ?? {}) });
       if (social) await setMoveSocialConfig(socialOut);
       setRates(rates.map((r) => (out[r.activity] !== undefined ? { ...r, perMin: out[r.activity] } : r)));
       setSaved(true);
@@ -384,6 +403,33 @@ export function MoveRatesCard() {
                       setHr({ ...hr, cardio });
                       setSaved(false);
                     }}
+                  />
+                </>
+              )}
+              {short && (
+                <>
+                  <Text style={[text.h4, { marginTop: 6 }]}>Short workouts, by heart rate</Text>
+                  <AdminNote
+                    short="A ride or workout scored by heart rate that's shorter than this earns at most this a minute (0362)."
+                    more="A cooldown after a hard ride still has the ride's heart rate, so it scored like the ride (a 5-minute cooldown earned 750). Capped at a brisk walk's 100 a minute, it's 500, about what walking for 5 minutes gives. Longer workouts are scored as before. Changes apply to recent workouts too."
+                  />
+                  <TextField
+                    label="Shorter than (minutes)"
+                    value={short.min}
+                    onChangeText={(v) => {
+                      setShort({ ...short, min: v });
+                      setSaved(false);
+                    }}
+                    keyboardType="number-pad"
+                  />
+                  <TextField
+                    label="Earns at most (Move points a minute)"
+                    value={short.cap}
+                    onChangeText={(v) => {
+                      setShort({ ...short, cap: v });
+                      setSaved(false);
+                    }}
+                    keyboardType="number-pad"
                   />
                 </>
               )}

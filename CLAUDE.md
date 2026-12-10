@@ -715,7 +715,13 @@ the levels apply to every recent workout when the phone next syncs. Rides (Cycli
 are scored the same way on their own levels (`move_config.hr_cardio_bands`,
 `move_hr_cardio`; 40 above resting earns a brisk walk's 100 a minute);
 with no heart rate at all a ride keeps its flat rate. Cross Training
-(Peloton's bootcamps) is its own activity on those levels too (0293). One
+(Peloton's bootcamps) is its own activity on those levels too (0293). A
+short one scored by heart rate (under `move_config.short_min`, 10 minutes)
+earns at most `move_config.short_cap` (100, a brisk walk) a minute (0362,
+Steve, Dec 2026: a 5-minute Peloton cooldown scored 750 because the heart
+rate was still up from the ride; "I don't believe a 5 min cycle is worth
+750 steps"); Admin → Bones → Move points sets both, and Move's list says
+"short, so 100 a minute at most" when the cap is what it earned. One
 session recorded by two apps counts once (0293, Steve, Nov 2026: Peloton's
 "Cross Training" and WHOOP's "Functional Strength Training" for one hour
 earned 12,270): two watch or Health workouts overlapping for 80% of the

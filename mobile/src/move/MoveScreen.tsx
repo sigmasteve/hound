@@ -21,7 +21,7 @@ import { invalidateLoggedSamples } from '../workouts/loggedWorkouts';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { ACTIVITY_LABEL, ROUTINES, TEMPLATES, fmtPts, isStrength, routineById, routineMinutes } from './move';
-import { emptyMove, getMyMove, setStrengthTarget, type MoveItem, type MyMove } from './moveApi';
+import { emptyMove, getMoveHrConfig, getMyMove, setStrengthTarget, type MoveItem, type MyMove } from './moveApi';
 import { offlineEnabled } from '../offline/offlineConfig';
 import { isNetworkError } from '../offline/network';
 import { ActivityIcon, StrengthWeeks, activityColor } from './MoveParts';
@@ -104,6 +104,14 @@ export function MoveScreen({
   useEffect(() => {
     getWorkoutSyncLog().then(setSyncLog);
     return onWorkoutSync(setSyncLog);
+  }, []);
+  // A short workout scored by heart rate is capped at a brisk walk (0362):
+  // the list says so when the cap is what it earned.
+  const [shortCap, setShortCap] = useState<{ min: number; cap: number } | null>(null);
+  useEffect(() => {
+    getMoveHrConfig()
+      .then((c) => setShortCap(c?.short ?? null))
+      .catch(() => {});
   }, []);
   const onlyHound = !!syncLog && syncLog.read > 0 && Object.keys(syncLog.byApp).every((a) => a === 'Hound');
   const [asking, setAsking] = useState(false);
@@ -398,7 +406,11 @@ export function MoveScreen({
                   i.kind === 'dup'
                     ? `Same session as ${i.countedAs ?? 'another app'}'s: counted once`
                     : i.effort
-                      ? `By heart rate · ${i.effort.hr} min${i.effort.walk > 0 ? ` · ${i.effort.walk} min walking` : ''}`
+                      ? `By heart rate · ${i.effort.hr} min${i.effort.walk > 0 ? ` · ${i.effort.walk} min walking` : ''}${
+                          shortCap && i.minutes < shortCap.min && i.minutes > 0 && i.pts === i.minutes * shortCap.cap
+                            ? ` · short, so ${shortCap.cap} a minute at most`
+                            : ''
+                        }`
                       : fromHealth || i.kind === 'hand'
                         ? `Scored as ${ACTIVITY_LABEL[i.activity] ?? 'Workout'}${i.steps > 0 ? ` · ${fmtPts(i.steps)} steps already counted` : ''}`
                         : null;
