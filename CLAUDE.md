@@ -1011,7 +1011,10 @@ Overview → Status → Daily reasons to open Hound
   spot (see Today screen layout), today's board (`move_checkin_state`'s `today`): your place, who
   passed you, the Move points to pass the next one (a friend first) as
   minutes of walking (`board_walk`, 100 a minute), and the people around
-  you. The Move rank screen adds the gap and tomorrow's Bones. Its What's
+  you (two above and one below today, one either side yesterday, in the
+  board's own order with you first among a tie, so people level with you
+  still show: 0361, Steve, Dec 2026: "Is move Board only going to show 2
+  users?"). The Move rank screen adds the gap and tomorrow's Bones. Its What's
   new tour is `board-2026-12`.
 - Who passed whom: a trigger on `daily_step_totals` keeps each person's
   total for the day (`move_board_totals`) and, as it rises, records whom it
