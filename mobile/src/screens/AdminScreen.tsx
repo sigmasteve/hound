@@ -238,6 +238,11 @@ const ADMIN_TABS: AdminTab[] = ['overview', 'people', 'publish', 'social', 'bone
 type OverviewTab = 'status' | 'games' | 'fitness' | 'hound';
 const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound'];
 const OVERVIEW_TAB_KEY = 'hound:admin-overview-tab';
+// Publish's own tabs, like Overview's (Steve, Dec 2026: "make this cleaner
+// ... create sub-tabs for challenges, sponsors, etc."), kept on the phone.
+type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'banner';
+const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'banner'];
+const PUBLISH_TAB_KEY = 'hound:admin-publish-tab';
 // Admin opens on the tab you last used.
 const TAB_KEY = 'admin:tab';
 
@@ -287,6 +292,18 @@ export function AdminScreen({
   const chooseOverviewTab = (t: OverviewTab) => {
     setOverviewTab(t);
     AsyncStorage.setItem(OVERVIEW_TAB_KEY, t).catch(() => {});
+  };
+  const [publishTab, setPublishTab] = useState<PublishTab>('challenges');
+  useEffect(() => {
+    AsyncStorage.getItem(PUBLISH_TAB_KEY)
+      .then((t) => {
+        if (t && PUBLISH_TABS.includes(t as PublishTab)) setPublishTab(t as PublishTab);
+      })
+      .catch(() => {});
+  }, []);
+  const choosePublishTab = (t: PublishTab) => {
+    setPublishTab(t);
+    AsyncStorage.setItem(PUBLISH_TAB_KEY, t).catch(() => {});
   };
 
   // For "Needs you" and the Social tab's badge: reported messages waiting,
@@ -1106,7 +1123,10 @@ export function AdminScreen({
         : 'Home banner live, no end',
       action: 'Edit',
       good: true,
-      onPress: () => chooseTab('publish'),
+      onPress: () => {
+        chooseTab('publish');
+        choosePublishTab('banner');
+      },
     });
   }
 
@@ -1544,10 +1564,21 @@ export function AdminScreen({
 
             {tab === 'publish' && (
               <>
+                <AdminTabs
+                  tabs={[
+                    { id: 'challenges', label: 'Challenges' },
+                    { id: 'sponsors', label: 'Sponsors' },
+                    { id: 'daily', label: 'Daily' },
+                    { id: 'banner', label: 'Banner' },
+                  ]}
+                  value={publishTab}
+                  onChange={choosePublishTab}
+                />
                 {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
-                <DailyReasonsAdminCard editable />
+                {publishTab === 'daily' && <DailyReasonsAdminCard editable />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}
-                <SponsorsCard editable />
+                {publishTab === 'sponsors' && <SponsorsCard editable />}
+                {publishTab === 'challenges' && (
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>
                     <Text style={text.h4}>Global challenges</Text>
@@ -1747,7 +1778,9 @@ export function AdminScreen({
                     onPress={onNewGlobalChallenge}
                   />
                 </Card>
+                )}
 
+                {publishTab === 'banner' && (
                 <Card style={{ gap: 12 }} elevated={false}>
                   <Text style={text.h4}>Home banner</Text>
                   <AdminNote
@@ -1798,7 +1831,9 @@ export function AdminScreen({
                     onPress={saveBanner}
                   />
                 </Card>
+                )}
 
+                {publishTab === 'challenges' && (
                 <Card style={{ gap: 12 }} elevated={false}>
                   <Text style={text.h4}>Chase labels</Text>
                   <AdminNote
@@ -1820,6 +1855,7 @@ export function AdminScreen({
                     <Button label="Reset to default" disabled={savingLabels} onPress={() => submitLabels(DEFAULT_HUNT_LABELS)} />
                   </View>
                 </Card>
+                )}
 
               </>
             )}
