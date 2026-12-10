@@ -3669,6 +3669,20 @@ export function HomeScreen({
     pinnedId,
   );
 
+  // The Move board (0359): the morning check-in until collected, then
+  // today's board. Under the Kennel and Fetch Trail (Steve, Dec 2026: "the
+  // Kennel / Fetch Trail should still be above it"), or right under Your
+  // day with Customize Today's "Move board higher" (board_high).
+  const moveBoard = !checkin ? null : !checkin.collected ? (
+    <View onLayout={tourMark('board', true)}>
+      <MoveBoardMorning state={checkin} collecting={collecting} onCollect={collectCheckin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+    </View>
+  ) : checkin.today ? (
+    <View onLayout={tourMark('board', true)}>
+      <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+    </View>
+  ) : null;
+
   // The small tiles, two to a row; an odd last one spans the row.
   const smallTiles: { key: string; render: (wide: boolean) => React.ReactNode }[] = [
     // (Up next and Challenges are one card now, Your games, above these.)
@@ -3882,17 +3896,6 @@ export function HomeScreen({
           placeTour();
         }}
       >
-        {/* The Move board's morning check-in (0359): above Your day until collected. */}
-        {checkin && !checkin.collected && (
-          <View onLayout={tourMark('board', true)}>
-            <MoveBoardMorning
-              state={checkin}
-              collecting={collecting}
-              onCollect={collectCheckin}
-              onOpen={() => onOpenAction(['MoveRank', undefined])}
-            />
-          </View>
-        )}
         {!setupOpen && goalProgress && (
           <View onLayout={tourMark('day', true)}>
           {(() => {
@@ -4032,14 +4035,10 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
-        {/* Then, the rest of the day, today's board under Your day. */}
-        {checkin?.collected && checkin.today && (
-          <View onLayout={tourMark('board', true)}>
-            <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
-          </View>
-        )}
+        {extras.board_high && moveBoard}
         {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
         {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}
+        {!extras.board_high && moveBoard}
         {/* Your games (Steve, Dec 2026, version i): Up next and Challenges in one card. */}
         <View onLayout={tourMark('games', true)}>
         <YourGamesCard
