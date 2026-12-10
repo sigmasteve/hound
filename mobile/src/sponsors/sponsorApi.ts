@@ -149,8 +149,23 @@ export async function sponsorLookReward(campaign: string): Promise<{ treats: num
 
 export type CampaignStatus = 'live' | 'scheduled' | 'paused' | 'ended' | 'waiting';
 
+// A sponsor, entered once (0367): its name, logo, colour, link, message and
+// sign. Each game's campaign picks one.
+export interface Sponsor {
+  id: string;
+  name: string;
+  logo: string | null;
+  color: string;
+  link: string;
+  label: string;
+  message: string | null;
+  sign: string | null;
+  archived: boolean;
+}
+
 export interface SponsorCampaign {
   id: string;
+  sponsorId: string | null;
   surface: SponsorSurface;
   name: string;
   logo: string | null;
@@ -184,6 +199,7 @@ export interface SponsorCampaign {
 }
 
 export interface SponsorOverview {
+  sponsors: Sponsor[];
   campaigns: SponsorCampaign[];
   week: { live: number; people: number; views: number; seconds: number; taps: number };
 }
@@ -196,8 +212,20 @@ export async function getSponsorCampaigns(): Promise<SponsorOverview> {
   if (error) throw new Error(error.message);
   const d = (data ?? {}) as any;
   return {
+    sponsors: ((d.sponsors ?? []) as any[]).map((x) => ({
+      id: String(x.id),
+      name: String(x.name),
+      logo: x.logo ?? null,
+      color: x.color ?? '#1f9e8f',
+      link: String(x.link),
+      label: String(x.label ?? 'See the offer'),
+      message: x.message ?? null,
+      sign: x.sign ?? null,
+      archived: !!x.archived,
+    })),
     campaigns: ((d.campaigns ?? []) as any[]).map((c) => ({
       id: String(c.id),
+      sponsorId: c.sponsorId ? String(c.sponsorId) : null,
       surface: c.surface,
       name: String(c.name),
       logo: c.logo ?? null,
@@ -234,9 +262,8 @@ export async function getSponsorCampaigns(): Promise<SponsorOverview> {
   };
 }
 
-export interface CampaignInput {
+export interface SponsorInput {
   id?: string;
-  surface: SponsorSurface;
   name: string;
   logo: string | null;
   color: string;
@@ -244,6 +271,28 @@ export interface CampaignInput {
   label: string;
   message: string;
   sign: string;
+}
+
+export async function saveSponsor(x: SponsorInput): Promise<string> {
+  if (!supabase) throw new Error('No connection.');
+  const { data, error } = await supabase.rpc('admin_save_sponsor', {
+    p: { id: x.id ?? null, name: x.name, logo: x.logo, color: x.color, link: x.link, label: x.label, message: x.message, sign: x.sign },
+  });
+  if (error) throw new Error(error.message);
+  return String(data);
+}
+
+export async function setSponsorArchived(id: string, archived: boolean): Promise<void> {
+  if (!supabase) throw new Error('No connection.');
+  const { error } = await supabase.rpc('admin_set_sponsor_archived', { p_id: id, p_archived: archived });
+  if (error) throw new Error(error.message);
+}
+
+// A game's campaign: the sponsor it's for, and only the game's own settings.
+export interface CampaignInput {
+  id?: string;
+  sponsorId: string;
+  surface: SponsorSurface;
   startsAt: Date;
   endsAt: Date;
   placements: SponsorPlacement[];
@@ -258,14 +307,8 @@ export async function saveSponsorCampaign(c: CampaignInput): Promise<string> {
   const { data, error } = await supabase.rpc('admin_save_sponsor_campaign', {
     p: {
       id: c.id ?? null,
+      sponsorId: c.sponsorId,
       surface: c.surface,
-      name: c.name,
-      logo: c.logo,
-      color: c.color,
-      link: c.link,
-      label: c.label,
-      message: c.message,
-      sign: c.sign,
       startsAt: c.startsAt.toISOString(),
       endsAt: c.endsAt.toISOString(),
       placements: c.placements,
@@ -293,9 +336,8 @@ export function seenTime(seconds: number): string {
 }
 
 // The Games fold's one line.
-export function sponsorCampaignsSummary(o: SponsorOverview, surface?: SponsorSurface): string {
-  const mine = surface ? o.campaigns.filter((c) => (c.surface ?? 'fetch_trail') === surface) : o.campaigns;
-  if (mine.length === 0) return 'No campaigns yet';
-  const live = mine.filter((c) => c.status === 'live').map((c) => c.name);
+export function sponsorCampaignsSummary(o: SponsorOverview): string {
+  if (o.campaigns.length === 0) return o.sponsors.length ? `${o.sponsors.length} sponsors, none on a game yet` : 'No sponsors yet';
+  const live = o.campaigns.filter((c) => c.status === 'live').map((c) => `${c.name} on ${SURFACE_LABEL[c.surface]}`);
   return `${live.length ? `Live: ${live.join(', ')}` : 'None live'} · this week ${o.week.views.toLocaleString()} seen, ${seenTime(o.week.seconds)}, ${o.week.taps} taps`;
 }

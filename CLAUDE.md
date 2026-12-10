@@ -703,10 +703,24 @@ doesn't disrupt. Also clicking a link can add a golden bone"; "build the
 shared sponsor system with Fetch Trail first"; mock-ups Spons1-5 on
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Separate from a Global
 challenge's own sponsor (0111/0203).
+- Sponsors are entered once (0367, Steve, Dec 2026: "a single shared
+  Sponsor's card. Then for each type of challenge, we can select the
+  sponsor and add the additional, challenge-specific entries"): `sponsors`
+  holds the name, logo, colour, link and label, message and sign; each
+  game's campaign (`sponsor_campaigns.sponsor_id`) keeps only the game's
+  own: dates, where it shows and its extras. The sponsor's details are
+  copied onto its campaigns as one is saved and whenever the sponsor changes
+  (`sponsor_sync`), so the games' reads are unchanged. Admin → Publish →
+  Sponsors (`SponsorsCard` editable: New sponsor, Edit, "Put on:" a game,
+  each campaign's Edit / Pause / End, Archive) and Overview → Games →
+  Sponsors on the games (the same card as the report, by sponsor). A new
+  game that takes sponsors is a new surface: its placements in
+  `SURFACE_PLACEMENTS`, its extras in the campaign editor.
 - `sponsor_campaigns`: a sponsor on a surface (`fetch_trail`; Hound
-  Range's `range`, 0365): name, logo (the `sponsor-logos` bucket), colour,
-  link and its label, message, the LED sign's words, start and end, the
-  placements Admin ticked, free continues a day and treats for a look. One
+  Range's `range`, 0365): its sponsor (`sponsor_id`, with the sponsor's
+  name, logo (the `sponsor-logos` bucket), colour, link and label, message
+  and sign copied on), start and end, the placements Admin ticked, free
+  continues a day and treats for a look. One
   live a surface at a time (the latest to start); Pause / Resume / End now.
   `sponsor_live(surface)` hands the app the live one.
 - Counts only (`sponsor_stats`: views, seconds on screen, taps, per
@@ -729,13 +743,10 @@ challenge's own sponsor (0111/0203).
   the golden ball in their colour, the bay screen between balls (never
   mid-swing), the back-wall boards, "Prizes from" with the prize note
   (`prize_note`) and their message and link after your last ball. Target
-  hits and golden balls are counted from `range_balls.sponsor_id`. Admin →
-  Publish → Hound Range sponsors, and Overview → Games → Hound Range sponsors
-  (`SponsorCampaignsCard surface="range"`).
-- Admin → Publish → Fetch Trail sponsors (`SponsorCampaignsCard` editable:
-  new, edit, logo, dates, placements, rewards, Pause / End), and Overview →
-  Games → Fetch Trail sponsors (each campaign's report: people, seen, time
-  on screen, taps and rate, by placement, continues, treats).
+  hits and golden balls are counted from `range_balls.sponsor_id`.
+- The report (Overview → Games → Sponsors on the games): each campaign's
+  people, seen, time on screen, taps and rate, by placement, and the game's
+  extras (continues and treats; target hits and golden balls).
 
 ## How to play
 
