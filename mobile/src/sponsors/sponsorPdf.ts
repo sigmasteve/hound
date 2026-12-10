@@ -103,7 +103,8 @@ function para(c: Ctx, s: string, size = 10, color = SOFT) {
 }
 
 function heading(c: Ctx, s: string, sub?: string) {
-  room(c, 60);
+  // With room for its tiles too, so a game's name never ends a page alone.
+  room(c, 130);
   c.y -= 14;
   text(c, s, M, c.y - 14, 14, { bold: true, maxW: W - 2 * M });
   c.y -= 20;
@@ -113,8 +114,38 @@ function heading(c: Ctx, s: string, sub?: string) {
   }
 }
 
+// A game's or Global's whole block (its heading, tiles, placements and
+// lines) on one page when it fits there, never split part-way.
+function blockNeed(placementRows: number, lines: number): number {
+  // heading 49, tiles 58, the table's head 16, its rows, a gap, the lines.
+  return 49 + 58 + 16 + Math.max(1, placementRows) * 16 + 4 + lines * 14 + 10;
+}
+function keepTogether(c: Ctx, placementRows: number, lines: number, extra = 0) {
+  const need = blockNeed(placementRows, lines) + extra;
+  if (need < H - 2 * M - 40) room(c, need);
+}
+
+// What a game's own lines under its table will be.
+function gameExtras(g: SponsorFullReport['games'][number]): string[] {
+  return (
+    g.surface === 'range'
+      ? [
+          g.target ? `Their target, the ${g.target}: hit ${num(g.targetHits)} times.` : '',
+          g.goldenBalls ? `Golden balls in their colour: ${num(g.goldenBalls)}.` : '',
+          g.bonusBalls ? `Bonus balls for visiting their page: ${num(g.bonusBalls)}, to ${num(g.visitors)} people.` : '',
+          g.prizeNote ? `Prize: ${g.prizeNote}` : '',
+        ]
+      : [
+          g.continues ? `Visit & keep going: ${num(g.continues)} runs went on after a visit to their page.` : '',
+          g.treats ? `Treats for a look at their page: ${num(g.treats)} to ${num(g.lookers)} people.` : '',
+        ]
+  ).filter(Boolean);
+}
+const globalLines = (g: SponsorFullReport['globals'][number]) => (g.hole ? 1 : 0) + (g.prizeNote ? 1 : 0);
+
 function section(c: Ctx, s: string) {
-  room(c, 70);
+  // With room for what follows it (a heading and its tiles, or a chart).
+  room(c, 170);
   c.y -= 24;
   c.page.drawRectangle({ x: M, y: c.y - 2, width: 4, height: 16, color: c.color });
   text(c, s.toUpperCase(), M + 10, c.y + 2, 11, { bold: true });
@@ -306,8 +337,14 @@ export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue 
   section(c, 'Day by day');
   chart(c, r.days);
 
-  if (r.games.length) section(c, 'On the games');
+  // A section's title stays with its first block.
+  if (r.games.length) {
+    keepTogether(c, Object.keys(r.games[0].byPlacement).length, gameExtras(r.games[0]).length, 40);
+    section(c, 'On the games');
+  }
   for (const g of r.games) {
+    const extras = gameExtras(g);
+    keepTogether(c, Object.keys(g.byPlacement).length, extras.length);
     heading(c, surfaceName(g.surface), `${STATUS_WORD[g.status] ?? g.status} · ${rangeWords(g.startsAt, g.endsAt)}`);
     tiles(c, [
       [num(g.people), 'people reached'],
@@ -316,23 +353,15 @@ export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue 
       [`${num(g.taps)} (${rateWords(g.taps, g.views)})`, 'link taps (rate)'],
     ]);
     placements(c, Object.entries(g.byPlacement), true);
-    const extras =
-      g.surface === 'range'
-        ? [
-            g.target ? `Their target, the ${g.target}: hit ${num(g.targetHits)} times.` : '',
-            g.goldenBalls ? `Golden balls in their colour: ${num(g.goldenBalls)}.` : '',
-            g.bonusBalls ? `Bonus balls for visiting their page: ${num(g.bonusBalls)}, to ${num(g.visitors)} people.` : '',
-            g.prizeNote ? `Prize: ${g.prizeNote}` : '',
-          ]
-        : [
-            g.continues ? `Visit & keep going: ${num(g.continues)} runs went on after a visit to their page.` : '',
-            g.treats ? `Treats for a look at their page: ${num(g.treats)} to ${num(g.lookers)} people.` : '',
-          ];
-    for (const e of extras.filter(Boolean)) para(c, e, 10, INK);
+    for (const e of extras) para(c, e, 10, INK);
   }
 
-  if (r.globals.length) section(c, 'Global challenges');
+  if (r.globals.length) {
+    keepTogether(c, Object.keys(r.globals[0].byPlacement).length, globalLines(r.globals[0]), 40);
+    section(c, 'Global challenges');
+  }
   for (const g of r.globals) {
+    keepTogether(c, Object.keys(g.byPlacement).length, globalLines(g));
     heading(
       c,
       g.name,
