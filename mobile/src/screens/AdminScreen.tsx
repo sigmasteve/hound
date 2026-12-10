@@ -119,6 +119,7 @@ import { getHoopsOverview, hoopsSummary } from '../challenges/hoopsApi';
 import { GolfAdminCard } from '../components/GolfAdminCard';
 import { SponsorReportsCard, sponsorReportsSummary } from '../components/SponsorReportsCard';
 import { dateWords, getSponsorIndex, type SponsorIndexRow } from '../sponsors/sponsorReport';
+import { getSponsorFinance, money, type SponsorFinance } from '../sponsors/sponsorMoney';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -387,6 +388,8 @@ export function AdminScreen({
   const [sponsorIndex, setSponsorIndex] = useState<SponsorIndexRow[] | null>(null);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const openSponsorReport = (id: string) => navigation.navigate('SponsorReport', { sponsorId: id });
+  // What sponsors owe (0371), for the fold's line and Needs you.
+  const [sponsorMoney, setSponsorMoney] = useState<SponsorFinance | null>(null);
   // The Sports bonuses fold's line (0198).
   const [sportBonusLine, setSportBonusLine] = useState<string | null>(null);
   // The Logged workouts fold's line (0204).
@@ -573,6 +576,9 @@ export function AdminScreen({
         .catch(() => {});
       getSponsorIndex()
         .then(setSponsorIndex)
+        .catch(() => {});
+      getSponsorFinance()
+        .then(setSponsorMoney)
         .catch(() => {});
       getStepStoryOverview()
         .then((o) => setStepStoryLine(stepStorySummary(o)))
@@ -1144,6 +1150,15 @@ export function AdminScreen({
       onPress: () => openSponsorReport(r.id),
     });
   }
+  // An invoice unpaid 30 days on (0371).
+  for (const o of sponsorMoney?.owedList ?? []) {
+    if (o.status !== 'invoiced' || (o.days ?? 0) <= 30) continue;
+    needs.push({
+      text: `${o.sponsor} owes ${money(o.amount, sponsorMoney?.currency)} for ${o.item}, invoiced ${o.days} days ago`,
+      action: 'Finances',
+      onPress: () => navigation.navigate('SponsorFinance'),
+    });
+  }
   if (bannerLive && currentBanner) {
     needs.push({
       text: currentBanner.expiresAt
@@ -1412,7 +1427,11 @@ export function AdminScreen({
                   <AdminFold title="Sports bonuses" summary={sportBonusLine ?? 'Strength workouts and game days in the sports games'}>
                     <SportBonusAdminCard onChanged={(o) => setSportBonusLine(sportBonusSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Sponsor reports" summary={sponsorIndex ? sponsorReportsSummary(sponsorIndex) : 'Each sponsor’s games and Globals, with a PDF to send'}>
+                  <AdminFold title="Sponsor reports" summary={
+                      sponsorIndex
+                        ? `${sponsorReportsSummary(sponsorIndex)}${sponsorMoney && sponsorMoney.totals.booked > 0 ? ` · ${money(sponsorMoney.totals.booked, sponsorMoney.currency)} booked, ${money(sponsorMoney.totals.owed, sponsorMoney.currency)} owed` : ''}`
+                        : 'Each sponsor’s games and Globals, with a PDF to send'
+                    }>
                     <SponsorReportsCard onChanged={setSponsorIndex} />
                   </AdminFold>
                   </>

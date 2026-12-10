@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FilePdfIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -23,6 +23,8 @@ import {
 } from '../sponsors/sponsorReport';
 import { shareSponsorPdf } from '../sponsors/sponsorPdf';
 import { seenTime } from '../sponsors/sponsorApi';
+import { DEAL_STATUS_WORD, getSponsorValue, money, valueLines, type SponsorValue, type ValueItem } from '../sponsors/sponsorMoney';
+import { SponsorDealSheet, type DealTarget } from '../components/SponsorDealSheet';
 
 // One sponsor's report (0370; Steve, Dec 2026: "build the mechanisms to get
 // to the reports easy for me, as well as make a shareable PDF"): every game
@@ -55,6 +57,17 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
   const [r, setR] = useState<SponsorFullReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  // What they paid against what it brought (0371), and whether the PDF
+  // carries it.
+  const [value, setValue] = useState<SponsorValue | null>(null);
+  const [withValue, setWithValue] = useState(true);
+  const [deal, setDeal] = useState<DealTarget | null>(null);
+  const loadValue = useCallback(() => {
+    getSponsorValue(sponsorId)
+      .then(setValue)
+      .catch(() => setValue(null));
+  }, [sponsorId]);
+  useEffect(loadValue, [loadValue]);
 
   const load = useCallback(() => {
     setError(null);
@@ -70,7 +83,7 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
     if (!r || sharing) return;
     setSharing(true);
     try {
-      await shareSponsorPdf(r);
+      await shareSponsorPdf(r, withValue && value && value.booked > 0 ? value : null);
       noteSponsorReport(sponsorId, 'pdf', r.from, r.to);
     } catch (e) {
       Alert.alert('Couldn’t make the PDF', e instanceof Error ? e.message : 'Try again.');
@@ -108,6 +121,51 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
   };
 
   const maxDay = r ? Math.max(1, ...r.days.map((d) => d.views)) : 1;
+
+  // One thing they bought, its price (or Set price) and what it brought.
+  const itemName = (i: ValueItem) => (i.kind === 'game' ? surfaceName(i.name as never) : i.kind === 'other' ? i.label ?? 'Other' : i.name);
+  const itemRow = (i: ValueItem) => {
+    const v = i.amount != null ? valueLines(i.amount, i.people, i.views, i.taps, value?.currency) : null;
+    const open = () =>
+      setDeal({
+        sponsorId,
+        title: itemName(i),
+        campaignId: i.kind === 'game' ? i.refId : null,
+        challengeId: i.kind === 'global' ? i.refId : null,
+        dealId: i.dealId,
+        label: i.label,
+        amount: i.amount,
+        status: i.status,
+        invoicedOn: i.invoicedOn,
+        paidOn: i.paidOn,
+        note: i.note,
+      });
+    return (
+      <Pressable key={`${i.kind}:${i.refId ?? i.dealId}`} onPress={open} style={styles.payRow} accessibilityRole="button" accessibilityLabel={`Price for ${itemName(i)}`}>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text style={styles.label} numberOfLines={1}>
+            {i.kind === 'global' ? 'Global · ' : ''}
+            {itemName(i)}
+          </Text>
+          <Text style={styles.small} numberOfLines={2}>
+            {i.startsAt && i.kind !== 'other' ? `${rangeWords(i.startsAt, i.endsAt ?? i.startsAt)} · ` : ''}
+            {i.kind === 'other' ? (i.note ?? 'A payment on its own') : `${i.people.toLocaleString()} people · ${i.views.toLocaleString()} seen · ${i.taps} taps`}
+            {v && i.kind !== 'other' ? ` · ${v.perPerson} a person` : ''}
+          </Text>
+        </View>
+        {i.amount != null ? (
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={styles.price}>{money(i.amount, value?.currency)}</Text>
+            <Text style={[styles.small, i.status === 'paid' ? { color: colors.green } : null]}>
+              {i.status ? DEAL_STATUS_WORD[i.status] : ''}
+            </Text>
+          </View>
+        ) : (
+          <Text style={styles.link}>Set price</Text>
+        )}
+      </Pressable>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -155,6 +213,50 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
               {r.totals.seconds > 0 ? ` · on screen ${timeWords(r.totals.seconds)} on the games` : ''}
               {r.lastSent ? ` · last PDF sent ${dateWords(r.lastSent)}` : ' · no PDF sent yet'}
             </Text>
+
+            {value && (
+              <View style={styles.card}>
+                <Text style={text.h4}>What they paid</Text>
+                <View style={styles.tiles}>
+                  {tile(money(value.booked, value.currency), 'booked')}
+                  {tile(money(value.paid, value.currency), 'paid')}
+                  {tile(money(value.owed, value.currency), 'still owed')}
+                </View>
+                {value.booked > 0 ? (
+                  (() => {
+                    const v = valueLines(value.booked, value.people, value.views, value.taps, value.currency);
+                    return (
+                      <Text style={styles.extra}>
+                        {v.perPerson} a person reached · {v.perThousand} a 1,000 views · {v.perTap} a link tap
+                      </Text>
+                    );
+                  })()
+                ) : (
+                  <Text style={styles.small}>No prices yet. Set one on each game or Global they’re on.</Text>
+                )}
+                <Text style={styles.small}>Each price against everything that game or Global brought over its whole run.</Text>
+                {value.items.map((i) => itemRow(i))}
+                <Pressable
+                  onPress={() => setDeal({ sponsorId, title: 'A payment' })}
+                  style={styles.addPay}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.link}>+ Add a payment not tied to one game (a package)</Text>
+                </Pressable>
+                {value.booked > 0 && (
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.label, { flex: 1 }]}>Put the price and its value in the PDF</Text>
+                    <Switch
+                      value={withValue}
+                      onValueChange={setWithValue}
+                      trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+                      ios_backgroundColor={withAlpha(colors.text, 0.3)}
+                      accessibilityLabel="Put the price and its value in the PDF"
+                    />
+                  </View>
+                )}
+              </View>
+            )}
 
             {r.days.length > 0 && (
               <View style={styles.card}>
@@ -234,6 +336,7 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
           </>
         )}
       </ScrollView>
+      <SponsorDealSheet target={deal} onClose={() => setDeal(null)} onSaved={loadValue} />
       <View style={styles.bottom}>
         <Pressable
           onPress={() => void share()}
@@ -276,6 +379,10 @@ function makeStyles(colors: Palette) {
     chart: { flexDirection: 'row', alignItems: 'flex-end', height: 90, gap: 1 },
     chartCol: { flex: 1, height: '100%', justifyContent: 'flex-end' },
     chartBar: { borderTopLeftRadius: 2, borderTopRightRadius: 2, minHeight: 1 },
+    payRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.12) },
+    price: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
+    link: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.accentActive },
+    addPay: { minHeight: 40, justifyContent: 'center' },
     bottom: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
     button: { minHeight: 52, borderRadius: 16, backgroundColor: colors.accent, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
     buttonText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 15.5 },

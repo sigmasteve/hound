@@ -66,6 +66,7 @@ import { PuttPuttScreen } from '../screens/PuttPuttScreen';
 import { PinballScreen } from '../screens/PinballScreen';
 import { HoundRangeScreen } from '../screens/HoundRangeScreen';
 import { SponsorReportScreen } from '../screens/SponsorReportScreen';
+import { SponsorFinanceScreen } from '../screens/SponsorFinanceScreen';
 import { BreakawayScreen } from '../screens/BreakawayScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
@@ -935,6 +936,12 @@ export function RootNavigator() {
                     }
                   />
                 </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="SponsorFinance" options={{ animation: 'slide_from_right' }}>
+              {/* Every sponsor's money (0371), from Admin. */}
+              {({ navigation }) => (
+                <SponsorFinanceScreen onBack={() => navigation.goBack()} onOpenSponsor={(id) => navigation.navigate('SponsorReport', { sponsorId: id })} />
               )}
             </Stack.Screen>
             <Stack.Screen name="SponsorReport" options={{ animation: 'slide_from_right' }}>
