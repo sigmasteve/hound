@@ -731,8 +731,7 @@ challenge's own sponsor (0111/0203).
   copied onto its campaigns as one is saved and whenever the sponsor changes
   (`sponsor_sync`), so the games' reads are unchanged. Admin → Publish →
   Sponsors (`SponsorsCard` editable: New sponsor, Edit, "Put on:" a game,
-  each campaign's Edit / Pause / End, Archive) and Overview → Games →
-  Sponsors on the games (the same card as the report, by sponsor). A new
+  each campaign's Edit / Pause / End, Archive, Report). A new
   game that takes sponsors is a new surface: its placements in
   `SURFACE_PLACEMENTS`, its extras in the campaign editor.
 - A Global challenge's own sponsor (0111/0203) is picked from the same list
@@ -786,9 +785,24 @@ challenge's own sponsor (0111/0203).
   `range_sponsor_offer` says whether it's still there). Admin sets the number
   on the Hound Range card (0 is off); the report counts bonus balls and
   visitors.
-- The report (Overview → Games → Sponsors on the games): each campaign's
-  people, seen, time on screen, taps and rate, by placement, and the game's
-  extras (continues and treats; target hits and golden balls).
+- The report (0370, Steve, Dec 2026: "build the mechanisms to get to the
+  reports easy for me, as well as make a shareable PDF"): one per sponsor,
+  everything it's on together, every game's campaign and every Global
+  (`admin_sponsor_full_report(sponsor, from, to)`: the totals, a day by day,
+  each campaign by placement with the game's extras, each Global with its
+  players and placements and a Golf hole), on `SponsorReportScreen` (route
+  `SponsorReport`): All time / This month / 30 days / 7 days, and Share PDF
+  pinned at the bottom (`sponsors/sponsorPdf.ts`: pdf-lib on the phone, so it
+  ships by update; their colour and logo across the top, the totals, the day
+  by day, each game and Global; saved to the cache and handed to the share
+  sheet; the standard fonts are Windows-1252, so text goes through `safe()`).
+  Ways in: Overview → Games → Sponsor reports (`SponsorReportsCard`, every
+  sponsor, from `admin_sponsor_index`), Report on each sponsor in Publish →
+  Sponsors, the chart icon on a sponsored Global's row in Publish →
+  Challenges, and Needs you once a sponsor's game or Global ended in the
+  last 30 days with no PDF sent since (`due`; `note_sponsor_report` logs
+  opens and PDFs in `sponsor_report_log`). Counts only, test accounts left
+  out.
 
 ## How to play
 

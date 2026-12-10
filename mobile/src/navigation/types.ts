@@ -135,6 +135,8 @@ export type RootStackParamList = {
   Pinball: { challengeId: string };
   // Hound Range's bay (0365).
   HoundRange: { challengeId: string };
+  // A sponsor's report and its PDF (0370), from Admin.
+  SponsorReport: { sponsorId: string };
   // Hound Bout, in the ring (0225): throwing, or slipping what's incoming.
   // kind 'titlebout': the Title Bout (0227), in the same ring.
   BoutRing: { challengeId: string; mode?: 'throw' | 'slip'; kind?: 'bout' | 'titlebout' };

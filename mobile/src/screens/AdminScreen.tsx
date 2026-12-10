@@ -12,6 +12,7 @@ import {
   FlagCheckeredIcon,
   GlobeHemisphereWestIcon,
   HandshakeIcon,
+  ChartBarIcon,
   MagnifyingGlassIcon,
   MegaphoneIcon,
   PlusIcon,
@@ -116,7 +117,11 @@ import { BaseballAdminCard } from '../components/BaseballAdminCard';
 import { HoopsAdminCard } from '../components/HoopsAdminCard';
 import { getHoopsOverview, hoopsSummary } from '../challenges/hoopsApi';
 import { GolfAdminCard } from '../components/GolfAdminCard';
-import { SponsorAdminCard } from '../components/SponsorAdminCard';
+import { SponsorReportsCard, sponsorReportsSummary } from '../components/SponsorReportsCard';
+import { dateWords, getSponsorIndex, type SponsorIndexRow } from '../sponsors/sponsorReport';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 import {
   SponsorEditor,
   draftFromSponsor,
@@ -165,7 +170,6 @@ import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
 import { PushAskAdminCard } from '../components/PushAskAdminCard';
 import { DailyReasonsAdminCard } from '../components/DailyReasonsAdminCard';
 import { SponsorsCard } from '../components/SponsorsCard';
-import { sponsorCampaignsSummary } from '../sponsors/sponsorApi';
 import { dailyReasonsSummary } from '../rank/moveBoardApi';
 import { pushAskSummary } from '../notifications/pushAsk';
 import { todayGamesSummary } from '../home/todayGames';
@@ -223,8 +227,6 @@ import {
   deleteGlobalChallenge,
   globalTimingLine,
   getSponsorClickCounts,
-  getSponsorOverview,
-  sponsorSummary,
   listGlobalChallenges,
   setChallengeSponsor,
   setChallengeSponsorV2,
@@ -381,7 +383,10 @@ export function AdminScreen({
   const [titleBoutLine, setTitleBoutLine] = useState<string | null>(null);
   const [broadcastLine, setBroadcastLine] = useState<string | null>(null);
   // The Sponsors fold's line (0203).
-  const [sponsorLine, setSponsorLine] = useState<string | null>(null);
+  // Every sponsor, for Overview → Games → Sponsor reports and Needs you (0370).
+  const [sponsorIndex, setSponsorIndex] = useState<SponsorIndexRow[] | null>(null);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const openSponsorReport = (id: string) => navigation.navigate('SponsorReport', { sponsorId: id });
   // The Sports bonuses fold's line (0198).
   const [sportBonusLine, setSportBonusLine] = useState<string | null>(null);
   // The Logged workouts fold's line (0204).
@@ -407,7 +412,6 @@ export function AdminScreen({
   const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
   const [pushAskLine, setPushAskLine] = useState<string | null>(null);
   const [dailyReasonsLine, setDailyReasonsLine] = useState<string | null>(null);
-  const [sponsorCampaignsLine, setSponsorCampaignsLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
   const [rouletteLine, setRouletteLine] = useState<string | null>(null);
@@ -567,8 +571,8 @@ export function AdminScreen({
       getBroadcastOverview()
         .then((o) => setBroadcastLine(broadcastSummary(o)))
         .catch(() => {});
-      getSponsorOverview()
-        .then((o) => setSponsorLine(sponsorSummary(o)))
+      getSponsorIndex()
+        .then(setSponsorIndex)
         .catch(() => {});
       getStepStoryOverview()
         .then((o) => setStepStoryLine(stepStorySummary(o)))
@@ -1131,6 +1135,15 @@ export function AdminScreen({
       },
     });
   }
+  // A sponsor's game or Global ended and no report has gone since (0370).
+  for (const r of sponsorIndex ?? []) {
+    if (!r.due) continue;
+    needs.push({
+      text: `${r.name}: ${r.due.name} ended ${dateWords(r.due.endedAt)}. Send their report`,
+      action: 'Report',
+      onPress: () => openSponsorReport(r.id),
+    });
+  }
   if (bannerLive && currentBanner) {
     needs.push({
       text: currentBanner.expiresAt
@@ -1399,11 +1412,8 @@ export function AdminScreen({
                   <AdminFold title="Sports bonuses" summary={sportBonusLine ?? 'Strength workouts and game days in the sports games'}>
                     <SportBonusAdminCard onChanged={(o) => setSportBonusLine(sportBonusSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Sponsors on the games" summary={sponsorCampaignsLine ?? 'Fetch Trail and Hound Range sponsors, and how they did'}>
-                    <SponsorsCard onChanged={(o) => setSponsorCampaignsLine(sponsorCampaignsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Sponsors" summary={sponsorLine ?? 'Who sponsors what, and how it did'}>
-                    <SponsorAdminCard onChanged={(o) => setSponsorLine(sponsorSummary(o))} />
+                  <AdminFold title="Sponsor reports" summary={sponsorIndex ? sponsorReportsSummary(sponsorIndex) : 'Each sponsor’s games and Globals, with a PDF to send'}>
+                    <SponsorReportsCard onChanged={setSponsorIndex} />
                   </AdminFold>
                   </>
                 )}
@@ -1693,6 +1703,16 @@ export function AdminScreen({
                                 accessibilityLabel={`Sponsor for ${c.name}`}
                               >
                                 <HandshakeIcon size={17} color={c.sponsor ? colors.accent : withAlpha(colors.text, 0.5)} />
+                              </Pressable>
+                            )}
+                            {c.sponsor?.sponsorId && (
+                              <Pressable
+                                onPress={() => openSponsorReport(c.sponsor!.sponsorId!)}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${c.sponsor.name}'s report`}
+                              >
+                                <ChartBarIcon size={17} color={colors.accent} />
                               </Pressable>
                             )}
                             {!ended && Date.now() >= new Date(c.startsAt).getTime() && (
