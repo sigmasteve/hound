@@ -62,7 +62,9 @@ function range3D(): React.ComponentType<Range3DProps> | null {
   return Range3DView;
 }
 const VIEW_KEY = 'hound.range.3d';
-// In 3D, where you hit from: the ground floor or the upper deck (kept on the phone).
+// In 3D, where you hit from: the upper deck (the default: it sees into the
+// bowls and the most yardages; Steve, Dec 2026) or the ground floor, kept on
+// the phone.
 const LEVEL_KEY = 'hound.range.level';
 const RESULT_MS = 1600;
 const GREEN = 12;
@@ -121,7 +123,7 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   const [hitAt, setHitAt] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [in3D, setIn3D] = useState(HAS_3D);
-  const [level, setLevel] = useState<RangeLevel>('ground');
+  const [level, setLevel] = useState<RangeLevel>('deck');
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [sponsor, setSponsor] = useState<LiveSponsor | null>(null);
   const howTo = useHowToPlay(RANGE_HOW_TO);

@@ -564,7 +564,8 @@ flagstick), textures made on the phone (`range/rangeTex.ts`: mown grass,
 turf, the mat, net mesh, panels), real grass blades up close (one
 InstancedMesh swaying in its shader), a sky dome, hills and trees. Ground or
 Upper deck (Steve: "an option of shooting from the ground level or an
-elevated level"; `RangeLevel`, kept on the phone): only the picture, the
+elevated level"; `RangeLevel`, kept on the phone; the upper deck is the
+default, Steve: "make upper deck the default"): only the picture, the
 server's ball is the same. Admin → Overview → Games → Hound Range
 (`admin_range_overview`, the numbers to change). Its controls are Golf's
 (Steve, Dec 2026: "the mechanics are inverse from other games ... the
