@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { drawSign } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
+import { clubAngle, makeGolfer, type Golfer } from '../three/golfer3d';
+import type { GolferPref } from '../three/golferPref';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { DECK_Y, FAR_YD, HALF_W_YD, TARGET_COLORS, flightAt, flightTimes, restPose, type RangeLevel } from './rangeGeom';
 import { boardTexture, grassTexture, matTexture, netTexture, roughTexture, turfTexture, wallTexture } from './rangeTex';
@@ -46,6 +48,8 @@ export interface RangeView3D {
   next: number | null;
   flash: number | null;
   goldenNext: boolean;
+  // The club in hand (the caddie's pick, or yours).
+  club: 'wedge' | 'iron' | 'driver';
 }
 
 const SKY_TOP = '#5fb4f0';
@@ -80,6 +84,11 @@ export class RangeWorld {
   sky = SKY_LOW;
   private targets: RangeTarget[];
   private hound: Hound3D;
+  private houndClub = new THREE.Group();
+  private bay = new THREE.Group();
+  // A person in place of your hound, when that's the pick (golferPref.ts).
+  private person: Golfer | null = null;
+  private personKey = 'hound';
   private ball: THREE.Mesh;
   private ballMat: THREE.MeshStandardMaterial;
   private shadow: THREE.Mesh;
@@ -241,7 +250,7 @@ export class RangeWorld {
 
     // The bay: the rubber mat, painted partitions, a roof edge, your hound,
     // all lifted onto the upper deck when that's the level.
-    const bay = new THREE.Group();
+    const bay = this.bay;
     bay.position.y = this.lift;
     R.add(bay);
     if (this.lift > 0) this.deck(bay);
@@ -279,6 +288,15 @@ export class RangeWorld {
     // Left of the tee (screen left is +x), facing it, side-on like a golfer.
     this.hound.g.position.set(0.95, 0.08, 0.1);
     this.hound.g.rotation.y = -Math.PI / 2;
+    // Its club, held like Golf 3D's hound holds one.
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8), new THREE.MeshStandardMaterial({ color: '#c9ccd6', roughness: 0.3 }));
+    shaft.position.y = -0.8;
+    const cHead = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.34), new THREE.MeshStandardMaterial({ color: '#3a3a44', roughness: 0.4 }));
+    cHead.position.set(0, -1.6, 0.1);
+    this.houndClub.add(shaft, cHead);
+    this.houndClub.position.set(0.32, 1.45, 0.75);
+    this.houndClub.rotation.x = -0.55;
+    this.hound.rig.add(this.houndClub);
     this.hound.g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
     bay.add(this.hound.g);
 
@@ -364,6 +382,26 @@ export class RangeWorld {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.receiveShadow = true;
     this.root.add(mesh);
+  }
+
+  // Who swings: your hound, or a person (a person's height, 1.95 yards),
+  // standing at the club's reach left of the tee, facing it.
+  setGolfer(p: GolferPref) {
+    const key = p.kind === 'hound' ? 'hound' : `${p.kind}:${p.tone}`;
+    if (key === this.personKey) return;
+    this.personKey = key;
+    if (this.person) {
+      this.bay.remove(this.person.g);
+      disposeTree(this.person.g);
+      this.person = null;
+    }
+    if (p.kind !== 'hound') {
+      this.person = makeGolfer(p.tone, p.kind);
+      this.person.g.scale.setScalar(1.95);
+      this.person.g.rotation.y = -Math.PI / 2;
+      this.bay.add(this.person.g);
+    }
+    this.hound.g.visible = !this.person;
   }
 
   // The upper deck: a slab on pillars under the bay, a rail along its front,
@@ -522,6 +560,18 @@ export class RangeWorld {
     this.t += dt;
     this.bladeTime.value = this.t;
     animateHound(this.hound, this.t, 0);
+    // The swing: back and down before the ball leaves (SWING_LEAD), then
+    // through to the finish.
+    const playMs = view.play ? Date.now() - view.play.at : null;
+    const lead = view.play ? flightTimes(view.play.flight).lead : 250;
+    const phase = playMs == null ? null : playMs < lead ? (0.58 * Math.max(0, playMs)) / lead : Math.min(1, 0.58 + (0.42 * (playMs - lead)) / 600);
+    if (this.person) {
+      this.person.setClub(view.club);
+      this.person.g.position.set(this.person.reach() * 1.95, 0.08, 0);
+      this.person.pose(phase, this.t, false);
+    } else {
+      this.houndClub.rotation.z = phase == null ? Math.sin(this.t * 2) * 0.06 : -clubAngle(phase, false) * 0.6;
+    }
 
     // Glows: the lit target, the next in Around the Range, a hit flashing.
     for (const [yd, m] of this.glows) {
@@ -613,10 +663,12 @@ export class RangeWorld {
     const rest = restPose(this.level);
     let wantPos = v3(rest.pos);
     let wantLook = v3(rest.look);
-    if (p && !landed && !done) {
+    // Still on the tee (the swing): the camera holds, so you see it.
+    const struck = playMs != null && playMs >= lead;
+    if (p && struck && !landed && !done) {
       wantPos = new THREE.Vector3(bx * 0.6, Math.max(rest.pos[1], by * 0.7 + 3.5), Math.max(rest.pos[2], bz - 18));
       wantLook = new THREE.Vector3(bx, by * 0.6, bz + 30);
-    } else if (p) {
+    } else if (p && struck) {
       wantPos = new THREE.Vector3(bx * 0.8, 11, bz - 26);
       wantLook = new THREE.Vector3(bx, -0.5, bz + 1);
     }

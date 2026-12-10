@@ -127,6 +127,8 @@ import { LanesAdminCard } from '../components/LanesAdminCard';
 import { RampAdminCard } from '../components/RampAdminCard';
 import { PinballAdminCard } from '../components/PinballAdminCard';
 import { RangeAdminCard, rangeAdminLine } from '../components/RangeAdminCard';
+import { GolferAdminCard } from '../components/GolferAdminCard';
+import { getGolferOverview, golferSummary } from '../three/golferPref';
 import { getRangeOverview } from '../range/rangeApi';
 import { getPinballOverview, pinballSummary } from '../challenges/pinballApi';
 import { getLanesOverview, lanesSummary } from '../challenges/lanesApi';
@@ -342,6 +344,7 @@ export function AdminScreen({
   const [rampLine, setRampLine] = useState<string | null>(null);
   const [pinballLine, setPinballLine] = useState<string | null>(null);
   const [rangeLine, setRangeLine] = useState<string | null>(null);
+  const [golferLine, setGolferLine] = useState<string | null>(null);
   const [rangeSponsorsLine, setRangeSponsorsLine] = useState<string | null>(null);
   const [puttLine, setPuttLine] = useState<string | null>(null);
   const [bkLine, setBkLine] = useState<string | null>(null);
@@ -513,6 +516,9 @@ export function AdminScreen({
         .catch(() => {});
       getRangeOverview()
         .then((o) => o && setRangeLine(rangeAdminLine(o)))
+        .catch(() => {});
+      getGolferOverview()
+        .then((o) => o && setGolferLine(golferSummary(o)))
         .catch(() => {});
       getPuttOverview()
         .then((o) => o && setPuttLine(puttSummary(o)))
@@ -1337,6 +1343,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Hound Range" summary={rangeLine ?? 'Buckets hit, the games, the rings and bays'}>
                     <RangeAdminCard onChanged={(o) => setRangeLine(rangeAdminLine(o))} />
+                  </AdminFold>
+                  <AdminFold title="Who swings in 3D golf" summary={golferLine ?? 'Hound, man or woman, and the skin tones'}>
+                    <GolferAdminCard onChanged={(o) => setGolferLine(golferSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />

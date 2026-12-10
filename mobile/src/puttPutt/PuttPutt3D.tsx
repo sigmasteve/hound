@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PuttWorld, type PuttView, type PuttWorldEvent } from './puttWorld';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { PuttEvent, PuttHole } from '../challenges/puttApi';
+import type { GolferPref } from '../three/golferPref';
 
 // Putt-Putt in 3D (0331): React Three Fiber around puttWorld.ts. Loaded by
 // a lazy require behind HAS_3D (1.3.0), like Fetch Trail, so 1.2.0 phones
@@ -30,10 +31,12 @@ export interface PuttPutt3DProps {
   w: number;
   h: number;
   look: HoundLook;
+  // Who putts: your hound or a person (GolferPicker).
+  golfer?: GolferPref;
   onEvent?: (e: PuttWorldEvent) => void;
 }
 
-export const PuttPutt3D = forwardRef<PuttHandle, PuttPutt3DProps>(function PuttPutt3D({ w, h, look, onEvent }, ref) {
+export const PuttPutt3D = forwardRef<PuttHandle, PuttPutt3DProps>(function PuttPutt3D({ w, h, look, golfer, onEvent }, ref) {
   const world = useMemo(
     () => new PuttWorld(look),
     // A new hound only when the Kennel look changes.
@@ -44,6 +47,7 @@ export const PuttPutt3D = forwardRef<PuttHandle, PuttPutt3DProps>(function PuttP
   handler.current = onEvent;
   world.onEvent = (e) => handler.current?.(e);
   useEffect(() => () => world.dispose(), [world]);
+  world.setGolfer(golfer ?? { kind: 'hound', tone: 3 });
   useImperativeHandle(
     ref,
     () => ({

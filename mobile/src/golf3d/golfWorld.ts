@@ -5,6 +5,8 @@ import { PUTT_CUP_YD } from '../challenges/golfPutt';
 import { drawSign } from '../components/lanes/ledBoard';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
+import { makeGolfer, type ClubKind, type Golfer } from '../three/golfer3d';
+import type { GolferPref } from '../three/golferPref';
 
 // Golf in 3D (Steve, Dec 2026: "Let's do ... Golf in 3D"; mock-up
 // claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9, the Golf 3D board): plain
@@ -148,6 +150,9 @@ export class GolfWorld {
     done: boolean;
   } | null = null;
   private swing = 0;
+  // A person in place of your hound, when that's the pick (golferPref.ts).
+  private person: Golfer | null = null;
+  private personKey = 'hound';
   private camPos = new THREE.Vector3();
   private camLook = new THREE.Vector3();
   private camReady = false;
@@ -661,6 +666,23 @@ export class GolfWorld {
     return new THREE.Vector3(X(s.lat), this.gy(s) + y, s.d);
   }
 
+  // Who swings: your hound, or a person (a person's height, 1.95 yards).
+  setGolfer(p: GolferPref) {
+    const key = p.kind === 'hound' ? 'hound' : `${p.kind}:${p.tone}`;
+    if (key === this.personKey) return;
+    this.personKey = key;
+    if (this.person) {
+      this.root.remove(this.person.g);
+      disposeTree(this.person.g);
+      this.person = null;
+    }
+    if (p.kind !== 'hound') {
+      this.person = makeGolfer(p.tone, p.kind);
+      this.person.g.scale.setScalar(1.95);
+      this.root.add(this.person.g);
+    }
+  }
+
   step(dt: number, camera: THREE.PerspectiveCamera, v: GolfView, w: number, h: number) {
     this.t += dt;
     const hole = this.hole;
@@ -732,6 +754,23 @@ export class GolfWorld {
     this.hound.g.position.set(X(hs.lat), this.gy(hs), hs.d);
     // Facing across the line, toward the ball.
     this.hound.g.rotation.y = Math.atan2(-fd, -fl);
+    // A person instead: beside the ball at the club's reach, swinging it
+    // for real (impact as the ball leaves, a quarter second in).
+    if (this.person) {
+      const putt = this.fly ? this.fly.f.putt : !!v.plan?.putt || Math.hypot(hole.pin.d - stand.d, hole.pin.lat - stand.lat) <= GREEN_VIEW_YD;
+      const toPinYd = Math.hypot(hole.pin.d - stand.d, hole.pin.lat - stand.lat);
+      const club: ClubKind = putt ? 'putter' : toPinYd > 210 ? 'driver' : toPinYd > 110 ? 'iron' : 'wedge';
+      this.person.setClub(club);
+      const reach = this.person.reach() * 1.95;
+      const ps = { d: stand.d + fl * reach, lat: stand.lat - fd * reach };
+      this.person.g.position.set(X(ps.lat), this.gy(ps), ps.d);
+      this.person.g.rotation.y = this.hound.g.rotation.y;
+      this.person.g.visible = this.hound.g.visible;
+      this.hound.g.visible = false;
+      const ft = this.fly?.t ?? null;
+      const phase = ft == null ? null : ft < 0.25 ? (0.58 * ft) / 0.25 : Math.min(1, 0.58 + (0.42 * (ft - 0.25)) / 0.6);
+      this.person.pose(phase, this.t, putt);
+    }
     const sw = this.swing;
     this.club.rotation.z = sw > 0 ? (sw < 0.45 ? (sw / 0.45) * 2.2 : 2.2 - ((sw - 0.45) / 0.55) * 4.2) : Math.sin(this.t * 2) * 0.06;
 

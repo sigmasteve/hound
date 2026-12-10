@@ -24,16 +24,22 @@ export const HALF_W_YD = 38;
 // ── The ball's flight, for both views ──
 
 // How long the replay runs: up and down, then the roll.
-export function flightTimes(f: Pick<RangeFlight, 'carry' | 'd'>): { air: number; roll: number; total: number } {
+// The swing comes first (the golfer's backswing and downswing, as in Golf
+// 3D): the ball leaves the tee SWING_LEAD ms in.
+export const SWING_LEAD = 250;
+
+export function flightTimes(f: Pick<RangeFlight, 'carry' | 'd'>): { lead: number; air: number; roll: number; total: number } {
   const air = 1100 + f.carry * 9;
   const roll = Math.min(900, 250 + (f.d - f.carry) * 40);
-  return { air, roll, total: air + roll };
+  return { lead: SWING_LEAD, air, roll, total: SWING_LEAD + air + roll };
 }
 
 // Where the ball is at ms into the replay: yards down and across, and how
 // high (yards).
 export function flightAt(f: RangeFlight, ms: number, startH = 0): { d: number; x: number; h: number; landed: boolean; done: boolean } {
   const t = flightTimes(f);
+  if (ms < t.lead) return { d: 0, x: 0, h: startH, landed: false, done: false };
+  ms -= t.lead;
   if (ms < t.air) {
     const k = ms / t.air;
     // A little faster off the club than it comes down.

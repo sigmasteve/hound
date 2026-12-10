@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeftIcon, LockSimpleIcon, StarIcon, WindIcon } from 'phosphor-react-native';
@@ -17,7 +17,9 @@ import { ordinal } from '../challenges/lanesApi';
 import { countSponsor, flushSponsorCounts, getLiveSponsor, openSponsor, shows, type LiveSponsor, type SponsorPlacement } from '../sponsors/sponsorApi';
 import { RANGE_HOW_TO } from '../range/howTo';
 import { RangeArt } from '../range/RangeArt';
-import { clampAim, clubFor, flightAt, flightTimes, rangeView, restCam, startAim, unP, unproject3D, type RangeLevel } from '../range/rangeGeom';
+import { clubFor, flightAt, flightTimes, type RangeLevel } from '../range/rangeGeom';
+import { GolferPicker } from '../components/GolferPicker';
+import { useGolfer } from '../three/golferPref';
 import {
   ballsLeft,
   CLUB_NAME,
@@ -36,11 +38,16 @@ import type { RangeView3D } from '../range/rangeWorld';
 // Hound Range (0365) in your bay: the range seen from behind your hound
 // (RangeArt in 2D through perspective.ts; Range3D on a 1.3.0 build), your
 // club and the swing pinned at the bottom (Steve's rule: the range never
-// scrolls away). Drag on the range to where you want the ball to stop, then
-// hold Swing and let go in the green. The server flies it (range_hit) and
-// the range plays it back, the camera riding behind the ball in 3D.
+// scrolls away). The controls are Golf's, exactly (Steve, Dec 2026: "the
+// mechanics are inverse from other games, I'm used to pulling back to
+// deeper ... the distance should dictate the club, similar to the Golf
+// challenge ... the mechanics MUST be the same"): pull down anywhere on the
+// range, farther for longer and sideways to aim; the caddie picks the club
+// from the yards (Auto), or tap one for this shot; tap Swing, then Hit as
+// the marker crosses the middle (early pulls it left, late pushes it right).
+// The server flies it (range_hit) and the range plays it back.
 
-type Phase = 'ready' | 'swinging' | 'waiting' | 'flying' | 'result';
+type Phase = 'ready' | 'meter' | 'waiting' | 'flying' | 'result';
 
 let Range3DView: React.ComponentType<Range3DProps> | null = null;
 function range3D(): React.ComponentType<Range3DProps> | null {
@@ -55,19 +62,28 @@ function range3D(): React.ComponentType<Range3DProps> | null {
   return Range3DView;
 }
 const VIEW_KEY = 'hound.range.3d';
-const CLUB_KEY = 'hound.range.club';
 // In 3D, where you hit from: the ground floor or the upper deck (kept on the phone).
 const LEVEL_KEY = 'hound.range.level';
-const SWING_MS = 1500;
 const RESULT_MS = 1600;
 const GREEN = 12;
 const GOLDEN = '#ffcf3a';
+// Golf's numbers (GolfPlayScreen): a full pull, in points, and the meter's
+// sweep each way, in ms, starting just off the left.
+const PULL_PX = 150;
+const METER_MS = 560;
 
-// The swing meter: -100 to 100 and back, from when you pressed.
+// The meter: 0..1 and back (Golf's marker), from when Swing was tapped.
 const meterAt = (ms: number) => {
-  const p = (ms / SWING_MS) % 2;
-  return Math.round((p <= 1 ? p : 2 - p) * 200 - 100);
+  const p = (ms / METER_MS + 0.05) % 2;
+  return p <= 1 ? p : 2 - p;
 };
+
+// The caddie's club for the yards (Golf's caddieClub): the shortest one
+// that reaches them.
+function caddiePick(clubs: { id: RangeClub; hi: number }[], yd: number): RangeClub {
+  const sorted = [...clubs].sort((a, b) => a.hi - b.hi);
+  return (sorted.find((c) => yd <= c.hi) ?? sorted[sorted.length - 1]).id;
+}
 
 export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
   const { colors } = useTheme();
@@ -75,8 +91,11 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   const health = useHealthProvider();
   const [s, setS] = useState<RangeState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [club, setClubState] = useState<RangeClub>('iron');
-  const [aim, setAim] = useState<{ d: number; x: number; aim: number } | null>(null);
+  // The pull (down for distance, sideways to aim) and a club you picked for
+  // this shot (null: the caddie picks).
+  const [pull, setPull] = useState<{ dx: number; dy: number } | null>(null);
+  const [manual, setManual] = useState<RangeClub | null>(null);
+  const [golfer] = useGolfer();
   const [phase, setPhase] = useState<Phase>('ready');
   const [t0, setT0] = useState(0);
   const [now, setNow] = useState(0);
@@ -92,9 +111,6 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   const pending = useRef<RangeState | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(CLUB_KEY)
-      .then((c) => (c === 'wedge' || c === 'iron' || c === 'driver') && setClubState(c))
-      .catch(() => {});
     getLiveSponsor('range').then(setSponsor).catch(() => {});
     if (!HAS_3D) return;
     AsyncStorage.getItem(LEVEL_KEY)
@@ -138,18 +154,29 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
     load();
   }, [load]);
 
-  // Aim where the club reaches: the target nearest its middle (the one
-  // you're on in Around the Range, the lit one in Closest).
-  const prefer = s ? (s.game === 'around' ? s.aroundNext : s.game === 'lit' ? s.lit : null) : null;
-  useEffect(() => {
-    if (!s || aim) return;
-    setAim(startAim(clubFor(s.clubs, club), s.targets, prefer));
-  }, [s, aim, club, prefer]);
-  const setClub = (c: RangeClub) => {
-    if (phase !== 'ready' || !s) return;
-    setClubState(c);
-    setAim(startAim(clubFor(s.clubs, c), s.targets, prefer));
-    AsyncStorage.setItem(CLUB_KEY, c).catch(() => {});
+  // What the pull asks for, as Golf's does: yards from how far down (the
+  // caddie's club for them, or yours over its own yards), the aim from how
+  // far sideways (pull left to aim right, like a slingshot), and the spot.
+  const plan = useMemo(() => {
+    if (!pull || !s || s.clubs.length === 0) return null;
+    const frac = Math.max(0.03, Math.min(1, pull.dy / PULL_PX));
+    const top = Math.max(...s.clubs.map((c) => c.hi));
+    let c: RangeClub;
+    let yd: number;
+    if (manual) {
+      c = manual;
+      const r = clubFor(s.clubs, c);
+      yd = Math.max(r.lo, Math.round(frac * r.hi));
+    } else {
+      yd = Math.max(25, Math.round(frac * top));
+      c = caddiePick(s.clubs, yd);
+    }
+    const aim = Math.max(-25, Math.min(25, -pull.dx / 2.5));
+    return { club: c, yd, aim, d: yd, x: Math.tan((aim * Math.PI) / 180) * yd };
+  }, [pull, s, manual]);
+  const pickClub = (c: RangeClub | null) => {
+    if (phase !== 'ready') return;
+    setManual(c);
   };
 
   // The sponsor's counts: what's on screen, a second at a time.
@@ -173,7 +200,7 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   // The frame clock, only while something moves.
   useEffect(() => {
     let until = 0;
-    if (phase === 'swinging') until = Infinity;
+    if (phase === 'meter') until = Infinity;
     else if ((phase === 'flying' || phase === 'result') && hit) until = hitAt + flightTimes(hit.flight).total + (phase === 'result' ? RESULT_MS : 0);
     if (Date.now() >= until) return;
     let raf = 0;
@@ -186,7 +213,12 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
         pending.current = null;
         setPhase('result');
         buzz(hit && hit.points > 0 ? 'success' : 'light');
-      } else if (phase === 'result') setPhase('ready');
+      } else if (phase === 'result') {
+        // Ready for the next ball: a fresh pull, the caddie picking again.
+        setPull(null);
+        setManual(null);
+        setPhase('ready');
+      }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -195,11 +227,11 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   const canHit = !!s && left > 0;
 
   const send = async (timing: number) => {
-    if (!s || !aim || busy.current || !canHit) return;
+    if (!s || !plan || busy.current || !canHit) return;
     busy.current = true;
     setPhase('waiting');
     try {
-      const r = await rangeHit(challengeId, club, aim.aim, aim.d, timing);
+      const r = await rangeHit(challengeId, plan.club, plan.aim, plan.yd, timing);
       setHit(r);
       setHitAt(Date.now());
       setNow(Date.now());
@@ -215,28 +247,34 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
     }
   };
 
-  const swingIn = () => {
-    if (phase !== 'ready' || !canHit) return;
-    setT0(Date.now());
-    setNow(Date.now());
-    setPhase('swinging');
-    buzz('light');
-  };
-  const swingOut = () => {
-    if (phase !== 'swinging') return;
-    void send(meterAt(Date.now() - t0));
+  // Swing starts the meter; Hit stops it (Golf's two taps). The middle is
+  // dead centre: early pulls it left, late pushes it right.
+  const swing = () => {
+    if (phase === 'ready' && plan && canHit) {
+      setT0(Date.now());
+      setNow(Date.now());
+      setPhase('meter');
+      buzz('light');
+    } else if (phase === 'meter') {
+      buzz('light');
+      void send(Math.round((meterAt(Date.now() - t0) - 0.5) * 200));
+    }
   };
 
-  // Dragging on the range moves the aim (through the view that draws it).
-  const cam = useMemo(() => (size.w > 0 && Three ? restCam(size.w, size.h, level) : null), [size.w, size.h, Three, level]);
-  const view2D = useMemo(() => (size.w > 0 ? rangeView(size.w, size.h) : null), [size.w, size.h]);
-  const aimFrom = (e: GestureResponderEvent) => {
-    if (!s || phase !== 'ready') return;
-    const { locationX, locationY } = e.nativeEvent;
-    const g = cam ? unproject3D(cam, locationX, locationY) : view2D ? unP(view2D, locationX, locationY) : null;
-    if (!g) return;
-    setAim(clampAim(clubFor(s.clubs, club), g.d, g.x));
-  };
+  // The pull, anywhere on the range (Golf's PanResponder).
+  const live = useRef({ phase, canHit });
+  live.current = { phase, canHit: canHit && !howTo.open };
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => live.current.phase === 'ready' && live.current.canHit,
+        onMoveShouldSetPanResponder: () => live.current.phase === 'ready' && live.current.canHit,
+        onPanResponderGrant: () => setPull({ dx: 0, dy: 0 }),
+        onPanResponderMove: (_e, g) => setPull({ dx: g.dx, dy: g.dy }),
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [],
+  );
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -266,17 +304,18 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   const next = s.game === 'around' ? s.aroundNext : null;
   const flash = phase === 'result' && hit && hit.points > 0 ? hit.target ?? (s.game === 'lit' ? s.lit : null) : null;
   const view3DNow = (): RangeView3D => ({
-    aim: phase === 'ready' || phase === 'swinging' ? aim : null,
+    aim: (phase === 'ready' || phase === 'meter') && plan ? { d: plan.d, x: plan.x } : null,
     play: playing && hit ? { flight: hit.flight, at: hitAt, golden: hit.golden } : null,
     marks,
     lit,
     next,
     flash,
     goldenNext: s.golden.next,
+    club: plan?.club ?? manual ?? 'iron',
   });
-  const ballNow = fNow ? { d: fNow.d, x: fNow.x, h: fNow.h, golden: hit?.golden } : phase === 'ready' || phase === 'swinging' ? { d: 0, x: 0, h: 0, golden: s.golden.next } : null;
-  const cl = clubFor(s.clubs, club);
-  const meter = phase === 'swinging' ? meterAt(now - t0) : null;
+  const ballNow = fNow ? { d: fNow.d, x: fNow.x, h: fNow.h, golden: hit?.golden } : phase === 'ready' || phase === 'meter' ? { d: 0, x: 0, h: 0, golden: s.golden.next } : null;
+  const meter = phase === 'meter' ? meterAt(now - t0) : null;
+  const shownClub = plan?.club ?? manual;
 
   const waitLine = !s.joined
     ? 'Join Hound Range to play.'
@@ -327,14 +366,14 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
 
       <View style={styles.range} onLayout={onLayout}>
         {size.w > 0 && Three ? (
-          <Three w={size.w} h={size.h} look={look3D} targets={s.targets} sponsor={sp3} level={level} view={view3DNow} />
+          <Three w={size.w} h={size.h} look={look3D} targets={s.targets} sponsor={sp3} level={level} golfer={golfer} view={view3DNow} />
         ) : (
           size.w > 0 && (
             <RangeArt
               w={size.w}
               h={size.h}
               targets={s.targets}
-              aim={phase === 'ready' || phase === 'swinging' ? aim : null}
+              aim={(phase === 'ready' || phase === 'meter') && plan ? { d: plan.d, x: plan.x } : null}
               ball={ballNow}
               marks={marks}
               lit={lit}
@@ -347,13 +386,27 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
         )}
         <View
           style={StyleSheet.absoluteFill}
-          onStartShouldSetResponder={() => phase === 'ready' && canHit}
-          onMoveShouldSetResponder={() => phase === 'ready' && canHit}
-          onResponderGrant={aimFrom}
-          onResponderMove={aimFrom}
+          {...pan.panHandlers}
           accessible
-          accessibilityLabel={aim ? `Aiming ${Math.round(aim.d)} yards, ${aim.aim > 0.5 ? `${Math.abs(aim.aim).toFixed(0)} degrees right` : aim.aim < -0.5 ? `${Math.abs(aim.aim).toFixed(0)} degrees left` : 'straight'}. Drag to aim.` : 'The range'}
+          accessibilityLabel={
+            plan
+              ? `${plan.yd} yards with the ${CLUB_NAME[plan.club]}, ${Math.abs(plan.aim) < 2 ? 'straight' : `${Math.round(Math.abs(plan.aim))} degrees ${plan.aim > 0 ? 'right' : 'left'}`}. Pull down for farther.`
+              : 'The range: pull down on it to aim, farther for longer'
+          }
         />
+        {phase === 'ready' && !pull && canHit && !howTo.open && (
+          <View style={styles.hint} pointerEvents="none">
+            <Text style={styles.hintText}>Put your finger on the range and pull down toward you. Pull left or right to aim.</Text>
+          </View>
+        )}
+        {plan && (phase === 'ready' || phase === 'meter') && (
+          <View style={styles.pullInfo} pointerEvents="none">
+            <Text style={styles.pullText}>
+              <Text style={{ fontFamily: font.headingSemibold, color: '#fff' }}>{plan.yd} yd</Text> · {CLUB_NAME[plan.club]}
+              {manual ? ' (yours)' : ''} · {Math.abs(plan.aim) < 2 ? 'straight' : `${Math.round(Math.abs(plan.aim))}° ${plan.aim > 0 ? 'right' : 'left'}`}
+            </Text>
+          </View>
+        )}
         <View style={styles.wind} pointerEvents="none">
           <WindIcon size={14} color="#fff" />
           <Text style={styles.windText}>
@@ -383,6 +436,7 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
             <Text style={[styles.bayLink, { color: sponsor.color }]}>{sponsor.label} ›</Text>
           </Pressable>
         )}
+        {Three && phase === 'ready' && !howTo.open && <GolferPicker game="range" style={{ position: 'absolute', right: 10, top: 82 }} />}
         {Three && phase === 'ready' && (
           <Pressable onPress={flipLevel} hitSlop={8} style={styles.levelPill} accessibilityRole="button" accessibilityLabel={level === 'deck' ? 'Hitting from the upper deck. Switch to the ground floor' : 'Hitting from the ground floor. Switch to the upper deck'}>
             <Text style={styles.levelText}>{level === 'deck' ? '▲ Upper deck' : '▼ Ground'}</Text>
@@ -398,13 +452,17 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
           {s.game === 'around' ? ` You’re on the ${s.aroundNext}.` : s.game === 'lit' ? ` Lit today: the ${s.lit}.` : ''}
           {s.sponsorTarget ? ` The ${s.sponsorTarget} scores ×${s.sponsorMult}.` : ''}
         </Text>
+        {/* Golf's club row: Auto (the caddie picks from the yards) and each
+            club, the one in hand marked; tap one for this shot only. */}
         <View style={styles.seg}>
+          <Pressable onPress={() => pickClub(null)} style={[styles.segBtn, !manual && styles.segOn]} accessibilityRole="button" accessibilityState={{ selected: !manual }}>
+            <Text style={[styles.segText, !manual && styles.segTextOn]}>Auto</Text>
+            <Text style={styles.segSub}>Caddie picks</Text>
+          </Pressable>
           {s.clubs.map((c) => (
-            <Pressable key={c.id} onPress={() => setClub(c.id)} style={[styles.segBtn, club === c.id && styles.segOn]} accessibilityRole="button" accessibilityState={{ selected: club === c.id }}>
-              <Text style={[styles.segText, club === c.id && styles.segTextOn]}>{CLUB_NAME[c.id]}</Text>
-              <Text style={styles.segSub}>
-                {c.lo}–{c.hi} yd
-              </Text>
+            <Pressable key={c.id} onPress={() => pickClub(manual === c.id ? null : c.id)} style={[styles.segBtn, shownClub === c.id && styles.segOn]} accessibilityRole="button" accessibilityState={{ selected: shownClub === c.id }}>
+              <Text style={[styles.segText, shownClub === c.id && styles.segTextOn]}>{CLUB_NAME[c.id]}</Text>
+              <Text style={styles.segSub}>{c.hi} yd</Text>
             </Pressable>
           ))}
         </View>
@@ -432,28 +490,32 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
           </View>
         ) : (
           <View style={{ gap: 8 }}>
-            <View style={styles.meter}>
-              <View style={[styles.meterGreen, { left: `${50 - GREEN / 2}%`, width: `${GREEN}%` }]} />
-              {meter != null && <View style={[styles.needle, { left: `${(meter + 100) / 2}%`, backgroundColor: colors.text }]} />}
-            </View>
+            {phase === 'meter' && (
+              <View style={styles.meter}>
+                <View style={[styles.meterGreen, { left: `${50 - GREEN / 2}%`, width: `${GREEN}%` }]} />
+                {meter != null && <View style={[styles.needle, { left: `${meter * 100}%`, backgroundColor: colors.text }]} />}
+              </View>
+            )}
             <Pressable
-              onPressIn={swingIn}
-              onPressOut={swingOut}
-              disabled={!(phase === 'ready' || phase === 'swinging') || !aim}
-              style={[styles.button, phase === 'swinging' && styles.buttonHeld, !(phase === 'ready' || phase === 'swinging') && { opacity: 0.5 }]}
+              onPress={swing}
+              disabled={!(phase === 'meter' || (phase === 'ready' && !!plan))}
+              style={[styles.button, phase === 'meter' && styles.buttonHeld, !(phase === 'meter' || (phase === 'ready' && !!plan)) && { opacity: 0.5 }]}
               accessibilityRole="button"
-              accessibilityLabel={`Swing ball ${s.bucket.used + 1} of ${s.bucket.balls}: hold, let go in the green`}
+              accessibilityLabel={phase === 'meter' ? 'Hit: tap as the marker crosses the middle' : `Swing ball ${s.bucket.used + 1} of ${s.bucket.balls}`}
             >
               <Text style={styles.buttonText}>
-                {phase === 'swinging'
-                  ? 'Let go in the green'
+                {phase === 'meter'
+                  ? 'Hit!'
                   : phase === 'ready'
-                    ? `Hold to swing · ${CLUB_NAME[club]} ${aim ? Math.round(aim.d) : cl.lo} yd · ball ${s.bucket.used + 1} of ${s.bucket.balls}`
+                    ? plan
+                      ? `Swing · ball ${s.bucket.used + 1} of ${s.bucket.balls}`
+                      : 'Pull down on the range to aim'
                     : phase === 'waiting'
                       ? 'Swinging…'
                       : 'Watch it fly…'}
               </Text>
             </Pressable>
+            {phase === 'meter' && <Text style={styles.note}>Tap Hit as the marker crosses the middle. Early pulls it left, late pushes it right.</Text>}
           </View>
         )}
       </View>
@@ -503,6 +565,10 @@ function makeStyles(colors: Palette) {
     ballText: { fontFamily: font.headingSemibold, fontSize: 10.5, color: colors.text },
     range: { flex: 1, marginTop: 6, overflow: 'hidden' },
     wind: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
+    hint: { position: 'absolute', left: 16, right: 16, bottom: 60, padding: 10, borderRadius: 12, backgroundColor: 'rgba(20,28,40,0.75)' },
+    hintText: { color: '#fff', fontSize: 13.5, textAlign: 'center' },
+    pullInfo: { position: 'absolute', left: 60, right: 10, top: 124, padding: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.75)' },
+    pullText: { color: 'rgba(255,255,255,0.85)', fontSize: 13.5 },
     levelPill: { position: 'absolute', right: 10, top: 42, minHeight: 32, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
     levelText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
     windText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
