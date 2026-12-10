@@ -12,6 +12,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { canAddPhoto, pickPhoto } from '../dogPhotos/dogPhotos';
 import { uploadSponsorLogo } from '../challenges/globalChallenges';
+import { DEAL_STATUS_WORD, deleteSponsorDeal, getSponsorValue, saveSponsorDeal, type DealStatus } from '../sponsors/sponsorMoney';
 import {
   getSponsorCampaigns,
   getSponsorGlobals,
@@ -67,6 +68,10 @@ interface CampaignDraft {
   lookTreats: string;
   target: number;
   prizeNote: string;
+  // What they're paying for it (0371): dollars as typed, blank for none.
+  priceText?: string;
+  priceStatus?: DealStatus;
+  priceDealId?: string | null;
 }
 
 function ymd(d: Date): string {
@@ -204,9 +209,10 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
     // Today starts now; a later day at its midnight.
     const startsAt = ymd(startDay) === ymd(new Date()) ? new Date() : startDay;
     const endsAt = new Date(startDay.getTime() + days * 86_400_000);
-    void run(
-      () =>
-        saveSponsorCampaign({
+    const price = (d.priceText ?? '').replace(/[$,\s]/g, '');
+    if (price && (!Number.isFinite(Number(price)) || Number(price) < 0)) return Alert.alert('Price', 'Write what they’re paying in dollars, like 500.');
+    void run(async () => {
+      const id = await saveSponsorCampaign({
           id: d.id,
           sponsorId: d.sponsorId,
           surface: d.surface,
@@ -217,9 +223,33 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
           lookTreats: Math.max(0, Math.min(500, Number(d.lookTreats) || 0)),
           target: d.surface === 'range' ? d.target : null,
           prizeNote: d.surface === 'range' ? d.prizeNote.trim() : '',
-        }),
-      () => setCampaignDraft(null),
-    );
+        });
+      // Its price (0371): set or changed, or off when cleared.
+      try {
+        if (price) {
+          await saveSponsorDeal({ id: d.priceDealId ?? null, sponsorId: d.sponsorId, campaignId: id, amount: Math.round(Number(price) * 100) / 100, status: d.priceStatus ?? 'agreed' });
+        } else if (d.priceDealId) {
+          await deleteSponsorDeal(d.priceDealId);
+        }
+      } catch (e) {
+        Alert.alert('Saved, but the price didn’t', e instanceof Error ? e.message : 'Set it on their report.');
+      }
+    }, () => setCampaignDraft(null));
+  };
+
+  // Edit a campaign, its price filled in once it's read.
+  const editCampaign = (c: SponsorCampaign) => {
+    setCampaignDraft(campaignDraftOf(c));
+    if (!c.sponsorId) return;
+    getSponsorValue(c.sponsorId)
+      .then((v) => {
+        const item = v?.items.find((i) => i.kind === 'game' && i.refId === c.id);
+        if (!item || item.amount == null) return;
+        setCampaignDraft((x) =>
+          x && x.id === c.id ? { ...x, priceText: String(item.amount! / 100), priceStatus: item.status ?? 'agreed', priceDealId: item.dealId } : x,
+        );
+      })
+      .catch(() => {});
   };
 
   const act = (c: SponsorCampaign, action: 'pause' | 'resume' | 'end') => {
@@ -354,6 +384,34 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
             </View>
           </View>
         )}
+        <View style={styles.priceBox}>
+          <Text style={styles.label}>What they’re paying (optional)</Text>
+          <TextField
+            label="Price in dollars"
+            value={campaignDraft.priceText ?? ''}
+            onChangeText={(t: string) => setC({ priceText: t })}
+            placeholder="e.g. 500"
+            keyboardType="decimal-pad"
+            maxLength={12}
+          />
+          <View style={styles.btnRow}>
+            {(['agreed', 'invoiced', 'paid'] as DealStatus[]).map((st) => {
+              const on = (campaignDraft.priceStatus ?? 'agreed') === st;
+              return (
+                <Pressable
+                  key={st}
+                  onPress={() => setC({ priceStatus: st })}
+                  style={[styles.statusChip, on && { backgroundColor: colors.text, borderColor: colors.text }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                >
+                  <Text style={[styles.small, on && { color: colors.bg }]}>{DEAL_STATUS_WORD[st]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.small}>Only admins see it. It goes on their report and Sponsor finances; dates and notes are on their report.</Text>
+        </View>
         <View style={styles.btnRow}>
           <Button label={busy ? 'Saving…' : 'Save'} variant="primary" disabled={busy} onPress={saveCampaignDraft} />
           <Button label="Cancel" variant="ghost" disabled={busy} onPress={() => setCampaignDraft(null)} />
@@ -443,7 +501,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
                     {!editable || campaignDraft?.id !== c.id ? report(c) : null}
                     {editable && realSponsor && c.status !== 'ended' && campaignDraft?.id !== c.id ? (
                       <View style={styles.btnRow}>
-                        <Button label="Edit" small variant="secondary" disabled={busy} onPress={() => setCampaignDraft(campaignDraftOf(c))} />
+                        <Button label="Edit" small variant="secondary" disabled={busy} onPress={() => editCampaign(c)} />
                         <Button label={c.paused ? 'Resume' : 'Pause'} small variant="secondary" disabled={busy} onPress={() => act(c, c.paused ? 'resume' : 'pause')} />
                         <Button label="End now" small variant="ghost" disabled={busy} onPress={() => act(c, 'end')} />
                       </View>
@@ -513,6 +571,8 @@ function makeStyles(colors: Palette) {
     fill: { height: 6, borderRadius: 3 },
     btnRow: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    priceBox: { gap: 8, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: withAlpha(colors.text, 0.12) },
+    statusChip: { minHeight: 36, minWidth: 80, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: withAlpha(colors.text, 0.18) },
     swatches: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
     swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'transparent' },
     yd: { minWidth: 44, minHeight: 36, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), alignItems: 'center', justifyContent: 'center' },
