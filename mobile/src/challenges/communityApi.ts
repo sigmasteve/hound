@@ -13,7 +13,7 @@ function client() {
 }
 
 // publish_community_challenge's list (0335 added Putt-Putt).
-export const COMMUNITY_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'puttputt', 'ramproll', 'pinball'];
+export const COMMUNITY_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'puttputt', 'ramproll', 'pinball', 'range'];
 
 export const SITE = 'https://houndchallenge.net';
 

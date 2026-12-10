@@ -32,6 +32,7 @@ const WHO: Partial<Record<ChallengeKind, PickWho[]>> = {
   puttputt: ['me', 'two', 'group'],
   ramproll: ['me', 'two', 'group'],
   pinball: ['me', 'two', 'group'],
+  range: ['me', 'two', 'group'],
   hoops: ['teams', 'group'],
   baseball: ['teams', 'group'],
   horse: ['two'],
@@ -77,6 +78,7 @@ const WHAT: Partial<Record<ChallengeKind, Exclude<PickWhat, '3d'>>> = {
   puttputt: 'sports',
   ramproll: 'sports',
   pinball: 'sports',
+  range: 'sports',
   hoops: 'sports',
   baseball: 'sports',
   horse: 'sports',
@@ -109,6 +111,7 @@ const WHAT: Partial<Record<ChallengeKind, Exclude<PickWhat, '3d'>>> = {
 const WORDS: Partial<Record<ChallengeKind, string>> = {
   ramproll: 'skee ball skeeball arcade rings ramp',
   pinball: 'pinball flipper flippers arcade multiball jackpot',
+  range: 'driving range golf targets bucket bay top tee',
   puttputt: 'mini golf putt putt windmill',
   bowling: 'bowling lanes pins strike',
   shootout: 'soccer penalty kicks football goal',

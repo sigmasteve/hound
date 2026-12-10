@@ -88,6 +88,7 @@ export type ChallengeKind =
   | 'ramproll'
   | 'puttputt'
   | 'pinball'
+  | 'range'
   | 'breakaway'
   | 'bout'
   | 'titlebout'
@@ -335,6 +336,14 @@ export const CHALLENGE_TYPES: {
     tint: '#1b1d3a',
     iconColor: '#ffb36b',
   },
+  // A target driving range (0365_hound_range.sql): a Global, or anyone's game.
+  {
+    id: 'range',
+    name: 'Hound Range',
+    desc: 'A target driving range, in 3D on Hound 1.3.0. Pick a club, drag the line to where the ball should stop, then hold Swing and let go in the green. Seven targets from 25 to 200 yards, bullseye ×3. A new game each day, the same for everyone: Target Points, Around the Range, Closest to the Lit Target or Long Bomb. 6 balls a day are free and every 1,500 Move points adds 2 more, up to 18; strength Move points give Power and cardio Steady. Open a bay and up to 4 friends are ranked together.',
+    tint: '#1f5a3a',
+    iconColor: '#c8f0d4',
+  },
   // Global only (0334_breakaway.sql): Punt, Pass & Kick's kickoff return on its own.
   {
     id: 'breakaway',
@@ -420,7 +429,7 @@ export const CHALLENGE_GROUPS: {
   sub: string;
   sections: { title?: string; kinds: ChallengeKind[] }[];
 }[] = [
-  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'ramproll', 'pinball', 'hoops', 'baseball', 'horse'] }] },
+  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'range', 'ramproll', 'pinball', 'hoops', 'baseball', 'horse'] }] },
   { id: 'one', label: 'One on one', chip: '1 on 1', sub: 'You against one friend, turn by turn.', sections: [{ kinds: ['chess', 'tictacgo', 'rally', 'bout', 'pinball'] }] },
   {
     id: 'group',

@@ -29,6 +29,7 @@ export type PendingActionKind =
   | 'lanesBowl'
   | 'rampRoll'
   | 'pinballPlay'
+  | 'rangeHit'
   | 'puttPutt'
   | 'breakawayRun'
   | 'boutIncoming'
@@ -76,6 +77,7 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'bowling' &&
     challenge.kind !== 'ramproll' &&
     challenge.kind !== 'pinball' &&
+    challenge.kind !== 'range' &&
     challenge.kind !== 'puttputt' &&
     challenge.kind !== 'breakaway' &&
     challenge.kind !== 'bout' &&
@@ -154,6 +156,8 @@ export interface PendingActionsInput {
   rampReady?: Map<string, number>;
   // Hound Pinball (0353): balls left today, on a 3D build.
   pinballReady?: Map<string, number>;
+  // Hound Range (0365): balls left in today's bucket, on every build.
+  rangeReady?: Map<string, number>;
   // Putt-Putt (0331): the hole you're on and how many you can still play
   // today (only on a build with 3D, HAS_3D).
   puttReady?: Map<string, { hole: number; holes: number }>;
@@ -207,6 +211,7 @@ export function computePendingActions({
   lanesReady = new Map(),
   rampReady = new Map(),
   pinballReady = new Map(),
+  rangeReady = new Map(),
   puttReady = new Map(),
   breakawayReady = new Map(),
   boutReady = new Map(),
@@ -442,6 +447,16 @@ export function computePendingActions({
           challengeName: c.name,
           kind: 'pinballPlay',
           label: `${ready} pinball ${ready === 1 ? 'ball' : 'balls'} to play in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'range') {
+      const ready = rangeReady.get(c.id) ?? 0;
+      if (ready > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'rangeHit',
+          label: `${ready} ${ready === 1 ? 'ball' : 'balls'} to hit in ${c.name}`,
         });
       }
     } else if (c.kind === 'puttputt') {

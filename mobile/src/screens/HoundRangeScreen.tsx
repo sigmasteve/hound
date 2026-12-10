@@ -1,0 +1,539 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ArrowLeftIcon, LockSimpleIcon, StarIcon, WindIcon } from 'phosphor-react-native';
+import { Text } from '../components/Text';
+import { HomeButton } from '../components/HomeButton';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { useTheme } from '../theme/ThemeContext';
+import { font, withAlpha, type Palette } from '../theme/tokens';
+import { useHealthProvider } from '../health/HealthContext';
+import { buzz } from '../celebrate/feedback';
+import { HAS_3D } from '../health/nativeBuild';
+import { getKennel, type Kennel } from '../kennel/kennelApi';
+import { houndLookOf } from '../fetchTrail/houndLook';
+import { ordinal } from '../challenges/lanesApi';
+import { countSponsor, flushSponsorCounts, getLiveSponsor, openSponsor, shows, type LiveSponsor, type SponsorPlacement } from '../sponsors/sponsorApi';
+import { RANGE_HOW_TO } from '../range/howTo';
+import { RangeArt } from '../range/RangeArt';
+import { clampAim, clubFor, flightAt, flightTimes, rangeView, restCam, startAim, unP, unproject3D, type RangeLevel } from '../range/rangeGeom';
+import {
+  ballsLeft,
+  CLUB_NAME,
+  GAME_LINE,
+  GAME_NAME,
+  getRangeState,
+  hitLine,
+  rangeHit,
+  type RangeClub,
+  type RangeHit,
+  type RangeState,
+} from '../range/rangeApi';
+import type { Range3DProps } from '../range/Range3D';
+import type { RangeView3D } from '../range/rangeWorld';
+
+// Hound Range (0365) in your bay: the range seen from behind your hound
+// (RangeArt in 2D through perspective.ts; Range3D on a 1.3.0 build), your
+// club and the swing pinned at the bottom (Steve's rule: the range never
+// scrolls away). Drag on the range to where you want the ball to stop, then
+// hold Swing and let go in the green. The server flies it (range_hit) and
+// the range plays it back, the camera riding behind the ball in 3D.
+
+type Phase = 'ready' | 'swinging' | 'waiting' | 'flying' | 'result';
+
+let Range3DView: React.ComponentType<Range3DProps> | null = null;
+function range3D(): React.ComponentType<Range3DProps> | null {
+  if (!HAS_3D) return null;
+  try {
+    // Only now: three and React Three Fiber load with it.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Range3DView) Range3DView = require('../range/Range3D').Range3D as React.ComponentType<Range3DProps>;
+  } catch {
+    return null;
+  }
+  return Range3DView;
+}
+const VIEW_KEY = 'hound.range.3d';
+const CLUB_KEY = 'hound.range.club';
+// In 3D, where you hit from: the ground floor or the upper deck (kept on the phone).
+const LEVEL_KEY = 'hound.range.level';
+const SWING_MS = 1500;
+const RESULT_MS = 1600;
+const GREEN = 12;
+const GOLDEN = '#ffcf3a';
+
+// The swing meter: -100 to 100 and back, from when you pressed.
+const meterAt = (ms: number) => {
+  const p = (ms / SWING_MS) % 2;
+  return Math.round((p <= 1 ? p : 2 - p) * 200 - 100);
+};
+
+export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const health = useHealthProvider();
+  const [s, setS] = useState<RangeState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [club, setClubState] = useState<RangeClub>('iron');
+  const [aim, setAim] = useState<{ d: number; x: number; aim: number } | null>(null);
+  const [phase, setPhase] = useState<Phase>('ready');
+  const [t0, setT0] = useState(0);
+  const [now, setNow] = useState(0);
+  const [hit, setHit] = useState<RangeHit | null>(null);
+  const [hitAt, setHitAt] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [in3D, setIn3D] = useState(HAS_3D);
+  const [level, setLevel] = useState<RangeLevel>('ground');
+  const [kennel, setKennel] = useState<Kennel | null>(null);
+  const [sponsor, setSponsor] = useState<LiveSponsor | null>(null);
+  const howTo = useHowToPlay(RANGE_HOW_TO);
+  const busy = useRef(false);
+  const pending = useRef<RangeState | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(CLUB_KEY)
+      .then((c) => (c === 'wedge' || c === 'iron' || c === 'driver') && setClubState(c))
+      .catch(() => {});
+    getLiveSponsor('range').then(setSponsor).catch(() => {});
+    if (!HAS_3D) return;
+    AsyncStorage.getItem(LEVEL_KEY)
+      .then((v) => (v === 'deck' || v === 'ground') && setLevel(v))
+      .catch(() => {});
+    AsyncStorage.getItem(VIEW_KEY)
+      .then((v) => v === '0' && setIn3D(false))
+      .catch(() => {});
+    getKennel()
+      .then(setKennel)
+      .catch(() => {});
+  }, []);
+  const look3D = useMemo(() => houndLookOf(kennel), [kennel]);
+  const Three = in3D ? range3D() : null;
+  const flip3D = () => {
+    if (phase !== 'ready') return;
+    const next = !in3D;
+    setIn3D(next);
+    AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
+  };
+
+  const flipLevel = () => {
+    if (phase !== 'ready') return;
+    const next: RangeLevel = level === 'deck' ? 'ground' : 'deck';
+    setLevel(next);
+    AsyncStorage.setItem(LEVEL_KEY, next).catch(() => {});
+  };
+
+  const load = useCallback(async () => {
+    try {
+      const steps = await health
+        .getSnapshot()
+        .then((x) => x.stepsToday)
+        .catch(() => null);
+      setS(await getRangeState(challengeId, steps));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load Hound Range.');
+    }
+  }, [challengeId, health]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Aim where the club reaches: the target nearest its middle (the one
+  // you're on in Around the Range, the lit one in Closest).
+  const prefer = s ? (s.game === 'around' ? s.aroundNext : s.game === 'lit' ? s.lit : null) : null;
+  useEffect(() => {
+    if (!s || aim) return;
+    setAim(startAim(clubFor(s.clubs, club), s.targets, prefer));
+  }, [s, aim, club, prefer]);
+  const setClub = (c: RangeClub) => {
+    if (phase !== 'ready' || !s) return;
+    setClubState(c);
+    setAim(startAim(clubFor(s.clubs, c), s.targets, prefer));
+    AsyncStorage.setItem(CLUB_KEY, c).catch(() => {});
+  };
+
+  // The sponsor's counts: what's on screen, a second at a time.
+  const left = s ? ballsLeft(s) : 0;
+  const finished = !!s && s.joined && !s.reason && left === 0 && s.bucket.nextAt == null && s.bucket.used > 0;
+  const bayScreen = shows(sponsor, 'bay_screen') && phase === 'ready' && s && s.bucket.used > 0 && left > 0;
+  useEffect(() => {
+    if (!sponsor) return;
+    const on: SponsorPlacement[] = [];
+    if (shows(sponsor, 'chip')) on.push('chip');
+    if (shows(sponsor, 'wall')) on.push('wall');
+    if (shows(sponsor, 'target') && sponsor.target) on.push('target');
+    if (bayScreen) on.push('bay_screen');
+    if (finished && shows(sponsor, 'finish')) on.push('finish');
+    on.forEach((p) => countSponsor(sponsor.id, p, { views: 1 }));
+    const id = setInterval(() => on.forEach((p) => countSponsor(sponsor.id, p, { seconds: 1 })), 1000);
+    return () => clearInterval(id);
+  }, [sponsor, bayScreen, finished]);
+  useEffect(() => () => flushSponsorCounts(), []);
+
+  // The frame clock, only while something moves.
+  useEffect(() => {
+    let until = 0;
+    if (phase === 'swinging') until = Infinity;
+    else if ((phase === 'flying' || phase === 'result') && hit) until = hitAt + flightTimes(hit.flight).total + (phase === 'result' ? RESULT_MS : 0);
+    if (Date.now() >= until) return;
+    let raf = 0;
+    const tick = () => {
+      const t = Date.now();
+      setNow(Math.min(t, until));
+      if (t < until) raf = requestAnimationFrame(tick);
+      else if (phase === 'flying') {
+        if (pending.current) setS(pending.current);
+        pending.current = null;
+        setPhase('result');
+        buzz(hit && hit.points > 0 ? 'success' : 'light');
+      } else if (phase === 'result') setPhase('ready');
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, hit, hitAt]);
+
+  const canHit = !!s && left > 0;
+
+  const send = async (timing: number) => {
+    if (!s || !aim || busy.current || !canHit) return;
+    busy.current = true;
+    setPhase('waiting');
+    try {
+      const r = await rangeHit(challengeId, club, aim.aim, aim.d, timing);
+      setHit(r);
+      setHitAt(Date.now());
+      setNow(Date.now());
+      setPhase('flying');
+      pending.current = r.state;
+      if (r.golden && sponsor && shows(sponsor, 'golden')) countSponsor(sponsor.id, 'golden', { views: 1 });
+    } catch (e) {
+      Alert.alert('That ball didn’t go', e instanceof Error ? e.message : 'Try again.');
+      setPhase('ready');
+      load();
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const swingIn = () => {
+    if (phase !== 'ready' || !canHit) return;
+    setT0(Date.now());
+    setNow(Date.now());
+    setPhase('swinging');
+    buzz('light');
+  };
+  const swingOut = () => {
+    if (phase !== 'swinging') return;
+    void send(meterAt(Date.now() - t0));
+  };
+
+  // Dragging on the range moves the aim (through the view that draws it).
+  const cam = useMemo(() => (size.w > 0 && Three ? restCam(size.w, size.h, level) : null), [size.w, size.h, Three, level]);
+  const view2D = useMemo(() => (size.w > 0 ? rangeView(size.w, size.h) : null), [size.w, size.h]);
+  const aimFrom = (e: GestureResponderEvent) => {
+    if (!s || phase !== 'ready') return;
+    const { locationX, locationY } = e.nativeEvent;
+    const g = cam ? unproject3D(cam, locationX, locationY) : view2D ? unP(view2D, locationX, locationY) : null;
+    if (!g) return;
+    setAim(clampAim(clubFor(s.clubs, club), g.d, g.x));
+  };
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (Math.abs(width - size.w) > 1 || Math.abs(height - size.h) > 1) setSize({ w: width, h: height });
+  };
+
+  const sw = s?.counts === 'move' ? 'Move points' : 'steps';
+
+  if (!s) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <Header styles={styles} colors={colors} onBack={onBack} />
+        {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
+      </SafeAreaView>
+    );
+  }
+
+  const playing = (phase === 'flying' || phase === 'result') && hit;
+  const ms = playing ? now - hitAt : 0;
+  const fNow = playing ? flightAt(hit.flight, ms) : null;
+  const goldenColor = sponsor && shows(sponsor, 'golden') ? sponsor.color : GOLDEN;
+  const sp3 = sponsor
+    ? { color: sponsor.color, sign: sponsor.sign, target: shows(sponsor, 'target') ? sponsor.target : null, wall: shows(sponsor, 'wall') }
+    : null;
+  const marks = s.balls.map((b) => ({ d: b.d, x: b.x }));
+  const lit = s.game === 'lit' ? s.lit : null;
+  const next = s.game === 'around' ? s.aroundNext : null;
+  const flash = phase === 'result' && hit && hit.points > 0 ? hit.target ?? (s.game === 'lit' ? s.lit : null) : null;
+  const view3DNow = (): RangeView3D => ({
+    aim: phase === 'ready' || phase === 'swinging' ? aim : null,
+    play: playing && hit ? { flight: hit.flight, at: hitAt, golden: hit.golden } : null,
+    marks,
+    lit,
+    next,
+    flash,
+    goldenNext: s.golden.next,
+  });
+  const ballNow = fNow ? { d: fNow.d, x: fNow.x, h: fNow.h, golden: hit?.golden } : phase === 'ready' || phase === 'swinging' ? { d: 0, x: 0, h: 0, golden: s.golden.next } : null;
+  const cl = clubFor(s.clubs, club);
+  const meter = phase === 'swinging' ? meterAt(now - t0) : null;
+
+  const waitLine = !s.joined
+    ? 'Join Hound Range to play.'
+    : s.reason
+      ? s.reason
+      : left === 0 && s.bucket.nextAt != null
+        ? `That’s your bucket for now: ${s.bucket.ballsPer} more balls at ${s.bucket.nextAt.toLocaleString()} ${sw} (${Math.max(0, s.bucket.nextAt - s.points).toLocaleString()} to go).`
+        : left === 0
+          ? `That’s today’s bucket: ${s.todayScore.toLocaleString()} pts. Tomorrow: ${s.tomorrow ? GAME_NAME[s.tomorrow] : 'the last day’s over'}.`
+          : null;
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <Header styles={styles} colors={colors} onBack={onBack} in3D={!!Three} onFlip3D={range3D() ? flip3D : undefined} />
+      {shows(sponsor, 'chip') && (
+        <Pressable onPress={() => void openSponsor(sponsor, 'chip')} style={styles.chip} accessibilityRole="link" accessibilityLabel={`Presented by ${sponsor.name}`}>
+          <View style={[styles.chipDot, { backgroundColor: sponsor.color }]} />
+          <Text style={styles.small}>
+            Presented by <Text style={styles.chipName}>{sponsor.name}</Text>
+          </Text>
+        </Pressable>
+      )}
+      <View style={styles.strip}>
+        <View style={{ flexShrink: 1 }}>
+          <Text style={styles.stripBold} numberOfLines={1}>
+            {GAME_NAME[s.game]}
+          </Text>
+          <Text style={styles.small} numberOfLines={1}>
+            Day {s.dayNo} of {s.days} · today {s.todayScore.toLocaleString()}
+          </Text>
+        </View>
+        <Text style={styles.stripBold}>
+          {s.total.toLocaleString()} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
+        </Text>
+      </View>
+      <View style={styles.balls}>
+        {Array.from({ length: Math.max(s.bucket.balls, s.bucket.used) }, (_, i) => i + 1).map((n) => {
+          const b = s.balls.find((x) => x.ball === n);
+          const isNow = !b && n === s.bucket.used + 1 && left > 0;
+          const gold = n === s.golden.ball;
+          return (
+            <View key={n} style={[styles.ballCell, b ? (b.points > 0 ? styles.ballHit : styles.ballDone) : isNow ? styles.ballNow : null, gold && !b && { borderColor: goldenColor, borderWidth: 2 }]}>
+              {b ? <Text style={styles.ballText}>{b.points}</Text> : gold ? <StarIcon size={10} color={goldenColor} weight="fill" /> : null}
+            </View>
+          );
+        })}
+      </View>
+
+      <View style={styles.range} onLayout={onLayout}>
+        {size.w > 0 && Three ? (
+          <Three w={size.w} h={size.h} look={look3D} targets={s.targets} sponsor={sp3} level={level} view={view3DNow} />
+        ) : (
+          size.w > 0 && (
+            <RangeArt
+              w={size.w}
+              h={size.h}
+              targets={s.targets}
+              aim={phase === 'ready' || phase === 'swinging' ? aim : null}
+              ball={ballNow}
+              marks={marks}
+              lit={lit}
+              next={next}
+              flashTarget={flash}
+              sponsor={sp3}
+              goldenColor={goldenColor}
+            />
+          )
+        )}
+        <View
+          style={StyleSheet.absoluteFill}
+          onStartShouldSetResponder={() => phase === 'ready' && canHit}
+          onMoveShouldSetResponder={() => phase === 'ready' && canHit}
+          onResponderGrant={aimFrom}
+          onResponderMove={aimFrom}
+          accessible
+          accessibilityLabel={aim ? `Aiming ${Math.round(aim.d)} yards, ${aim.aim > 0.5 ? `${Math.abs(aim.aim).toFixed(0)} degrees right` : aim.aim < -0.5 ? `${Math.abs(aim.aim).toFixed(0)} degrees left` : 'straight'}. Drag to aim.` : 'The range'}
+        />
+        <View style={styles.wind} pointerEvents="none">
+          <WindIcon size={14} color="#fff" />
+          <Text style={styles.windText}>
+            {Math.abs(s.wind.x) < 1 && Math.abs(s.wind.y) < 1
+              ? 'Calm'
+              : `${Math.round(Math.hypot(s.wind.x, s.wind.y))} mph ${s.wind.x > 0 ? '→' : s.wind.x < 0 ? '←' : ''}${s.wind.y > 0 ? ' helping' : s.wind.y < 0 ? ' against' : ''}`}
+          </Text>
+        </View>
+        {phase === 'flying' && fNow && (
+          <View style={styles.follow} pointerEvents="none">
+            <Text style={styles.followText}>{Math.round(fNow.d)} yd</Text>
+          </View>
+        )}
+        {phase === 'result' && hit && (
+          <View style={[styles.banner, hit.golden && { backgroundColor: goldenColor }]} pointerEvents="none">
+            <Text style={styles.bannerText}>{hitLine(hit, s.game)}</Text>
+            {hit.coins > 0 && <Text style={styles.bannerSub}>+{hit.coins} Paw Coins</Text>}
+          </View>
+        )}
+        {bayScreen && sponsor && (
+          <Pressable onPress={() => void openSponsor(sponsor, 'bay_screen')} style={[styles.bayAd, { borderColor: sponsor.color }]} accessibilityRole="link">
+            <View style={[styles.chipDot, { backgroundColor: sponsor.color }]} />
+            <Text style={styles.small} numberOfLines={1}>
+              <Text style={styles.chipName}>{sponsor.name}</Text>
+              {sponsor.message ? ` · ${sponsor.message}` : ''}
+            </Text>
+            <Text style={[styles.bayLink, { color: sponsor.color }]}>{sponsor.label} ›</Text>
+          </Pressable>
+        )}
+        {Three && phase === 'ready' && (
+          <Pressable onPress={flipLevel} hitSlop={8} style={styles.levelPill} accessibilityRole="button" accessibilityLabel={level === 'deck' ? 'Hitting from the upper deck. Switch to the ground floor' : 'Hitting from the ground floor. Switch to the upper deck'}>
+            <Text style={styles.levelText}>{level === 'deck' ? '▲ Upper deck' : '▼ Ground'}</Text>
+          </Pressable>
+        )}
+        {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', left: 10, top: 10 }} />}
+        {phase === 'ready' && howTo.open && <HowToPlayCard guide={RANGE_HOW_TO} onClose={howTo.close} />}
+      </View>
+
+      <View style={styles.controls}>
+        <Text style={styles.note} numberOfLines={2}>
+          {GAME_LINE[s.game]}
+          {s.game === 'around' ? ` You’re on the ${s.aroundNext}.` : s.game === 'lit' ? ` Lit today: the ${s.lit}.` : ''}
+          {s.sponsorTarget ? ` The ${s.sponsorTarget} scores ×${s.sponsorMult}.` : ''}
+        </Text>
+        <View style={styles.seg}>
+          {s.clubs.map((c) => (
+            <Pressable key={c.id} onPress={() => setClub(c.id)} style={[styles.segBtn, club === c.id && styles.segOn]} accessibilityRole="button" accessibilityState={{ selected: club === c.id }}>
+              <Text style={[styles.segText, club === c.id && styles.segTextOn]}>{CLUB_NAME[c.id]}</Text>
+              <Text style={styles.segSub}>
+                {c.lo}–{c.hi} yd
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.row}>
+          <Text style={[styles.perk, s.perks.power && styles.perkOn]}>💪 Power +{s.perks.powerYd} yd{s.perks.power ? ' ✓' : ` · ${Math.max(0, s.perks.powerNeed - s.perks.strengthPts).toLocaleString()} strength`}</Text>
+          <Text style={[styles.perk, s.perks.steady && styles.perkOn]}>🫀 Steady{s.perks.steady ? ' ✓' : ` · ${Math.max(0, s.perks.steadyNeed - s.perks.cardioPts).toLocaleString()} cardio`}</Text>
+          {s.golden.next && <Text style={[styles.perk, { backgroundColor: withAlpha(goldenColor, 0.3) }]}>★ Golden ball ×{s.golden.mult}</Text>}
+        </View>
+      </View>
+
+      <View style={styles.bottom}>
+        {waitLine ? (
+          <View style={{ gap: 8 }}>
+            <View style={[styles.pad, styles.padOff]}>
+              {!finished && left === 0 && <LockSimpleIcon size={20} color={withAlpha(colors.text, 0.5)} />}
+              <Text style={styles.waitText}>{waitLine}</Text>
+            </View>
+            {finished && shows(sponsor, 'finish') && (
+              <Pressable onPress={() => void openSponsor(sponsor, 'finish')} style={[styles.finish, { backgroundColor: sponsor.color }]} accessibilityRole="link">
+                <Text style={styles.finishText} numberOfLines={2}>
+                  {sponsor.message ?? sponsor.name} · {sponsor.label} ›
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        ) : (
+          <View style={{ gap: 8 }}>
+            <View style={styles.meter}>
+              <View style={[styles.meterGreen, { left: `${50 - GREEN / 2}%`, width: `${GREEN}%` }]} />
+              {meter != null && <View style={[styles.needle, { left: `${(meter + 100) / 2}%`, backgroundColor: colors.text }]} />}
+            </View>
+            <Pressable
+              onPressIn={swingIn}
+              onPressOut={swingOut}
+              disabled={!(phase === 'ready' || phase === 'swinging') || !aim}
+              style={[styles.button, phase === 'swinging' && styles.buttonHeld, !(phase === 'ready' || phase === 'swinging') && { opacity: 0.5 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Swing ball ${s.bucket.used + 1} of ${s.bucket.balls}: hold, let go in the green`}
+            >
+              <Text style={styles.buttonText}>
+                {phase === 'swinging'
+                  ? 'Let go in the green'
+                  : phase === 'ready'
+                    ? `Hold to swing · ${CLUB_NAME[club]} ${aim ? Math.round(aim.d) : cl.lo} yd · ball ${s.bucket.used + 1} of ${s.bucket.balls}`
+                    : phase === 'waiting'
+                      ? 'Swinging…'
+                      : 'Watch it fly…'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function Header({ styles, colors, onBack, in3D, onFlip3D }: { styles: Styles; colors: Palette; onBack: () => void; in3D?: boolean; onFlip3D?: () => void }) {
+  return (
+    <View style={styles.header}>
+      <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+        <ArrowLeftIcon size={22} color={colors.accent} />
+      </Pressable>
+      <Text style={styles.title}>Hound Range</Text>
+      {onFlip3D && (
+        <Pressable onPress={onFlip3D} style={[styles.toggle, in3D && styles.toggleOn]} accessibilityRole="switch" accessibilityState={{ checked: !!in3D }} accessibilityLabel="3D" hitSlop={6}>
+          <Text style={[styles.toggleText, in3D && { color: '#fff' }]}>3D</Text>
+        </Pressable>
+      )}
+      <HomeButton />
+    </View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+function makeStyles(colors: Palette) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.bg },
+    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
+    title: { flex: 1, textAlign: 'center', fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
+    toggle: { marginRight: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: withAlpha(colors.accent, 0.6) },
+    toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    toggleText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.accentActive },
+    error: { padding: 20, color: colors.amber },
+    chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 10, marginBottom: 4, borderRadius: 12, backgroundColor: colors.surface },
+    chipDot: { width: 10, height: 10, borderRadius: 5 },
+    chipName: { fontFamily: font.headingSemibold, color: colors.text },
+    strip: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginHorizontal: 12, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface },
+    stripBold: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.text },
+    small: { fontSize: 12.5, color: withAlpha(colors.text, 0.65) },
+    note: { fontSize: 12.5, color: withAlpha(colors.text, 0.7), textAlign: 'center' },
+    balls: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginHorizontal: 12, marginTop: 6 },
+    ballCell: { flexGrow: 1, flexBasis: 16, maxWidth: 34, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
+    ballDone: { backgroundColor: colors.surface },
+    ballHit: { backgroundColor: withAlpha(colors.green, 0.3) },
+    ballNow: { backgroundColor: withAlpha(colors.accent, 0.18), borderWidth: 2, borderColor: colors.accent },
+    ballText: { fontFamily: font.headingSemibold, fontSize: 10.5, color: colors.text },
+    range: { flex: 1, marginTop: 6, overflow: 'hidden' },
+    wind: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
+    levelPill: { position: 'absolute', right: 10, top: 42, minHeight: 32, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
+    levelText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
+    windText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
+    follow: { position: 'absolute', alignSelf: 'center', top: 12, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(20,28,40,0.75)' },
+    followText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 16 },
+    banner: { position: 'absolute', alignSelf: 'center', top: '30%', maxWidth: '90%', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 14, backgroundColor: colors.accent },
+    bannerText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 16, textAlign: 'center' },
+    bannerSub: { color: '#fff', fontSize: 13, textAlign: 'center', marginTop: 2 },
+    bayAd: { position: 'absolute', left: 10, right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, backgroundColor: colors.surface },
+    bayLink: { marginLeft: 'auto', fontFamily: font.headingSemibold, fontSize: 13 },
+    controls: { paddingHorizontal: 12, paddingTop: 6, gap: 6 },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+    seg: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.08) },
+    segBtn: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 9 },
+    segOn: { backgroundColor: colors.surface },
+    segText: { fontSize: 14, color: colors.text },
+    segTextOn: { fontFamily: font.headingSemibold, color: colors.accentActive },
+    segSub: { fontSize: 11, color: withAlpha(colors.text, 0.6) },
+    perk: { fontSize: 12, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 10, overflow: 'hidden', color: withAlpha(colors.text, 0.7), backgroundColor: withAlpha(colors.text, 0.06) },
+    perkOn: { color: colors.text, backgroundColor: withAlpha(colors.green, 0.22) },
+    bottom: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
+    pad: { minHeight: 64, borderRadius: 16, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+    padOff: { justifyContent: 'center' },
+    waitText: { flexShrink: 1, fontSize: 14, color: colors.text, textAlign: 'center' },
+    finish: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+    finishText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 14.5, textAlign: 'center' },
+    meter: { height: 16, borderRadius: 8, backgroundColor: withAlpha(colors.text, 0.12) },
+    meterGreen: { position: 'absolute', top: 0, bottom: 0, backgroundColor: withAlpha(colors.green, 0.6) },
+    needle: { position: 'absolute', top: -3, width: 4, height: 22, marginLeft: -2, borderRadius: 2 },
+    button: { minHeight: 54, borderRadius: 16, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+    buttonHeld: { backgroundColor: colors.accentActive },
+    buttonText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 15.5, textAlign: 'center' },
+  });
+}

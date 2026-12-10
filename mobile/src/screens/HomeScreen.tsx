@@ -158,7 +158,9 @@ import { FieldArt, Football, Hound as FootballHound, type FieldView } from '../c
 import { framesReady, getLanesBoard, getLanesState } from '../challenges/lanesApi';
 import { ballsReady, getRampBoard, getRampState } from '../challenges/rampApi';
 import { getPinballBoard, getPinballState, pinballReady } from '../challenges/pinballApi';
+import { ballsLeft as rangeBallsLeft, getRangeBoard, getRangeState } from '../range/rangeApi';
 import { PinballPreview, pinballPrimaryHeadline, type PrimaryPinball } from '../home/PinballPreview';
+import { RangePreview, rangePrimaryHeadline, type PrimaryRange } from '../home/RangePreview';
 import { LanesPreview, RampPreview, lanesHeadline, rampHeadline, type PrimaryLanes, type PrimaryRamp } from '../home/LanesRampPreviews';
 import { getPuttBoard, getPuttState, holesReady } from '../challenges/puttApi';
 import { PuttPreview, puttHeadline, type PrimaryPutt } from '../home/PuttPreview';
@@ -662,6 +664,7 @@ function heroCopy(
   putt: PrimaryPutt | null = null,
   breakaway: PrimaryBreakaway | null = null,
   pinball: PrimaryPinball | null = null,
+  range: PrimaryRange | null = null,
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
@@ -741,6 +744,9 @@ function heroCopy(
   }
   if (challenge.kind === 'pinball') {
     return { eyebrow, headline: pinballPrimaryHeadline(challenge.name, pinball, stepsWord(challenge)) };
+  }
+  if (challenge.kind === 'range') {
+    return { eyebrow, headline: rangePrimaryHeadline(challenge.name, range, stepsWord(challenge)) };
   }
   if (challenge.kind === 'shootout') {
     return { eyebrow, headline: shootoutHeadline(challenge.name, shootout, stepsWord(challenge)) };
@@ -1695,6 +1701,7 @@ export function HomeScreen({
   const [primaryPutt, setPrimaryPutt] = useState<PrimaryPutt | null>(null);
   const [primaryBreakaway, setPrimaryBreakaway] = useState<PrimaryBreakaway | null>(null);
   const [primaryPinball, setPrimaryPinball] = useState<PrimaryPinball | null>(null);
+  const [primaryRange, setPrimaryRange] = useState<PrimaryRange | null>(null);
   const [primaryBout, setPrimaryBout] = useState<BoutLive | null>(null);
   const [primaryTitleBout, setPrimaryTitleBout] = useState<{ live: BoutLive; tb: TitleBout } | null>(null);
   const [primaryCricket, setPrimaryCricket] = useState<{ game: CricketGame | null; onStrike: CricketOnStrike | null }>({
@@ -2718,6 +2725,14 @@ export function HomeScreen({
       } else {
         setPrimaryPinball(null);
       }
+      if (primaryResult?.challenge.kind === 'range') {
+        const gId = primaryResult.challenge.id;
+        Promise.all([getRangeState(gId).catch(() => null), getRangeBoard(gId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryRange({ state, board });
+        });
+      } else {
+        setPrimaryRange(null);
+      }
       if (primaryResult?.challenge.kind === 'bout') {
         getBoutLive(primaryResult.challenge.id)
           .then((b) => {
@@ -2849,6 +2864,17 @@ export function HomeScreen({
               r.challenge.id,
               await getPinballState(r.challenge.id)
                 .then(pinballReady)
+                .catch(() => 0),
+            ]),
+        );
+        // Hound Range (0365): balls left in today's bucket, on every build.
+        const rangeEntriesP = Promise.all(
+          activeResults
+            .filter((r) => r.challenge.kind === 'range')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getRangeState(r.challenge.id)
+                .then(rangeBallsLeft)
                 .catch(() => 0),
             ]),
         );
@@ -3017,6 +3043,7 @@ export function HomeScreen({
         const puttMap = new Map((await puttEntriesP).filter(([, p]) => p.holes > 0));
         const breakawayMap = new Map((await breakawayEntriesP).filter(([, n]) => n > 0));
         const pinballMap = new Map((await pinballEntriesP).filter(([, n]) => n > 0));
+        const rangeMap = new Map((await rangeEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
         const bullseyeMap = new Map((await bullseyeEntriesP).filter((e): e is readonly [string, BullseyeGame] => e[1] !== null));
         const packMap = new Map(packEntries.filter((e): e is readonly [string, PackWarsGame] => e[1] !== null));
@@ -3060,6 +3087,7 @@ export function HomeScreen({
             puttReady: puttMap,
             breakawayReady: breakawayMap,
             pinballReady: pinballMap,
+            rangeReady: rangeMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),
             bullseyeReady: new Map([...bullseyeMap].map(([id, g]) => [id, bullseyeWaiting(g)] as const)),
             cricketBallsReady: new Map(
@@ -3217,6 +3245,7 @@ export function HomeScreen({
         primaryPutt,
         primaryBreakaway,
         primaryPinball,
+        primaryRange,
       )
     : null;
   // The one Tag-specific override of heroCopy's own headline — everyone
@@ -4619,6 +4648,16 @@ export function HomeScreen({
                 onPlay={() => {
                   setOpenTile(null);
                   onOpenAction(['Pinball', { challengeId: primary.challenge.id }]);
+                }}
+              />
+            ) : primary.challenge.kind === 'range' ? (
+              <RangePreview
+                name={primary.challenge.name}
+                f={primaryRange}
+                onOpen={sheetOpenPrimary}
+                onPlay={() => {
+                  setOpenTile(null);
+                  onOpenAction(['HoundRange', { challengeId: primary.challenge.id }]);
                 }}
               />
             ) : primary.challenge.kind === 'shootout' ? (

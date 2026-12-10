@@ -8,8 +8,20 @@ import { supabase } from '../lib/supabase';
 // goes to the sponsor.
 
 export type SponsorSurface = 'fetch_trail' | 'range';
-export type SponsorPlacement = 'chip' | 'arch' | 'billboards' | 'bones' | 'crash_visit' | 'after_run';
-export const PLACEMENTS: SponsorPlacement[] = ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run'];
+export type SponsorPlacement =
+  | 'chip' | 'arch' | 'billboards' | 'bones' | 'crash_visit' | 'after_run'
+  // Hound Range (0365).
+  | 'target' | 'golden' | 'bay_screen' | 'wall' | 'prizes' | 'finish';
+export const PLACEMENTS: SponsorPlacement[] = ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish'];
+
+// Each surface's own placements, in the order Admin lists them.
+export const SURFACE_PLACEMENTS: Record<SponsorSurface, SponsorPlacement[]> = {
+  fetch_trail: ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run'],
+  range: ['chip', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish'],
+};
+export const SURFACE_LABEL: Record<SponsorSurface, string> = { fetch_trail: 'Fetch Trail', range: 'Hound Range' };
+// The named target's yards on Hound Range.
+export const RANGE_TARGET_YARDS = [25, 50, 75, 100, 125, 150, 200];
 
 export const PLACEMENT_LABEL: Record<SponsorPlacement, string> = {
   chip: '“Presented by” under the title',
@@ -18,6 +30,12 @@ export const PLACEMENT_LABEL: Record<SponsorPlacement, string> = {
   bones: 'Sponsor bones on the trail (+5 treats)',
   crash_visit: 'Crash: Visit & keep going (a free Golden Bone)',
   after_run: 'After the run: their message and treats for a look',
+  target: 'A named target that scores ×2',
+  golden: 'The golden ball in their colour (once a day, ×3)',
+  bay_screen: 'Bay screen between balls, never mid-swing',
+  wall: 'Back-wall boards behind the far targets',
+  prizes: '“Prizes from” on the board, with the prize note',
+  finish: 'After your last ball: their message and link',
 };
 
 export interface LiveSponsor {
@@ -34,6 +52,9 @@ export interface LiveSponsor {
   continuesLeft: number;
   lookTreats: number;
   lookDone: boolean;
+  // Hound Range: the named target's yards (with 'target' on), the prize note.
+  target: number | null;
+  prizeNote: string | null;
 }
 
 // Null when there's none live (or before 0363 has run).
@@ -56,6 +77,8 @@ export async function getLiveSponsor(surface: SponsorSurface): Promise<LiveSpons
     continuesLeft: Number(d.continuesLeft) || 0,
     lookTreats: Number(d.lookTreats) || 0,
     lookDone: !!d.lookDone,
+    target: d.target == null ? null : Number(d.target),
+    prizeNote: d.prizeNote ?? null,
   };
 }
 
@@ -143,6 +166,8 @@ export interface SponsorCampaign {
   placements: SponsorPlacement[];
   continuesDay: number;
   lookTreats: number;
+  target: number | null;
+  prizeNote: string | null;
   report: {
     people: number;
     views: number;
@@ -152,6 +177,9 @@ export interface SponsorCampaign {
     continues: number;
     treats: number;
     lookers: number;
+    // Hound Range.
+    targetHits: number;
+    goldenBalls: number;
   };
 }
 
@@ -185,6 +213,8 @@ export async function getSponsorCampaigns(): Promise<SponsorOverview> {
       placements: (c.placements ?? []) as SponsorPlacement[],
       continuesDay: n(c.continuesDay),
       lookTreats: n(c.lookTreats),
+      target: c.target == null ? null : n(c.target),
+      prizeNote: c.prizeNote ?? null,
       report: {
         people: n(c.report?.people),
         views: n(c.report?.views),
@@ -196,6 +226,8 @@ export async function getSponsorCampaigns(): Promise<SponsorOverview> {
         continues: n(c.report?.continues),
         treats: n(c.report?.treats),
         lookers: n(c.report?.lookers),
+        targetHits: n(c.report?.targetHits),
+        goldenBalls: n(c.report?.goldenBalls),
       },
     })),
     week: { live: n(d.week?.live), people: n(d.week?.people), views: n(d.week?.views), seconds: n(d.week?.seconds), taps: n(d.week?.taps) },
@@ -217,6 +249,8 @@ export interface CampaignInput {
   placements: SponsorPlacement[];
   continuesDay: number;
   lookTreats: number;
+  target?: number | null;
+  prizeNote?: string;
 }
 
 export async function saveSponsorCampaign(c: CampaignInput): Promise<string> {
@@ -237,6 +271,8 @@ export async function saveSponsorCampaign(c: CampaignInput): Promise<string> {
       placements: c.placements,
       continuesDay: c.continuesDay,
       lookTreats: c.lookTreats,
+      target: c.target ?? null,
+      prizeNote: c.prizeNote ?? '',
     },
   });
   if (error) throw new Error(error.message);
@@ -257,8 +293,9 @@ export function seenTime(seconds: number): string {
 }
 
 // The Games fold's one line.
-export function sponsorCampaignsSummary(o: SponsorOverview): string {
-  if (o.campaigns.length === 0) return 'No campaigns yet';
-  const live = o.campaigns.filter((c) => c.status === 'live').map((c) => c.name);
+export function sponsorCampaignsSummary(o: SponsorOverview, surface?: SponsorSurface): string {
+  const mine = surface ? o.campaigns.filter((c) => (c.surface ?? 'fetch_trail') === surface) : o.campaigns;
+  if (mine.length === 0) return 'No campaigns yet';
+  const live = mine.filter((c) => c.status === 'live').map((c) => c.name);
   return `${live.length ? `Live: ${live.join(', ')}` : 'None live'} · this week ${o.week.views.toLocaleString()} seen, ${seenTime(o.week.seconds)}, ${o.week.taps} taps`;
 }

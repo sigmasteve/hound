@@ -160,6 +160,8 @@ import { getPuttState, puttHasPrizes, type PuttPrizes, type PuttState } from '..
 import { PuttCard, puttPrizeRows } from '../components/PuttCard';
 import { getPinballState, pinballHasPrizes, type PinballPrizes, type PinballState } from '../challenges/pinballApi';
 import { PinballCard, pinballPrizeRows } from '../components/PinballCard';
+import { RangeCard, rangePrizeRows } from '../components/RangeCard';
+import { getRangeState, type RangePrizes, type RangeState } from '../range/rangeApi';
 import { getBkState, type BkPrizes, type BkState } from '../challenges/breakawayApi';
 import { BreakawayCard, bkPrizeRows } from '../components/BreakawayCard';
 import { getDerbyLive, type DerbyLive, type DerbyBoard as DerbyBoardData } from '../challenges/derbyApi';
@@ -322,6 +324,7 @@ export function ChallengeDetailScreen({
   onPlayRamp,
   onPlayPutt,
   onPlayPinball,
+  onPlayRange,
   onPlayBreakaway,
   onBoutRing,
 }: {
@@ -361,6 +364,8 @@ export function ChallengeDetailScreen({
   onPlayPutt?: () => void;
   // Hound Pinball (0353): the table in 3D.
   onPlayPinball?: () => void;
+  // Hound Range (0365): to your bay.
+  onPlayRange?: () => void;
   // Breakaway (0334): to the kickoff return (3D on 1.3.0, 2D before).
   onPlayBreakaway?: () => void;
   // Hound Bout (0225): opens the ring, on Throw or on Incoming.
@@ -648,6 +653,8 @@ export function ChallengeDetailScreen({
   const [puttState, setPuttState] = useState<PuttState | null>(null);
   const [puttPrizes, setPuttPrizes] = useState<PuttPrizes | null>(null);
   const [pinballState, setPinballState] = useState<PinballState | null>(null);
+  const [rangeState, setRangeState] = useState<RangeState | null>(null);
+  const [rangePrizes, setRangePrizes] = useState<RangePrizes | null>(null);
   const [pinballPrizes, setPinballPrizes] = useState<{ p: PinballPrizes; jackpot: number } | null>(null);
   const onPinballPrizes = useCallback((p: PinballPrizes, jackpot: number) => setPinballPrizes({ p, jackpot }), []);
   // Breakaway (0334): your runs and kit, and the prizes.
@@ -1107,6 +1114,8 @@ export function ChallengeDetailScreen({
       setPuttState(await getPuttState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'pinball') {
       setPinballState(await getPinballState(challengeId).catch(() => null));
+    } else if (challenge?.kind === 'range') {
+      setRangeState(await getRangeState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'breakaway') {
       setBkState(await getBkState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'bout') {
@@ -1189,7 +1198,7 @@ export function ChallengeDetailScreen({
   );
   useFocusEffect(
     useCallback(() => {
-      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'football' || challenge?.kind === 'bowling' || challenge?.kind === 'ramproll' || challenge?.kind === 'puttputt' || challenge?.kind === 'pinball' || challenge?.kind === 'breakaway' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
+      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'football' || challenge?.kind === 'bowling' || challenge?.kind === 'ramproll' || challenge?.kind === 'puttputt' || challenge?.kind === 'pinball' || challenge?.kind === 'range' || challenge?.kind === 'breakaway' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
       if (challenge?.kind === 'baseball') loadBaseball();
     }, [challenge?.kind, loadHoops, loadBaseball]),
   );
@@ -1953,6 +1962,7 @@ export function ChallengeDetailScreen({
     challenge.kind === 'ramproll' ||
     challenge.kind === 'puttputt' ||
     challenge.kind === 'pinball' ||
+    challenge.kind === 'range' ||
     challenge.kind === 'breakaway' ||
     challenge.kind === 'bout' ||
     challenge.kind === 'titlebout' ||
@@ -2639,6 +2649,8 @@ export function ChallengeDetailScreen({
                   ? puttPrizeRows(puttPrizes, currencyName)
                   : challenge.kind === 'pinball' && pinballPrizes && pinballHasPrizes(pinballPrizes.p)
                   ? pinballPrizeRows(pinballPrizes.p, currencyName, pinballPrizes.jackpot)
+                  : challenge.kind === 'range' && rangePrizes && (rangePrizes.places.some((n) => n > 0) || rangePrizes.top10 > 0)
+                  ? rangePrizeRows(rangePrizes, currencyName)
                   : challenge.kind === 'breakaway' && bkPrizes
                   ? bkPrizeRows(bkPrizes, currencyName)
                   : challenge.kind === 'titlebout' && titleBout
@@ -2656,6 +2668,8 @@ export function ChallengeDetailScreen({
                   ? 'Ties share the places they cover. The high game of the week wins its own prize. Paid by Hound when it ends.'
                   : challenge.kind === 'pinball'
                   ? 'The days add up; ties go to the best ball, then share the places they cover. Every Jackpot pays its own prize. Paid by Hound when it ends.'
+                  : challenge.kind === 'range'
+                  ? 'The days add up; ties go to the best day, then share the places they cover. Paid by Hound when it ends.'
                   : challenge.kind === 'puttputt'
                   ? 'Lowest to par wins; at the end every hole you haven’t finished counts 6. Ties share the places they cover, and every hole in one pays its own prize. Paid by Hound when it ends.'
                   : challenge.kind === 'breakaway'
@@ -2942,6 +2956,15 @@ export function ChallengeDetailScreen({
           )}
           {challenge.kind === 'pinball' && (
             <PinballCard challengeId={challengeId} state={pinballState} onPlay={() => onPlayPinball?.()} onPrizes={onPinballPrizes} />
+          )}
+          {challenge.kind === 'range' && (
+            <RangeCard
+              challengeId={challengeId}
+              state={rangeState}
+              onPlay={() => onPlayRange?.()}
+              onChanged={() => void getRangeState(challengeId).then(setRangeState).catch(() => {})}
+              onPrizes={setRangePrizes}
+            />
           )}
           {challenge.kind === 'breakaway' && (
             <BreakawayCard challengeId={challengeId} state={bkState} onPlay={() => onPlayBreakaway?.()} onPrizes={setBkPrizes} />
@@ -3445,7 +3468,7 @@ export function ChallengeDetailScreen({
             />
           )}
 
-          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'puttputt' && challenge.kind !== 'pinball' && challenge.kind !== 'breakaway' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
+          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'puttputt' && challenge.kind !== 'pinball' && challenge.kind !== 'range' && challenge.kind !== 'breakaway' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
             <Card style={{ gap: 12 }} elevated={false}>
               <View style={styles.leaderboardHeader}>
                 <TrophyIcon size={16} color={colors.accent} />
