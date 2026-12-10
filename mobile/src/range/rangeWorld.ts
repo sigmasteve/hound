@@ -98,6 +98,9 @@ export class RangeWorld {
   private aimRing: THREE.Mesh;
   private glows = new Map<number, THREE.Mesh>();
   private flags = new Map<number, THREE.Group>();
+  // Each flag's sign width, to keep it readable from afar.
+  private flagWidth = new Map<number, number>();
+  private flagPos = new THREE.Vector3();
   private marks = new THREE.Group();
   private marksKey = '';
   private level: RangeLevel;
@@ -167,12 +170,15 @@ export class RangeWorld {
     rough.rotation.x = -Math.PI / 2;
     rough.position.y = -0.03;
     R.add(rough);
-    // Yardage lines across the fairway every 50 yards.
-    const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false });
-    for (let d = 50; d <= 200; d += 50) {
-      const ln = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W_YD * 2, 0.35), lineMat);
+    // Yardage lines across the fairway every 25 yards, the 50s stronger;
+    // the screen labels them down both edges (Steve, Dec 2026: "i cannot
+    // see the distance markers ... add distance on the sides").
+    const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false });
+    const faintMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.18, depthWrite: false });
+    for (let d = 25; d <= 200; d += 25) {
+      const ln = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W_YD * 2, 0.3 + d / 400), d % 50 === 0 ? lineMat : faintMat);
       ln.rotation.x = -Math.PI / 2;
-      ln.position.set(0, 0.015, d - 18);
+      ln.position.set(0, 0.015, d);
       R.add(ln);
     }
 
@@ -544,6 +550,7 @@ export class RangeWorld {
     flag.add(sign);
     g.add(flag);
     this.flags.set(t.yd, flag);
+    this.flagWidth.set(t.yd, fw);
     this.root.add(g);
   }
 
@@ -579,8 +586,14 @@ export class RangeWorld {
       m.visible = on;
       if (on) (m.material as THREE.MeshBasicMaterial).opacity = yd === view.flash ? 0.6 + 0.4 * Math.sin(this.t * 14) : 0.45 + 0.25 * Math.sin(this.t * 3);
     }
-    // The flags wave a little.
-    for (const [yd, f] of this.flags) f.rotation.y = Math.sin(this.t * 1.3 + yd) * 0.08;
+    // The flags wave a little, and grow with distance from the camera (up to
+    // 4x, as Golf's pin does) so the far ones' yards still read.
+    for (const [yd, f] of this.flags) {
+      f.rotation.y = Math.sin(this.t * 1.3 + yd) * 0.08;
+      f.getWorldPosition(this.flagPos);
+      const dist = camera.position.distanceTo(this.flagPos);
+      f.scale.setScalar(Math.max(1, Math.min(4, (dist * 0.045) / (this.flagWidth.get(yd) ?? 3))));
+    }
 
     // Today's balls where they stopped (rebuilt only when they change).
     const key = view.marks.map((m) => `${m.d.toFixed(1)},${m.x.toFixed(1)}`).join(';');

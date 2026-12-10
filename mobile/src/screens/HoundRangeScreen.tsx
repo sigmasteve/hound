@@ -17,7 +17,7 @@ import { ordinal } from '../challenges/lanesApi';
 import { countSponsor, flushSponsorCounts, getLiveSponsor, openSponsor, shows, type LiveSponsor, type SponsorPlacement } from '../sponsors/sponsorApi';
 import { RANGE_HOW_TO } from '../range/howTo';
 import { RangeArt } from '../range/RangeArt';
-import { clubFor, flightAt, flightTimes, type RangeLevel } from '../range/rangeGeom';
+import { clubFor, flightAt, flightTimes, P as P2, project3D, rangeView, restCam, type RangeLevel } from '../range/rangeGeom';
 import { GolferPicker } from '../components/GolferPicker';
 import { useGolfer } from '../three/golferPref';
 import {
@@ -77,6 +77,24 @@ const meterAt = (ms: number) => {
   const p = (ms / METER_MS + 0.05) % 2;
   return p <= 1 ? p : 2 - p;
 };
+
+// Where each 25 yards' line is on screen, for the labels down the edges:
+// through the 3D resting camera (level) or the 2D view, far ones dropped
+// where they'd crowd (under 18 points apart; the 50s win).
+function yardRuler(w: number, h: number, level: RangeLevel | null): { d: number; y: number }[] {
+  const at = (d: number): number | null => {
+    if (level) return project3D(restCam(w, h, level), d, 0)?.y ?? null;
+    return P2(rangeView(w, h), d, 0).y;
+  };
+  const out: { d: number; y: number }[] = [];
+  for (const d of [50, 100, 150, 200, 25, 75, 125, 175]) {
+    const y = at(d);
+    if (y == null || y < 70 || y > h - 30) continue;
+    if (out.some((o) => Math.abs(o.y - y) < 18)) continue;
+    out.push({ d, y });
+  }
+  return out.sort((a, b) => b.d - a.d);
+}
 
 // The caddie's club for the yards (Golf's caddieClub): the shortest one
 // that reaches them.
@@ -407,6 +425,20 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
             </Text>
           </View>
         )}
+        {/* The yards down both edges, level with the lines on the grass
+            (Steve, Dec 2026: "add distance on the sides"); at rest only, as
+            the camera moves in flight. */}
+        {size.w > 0 && (phase === 'ready' || phase === 'meter') &&
+          yardRuler(size.w, size.h, Three ? level : null).map((r) => (
+            <React.Fragment key={r.d}>
+              <View style={[styles.yd, { left: 0, top: r.y - 10 }]} pointerEvents="none">
+                <Text style={styles.ydText}>{r.d}</Text>
+              </View>
+              <View style={[styles.yd, styles.ydRight, { right: 0, top: r.y - 10 }]} pointerEvents="none">
+                <Text style={styles.ydText}>{r.d}</Text>
+              </View>
+            </React.Fragment>
+          ))}
         <View style={styles.wind} pointerEvents="none">
           <WindIcon size={14} color="#fff" />
           <Text style={styles.windText}>
@@ -565,6 +597,9 @@ function makeStyles(colors: Palette) {
     ballText: { fontFamily: font.headingSemibold, fontSize: 10.5, color: colors.text },
     range: { flex: 1, marginTop: 6, overflow: 'hidden' },
     wind: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
+    yd: { position: 'absolute', minWidth: 34, height: 20, paddingHorizontal: 5, justifyContent: 'center', alignItems: 'center', borderTopRightRadius: 6, borderBottomRightRadius: 6, backgroundColor: 'rgba(20,28,40,0.72)' },
+    ydRight: { borderTopRightRadius: 0, borderBottomRightRadius: 0, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },
+    ydText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
     hint: { position: 'absolute', left: 16, right: 16, bottom: 60, padding: 10, borderRadius: 12, backgroundColor: 'rgba(20,28,40,0.75)' },
     hintText: { color: '#fff', fontSize: 13.5, textAlign: 'center' },
     pullInfo: { position: 'absolute', left: 60, right: 10, top: 124, padding: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.75)' },

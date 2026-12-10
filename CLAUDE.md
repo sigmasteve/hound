@@ -573,6 +573,12 @@ distance should dictate the club, similar to the Golf challenge"; see
 longer, sideways to aim; the caddie picks the club (`caddiePick`), a tapped
 club is yours for one shot; Swing, then Hit in the middle. The golfer swings
 first and the ball leaves `SWING_LEAD` (250 ms) in, as in Golf 3D.
+Distances (Steve, Dec 2026: "i cannot see the distance markers ... add
+distance on the sides"): a line across the grass every 25 yards (the 50s
+stronger), the yards labelled down both screen edges level with them
+(`yardRuler` in HoundRangeScreen, through the 3D resting camera or the 2D
+view; at rest only, far ones dropped where they'd crowd), and the target
+flags grow with distance from the camera, up to 4x, like Golf's pin.
 
 Who swings in 3D golf (0366; Steve, Dec 2026: "some users want a more
 human-centric experience potential with the club moving as well - can we
