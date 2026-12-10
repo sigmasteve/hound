@@ -990,6 +990,48 @@ place in `note_push_ask`'s list and `PLACE_LABEL`. Admin → Overview →
 Status → Asking for notifications (`admin_push_ask_overview`: who pushes
 reach now, and each place's shown / Turn on / yes / no / Not now).
 
+## Daily reasons to open Hound
+
+From the engagement review (Steve, Dec 2026: "After downloads, I need more
+reasons for folks to log in every day"; "Build both and give me the option
+to enable their use on the admin screen, under the publish tab"; mock-ups
+Daily1-4 and Trail1-3 on claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). 0359;
+every part off until Admin → Publish → Daily reasons to open Hound turns it
+on (`daily_reasons_config`, `admin_set_daily_reasons`), numbers on Admin →
+Overview → Status → Daily reasons to open Hound
+(`admin_daily_reasons_overview`).
+
+- The Move board check-in (`home/MoveBoardCard.tsx`, `rank/moveBoardApi.ts`):
+  each morning, above Your day until collected, yesterday's place on the
+  Move board (steps + Move points, `move_rank_totals`), the people beside
+  you and Collect (`move_checkin_claim`: the daily bonus through
+  `claim_daily_bonus`, so one streak, plus Bones for the place: top 3, top
+  10, anyone who moved, Admin's numbers). While it's on Today doesn't
+  claim the daily bonus on open; it waits for Collect. Then, under Your
+  day, today's board (`move_checkin_state`'s `today`): your place, who
+  passed you, the Move points to pass the next one (a friend first) as
+  minutes of walking (`board_walk`, 100 a minute), and the people around
+  you. The Move rank screen adds the gap and tomorrow's Bones. Its What's
+  new tour is `board-2026-12`.
+- Who passed whom: a trigger on `daily_step_totals` keeps each person's
+  total for the day (`move_board_totals`) and, as it rises, records whom it
+  passed (`board_passes`; a day's first sync passes no one); one on Fetch
+  Trail's `fetch_runs` does the same for the day's best score. Only a
+  friend's pass, or while you're in the top 10.
+- Pushes (`board_push` → the `send-board-push` Edge Function; Admin's
+  three push switches): "Sam passed you on the Move board", 10 AM
+  "Yesterday: 4th of 38 · your Bones are waiting" to anyone who moved and
+  hasn't opened Hound (`move_board_morning`, pg_cron every 30 minutes), and
+  "Maya just beat your 4,210" on Fetch Trail. At most one of each a person a
+  day (`daily_push_log`, which also keeps the opens:
+  `note_board_push_open`), 9 AM to 8 PM their time, never to test accounts,
+  and each person's Settings → Notifications → Move board & Fetch Trail
+  (`profiles.alert_board_push_enabled`). A tap opens Today or Fetch Trail.
+- Fetch Trail's score to beat (`fetch_target`): over the trail before a run,
+  the person just above your best today (before a first run, the last of
+  today's top 10), and after a run "You're 2nd now · past Maya by 190". With
+  the trail push on, the push ask after a run promises it.
+
 ## Where people are
 
 Countries (0350, Steve, Dec 2026: "I'm going to get ready to market this
@@ -1410,6 +1452,9 @@ Inside the scroll, in order:
      here; they're on the Fasting screen. Dots under it; the
      phone remembers which was showing (`useTodayTopCard` in
      `home/todayPrefs.ts`), and tapping it opens Fasting.
+   - The Move board (0359, while Admin has it on; "Daily reasons to open
+     Hound" above): the morning check-in sits above Your day until it's
+     collected, then today's board sits right under Your day.
    - The Kennel and Fetch Trail, two tiles side by side (0342's batch;
      Steve, Dec 2026: Fetch Trail is "pretty popular, so I want to make it
      more prominent"; option D of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY;

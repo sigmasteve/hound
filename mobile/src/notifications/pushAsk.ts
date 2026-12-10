@@ -119,10 +119,17 @@ export function notePushAsk(place: PushAskPlace, what: 'shown' | 'yes' | 'grante
 // The copy for each moment. Only what Hound's pushes really do: turns,
 // standings, results, friends.
 export const ASK_COPY = {
-  fetchTrail: (score: number): PushAskCopy => ({
-    title: `Nice run: ${score.toLocaleString()}!`,
-    body: 'Want Hound to tell you when it’s your turn in a game, how you stand in your challenges, and when a friend adds you?',
-  }),
+  // With Admin's "someone beat your score" push on (0359), it can promise it.
+  fetchTrail: (score: number, beatPush = false): PushAskCopy =>
+    beatPush
+      ? {
+          title: `Want to know if someone beats ${score.toLocaleString()}?`,
+          body: 'Hound tells you once a day at most, only when you lose your place. And when it’s your turn in a game, and how you stand.',
+        }
+      : {
+          title: `Nice run: ${score.toLocaleString()}!`,
+          body: 'Want Hound to tell you when it’s your turn in a game, how you stand in your challenges, and when a friend adds you?',
+        },
   joined: (name: string | null): PushAskCopy => ({
     title: name ? `You’re in ${name}` : 'You’re in',
     body: 'Want to know when it’s your turn, how you stand each day, and how it ends?',

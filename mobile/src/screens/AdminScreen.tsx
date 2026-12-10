@@ -150,6 +150,8 @@ import { WhereAdminCard } from '../components/WhereAdminCard';
 import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
 import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
 import { PushAskAdminCard } from '../components/PushAskAdminCard';
+import { DailyReasonsAdminCard } from '../components/DailyReasonsAdminCard';
+import { dailyReasonsSummary } from '../rank/moveBoardApi';
 import { pushAskSummary } from '../notifications/pushAsk';
 import { todayGamesSummary } from '../home/todayGames';
 import { moveRankSummary } from '../rank/moveRankApi';
@@ -369,6 +371,7 @@ export function AdminScreen({
   const [moveRankLine, setMoveRankLine] = useState<string | null>(null);
   const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
   const [pushAskLine, setPushAskLine] = useState<string | null>(null);
+  const [dailyReasonsLine, setDailyReasonsLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
   const [rouletteLine, setRouletteLine] = useState<string | null>(null);
@@ -1219,6 +1222,9 @@ export function AdminScreen({
                   <AdminFold title="Offline mode" summary={offlineLine ?? 'Working without a connection, and syncing after'}>
                     <OfflineAdminCard onChanged={(o) => setOfflineLine(offlineSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Daily reasons to open Hound" summary={dailyReasonsLine ?? 'The Move board check-in and its pushes'}>
+                    <DailyReasonsAdminCard onChanged={(o) => setDailyReasonsLine(dailyReasonsSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Asking for notifications" summary={pushAskLine ?? 'Who pushes reach, and each place Hound asks'}>
                     <PushAskAdminCard onChanged={(o) => setPushAskLine(pushAskSummary(o))} />
                   </AdminFold>
@@ -1514,6 +1520,8 @@ export function AdminScreen({
 
             {tab === 'publish' && (
               <>
+                {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
+                <DailyReasonsAdminCard editable />
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>
                     <Text style={text.h4}>Global challenges</Text>

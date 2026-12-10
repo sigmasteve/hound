@@ -27,6 +27,8 @@ import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
 import type { CrashKind, TrailEvent } from './trailWorld';
 import { CAUGHT_TREATS, ROOM_SECONDS, SKIP_METERS, type DoorsUsed } from './trailPath';
 import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
+import { getTrailTarget, type TrailTarget } from '../rank/moveBoardApi';
+import { localDayKey } from '../challenges/challengeDays';
 
 // Fetch Trail (0325; Steve, Dec 2026; mock-up claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9):
 // your hound runs a trail in 3D, as often as you like. Swipe left or right
@@ -100,10 +102,15 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   pausedRef.current = paused;
   live.current.phase = phase;
 
+  // The score to beat, who passed you, whom your run passed (0359).
+  const [target, setTarget] = useState<TrailTarget | null>(null);
   const load = useCallback(() => {
     getFetchState()
       .then(setSt)
       .catch(() => setSt(null));
+    getTrailTarget(localDayKey(new Date()))
+      .then(setTarget)
+      .catch(() => {});
   }, []);
   useEffect(() => {
     load();
@@ -313,7 +320,7 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       say(`${CRASH[live.current.crash]}${r.newBest ? ' · a new best!' : ''}`, r.newBest);
       setResult({ score: r.score, meters: r.meters, treats: r.treats, newBest: r.newBest });
       // A good moment to ask for notifications (0358), once the result shows.
-      if (r.score > 0) offerPushAsk('fetch_trail', ASK_COPY.fetchTrail(r.score), 1600);
+      if (r.score > 0) offerPushAsk('fetch_trail', ASK_COPY.fetchTrail(r.score, !!target?.pushOn), 1600);
     } catch {
       say(CRASH[live.current.crash]);
       setResult({ score: fetchScore(live.current.meters, live.current.treats), meters: live.current.meters, treats: live.current.treats, newBest: false });
@@ -534,6 +541,29 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
             })}
           </View>
         ) : null}
+        {phase === 'ready' && !howTo.open && target?.target ? (
+          // The score to beat (0359; the mock-up's Trail2): the person just
+          // above your best today, or before your first run the last of
+          // today's top 10.
+          <View style={styles.target} pointerEvents="none">
+            <View style={styles.targetFace}>
+              <Text style={styles.targetFaceText}>{target.target.initial}</Text>
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={styles.targetTitle} numberOfLines={1}>
+                Beat {target.target.name}: {target.target.score.toLocaleString()}
+              </Text>
+              <Text style={styles.targetSub} numberOfLines={1}>
+                {target.passedBy && target.passedBy.name === target.target.name
+                  ? `Passed you at ${new Date(target.passedBy.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ${target.target.gap.toLocaleString()} more than your best`
+                  : target.target.mode === 'top10'
+                    ? `To make today’s top 10 (${ordinal(target.target.place)})`
+                    : `${target.target.gap.toLocaleString()} more than your best today, for ${ordinal(target.target.place)}`}
+              </Text>
+            </View>
+            <Text style={styles.targetTag}>TARGET</Text>
+          </View>
+        ) : null}
         {phase === 'ready' && !howTo.open ? <HowToPlayButton onPress={howTo.reopen} style={styles.howBtn} /> : null}
         <Pressable onPress={() => setTilt((t) => !t)} style={styles.tilt} accessibilityRole="button" accessibilityLabel={tilt ? 'Tilt to steer is on. Turn off' : 'Steer by tilting the phone'}>
           <Text style={styles.tiltText}>{tilt ? 'Tilt: on' : 'Tilt: off'}</Text>
@@ -549,6 +579,12 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
               <Text style={styles.resultScore}>{result ? `${result.score.toLocaleString()} points` : 'Saving your run…'}</Text>
               {result?.newBest ? <Text style={styles.bestTag}>New best</Text> : null}
             </View>
+            {result && target?.youPassed && target.youPassed.score === result.score ? (
+              <Text style={styles.tookBack}>
+                {target.youPassed.place ? `You’re ${ordinal(target.youPassed.place)} now · ` : ''}past {target.youPassed.name} by{' '}
+                {target.youPassed.by.toLocaleString()}
+              </Text>
+            ) : null}
             {result ? (
               <Text style={styles.cardSub}>
                 {result.meters.toLocaleString()} m · {result.treats} treats{st ? ` · ${placeLine(st)}` : ''}
@@ -689,6 +725,25 @@ function makeStyles(colors: Palette) {
     statLabel: { fontSize: 11, fontFamily: font.headingSemibold, letterSpacing: 1, color: withAlpha(colors.text, 0.6) },
     statValue: { fontSize: 20, fontFamily: font.heading, color: colors.text, fontVariant: ['tabular-nums'] },
     msgWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', gap: 8 },
+    target: {
+      position: 'absolute',
+      top: 12,
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: 'rgba(27,29,41,0.82)',
+      borderRadius: 16,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+    },
+    targetFace: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#f6d6e7', alignItems: 'center', justifyContent: 'center' },
+    targetFaceText: { color: '#a3306e', fontFamily: font.heading, fontSize: 16 },
+    targetTitle: { color: '#ffffff', fontFamily: font.heading, fontSize: 16 },
+    targetSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12.5 },
+    targetTag: { color: '#ffffff', fontFamily: font.heading, fontSize: 11.5, backgroundColor: '#f08a24', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, overflow: 'hidden' },
+    tookBack: { color: '#7be0a2', fontFamily: font.headingSemibold, fontSize: 14 },
     chase: { width: 230, backgroundColor: 'rgba(11,10,20,0.78)', borderColor: '#8fe36b', borderWidth: 2, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7, gap: 5 },
     chaseTitle: { color: '#f2f1f8', fontSize: 13, fontFamily: font.heading },
     chaseTrack: { height: 8, borderRadius: 4, backgroundColor: '#3a3658', overflow: 'hidden' },
