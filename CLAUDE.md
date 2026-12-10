@@ -587,6 +587,41 @@ New trail objects use `this.sg(...)`, never a bare `new THREE.*Geometry`. Admin 
 Hound → Fetch Trail (`admin_fetch_overview`: Golden Bones used, by whom,
 the Bones, how much further, packs opened and bought from a run).
 
+## Sponsor campaigns
+
+One system for any game's sponsors (0363, Steve, Dec 2026: Fetch Trail
+sponsorships "time-limited, set in the admin console, allows for engagement
+numbers, as well as time seen, along with links placed in a place that
+doesn't disrupt. Also clicking a link can add a golden bone"; "build the
+shared sponsor system with Fetch Trail first"; mock-ups Spons1-5 on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Separate from a Global
+challenge's own sponsor (0111/0203).
+- `sponsor_campaigns`: a sponsor on a surface (`fetch_trail` now; Hound
+  Range's `range` next): name, logo (the `sponsor-logos` bucket), colour,
+  link and its label, message, the LED sign's words, start and end, the
+  placements Admin ticked, free continues a day and treats for a look. One
+  live a surface at a time (the latest to start); Pause / Resume / End now.
+  `sponsor_live(surface)` hands the app the live one.
+- Counts only (`sponsor_stats`: views, seconds on screen, taps, per
+  campaign, person, day and placement; `note_sponsor` in batches,
+  `countSponsor` / `flushSponsorCounts` in `sponsors/sponsorApi.ts`);
+  nothing about a person goes to the sponsor, test accounts left out.
+- Fetch Trail's placements: "Presented by" under the title (the only link
+  before a run), an arch over the start and LED billboards every 500 m
+  (`addSponsorArch` / `addSponsorBillboard` in trailWorld.ts, the sign in
+  `ledText`), sponsor bones about every 350 m (+5 treats), all counted as
+  seen while within 45 m ahead (`sponsorSeen`); nothing to tap while
+  running. The crash card's "Visit & keep going" opens their page in the
+  in-app browser and, back from it, a free Golden Bone
+  (`sponsor_visit_continue`: once a run, Admin's number a day, one of the
+  run's Golden Bones). The after-run strip: their message and link, and
+  treats into the Treat jar for a look once a day (`sponsor_look_reward`;
+  `fetch_jar.gift`).
+- Admin → Publish → Fetch Trail sponsors (`SponsorCampaignsCard` editable:
+  new, edit, logo, dates, placements, rewards, Pause / End), and Overview →
+  Games → Fetch Trail sponsors (each campaign's report: people, seen, time
+  on screen, taps and rate, by placement, continues, treats).
+
 ## How to play
 
 A game's screen can show a "How to play" card (0336; Steve's sister, Dec

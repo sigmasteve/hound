@@ -72,7 +72,9 @@ export type TrailEvent =
   | { type: 'lanes'; n: LaneCount; from: LaneCount }
   // The squirrel chase: seconds left and how close you are (0 to 1).
   | { type: 'chase'; secs: number; close: number }
-  | { type: 'chaseEnd'; caught: boolean };
+  | { type: 'chaseEnd'; caught: boolean }
+  // A sponsor's bone picked up (0363): worth SPONSOR_BONE_TREATS.
+  | { type: 'sponsorBone' };
 
 const LANE = 1.45;
 const SPAWN_Z = 56;
@@ -86,7 +88,34 @@ const GX = 24;
 const GZ = 40;
 
 type ItemKind = 'log' | 'bush' | 'treat' | 'stick' | 'door' | 'fence' | 'root' | 'deco' | 'power';
-type Item = { obj: THREE.Object3D; kind: ItemKind; lanes: number[]; x: number; y: number; z: number; spin: number; door?: DoorKind; flap?: THREE.MeshBasicMaterial; power?: PowerKind };
+type Item = {
+  obj: THREE.Object3D;
+  kind: ItemKind;
+  lanes: number[];
+  x: number;
+  y: number;
+  z: number;
+  spin: number;
+  door?: DoorKind;
+  flap?: THREE.MeshBasicMaterial;
+  power?: PowerKind;
+  // A sponsor's piece (0363): its placement, and whether it's been seen yet.
+  sponsor?: SponsorPiece;
+  seen?: boolean;
+};
+// What a sponsor shows on the trail (Admin's placements), and what was seen.
+export type SponsorPiece = 'arch' | 'billboards' | 'bones';
+export interface TrailSponsor {
+  color: string;
+  sign: string;
+  arch: boolean;
+  billboards: boolean;
+  bones: boolean;
+}
+export type SponsorSeen = Record<SponsorPiece, { views: number; seconds: number }>;
+// A sponsor's sign and pieces count as seen while they're this close ahead.
+const SPONSOR_VIEW_Z = 45;
+const SPONSOR_BONE_TREATS = 5;
 type Bend = { X: number; Y: number; yaw: number };
 // A ribbon's sides from the trail's half width (w) and how much bridge (b).
 type Ribbon = { geo: THREE.BufferGeometry; sides: (w: number, b: number) => [number, number]; lift: number; colors: boolean };
@@ -124,6 +153,11 @@ export class TrailWorld {
   private nextRow = 22;
   private nextStick = 200;
   private nextPower = 150;
+  // A sponsor's billboards (every 500 m) and bones (every ~350 m), 0363.
+  private sponsor: TrailSponsor | null = null;
+  private nextBillboard = 80;
+  private nextSponsorBone = 160;
+  private sponsorSeenNow: SponsorSeen = { arch: { views: 0, seconds: 0 }, billboards: { views: 0, seconds: 0 }, bones: { views: 0, seconds: 0 } };
   private powerT: Record<PowerKind, number> = { double: 0, slow: 0, shield: 0 };
   private boardT = 0;
   private rocketT = 0;
@@ -359,12 +393,15 @@ export class TrailWorld {
 
   // A sign in LED dots (a phone's 3D can't draw text): over a dog door, or
   // by the trail before the lanes change.
-  private signMat(kind: DoorKind | `lanes${LaneCount}`) {
+  private signMat(kind: DoorKind | `lanes${LaneCount}` | 'sponsor') {
     if (!this.signMats[kind]) {
       const lanes = kind.startsWith('lanes') ? (Number(kind.slice(5)) as LaneCount) : null;
-      const p = lanes
-        ? drawSign(LANE_SIGNS[lanes], '#5a3d22', lanes === 4 ? '#8fe36b' : lanes === 2 ? '#7fe8ff' : '#ffd24a')
-        : drawSign(DOORS[kind as DoorKind].sign, '#1b1a2b', DOORS[kind as DoorKind].color);
+      const p =
+        kind === 'sponsor'
+          ? drawSign(ledText(this.sponsor?.sign ?? ''), '#14141f', '#ffffff')
+          : lanes
+            ? drawSign(LANE_SIGNS[lanes], '#5a3d22', lanes === 4 ? '#8fe36b' : lanes === 2 ? '#7fe8ff' : '#ffd24a')
+            : drawSign(DOORS[kind as DoorKind].sign, '#1b1a2b', DOORS[kind as DoorKind].color);
       const tex = new THREE.DataTexture(p.data, p.w, p.h, THREE.RGBAFormat);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.magFilter = THREE.NearestFilter;
@@ -749,6 +786,10 @@ export class TrailWorld {
     this.chase = null;
     Object.assign(this, { lx: 0, x: 0, y: 0, vy: 0, dist: 0, nextRow: 22, nextStick: 200, nextPower: 120 + Math.random() * 80, powerT: { double: 0, slow: 0, shield: 0 }, nextDoor: DOOR_FIRST, lastDoorAt: -1000, nextDeco: 0, zone: 3, aheadZone: 3, roomT: 0, boardT: 0, rocketT: 0, magnetT: 0, springT: 0, springJumps: 0, airJumps: 0, jumpBuf: 0, flipT: 0, safeT: 0, lastMeters: -1, downSaid: false });
     this.doors = { skip: 0, room: 0, squirrel: 0, caught: 0 };
+    this.nextBillboard = 80;
+    this.nextSponsorBone = 160 + Math.random() * 60;
+    this.sponsorSeenNow = { arch: { views: 0, seconds: 0 }, billboards: { views: 0, seconds: 0 }, bones: { views: 0, seconds: 0 } };
+    if (this.sponsor?.arch) this.addSponsorArch(16);
     this.paused = false;
     this.tint(null);
     this.running = true;
@@ -759,6 +800,17 @@ export class TrailWorld {
   }
 
   // The dog doors this run went through, for fetch_run_finish.
+  // The live sponsor's pieces on the trail (0363), or none.
+  setSponsor(s: TrailSponsor | null) {
+    this.sponsor = s;
+    delete this.signMats.sponsor;
+  }
+
+  // What the run showed of the sponsor: views and seconds on screen.
+  sponsorSeen(): SponsorSeen {
+    return this.sponsorSeenNow;
+  }
+
   doorsUsed(): DoorsUsed {
     return { ...this.doors };
   }
@@ -965,6 +1017,76 @@ export class TrailWorld {
     o.add(post, board);
     // At a bridge's edge, so it isn't standing in the stream.
     this.add(o, 'deco', [], -(halfWidth(n) + (n === 2 ? 0.3 : 1.0)), 0, z);
+  }
+
+  // A sponsor's arch over the start of the trail, in its colour, its name in
+  // LED dots across the top (0363).
+  private addSponsorArch(z: number) {
+    if (!this.sponsor) return;
+    const o = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: this.sponsor.color, roughness: 0.5 });
+    mat.userData.own = true;
+    const w = halfWidth(3) + 0.9;
+    for (const x of [-w, w]) {
+      const post = new THREE.Mesh(this.sg('Box', [0.3, 3.4, 0.3], () => new THREE.BoxGeometry(0.3, 3.4, 0.3)), mat);
+      post.position.set(x, 1.7, 0);
+      post.castShadow = true;
+      o.add(post);
+    }
+    const beam = new THREE.Mesh(this.sg('Box', [1, 0.9, 0.3], () => new THREE.BoxGeometry(1, 0.9, 0.3)), mat);
+    beam.scale.x = w * 2 + 0.3;
+    beam.position.y = 3.45;
+    o.add(beam);
+    const sm = this.signMat('sponsor');
+    const aw = Math.min(sm.userData.w * 0.045, w * 2 - 0.2);
+    const ah = (aw / sm.userData.w) * sm.userData.h;
+    const sign = new THREE.Mesh(this.sg('Plane', [aw, ah], () => new THREE.PlaneGeometry(aw, ah)), sm);
+    sign.position.set(0, 3.45, -0.17);
+    sign.rotation.y = Math.PI;
+    o.add(sign);
+    this.add(o, 'deco', [], 0, 0, z, { sponsor: 'arch' });
+  }
+
+  // A sponsor's billboard beside the trail (the screen's left), its name in
+  // LED dots on a board in its colour.
+  private addSponsorBillboard(z: number) {
+    if (!this.sponsor) return;
+    const o = new THREE.Group();
+    for (const x of [-0.9, 0.9]) {
+      const post = new THREE.Mesh(this.sg('Box', [0.14, 2.4, 0.14], () => new THREE.BoxGeometry(0.14, 2.4, 0.14)), this.railMat);
+      post.position.set(x, 1.2, 0);
+      o.add(post);
+    }
+    const frameMat = new THREE.MeshStandardMaterial({ color: this.sponsor.color, roughness: 0.6 });
+    frameMat.userData.own = true;
+    const sm = this.signMat('sponsor');
+    const bw = sm.userData.w * 0.045;
+    const bh = sm.userData.h * 0.045;
+    const frame = new THREE.Mesh(this.sg('Box', [1, 1, 0.1], () => new THREE.BoxGeometry(1, 1, 0.1)), frameMat);
+    frame.scale.set(bw + 0.3, bh + 0.3, 1);
+    frame.position.y = 2.6;
+    o.add(frame);
+    const board = new THREE.Mesh(this.sg('Plane', [bw, bh], () => new THREE.PlaneGeometry(bw, bh)), sm);
+    board.position.set(0, 2.6, -0.06);
+    board.rotation.y = Math.PI;
+    o.add(board);
+    const n = laneCount(this.dist + z);
+    this.add(o, 'deco', [], halfWidth(n) + (n === 2 ? 0.6 : 1.6), 0, z, { sponsor: 'billboards' });
+  }
+
+  // A sponsor's bone: a treat in its colour, worth SPONSOR_BONE_TREATS.
+  private addSponsorBone(z: number) {
+    if (!this.sponsor) return;
+    const mat = glow(this.sponsor.color);
+    mat.userData.own = true;
+    const b = this.treatObj();
+    b.traverse((m) => {
+      if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = mat;
+    });
+    b.scale.setScalar(2);
+    const c = laneCenters(this.dist + z);
+    const x = c[Math.floor(Math.random() * c.length)];
+    this.add(b, 'treat', [x], x, 0.8, z, { sponsor: 'bones' });
   }
 
   // The meadow's flowers beside the trail, the bridge's posts along its edges.
@@ -1394,6 +1516,15 @@ export class TrailWorld {
       if (!this.chase && this.roomT === 0 && this.rocketT === 0 && Math.abs(this.nextDoor - (this.dist + SPAWN_Z)) > 25) this.addPower(SPAWN_Z);
       this.nextPower += 250 + Math.random() * 100;
     }
+    // The sponsor's billboards every 500 m and bones about every 350 m.
+    if (this.sponsor?.billboards && this.dist >= this.nextBillboard) {
+      if (!lanesChangeNear(this.dist + SPAWN_Z)) this.addSponsorBillboard(SPAWN_Z);
+      this.nextBillboard += 500;
+    }
+    if (this.sponsor?.bones && this.dist >= this.nextSponsorBone) {
+      if (!this.chase && this.roomT === 0 && this.rocketT === 0 && Math.abs(this.nextDoor - (this.dist + SPAWN_Z)) > 25) this.addSponsorBone(SPAWN_Z - 3);
+      this.nextSponsorBone += 320 + Math.random() * 80;
+    }
     if (this.rocketT > 0) {
       this.y += (4 - this.y) * Math.min(1, dt * 4);
       this.vy = 0;
@@ -1430,8 +1561,16 @@ export class TrailWorld {
     }
     if (this.chase) this.stepChase(dt);
     const h = base + this.y;
+    const seenNow = new Set<SponsorPiece>();
     for (const it of this.items.slice()) {
       it.z -= mv;
+      if (it.sponsor && it.z > 0 && it.z < SPONSOR_VIEW_Z) {
+        seenNow.add(it.sponsor);
+        if (!it.seen) {
+          it.seen = true;
+          this.sponsorSeenNow[it.sponsor].views += 1;
+        }
+      }
       const pickup = it.kind === 'treat' || it.kind === 'stick';
       if (it.kind === 'power') it.spin += dt * 2;
       if (pickup) {
@@ -1448,7 +1587,9 @@ export class TrailWorld {
       if (near && inLane) {
         if (pickup && Math.abs(it.y - (h + 0.6)) < (it.kind === 'stick' ? 1.2 : 0.9)) {
           this.take(it);
-          this.onEvent({ type: 'treat', n: (it.kind === 'stick' ? 5 : 1) * (this.powerT.double > 0 ? 2 : 1) });
+          const worth = it.sponsor === 'bones' ? SPONSOR_BONE_TREATS : it.kind === 'stick' ? 5 : 1;
+          this.onEvent({ type: 'treat', n: worth * (this.powerT.double > 0 ? 2 : 1) });
+          if (it.sponsor === 'bones') this.onEvent({ type: 'sponsorBone' });
           continue;
         }
         if (it.kind === 'power') {
@@ -1496,9 +1637,22 @@ export class TrailWorld {
       }
       if (it.z < -6) this.take(it);
     }
+    for (const k of seenNow) this.sponsorSeenNow[k].seconds += dt;
     if (this.meters !== this.lastMeters) {
       this.lastMeters = this.meters;
       this.onEvent({ type: 'meters', m: this.meters });
     }
   }
+}
+
+// What the LED font can draw: capitals, digits and a few marks; a middle dot
+// becomes a dash.
+function ledText(t: string): string {
+  return t
+    .toUpperCase()
+    .replace(/[·•|]/g, '-')
+    .replace(/[^A-Z0-9 \-/.:!+&_]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24);
 }

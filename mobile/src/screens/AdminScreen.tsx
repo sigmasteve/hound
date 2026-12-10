@@ -151,6 +151,8 @@ import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
 import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
 import { PushAskAdminCard } from '../components/PushAskAdminCard';
 import { DailyReasonsAdminCard } from '../components/DailyReasonsAdminCard';
+import { SponsorCampaignsCard } from '../components/SponsorCampaignsCard';
+import { sponsorCampaignsSummary } from '../sponsors/sponsorApi';
 import { dailyReasonsSummary } from '../rank/moveBoardApi';
 import { pushAskSummary } from '../notifications/pushAsk';
 import { todayGamesSummary } from '../home/todayGames';
@@ -372,6 +374,7 @@ export function AdminScreen({
   const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
   const [pushAskLine, setPushAskLine] = useState<string | null>(null);
   const [dailyReasonsLine, setDailyReasonsLine] = useState<string | null>(null);
+  const [sponsorCampaignsLine, setSponsorCampaignsLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
   const [rouletteLine, setRouletteLine] = useState<string | null>(null);
@@ -1343,6 +1346,9 @@ export function AdminScreen({
                   <AdminFold title="Sports bonuses" summary={sportBonusLine ?? 'Strength workouts and game days in the sports games'}>
                     <SportBonusAdminCard onChanged={(o) => setSportBonusLine(sportBonusSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Fetch Trail sponsors" summary={sponsorCampaignsLine ?? 'Sponsors on Fetch Trail, and how they did'}>
+                    <SponsorCampaignsCard onChanged={(o) => setSponsorCampaignsLine(sponsorCampaignsSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Sponsors" summary={sponsorLine ?? 'Who sponsors what, and how it did'}>
                     <SponsorAdminCard onChanged={(o) => setSponsorLine(sponsorSummary(o))} />
                   </AdminFold>
@@ -1522,6 +1528,8 @@ export function AdminScreen({
               <>
                 {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
                 <DailyReasonsAdminCard editable />
+                {/* Fetch Trail sponsors (0363): time-limited campaigns, counted. */}
+                <SponsorCampaignsCard editable />
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>
                     <Text style={text.h4}>Global challenges</Text>

@@ -3,7 +3,7 @@ import type { PowerKind } from './powers';
 import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
-import { TrailWorld, type DoorsUsed, type TrailEvent, type TrailSpeed } from './trailWorld';
+import { TrailWorld, type DoorsUsed, type SponsorSeen, type TrailEvent, type TrailSponsor, type TrailSpeed } from './trailWorld';
 import type { GearKey } from './gear';
 import type { HoundLook, TrailLooks } from './trailLooks';
 
@@ -27,6 +27,9 @@ export interface TrailHandle {
   meters(): number;
   doors(): DoorsUsed;
   pause(on: boolean): void;
+  // A sponsor's pieces on the trail (0363), and what a run showed of them.
+  setSponsor(s: TrailSponsor | null): void;
+  sponsorSeen(): SponsorSeen;
 }
 
 export interface FetchTrail3DProps {
@@ -73,6 +76,8 @@ export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function 
       meters: () => world.meters,
       doors: () => world.doorsUsed(),
       pause: (on) => world.pause(on),
+      setSponsor: (sp) => world.setSponsor(sp),
+      sponsorSeen: () => world.sponsorSeen(),
     }),
     [world],
   );
