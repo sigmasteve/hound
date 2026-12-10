@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { ChallengeKind } from '../challenges/types';
+import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 
 // Clubs (0185): run clubs, cycling clubs, walking groups. Members post
 // challenges to their clubs; the rest of the club sees them and joins.
@@ -284,6 +285,8 @@ export async function newClubCode(id: string): Promise<string> {
 // via: where they joined from, for Admin (0252): the club's page or Needs you.
 export async function joinClubChallenge(clubId: string, challengeId: string, via?: 'needs_you'): Promise<void> {
   await rpc('join_club_challenge', via ? { p_club_id: clubId, p_challenge_id: challengeId, p_via: via } : { p_club_id: clubId, p_challenge_id: challengeId });
+  // A good moment to ask for notifications (0358).
+  offerPushAsk('joined', ASK_COPY.joined(null), 900);
 }
 
 // A club game waiting on you in Today's Needs you (0252): posted to one of

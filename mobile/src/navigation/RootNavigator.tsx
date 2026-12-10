@@ -77,6 +77,7 @@ import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { useAuth } from '../auth/AuthContext';
+import { PushAskHost } from '../components/PushAskHost';
 import { useHealthProvider } from '../health/HealthContext';
 import { useNotificationTaps } from '../notifications/notificationTaps';
 import { SetupWizardScreen } from '../onboarding/SetupWizardScreen';
@@ -1045,6 +1046,7 @@ export function RootNavigator() {
           </Stack.Group>
         )}
       </Stack.Navigator>
+      {status === 'signedIn' && <PushAskHost />}
     </NavigationContainer>
   );
 }

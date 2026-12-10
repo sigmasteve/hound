@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { ChallengeKind } from '../data/sampleData';
+import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 
 // Community challenges (K-04, 0152_community_challenges.sql): members
 // publish challenges anyone with the code, link or QR code can join.
@@ -170,6 +171,7 @@ export async function previewByCode(code: string): Promise<CodePreview | null> {
 export async function joinByCode(code: string): Promise<string | null> {
   const { data, error } = await client().rpc('join_by_code', { p_code: code });
   if (error) throw new Error(error.message);
+  if (data) offerPushAsk('joined', ASK_COPY.joined(null), 900);
   return (data as string | null) ?? null;
 }
 

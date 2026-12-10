@@ -28,7 +28,7 @@ export const REACH_LABEL: Record<PushReach, string> = {
 export const REACH_NOTE: Record<PushReach, string> = {
   reachable: 'Friend requests, turns, standings and reminders reach them.',
   pending: 'Their phone allows it; the app registers it the next time they open Hound.',
-  not_asked: 'Today asks them once they have a friend or a challenge.',
+  not_asked: 'The welcome wizard, Today’s card, and the moments after a Fetch Trail run, joining a challenge or Play your turns ask them.',
   denied: 'Only their phone’s Settings can turn it back on — Hound’s Settings shows them how.',
   unknown: 'Their app predates this — they’ll show up after opening the latest update.',
 };

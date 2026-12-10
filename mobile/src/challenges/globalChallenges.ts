@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { BingoCardType, ChallengeKind, DistanceGoalUnit, DistanceSource } from './types';
+import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 
 // Global Hound Challenges — see 0075_global_challenges.sql. An admin
 // publishes one to everyone; anyone signed in joins it from Today until
@@ -807,6 +808,8 @@ export function sponsorSummary(o: SponsorOverview): string {
 export async function joinGlobalChallenge(challengeId: string): Promise<void> {
   const { error } = await requireClient().rpc('join_global_challenge', { p_challenge_id: challengeId });
   if (error) throw new Error(error.message);
+  // A good moment to ask for notifications (0358).
+  offerPushAsk('joined', ASK_COPY.joined(null), 900);
 }
 
 export interface PublishGlobalInput {

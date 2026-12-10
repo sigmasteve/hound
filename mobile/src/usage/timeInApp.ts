@@ -48,6 +48,11 @@ function moved() {
   open.area = areaNow();
 }
 
+// The screen showing now (the push ask stays off the welcome wizard).
+export function currentRoute(): string | null {
+  return route;
+}
+
 // The root navigator's focused screen (RootNavigator).
 export function noteRoute(name: string | undefined) {
   if (!name || name === route) return;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PendingAction } from '../challenges/pendingActions';
 import { noteTodayTap } from './todayExtras';
+import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 
 // Play your turns (0279): each game that's waiting on you, one after
 // another. Today opens the first game's own screen; each time you come
@@ -43,6 +44,8 @@ export function finishPlayTurns(): void {
   if (!run) return;
   noteTodayTap('play_done');
   publish(null);
+  // A good moment to ask for notifications (0358).
+  offerPushAsk('turns', ASK_COPY.turns(), 1200);
 }
 
 export function stopPlayTurns(): void {

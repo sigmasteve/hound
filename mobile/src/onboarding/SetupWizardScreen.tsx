@@ -37,6 +37,7 @@ import { claimOnboardingReward, getOnboardingStatus } from './onboardingApi';
 import { markAskedForUsername, useUsernameForm, UsernameFields } from '../profiles/UsernameForm';
 import { setMyName } from '../profiles/supabaseProfile';
 import { askForPush, dismissPushOffer, getPushPermission } from '../notifications/pushPermission';
+import { notePushAsk } from '../notifications/pushAsk';
 import { UsesPicker, USE_CHOICES, type UseId } from './UsesStep';
 import { saveMyUses } from './myUses';
 import { setStrengthTarget } from '../move/moveApi';
@@ -175,7 +176,10 @@ export function SetupWizardScreen({
   const skip = () => {
     if (step === 'about' && user?.id) markAskedForUsername(user.id);
     // Counts as one of Today's offers, which asks again in a few days.
-    if (step === 'push') dismissPushOffer().catch(() => {});
+    if (step === 'push') {
+      dismissPushOffer().catch(() => {});
+      notePushAsk('wizard', 'later');
+    }
     next();
   };
 
@@ -335,6 +339,7 @@ function PushStep({ styles, onNext }: { styles: Styles; onNext: () => void }) {
   const { user } = useAuth();
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState(false);
+  useEffect(() => notePushAsk('wizard', 'shown'), []);
 
   const turnOn = async () => {
     if (!user?.id) {
@@ -342,7 +347,9 @@ function PushStep({ styles, onNext }: { styles: Styles; onNext: () => void }) {
       return;
     }
     setAsking(true);
+    notePushAsk('wizard', 'yes');
     const result = await askForPush(user.id).catch(() => null);
+    if (result === 'granted' || result === 'denied') notePushAsk('wizard', result);
     setAsking(false);
     if (result === 'granted' || result === null) onNext();
     else setRefused(true);
