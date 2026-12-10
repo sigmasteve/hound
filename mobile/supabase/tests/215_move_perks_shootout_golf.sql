@@ -29,19 +29,21 @@ insert into public.progress_snapshots (challenge_id, user_id, day, steps) values
 
 select is((select row(x.strength, x.strength_pts, x.move)::text from public.shootout_pace(:'so', :'ann', :'today') x), '(0,0,t)',
   'No strength Move points: no pace');
--- 20 minutes of strength: 2,000 strength Move points.
+-- 20 minutes of strength: 2,000 strength Move points. Each workout is
+-- today in New York, even when the tests run just after its midnight (CI at
+-- 05:18 UTC, Dec 2026: "40 minutes ago" was yesterday there).
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, duration_min)
-  values (:'ann', 'perk-1', 'Traditional Strength Training', now() - interval '40 minutes', 'Apple Health', 20);
+  values (:'ann', 'perk-1', 'Traditional Strength Training', greatest(now() - interval '40 minutes', (:'today'::date + time '00:01') at time zone 'America/New_York'), 'Apple Health', 20);
 select is((select row(x.strength, x.strength_pts)::text from public.shootout_pace(:'so', :'ann', :'today') x), '(1,2000)',
   '2,000 strength Move points: 10 off the keeper''s chance');
 select is((select x.strength from public.shootout_pace(:'ss', :'ann', :'today') x), 1,
   'A steps Shootout still takes the strength workout itself');
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, duration_min)
-  values (:'ann', 'perk-2', 'Functional Strength Training', now() - interval '10 minutes', 'Apple Health', 15);
+  values (:'ann', 'perk-2', 'Functional Strength Training', greatest(now() - interval '10 minutes', (:'today'::date + time '00:02') at time zone 'America/New_York'), 'Apple Health', 15);
 select is((select x.strength from public.shootout_pace(:'so', :'ann', :'today') x), 2, '3,500: 20 off');
 -- A ride is Move points, but not strength.
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, duration_min)
-  values (:'bob', 'perk-3', 'Cycling', now() - interval '30 minutes', 'Apple Health', 30);
+  values (:'bob', 'perk-3', 'Cycling', greatest(now() - interval '30 minutes', (:'today'::date + time '00:01') at time zone 'America/New_York'), 'Apple Health', 30);
 select is((select x.strength from public.shootout_pace(:'so', :'bob', :'today') x), 0, 'A ride isn''t strength');
 
 select tests.sign_in(:'ann');
