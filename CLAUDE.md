@@ -716,6 +716,20 @@ challenge's own sponsor (0111/0203).
   Sponsors on the games (the same card as the report, by sponsor). A new
   game that takes sponsors is a new surface: its placements in
   `SURFACE_PLACEMENTS`, its extras in the campaign editor.
+- A Global challenge's own sponsor (0111/0203) is picked from the same list
+  (0368, Steve, Dec 2026: "let Globals pick from the same sponsors"):
+  `challenges.sponsor_id`, with the sponsor's name, message, link, logo and
+  colour copied onto the challenge's sponsor columns as it's picked and by
+  `sponsor_sync` whenever the sponsor changes, so every read of a Global's
+  sponsor is as it was. The Global keeps only its own: where they show, the
+  sponsored hole, the finish message, the prize line. `SponsorEditor`
+  (Create, and the Global list's sponsor button on Admin) shows the sponsors
+  as chips (None, each one, + New sponsor; `listSponsors`,
+  `admin_sponsor_list`); a new one typed in joins the list. A name typed by
+  an older Admin links the sponsor of that name or makes one
+  (`challenge_sponsor_link`). A sponsor needn't have a link for a Global,
+  but needs one to go on a game. The Sponsors card lists each sponsor's
+  Globals too (`admin_sponsor_globals`).
 - `sponsor_campaigns`: a sponsor on a surface (`fetch_trail`; Hound
   Range's `range`, 0365): its sponsor (`sponsor_id`, with the sponsor's
   name, logo (the `sponsor-logos` bucket), colour, link and label, message

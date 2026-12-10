@@ -12,6 +12,7 @@ import { canAddPhoto, pickPhoto } from '../dogPhotos/dogPhotos';
 import { uploadSponsorLogo } from '../challenges/globalChallenges';
 import {
   getSponsorCampaigns,
+  getSponsorGlobals,
   PLACEMENT_LABEL,
   RANGE_TARGET_YARDS,
   saveSponsor,
@@ -23,6 +24,7 @@ import {
   SURFACE_PLACEMENTS,
   type Sponsor,
   type SponsorCampaign,
+  type SponsorGlobal,
   type SponsorOverview,
   type SponsorPlacement,
   type SponsorSurface,
@@ -75,7 +77,7 @@ function newSponsor(): SponsorDraft {
   return { name: '', logo: '', color: SPONSOR_COLORS[5], link: 'https://', label: 'See the offer', message: '', sign: '' };
 }
 function sponsorDraftOf(s: Sponsor): SponsorDraft {
-  return { id: s.id, name: s.name, logo: s.logo ?? '', color: s.color, link: s.link, label: s.label, message: s.message ?? '', sign: s.sign ?? '' };
+  return { id: s.id, name: s.name, logo: s.logo ?? '', color: s.color, link: s.link || 'https://', label: s.label, message: s.message ?? '', sign: s.sign ?? '' };
 }
 function newCampaign(sponsorId: string, surface: SponsorSurface): CampaignDraft {
   return {
@@ -115,8 +117,11 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
   const [campaignDraft, setCampaignDraft] = useState<CampaignDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // The Globals each sponsor is on (0368; empty before it).
+  const [globals, setGlobals] = useState<SponsorGlobal[]>([]);
 
   const load = useCallback(() => {
+    getSponsorGlobals().then(setGlobals);
     getSponsorCampaigns()
       .then((d) => {
         setData(d);
@@ -243,8 +248,9 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
         out.push({ sponsor: { id: k, name: c.name, logo: c.logo, color: c.color, link: c.link, label: c.label, message: c.message, sign: c.sign, archived: false }, campaigns: cs });
       }
     }
-    return editable ? out : out.filter((g) => g.campaigns.length > 0);
-  }, [data, editable]);
+    const withGlobals = out.map((g) => ({ ...g, globals: globals.filter((x) => x.sponsorId === g.sponsor.id) }));
+    return editable ? withGlobals : withGlobals.filter((g) => g.campaigns.length > 0 || g.globals.length > 0);
+  }, [data, editable, globals]);
 
   const sponsorEditor = sponsorDraft && (
     <View style={[styles.box, { borderColor: withAlpha(sponsorDraft.color, 0.6), gap: 10 }]}>
@@ -388,7 +394,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
       <Text style={text.h4}>Sponsors</Text>
       <Text style={styles.note}>
         {editable
-          ? 'Enter a sponsor once: its name, logo, colour and link. Then put it on a game, each with its own dates, where it shows and the game’s extras. One is live on a game at a time (the latest to start).'
+          ? 'Enter a sponsor once: its name, logo, colour and link. Then put it on a game, each with its own dates, where it shows and the game’s extras. One is live on a game at a time (the latest to start). A Global picks its sponsor from this list too, when it’s published or from its sponsor button.'
           : 'Each sponsor, and how it did on each game: people reached, times seen, time on screen and taps. Sponsors are set up in Publish.'}
       </Text>
       {error ? (
@@ -398,7 +404,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
       ) : (
         <View style={{ gap: 12 }}>
           {groups.length === 0 && !sponsorDraft ? <Text style={styles.note}>No sponsors yet.</Text> : null}
-          {groups.map(({ sponsor: s, campaigns }) => {
+          {groups.map(({ sponsor: s, campaigns, globals: onGlobals }) => {
             const realSponsor = !s.id.startsWith('name:');
             const editingThis = sponsorDraft?.id === s.id;
             const onNow = new Set(campaigns.filter((c) => c.status !== 'ended').map((c) => c.surface));
@@ -412,7 +418,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
                       {s.archived ? ' (archived)' : ''}
                     </Text>
                     <Text style={styles.small} numberOfLines={1}>
-                      {host(s.link)} · “{s.label}”
+                      {s.link ? `${host(s.link)} · “${s.label}”` : 'No link yet'}
                     </Text>
                   </View>
                   {editable && realSponsor && !editingThis ? (
@@ -439,8 +445,26 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
                     {campaignDraft?.id === c.id ? campaignEditor(s) : null}
                   </View>
                 ))}
+                {onGlobals.map((g) => (
+                  <View key={g.id} style={styles.campaign}>
+                    <View style={styles.headRow}>
+                      <Text style={[styles.label, { flex: 1 }]} numberOfLines={1}>
+                        Global · {g.name} · {STATUS_LABEL[g.status] ?? g.status}
+                      </Text>
+                      <Text style={styles.small}>
+                        {new Date(g.startsAt).toLocaleDateString()} – {new Date(g.endsAt).toLocaleDateString()}
+                      </Text>
+                    </View>
+                    <Text style={styles.small}>
+                      Seen {g.views.toLocaleString()} times · {g.taps.toLocaleString()} taps · where they show: the Global’s sponsor button; report: Overview → Games → Sponsors
+                    </Text>
+                  </View>
+                ))}
                 {editable && realSponsor && campaignDraft && !campaignDraft.id && campaignDraft.sponsorId === s.id ? campaignEditor(s) : null}
-                {editable && realSponsor && !s.archived && !campaignDraft ? (
+                {editable && realSponsor && !s.archived && !campaignDraft && !s.link ? (
+                  <Text style={styles.small}>Add their link (Edit) to put them on Fetch Trail or Hound Range.</Text>
+                ) : null}
+                {editable && realSponsor && !s.archived && !campaignDraft && !!s.link ? (
                   <View style={styles.btnRow}>
                     <Text style={styles.small}>Put on:</Text>
                     {SURFACES.filter((g) => !onNow.has(g)).map((g) => (
@@ -449,7 +473,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
                     {onNow.size === SURFACES.length ? <Text style={styles.small}>every game</Text> : null}
                   </View>
                 ) : null}
-                {editable && realSponsor && onNow.size === 0 && !editingThis ? (
+                {editable && realSponsor && onNow.size === 0 && !onGlobals.some((g) => g.status !== 'ended') && !editingThis ? (
                   <Pressable onPress={() => void run(() => setSponsorArchived(s.id, !s.archived))} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center' }}>
                     <Text style={styles.link}>{s.archived ? 'Bring back' : 'Archive this sponsor'}</Text>
                   </Pressable>

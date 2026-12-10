@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from './Text';
 import { TextField } from './TextField';
@@ -7,13 +7,19 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { canAddPhoto, pickPhoto } from '../dogPhotos/dogPhotos';
 import { uploadSponsorLogo, type ChallengeSponsor } from '../challenges/globalChallenges';
+import { listSponsors, type Sponsor } from '../sponsors/sponsorApi';
 
 // A Global challenge's sponsor, as an admin types it (0111, and 0203's
 // placements): the logo, name, link and message, then where they show.
 // Golf (the Hound Open) gets the course boards, a hole of their own and a
 // message at the finish. Used by Create and by Admin → Sponsors.
+// Since 0368 the sponsor is picked from the shared list (Admin → Publish →
+// Sponsors), or a new one typed in joins it; the Global keeps only where
+// they show and its own extras.
 
 export interface SponsorDraft {
+  // The shared sponsor picked (0368); null for one typed in.
+  sponsorId: string | null;
   name: string;
   message: string;
   url: string;
@@ -35,6 +41,7 @@ export const SPONSOR_COLORS = ['#f08a24', '#e5484d', '#3fb37f', '#3e8ed0', '#918
 
 export function emptySponsorDraft(): SponsorDraft {
   return {
+    sponsorId: null,
     name: '',
     message: '',
     url: '',
@@ -56,6 +63,7 @@ export function emptySponsorDraft(): SponsorDraft {
 export function draftFromSponsor(s: ChallengeSponsor | null): SponsorDraft {
   if (!s) return emptySponsorDraft();
   return {
+    sponsorId: s.sponsorId ?? null,
     name: s.name,
     message: s.message ?? '',
     url: s.url ?? '',
@@ -80,6 +88,7 @@ export function sponsorFromDraft(d: SponsorDraft, golf: boolean): ChallengeSpons
   const name = d.name.trim();
   if (!name) return null;
   return {
+    sponsorId: d.sponsorId,
     name,
     message: d.message.trim() || null,
     url: d.url.trim() || null,
@@ -98,11 +107,12 @@ export function sponsorFromDraft(d: SponsorDraft, golf: boolean): ChallengeSpons
 
 // Anything set beyond the plain line (0111): saved with the v2 call.
 export function usesPlacements(s: ChallengeSponsor): boolean {
-  return !!(s.logoUrl || s.presented || s.boards || s.hole != null || s.finishMessage || s.prizes || (s.color && s.color !== SPONSOR_COLORS[0]));
+  return !!(s.sponsorId || s.logoUrl || s.presented || s.boards || s.hole != null || s.finishMessage || s.prizes || (s.color && s.color !== SPONSOR_COLORS[0]));
 }
 
 // A sentence to show, or null when it's fine to save.
 export function sponsorDraftProblem(d: SponsorDraft): string | null {
+  if (d.sponsorId) return null;
   const name = d.name.trim();
   const anything = d.message.trim() || d.url.trim() || d.logoUrl.trim() || d.finishMessage.trim() || d.prizeNote.trim();
   if (!name) return anything ? 'Add the sponsor’s name, or clear the rest.' : null;
@@ -125,7 +135,40 @@ export function SponsorEditor({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [uploading, setUploading] = useState(false);
+  // The shared sponsors (0368); empty before it, or with none yet, and then
+  // it's typed in as before.
+  const [list, setList] = useState<Sponsor[]>([]);
+  const [typing, setTyping] = useState(!value.sponsorId && !!value.name.trim());
+  useEffect(() => {
+    let live = true;
+    listSponsors().then((l) => live && setList(l));
+    return () => {
+      live = false;
+    };
+  }, []);
   const set = (patch: Partial<SponsorDraft>) => onChange({ ...value, ...patch });
+  const picked = value.sponsorId ? list.find((x) => x.id === value.sponsorId) ?? null : null;
+  const mode: 'none' | 'pick' | 'new' = list.length === 0 || typing ? 'new' : value.sponsorId ? 'pick' : 'none';
+  const pick = (x: Sponsor) => {
+    setTyping(false);
+    set({ sponsorId: x.id, name: x.name, message: x.message ?? '', url: x.link, logoUrl: x.logo ?? '', color: x.color });
+  };
+  const blank = { sponsorId: null, name: '', message: '', url: '', logoUrl: '', color: SPONSOR_COLORS[0] };
+  const chip = (key: string, label: string, on: boolean, press: () => void, x?: Sponsor) => (
+    <Pressable
+      key={key}
+      onPress={press}
+      style={[styles.pickChip, on && styles.pickChipOn]}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
+    >
+      {x && <SponsorLogo sponsor={{ name: x.name, message: null, url: null, logoUrl: x.logo, color: x.color }} size={20} />}
+      <Text style={[styles.pickText, on && { color: colors.bg }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
   const preview: ChallengeSponsor = {
     name: value.name.trim() || 'Sponsor',
     message: null,
@@ -160,6 +203,43 @@ export function SponsorEditor({
 
   return (
     <View style={{ gap: 10 }}>
+      {list.length > 0 && (
+        <View style={styles.pickRow}>
+          {chip('none', 'None', mode === 'none', () => {
+            setTyping(false);
+            set(blank);
+          })}
+          {list.map((x) => chip(x.id, x.name, mode === 'pick' && value.sponsorId === x.id, () => pick(x), x))}
+          {chip('new', '+ New sponsor', mode === 'new', () => {
+            setTyping(true);
+            set(blank);
+          })}
+        </View>
+      )}
+      {mode === 'pick' && (
+        <View style={styles.pickedCard}>
+          <View style={styles.logoRow}>
+            <SponsorLogo sponsor={{ name: value.name, message: null, url: null, logoUrl: value.logoUrl || null, color: value.color }} size={40} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.label}>{value.name}</Text>
+              {!!value.message && <Text style={styles.note}>{value.message}</Text>}
+              {!!value.url && (
+                <Text style={styles.note} numberOfLines={1}>
+                  {value.url}
+                </Text>
+              )}
+            </View>
+          </View>
+          <Text style={styles.note}>
+            {picked || !list.length
+              ? 'Their name, logo, colour, link and message are the sponsor’s: change them in Admin → Publish → Sponsors, and they change everywhere they show.'
+              : 'Archived in Admin → Publish → Sponsors: it stays on this one.'}
+          </Text>
+        </View>
+      )}
+      {mode === 'new' && (
+      <>
+      {list.length > 0 && <Text style={styles.note}>A new sponsor joins the sponsors list, ready for other games.</Text>}
       <View style={styles.logoRow}>
         <Pressable
           onPress={canAddPhoto() ? pickLogo : undefined}
@@ -216,7 +296,11 @@ export function SponsorEditor({
         keyboardType="url"
         maxLength={300}
       />
+      </>
+      )}
 
+      {mode !== 'none' && (
+      <>
       <Text style={styles.heading}>Where they show</Text>
       {toggle('Presented by', 'On the title, Today and the leaderboard', value.presented, (v) => set({ presented: v }))}
       {golf && toggle('Boards on the course', 'Behind every green', value.boards, (v) => set({ boards: v }))}
@@ -282,6 +366,8 @@ export function SponsorEditor({
       <Text style={styles.note}>
         Sponsors see counts only (views and taps), never who played. A real prize is sent by the sponsor, not Hound.
       </Text>
+      </>
+      )}
     </View>
   );
 }
@@ -300,6 +386,21 @@ function makeStyles(colors: Palette) {
       justifyContent: 'center',
     },
     swatches: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    pickChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 36,
+      maxWidth: 220,
+      paddingHorizontal: 12,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: withAlpha(colors.text, 0.18),
+    },
+    pickChipOn: { backgroundColor: colors.text, borderColor: colors.text },
+    pickText: { flexShrink: 1, fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },
+    pickedCard: { gap: 8, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.05) },
     swatch: { width: 30, height: 30, borderRadius: 15 },
     swatchOn: { borderWidth: 3, borderColor: colors.text },
     heading: { fontFamily: font.headingSemibold, fontSize: 13, color: withAlpha(colors.text, 0.7), marginTop: 4 },

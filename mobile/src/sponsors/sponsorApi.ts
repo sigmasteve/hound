@@ -212,17 +212,7 @@ export async function getSponsorCampaigns(): Promise<SponsorOverview> {
   if (error) throw new Error(error.message);
   const d = (data ?? {}) as any;
   return {
-    sponsors: ((d.sponsors ?? []) as any[]).map((x) => ({
-      id: String(x.id),
-      name: String(x.name),
-      logo: x.logo ?? null,
-      color: x.color ?? '#1f9e8f',
-      link: String(x.link),
-      label: String(x.label ?? 'See the offer'),
-      message: x.message ?? null,
-      sign: x.sign ?? null,
-      archived: !!x.archived,
-    })),
+    sponsors: ((d.sponsors ?? []) as any[]).map(toSponsor),
     campaigns: ((d.campaigns ?? []) as any[]).map((c) => ({
       id: String(c.id),
       sponsorId: c.sponsorId ? String(c.sponsorId) : null,
@@ -260,6 +250,60 @@ export async function getSponsorCampaigns(): Promise<SponsorOverview> {
     })),
     week: { live: n(d.week?.live), people: n(d.week?.people), views: n(d.week?.views), seconds: n(d.week?.seconds), taps: n(d.week?.taps) },
   };
+}
+
+function toSponsor(x: any): Sponsor {
+  return {
+    id: String(x.id),
+    name: String(x.name),
+    logo: x.logo ?? null,
+    color: x.color ?? '#1f9e8f',
+    // A Global's sponsor needn't have a link (0368).
+    link: x.link ? String(x.link) : '',
+    label: String(x.label ?? 'See the offer'),
+    message: x.message ?? null,
+    sign: x.sign ?? null,
+    archived: !!x.archived,
+  };
+}
+
+// The sponsors to pick from (0368, not archived), for a Global's sponsor.
+// Empty before 0368 has run, so the editor falls back to typing one in.
+export async function listSponsors(): Promise<Sponsor[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('admin_sponsor_list');
+  if (error) return [];
+  return ((data ?? []) as any[]).map(toSponsor);
+}
+
+// Each Global with a sponsor from the list (0368), for the Sponsors card.
+export interface SponsorGlobal {
+  id: string;
+  name: string;
+  kind: string;
+  sponsorId: string;
+  startsAt: string;
+  endsAt: string;
+  status: 'live' | 'scheduled' | 'ended';
+  views: number;
+  taps: number;
+}
+
+export async function getSponsorGlobals(): Promise<SponsorGlobal[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('admin_sponsor_globals');
+  if (error) return [];
+  return ((data ?? []) as any[]).map((g) => ({
+    id: String(g.id),
+    name: String(g.name),
+    kind: String(g.kind),
+    sponsorId: String(g.sponsorId),
+    startsAt: String(g.startsAt),
+    endsAt: String(g.endsAt),
+    status: g.status,
+    views: n(g.views),
+    taps: n(g.taps),
+  }));
 }
 
 export interface SponsorInput {

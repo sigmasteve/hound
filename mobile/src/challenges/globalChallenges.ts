@@ -424,6 +424,8 @@ export interface ChallengeSponsor {
   finishLabel?: string | null;
   // "Prizes from …" on the prizes, with a line of the admin's own.
   prizes?: boolean;
+  // 0368: the shared sponsor it's from (Admin → Publish → Sponsors).
+  sponsorId?: string | null;
   prizeNote?: string | null;
 }
 
@@ -557,14 +559,22 @@ async function readSponsors(ids: string[]): Promise<Map<string, ChallengeSponsor
   const sponsors = new Map<string, ChallengeSponsor>();
   if (ids.length === 0) return sponsors;
   const client = requireClient();
-  // The placements (0203) when they're there; else just the line (0111).
+  // The shared sponsor (0368) and the placements (0203) when they're
+  // there; else just the line (0111).
   const first = await client
     .from('challenges')
-    .select(`id, sponsor_name, sponsor_message, sponsor_url, ${SPONSOR_V2_COLUMNS}`)
+    .select(`id, sponsor_id, sponsor_name, sponsor_message, sponsor_url, ${SPONSOR_V2_COLUMNS}`)
     .in('id', ids)
     .not('sponsor_name', 'is', null);
   let data: any[] | null = first.data as any[] | null;
   let error = first.error;
+  if (error) {
+    ({ data, error } = await client
+      .from('challenges')
+      .select(`id, sponsor_name, sponsor_message, sponsor_url, ${SPONSOR_V2_COLUMNS}`)
+      .in('id', ids)
+      .not('sponsor_name', 'is', null));
+  }
   if (error) {
     ({ data, error } = await client
       .from('challenges')
@@ -594,6 +604,7 @@ function rowToSponsor(r: any): ChallengeSponsor {
     finishLabel: r.sponsor_finish_label ?? null,
     prizes: !!r.sponsor_prizes,
     prizeNote: r.sponsor_prize_note ?? null,
+    sponsorId: r.sponsor_id ?? null,
   };
 }
 
@@ -681,6 +692,10 @@ export async function setChallengeSponsorV2(challengeId: string, sponsor: Challe
   const p = !sponsor || !name
     ? { name: null }
     : {
+        // Picked from the shared list (0368): the server copies its name,
+        // message, link, logo and colour on; the rest are sent for an
+        // older server.
+        ...(sponsor.sponsorId ? { sponsor_id: sponsor.sponsorId } : {}),
         name,
         message: sponsor.message?.trim() || null,
         url: sponsor.url?.trim() || null,
