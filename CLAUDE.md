@@ -1454,7 +1454,9 @@ Inside the scroll, in order:
      `home/todayPrefs.ts`), and tapping it opens Fasting.
    - The Move board (0359, while Admin has it on; "Daily reasons to open
      Hound" above): the morning check-in sits above Your day until it's
-     collected, then today's board sits right under Your day.
+     collected, then today's board sits right under Your day. While it's
+     on, the Move rank extra's tile doesn't show (the same board twice;
+     Steve, Dec 2026: "why 2 move cards").
    - The Kennel and Fetch Trail, two tiles side by side (0342's batch;
      Steve, Dec 2026: Fetch Trail is "pretty popular, so I want to make it
      more prominent"; option D of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY;

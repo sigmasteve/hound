@@ -3673,8 +3673,10 @@ export function HomeScreen({
   const smallTiles: { key: string; render: (wide: boolean) => React.ReactNode }[] = [
     // (Up next and Challenges are one card now, Your games, above these.)
     // Extras, only when turned on in Customize Today (0278): Monday until
-    // Tuesday noon last week's recap, else today's step rank.
-    ...(extras.rank && !(weeklyRecap && extras.week)
+    // Tuesday noon last week's recap, else today's step rank. Not while the
+    // Move board card (0359) is on Today: it's the same board, so the tile
+    // only repeated it (Steve, Dec 2026: "why 2 move cards").
+    ...(extras.rank && !(weeklyRecap && extras.week) && !checkin
       ? [
           {
             key: 'rank',
