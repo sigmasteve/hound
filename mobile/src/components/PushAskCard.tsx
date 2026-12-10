@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { BellRingingIcon } from 'phosphor-react-native';
@@ -6,6 +6,7 @@ import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { askForPush, dismissPushOffer } from '../notifications/pushPermission';
+import { notePushAsk } from '../notifications/pushAsk';
 
 // Today, for someone whose phone has never been asked about
 // notifications (src/notifications/pushPermission.ts). Says what they're
@@ -15,18 +16,22 @@ export function PushAskCard({ userId, onDone }: { userId: string; onDone: () => 
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [asking, setAsking] = useState(false);
+  useEffect(() => notePushAsk('today', 'shown'), []);
 
   const turnOn = async () => {
     setAsking(true);
+    notePushAsk('today', 'yes');
     // Whatever they pick, the phone won't offer its prompt again, so the
     // card's job is done.
-    await askForPush(userId);
+    const result = await askForPush(userId).catch(() => null);
+    if (result === 'granted' || result === 'denied') notePushAsk('today', result);
     setAsking(false);
     onDone();
   };
 
   const notNow = () => {
     dismissPushOffer();
+    notePushAsk('today', 'later');
     onDone();
   };
 

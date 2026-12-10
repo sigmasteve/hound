@@ -26,6 +26,7 @@ import { fetchScore, meterMultiplier } from './score';
 import type { FetchTrail3DProps, TrailHandle } from './FetchTrail3D';
 import type { CrashKind, TrailEvent } from './trailWorld';
 import { CAUGHT_TREATS, ROOM_SECONDS, SKIP_METERS, type DoorsUsed } from './trailPath';
+import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 
 // Fetch Trail (0325; Steve, Dec 2026; mock-up claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9):
 // your hound runs a trail in 3D, as often as you like. Swipe left or right
@@ -311,6 +312,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       const r = await finishRun(id, live.current.meters, live.current.treats, live.current.crash, live.current.doors, live.current.powers);
       say(`${CRASH[live.current.crash]}${r.newBest ? ' · a new best!' : ''}`, r.newBest);
       setResult({ score: r.score, meters: r.meters, treats: r.treats, newBest: r.newBest });
+      // A good moment to ask for notifications (0358), once the result shows.
+      if (r.score > 0) offerPushAsk('fetch_trail', ASK_COPY.fetchTrail(r.score), 1600);
     } catch {
       say(CRASH[live.current.crash]);
       setResult({ score: fetchScore(live.current.meters, live.current.treats), meters: live.current.meters, treats: live.current.treats, newBest: false });

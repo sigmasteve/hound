@@ -108,6 +108,12 @@ export async function shouldOfferPush(): Promise<boolean> {
   return !lastDismissedAt || Date.now() - lastDismissedAt >= REOFFER_AFTER_MS;
 }
 
+// When Today's card was last put off ("Not now"), so a moment's ask
+// (pushAsk.ts) doesn't follow it the same day.
+export async function lastPushOfferDismissedAt(): Promise<number | null> {
+  return (await readAskState()).lastDismissedAt;
+}
+
 export async function dismissPushOffer(): Promise<void> {
   const { dismissals } = await readAskState();
   try {

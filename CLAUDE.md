@@ -971,6 +971,25 @@ person's day, kept). Admin → Overview → Status → Time in Hound
 (`admin_time_in_app_person`). A new screen shows up by its route name.
 The privacy policy says so (site/privacy.html, "How you use the app").
 
+## Asking for notifications
+
+A push only reaches a phone that said yes (Dec 2026: 64 of 195 people had
+never been asked). Hound asks in the welcome wizard, on Today's card
+(PushAskCard, 4. below) and, since 0358 (Steve: "build the push ask"),
+right after a moment a push would follow up on: a Fetch Trail run, joining
+a challenge (`joinGlobalChallenge`, `joinByCode`, an accepted invite, a
+club's game) and finishing Play your turns. Anywhere calls
+`offerPushAsk(place, ASK_COPY...)` (`notifications/pushAsk.ts`) and
+`PushAskHost` (in RootNavigator) shows your hound and the moment's lines
+with Turn on / Not now, only while the phone has never been asked, once a
+place, 20 hours apart at least (Today's Not now included), never over the
+welcome wizard, and not after 4 Not nows. The lines promise only what
+Hound's pushes do (turns, standings, results, friends): a new push
+(someone passed you, beat your score) can change them. A new moment is a
+place in `note_push_ask`'s list and `PLACE_LABEL`. Admin → Overview →
+Status → Asking for notifications (`admin_push_ask_overview`: who pushes
+reach now, and each place's shown / Turn on / yes / no / Not now).
+
 ## Where people are
 
 Countries (0350, Steve, Dec 2026: "I'm going to get ready to market this

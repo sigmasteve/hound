@@ -19,6 +19,7 @@ import type {
 } from './types';
 import { addChecklistItems } from './checklistApi';
 import { daysToSend, rememberSent } from './sentDays';
+import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 
 function localDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -704,6 +705,8 @@ export const supabaseChallengesProvider: ChallengesProvider = {
 
     const { error: deleteError } = await client.from('challenge_invites').delete().eq('id', inviteId);
     if (deleteError) throw new Error(deleteError.message);
+    // A good moment to ask for notifications (0358).
+    offerPushAsk('joined', ASK_COPY.joined(null), 900);
   },
 
   async declineChallengeInvite(inviteId: string): Promise<void> {

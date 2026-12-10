@@ -149,6 +149,8 @@ import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
 import { WhereAdminCard } from '../components/WhereAdminCard';
 import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
 import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
+import { PushAskAdminCard } from '../components/PushAskAdminCard';
+import { pushAskSummary } from '../notifications/pushAsk';
 import { todayGamesSummary } from '../home/todayGames';
 import { moveRankSummary } from '../rank/moveRankApi';
 import { whereSummary } from '../admin/whereOverview';
@@ -366,6 +368,7 @@ export function AdminScreen({
   const [whereLine, setWhereLine] = useState<string | null>(null);
   const [moveRankLine, setMoveRankLine] = useState<string | null>(null);
   const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
+  const [pushAskLine, setPushAskLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
   const [rouletteLine, setRouletteLine] = useState<string | null>(null);
@@ -1215,6 +1218,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Offline mode" summary={offlineLine ?? 'Working without a connection, and syncing after'}>
                     <OfflineAdminCard onChanged={(o) => setOfflineLine(offlineSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Asking for notifications" summary={pushAskLine ?? 'Who pushes reach, and each place Hound asks'}>
+                    <PushAskAdminCard onChanged={(o) => setPushAskLine(pushAskSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Push reach" summary="Who pushes can reach">
                     <PushReachCard />
