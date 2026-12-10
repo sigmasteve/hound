@@ -388,8 +388,9 @@ export function RootNavigator() {
               )}
             </Stack.Screen>
             <Stack.Screen name="FetchTrail" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
-              {({ navigation }) => (
+              {({ navigation, route }) => (
                 <FetchTrailScreen
+                  ghostRun={route.params?.ghost}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onOpenShop={() => navigation.navigate('TrailShop')}
                 />

@@ -154,7 +154,8 @@ import { PuttAdminCard } from '../components/PuttAdminCard';
 import { getPuttOverview, puttSummary } from '../challenges/puttApi';
 import { BreakawayAdminCard } from '../components/BreakawayAdminCard';
 import { getBkOverview, bkSummary } from '../challenges/breakawayApi';
-import { getFetchOverview, fetchSummary } from '../fetchTrail/fetchApi';
+import { getFetchOverview, fetchSummary, getGhostOverview, ghostSummary } from '../fetchTrail/fetchApi';
+import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { MilesAdminCard } from '../components/MilesAdminCard';
 import { getMilesOverview, milesSummary } from '../challenges/handMilesApi';
@@ -381,6 +382,7 @@ export function AdminScreen({
   const [puttLine, setPuttLine] = useState<string | null>(null);
   const [bkLine, setBkLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
+  const [ghostLine, setGhostLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
   const [boutLine, setBoutLine] = useState<string | null>(null);
@@ -564,6 +566,9 @@ export function AdminScreen({
         .catch(() => {});
       getFetchOverview()
         .then((o) => o && setFetchLine(fetchSummary(o)))
+        .catch(() => {});
+      getGhostOverview()
+        .then((o) => o && setGhostLine(ghostSummary(o)))
         .catch(() => {});
       getMilesOverview()
         .then((o) => o && setMilesLine(milesSummary(o)))
@@ -1495,6 +1500,9 @@ export function AdminScreen({
                   <>
                   <AdminFold title="Fetch Trail" summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
                     <FetchTrailAdminCard onLoaded={(o) => setFetchLine(fetchSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Fetch Trail ghosts" summary={ghostLine ?? 'Races against a friend’s run or your own best'}>
+                    <FetchGhostAdminCard onLoaded={(o) => setGhostLine(ghostSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Kennel unlocks" summary={kennelUnlocksLine ?? 'Who has reached each level of the Kennel'}>
                     <KennelUnlocksAdminCard />

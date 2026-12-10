@@ -713,6 +713,31 @@ New trail objects use `this.sg(...)`, never a bare `new THREE.*Geometry`. Admin 
 Hound → Fetch Trail (`admin_fetch_overview`: Golden Bones used, by whom,
 the Bones, how much further, packs opened and bought from a run).
 
+Ghost mode (0372; Steve, Dec 2026: "Build out ghost mode in Fetch trail with
+a friend"): race a friend's run, or your own best, their hound a see-through
+lilac ghost with its name over it, on the very same trail. Every run has a
+seed (`fetch_runs.seed`), and the rows, fences and what's in them come from
+the seed and the distance only (`src/fetchTrail/ghost.ts`: `TrailPlan` fixes
+the row slots and fences along the trail, and each slot, stick, power-up and
+sponsor bone draws from `rngFor(seed, slot, salt)`), never from what happened
+before, so a +150 m door, a rocket or a treat room doesn't change what comes
+after. Anything new on the trail that's random draws from the plan's numbers
+the same way (decoration and the squirrel may use `Math.random`). While a run
+goes the phone keeps a trace (`TraceRecorder`: every 0.3 s of run time, paused
+and crashed time not counted: centiseconds, decimeters, lane x, treats,
+flags), sent with `fetch_run_finish` (`p_seed`, `p_trace`, `p_ghost`; checked
+by `fetch_trace_ok`, kept for each day's best, ghost wins (14 days) and the
+best ever). A race runs on the ghost's seed; the Ghost button by Board and
+Shop opens the picker (`fetch_ghosts`: who beat your ghost lately, to race
+back; friends' best today and best ever; your own best), `fetch_ghost` loads
+one (seed, trace, its hound's Kennel look), a banner over the trail says what
+to beat, a chip while running says how far ahead or behind and its score
+then, and the result says who won. Beating a friend's ghost tells them
+("Sam beat your ghost on Fetch Trail", `board_push` kind 'ghost', once a day,
+their Move board & Fetch Trail switch, Admin's `fetch_config.ghost_push`); the
+tap opens Fetch Trail with that run ready (`FetchTrail: { ghost }`). Admin →
+Overview → Hound → Fetch Trail ghosts (`admin_fetch_ghost_overview`).
+
 ## Sponsor campaigns
 
 One system for any game's sponsors (0363, Steve, Dec 2026: Fetch Trail

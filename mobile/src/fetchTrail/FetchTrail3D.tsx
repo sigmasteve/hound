@@ -14,8 +14,15 @@ import type { HoundLook, TrailLooks } from './trailLooks';
 // onEvent. preview: your hound turning on its board, for the Trail shop.
 
 export interface TrailHandle {
-  // Admin's pace for this run (fetch_state's speed).
-  start(speed?: TrailSpeed): void;
+  // Admin's pace for this run (fetch_state's speed), and the trail to run
+  // (a ghost's seed, 0372; else a new one).
+  start(speed?: TrailSpeed, seed?: number): void;
+  // The trail it ran and where the hound went (ghost.ts), for fetch_run_finish.
+  seed(): number;
+  trace(): number[];
+  // A run to race, see-through beside yours; null takes it away.
+  setGhost(g: { trace: number[]; look: HoundLook; name: string } | null): void;
+  ghostInfo(): { gap: number; dist: number; treats: number; done: boolean } | null;
   jump(): void;
   shift(dir: number): void;
   setLane(lane: number): void;
@@ -62,10 +69,14 @@ export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function 
   useImperativeHandle(
     ref,
     () => ({
-      start: (speed) => {
+      start: (speed, seed) => {
         if (speed) world.setSpeed(speed);
-        world.start();
+        world.start(seed);
       },
+      seed: () => world.seedOf,
+      trace: () => world.trace(),
+      setGhost: (g) => world.setGhost(g),
+      ghostInfo: () => world.ghostInfo(),
       jump: () => world.jump(),
       shift: (d) => world.shift(d),
       setLane: (l) => world.setLane(l),
