@@ -754,7 +754,12 @@ challenge's own sponsor (0111/0203).
   and sign copied on), start and end, the placements Admin ticked, free
   continues a day and treats for a look. One
   live a surface at a time (the latest to start); Pause / Resume / End now.
-  `sponsor_live(surface)` hands the app the live one.
+  `sponsor_live(surface)` hands the app the live one. The campaign editor
+  (Put on: a game, and each campaign's Edit) has "What they're paying" too
+  (Steve, Dec 2026: "add the price box to the game sponsor editor too"):
+  dollars and Agreed / Invoiced / Paid, saved as that campaign's
+  `sponsor_deals` price right after the campaign (cleared takes it off),
+  and filled in from `admin_sponsor_value` when editing.
 - Counts only (`sponsor_stats`: views, seconds on screen, taps, per
   campaign, person, day and placement; `note_sponsor` in batches,
   `countSponsor` / `flushSponsorCounts` in `sponsors/sponsorApi.ts`);
