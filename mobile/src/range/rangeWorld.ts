@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { drawSign } from '../components/lanes/ledBoard';
+import { drawFlag, drawSign } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { clubAngle, makeGolfer, type Golfer } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
@@ -50,9 +50,17 @@ export interface RangeView3D {
   goldenNext: boolean;
   // The club in hand (the caddie's pick, or yours).
   club: 'wedge' | 'iron' | 'driver';
+  // A finger is pulling to aim: the camera rises and moves in toward the
+  // spot (Steve, Dec 2026: "zoom in, a little, while aiming ... at least
+  // have the camera overhead a little"), then eases back for the swing.
+  aiming?: boolean;
 }
 
 const SKY_TOP = '#5fb4f0';
+// The bay's partitions: waist high and short.
+const PART_H = 1.15;
+const PART_D = 4.2;
+const PART_Z = 0.1;
 const SKY_LOW = '#d6eefc';
 const v3 = (p: [number, number, number]) => new THREE.Vector3(p[0], p[1], p[2]);
 
@@ -99,7 +107,7 @@ export class RangeWorld {
   private glows = new Map<number, THREE.Mesh>();
   private flags = new Map<number, THREE.Group>();
   // Each flag's sign width, to keep it readable from afar.
-  private flagWidth = new Map<number, number>();
+  private flagH = new Map<number, number>();
   private flagPos = new THREE.Vector3();
   private marks = new THREE.Group();
   private marksKey = '';
@@ -266,13 +274,15 @@ export class RangeWorld {
     bay.add(mat);
     const boards = boardTexture();
     const partMat = new THREE.MeshStandardMaterial({ map: boards, roughness: 0.7 });
+    // Low partitions, waist high and short, so the field shows past them
+    // (Steve, Dec 2026: "lower the walls of the bay and show more of the field").
     for (const sx of [-1, 1]) {
-      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, 6.5), partMat);
-      part.position.set(sx * 3.6, 1.6, -1.2);
+      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, PART_H, PART_D), partMat);
+      part.position.set(sx * 3.6, PART_H / 2, PART_Z);
       part.castShadow = true;
       bay.add(part);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 6.6), new THREE.MeshStandardMaterial({ color: '#2f6b3a' }));
-      cap.position.set(sx * 3.6, 3.25, -1.2);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, PART_D + 0.1), new THREE.MeshStandardMaterial({ color: '#2f6b3a' }));
+      cap.position.set(sx * 3.6, PART_H + 0.05, PART_Z);
       bay.add(cap);
     }
     const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#f2e6c9' }));
@@ -446,8 +456,8 @@ export class RangeWorld {
     // The next bays along, with their own buckets.
     const partMat = new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.7 });
     for (const x of [-10.8, -18, 10.8, 18]) {
-      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, 6.5), partMat);
-      part.position.set(x, 1.6, -1.2);
+      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, PART_H, PART_D), partMat);
+      part.position.set(x, PART_H / 2, PART_Z);
       bay.add(part);
     }
   }
@@ -543,14 +553,21 @@ export class RangeWorld {
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06 + t.yd / 2500, 0.06 + t.yd / 2500, tall + depth, 6), new THREE.MeshStandardMaterial({ color: '#f4f4f4' }));
     stick.position.y = (tall - depth) / 2;
     flag.add(stick);
+    // Dark yards on white, framed in the target's colour, tight round the
+    // number so it fills the flag (Steve, Dec 2026: "Flags can be a little
+    // larger with the number/distance on it ... make it so the contrast
+    // sticks out").
     const label = mine ? `${sponsor!.sign.slice(0, 12)} ${t.yd}` : String(t.yd);
-    const fw = (1.4 + t.yd * 0.022) * (mine ? 2.4 : 1);
-    const sign = this.sign(label, '#ffffff', fw, [fw / 2 - 0.05, tall - 0.2, 0], undefined, '#' + col.getHexString());
-    sign.position.y -= (fw * 11) / 80;
+    const px = drawFlag(label, '#' + col.getHexString());
+    const fh = 0.8 + t.yd * 0.008;
+    const fw = (fh * px.w) / px.h;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ map: ledTexture(px), toneMapped: false, side: THREE.DoubleSide }));
+    sign.rotation.y = Math.PI;
+    sign.position.set(fw / 2 - 0.05, tall - fh / 2, 0);
     flag.add(sign);
     g.add(flag);
     this.flags.set(t.yd, flag);
-    this.flagWidth.set(t.yd, fw);
+    this.flagH.set(t.yd, fh);
     this.root.add(g);
   }
 
@@ -592,7 +609,7 @@ export class RangeWorld {
       f.rotation.y = Math.sin(this.t * 1.3 + yd) * 0.08;
       f.getWorldPosition(this.flagPos);
       const dist = camera.position.distanceTo(this.flagPos);
-      f.scale.setScalar(Math.max(1, Math.min(4, (dist * 0.045) / (this.flagWidth.get(yd) ?? 3))));
+      f.scale.setScalar(Math.max(1, Math.min(4, (dist * 0.03) / (this.flagH.get(yd) ?? 1.5))));
     }
 
     // Today's balls where they stopped (rebuilt only when they change).
@@ -680,7 +697,12 @@ export class RangeWorld {
     let wantLook = v3(rest.look);
     // Still on the tee (the swing): the camera holds, so you see it.
     const struck = playMs != null && playMs >= lead;
-    if (p && struck && !landed && !done) {
+    if (!p && view.aim && view.aiming) {
+      // Up and in toward the spot, looking down on it a little more.
+      const a = view.aim;
+      wantPos = new THREE.Vector3(-a.x * 0.3, rest.pos[1] + 5 + a.d * 0.05, rest.pos[2] + a.d * 0.38);
+      wantLook = new THREE.Vector3(-a.x * 0.95, 0, a.d + 10);
+    } else if (p && struck && !landed && !done) {
       wantPos = new THREE.Vector3(bx * 0.6, Math.max(rest.pos[1], by * 0.7 + 3.5), Math.max(rest.pos[2], bz - 18));
       wantLook = new THREE.Vector3(bx, by * 0.6, bz + 30);
     } else if (p && struck) {

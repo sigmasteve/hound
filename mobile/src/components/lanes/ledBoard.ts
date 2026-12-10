@@ -149,6 +149,19 @@ export function drawSign(label: string, bg: string, fg: string): Pixels {
   return p;
 }
 
+// A flag (Hound Range's flagsticks; Steve, Dec 2026: "Flags can be a little
+// larger with the number/distance on it ... make it so the contrast sticks
+// out"): tight round the words so they fill it, dark on white, framed in the
+// band's colour with a thicker edge by the stick.
+export function drawFlag(label: string, band: string, fg = '#14181f', bg = '#ffffff'): Pixels {
+  const shown = label.slice(0, 20);
+  const w = textWidth(shown) + 8;
+  const p = canvas(w, 11, band);
+  rect(p, 3, 1, w - 4, 9, bg);
+  text(p, shown, 5, 2, fg);
+  return p;
+}
+
 // One letter on its own (Hound Pinball's lane lights, 0353): 5×7 dots in
 // a 7×9 square.
 export function drawGlyph(ch: string, bg: string, fg: string): Pixels {

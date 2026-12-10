@@ -588,6 +588,18 @@ stronger), the yards labelled down the right screen edge level with them
 (`yardRuler` in HoundRangeScreen, through the 3D resting camera or the 2D
 view; at rest only, far ones dropped where they'd crowd), and the target
 flags grow with distance from the camera, up to 4x, like Golf's pin.
+Less on screen (Steve, Dec 2026: "too much data/words around the screen"):
+the rule is a few words under the game's name (`GAME_SHORT`), the wind, Deck
+/ Ground and who swings are one row at the top right (the last two at rest
+only), and the aim is a small line at the top left while you pull. The
+"pull down" hint shows until this phone has pulled once (`hound.range.pulled`;
+Steve: "After the first hole, I know to pull down"). The bay's partitions are
+waist high and short so the field shows past them (`PART_H` in rangeWorld.ts),
+and while a finger is down the 3D camera rises and moves in toward the spot
+(`RangeView3D.aiming`; Steve: "zoom in, a little, while aiming"), easing back
+for the swing; the drag is Golf's pull, not read through the camera, so it
+can move. The flags are dark yards on white framed in the target's colour,
+tight round the number (`drawFlag` in ledBoard.ts).
 
 Who swings in 3D golf (0366; Steve, Dec 2026: "some users want a more
 human-centric experience potential with the club moving as well - can we
@@ -765,6 +777,15 @@ challenge's own sponsor (0111/0203).
   mid-swing), the back-wall boards, "Prizes from" with the prize note
   (`prize_note`) and their message and link after your last ball. Target
   hits and golden balls are counted from `range_balls.sponsor_id`.
+  A visit gives a ball (0369, Steve, Dec 2026: "by clicking it - shouldn't
+  something happen within the game or give a bonus"): tap the sponsor
+  between balls (the bay screen, "See the offer: +1 ball") or once you're
+  out of balls ("One more ball"), and back from their page you get
+  `range_config.sponsor_balls` more today, once a day (`range_sponsor_visit`,
+  `sponsor_rewards` kind 'ball' with its challenge; `range_allow` adds them;
+  `range_sponsor_offer` says whether it's still there). Admin sets the number
+  on the Hound Range card (0 is off); the report counts bonus balls and
+  visitors.
 - The report (Overview → Games → Sponsors on the games): each campaign's
   people, seen, time on screen, taps and rate, by placement, and the game's
   extras (continues and treats; target hits and golden balls).

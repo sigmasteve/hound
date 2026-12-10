@@ -41,6 +41,14 @@ export const GAME_LINE: Record<RangeGame, string> = {
   lit: 'One target is lit: the closer to its middle, the more.',
   long: 'Land in a target: its yards ÷ 4, twice that in a bull.',
 };
+// The rule in a few words, under the game's name (Steve, Dec 2026: "too
+// much data/words around the screen").
+export const GAME_SHORT: Record<RangeGame, string> = {
+  points: 'farther scores more, bull ×3',
+  around: 'in order, 25 to 200',
+  lit: 'closest to the lit one',
+  long: 'yards ÷ 4, bull ×2',
+};
 export const CLUB_NAME: Record<RangeClub, string> = { wedge: 'Wedge', iron: 'Iron', driver: 'Driver' };
 
 export interface RangeTarget {
@@ -401,6 +409,8 @@ export interface RangeConfig {
   golden_mult: number;
   sponsor_mult: number;
   paw_rate: number;
+  // Balls a visit to the sponsor's page gives, once a day (0369).
+  sponsor_balls?: number;
 }
 
 export interface RangeOverview {
@@ -470,4 +480,28 @@ export async function setRangeConfig(patch: Partial<RangeConfig>): Promise<Range
 
 export function rangeSummary(o: RangeOverview): string {
   return `${o.players7d} hit this week · ${o.balls7d.toLocaleString()} balls · ${o.rings7d.bull} bullseyes`;
+}
+
+// ── The sponsor's bonus ball (0369) ──
+// Tap the sponsor between balls or after your last one; back from their page,
+// a ball more today, once a day. Before 0369 (or with no sponsor) there's
+// no offer, and the tap only opens their page.
+
+export interface RangeSponsorOffer {
+  balls: number;
+  done: boolean;
+}
+
+export async function getRangeSponsorOffer(challengeId: string): Promise<RangeSponsorOffer> {
+  try {
+    const d = await rpc('range_sponsor_offer', { p_challenge: challengeId });
+    return { balls: num(d?.balls), done: !!d?.done };
+  } catch {
+    return { balls: 0, done: false };
+  }
+}
+
+export async function rangeSponsorVisit(challengeId: string): Promise<number> {
+  const d = await rpc('range_sponsor_visit', { p_challenge: challengeId });
+  return num(d?.balls);
 }

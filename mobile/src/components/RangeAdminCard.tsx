@@ -26,6 +26,7 @@ const FIELDS: { key: keyof RangeConfig; label: string }[] = [
   { key: 'golden_mult', label: 'The golden ball scores × (1 to 10)' },
   { key: 'sponsor_mult', label: 'The sponsor’s target scores × (1 to 10)' },
   { key: 'paw_rate', label: 'Points for 1 Paw Coin, in a Global (1 to 1,000)' },
+  { key: 'sponsor_balls', label: 'Bonus balls for a visit to the sponsor, once a day (0 to 5, 0 = off)' },
 ];
 
 export function rangeAdminLine(o: RangeOverview): string {
@@ -46,7 +47,7 @@ export function RangeAdminCard({ onChanged }: { onChanged?: (o: RangeOverview) =
       .then((d) => {
         setData(d);
         if (d?.config) {
-          setForm(Object.fromEntries(FIELDS.map((f) => [f.key, String(d.config[f.key])])));
+          setForm(Object.fromEntries(FIELDS.filter((f) => d.config[f.key] != null).map((f) => [f.key, String(d.config[f.key])])));
           changed.current?.(d);
         }
       })

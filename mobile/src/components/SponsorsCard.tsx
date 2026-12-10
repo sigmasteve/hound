@@ -368,7 +368,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
         </Text>
         <Text style={styles.small}>
           {c.surface === 'range'
-            ? `Target hits${c.target ? ` (the ${c.target})` : ''}: ${c.report.targetHits.toLocaleString()} · golden balls: ${c.report.goldenBalls.toLocaleString()}${c.prizeNote ? ` · prize note: “${c.prizeNote}”` : ''}`
+            ? `Target hits${c.target ? ` (the ${c.target})` : ''}: ${c.report.targetHits.toLocaleString()} · golden balls: ${c.report.goldenBalls.toLocaleString()} · bonus balls for a visit: ${c.report.bonusBalls.toLocaleString()} to ${c.report.visitors} people${c.prizeNote ? ` · prize note: “${c.prizeNote}”` : ''}`
             : `Visit & keep going: ${c.report.continues} · treats for a look: ${c.report.treats.toLocaleString()} to ${c.report.lookers} people`}
         </Text>
         {c.placements.map((p) => {
