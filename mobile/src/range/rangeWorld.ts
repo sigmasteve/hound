@@ -315,7 +315,7 @@ export class RangeWorld {
     const dot = new THREE.SphereGeometry(0.12, 8, 6);
     this.shared.push(dot);
     const dotMat = new THREE.MeshBasicMaterial({ color: '#fff7a8' });
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 12; i++) {
       const m = new THREE.Mesh(dot, dotMat);
       m.visible = false;
       this.aimDots.push(m);
@@ -648,11 +648,13 @@ export class RangeWorld {
     this.aimDots.forEach((m, i) => {
       m.visible = !!aim;
       if (!aim) return;
-      const k = (i + 0.7) / this.aimDots.length;
+      // Farther apart down the range, so they're even on screen.
+      const k = Math.pow((i + 1) / this.aimDots.length, 1.9);
       // From the tee (up on the deck, or on the mat) down to the spot.
       const up = this.lift * (1 - k) * (1 - k);
       m.position.set(-aim.x * k, 0.15 + up + Math.max(0, this.surfaceY(aim.d * k, aim.x * k)), aim.d * k);
-      m.scale.setScalar(Math.max(1, (aim.d * k + 8) / 12));
+      // One size on screen, near or far (Golf's fix: "the yellow line is also thick").
+      m.scale.setScalar(Math.max(0.6, camera.position.distanceTo(m.position) * 0.045));
     });
     if (aim) {
       this.aimRing.position.set(-aim.x, this.surfaceY(aim.d, aim.x) + 0.12, aim.d);
