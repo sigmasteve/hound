@@ -1658,7 +1658,7 @@ Inside the scroll, in order:
   itself (the Kennel and Fetch Trail, or its strip), one at a time with
   the rest dimmed, each with Skip and Next (Got it on the last;
   `note_today_tour`). The parts report where they are in the scroll
-  (`tourMark`); Today doesn't scroll while it shows.
+  (`tourMark`); Today still scrolls while it shows (the dimming and tip scroll with it), and it scrolls to the part again whenever the part moves (a card loading above it pushed Your day's tip under the tabs, and Today was stuck: Dec 2026).
 1. For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
    challenges it was put in (up to 3, once, on the first open after the
    welcome wizard), each with what to do now and Leave / Undo, until
