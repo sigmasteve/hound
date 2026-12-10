@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PauseIcon, ShoppingBagIcon, TrophyIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -29,6 +29,17 @@ import { CAUGHT_TREATS, ROOM_SECONDS, SKIP_METERS, type DoorsUsed } from './trai
 import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 import { getTrailTarget, type TrailTarget } from '../rank/moveBoardApi';
 import { localDayKey } from '../challenges/challengeDays';
+import {
+  countSponsor,
+  flushSponsorCounts,
+  getLiveSponsor,
+  openSponsor,
+  shows,
+  sponsorContinue,
+  sponsorLookReward,
+  type LiveSponsor,
+  type SponsorPlacement,
+} from '../sponsors/sponsorApi';
 
 // Fetch Trail (0325; Steve, Dec 2026; mock-up claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9):
 // your hound runs a trail in 3D, as often as you like. Swipe left or right
@@ -72,6 +83,16 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   const [meters, setMeters] = useState(0);
   const [treats, setTreats] = useState(0);
   const [golden, setGolden] = useState(0);
+  // The live sponsor (0363): its pieces on the trail, the chip, the crash
+  // card's free continue and the after-run strip; and this run's visit.
+  const [sponsor, setSponsor] = useState<LiveSponsor | null>(null);
+  const [visitUsed, setVisitUsed] = useState(false);
+  const sponsorViews = useRef<Set<string>>(new Set());
+  const seenSponsor = (placement: SponsorPlacement, key: string) => {
+    if (!sponsor || sponsorViews.current.has(key)) return;
+    sponsorViews.current.add(key);
+    countSponsor(sponsor.id, placement, { views: 1 });
+  };
   const [active, setActive] = useState<Partial<Record<GearKey, boolean>>>({});
   const [message, setMessage] = useState({ text: 'Tap Start · run as often as you like', good: false });
   const [packs, setPacks] = useState(false);
@@ -108,6 +129,9 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     getFetchState()
       .then(setSt)
       .catch(() => setSt(null));
+    getLiveSponsor('fetch_trail')
+      .then(setSponsor)
+      .catch(() => {});
     getTrailTarget(localDayKey(new Date()))
       .then(setTarget)
       .catch(() => {});
@@ -178,6 +202,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     return () => clearInterval(t);
   }, [phase, checkpoint]);
 
+  const sponsorRef = useRef<LiveSponsor | null>(null);
+  sponsorRef.current = sponsor;
   const onEvent = useCallback((e: TrailEvent) => {
     if (e.type === 'meters') {
       live.current.meters = e.m;
@@ -186,6 +212,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       live.current.treats += e.n;
       setTreats(live.current.treats);
       if (e.n === 5) say('Fetched the stick! +5 treats', true);
+    } else if (e.type === 'sponsorBone') {
+      say(`${sponsorRef.current?.name ?? 'Sponsor'} bone! Bonus treats`, true);
     } else if (e.type === 'boardLost') say('Board knocked off, still running!', true);
     else if (e.type === 'gearDone') setActive((a) => ({ ...a, [e.key]: false }));
     else if (e.type === 'power') {
@@ -256,6 +284,18 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       setResult(null);
       setPaused(false);
       setCount(null);
+      setVisitUsed(false);
+      trailRef.current?.setSponsor(
+        sponsor
+          ? {
+              color: sponsor.color,
+              sign: sponsor.sign,
+              arch: shows(sponsor, 'arch'),
+              billboards: shows(sponsor, 'billboards'),
+              bones: shows(sponsor, 'bones'),
+            }
+          : null,
+      );
       trailRef.current?.start(st.speed);
       setPhase('running');
       live.current.phase = 'running';
@@ -294,6 +334,8 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
   useEffect(() => () => {
     if (countTimer.current) clearInterval(countTimer.current);
   }, []);
+  // The sponsor's counts so far go when the screen closes (0363).
+  useEffect(() => () => flushSponsorCounts(), []);
   // Leaving Hound mid-run (a call, the home screen) pauses it.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (a) => {
@@ -310,9 +352,21 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
     end();
   };
 
+  // What the run showed of the sponsor, counted once it ends.
+  const countRunSponsor = () => {
+    const sp = sponsorRef.current;
+    const seen = trailRef.current?.sponsorSeen();
+    if (!sp || !seen) return;
+    for (const k of ['arch', 'billboards', 'bones'] as const) {
+      if (seen[k].views > 0 || seen[k].seconds > 0) countSponsor(sp.id, k, { views: seen[k].views, seconds: seen[k].seconds });
+    }
+    flushSponsorCounts();
+  };
+
   const end = async () => {
     const id = run.current;
     setPhase('over');
+    countRunSponsor();
     if (!id) return;
     run.current = null;
     try {
@@ -350,6 +404,44 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
       say(e instanceof Error ? e.message : 'Couldn’t use a Golden Bone.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  // "Visit & keep going" (0363): the sponsor's page, then a free Golden Bone.
+  const visitAndKeepGoing = async () => {
+    if (!run.current || !sponsor || busy) return;
+    setBusy(true);
+    try {
+      await openSponsor(sponsor, 'crash_visit');
+      const r = await sponsorContinue(sponsor.id, run.current);
+      setGolden(r.golden);
+      setVisitUsed(true);
+      setSponsor((s) => (s ? { ...s, continuesLeft: Math.max(0, s.continuesLeft - 1) } : s));
+      trailRef.current?.revive();
+      setPhase('running');
+      live.current.phase = 'running';
+      say(`Thanks to ${sponsor.name}: keep going!`, true);
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Couldn’t keep going.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The after-run strip: the sponsor's page, then the day's treats for a look.
+  const lookAtSponsor = async () => {
+    if (!sponsor) return;
+    await openSponsor(sponsor, 'after_run');
+    if (sponsor.lookDone || sponsor.lookTreats <= 0) return;
+    try {
+      const r = await sponsorLookReward(sponsor.id);
+      setSponsor((s) => (s ? { ...s, lookDone: true } : s));
+      if (r.treats > 0) {
+        say(`+${r.treats} treats in your jar, thanks to ${sponsor.name}`, true);
+        setSt((s) => (s ? { ...s, jar: { ...s.jar, balance: r.balance } } : s));
+      }
+    } catch {
+      // The offer ended meanwhile: nothing to give.
     }
   };
 
@@ -429,6 +521,20 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
                 ? `Best today ${(st?.best?.score ?? 0).toLocaleString()} · ${currencyName}: ${(st?.bones ?? 0).toLocaleString()} · Treats: ${(st?.jar?.balance ?? 0).toLocaleString()}`
                 : `Best today ${(st?.best?.score ?? 0).toLocaleString()}`}
             </Text>
+            {phase === 'ready' && shows(sponsor, 'chip') ? (
+              <Pressable
+                onPress={() => openSponsor(sponsor, 'chip')}
+                onLayout={() => seenSponsor('chip', 'chip')}
+                style={[styles.sponsorChip, { borderColor: withAlpha(sponsor.color, 0.5) }]}
+                accessibilityRole="link"
+                accessibilityLabel={`Presented by ${sponsor.name}. Opens their page`}
+              >
+                {sponsor.logo ? <Image source={{ uri: sponsor.logo }} style={styles.sponsorLogo} /> : <View style={[styles.sponsorDot, { backgroundColor: sponsor.color }]} />}
+                <Text style={styles.sponsorChipText} numberOfLines={1}>
+                  Presented by <Text style={{ fontFamily: font.headingSemibold, color: sponsor.color }}>{sponsor.name}</Text>
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
           {phase === 'ready' ? (
             // Before a run the run's numbers are all 0, so their place holds
@@ -590,6 +696,19 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
                 {result.meters.toLocaleString()} m · {result.treats} treats{st ? ` · ${placeLine(st)}` : ''}
               </Text>
             ) : null}
+            {shows(sponsor, 'after_run') ? (
+              <View style={[styles.sponsorRow, { borderColor: withAlpha(sponsor.color, 0.6) }]} onLayout={() => seenSponsor('after_run', `after-${result?.score ?? 0}-${meters}`)}>
+                {sponsor.logo ? <Image source={{ uri: sponsor.logo }} style={styles.sponsorLogo} /> : <View style={[styles.sponsorDot, { backgroundColor: sponsor.color }]} />}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.cardSub} numberOfLines={1}>Today’s trail by {sponsor.name}</Text>
+                  {sponsor.message ? <Text style={styles.cardTitle} numberOfLines={2}>{sponsor.message}</Text> : null}
+                  {sponsor.lookTreats > 0 && !sponsor.lookDone ? <Text style={styles.sponsorBonus}>+{sponsor.lookTreats} treats for a look</Text> : null}
+                </View>
+                <Pressable onPress={lookAtSponsor} style={[styles.sponsorBtn, { backgroundColor: sponsor.color }]} accessibilityRole="link">
+                  <Text style={styles.sponsorBtnText}>{sponsor.label}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <View style={styles.twoCol}>
               <Button label="Run again" variant="primary" onPress={start} disabled={busy || !st || st.enabled === false} style={{ flex: 1 }} />
               <Button label="Done" variant="secondary" onPress={onBack} style={{ flex: 1 }} />
@@ -617,6 +736,18 @@ export function FetchTrailScreen({ onBack, onOpenShop }: { onBack: () => void; o
                 disabled={busy}
               />
             )}
+            {price != null && shows(sponsor, 'crash_visit') && sponsor.continuesLeft > 0 && !visitUsed ? (
+              <View style={[styles.sponsorRow, { borderColor: withAlpha(sponsor.color, 0.6) }]} onLayout={() => seenSponsor('crash_visit', `crash-${run.current}-${golden}`)}>
+                {sponsor.logo ? <Image source={{ uri: sponsor.logo }} style={styles.sponsorLogo} /> : <View style={[styles.sponsorDot, { backgroundColor: sponsor.color }]} />}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.cardTitle}>Free from {sponsor.name}</Text>
+                  <Text style={styles.cardSub}>Visit their page, then keep going · once a run</Text>
+                </View>
+                <Pressable onPress={visitAndKeepGoing} disabled={busy} style={[styles.sponsorBtn, { backgroundColor: sponsor.color }]} accessibilityRole="button">
+                  <Text style={styles.sponsorBtnText}>Visit & keep going</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <View style={styles.twoCol}>
               <Button label={`Get more ${currencyName}`} variant="secondary" small onPress={openPacks} style={{ flex: 1 }} />
               <Button label="End run" variant="ghost" small onPress={end} style={{ flex: 1 }} />
@@ -761,6 +892,14 @@ function makeStyles(colors: Palette) {
     downCard: { marginHorizontal: 16, marginTop: 12, backgroundColor: 'rgba(20,20,32,0.96)', borderColor: '#ffd24a', borderWidth: 2, borderRadius: 16, padding: 14, gap: 10 },
     tilt: { position: 'absolute', right: 10, bottom: 10, minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(11,10,20,0.72)', justifyContent: 'center' },
     tiltText: { color: '#f2f1f8', fontSize: 13, fontFamily: font.headingSemibold },
+    sponsorChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8, marginTop: 2 },
+    sponsorChipText: { fontSize: 12, color: withAlpha(colors.text, 0.7), flexShrink: 1 },
+    sponsorLogo: { width: 22, height: 22, borderRadius: 5 },
+    sponsorDot: { width: 14, height: 14, borderRadius: 7 },
+    sponsorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 10 },
+    sponsorBtn: { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 },
+    sponsorBtnText: { color: '#ffffff', fontFamily: font.headingSemibold, fontSize: 13 },
+    sponsorBonus: { color: '#ffd24a', fontSize: 12, fontFamily: font.headingSemibold },
     card: { position: 'absolute', left: 16, right: 16, bottom: 56, backgroundColor: 'rgba(20,20,32,0.96)', borderColor: '#ffd24a', borderWidth: 2, borderRadius: 16, padding: 14, gap: 10 },
     cardTitle: { color: '#f2f1f8', fontSize: 16, fontFamily: font.headingSemibold, flexShrink: 1 },
     cardSub: { color: '#c9c5e6', fontSize: 12.5 },
