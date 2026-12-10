@@ -3437,7 +3437,11 @@ export function HomeScreen({
       noteTodayTour('shown');
     }
     scrollRef.current?.scrollTo({ y: Math.max(0, tourRect.y - 90), animated: true });
-  }, [tourShowing, tourAt]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Again whenever the part moves: Try this or the Move board's check-in
+    // can load after the tour shows and push Your day down, and the tip went
+    // with it, under the tabs, where Next and Skip couldn't be reached (an
+    // Android setup, Dec 2026).
+  }, [tourShowing, tourAt, tourRect?.y]); // eslint-disable-line react-hooks/exhaustive-deps
   const tourNext = () => {
     if (tourAt >= tourSteps.length - 1) {
       noteTodayTour('done');
@@ -3484,7 +3488,7 @@ export function HomeScreen({
       noteWhatsNew(wnTour.id, 'shown');
     }
     scrollRef.current?.scrollTo({ y: Math.max(0, wnRect.y - 90), animated: true });
-  }, [wnShowing, wnAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wnShowing, wnAt, wnRect?.y]); // eslint-disable-line react-hooks/exhaustive-deps
   const wnFinish = (what: 'done' | 'skip') => {
     if (!wnTour) return;
     noteWhatsNew(wnTour.id, what, what === 'skip' ? wnAt + 1 : undefined);
@@ -3828,7 +3832,10 @@ export function HomeScreen({
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.container}
-        scrollEnabled={!tourShowing}
+        // Today scrolls while a tour shows: the dimming and the tip are in
+        // the scroll with the part they point at, so they move together, and
+        // a tip that ends up off screen can always be scrolled to (a stuck
+        // tour, Dec 2026: Today wouldn't move and only a tab got away).
         onContentSizeChange={(w, h) => setScrollSize({ w, h })}
       >
       {/* A holiday theme (0184), when one's on: its countdown and garland
