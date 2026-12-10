@@ -155,7 +155,7 @@ import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
 import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
 import { PushAskAdminCard } from '../components/PushAskAdminCard';
 import { DailyReasonsAdminCard } from '../components/DailyReasonsAdminCard';
-import { SponsorCampaignsCard } from '../components/SponsorCampaignsCard';
+import { SponsorsCard } from '../components/SponsorsCard';
 import { sponsorCampaignsSummary } from '../sponsors/sponsorApi';
 import { dailyReasonsSummary } from '../rank/moveBoardApi';
 import { pushAskSummary } from '../notifications/pushAsk';
@@ -345,7 +345,6 @@ export function AdminScreen({
   const [pinballLine, setPinballLine] = useState<string | null>(null);
   const [rangeLine, setRangeLine] = useState<string | null>(null);
   const [golferLine, setGolferLine] = useState<string | null>(null);
-  const [rangeSponsorsLine, setRangeSponsorsLine] = useState<string | null>(null);
   const [puttLine, setPuttLine] = useState<string | null>(null);
   const [bkLine, setBkLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
@@ -1365,11 +1364,8 @@ export function AdminScreen({
                   <AdminFold title="Sports bonuses" summary={sportBonusLine ?? 'Strength workouts and game days in the sports games'}>
                     <SportBonusAdminCard onChanged={(o) => setSportBonusLine(sportBonusSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Fetch Trail sponsors" summary={sponsorCampaignsLine ?? 'Sponsors on Fetch Trail, and how they did'}>
-                    <SponsorCampaignsCard onChanged={(o) => setSponsorCampaignsLine(sponsorCampaignsSummary(o, 'fetch_trail'))} />
-                  </AdminFold>
-                  <AdminFold title="Hound Range sponsors" summary={rangeSponsorsLine ?? 'Sponsors on Hound Range, and how they did'}>
-                    <SponsorCampaignsCard surface="range" onChanged={(o) => setRangeSponsorsLine(sponsorCampaignsSummary(o, 'range'))} />
+                  <AdminFold title="Sponsors on the games" summary={sponsorCampaignsLine ?? 'Fetch Trail and Hound Range sponsors, and how they did'}>
+                    <SponsorsCard onChanged={(o) => setSponsorCampaignsLine(sponsorCampaignsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Sponsors" summary={sponsorLine ?? 'Who sponsors what, and how it did'}>
                     <SponsorAdminCard onChanged={(o) => setSponsorLine(sponsorSummary(o))} />
@@ -1550,10 +1546,8 @@ export function AdminScreen({
               <>
                 {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
                 <DailyReasonsAdminCard editable />
-                {/* Fetch Trail sponsors (0363): time-limited campaigns, counted. */}
-                <SponsorCampaignsCard editable />
-                {/* Hound Range sponsors (0365): a named target, the golden ball, the bay screen, the back wall, prizes and the finish. */}
-                <SponsorCampaignsCard editable surface="range" />
+                {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}
+                <SponsorsCard editable />
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>
                     <Text style={text.h4}>Global challenges</Text>
