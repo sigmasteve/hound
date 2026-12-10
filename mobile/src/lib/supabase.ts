@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 // Expo inlines EXPO_PUBLIC_* env vars into the JS bundle at build time (see
@@ -28,7 +28,9 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
         storage: AsyncStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        // Hound on the web: Google's sign-in comes back with the session in
+        // the address (supabaseAuth's signInWithGoogle).
+        detectSessionInUrl: Platform.OS === 'web',
       },
       // What this app can handle, so the server can keep older apps out
       // of things they'd crash on (0118_bingo_join_guard.sql).

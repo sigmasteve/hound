@@ -6,20 +6,27 @@ import App from './App';
 import { defineBackgroundSync } from './src/background';
 import { registerWidgets } from './src/widgets/registerWidgets';
 import { installCrashCatcher } from './src/diagnostics/lastCrash';
+import { frameOnWideScreen } from './src/web/webFrame';
 
-// A fatal JavaScript error is written down before the app closes, so Admin →
-// 1.3.0 checks can show it next time (Dec 2026).
-installCrashCatcher();
+// Hound on the web, on a computer: a phone-width frame of itself, and the
+// app runs in there (src/web/webFrame.ts).
+if (!frameOnWideScreen()) startHound();
 
-// The background sync task has to be defined before the app starts, so
-// a background wake-up (with no screen open) can find it.
-defineBackgroundSync();
+function startHound() {
+  // A fatal JavaScript error is written down before the app closes, so Admin →
+  // 1.3.0 checks can show it next time (Dec 2026).
+  installCrashCatcher();
 
-// The home screen widgets (src/widgets): Android draws them through the app
-// even when it's closed, and iPhone gets their layouts from it.
-registerWidgets();
+  // The background sync task has to be defined before the app starts, so
+  // a background wake-up (with no screen open) can find it.
+  defineBackgroundSync();
 
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
-registerRootComponent(App);
+  // The home screen widgets (src/widgets): Android draws them through the app
+  // even when it's closed, and iPhone gets their layouts from it.
+  registerWidgets();
+
+  // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
+  // It also ensures that whether you load the app in Expo Go or in a native build,
+  // the environment is set up appropriately
+  registerRootComponent(App);
+}

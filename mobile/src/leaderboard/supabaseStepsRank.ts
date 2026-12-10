@@ -1,3 +1,4 @@
+import { WEB } from '../web/webReadOnly';
 import { supabase } from '../lib/supabase';
 import { localDayKey } from '../goals/goals';
 
@@ -23,6 +24,7 @@ export interface StepRank {
 // day before, which turned over at 7 or 8pm in the US and sent evening
 // steps to tomorrow). Safe to call on every Home load: it's an upsert.
 export async function recordDailyStepTotal(userId: string, steps: number): Promise<void> {
+  if (WEB) return;
   const client = requireClient();
   const day = localDayKey(new Date());
   const { error } = await client
@@ -40,6 +42,7 @@ export async function recordDailyStepTotal(userId: string, steps: number): Promi
 // evening open in the US can be refused: the next morning's gets it.
 // Only ever a higher count than the one saved.
 export async function recordYesterdayStepTotal(userId: string, steps: number): Promise<void> {
+  if (WEB) return;
   if (!(steps > 0)) return;
   const client = requireClient();
   const d = new Date();

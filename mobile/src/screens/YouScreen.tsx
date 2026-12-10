@@ -158,7 +158,7 @@ export function YouScreen({
 
   const level = houndScore ? levelProgressForXp(houndScore.xpTotal) : null;
   const healthSource =
-    health.platform === 'ios' ? 'Apple Health' : health.platform === 'android' ? 'Health Connect' : 'Sample data';
+    health.platform === 'ios' ? 'Apple Health' : health.platform === 'android' ? 'Health Connect' : health.platformLabel;
 
   // Connected or not is what people need from this row; on iPhone,
   // HealthKit only says whether it was ever asked (iosProvider.ts).

@@ -52,6 +52,8 @@ export async function setPushEnabled(userId: string, enabled: boolean): Promise<
 // bonus popup, the Today card — gets registered, not just one that
 // flipped a Settings toggle.
 export async function registerForPushNotifications(userId: string): Promise<void> {
+  // Hound on the web: pushes come to the Hound app on your phone.
+  if (Platform.OS === 'web') throw new Error('Notifications come to the Hound app on your phone.');
   // Push tokens aren't meaningful on a simulator/emulator — same "no real
   // sensor to read here" shape as src/health's mock fallback.
   if (!Device.isDevice) {
