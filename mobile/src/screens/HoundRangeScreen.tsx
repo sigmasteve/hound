@@ -427,19 +427,15 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
             </Text>
           </View>
         )}
-        {/* The yards down both edges, level with the lines on the grass
-            (Steve, Dec 2026: "add distance on the sides"); at rest only, as
-            the camera moves in flight. */}
+        {/* The yards down the right edge, level with the lines on the grass
+            (Steve, Dec 2026: "add distance on the sides"; one side, "both
+            sides ... crowds it up"); at rest only, as the camera moves in
+            flight. */}
         {size.w > 0 && (phase === 'ready' || phase === 'meter') &&
           yardRuler(size.w, size.h, Three ? level : null).map((r) => (
-            <React.Fragment key={r.d}>
-              <View style={[styles.yd, { left: 0, top: r.y - 10 }]} pointerEvents="none">
-                <Text style={styles.ydText}>{r.d}</Text>
-              </View>
-              <View style={[styles.yd, styles.ydRight, { right: 0, top: r.y - 10 }]} pointerEvents="none">
-                <Text style={styles.ydText}>{r.d}</Text>
-              </View>
-            </React.Fragment>
+            <View key={r.d} style={[styles.yd, { right: 0, top: r.y - 9 }]} pointerEvents="none">
+              <Text style={styles.ydText}>{r.d}</Text>
+            </View>
           ))}
         <View style={styles.wind} pointerEvents="none">
           <WindIcon size={14} color="#fff" />
@@ -599,9 +595,8 @@ function makeStyles(colors: Palette) {
     ballText: { fontFamily: font.headingSemibold, fontSize: 10.5, color: colors.text },
     range: { flex: 1, marginTop: 6, overflow: 'hidden' },
     wind: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
-    yd: { position: 'absolute', minWidth: 34, height: 20, paddingHorizontal: 5, justifyContent: 'center', alignItems: 'center', borderTopRightRadius: 6, borderBottomRightRadius: 6, backgroundColor: 'rgba(20,28,40,0.72)' },
-    ydRight: { borderTopRightRadius: 0, borderBottomRightRadius: 0, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },
-    ydText: { color: '#fff', fontSize: 12, fontFamily: font.headingSemibold },
+    yd: { position: 'absolute', minWidth: 30, height: 18, paddingHorizontal: 4, justifyContent: 'center', alignItems: 'center', borderTopLeftRadius: 6, borderBottomLeftRadius: 6, backgroundColor: 'rgba(20,28,40,0.6)' },
+    ydText: { color: '#fff', fontSize: 11.5, fontFamily: font.headingSemibold },
     hint: { position: 'absolute', left: 16, right: 16, bottom: 60, padding: 10, borderRadius: 12, backgroundColor: 'rgba(20,28,40,0.75)' },
     hintText: { color: '#fff', fontSize: 13.5, textAlign: 'center' },
     pullInfo: { position: 'absolute', left: 60, right: 10, top: 124, padding: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.75)' },
