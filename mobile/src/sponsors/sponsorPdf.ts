@@ -14,6 +14,7 @@ import {
   type PlacementCount,
   type SponsorFullReport,
 } from './sponsorReport';
+import { DEAL_STATUS_WORD, money, valueLines, type SponsorValue } from './sponsorMoney';
 
 // A sponsor's report as a PDF to send them (0370; Steve, Dec 2026: "make a
 // shareable PDF"): their colour across the top with their logo and name,
@@ -217,7 +218,40 @@ async function loadLogo(doc: PDFDocument, url: string | null): Promise<PDFImage 
   }
 }
 
-export async function buildSponsorPdf(r: SponsorFullReport): Promise<Uint8Array> {
+// What they paid and what each thing brought (0371), when Share PDF is asked
+// to include it: the totals, the cost a person reached, a 1,000 views and a
+// link tap, and a row per priced thing over its whole run.
+function valueSection(c: Ctx, v: SponsorValue) {
+  const cur = v.currency;
+  const lines = valueLines(v.booked, v.people, v.views, v.taps, cur);
+  section(c, 'What it cost, and what it brought');
+  tiles(c, [
+    [money(v.booked, cur), 'invested'],
+    [lines.perPerson, 'a person reached'],
+    [lines.perThousand, 'a 1,000 views'],
+    [lines.perTap, 'a link tap'],
+  ]);
+  const rows = v.items.filter((i) => i.amount != null);
+  const cols = [M + 230, M + 300, M + 360, M + 420, M + 470];
+  room(c, 20);
+  const hy = c.y - 10;
+  text(c, 'What it was for', M, hy, 8, { bold: true, color: SOFT });
+  ['Price', 'People', 'Seen', 'Taps', 'A person'].forEach((h, i) => text(c, h, cols[i], hy, 8, { bold: true, color: SOFT }));
+  c.y -= 16;
+  for (const i of rows) {
+    room(c, 18);
+    const y = c.y - 10;
+    const name = i.kind === 'game' ? surfaceName(i.name as never) : i.kind === 'other' ? i.label ?? 'Other' : i.name;
+    text(c, `${i.kind === 'global' ? 'Global · ' : ''}${name}${i.status ? ` (${DEAL_STATUS_WORD[i.status]})` : ''}`, M, y, 9, { maxW: 220 });
+    const vl = valueLines(i.amount ?? 0, i.people, i.views, i.taps, cur);
+    const vals = [money(i.amount ?? 0, cur), i.kind === 'other' ? '' : num(i.people), i.kind === 'other' ? '' : num(i.views), i.kind === 'other' ? '' : num(i.taps), i.kind === 'other' ? '' : vl.perPerson];
+    vals.forEach((t, k) => text(c, t, cols[k], y, 9, { maxW: 64 }));
+    c.y -= 15;
+  }
+  para(c, 'Each price is set against everything that game or Global brought over its whole run, whatever dates the rest of this report covers.', 8.5);
+}
+
+export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue | null = null): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(safe(`${r.sponsor.name} sponsor report`));
   doc.setAuthor('Hound');
@@ -266,6 +300,8 @@ export async function buildSponsorPdf(r: SponsorFullReport): Promise<Uint8Array>
     c,
     `On ${where.join(' and ') || 'Hound'}${r.totals.seconds > 0 ? `, on screen for ${timeWords(r.totals.seconds)} in all (time is counted on the games)` : ''}. People reached counts each person once, however often they saw ${r.sponsor.name}.`,
   );
+
+  if (value && value.booked > 0) valueSection(c, value);
 
   section(c, 'Day by day');
   chart(c, r.days);
@@ -330,8 +366,8 @@ export async function buildSponsorPdf(r: SponsorFullReport): Promise<Uint8Array>
 }
 
 // Builds it and opens the share sheet (Mail, Messages, Save to Files...).
-export async function shareSponsorPdf(r: SponsorFullReport): Promise<void> {
-  const bytes = await buildSponsorPdf(r);
+export async function shareSponsorPdf(r: SponsorFullReport, value: SponsorValue | null = null): Promise<void> {
+  const bytes = await buildSponsorPdf(r, value);
   const name = `${safe(r.sponsor.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Sponsor'}-Hound-report-${r.to.slice(0, 10)}.pdf`;
   if (Platform.OS === 'web') {
     const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });

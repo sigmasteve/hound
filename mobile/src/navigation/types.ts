@@ -137,6 +137,8 @@ export type RootStackParamList = {
   HoundRange: { challengeId: string };
   // A sponsor's report and its PDF (0370), from Admin.
   SponsorReport: { sponsorId: string };
+  // Every sponsor's money (0371), from Admin.
+  SponsorFinance: undefined;
   // Hound Bout, in the ring (0225): throwing, or slipping what's incoming.
   // kind 'titlebout': the Title Bout (0227), in the same ring.
   BoutRing: { challengeId: string; mode?: 'throw' | 'slip'; kind?: 'bout' | 'titlebout' };

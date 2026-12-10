@@ -803,6 +803,26 @@ challenge's own sponsor (0111/0203).
   last 30 days with no PDF sent since (`due`; `note_sponsor_report` logs
   opens and PDFs in `sponsor_report_log`). Counts only, test accounts left
   out.
+- What they paid (0371, Steve, Dec 2026: "add a place for cost/pricing for
+  each challenge that the sponsor participated in ... what they paid and
+  the activity generated. This will help in understanding their value"):
+  `sponsor_deals`, a price for each thing a sponsor bought (a game's
+  campaign, a Global, or a payment on its own like a package; one per game
+  or Global), Agreed / Invoiced / Paid with its dates and a note, in cents.
+  Admin only, its own table: a Global's row is readable by anyone signed in,
+  so a price never goes on it. Set on the sponsor's report ("What they
+  paid": each thing with its price or Set price, + Add a payment;
+  `SponsorDealSheet`, `admin_save_sponsor_deal` / `_delete_`), which shows
+  booked, paid, owed and the cost a person reached, a 1,000 views and a link
+  tap (`admin_sponsor_value`: each price against everything that thing
+  brought over its whole run, not the date chips; `sponsor_item_reach`).
+  Share PDF carries it while "Put the price and its value in the PDF" is on
+  ("What it cost, and what it brought"). Sponsor finances
+  (`SponsorFinanceScreen`, route `SponsorFinance`, from the Sponsor reports
+  fold; `admin_sponsor_finance`): booked, paid, owed, overdue, what's owed
+  oldest invoice first, each sponsor's spend against its reach, the last 12
+  months. Needs you shows an invoice unpaid 30 days on. One currency for now
+  (`currency`, USD unless set; totals don't split by currency).
 
 ## How to play
 

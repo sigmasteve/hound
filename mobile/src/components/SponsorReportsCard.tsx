@@ -47,8 +47,12 @@ export function SponsorReportsCard({ onChanged }: { onChanged?: (rows: SponsorIn
     <Card style={{ gap: 10 }} elevated={false}>
       <Text style={text.h4}>Sponsor reports</Text>
       <Text style={styles.note}>
-        Each sponsor’s report: every game it’s on and every Global it sponsors, for any dates, with Share PDF to send them. Counts only.
+        Each sponsor’s report: every game it’s on and every Global it sponsors, for any dates, with what they paid and Share PDF to send them.
       </Text>
+      <Pressable onPress={() => navigation.navigate('SponsorFinance')} style={styles.finance} accessibilityRole="button">
+        <Text style={styles.financeText}>Sponsor finances: paid, owed and their value</Text>
+        <CaretRightIcon size={16} color={colors.accentActive} />
+      </Pressable>
       {error ? (
         <Text style={styles.note}>{error}</Text>
       ) : !rows ? (
@@ -94,6 +98,8 @@ function makeStyles(colors: Palette) {
     note: { fontSize: 12.5, lineHeight: 18, color: withAlpha(colors.text, 0.6) },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.12) },
     logo: { width: 34, height: 34, borderRadius: 8 },
+    finance: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.12) },
+    financeText: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.accentActive },
     name: { fontFamily: font.headingSemibold, fontSize: 14.5, color: colors.text },
     line: { fontSize: 12.5, color: withAlpha(colors.text, 0.62) },
   });
