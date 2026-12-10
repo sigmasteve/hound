@@ -1,6 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 import { Text } from './Text';
 import { Card } from './Card';
 import { Button } from './Button';
@@ -117,6 +119,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
   const [campaignDraft, setCampaignDraft] = useState<CampaignDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   // The Globals each sponsor is on (0368; empty before it).
   const [globals, setGlobals] = useState<SponsorGlobal[]>([]);
 
@@ -421,6 +424,9 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
                       {s.link ? `${host(s.link)} · “${s.label}”` : 'No link yet'}
                     </Text>
                   </View>
+                  {realSponsor && !editingThis ? (
+                    <Button label="Report" small variant="secondary" onPress={() => navigation.navigate('SponsorReport', { sponsorId: s.id })} />
+                  ) : null}
                   {editable && realSponsor && !editingThis ? (
                     <Button label="Edit" small variant="secondary" disabled={busy} onPress={() => setSponsorDraft(sponsorDraftOf(s))} />
                   ) : null}
@@ -456,7 +462,7 @@ export function SponsorsCard({ editable = false, onChanged }: { editable?: boole
                       </Text>
                     </View>
                     <Text style={styles.small}>
-                      Seen {g.views.toLocaleString()} times · {g.taps.toLocaleString()} taps · where they show: the Global’s sponsor button; report: Overview → Games → Sponsors
+                      Seen {g.views.toLocaleString()} times · {g.taps.toLocaleString()} taps · where they show: the Global’s sponsor button; the full report: Report above
                     </Text>
                   </View>
                 ))}

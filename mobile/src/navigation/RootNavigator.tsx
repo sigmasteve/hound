@@ -65,6 +65,7 @@ import { RampRollScreen } from '../screens/RampRollScreen';
 import { PuttPuttScreen } from '../screens/PuttPuttScreen';
 import { PinballScreen } from '../screens/PinballScreen';
 import { HoundRangeScreen } from '../screens/HoundRangeScreen';
+import { SponsorReportScreen } from '../screens/SponsorReportScreen';
 import { BreakawayScreen } from '../screens/BreakawayScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
@@ -935,6 +936,10 @@ export function RootNavigator() {
                   />
                 </StepsWordProvider>
               )}
+            </Stack.Screen>
+            <Stack.Screen name="SponsorReport" options={{ animation: 'slide_from_right' }}>
+              {/* A sponsor's report and its PDF (0370), from Admin. */}
+              {({ navigation, route }) => <SponsorReportScreen sponsorId={route.params.sponsorId} onBack={() => navigation.goBack()} />}
             </Stack.Screen>
             <Stack.Screen name="HoundRange" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {/* Hound Range (0365), from the game's card: your bay (3D on 1.3.0). */}
