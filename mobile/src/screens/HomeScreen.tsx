@@ -3669,15 +3669,13 @@ export function HomeScreen({
     pinnedId,
   );
 
-  // The Move board (0359): the morning check-in until collected, then
-  // today's board. Under the Kennel and Fetch Trail (Steve, Dec 2026: "the
-  // Kennel / Fetch Trail should still be above it"), or right under Your
-  // day with Customize Today's "Move board higher" (board_high).
-  const moveBoard = !checkin ? null : !checkin.collected ? (
-    <View onLayout={tourMark('board', true)}>
-      <MoveBoardMorning state={checkin} collecting={collecting} onCollect={collectCheckin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
-    </View>
-  ) : checkin.today ? (
+  // The Move board (0359). Today's board, once the check-in is collected,
+  // sits under the Kennel and Fetch Trail (Steve, Dec 2026: "the Kennel /
+  // Fetch Trail should still be above it"), or right under Your day with
+  // Customize Today's "Move board higher" (board_high). The morning
+  // check-in is at the very top of Today instead (Steve: "that's the whole
+  // engagement and it allows them hit collect and see a streak").
+  const moveBoard = !checkin?.collected ? null : checkin.today ? (
     <View onLayout={tourMark('board', true)}>
       <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
     </View>
@@ -3807,6 +3805,12 @@ export function HomeScreen({
       {/* A holiday theme (0184), when one's on: its countdown and garland
           across the top. Decoration only; nothing moves. */}
       <HolidayHeader />
+      {/* The Move board's morning check-in (0359): first, until collected. */}
+      {checkin && !checkin.collected && (
+        <View onLayout={tourMark('board', false)}>
+          <MoveBoardMorning state={checkin} collecting={collecting} onCollect={collectCheckin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+        </View>
+      )}
       {/* The day in one sentence (version A), above everything. */}
       {/* Not for a new account (Steve, Nov 2026: "totally confusing for
           someone's first time"): the line waits until the first week's

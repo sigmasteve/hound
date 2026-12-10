@@ -1002,7 +1002,7 @@ Overview → Status → Daily reasons to open Hound
 (`admin_daily_reasons_overview`).
 
 - The Move board check-in (`home/MoveBoardCard.tsx`, `rank/moveBoardApi.ts`):
-  each morning, until collected, yesterday's place on the
+  each morning, at the very top of Today until collected, yesterday's place on the
   Move board (steps + Move points, `move_rank_totals`), the people beside
   you and Collect (`move_checkin_claim`: the daily bonus through
   `claim_daily_bonus`, so one streak, plus Bones for the place: top 3, top
@@ -1453,9 +1453,11 @@ Inside the scroll, in order:
      phone remembers which was showing (`useTodayTopCard` in
      `home/todayPrefs.ts`), and tapping it opens Fasting.
    - The Move board (0359, while Admin has it on; "Daily reasons to open
-     Hound" above): the morning check-in until it's collected, then today's
-     board, in one spot: under the Kennel and Fetch Trail (or the hound strip
-     at the top), above Your games (Steve, Dec 2026: "the Kennel / Fetch
+     Hound" above): the morning check-in is the very first thing on Today,
+     above the one line and Try this, until it's collected (Steve, Dec 2026:
+     "that's the whole engagement and it allows them hit collect and see a
+     streak"); then today's board sits under the Kennel and Fetch Trail (or
+     the hound strip at the top), above Your games (Steve, Dec 2026: "the Kennel / Fetch
      Trail should still be above it"), or right under Your day with
      Customize Today's "Move board higher" (0360, `board_high`). While it's
      on, the Move rank extra's tile doesn't show (the same board twice;
