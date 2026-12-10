@@ -119,7 +119,7 @@ import { DEFAULT_RANGE_PRIZES, GAME_LINE as RANGE_GAME_LINE, GAME_NAME as RANGE_
 import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakawayApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { AudiencePicker } from '../regional/AudiencePicker';
-import { SponsorEditor, emptySponsorDraft, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
+import { SponsorEditor, emptySponsorDraft, saveDraftPrice, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
 import { GOLF_COURSES, GOLF_FORMAT_NAME, GOLF_FORMAT_NOTE, GOLF_HOLES_PER_DAY, golfDays, type GolfCourseId, type GolfFormat } from '../challenges/golf';
 import {
   autoHint,
@@ -159,6 +159,7 @@ import {
   setChallengeAudience,
   setGlobalCountsMove,
   setChallengeSponsor,
+  getChallengeSponsor,
   setChallengeSponsorV2,
   deleteGlobalChallenge,
   startsLabel,
@@ -1405,9 +1406,23 @@ export function CreateScreen({
           const save = usesPlacements(sponsor)
             ? setChallengeSponsorV2(globalId, sponsor).catch(() => setChallengeSponsor(globalId, sponsor))
             : setChallengeSponsor(globalId, sponsor);
-          await save.catch((e: Error) =>
-            Alert.alert('Published, but the sponsor didn’t save', `${e.message} Add it from the Admin screen.`),
+          const saved = await save.then(
+            () => true,
+            (e: Error) => {
+              Alert.alert('Published, but the sponsor didn’t save', `${e.message} Add it from the Admin screen.`);
+              return false;
+            },
           );
+          // What they're paying (0371): a new sponsor typed in is found
+          // from the Global once it's saved.
+          if (saved && (sponsorDraft.priceText ?? '').trim()) {
+            try {
+              const sid = sponsor.sponsorId ?? (await getChallengeSponsor(globalId))?.sponsorId ?? null;
+              await saveDraftPrice(sponsorDraft, globalId, sid);
+            } catch (e) {
+              Alert.alert('Published, but the price didn’t save', `${e instanceof Error ? e.message : ''} Set it on their report: Admin → Sponsor reports.`);
+            }
+          }
         }
         onFinish();
       } catch (e) {
@@ -3992,7 +4007,7 @@ export function CreateScreen({
           {global && (
             <View style={styles.huntBlock}>
               <Text style={styles.huntBlockLabel}>Sponsor (optional)</Text>
-              <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={draftType === 'golf'} />
+              <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={draftType === 'golf'} withPrice />
             </View>
           )}
           {global ? (

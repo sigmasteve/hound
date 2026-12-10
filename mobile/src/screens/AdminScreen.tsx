@@ -119,13 +119,15 @@ import { getHoopsOverview, hoopsSummary } from '../challenges/hoopsApi';
 import { GolfAdminCard } from '../components/GolfAdminCard';
 import { SponsorReportsCard, sponsorReportsSummary } from '../components/SponsorReportsCard';
 import { dateWords, getSponsorIndex, type SponsorIndexRow } from '../sponsors/sponsorReport';
-import { getSponsorFinance, money, type SponsorFinance } from '../sponsors/sponsorMoney';
+import { deleteSponsorDeal, getSponsorFinance, money, type SponsorFinance } from '../sponsors/sponsorMoney';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import {
   SponsorEditor,
   draftFromSponsor,
+  draftPriceFor,
+  saveDraftPrice,
   emptySponsorDraft,
   sponsorDraftProblem,
   sponsorFromDraft,
@@ -230,6 +232,7 @@ import {
   getSponsorClickCounts,
   listGlobalChallenges,
   setChallengeSponsor,
+  getChallengeSponsor,
   setChallengeSponsorV2,
   setGlobalCountsMove,
   type GlobalChallenge,
@@ -780,6 +783,10 @@ export function AdminScreen({
   const editSponsor = (c: GlobalChallenge) => {
     setSponsorFor(c.id);
     setSponsorDraft(draftFromSponsor(c.sponsor ?? null));
+    // What they're paying for it (0371), once it's read.
+    draftPriceFor(c.sponsor?.sponsorId, c.id).then((p) => {
+      if (Object.keys(p).length) setSponsorDraft((d) => ({ ...d, ...p }));
+    });
   };
   const saveSponsor = (c: GlobalChallenge) => {
     const problem = sponsorDraftProblem(sponsorDraft);
@@ -792,7 +799,18 @@ export function AdminScreen({
     (sponsor && usesPlacements(sponsor)
       ? setChallengeSponsorV2(c.id, sponsor).catch(() => setChallengeSponsor(c.id, sponsor))
       : setChallengeSponsor(c.id, sponsor))
-      .then(() => {
+      .then(async () => {
+        // The price (0371): set, changed, or off with the sponsor.
+        try {
+          if (!sponsor) {
+            if (sponsorDraft.priceDealId) await deleteSponsorDeal(sponsorDraft.priceDealId);
+          } else if ((sponsorDraft.priceText ?? '').trim() || sponsorDraft.priceDealId) {
+            const sid = sponsor.sponsorId ?? (await getChallengeSponsor(c.id))?.sponsorId ?? null;
+            await saveDraftPrice(sponsorDraft, c.id, sid);
+          }
+        } catch (e) {
+          Alert.alert('The sponsor saved, the price didn’t', e instanceof Error ? e.message : 'Set it on their report.');
+        }
         setSponsorFor(null);
         loadGlobal();
       })
@@ -1783,7 +1801,7 @@ export function AdminScreen({
                           )}
                           {sponsorFor === c.id && (
                             <View style={{ gap: 8 }}>
-                              <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={c.kind === 'golf'} />
+                              <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={c.kind === 'golf'} withPrice />
                               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
                                 <Button label="Cancel" variant="ghost" small onPress={() => setSponsorFor(null)} />
                                 <Button
