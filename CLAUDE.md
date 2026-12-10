@@ -4,7 +4,7 @@
 
 Whenever a new native build is planned or made (a version bump in
 `mobile/app.json`, or any `eas build` for the App Store or the Android APK),
-remind Steve to set the **Home banner** (Admin → Home banner) so people on
+remind Steve to set the **Home banner** (Admin → Publish → Banner) so people on
 older versions see where to get the new one. Template, with the new
 version in place of `X.Y.Z`:
 
@@ -62,6 +62,13 @@ now, and how. Build it in the same PR as the feature:
   Games (challenges, the games, sports bonuses, sponsors), Fitness (goals,
   water, logged workouts, Pack Activities, clubs) or Hound (the Kennel's
   walks, garden, growth, care, the house, together, dog photos, the shop).
+
+Publish has subtabs the same way (Steve, Dec 2026: "make this cleaner ...
+create sub-tabs for challenges, sponsors, etc."; `PublishTab` in
+AdminScreen, kept on the phone): Challenges (Global challenges, Chase
+labels), Sponsors, Daily (Daily reasons to open Hound) and Banner (the Home
+banner). A new card that publishes or switches something on goes in the one
+it belongs to, or a new subtab.
 
 ## Campaign links on the website
 
