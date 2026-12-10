@@ -233,6 +233,8 @@ export async function setMoveConfig(p: {
   hrWalkSpm?: number;
   hrBands?: HrBand[];
   hrCardioBands?: HrBand[];
+  shortMin?: number;
+  shortCap?: number;
 }): Promise<void> {
   await rpc('admin_set_move_config', {
     p: {
@@ -241,6 +243,8 @@ export async function setMoveConfig(p: {
       ...(p.hrWalkSpm !== undefined ? { hr_walk_spm: p.hrWalkSpm } : {}),
       ...(p.hrBands ? { hr_bands: p.hrBands.map((b) => ({ from: b.from, per_min: b.perMin })) } : {}),
       ...(p.hrCardioBands ? { hr_cardio_bands: p.hrCardioBands.map((b) => ({ from: b.from, per_min: b.perMin })) } : {}),
+      ...(p.shortMin !== undefined ? { short_min: p.shortMin } : {}),
+      ...(p.shortCap !== undefined ? { short_cap: p.shortCap } : {}),
     },
   });
 }
@@ -254,17 +258,37 @@ export interface HrBand {
 }
 
 // cardioBands: a ride's levels (Cycling, Spin class; 0292), null before
-// 0292 is run.
-export async function getMoveHrConfig(): Promise<{ walkSpm: number; bands: HrBand[]; cardioBands: HrBand[] | null } | null> {
+// 0292 is run. short: a short workout scored by heart rate (under `min`
+// minutes) earns at most `cap` a minute (0362), null before 0362 is run.
+export async function getMoveHrConfig(): Promise<{
+  walkSpm: number;
+  bands: HrBand[];
+  cardioBands: HrBand[] | null;
+  short: { min: number; cap: number } | null;
+} | null> {
   const bands = (x: { from: number; per_min: number }[] | null | undefined): HrBand[] =>
     (x ?? []).map((b) => ({ from: num(b.from), perMin: num(b.per_min) }));
-  let { data, error } = await client().from('move_config').select('hr_walk_spm, hr_bands, hr_cardio_bands').eq('id', true).maybeSingle();
+  let { data, error } = await client().from('move_config').select('hr_walk_spm, hr_bands, hr_cardio_bands, short_min, short_cap').eq('id', true).maybeSingle();
+  if (error && /short_min|short_cap/.test(error.message)) {
+    ({ data, error } = await client().from('move_config').select('hr_walk_spm, hr_bands, hr_cardio_bands').eq('id', true).maybeSingle());
+  }
   if (error && /hr_cardio_bands/.test(error.message)) {
     ({ data, error } = await client().from('move_config').select('hr_walk_spm, hr_bands').eq('id', true).maybeSingle());
   }
   if (error || !data) return null;
-  const d = data as { hr_walk_spm: number; hr_bands: { from: number; per_min: number }[]; hr_cardio_bands?: { from: number; per_min: number }[] };
-  return { walkSpm: num(d.hr_walk_spm) || 60, bands: bands(d.hr_bands), cardioBands: d.hr_cardio_bands ? bands(d.hr_cardio_bands) : null };
+  const d = data as {
+    hr_walk_spm: number;
+    hr_bands: { from: number; per_min: number }[];
+    hr_cardio_bands?: { from: number; per_min: number }[];
+    short_min?: number;
+    short_cap?: number;
+  };
+  return {
+    walkSpm: num(d.hr_walk_spm) || 60,
+    bands: bands(d.hr_bands),
+    cardioBands: d.hr_cardio_bands ? bands(d.hr_cardio_bands) : null,
+    short: d.short_min != null && d.short_cap != null ? { min: num(d.short_min), cap: num(d.short_cap) } : null,
+  };
 }
 
 // Rides in the last 7 days (0292): how many, how many scored by heart
