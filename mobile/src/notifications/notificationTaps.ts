@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { openOverToday } from '../navigation/openOverToday';
 import { markBroadcastOpened } from '../admin/broadcastApi';
 import { noteRecordingLive } from '../record/recordApi';
+import { noteBoardPushOpen } from '../rank/moveBoardApi';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -102,6 +103,11 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
     if (typeof data.packId === 'string') return () => ['FastingPack', { packId: data.packId }];
     return () => ['Fasting', undefined];
   }
+  // The Move board's and Fetch Trail's pushes (0359): the Move board opens
+  // Today, where the check-in and today's board are; a beaten score opens
+  // the trail, with the score to beat over it.
+  if (data.type === 'move_board') return () => ['Main', { tab: 'home' }];
+  if (data.type === 'fetch_trail') return () => ['FetchTrail', undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {
     if (typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
     return () => ['Main', { tab: 'home' }];
@@ -144,6 +150,9 @@ export function useNotificationTaps(
     if (response.actionIdentifier === 'rec_pause' || response.actionIdentifier === 'rec_resume') return;
     const data = response.notification.request.content.data as Record<string, unknown> | undefined;
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail') && typeof data.kind === 'string' && typeof data.day === 'string') {
+      noteBoardPushOpen(data.kind, data.day);
+    }
     const route = routeFor(data);
     try {
       Notifications.clearLastNotificationResponse();

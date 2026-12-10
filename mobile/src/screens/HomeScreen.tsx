@@ -188,6 +188,8 @@ import { settleChallengeScore } from '../challenges/scoreApi';
 import { claimDailyBonus, type DailyBonusResult } from '../bones/dailyBonusApi';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { DailyBonusModal } from '../components/DailyBonusModal';
+import { MoveBoardMorning, MoveBoardToday } from '../home/MoveBoardCard';
+import { collectMoveCheckin, getMoveCheckin, type MoveCheckin } from '../rank/moveBoardApi';
 import { AchievementUnlockedModal } from '../components/AchievementUnlockedModal';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { MoonSequence, lookFromKennel } from '../kennel/MoonScene';
@@ -1607,6 +1609,30 @@ export function HomeScreen({
   // against. Keyed on the two numbers, not the object, so a repeat
   // same-day claim doesn't needlessly reschedule an identical reminder.
   const [lastClaim, setLastClaim] = useState<DailyBonusResult | null>(null);
+  // The Move board check-in (0359): null while Admin has it off.
+  const [checkin, setCheckin] = useState<MoveCheckin | null>(null);
+  const [collecting, setCollecting] = useState(false);
+  const collectCheckin = async () => {
+    if (collecting) return;
+    setCollecting(true);
+    try {
+      const s = await collectMoveCheckin();
+      setCheckin(s.on ? s : null);
+      notifyBonesChanged();
+      const got = (s.collected?.placeBones ?? 0) + (s.collected?.dailyBones ?? 0);
+      if (got > 0) {
+        pushToast({
+          id: `checkin-${Date.now()}`,
+          text: `+${got} ${currencyNameRef.current}${s.collected && s.collected.streak > 1 ? ` · ${s.collected.streak}-day streak` : ''}`,
+          Icon: BoneIcon,
+        });
+      }
+    } catch (e) {
+      Alert.alert('Couldn’t collect that', e instanceof Error ? e.message : 'Try again in a moment.');
+    } finally {
+      setCollecting(false);
+    }
+  };
   const lastClaimStreak = lastClaim?.streak ?? null;
   const lastClaimNextBones = lastClaim?.nextBones ?? null;
   useEffect(() => {
@@ -1752,8 +1778,17 @@ export function HomeScreen({
     if (isSupabaseConfigured && user?.id) {
       // Every open/focus/resume lands here, and a repeat claim the same
       // day is a server-side no-op.
-      claimDailyBonus()
+      // While Admin has the Move board check-in on (0359), the daily bonus
+      // waits for its Collect instead of paying on open. Off, or before
+      // 0359 has run, it's claimed on open as before.
+      getMoveCheckin()
+        .catch(() => null)
+        .then((board) => {
+          setCheckin(board?.on ? board : null);
+          return board?.on ? null : claimDailyBonus();
+        })
         .then(async (result) => {
+          if (!result) return;
           setLastClaim(result);
           if (!result.awarded) return;
           // The full pop-up only while it can still offer "Remind me
@@ -3845,6 +3880,17 @@ export function HomeScreen({
           placeTour();
         }}
       >
+        {/* The Move board's morning check-in (0359): above Your day until collected. */}
+        {checkin && !checkin.collected && (
+          <View onLayout={tourMark('board', true)}>
+            <MoveBoardMorning
+              state={checkin}
+              collecting={collecting}
+              onCollect={collectCheckin}
+              onOpen={() => onOpenAction(['MoveRank', undefined])}
+            />
+          </View>
+        )}
         {!setupOpen && goalProgress && (
           <View onLayout={tourMark('day', true)}>
           {(() => {
@@ -3983,6 +4029,12 @@ export function HomeScreen({
             onSkip={skipStarter}
             onClaim={claimStarterPath}
           />
+        )}
+        {/* Then, the rest of the day, today's board under Your day. */}
+        {checkin?.collected && checkin.today && (
+          <View onLayout={tourMark('board', true)}>
+            <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+          </View>
         )}
         {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
         {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}

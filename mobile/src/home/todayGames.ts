@@ -97,6 +97,12 @@ export const WHATS_NEW: WhatsNewTour[] = [
     id: 'rings-2026-12',
     steps: [{ key: 'day', text: 'Hold a ring for shortcuts: hold Move to record a walk or count reps, hold Fasting to start or end a fast.' }],
   },
+  {
+    // 0359: the Move board on Today (only once Admin turns it on, since the
+    // card has to be there for the tour to point at it).
+    id: 'board-2026-12',
+    steps: [{ key: 'board', text: 'New: your Move board. Each morning, collect Bones for yesterday’s place, then see who to pass today.' }],
+  },
 ];
 
 // The steps a new account's first tour adds for each tour (so it covers it).

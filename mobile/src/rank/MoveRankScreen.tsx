@@ -10,6 +10,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf, ordinal } from '../regional/countries';
 import { getMoveRankBoard, type MoveRankBoard, type MoveRankPeriod, type MoveRankRow } from './moveRankApi';
+import { getMoveCheckin, type MoveCheckin } from './moveBoardApi';
 
 // Move rank (0355; Steve, Dec 2026: "This move rank should take us to an
 // overall ranking card that gives a summary of folks on Hound, with country
@@ -55,6 +56,16 @@ export function MoveRankScreen({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!boards[period]) load(period);
   }, [period, boards, load]);
+
+  // The Move board check-in (0359, while Admin has it on): the gap to the
+  // next place and what tomorrow's check-in pays at this place.
+  const [checkin, setCheckin] = useState<MoveCheckin | null>(null);
+  useEffect(() => {
+    getMoveCheckin()
+      .then((c) => setCheckin(c.on ? c : null))
+      .catch(() => {});
+  }, []);
+  const gap = period === 'today' ? checkin?.today?.gap ?? null : null;
 
   const b = boards[period];
   const word = period === 'today' ? 'today' : 'this week';
@@ -151,6 +162,24 @@ export function MoveRankScreen({ onBack }: { onBack: () => void }) {
                 {b.best && b.best.place > 0 && (
                   <Text style={styles.small}>
                     Your best this week: {ordinal(b.best.place)}, {weekday(b.best.day, b.to)}
+                  </Text>
+                )}
+                {gap && (
+                  <View style={styles.gapBox}>
+                    <View style={styles.gapHead}>
+                      <Text style={styles.gapText}>
+                        {gap.points.toLocaleString()} to pass {gap.name} for {ordinal(gap.place)}
+                      </Text>
+                    </View>
+                    <View style={styles.gapBar}>
+                      <View style={[styles.gapFill, { width: `${Math.max(4, Math.min(100, gap.share * 100))}%` }]} />
+                    </View>
+                    <Text style={styles.small}>{gap.walk}</Text>
+                  </View>
+                )}
+                {period === 'today' && checkin?.today && checkin.today.bonesTomorrow > 0 && (
+                  <Text style={styles.small}>
+                    Tomorrow&rsquo;s check-in: +{checkin.today.bonesTomorrow} Bones if you finish {ordinal(checkin.today.place)}
                   </Text>
                 )}
               </>
@@ -263,6 +292,11 @@ function Pill({ value, label, styles }: { value: string; label: string; styles: 
 type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
+    gapBox: { backgroundColor: withAlpha(colors.text, 0.05), borderRadius: 12, padding: 10, gap: 6 },
+    gapHead: { flexDirection: 'row', justifyContent: 'space-between' },
+    gapText: { fontSize: 15, fontFamily: font.heading, color: colors.text },
+    gapBar: { height: 8, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.1), overflow: 'hidden' },
+    gapFill: { height: 8, borderRadius: 4, backgroundColor: '#f08a24' },
     root: { flex: 1, backgroundColor: colors.bg },
     top: { paddingHorizontal: 16, paddingBottom: 10, gap: 6 },
     body: { padding: 16, paddingTop: 4, gap: 12 },

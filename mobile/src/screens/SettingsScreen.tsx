@@ -47,6 +47,7 @@ import {
   syncPushRegistration,
   type PushPermission,
 } from '../notifications/pushPermission';
+import { getBoardPushEnabled, setBoardPushEnabled } from '../rank/moveBoardApi';
 
 
 const PROVIDER_LABEL: Record<AuthProviderId, string> = {
@@ -427,6 +428,29 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
     }
   };
 
+  // The Move board and Fetch Trail (0359): someone passed you, yesterday's
+  // place at 10 AM, someone beat your score. Null before 0359 (no row).
+  const [boardPushEnabled, setBoardPushEnabledState] = useState<boolean | null>(null);
+  const [savingBoardPush, setSavingBoardPush] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSupabaseConfigured || !user?.id) return;
+      getBoardPushEnabled(user.id).then(setBoardPushEnabledState);
+    }, [user?.id]),
+  );
+  const toggleBoardPush = async (next: boolean) => {
+    if (!user?.id) return;
+    setSavingBoardPush(true);
+    try {
+      await setBoardPushEnabled(user.id, next);
+      setBoardPushEnabledState(next);
+    } catch (err) {
+      Alert.alert('Move board & Fetch Trail', err instanceof Error ? err.message : 'Something went wrong.');
+    } finally {
+      setSavingBoardPush(false);
+    }
+  };
+
   const toggleStaleDataPush = async (next: boolean) => {
     if (!user?.id) return;
     setSavingAlert('staleDataPush');
@@ -529,7 +553,8 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
     staleDataPushEnabled === true &&
     dailyStandingsPushEnabled === true &&
     socialPushEnabled !== false &&
-    newsPushEnabled !== false;
+    newsPushEnabled !== false &&
+    boardPushEnabled !== false;
   const allEmailEnabled =
     emailEnabled === true && staleDataEmailEnabled === true && dailyStandingsEmailEnabled === true;
 
@@ -541,6 +566,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       toggleDailyStandingsPush(next),
       socialPushEnabled !== null ? toggleSocialPush(next) : Promise.resolve(),
       newsPushEnabled !== null ? toggleNewsPush(next) : Promise.resolve(),
+      boardPushEnabled !== null ? toggleBoardPush(next) : Promise.resolve(),
     ]);
     setMasterToggling(null);
   };
@@ -895,6 +921,17 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
                           title: 'Nudges, reactions & trash talk',
                           sub: 'When someone nudges you, reacts, or talks trash',
                           push: { on: socialPushEnabled, saving: savingSocialPush, toggle: toggleSocialPush },
+                          email: null,
+                        },
+                      ]
+                    : []),
+                  ...(boardPushEnabled !== null
+                    ? [
+                        {
+                          key: 'board',
+                          title: 'Move board & Fetch Trail',
+                          sub: 'When someone passes you, and yesterday’s place at 10 AM: at most one of each a day',
+                          push: { on: boardPushEnabled, saving: savingBoardPush, toggle: toggleBoardPush },
                           email: null,
                         },
                       ]
