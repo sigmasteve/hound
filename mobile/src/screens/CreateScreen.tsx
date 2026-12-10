@@ -115,6 +115,7 @@ import { DEFAULT_LANES_PRIZES, setupGlobalLanes } from '../challenges/lanesApi';
 import { DEFAULT_RAMP_PRIZES, setupGlobalRamp } from '../challenges/rampApi';
 import { DEFAULT_PUTT_PRIZES, setupGlobalPutt, setupPutt } from '../challenges/puttApi';
 import { DEFAULT_PINBALL_PRIZES, pinballSetup, setupGlobalPinball, type DayScore } from '../challenges/pinballApi';
+import { DEFAULT_RANGE_PRIZES, GAME_LINE as RANGE_GAME_LINE, GAME_NAME as RANGE_GAME_NAME, GAMES as RANGE_GAMES, setupGlobalRange, setupRange, type RangeGame } from '../range/rangeApi';
 import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakawayApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { AudiencePicker } from '../regional/AudiencePicker';
@@ -238,6 +239,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   bowling: 'A game of bowling every day: swipe to roll, Move points open the frames. Most pins wins.',
   ramproll: 'An arcade lane: flick nine balls a game into the rings. Your best game a day counts.',
   pinball: 'A pinball table in 3D: 3 free balls a day, Move points add more. Spell H-O-U-N-D for multiball.',
+  range: 'A target driving range: a bucket of balls a day, Move points add more. A new game each day.',
   puttputt: '18 holes of mini golf in 3D, opened by Move points. Lowest to par wins.',
   breakaway: 'Run back the kickoff through 12 tacklers. Your best run a day counts.',
   bout: 'Boxing, one on one: punch, slip, set your guard. A round a day.',
@@ -580,6 +582,9 @@ export function CreateScreen({
   // Hound Pinball one on one (Steve, Dec 2026: "can pinball also be a 1 on 1 game"): one friend, head to head.
   const [pinballDuel, setPinballDuel] = useState(false);
   const [pinballTop10Text, setPinballTop10Text] = useState(String(DEFAULT_PINBALL_PRIZES.top10));
+  // Hound Range (0365): the games, in turn, day by day; 4th-10th for a Global.
+  const [rangeGames, setRangeGames] = useState<RangeGame[]>([...RANGE_GAMES]);
+  const [rangeTop10Text, setRangeTop10Text] = useState(String(DEFAULT_RANGE_PRIZES.top10));
   // Putt-Putt (0331): 3 holes a day or Unlimited, and Bones past the top
   // three and for every hole in one.
   const [puttUnlimited, setPuttUnlimited] = useState(false);
@@ -747,7 +752,7 @@ export function CreateScreen({
       setPrizeText(['500', '250', '100']);
     }
     // The Home Run Derby: a week, joining closes 3 days in, 500 / 300 / 200.
-    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'breakaway') {
+    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway') {
       setLength('7');
       setJoinWindow('3');
       setPrizeText(['500', '300', '200']);
@@ -927,7 +932,7 @@ export function CreateScreen({
       setGolfHoles(t.durationDays >= 7 ? 18 : 9);
       setPrizeText(['500', '250', '100']);
     }
-    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football' || t.kind === 'bowling' || t.kind === 'ramproll' || t.kind === 'puttputt' || t.kind === 'pinball' || t.kind === 'breakaway') setPrizeText(['500', '300', '200']);
+    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football' || t.kind === 'bowling' || t.kind === 'ramproll' || t.kind === 'puttputt' || t.kind === 'pinball' || t.kind === 'range' || t.kind === 'breakaway') setPrizeText(['500', '300', '200']);
     if (t.kind === 'titlebout') setPrizeText([String(DEFAULT_TITLE_PRIZES.champion), String(DEFAULT_TITLE_PRIZES.runnerUp), String(DEFAULT_TITLE_PRIZES.top10)]);
     setPoolCourseId(t.kind === 'distance' ? (t.courseId ?? null) : null);
     setNameError(null);
@@ -1126,6 +1131,10 @@ export function CreateScreen({
         if (draftType === 'pinball' && pinballDayScore === 'total') {
           await pinballSetup(published.id, 'total').catch((e: Error) => Alert.alert('Published, but “every ball adds up” didn’t save', e.message));
         }
+        // Hound Range (0365): the games, when not all four.
+        if (draftType === 'range' && rangeGames.length !== RANGE_GAMES.length) {
+          await setupRange(published.id, rangeGames).catch((e: Error) => Alert.alert('Published, but the games didn’t save', e.message));
+        }
         // Putt-Putt (0335): 3 a day or Unlimited.
         if (draftType === 'puttputt') {
           await setupPutt(published.id, puttUnlimited || puttShort).catch((e: Error) =>
@@ -1292,6 +1301,15 @@ export function CreateScreen({
         if (draftType === 'pinball') {
           try {
             await setupGlobalPinball(globalId, { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(pinballTop10Text, 500) }, pinballDayScore);
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
+        // Hound Range: its games and prizes, right away.
+        if (draftType === 'range') {
+          try {
+            await setupGlobalRange(globalId, { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(rangeTop10Text, 500) }, rangeGames);
           } catch (e) {
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
@@ -1541,6 +1559,7 @@ export function CreateScreen({
               draftType === 'puttputt' ||
               draftType === 'ramproll' ||
               draftType === 'pinball' ||
+              draftType === 'range' ||
               draftType === 'golf'
             ? []
             : BOT_PRESETS.filter((b) => selectedBots.includes(b.id));
@@ -1597,6 +1616,15 @@ export function CreateScreen({
       if (draftType === 'pinball' && pinballDayScore === 'total') {
         try {
           await pinballSetup(created.id, 'total');
+        } catch (e) {
+          await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
+          throw e;
+        }
+      }
+      // Hound Range (0365): set up as it's made; the creator's games.
+      if (draftType === 'range' && rangeGames.length !== RANGE_GAMES.length) {
+        try {
+          await setupRange(created.id, rangeGames);
         } catch (e) {
           await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
           throw e;
@@ -2298,9 +2326,9 @@ export function CreateScreen({
                       ? 3
                       : 2
                   : // Ramp Roll (0345): a friends' game from a day.
-                    (draftType === 'ramproll' || draftType === 'pinball') && !global && !community
+                    (draftType === 'ramproll' || draftType === 'pinball' || draftType === 'range') && !global && !community
                   ? 1
-                  : draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'pinball' || draftType === 'breakaway' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
+                  : draftType === 'tag' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway' || draftType === 'roulette' || draftType === 'slots' || draftType === 'longshot' || draftType === 'bullseye'
                   ? 3
                   : community
                   ? draftType === 'seventyfive'
@@ -2330,7 +2358,7 @@ export function CreateScreen({
                   ? draftType === 'seventyfive'
                     ? 75
                     : 31
-                  : draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'breakaway'
+                  : draftType === 'packs' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway'
                   ? 30
                   : draftType === 'seventyfive' || draftType === 'checklist'
                     ? 100
@@ -2788,6 +2816,36 @@ export function CreateScreen({
               <Text style={styles.huntBlockNote}>
                 A pinball table in 3D: three balls a day free, then one per 1,500 Move points, up to 7. It needs Hound 1.3.0: anyone on an older
                 version sees the board and how to update.
+              </Text>
+            </View>
+          )}
+
+          {draftType === 'range' && (
+            <View style={styles.huntBlock}>
+              <Text style={styles.friendName}>The games, one a day in turn</Text>
+              {RANGE_GAMES.map((g) => {
+                const on = rangeGames.includes(g);
+                const n = rangeGames.indexOf(g);
+                return (
+                  <Pressable
+                    key={g}
+                    onPress={() =>
+                      setRangeGames((cur) => (on ? (cur.length > 1 ? cur.filter((x) => x !== g) : cur) : RANGE_GAMES.filter((x) => x === g || cur.includes(x))))
+                    }
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: on ? withAlpha(colors.accent, 0.14) : withAlpha(colors.text, 0.05) }}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                  >
+                    <Text style={{ width: 22, textAlign: 'center', fontFamily: font.headingSemibold, color: on ? colors.accentActive : withAlpha(colors.text, 0.4) }}>{on ? n + 1 : '–'}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, fontFamily: font.headingSemibold, color: colors.text }}>{RANGE_GAME_NAME[g]}</Text>
+                      <Text style={styles.footNote}>{RANGE_GAME_LINE[g]}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+              <Text style={styles.huntBlockNote}>
+                A target driving range: 6 balls a day free, then 2 per 1,500 Move points, up to 18. Strength Move points give Power, cardio Steady. In 3D on Hound 1.3.0 and drawn flat on older versions. Players can open bays: up to 4 friends ranked together.
               </Text>
             </View>
           )}
@@ -3593,6 +3651,12 @@ export function CreateScreen({
                 if (global) rows.push(['Also', `4th–10th ${bonesOf(pinballTop10Text, 500)} · 10 a Jackpot · Paw Coins every ball`]);
                 else rows.push(['Also', 'Paw Coins come with Global games only']);
               }
+              if (draftType === 'range') {
+                rows.push(['Balls', '6 free a day, then 2 per 1,500 Move points, up to 18']);
+                rows.push(['Games', rangeGames.map((g) => RANGE_GAME_NAME[g]).join(' → ')]);
+                if (global) rows.push(['Also', `4th–10th ${bonesOf(rangeTop10Text, 500)} · Paw Coins every ball`]);
+                else rows.push(['Also', 'Paw Coins come with Global games only']);
+              }
               if (draftType === 'puttputt') {
                 rows.push(['Holes', puttUnlimited || puttShort ? 'Unlimited: 1 free a day, then 1 per 2,000 Move points' : '1 free a day, then 1 per 2,000 Move points, up to 3']);
                 if (global) rows.push(['Also', `4th–10th ${bonesOf(puttTop10Text, 500)} · ${bonesOf(puttAceText, 500)} a hole in one`]);
@@ -3656,6 +3720,10 @@ export function CreateScreen({
                   ? global
                     ? 'Most points over the days wins; ties go to the best ball, then share the Bones of the places they cover'
                     : 'Most points over the days wins; ties go to the best ball'
+                  : draftType === 'range'
+                  ? global
+                    ? 'Most points over the days wins; ties go to the best day, then share the Bones of the places they cover'
+                    : 'Most points over the days wins; ties go to the best day'
                   : draftType === 'puttputt'
                   ? 'Lowest to par wins (at the end every unfinished hole counts 6); ties share the Bones of the places they cover'
                   : draftType === 'breakaway'
@@ -3671,7 +3739,7 @@ export function CreateScreen({
                       : draftType === 'distance' && distanceGoalUnit === 'miles'
                         ? 'Most miles wins'
                         : 'Most steps wins'}
-                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'breakaway' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
+                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
               </Text>
               {draftType === 'derby' && (
                 <>
@@ -3762,6 +3830,18 @@ export function CreateScreen({
                     maxLength={3}
                   />
                   <Text style={styles.footNote}>Every Jackpot pays 10 {currencyName} at the end (Admin sets it), and every ball pays Paw Coins.</Text>
+                </>
+              )}
+              {draftType === 'range' && (
+                <>
+                  <TextField
+                    label={`${currencyName} each for 4th to 10th`}
+                    value={rangeTop10Text}
+                    onChangeText={setRangeTop10Text}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                  <Text style={styles.footNote}>Every ball pays Paw Coins. A Hound Range sponsor (Admin → Publish → Hound Range sponsors) names a target and shows on the board as “Prizes from”.</Text>
                 </>
               )}
               {draftType === 'ramproll' && (

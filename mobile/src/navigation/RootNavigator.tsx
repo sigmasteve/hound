@@ -64,6 +64,7 @@ import { LanesScreen } from '../screens/LanesScreen';
 import { RampRollScreen } from '../screens/RampRollScreen';
 import { PuttPuttScreen } from '../screens/PuttPuttScreen';
 import { PinballScreen } from '../screens/PinballScreen';
+import { HoundRangeScreen } from '../screens/HoundRangeScreen';
 import { BreakawayScreen } from '../screens/BreakawayScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
@@ -355,6 +356,7 @@ export function RootNavigator() {
                   onPlayRamp={() => navigation.navigate('RampRoll', { challengeId: route.params.challengeId })}
                   onPlayPutt={() => navigation.navigate('PuttPutt', { challengeId: route.params.challengeId })}
                   onPlayPinball={() => navigation.navigate('Pinball', { challengeId: route.params.challengeId })}
+                  onPlayRange={() => navigation.navigate('HoundRange', { challengeId: route.params.challengeId })}
                   onPlayBreakaway={() => navigation.navigate('Breakaway', { challengeId: route.params.challengeId })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
@@ -925,6 +927,20 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <StepsWordProvider challengeId={route.params.challengeId}>
                   <LanesScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
+                  />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="HoundRange" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Hound Range (0365), from the game's card: your bay (3D on 1.3.0). */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <HoundRangeScreen
                     key={route.params.challengeId}
                     challengeId={route.params.challengeId}
                     onBack={() =>

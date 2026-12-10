@@ -219,6 +219,10 @@ export function toChallengeCard(
     // The balls live in pinball_balls, on the detail screen.
     stat = '3';
     statLabel = 'free balls a day · Move points add more';
+  } else if (challenge.kind === 'range') {
+    // The bucket lives in range_players and range_balls, on the detail screen.
+    stat = '6';
+    statLabel = 'free balls a day · Move points add more';
   } else if (challenge.kind === 'puttputt') {
     // The card lives in putt_players and putt_holes, on the detail screen.
     stat = '18';

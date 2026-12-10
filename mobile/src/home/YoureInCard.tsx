@@ -32,6 +32,7 @@ const DO_NOW: Partial<Record<string, string>> = {
   bowling: 'A game of bowling a day: Move points open the frames',
   ramproll: 'Flick nine balls a game into the rings',
   pinball: 'A free pinball ball a day: Move points add more',
+  range: 'A bucket of balls a day at the targets: Move points add more',
   puttputt: 'Mini golf in 3D: Move points open the holes',
   breakaway: 'Run back the kickoff: Move points open more runs',
   titlebout: 'A new opponent every day: 1 action per 1,500 steps',

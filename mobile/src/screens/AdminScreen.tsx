@@ -126,6 +126,8 @@ import { FootballAdminCard } from '../components/FootballAdminCard';
 import { LanesAdminCard } from '../components/LanesAdminCard';
 import { RampAdminCard } from '../components/RampAdminCard';
 import { PinballAdminCard } from '../components/PinballAdminCard';
+import { RangeAdminCard, rangeAdminLine } from '../components/RangeAdminCard';
+import { getRangeOverview } from '../range/rangeApi';
 import { getPinballOverview, pinballSummary } from '../challenges/pinballApi';
 import { getLanesOverview, lanesSummary } from '../challenges/lanesApi';
 import { getRampOverview, rampSummary } from '../challenges/rampApi';
@@ -339,6 +341,8 @@ export function AdminScreen({
   const [lanesLine, setLanesLine] = useState<string | null>(null);
   const [rampLine, setRampLine] = useState<string | null>(null);
   const [pinballLine, setPinballLine] = useState<string | null>(null);
+  const [rangeLine, setRangeLine] = useState<string | null>(null);
+  const [rangeSponsorsLine, setRangeSponsorsLine] = useState<string | null>(null);
   const [puttLine, setPuttLine] = useState<string | null>(null);
   const [bkLine, setBkLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
@@ -506,6 +510,9 @@ export function AdminScreen({
         .catch(() => {});
       getPinballOverview()
         .then((o) => o && setPinballLine(pinballSummary(o)))
+        .catch(() => {});
+      getRangeOverview()
+        .then((o) => o && setRangeLine(rangeAdminLine(o)))
         .catch(() => {});
       getPuttOverview()
         .then((o) => o && setPuttLine(puttSummary(o)))
@@ -1328,6 +1335,9 @@ export function AdminScreen({
                   <AdminFold title="Hound Pinball" summary={pinballLine ?? 'Balls played, Jackpots and the replays'}>
                     <PinballAdminCard onChanged={(o) => setPinballLine(pinballSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Hound Range" summary={rangeLine ?? 'Buckets hit, the games, the rings and bays'}>
+                    <RangeAdminCard onChanged={(o) => setRangeLine(rangeAdminLine(o))} />
+                  </AdminFold>
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
                   </AdminFold>
@@ -1347,7 +1357,10 @@ export function AdminScreen({
                     <SportBonusAdminCard onChanged={(o) => setSportBonusLine(sportBonusSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Fetch Trail sponsors" summary={sponsorCampaignsLine ?? 'Sponsors on Fetch Trail, and how they did'}>
-                    <SponsorCampaignsCard onChanged={(o) => setSponsorCampaignsLine(sponsorCampaignsSummary(o))} />
+                    <SponsorCampaignsCard onChanged={(o) => setSponsorCampaignsLine(sponsorCampaignsSummary(o, 'fetch_trail'))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Range sponsors" summary={rangeSponsorsLine ?? 'Sponsors on Hound Range, and how they did'}>
+                    <SponsorCampaignsCard surface="range" onChanged={(o) => setRangeSponsorsLine(sponsorCampaignsSummary(o, 'range'))} />
                   </AdminFold>
                   <AdminFold title="Sponsors" summary={sponsorLine ?? 'Who sponsors what, and how it did'}>
                     <SponsorAdminCard onChanged={(o) => setSponsorLine(sponsorSummary(o))} />
@@ -1530,6 +1543,8 @@ export function AdminScreen({
                 <DailyReasonsAdminCard editable />
                 {/* Fetch Trail sponsors (0363): time-limited campaigns, counted. */}
                 <SponsorCampaignsCard editable />
+                {/* Hound Range sponsors (0365): a named target, the golden ball, the bay screen, the back wall, prizes and the finish. */}
+                <SponsorCampaignsCard editable surface="range" />
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>
                     <Text style={text.h4}>Global challenges</Text>
@@ -1906,7 +1921,7 @@ export function AdminScreen({
                       more="New players meet the core loop first and unlock the rest by sticking around. Bought Bones never count toward this. Leave a kind off to keep it always available."
                     />
                     <View style={{ gap: 12 }}>
-                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'football' && t.id !== 'bowling' && t.id !== 'ramproll' && t.id !== 'puttputt' && t.id !== 'pinball' && t.id !== 'breakaway' && t.id !== 'titlebout').map((t) => {
+                      {CHALLENGE_TYPES.filter((t) => t.id !== 'doors' && t.id !== 'packs' && t.id !== 'derby' && t.id !== 'shootout' && t.id !== 'football' && t.id !== 'bowling' && t.id !== 'ramproll' && t.id !== 'puttputt' && t.id !== 'pinball' && t.id !== 'range' && t.id !== 'breakaway' && t.id !== 'titlebout').map((t) => {
                         const gated = gatedKinds.has(t.id);
                         return (
                           <View key={t.id} style={{ gap: 8 }}>

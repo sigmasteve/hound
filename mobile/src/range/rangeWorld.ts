@@ -1,0 +1,638 @@
+import * as THREE from 'three';
+import { drawSign } from '../components/lanes/ledBoard';
+import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
+import type { HoundLook } from '../fetchTrail/trailLooks';
+import { DECK_Y, FAR_YD, HALF_W_YD, TARGET_COLORS, flightAt, flightTimes, restPose, type RangeLevel } from './rangeGeom';
+import { boardTexture, grassTexture, matTexture, netTexture, roughTexture, turfTexture, wallTexture } from './rangeTex';
+import type { RangeFlight, RangeTarget } from './rangeApi';
+
+// Hound Range in 3D, the flagship (on a 1.3.0 build, HAS_3D; plain three.js
+// behind Range3D.tsx's lazy require; Steve, Dec 2026: "a flagship game with
+// good depth for the holes, and maybe some texture as well"). A sunny range
+// seen from behind your hound in its bay. Yards are world units: z down the
+// range, y up, and a yard right is -x (the camera looks down +z).
+//
+//   the targets  real bowls sunk into the grass (the fairway has a hole
+//                for each): a raised lip in the target's colour, the
+//                rings painted down the slopes (outer, middle, the bull)
+//                to a cup in the middle, a flagstick in the cup with its
+//                yards in LED dots. A ball that stops in one rolls down
+//                its slope (surfaceY). Scoring is the server's, by the
+//                flat distance from the middle, so the rings sit where
+//                range_where says they are.
+//   texture      mown grass with blades (rangeTex.ts, made on the phone),
+//                turf on the targets, the bay's rubber mat, painted
+//                partitions, net mesh down both sides, the back wall's
+//                panels, a sky that fades to the horizon, hills and trees.
+//   the level    the ground floor, or the upper deck (DECK_Y up: a slab on
+//                pillars, a rail, the bays either side); the ball starts up
+//                there and falls to the range. Only the picture.
+//   the camera   rests where rangeGeom's restPose(level) says (the
+//                screen reads a drag through the same numbers), rides
+//                behind the ball in flight and settles over where it stops.
+
+export interface RangeSponsor3D {
+  color: string;
+  sign: string;
+  target: number | null;
+  wall: boolean;
+}
+
+export interface RangeView3D {
+  aim: { d: number; x: number } | null;
+  play: { flight: RangeFlight; at: number; golden: boolean } | null;
+  marks: { d: number; x: number }[];
+  lit: number | null;
+  next: number | null;
+  flash: number | null;
+  goldenNext: boolean;
+}
+
+const SKY_TOP = '#5fb4f0';
+const SKY_LOW = '#d6eefc';
+const v3 = (p: [number, number, number]) => new THREE.Vector3(p[0], p[1], p[2]);
+
+// A target's bowl, by the share of its radius out from the middle (r / R):
+// the cup at the bottom, the slopes up to the lip, the lip, then down the
+// outside to the grass at 1.25.
+export const OUTER = 1.25;
+export function bowlDims(R: number) {
+  return { depth: 0.8 + R * 0.09, lip: 0.3 + R * 0.03, cup: Math.max(0.35, R * 0.09) };
+}
+export function bowlY(R: number, k: number): number {
+  const { depth, lip, cup } = bowlDims(R);
+  const c = cup / R;
+  if (k <= c) return -depth;
+  if (k <= 1) {
+    const t = (k - c) / (1 - c);
+    return -depth + (depth + lip) * Math.pow(t, 1.7);
+  }
+  if (k <= 1.06) return lip;
+  if (k <= OUTER) {
+    const t = (k - 1.06) / (OUTER - 1.06);
+    return lip * (1 - t * t * (3 - 2 * t));
+  }
+  return 0;
+}
+
+export class RangeWorld {
+  root = new THREE.Group();
+  sky = SKY_LOW;
+  private targets: RangeTarget[];
+  private hound: Hound3D;
+  private ball: THREE.Mesh;
+  private ballMat: THREE.MeshStandardMaterial;
+  private shadow: THREE.Mesh;
+  private trail: THREE.Line;
+  private trailPts: THREE.Vector3[] = [];
+  private aimDots: THREE.Mesh[] = [];
+  private aimRing: THREE.Mesh;
+  private glows = new Map<number, THREE.Mesh>();
+  private flags = new Map<number, THREE.Group>();
+  private marks = new THREE.Group();
+  private marksKey = '';
+  private level: RangeLevel;
+  private lift: number;
+  private camPos: THREE.Vector3;
+  private camLook: THREE.Vector3;
+  private t = 0;
+  private shared: THREE.BufferGeometry[] = [];
+  private golden: string;
+
+  constructor(look: HoundLook, targets: RangeTarget[], sponsor: RangeSponsor3D | null, level: RangeLevel = 'ground') {
+    const R = this.root;
+    this.level = level;
+    this.lift = level === 'deck' ? DECK_Y : 0;
+    this.camPos = v3(restPose(level).pos);
+    this.camLook = v3(restPose(level).look);
+    this.targets = targets;
+    this.golden = sponsor?.color ?? '#ffcf3a';
+    R.add(new THREE.HemisphereLight('#eaf6ff', '#4f7d3e', 1.35));
+    const sun = new THREE.DirectionalLight('#fff1d6', 2.1);
+    sun.position.set(-24, 40, -14);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 90 });
+    sun.target.position.set(0, 0, 2);
+    R.add(sun, sun.target);
+
+    this.skyDome();
+
+    // The fairway with a hole for each target, and the rough around it.
+    const len = FAR_YD + 30;
+    const shape = new THREE.Shape();
+    shape.moveTo(-HALF_W_YD, 20);
+    shape.lineTo(HALF_W_YD, 20);
+    shape.lineTo(HALF_W_YD, -len);
+    shape.lineTo(-HALF_W_YD, -len);
+    shape.closePath();
+    for (const t of targets) {
+      const hole = new THREE.Path();
+      // Shape coords (sx, sy) lie at world (sx, 0, -sy) once laid flat.
+      hole.absarc(-t.x, -t.yd, t.r * OUTER, 0, Math.PI * 2, false);
+      shape.holes.push(hole);
+    }
+    const grassTex = grassTexture(25, 25);
+    grassTex.repeat.set(1 / 25, 1 / 25);
+    const fairway = new THREE.Mesh(new THREE.ShapeGeometry(shape, 48), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 }));
+    fairway.rotation.x = -Math.PI / 2;
+    fairway.receiveShadow = true;
+    R.add(fairway);
+    const roughTex = roughTexture(700);
+    roughTex.repeat.set(1 / 12, 1 / 12);
+    // Around the fairway, not under it (the bowls go below the grass).
+    const roughShape = new THREE.Shape();
+    roughShape.moveTo(-350, 150);
+    roughShape.lineTo(350, 150);
+    roughShape.lineTo(350, -550);
+    roughShape.lineTo(-350, -550);
+    roughShape.closePath();
+    const cut = new THREE.Path();
+    cut.moveTo(-HALF_W_YD, 20);
+    cut.lineTo(-HALF_W_YD, -len);
+    cut.lineTo(HALF_W_YD, -len);
+    cut.lineTo(HALF_W_YD, 20);
+    cut.closePath();
+    roughShape.holes.push(cut);
+    const rough = new THREE.Mesh(new THREE.ShapeGeometry(roughShape), new THREE.MeshStandardMaterial({ map: roughTex, roughness: 1 }));
+    rough.rotation.x = -Math.PI / 2;
+    rough.position.y = -0.03;
+    R.add(rough);
+    // Yardage lines across the fairway every 50 yards.
+    const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false });
+    for (let d = 50; d <= 200; d += 50) {
+      const ln = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W_YD * 2, 0.35), lineMat);
+      ln.rotation.x = -Math.PI / 2;
+      ln.position.set(0, 0.015, d - 18);
+      R.add(ln);
+    }
+
+    // The nets: posts and a diamond mesh.
+    const post = new THREE.CylinderGeometry(0.22, 0.28, 18, 8);
+    this.shared.push(post);
+    const postMat = new THREE.MeshStandardMaterial({ color: '#dfe5ea', roughness: 0.4, metalness: 0.3 });
+    const netMat = new THREE.MeshBasicMaterial({ map: netTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    for (const side of [-1, 1]) {
+      for (let d = -5; d <= FAR_YD; d += 30) {
+        const p = new THREE.Mesh(post, postMat);
+        p.position.set(side * HALF_W_YD, 9, d);
+        R.add(p);
+      }
+      const net = new THREE.Mesh(new THREE.PlaneGeometry(FAR_YD + 5, 18), netMat);
+      net.rotation.y = Math.PI / 2;
+      net.position.set(side * HALF_W_YD, 9, FAR_YD / 2);
+      R.add(net);
+    }
+
+    // The back wall: HOUND RANGE in the middle, the sponsor's boards either side.
+    const wallTex = wallTexture();
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(HALF_W_YD * 2 + 10, 10, 1.5), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.8 }));
+    wall.position.set(0, 5, FAR_YD + 2);
+    R.add(wall);
+    R.add(this.sign('HOUND RANGE', '#ffd23f', 26, [0, 5.4, FAR_YD + 1.1]));
+    if (sponsor?.wall) {
+      for (const sx of [-1, 1]) R.add(this.sign(sponsor.sign, '#ffffff', 22, [sx * 26, 5.4, FAR_YD + 1.1], undefined, sponsor.color));
+    }
+    // Hills and trees behind it.
+    const hillMat = new THREE.MeshStandardMaterial({ color: '#5d9a52', roughness: 1 });
+    for (let i = 0; i < 6; i++) {
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(60 + (i % 3) * 18, 18, 10), hillMat);
+      hill.scale.y = 0.28;
+      hill.position.set(-170 + i * 68, -6, FAR_YD + 70 + (i % 2) * 30);
+      R.add(hill);
+    }
+    const cone = new THREE.ConeGeometry(4, 14, 7);
+    const trunk = new THREE.CylinderGeometry(0.5, 0.7, 3, 6);
+    this.shared.push(cone, trunk);
+    const treeMats = [new THREE.MeshStandardMaterial({ color: '#2f7a3d', roughness: 1 }), new THREE.MeshStandardMaterial({ color: '#3d8a48', roughness: 1 })];
+    const bark = new THREE.MeshStandardMaterial({ color: '#6b4a2b', roughness: 1 });
+    for (let i = 0; i < 26; i++) {
+      const g = new THREE.Group();
+      const top = new THREE.Mesh(cone, treeMats[i % 2]);
+      top.position.y = 9;
+      const tr = new THREE.Mesh(trunk, bark);
+      tr.position.y = 1.5;
+      g.add(top, tr);
+      g.position.set(-84 + i * 6.7, 0, FAR_YD + 10 + ((i * 13) % 11));
+      g.scale.setScalar(0.9 + ((i * 17) % 5) / 7);
+      R.add(g);
+    }
+    // Trees down the sides past the nets, for depth.
+    for (const side of [-1, 1]) {
+      for (let d = 10; d < FAR_YD; d += 22) {
+        const g = new THREE.Group();
+        const top = new THREE.Mesh(cone, treeMats[(d / 22) % 2 | 0]);
+        top.position.y = 9;
+        const tr = new THREE.Mesh(trunk, bark);
+        tr.position.y = 1.5;
+        g.add(top, tr);
+        g.position.set(side * (HALF_W_YD + 10 + ((d * 7) % 9)), 0, d);
+        R.add(g);
+      }
+    }
+
+    // Real blades of grass up close (the texture can't hold up there),
+    // swaying in the breeze in the shader.
+    this.blades();
+
+    // The targets.
+    const turf = turfTexture();
+    for (const t of targets) this.target(t, sponsor, turf);
+
+    // The bay: the rubber mat, painted partitions, a roof edge, your hound,
+    // all lifted onto the upper deck when that's the level.
+    const bay = new THREE.Group();
+    bay.position.y = this.lift;
+    R.add(bay);
+    if (this.lift > 0) this.deck(bay);
+    const mat = new THREE.Mesh(new THREE.BoxGeometry(5, 0.08, 5), new THREE.MeshStandardMaterial({ map: matTexture(), roughness: 0.95 }));
+    mat.position.set(0, 0.04, 0.5);
+    mat.receiveShadow = true;
+    bay.add(mat);
+    const boards = boardTexture();
+    const partMat = new THREE.MeshStandardMaterial({ map: boards, roughness: 0.7 });
+    for (const sx of [-1, 1]) {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, 6.5), partMat);
+      part.position.set(sx * 3.6, 1.6, -1.2);
+      part.castShadow = true;
+      bay.add(part);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 6.6), new THREE.MeshStandardMaterial({ color: '#2f6b3a' }));
+      cap.position.set(sx * 3.6, 3.25, -1.2);
+      bay.add(cap);
+    }
+    const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#f2e6c9' }));
+    tee.position.set(0, 0.13, 0);
+    bay.add(tee);
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.42, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#e34b4b', roughness: 0.6, side: THREE.DoubleSide }));
+    bucket.position.set(-1.6, 0.29, -0.6);
+    bay.add(bucket);
+    const ballGeo = new THREE.SphereGeometry(0.12, 10, 8);
+    this.shared.push(ballGeo);
+    const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+    for (let i = 0; i < 7; i++) {
+      const b = new THREE.Mesh(ballGeo, white);
+      b.position.set(-1.6 + Math.cos(i * 2.4) * 0.15, 0.46 + (i % 2) * 0.06, -0.6 + Math.sin(i * 2.4) * 0.15);
+      bay.add(b);
+    }
+    this.hound = makeHound3D(look);
+    this.hound.g.scale.setScalar(0.5);
+    // Left of the tee (screen left is +x), facing it, side-on like a golfer.
+    this.hound.g.position.set(0.95, 0.08, 0.1);
+    this.hound.g.rotation.y = -Math.PI / 2;
+    this.hound.g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+    bay.add(this.hound.g);
+
+    // The ball, its shadow and its trail.
+    this.ballMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, emissive: '#000000' });
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), this.ballMat);
+    this.ball.castShadow = true;
+    R.add(this.ball);
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.14, 14), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.25, depthWrite: false }));
+    this.shadow.rotation.x = -Math.PI / 2;
+    R.add(this.shadow);
+    this.trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }));
+    R.add(this.trail);
+
+    // The aim: dots from the tee and a ring where it stops.
+    const dot = new THREE.SphereGeometry(0.12, 8, 6);
+    this.shared.push(dot);
+    const dotMat = new THREE.MeshBasicMaterial({ color: '#fff7a8' });
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(dot, dotMat);
+      m.visible = false;
+      this.aimDots.push(m);
+      R.add(m);
+    }
+    this.aimRing = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32), new THREE.MeshBasicMaterial({ color: '#fff7a8', side: THREE.DoubleSide, depthTest: false, transparent: true }));
+    this.aimRing.rotation.x = -Math.PI / 2;
+    this.aimRing.renderOrder = 5;
+    this.aimRing.visible = false;
+    R.add(this.aimRing);
+    R.add(this.marks);
+  }
+
+  // About 14,000 blades from beside the bay to 30 yards out, one draw call;
+  // each sways by its own phase (the vertex shader, time in uTime).
+  private bladeTime = { value: 0 };
+  private blades() {
+    const blade = new THREE.BufferGeometry();
+    // A thin tapered blade: two triangles, 0.09 yd wide, the tip at y = 1.
+    blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.045, 0, 0, 0.045, 0, 0, 0.02, 0.55, 0, -0.045, 0, 0, 0.02, 0.55, 0, 0, 1, 0], 3));
+    blade.computeVertexNormals();
+    this.shared.push(blade);
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide });
+    const time = this.bladeTime;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = time;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.45;
+          float sway = sin(uTime * 1.6 + ph) * 0.12 + sin(uTime * 3.1 + ph * 1.7) * 0.04;
+          transformed.x += sway * position.y * position.y;
+          transformed.z += sway * 0.5 * position.y * position.y;`,
+        );
+    };
+    const COUNT = 14000;
+    const mesh = new THREE.InstancedMesh(blade, mat, COUNT);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const c = new THREE.Color();
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let n = 0;
+    while (n < COUNT) {
+      const z = -4 + Math.pow(rnd(), 1.6) * 34;
+      const x = (rnd() * 2 - 1) * (10 + z * 0.6);
+      // Not on the mat, the bowl of the 25, or under the partitions.
+      if (Math.abs(x) < 2.8 && z < 3.2) continue;
+      if (this.targets.some((t) => Math.hypot(z - t.yd, -x - t.x) < t.r * OUTER + 0.3)) continue;
+      const h = 0.16 + rnd() * 0.16;
+      e.set((rnd() - 0.5) * 0.5, rnd() * Math.PI, (rnd() - 0.5) * 0.5);
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(1 + rnd() * 0.4, h, 1));
+      mesh.setMatrixAt(n, m);
+      const stripe = Math.floor((z + 20) / 12.5) % 2 === 0;
+      c.setHSL(0.27 + (rnd() - 0.5) * 0.04, 0.48 + rnd() * 0.12, (stripe ? 0.4 : 0.35) + rnd() * 0.08);
+      mesh.setColorAt(n, c);
+      n++;
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.receiveShadow = true;
+    this.root.add(mesh);
+  }
+
+  // The upper deck: a slab on pillars under the bay, a rail along its front,
+  // the next bays' partitions either side, and the ground floor's roof edge.
+  private deck(bay: THREE.Group) {
+    const lift = this.lift;
+    const concrete = new THREE.MeshStandardMaterial({ map: boardTexture(), color: '#b9c0c8', roughness: 0.9 });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(60, 0.6, 9), concrete);
+    slab.position.set(0, -0.3, -1.3);
+    slab.receiveShadow = true;
+    bay.add(slab);
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(60, 1.2, 0.3), new THREE.MeshStandardMaterial({ color: '#2f6b3a', roughness: 0.7 }));
+    fascia.position.set(0, -0.6, 3.2);
+    bay.add(fascia);
+    const pillar = new THREE.BoxGeometry(0.6, lift, 0.6);
+    this.shared.push(pillar);
+    for (let x = -24; x <= 24; x += 8) {
+      const pl = new THREE.Mesh(pillar, concrete);
+      pl.position.set(x, -lift / 2, 2.6);
+      bay.add(pl);
+    }
+    // The rail: a top bar and posts, low enough to see over.
+    const railMat = new THREE.MeshStandardMaterial({ color: '#dfe5ea', roughness: 0.4, metalness: 0.4 });
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 60, 8), railMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, 0.95, 3.15);
+    bay.add(bar);
+    const rp = new THREE.CylinderGeometry(0.04, 0.04, 0.95, 6);
+    this.shared.push(rp);
+    for (let x = -29; x <= 29; x += 1.5) {
+      if (Math.abs(x) < 1.6) continue;
+      const pst = new THREE.Mesh(rp, railMat);
+      pst.position.set(x, 0.47, 3.15);
+      bay.add(pst);
+    }
+    // The next bays along, with their own buckets.
+    const partMat = new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.7 });
+    for (const x of [-10.8, -18, 10.8, 18]) {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, 6.5), partMat);
+      part.position.set(x, 1.6, -1.2);
+      bay.add(part);
+    }
+  }
+
+  // A sky that fades from blue overhead to pale at the horizon.
+  private skyDome() {
+    const geo = new THREE.SphereGeometry(600, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    const top = new THREE.Color(SKY_TOP);
+    const low = new THREE.Color(SKY_LOW);
+    const pos = geo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const k = Math.pow(Math.max(0, pos.getY(i) / 600), 0.6);
+      const c = low.clone().lerp(top, k);
+      cols.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const dome = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+    dome.position.set(0, -10, 100);
+    this.root.add(dome);
+  }
+
+  private sign(text: string, fg: string, width: number, at: [number, number, number], height?: number, bg = '#07040f') {
+    const px = drawSign(text, bg, fg);
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height ?? (width * px.h) / px.w),
+      new THREE.MeshBasicMaterial({ map: ledTexture(px), toneMapped: false }),
+    );
+    mesh.position.set(at[0], at[1], at[2]);
+    mesh.rotation.y = Math.PI;
+    return mesh;
+  }
+
+  // A sunk target: the bowl (a lathe of bowlY) with its rings in vertex
+  // colours over the turf, the cup, and a flagstick with its yards.
+  private target(t: RangeTarget, sponsor: RangeSponsor3D | null, turf: THREE.Texture) {
+    const g = new THREE.Group();
+    g.position.set(-t.x, 0, t.yd);
+    const mine = sponsor?.target === t.yd;
+    const col = new THREE.Color(mine ? sponsor!.color : TARGET_COLORS[t.yd] ?? '#ef5a5a');
+    const dark = col.clone().multiplyScalar(0.72);
+    const white = new THREE.Color('#f7f7f2');
+    const { depth, cup } = bowlDims(t.r);
+    const pts: THREE.Vector2[] = [];
+    const N = 72;
+    for (let i = 0; i <= N; i++) {
+      const k = (cup / t.r) + (OUTER - cup / t.r) * (i / N);
+      pts.push(new THREE.Vector2(k * t.r, bowlY(t.r, k)));
+    }
+    const geo = new THREE.LatheGeometry(pts, 64);
+    const p = geo.attributes.position;
+    const cols = new Float32Array(p.count * 3);
+    const band = 0.18 / t.r + 0.012;
+    for (let i = 0; i < p.count; i++) {
+      const k = Math.hypot(p.getX(i), p.getZ(i)) / t.r;
+      const c =
+        k > 1.08 ? dark
+        : k > 0.97 ? white
+        : Math.abs(k - 2 / 3) < band || Math.abs(k - 1 / 3) < band ? white
+        : k < 1 / 3 ? col.clone().lerp(white, 0.12)
+        : k < 2 / 3 ? col.clone().multiplyScalar(0.9)
+        : col;
+      cols.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const turfMap = turf.clone();
+    turfMap.repeat.set(Math.max(4, Math.round(t.r * 1.4)), 3);
+    turfMap.needsUpdate = true;
+    const bowl = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: turfMap, roughness: 0.85, side: THREE.DoubleSide }));
+    bowl.receiveShadow = true;
+    g.add(bowl);
+    // The cup: a dark well at the bottom.
+    const well = new THREE.Mesh(new THREE.CylinderGeometry(cup, cup, 1.2, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#1b1f24', roughness: 1, side: THREE.DoubleSide }));
+    well.position.y = -depth - 0.6;
+    g.add(well);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(cup, 24), new THREE.MeshBasicMaterial({ color: '#0d1013' }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -depth - 1.1;
+    g.add(floor);
+    // The glow for the lit target, the next one, a hit: a ring over the lip.
+    const glow = new THREE.Mesh(
+      new THREE.RingGeometry(t.r * 1.02, t.r * 1.3, 48),
+      new THREE.MeshBasicMaterial({ color: '#fff27a', transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = bowlDims(t.r).lip + 0.05;
+    glow.visible = false;
+    g.add(glow);
+    this.glows.set(t.yd, glow);
+    // The flagstick in the cup, its flag the yards (or the sponsor's name).
+    const tall = 2.6 + t.yd * 0.03;
+    const flag = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06 + t.yd / 2500, 0.06 + t.yd / 2500, tall + depth, 6), new THREE.MeshStandardMaterial({ color: '#f4f4f4' }));
+    stick.position.y = (tall - depth) / 2;
+    flag.add(stick);
+    const label = mine ? `${sponsor!.sign.slice(0, 12)} ${t.yd}` : String(t.yd);
+    const fw = (1.4 + t.yd * 0.022) * (mine ? 2.4 : 1);
+    const sign = this.sign(label, '#ffffff', fw, [fw / 2 - 0.05, tall - 0.2, 0], undefined, '#' + col.getHexString());
+    sign.position.y -= (fw * 11) / 80;
+    flag.add(sign);
+    g.add(flag);
+    this.flags.set(t.yd, flag);
+    this.root.add(g);
+  }
+
+  // The ground's height under a spot (yards), in a target's bowl or not.
+  surfaceY(d: number, x: number): number {
+    for (const t of this.targets) {
+      const k = Math.hypot(d - t.yd, x - t.x) / t.r;
+      if (k <= OUTER) return bowlY(t.r, k);
+    }
+    return 0;
+  }
+
+  step(dt: number, camera: THREE.PerspectiveCamera, view: RangeView3D, w: number, h: number) {
+    this.t += dt;
+    this.bladeTime.value = this.t;
+    animateHound(this.hound, this.t, 0);
+
+    // Glows: the lit target, the next in Around the Range, a hit flashing.
+    for (const [yd, m] of this.glows) {
+      const on = yd === view.flash || yd === view.lit || yd === view.next;
+      m.visible = on;
+      if (on) (m.material as THREE.MeshBasicMaterial).opacity = yd === view.flash ? 0.6 + 0.4 * Math.sin(this.t * 14) : 0.45 + 0.25 * Math.sin(this.t * 3);
+    }
+    // The flags wave a little.
+    for (const [yd, f] of this.flags) f.rotation.y = Math.sin(this.t * 1.3 + yd) * 0.08;
+
+    // Today's balls where they stopped (rebuilt only when they change).
+    const key = view.marks.map((m) => `${m.d.toFixed(1)},${m.x.toFixed(1)}`).join(';');
+    if (key !== this.marksKey) {
+      this.marksKey = key;
+      this.marks.clear();
+      const geo = new THREE.SphereGeometry(0.3, 8, 6);
+      this.shared.push(geo);
+      const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.65 });
+      for (const m of view.marks) {
+        const s = new THREE.Mesh(geo, mat);
+        s.position.set(-m.x, this.surfaceY(m.d, m.x) + 0.2, m.d);
+        this.marks.add(s);
+      }
+    }
+
+    // The ball: on the tee, or played back (rolling down a bowl's slope).
+    const p = view.play;
+    let bx = 0;
+    let by = this.lift + 0.27;
+    let bz = 0;
+    let landed = false;
+    let done = false;
+    if (p) {
+      const ms = Date.now() - p.at;
+      const f = flightAt(p.flight, Math.max(0, ms), this.lift);
+      bx = -f.x;
+      bz = f.d;
+      by = 0.12 + Math.max(f.h, 0) + (f.landed ? this.surfaceY(f.d, f.x) : f.h > 0.5 ? 0 : Math.max(0, this.surfaceY(f.d, f.x)));
+      if (ms <= 0) by = this.lift + 0.27;
+      landed = f.landed;
+      done = f.done || ms > flightTimes(p.flight).total;
+      const last = this.trailPts[this.trailPts.length - 1];
+      if (!landed && (!last || last.distanceTo(new THREE.Vector3(bx, by, bz)) > 0.8)) {
+        this.trailPts.push(new THREE.Vector3(bx, by, bz));
+        if (this.trailPts.length > 160) this.trailPts.shift();
+        this.trail.geometry.dispose();
+        this.trail.geometry = new THREE.BufferGeometry().setFromPoints(this.trailPts);
+      }
+      this.ballMat.color.set(p.golden ? this.golden : '#ffffff');
+      this.ballMat.emissive.set(p.golden ? this.golden : '#000000');
+      this.ballMat.emissiveIntensity = p.golden ? 0.5 : 0;
+    } else {
+      if (this.trailPts.length) {
+        this.trailPts = [];
+        this.trail.geometry.dispose();
+        this.trail.geometry = new THREE.BufferGeometry();
+      }
+      this.ballMat.color.set(view.goldenNext ? this.golden : '#ffffff');
+      this.ballMat.emissive.set(view.goldenNext ? this.golden : '#000000');
+      this.ballMat.emissiveIntensity = view.goldenNext ? 0.4 : 0;
+    }
+    this.ball.position.set(bx, by, bz);
+    // Bigger the farther from the camera, so it reads down the range.
+    const far = Math.max(1, camera.position.distanceTo(this.ball.position) / 14);
+    this.ball.scale.setScalar(far);
+    const onDeck = this.lift > 0 && bz < 3.2;
+    this.shadow.position.set(bx, (onDeck ? this.lift : this.surfaceY(bz, -bx)) + 0.06, bz);
+    this.shadow.scale.setScalar(far);
+    this.shadow.visible = !p || !landed;
+
+    // The aim line (only at rest).
+    const aim = !p ? view.aim : null;
+    this.aimRing.visible = !!aim;
+    this.aimDots.forEach((m, i) => {
+      m.visible = !!aim;
+      if (!aim) return;
+      const k = (i + 0.7) / this.aimDots.length;
+      // From the tee (up on the deck, or on the mat) down to the spot.
+      const up = this.lift * (1 - k) * (1 - k);
+      m.position.set(-aim.x * k, 0.15 + up + Math.max(0, this.surfaceY(aim.d * k, aim.x * k)), aim.d * k);
+      m.scale.setScalar(Math.max(1, (aim.d * k + 8) / 12));
+    });
+    if (aim) {
+      this.aimRing.position.set(-aim.x, this.surfaceY(aim.d, aim.x) + 0.12, aim.d);
+      this.aimRing.scale.setScalar(1.2 + aim.d / 40);
+    }
+
+    // The camera: at rest, riding behind the ball, then over where it stops.
+    const rest = restPose(this.level);
+    let wantPos = v3(rest.pos);
+    let wantLook = v3(rest.look);
+    if (p && !landed && !done) {
+      wantPos = new THREE.Vector3(bx * 0.6, Math.max(rest.pos[1], by * 0.7 + 3.5), Math.max(rest.pos[2], bz - 18));
+      wantLook = new THREE.Vector3(bx, by * 0.6, bz + 30);
+    } else if (p) {
+      wantPos = new THREE.Vector3(bx * 0.8, 11, bz - 26);
+      wantLook = new THREE.Vector3(bx, -0.5, bz + 1);
+    }
+    const k = 1 - Math.exp(-dt * (p ? 3.2 : 4));
+    this.camPos.lerp(wantPos, k);
+    this.camLook.lerp(wantLook, k);
+    camera.position.copy(this.camPos);
+    camera.lookAt(this.camLook);
+    if (Math.abs(camera.aspect - w / h) > 0.001) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  dispose() {
+    disposeTree(this.root);
+    this.shared.forEach((g) => g.dispose());
+  }
+}

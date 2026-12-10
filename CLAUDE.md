@@ -396,7 +396,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Kennel Lanes, the Shootout and Breakaway) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout and Breakaway) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -501,6 +501,43 @@ apron's front, the back of the frame and the scoreboard's top. Admin → Overvie
 Pinball (`admin_pinball_overview`: balls, Move-point balls, Jackpots, the
 replays agreed / lowered / waiting, the looks bought; the numbers to change).
 
+Hound Range (0364/0365, `HoundRangeScreen.tsx`, kind `range`, Global-first
+and anyone's game like Ramp Roll and Pinball; Steve, Dec 2026: "a Top-Golf
+style Global Challenge, especially since I may want to get sponsorships for
+this"; "Hound Range should be open to friends as well"; mock-ups Range1-5 on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY; never the other company's name or
+look) is a target driving range: seven ringed targets from 25 to 200 yards
+(`range_targets()`, the server's; the app draws whatever `range_state`
+sends). Pick a club (Wedge 25-75, Iron 75-160, Driver 150-210), drag on the
+range to where the ball should stop, hold Swing and let go in the green
+(timing -100..100, within 12). The server flies it (`range_fly`: short and
+hooked or pushed off the green, a seeded wobble per ball, more at a club's
+top, the day's wind `range_wind`, then a roll) and scores where it stops:
+bull ×3, middle ×2, outer ×1. A new game each day, the same for everyone
+(`range_games.rotation`): Target Points, Around the Range, Closest to the
+Lit Target, Long Bomb. 6 free balls a day, +2 per 1,500 Move points, up to
+18 (`range_config`, Admin's); strength Move points give Power (+10 yards up
+top), cardio Steady (less wobble). Today's bucket is every ball hit today,
+the board adds the days. One golden ball a day (×3). Bays: up to 4 friends
+(each a friend of its maker) ranked together. A Global pays Paw Coins
+(points / 10) and Bones by place; a friends' or community game places only
+(`range_pay`, `settle_challenge_score_core`). A drag is read through the view
+that draws it: 2D `rangeGeom.ts`'s `rangeView` / `unP` over `project()`,
+3D the same resting camera (`restPose`, `restCam`, `unproject3D`), so
+change them together with rangeWorld.ts. 3D on 1.3.0 (`HAS_3D`, a 3D switch
+kept on the phone; `range/rangeWorld.ts` behind `Range3D.tsx`'s lazy
+require), 2D before (`RangeArt`). The 3D range is the flagship (Steve: "good
+depth for the holes, and maybe some texture"; "the most realistic
+challenge"): the targets are bowls sunk into the grass (the fairway has a
+hole for each; `bowlY`, a lip, the rings down the slopes to a cup and a
+flagstick), textures made on the phone (`range/rangeTex.ts`: mown grass,
+turf, the mat, net mesh, panels), real grass blades up close (one
+InstancedMesh swaying in its shader), a sky dome, hills and trees. Ground or
+Upper deck (Steve: "an option of shooting from the ground level or an
+elevated level"; `RangeLevel`, kept on the phone): only the picture, the
+server's ball is the same. Admin → Overview → Games → Hound Range
+(`admin_range_overview`, the numbers to change).
+
 The Hound Shootout and Golf in 3D (Steve, Dec 2026: "Let's do Shootout and
 Golf in 3D"; mock-ups on claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9): on a
 1.3.0 build (`HAS_3D`) by default, a 3D switch in the header kept on the
@@ -596,8 +633,8 @@ doesn't disrupt. Also clicking a link can add a golden bone"; "build the
 shared sponsor system with Fetch Trail first"; mock-ups Spons1-5 on
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Separate from a Global
 challenge's own sponsor (0111/0203).
-- `sponsor_campaigns`: a sponsor on a surface (`fetch_trail` now; Hound
-  Range's `range` next): name, logo (the `sponsor-logos` bucket), colour,
+- `sponsor_campaigns`: a sponsor on a surface (`fetch_trail`; Hound
+  Range's `range`, 0365): name, logo (the `sponsor-logos` bucket), colour,
   link and its label, message, the LED sign's words, start and end, the
   placements Admin ticked, free continues a day and treats for a look. One
   live a surface at a time (the latest to start); Pause / Resume / End now.
@@ -617,6 +654,14 @@ challenge's own sponsor (0111/0203).
   run's Golden Bones). The after-run strip: their message and link, and
   treats into the Treat jar for a look once a day (`sponsor_look_reward`;
   `fetch_jar.gift`).
+- Hound Range's placements (0365): "Presented by" (chip), a named target
+  that scores ×2 (`sponsor_campaigns.range_target`, `range_config.sponsor_mult`),
+  the golden ball in their colour, the bay screen between balls (never
+  mid-swing), the back-wall boards, "Prizes from" with the prize note
+  (`prize_note`) and their message and link after your last ball. Target
+  hits and golden balls are counted from `range_balls.sponsor_id`. Admin →
+  Publish → Hound Range sponsors, and Overview → Games → Hound Range sponsors
+  (`SponsorCampaignsCard surface="range"`).
 - Admin → Publish → Fetch Trail sponsors (`SponsorCampaignsCard` editable:
   new, edit, logo, dates, placements, rewards, Pause / End), and Overview →
   Games → Fetch Trail sponsors (each campaign's report: people, seen, time
@@ -640,7 +685,8 @@ Admin card shows the line (`HowToPlayAdminLine`, or `getHowToStats` /
 Breakaway (`breakaway/howTo.tsx`, over the field before a run),
 Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right), Ramp
 Roll (`components/ramp/howTo.tsx`, over the lane while ready), Hound
-Pinball (`pinball/howTo.tsx`, over the table before a ball), and in
+Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
+(`range/howTo.tsx`, over the range while ready), and in
 3D the Shootout (`shootout/howTo.tsx`) and Golf (`golf3d/howTo.tsx`) have
 one. Steve: every new interactive game gets one.
 

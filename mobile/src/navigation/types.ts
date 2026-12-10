@@ -133,6 +133,8 @@ export type RootStackParamList = {
   Breakaway: { challengeId: string };
   // Hound Pinball's table, in 3D (0353).
   Pinball: { challengeId: string };
+  // Hound Range's bay (0365).
+  HoundRange: { challengeId: string };
   // Hound Bout, in the ring (0225): throwing, or slipping what's incoming.
   // kind 'titlebout': the Title Bout (0227), in the same ring.
   BoutRing: { challengeId: string; mode?: 'throw' | 'slip'; kind?: 'bout' | 'titlebout' };

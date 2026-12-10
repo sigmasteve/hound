@@ -13,13 +13,16 @@ import { uploadSponsorLogo } from '../challenges/globalChallenges';
 import {
   getSponsorCampaigns,
   PLACEMENT_LABEL,
-  PLACEMENTS,
+  RANGE_TARGET_YARDS,
   saveSponsorCampaign,
+  SURFACE_LABEL,
+  SURFACE_PLACEMENTS,
   seenTime,
   setSponsorCampaign,
   type SponsorCampaign,
   type SponsorOverview,
   type SponsorPlacement,
+  type SponsorSurface,
 } from '../sponsors/sponsorApi';
 
 // Sponsor campaigns (0363; Steve, Dec 2026: Fetch Trail sponsorships,
@@ -27,7 +30,9 @@ import {
 // as well as time seen"; mock-up Spons5). In Publish (`editable`): new and
 // edit, the logo, dates, placements and rewards, Pause / Resume / End. In
 // Overview → Games: each campaign's report. Counts only, test accounts left
-// out: nothing about a person goes to the sponsor.
+// out: nothing about a person goes to the sponsor. One card a surface
+// (Fetch Trail, Hound Range: 0365's named target, golden ball, bay screen,
+// back wall, prizes and finish).
 
 interface Draft {
   id?: string;
@@ -43,6 +48,8 @@ interface Draft {
   placements: SponsorPlacement[];
   continuesDay: string;
   lookTreats: string;
+  target: number;
+  prizeNote: string;
 }
 
 const STATUS_LABEL: Record<string, string> = { live: 'Live', scheduled: 'Scheduled', paused: 'Paused', ended: 'Ended', waiting: 'Waiting (another is live)' };
@@ -51,7 +58,7 @@ function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function newDraft(): Draft {
+function newDraft(surface: SponsorSurface): Draft {
   return {
     name: '',
     logo: '',
@@ -62,9 +69,11 @@ function newDraft(): Draft {
     sign: '',
     start: ymd(new Date()),
     days: '30',
-    placements: [...PLACEMENTS],
+    placements: [...SURFACE_PLACEMENTS[surface]],
     continuesDay: '1',
     lookTreats: '25',
+    target: 200,
+    prizeNote: '',
   };
 }
 
@@ -85,10 +94,22 @@ function draftOf(c: SponsorCampaign): Draft {
     placements: c.placements,
     continuesDay: String(c.continuesDay),
     lookTreats: String(c.lookTreats),
+    target: c.target ?? 200,
+    prizeNote: c.prizeNote ?? '',
   };
 }
 
-export function SponsorCampaignsCard({ editable = false, onChanged }: { editable?: boolean; onChanged?: (o: SponsorOverview) => void }) {
+export function SponsorCampaignsCard({
+  editable = false,
+  surface = 'fetch_trail',
+  onChanged,
+}: {
+  editable?: boolean;
+  surface?: SponsorSurface;
+  onChanged?: (o: SponsorOverview) => void;
+}) {
+  const where = SURFACE_LABEL[surface];
+  const range = surface === 'range';
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<SponsorOverview | null>(null);
@@ -142,7 +163,7 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
     try {
       await saveSponsorCampaign({
         id: draft.id,
-        surface: 'fetch_trail',
+        surface,
         name: draft.name.trim(),
         logo: draft.logo.trim() || null,
         color: draft.color,
@@ -155,6 +176,8 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
         placements: draft.placements,
         continuesDay: Math.max(0, Math.min(5, Number(draft.continuesDay) || 0)),
         lookTreats: Math.max(0, Math.min(500, Number(draft.lookTreats) || 0)),
+        target: range ? draft.target : null,
+        prizeNote: range ? draft.prizeNote.trim() : '',
       });
       setDraft(null);
       load();
@@ -177,18 +200,21 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
         setBusy(false);
       }
     };
-    if (action === 'end') Alert.alert(`End ${c.name}?`, 'It comes off Fetch Trail now and can’t be turned back on. Its report stays.', [{ text: 'Keep it' }, { text: 'End now', style: 'destructive', onPress: go }]);
+    if (action === 'end') Alert.alert(`End ${c.name}?`, `It comes off ${where} now and can’t be turned back on. Its report stays.`, [{ text: 'Keep it' }, { text: 'End now', style: 'destructive', onPress: go }]);
     else void go();
   };
 
+  const mine = (data?.campaigns ?? []).filter((c) => (c.surface ?? 'fetch_trail') === surface);
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={text.h4}>Fetch Trail sponsors</Text>
+      <Text style={text.h4}>{where} sponsors</Text>
       <Text style={styles.note}>
         {editable
-          ? 'A sponsor on Fetch Trail for a while: where it shows and what a visit earns. One is live at a time (the latest to start).'
+          ? range
+            ? 'A sponsor on Hound Range for a while: a named target that scores double, the golden ball in their colour, the bay screen and the back wall, prizes from them, and their link after your last ball. One is live at a time (the latest to start), in every Hound Range game.'
+            : 'A sponsor on Fetch Trail for a while: where it shows and what a visit earns. One is live at a time (the latest to start).'
           : 'Each campaign: people reached, times seen, time on screen, link taps and what visits earned. The campaigns are in Publish.'}
       </Text>
       {error ? (
@@ -197,8 +223,8 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
         <ActivityIndicator color={colors.accent} />
       ) : (
         <View style={{ gap: 10 }}>
-          {data.campaigns.length === 0 && !draft ? <Text style={styles.note}>No sponsors yet.</Text> : null}
-          {data.campaigns.map((c) => {
+          {mine.length === 0 && !draft ? <Text style={styles.note}>No sponsors yet.</Text> : null}
+          {mine.map((c) => {
             const ctr = c.report.views > 0 ? `${((c.report.taps / c.report.views) * 100).toFixed(1)}%` : '—';
             return (
               <View key={c.id} style={[styles.campaign, { borderColor: withAlpha(c.color, 0.5) }]}>
@@ -216,9 +242,16 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
                 <Text style={styles.value}>
                   {c.report.people.toLocaleString()} people · seen {c.report.views.toLocaleString()} times · {seenTime(c.report.seconds)} on screen · {c.report.taps} taps ({ctr})
                 </Text>
-                <Text style={styles.small}>
-                  Visit & keep going: {c.report.continues} · treats for a look: {c.report.treats.toLocaleString()} to {c.report.lookers} people
-                </Text>
+                {range ? (
+                  <Text style={styles.small}>
+                    Target hits{c.target ? ` (the ${c.target})` : ''}: {c.report.targetHits.toLocaleString()} · golden balls: {c.report.goldenBalls.toLocaleString()}
+                    {c.prizeNote ? ` · prize note: “${c.prizeNote}”` : ''}
+                  </Text>
+                ) : (
+                  <Text style={styles.small}>
+                    Visit & keep going: {c.report.continues} · treats for a look: {c.report.treats.toLocaleString()} to {c.report.lookers} people
+                  </Text>
+                )}
                 {c.placements.map((p) => {
                   const r = c.report.byPlacement[p];
                   const max = Math.max(1, ...Object.values(c.report.byPlacement).map((x) => x?.views ?? 0));
@@ -244,7 +277,7 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
               </View>
             );
           })}
-          {editable && !draft ? <Button label="New sponsor" variant="primary" onPress={() => setDraft(newDraft())} /> : null}
+          {editable && !draft ? <Button label="New sponsor" variant="primary" onPress={() => setDraft(newDraft(surface))} /> : null}
           {editable && draft ? (
             <View style={[styles.campaign, { borderColor: withAlpha(draft.color, 0.6), gap: 10 }]}>
               <Text style={styles.name}>{draft.id ? 'Edit sponsor' : 'New sponsor'}</Text>
@@ -277,9 +310,9 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
               <TextField label="Logo address (https)" value={draft.logo} onChangeText={(t: string) => set({ logo: t })} autoCapitalize="none" />
               <TextField label="Link (https)" value={draft.link} onChangeText={(t: string) => set({ link: t })} autoCapitalize="none" keyboardType="url" />
               <TextField label="Button label" value={draft.label} onChangeText={(t: string) => set({ label: t })} maxLength={30} />
-              <TextField label="Message (after the run)" value={draft.message} onChangeText={(t: string) => set({ message: t })} maxLength={120} />
+              <TextField label={range ? 'Message (after your last ball)' : 'Message (after the run)'} value={draft.message} onChangeText={(t: string) => set({ message: t })} maxLength={120} />
               <TextField
-                label="Sign on the trail (letters and numbers, in lights)"
+                label={range ? 'Name on the target and the back wall (in lights)' : 'Sign on the trail (letters and numbers, in lights)'}
                 value={draft.sign}
                 onChangeText={(t: string) => set({ sign: t.toUpperCase() })}
                 maxLength={24}
@@ -294,7 +327,7 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
                 </View>
               </View>
               <Text style={styles.label}>Where it shows</Text>
-              {PLACEMENTS.map((p) => (
+              {SURFACE_PLACEMENTS[surface].map((p) => (
                 <View key={p} style={styles.switchRow}>
                   <Text style={[styles.small, { flex: 1 }]}>{PLACEMENT_LABEL[p]}</Text>
                   <Switch
@@ -306,6 +339,26 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
                   />
                 </View>
               ))}
+              {range ? (
+                <>
+                  <Text style={styles.label}>The named target</Text>
+                  <View style={styles.btnRow}>
+                    {RANGE_TARGET_YARDS.map((y) => (
+                      <Pressable
+                        key={y}
+                        onPress={() => set({ target: y })}
+                        style={[styles.yd, draft.target === y && { backgroundColor: draft.color, borderColor: draft.color }]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: draft.target === y }}
+                        accessibilityLabel={`${y} yards`}
+                      >
+                        <Text style={[styles.small, draft.target === y && { color: '#fff' }]}>{y}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <TextField label="Prize note (on the board)" value={draft.prizeNote} onChangeText={(t: string) => set({ prizeNote: t })} maxLength={80} />
+                </>
+              ) : (
               <View style={styles.btnRow}>
                 <View style={{ flex: 1 }}>
                   <TextField label="Free continues a day (0-5)" value={draft.continuesDay} onChangeText={(t: string) => set({ continuesDay: t.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
@@ -314,6 +367,7 @@ export function SponsorCampaignsCard({ editable = false, onChanged }: { editable
                   <TextField label="Treats for a look (0-500)" value={draft.lookTreats} onChangeText={(t: string) => set({ lookTreats: t.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
                 </View>
               </View>
+              )}
               <View style={styles.btnRow}>
                 <Button label={busy ? 'Saving…' : 'Save'} variant="primary" disabled={busy || uploading} onPress={() => void save()} />
                 <Button label="Cancel" variant="ghost" disabled={busy} onPress={() => setDraft(null)} />
@@ -343,6 +397,7 @@ function makeStyles(colors: Palette) {
     btnRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     swatches: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+    yd: { minWidth: 44, minHeight: 36, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), alignItems: 'center', justifyContent: 'center' },
     swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'transparent' },
   });
 }
