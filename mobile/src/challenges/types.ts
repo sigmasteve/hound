@@ -40,7 +40,9 @@ export type ChallengeKind =
   | 'breakaway'
   // Hound Pinball (0352/0353).
   | 'pinball'
-  | 'range';
+  | 'range'
+  // Cricket Nets (0374/0375): Global only, an over a day.
+  | 'nets';
 
 // A hunt has exactly one Hunter and one or more Hunted — never set for
 // any other challenge kind. 'zombie' is a one-way transition a Hunted

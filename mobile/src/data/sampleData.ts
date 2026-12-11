@@ -90,6 +90,7 @@ export type ChallengeKind =
   | 'pinball'
   | 'range'
   | 'breakaway'
+  | 'nets'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -351,6 +352,14 @@ export const CHALLENGE_TYPES: {
     desc: 'Run back the kickoff through 12 tacklers. Juke, spin and stiff-arm your way up the field, hurdle the divers, follow your blockers and grab water bottles for more juice. Two runs a day are free and every 5,000 Move points opens another, up to 4; cardio Move points add spins and strength Move points stiff-arms. Each day counts its best run (yards, +20 a touchdown), and the most over the days wins.',
     tint: '#1f4a2a',
     iconColor: '#e4f6c8',
+  },
+  // Global only (0375_cricket_nets.sql): learn cricket an over a day.
+  {
+    id: 'nets',
+    name: 'Cricket Nets',
+    desc: 'Learn cricket an over a day, in the nets. Each day starts with a short lesson (the stumps, fours and sixes, reading the length, spin, how you’re out), then you face your over: 6 balls, tap the ball as it reaches your bat. The last-but-one day you bowl, and the last is the super over, worth double. One over a day is free and every 2,500 Move points opens another, up to 3. Each day counts its best over, and the most over the days wins.',
+    tint: '#1f5a34',
+    iconColor: '#d8f5c8',
   },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {

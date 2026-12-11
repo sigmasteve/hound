@@ -48,15 +48,15 @@ import { BoardLink } from '../components/BoardLink';
 // The server judges every ball; tonight's over uses them.
 
 type Phase = 'ready' | 'waiting' | 'flight' | 'result' | 'aim' | 'ring';
-type Pt = { x: number; y: number; s: number };
+export type Pt = { x: number; y: number; s: number };
 
-const RUNUP = 700;
+export const RUNUP = 700;
 const PW = 0.1; // the pitch's half-width on the ground, at |line| = 1
 const ALONG0 = 0.1; // the batter's stumps on the ground
 const ALONG1 = 0.82; // the pitch's length on the ground
-const RING0 = 40;
-const GOAL = 9;
-const RING_MS = 950;
+export const RING0 = 40;
+export const GOAL = 9;
+export const RING_MS = 950;
 const LENGTH_H: Record<string, number> = { yorker: 3, full: 12, good: 20, short: 34 };
 const BANDS = [
   { a: 0.02, b: 0.09, fill: '#b4aaf0', name: 'YORKER' },
@@ -64,12 +64,12 @@ const BANDS = [
   { a: 0.22, b: 0.4, fill: '#7fd39b', name: 'GOOD LENGTH' },
   { a: 0.4, b: 0.66, fill: '#e05b5b', name: 'SHORT' },
 ];
-const KINDS: { kind: CricketBallKind; name: string; sub: string }[] = [
+export const KINDS: { kind: CricketBallKind; name: string; sub: string }[] = [
   { kind: 'pace', name: 'Pace', sub: 'quick, bounces' },
   { kind: 'spin', name: 'Spin', sub: 'slow, turns' },
   { kind: 'yorker', name: 'Yorker', sub: 'at the toes' },
 ];
-const FIELD: [number, number][] = [
+export const FIELD: [number, number][] = [
   [0.18, 0.1],
   [0.82, 0.1],
   [0.08, 0.36],
@@ -79,16 +79,16 @@ const FIELD: [number, number][] = [
   [0.64, 0.06],
 ];
 
-function groundView(w: number, h: number): Perspective {
+export function groundView(w: number, h: number): Perspective {
   return perspective(w, h, { stand: h * 0.15, gap: h * 0.02, near: 0, botW: w * 1.6, a: 0.42, b: 0.6 });
 }
 // A point on the pitch (line across, along 0 far .. 1 near), lifted h px.
-function P(v: Perspective, line: number, along: number, h = 0): Pt {
+export function P(v: Perspective, line: number, along: number, h = 0): Pt {
   const q = project(v, 0.5 + line * PW, ALONG0 + along * ALONG1);
   return { x: q.x, y: q.y - h * q.s, s: q.s };
 }
 // A screen point back onto the pitch.
-function unproject(v: Perspective, x: number, y: number): { line: number; along: number } {
+export function unproject(v: Perspective, x: number, y: number): { line: number; along: number } {
   const u = Math.max(0, Math.min(1, (y - v.y0) / (v.y1 - v.y0)));
   const Y = u / (v.b + u * (1 - v.b));
   const s = v.a + (1 - v.a) * u;
@@ -99,7 +99,7 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 // Where the ball is, t ms after release, for a delivery that pitches at
 // `bounce` on `line` and turns by `turn` on the way to the bat.
-function ballAt(v: Perspective, d: { line: number; bounce: number; turn: number; length: string; ms: number }, t: number): Pt & { r: number; ground: Pt } {
+export function ballAt(v: Perspective, d: { line: number; bounce: number; turn: number; length: string; ms: number }, t: number): Pt & { r: number; ground: Pt } {
   const frac = Math.max(0.05, (0.92 - d.bounce) / 0.89);
   const tb = d.ms * frac;
   let line: number;
@@ -120,7 +120,7 @@ function ballAt(v: Perspective, d: { line: number; bounce: number; turn: number;
   return { ...p, r: 3 + 7 * p.s, ground: P(v, line, along) };
 }
 
-function bannerFor(o: string, how: string): { text: string; tone: 'gold' | 'good' | 'out' | 'plain' } {
+export function bannerFor(o: string, how: string): { text: string; tone: 'gold' | 'good' | 'out' | 'plain' } {
   if (o === 'W') return { text: how === 'bowled' ? 'BOWLED!' : how === 'caught_behind' ? 'Caught behind!' : 'Caught!', tone: 'out' };
   if (o === '6') return { text: 'SIX!', tone: 'gold' };
   if (o === '4') return { text: 'FOUR!', tone: 'good' };
@@ -606,7 +606,7 @@ export function CricketPlayScreen({ challengeId, onBack }: { challengeId: string
 // The ground from behind the bowler: the stand and the sight screen past
 // the batter, the outfield and the rope, the pitch with its creases, and
 // (bowling) the lengths marked on it.
-const GroundArt = React.memo(function GroundArt({ v, bands }: { v: Perspective; bands: boolean }) {
+export const GroundArt = React.memo(function GroundArt({ v, bands }: { v: Perspective; bands: boolean }) {
   const crowd = useMemo(() => crowdDots(v.w, v.stand, false), [v.w, v.stand]);
   const strip = (l0: number, l1: number, a0: number, a1: number) =>
     groundPath(

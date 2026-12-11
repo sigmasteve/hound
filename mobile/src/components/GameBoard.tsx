@@ -11,6 +11,7 @@ import { getPinballBoard } from '../challenges/pinballApi';
 import { getPuttBoard, toParText } from '../challenges/puttApi';
 import { getRampBoard } from '../challenges/rampApi';
 import { getBkBoard } from '../challenges/breakawayApi';
+import { getNetsBoard } from '../challenges/netsApi';
 import { getRangeBoard } from '../range/rangeApi';
 
 // The leaderboard from inside a game (Steve, Dec 2026: "How do I see the
@@ -21,7 +22,7 @@ import { getRangeBoard } from '../range/rangeApi';
 // game's card on the challenge page (its own read: Top, Friends, Your club,
 // or Hound Range's Bays), so you never leave the game to see it.
 
-export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway';
+export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway' | 'nets';
 
 interface Row {
   key: string;
@@ -119,6 +120,14 @@ async function load(kind: GameBoardKind, challengeId: string, tab: string): Prom
         rows: withMe(b.rows, b.me).map((r) => ({ key: r.userId, pos: r.pos, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, frameId: r.frameId, backgroundId: r.backgroundId, sub: `${r.tds > 0 ? `${r.tds} TD · ` : ''}best ${r.bestYards} yd`, total: n(r.total), isMe: r.isMe })),
         note: playing(b.players, 'running') + (b.tdsTotal > 0 ? ` · ${b.tdsTotal} touchdown${b.tdsTotal === 1 ? '' : 's'}` : ''),
         empty: 'No runs yet.',
+      };
+    }
+    case 'nets': {
+      const b = await getNetsBoard(challengeId, t);
+      return {
+        rows: withMe(b.rows, b.me).map((r) => ({ key: r.userId, pos: r.pos || null, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, frameId: r.frameId, backgroundId: r.backgroundId, country: r.country, sub: `${r.sixes > 0 ? `${r.sixes} six${r.sixes === 1 ? '' : 'es'} · ` : ''}best over ${n(r.bestOver)}`, total: n(r.total), isMe: r.isMe })),
+        note: playing(b.players, 'batting') + (b.sixesTotal > 0 ? ` · ${n(b.sixesTotal)} sixes` : ''),
+        empty: 'No overs yet.',
       };
     }
   }

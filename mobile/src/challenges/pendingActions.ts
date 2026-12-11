@@ -32,6 +32,7 @@ export type PendingActionKind =
   | 'rangeHit'
   | 'puttPutt'
   | 'breakawayRun'
+  | 'netsOver'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -80,6 +81,7 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'range' &&
     challenge.kind !== 'puttputt' &&
     challenge.kind !== 'breakaway' &&
+    challenge.kind !== 'nets' &&
     challenge.kind !== 'bout' &&
     challenge.kind !== 'titlebout' &&
     challenge.kind !== 'roulette' &&
@@ -163,6 +165,8 @@ export interface PendingActionsInput {
   puttReady?: Map<string, { hole: number; holes: number }>;
   // Breakaway (0334): runs left today (runsReady), on every build.
   breakawayReady?: Map<string, number>;
+  // Cricket Nets (0375): overs left today.
+  netsReady?: Map<string, number>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -214,6 +218,7 @@ export function computePendingActions({
   rangeReady = new Map(),
   puttReady = new Map(),
   breakawayReady = new Map(),
+  netsReady = new Map(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -477,6 +482,16 @@ export function computePendingActions({
           challengeName: c.name,
           kind: 'breakawayRun',
           label: `${ready} ${ready === 1 ? 'run' : 'runs'} left today in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'nets') {
+      const ready = netsReady.get(c.id) ?? 0;
+      if (ready > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'netsOver',
+          label: `${ready} ${ready === 1 ? 'over' : 'overs'} left today in ${c.name}`,
         });
       }
     } else if (c.kind === 'football') {
