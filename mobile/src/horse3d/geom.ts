@@ -137,7 +137,21 @@ export function ballAt(legs: Leg3[], t: number): V3 {
   return last ? { ...last.b } : { ...RIM };
 }
 
-export function legs3D(s: HorseSpot, calls: HorseCall[], made: boolean, timing: number, obstacle: { u: number; v: number } | null, chairCalled?: boolean): Leg3[] {
+// How a make or a miss meets the rim (Steve, Dec 2026: "a better way of the
+// ball going around the rim"): a swish drops clean; a make that isn't one
+// rolls round the rim and falls in; a miss inside the green ("Rims out")
+// rolls round and spins out. Only the picture: the server called it.
+export type RimWay = 'swish' | 'roll' | 'rimout' | null;
+
+export function legs3D(
+  s: HorseSpot,
+  calls: HorseCall[],
+  made: boolean,
+  timing: number,
+  obstacle: { u: number; v: number } | null,
+  chairCalled?: boolean,
+  rim: RimWay = null,
+): Leg3[] {
   const out: Leg3[] = [];
   const has = (c: HorseCall) => calls.includes(c);
   const feet = spot3D(s);
@@ -168,6 +182,28 @@ export function legs3D(s: HorseSpot, calls: HorseCall[], made: boolean, timing: 
   if (has('board')) go({ x: SCOREBOARD.x, y: SCOREBOARD.y - 2, z: SCOREBOARD.z + 1.4 }, has('floor') ? 6 : h * 0.8);
   if (has('glass')) go({ x: side * 1.6, y: 12, z: BOARD_Z + 0.4 }, has('board') ? 0.5 : h * 0.7);
   const lastPeak = has('glass') ? 0.6 : has('board') ? 0 : h;
+  // Round the rim: from the front (the shooter's side), a step at a time.
+  const front = Math.atan2(feet.x - RIM.x, feet.z - RIM.z);
+  const onRim = (a: number): V3 => ({ x: RIM.x + Math.sin(a) * 0.74, y: RIM.y + 0.44, z: RIM.z + Math.cos(a) * 0.74 });
+  const roll = (sweep: number) => {
+    const n = Math.max(6, Math.round(Math.abs(sweep) / 0.4));
+    for (let i = 1; i <= n; i++) go(onRim(front + (sweep * i) / n), 0.05, 46 + i * 4);
+  };
+  const dir = side >= 0 ? 1 : -1;
+  if (made && rim === 'roll') {
+    go(onRim(front), lastPeak);
+    roll(dir * Math.PI * 1.3);
+    go({ x: RIM.x, y: RIM.y - 1.6, z: RIM.z }, 0, 260);
+    go({ x: side * 1.2, y: 0.4, z: RIM.z + 2 }, 1, 420);
+    return out;
+  }
+  if (!made && rim === 'rimout') {
+    go(onRim(front), lastPeak);
+    roll(dir * Math.PI * 0.95);
+    const a = front + dir * Math.PI * 0.95;
+    go({ x: RIM.x + Math.sin(a) * 7, y: 0.4, z: RIM.z + Math.cos(a) * 7 }, 3, 650);
+    return out;
+  }
   if (made) {
     go({ x: RIM.x, y: RIM.y + 0.5, z: RIM.z }, lastPeak);
     go({ x: RIM.x, y: RIM.y - 1.6, z: RIM.z }, 0, 240);

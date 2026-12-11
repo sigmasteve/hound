@@ -204,6 +204,16 @@ rings through `projectOverview`), the world drawing through the same
 the shooter (`shotCam`), the ball through each call in order (`legs3D`,
 geom.ts, the 2D `legsFor`'s idea in feet; `legsTiming` gives the screen
 its banner time), and the setter's make shows as dots while you match it.
+Shoot with: Meter | Swipe (Steve, Dec 2026: "swipe to shoot as the camera
+moves around the court, and the ball arcs into the rim ... like baseball
+swing, keep the meter as well"; `horse3d/shootWith.tsx`, kept on the phone,
+the meter the default, the swipe 3D only): Shoot, then flick up on the
+court; how hard the flick ends (`endSpeed`, against `flickFor`, firmer from
+farther out) and drifting off straight add up to the meter's own 0..1
+mark (`swipeToMark`), so the server gets the same number either way. A
+swish drops clean, another make rolls round the rim and in, a miss in the
+green rims out (`legs3D`'s `RimWay`), and from the floor or the bench the
+camera swings round the court to the rim as the ball arcs.
 How to play in 3D (`horse3d/howTo.tsx`).
 
 Since 0231 batting is for real: the pitch crosses somewhere (px, py in

@@ -43,6 +43,8 @@ import { useGolfer } from '../three/golferPref';
 import { useBallpark } from '../ballpark/parkUi';
 import { horse3D } from '../horse3d/horseUi';
 import { HORSE_HOW_TO } from '../horse3d/howTo';
+import { ShootWithSwitch, swipeToMark, useShootWith } from '../horse3d/shootWith';
+import type { SwipePt } from '../shootout/shoot3d';
 import { legs3D, legsTiming, projectOverview, spot3D, unprojectFloor, type Leg3 } from '../horse3d/geom';
 import type { HorseView3D } from '../horse3d/horseWorld';
 
@@ -72,7 +74,7 @@ import type { HorseView3D } from '../horse3d/horseWorld';
 // overview camera) and the shot from behind the shooter; a 3D switch in the
 // header, kept on the phone. The server decides every shot as before.
 
-type Phase = 'aim' | 'meter' | 'waiting' | 'flying' | 'result';
+type Phase = 'aim' | 'meter' | 'swipe' | 'waiting' | 'flying' | 'result';
 type Pt = { x: number; y: number };
 type Leg = { a: Pt; b: Pt; peak: number; ms: number };
 
@@ -149,6 +151,10 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const can3D = !!horse3D();
   const [flight3D, setFlight3D] = useState<{ legs: Leg3[]; startAt: number; made: boolean } | null>(null);
   const howTo = useHowToPlay(HORSE_HOW_TO);
+  // Shoot with the meter (the default) or a swipe up on the 3D court.
+  const [shootWith, setShootWith] = useShootWith();
+  const swipe = useRef<SwipePt[]>([]);
+  const [trail, setTrail] = useState<SwipePt[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const load = useCallback(async () => {
@@ -421,6 +427,12 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
       setLastM(null);
       setLegs(null);
       fly.setValue(0);
+      if (Three && shootWith === 'swipe') {
+        // Swipe: behind the shooter, then flick up on the court.
+        setPhase('swipe');
+        setMsg('Flick up from your shooter, straight at the rim: the harder the flick, the deeper the shot. Farther out needs a firmer flick.');
+        return;
+      }
       setPhase('meter');
       setMsg(matching ? 'Same spot, same calls. Release in the green.' : `Release in the green${net ? ': dark green only, you called nothing but net.' : '.'}`);
       meter.setValue(0);
@@ -433,6 +445,12 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
       loop.current.start();
       return;
     }
+    if (phase === 'swipe') {
+      // The button while swiping: back to aiming.
+      setPhase('aim');
+      setTrail([]);
+      return;
+    }
     if (phase !== 'meter') return;
     loop.current?.stop();
     // Where the marker is now, from the animation itself.
@@ -440,6 +458,12 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
     meter.stopAnimation((x) => {
       m = x;
     });
+    await release(m);
+  };
+
+  // The shot, from the meter's mark or a swipe's: 0 short, 0.5 on target, 1 long.
+  const release = async (m: number) => {
+    if (!live) return;
     const timing = m - 0.5;
     setLastM(m);
     buzz('light');
@@ -448,7 +472,9 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
       const r = await shootHorse(challengeId, shot.spot, shot.calls, timing);
       if (Three) {
         // 3D: the world flies the ball through the calls; the banner when it gets there.
-        const l3 = legs3D(shot.spot, shot.calls, r.made || r.notNet, timing, obstacle, matching ? live?.pending?.overChair : undefined);
+        // How it meets the rim: a swish drops clean, another make rolls round and in, a miss in the green rims out.
+        const rimWay = r.made && (r.swish || net) ? 'swish' : r.made || r.notNet ? 'roll' : Math.abs(timing) <= (r.window || w) ? 'rimout' : null;
+        const l3 = legs3D(shot.spot, shot.calls, r.made || r.notNet, timing, obstacle, matching ? live?.pending?.overChair : undefined, rimWay);
         const { total, landAt } = legsTiming(l3);
         setFlight3D({ legs: l3, startAt: Date.now(), made: r.made || r.notNet });
         setPhase('flying');
@@ -461,7 +487,14 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             later(() => setToast(false), 2600);
           }
         }, landAt);
-        setMsg(r.message);
+        setMsg(
+          r.message +
+            (shootWith === 'swipe' && !r.made && !r.notNet && Math.abs(timing) > (r.window || w) / 2
+              ? timing < 0
+                ? ' Flick a touch harder.'
+                : ' Flick a touch softer.'
+              : ''),
+        );
         later(() => {
           setBanner(null);
           setFlight3D(null);
@@ -539,6 +572,8 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const actLabel =
     phase === 'meter'
       ? 'Release!'
+      : phase === 'swipe'
+        ? 'Flick up on the court · tap here to aim again'
       : busy
         ? '…'
         : !live.handsOn
@@ -552,7 +587,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
                   ? 'Shoot (match it · 2 tries)'
                   : 'Shoot (match it)'
                 : 'Shoot your call';
-  const actOn = phase === 'meter' || (phase === 'aim' && canShoot);
+  const actOn = phase === 'meter' || phase === 'swipe' || (phase === 'aim' && canShoot);
 
   const houndPt = spotAt(shot.spot);
   const hs = scaleOf(shot.spot);
@@ -710,6 +745,37 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             </View>
           )}
           {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={HORSE_HOW_TO} onClose={howTo.close} />}
+          {Three && phase === 'swipe' && (
+            // The swipe: flick up anywhere on the court; the dots follow your finger.
+            <View
+              style={StyleSheet.absoluteFill}
+              onStartShouldSetResponder={() => true}
+              onMoveShouldSetResponder={() => true}
+              onResponderGrant={(e) => {
+                swipe.current = [{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: Date.now() }];
+                setTrail(swipe.current.slice());
+              }}
+              onResponderMove={(e) => {
+                swipe.current.push({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: Date.now() });
+                if (swipe.current.length % 2 === 0) setTrail(swipe.current.slice(-14));
+              }}
+              onResponderRelease={() => {
+                const m = swipeToMark(swipe.current, shot.spot, courtH);
+                setTrail([]);
+                if (m == null) {
+                  setMsg('Flick up, toward the rim, a little longer.');
+                  return;
+                }
+                release(m);
+              }}
+              accessibilityLabel="Flick up to shoot"
+            >
+              {trail.map((d, i) => (
+                <View key={i} pointerEvents="none" style={[styles.ghost, { left: d.x - 4, top: d.y - 4, width: 8, height: 8, borderRadius: 4, opacity: 0.3 + (0.7 * i) / Math.max(1, trail.length) }]} />
+              ))}
+              {trail.length === 0 && <Text style={styles.flickHint}>↑ Flick up to shoot</Text>}
+            </View>
+          )}
 
           <Text style={[styles.chip, { left: 8 }]} numberOfLines={2}>
             {`${fresh?.spotName || spotName(shot.spot).replace(/^From the /, '').replace(/^From /, '').replace(', through the gym window', '').replace(/^./, (c) => c.toUpperCase())} · ${Math.round(fresh?.feet || feetOf(shot.spot))} ft`}
@@ -805,6 +871,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
         </ScrollView>
 
         {/* Pinned: the meter, Shoot and the message. */}
+        {Three && <ShootWithSwitch mode={shootWith} onChange={setShootWith} disabled={phase !== 'aim'} />}
         <View style={styles.meter} accessibilityLabel={`Meter: the green is ${Math.round(w * 100)}% wide`}>
           <View style={[styles.band, { backgroundColor: '#e5484d', left: 0, width: '100%' }]} />
           <View style={[styles.band, { backgroundColor: '#e0a94f', left: `${Math.max(0, 0.5 - w) * 100}%`, width: `${Math.min(1, 2 * w) * 100}%` }]} />
@@ -1062,6 +1129,19 @@ function makeStyles(colors: Palette) {
     toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     toggleText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
     bottomLeft: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    flickHint: {
+      position: 'absolute',
+      alignSelf: 'center',
+      bottom: '22%',
+      fontFamily: font.headingSemibold,
+      fontSize: 15,
+      color: '#fff',
+      backgroundColor: 'rgba(15,17,28,0.7)',
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      overflow: 'hidden',
+    },
     chip: {
       position: 'absolute',
       top: 8,

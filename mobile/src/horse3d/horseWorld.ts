@@ -575,6 +575,20 @@ export class HorseWorld {
       const sc = shotCam(v.spot);
       cp = sc.pos;
       cl = flying ? { x: (sc.look.x + this.ball.position.x) / 2, y: (sc.look.y + this.ball.position.y) / 2, z: (sc.look.z + this.ball.position.z) / 2 } : sc.look;
+      // From the floor or the bench, the camera swings round the court as the
+      // ball arcs, ending close on the rim (Steve: "as the camera moves around
+      // the court, and the ball arcs into the rim").
+      if (flying && v.legs && (v.spot.kind === 'floor' || v.spot.kind === 'bench')) {
+        const { landAt } = legsTiming(v.legs);
+        const k0 = Math.max(0, Math.min(1, ft / (landAt + 250)));
+        const k = k0 * k0 * (3 - 2 * k0);
+        const a0 = Math.atan2(sc.pos.x - RIM.x, sc.pos.z - RIM.z);
+        const r0 = Math.hypot(sc.pos.x - RIM.x, sc.pos.z - RIM.z);
+        const a = a0 + (feet.x >= 0 ? -1 : 1) * 1.05 * k;
+        const rr = r0 + (11 - r0) * k;
+        cp = { x: RIM.x + Math.sin(a) * rr, y: sc.pos.y + (13 - sc.pos.y) * k, z: RIM.z + Math.cos(a) * rr };
+        cl = { x: this.ball.position.x + (RIM.x - this.ball.position.x) * k * 0.6, y: this.ball.position.y + (RIM.y - this.ball.position.y) * k * 0.6, z: this.ball.position.z + (RIM.z - this.ball.position.z) * k * 0.6 };
+      }
     }
     // A jump to or from the street is a cut, not a fly-over.
     const far = this.camPos.distanceTo(v3(cp)) > 300;
