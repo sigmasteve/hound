@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useStayAwake } from '../lib/stayAwake';
 import { ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Polyline } from 'react-native-svg';
@@ -52,6 +53,8 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
   const health = useHealthProvider();
   const [config, setConfig] = useState<RepConfig | null>(null);
   const [phase, setPhase] = useState<Phase>('pick');
+  // The screen stays on through the sets and the rests: you watch it, not touch it.
+  useStayAwake(phase === 'count' || phase === 'rest');
   const [ex, setEx] = useState<Exercise>(EXERCISES[0]);
   const [method, setMethod] = useState<RepMethod>('camera');
   const [sets, setSets] = useState(3);
