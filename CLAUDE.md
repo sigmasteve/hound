@@ -1496,7 +1496,10 @@ the web is Supabase's redirect (the native picker has no web version; the
 session comes back in the address, `detectSessionInUrl` on the web only).
 On a computer Hound runs in a phone-width frame of itself
 (`web/webFrame.ts`, from index.ts), since its screens size themselves to the
-window; a phone's browser runs it directly. Metro takes tslib's ES module on
+window; a phone's browser runs it directly. React Native's Alert does nothing in a browser, so on the web its
+confirmations are the browser's own dialogs (`web/webAlert.ts`, imported
+first in index.ts: OK / Cancel for one choice, a numbered prompt for several;
+Steve, Dec 2026: Admin's "Add 34 to this challenge" did nothing on the web). Metro takes tslib's ES module on
 the web (`metro.config.js`), or the web build fails as it opens.
 
 ## Offline mode

@@ -1,5 +1,7 @@
 // First: three's CommonJS entry calls process.emitWarning (see the file).
 import './src/polyfills/processEmitWarning';
+// Hound on the web: Alert's buttons work in a browser (src/web/webAlert.ts).
+import './src/web/webAlert';
 import { registerRootComponent } from 'expo';
 
 import App from './App';
