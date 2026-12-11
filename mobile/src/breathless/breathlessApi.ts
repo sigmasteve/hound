@@ -1,3 +1,4 @@
+import { WEB } from '../web/webReadOnly';
 import { supabase } from '../lib/supabase';
 import type { MaxMode } from './breathless';
 
@@ -73,7 +74,7 @@ export async function setBreathless(enabled: boolean | null, opts: { goal?: numb
 }
 
 export async function recordBreathless(days: { day: string; minutes: number; zone: number | null; max: number | null; stretches: { start: string; min: number }[] }[]): Promise<void> {
-  if (!supabase || days.length === 0) return;
+  if (!supabase || days.length === 0 || WEB) return;
   await supabase.rpc('record_breathless', { p_days: days });
 }
 

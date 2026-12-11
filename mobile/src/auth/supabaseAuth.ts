@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '../lib/supabase';
@@ -150,6 +151,21 @@ async function signInWithWebOAuth(provider: 'facebook' | 'apple'): Promise<AuthU
 
 async function signInWithGoogle(): Promise<AuthUser> {
   const client = requireClient();
+  // Hound on the web (app.houndchallenge.net): Google's own page, then back
+  // to Hound signed in (the session comes in the address; lib/supabase.ts).
+  // On a computer Hound sits in a frame of itself (web/webFrame.ts), and
+  // Google won't show in a frame, so the whole tab goes.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const top = window.top ?? window;
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: top.location.origin, skipBrowserRedirect: true },
+    });
+    if (error) throw new Error(error.message);
+    if (!data.url) throw new Error('Could not start sign-in.');
+    top.location.assign(data.url);
+    return new Promise<AuthUser>(() => {});
+  }
   const idToken = await signInWithGoogleNative();
   const { data, error } = await client.auth.signInWithIdToken({ provider: 'google', token: idToken });
   if (error) throw new Error(error.message);

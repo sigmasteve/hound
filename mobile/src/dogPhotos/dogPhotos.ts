@@ -21,14 +21,14 @@ export function photoTokenFromIcon(iconId: string | null | undefined): string | 
 }
 
 // Picking and resizing need 1.2.0's native modules; older builds can
-// still see photos, just not add one.
+// still see photos, just not add one. On the web (Hound on the web) both
+// work in the browser: the picker is the computer's file chooser.
 type Modules = { picker: typeof import('expo-image-picker'); manipulator: typeof import('expo-image-manipulator') };
 let modules: Modules | null | undefined;
 export function photoModules(): Modules | null {
   if (modules !== undefined) return modules;
   modules = null;
-  if (Platform.OS === 'web') return modules;
-  if (APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.2.0') < 0) return modules;
+  if (Platform.OS !== 'web' && APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.2.0') < 0) return modules;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const picker = require('expo-image-picker');

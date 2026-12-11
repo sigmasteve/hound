@@ -1476,6 +1476,29 @@ gate, never a top-level import):
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).
 
+## Hound on the web
+
+app.houndchallenge.net (Steve, Dec 2026: "view Hound stats / challenges, or
+the admin screen ... on a web browser"): the same app, built for the web by
+Expo (`npx expo export --platform web`; `mobile/vercel.json`, a Vercel
+project with Root Directory `mobile` and the production EXPO_PUBLIC_SUPABASE_*
+variables). What a phone does with Health, the web never does: a browser
+has no Apple Health or Health Connect, so `health/webProvider.ts` shows what
+the phone synced (each day's steps from `daily_step_totals`, workouts from
+`workout_history`; platform 'mock', so every "never send sample data" guard
+holds), and every writer of steps, workouts, heart rate or challenge
+progress from Health returns early on it (`WEB` in `web/webReadOnly.ts`:
+deviceSync's syncs, `recordWorkoutHistory`, `recordDailyStepTotal` /
+`recordYesterdayStepTotal`, `recordBreathless`; `appSync`'s `usable`). A new
+writer of Health data checks `WEB` too. Pushes, widgets, the 3D games
+(`HAS_3D` is false there) and the camera are the phone's. Google sign-in on
+the web is Supabase's redirect (the native picker has no web version; the
+session comes back in the address, `detectSessionInUrl` on the web only).
+On a computer Hound runs in a phone-width frame of itself
+(`web/webFrame.ts`, from index.ts), since its screens size themselves to the
+window; a phone's browser runs it directly. Metro takes tslib's ES module on
+the web (`metro.config.js`), or the web build fails as it opens.
+
 ## Offline mode
 
 Offline mode (0271, `src/offline/`, Admin → Overview → Status → Offline

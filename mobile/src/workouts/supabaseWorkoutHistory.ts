@@ -1,3 +1,4 @@
+import { WEB } from '../web/webReadOnly';
 import { supabase } from '../lib/supabase';
 import type { HealthProvider, WorkoutSample } from '../health/types';
 import { phoneStepsBetween } from './loggedWorkouts';
@@ -21,6 +22,7 @@ function requireClient() {
 // reasoning ChallengeDetailScreen's syncFromDevice and the steps sync
 // already rely on.
 export async function recordWorkoutHistory(userId: string, workouts: WorkoutSample[], health?: HealthProvider): Promise<void> {
+  if (WEB) return;
   // Workouts logged by hand (0204) and Hound's own timed and recorded
   // sessions ('hound', 0270 / 0317) are already on the server, merged into
   // the phone's list by withLoggedWorkouts, and the server won't take either

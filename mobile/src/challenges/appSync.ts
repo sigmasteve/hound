@@ -33,9 +33,10 @@ let lastHealth: HealthProvider | null = null;
 const listeners = new Set<() => void>();
 
 // The provider is sample data until the phone's own is resolved
-// (HealthContext): never send that from a phone. Web only has sample data.
+// (HealthContext): never send that. Nor from the web (Hound on the web,
+// webProvider): it only shows what the phone synced.
 function usable(health: HealthProvider): boolean {
-  return health.platform !== 'mock' || Platform.OS === 'web';
+  return health.platform !== 'mock' && Platform.OS !== 'web';
 }
 
 // Brings every running challenge (and ones ended in the last two days,

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { mockProvider } from './mockProvider';
+import { webProvider } from './webProvider';
 import type { HealthProvider } from './types';
 import { withLoggedWorkouts } from '../workouts/loggedWorkouts';
 
@@ -18,6 +19,8 @@ export async function resolveHealthProvider(): Promise<HealthProvider> {
 }
 
 async function resolvePlatformProvider(): Promise<HealthProvider> {
+  // A browser (Hound on the web): what the phone synced, read-only.
+  if (Platform.OS === 'web') return webProvider;
   try {
     if (Platform.OS === 'ios') {
       const { iosHealthProvider } = await import('./iosProvider');
