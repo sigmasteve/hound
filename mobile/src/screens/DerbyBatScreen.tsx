@@ -27,6 +27,12 @@ import {
   autoDerby,
 } from '../challenges/derbyApi';
 import { AutoButton } from '../components/AutoButton';
+import { GolferPicker } from '../components/GolferPicker';
+import { useGolfer } from '../three/golferPref';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { ballpark3D, CamPills, useBallpark } from '../ballpark/parkUi';
+import { derbyHit, hitTiming, type ParkHit, type ParkView } from '../ballpark/hit';
+import { DERBY_HOW_TO } from '../ballpark/howTo';
 import {
   arcKeys,
   at,
@@ -63,6 +69,7 @@ import {
   useSwingMode,
   zoneBox,
   zonePoint,
+  type ZoneBox,
 } from '../components/baseballSwing';
 import { BoardLink } from '../components/BoardLink';
 
@@ -77,6 +84,13 @@ import { BoardLink } from '../components/BoardLink';
 // today and a strength workout. Over
 // the wall is a home run, 475+ ft a Moonshot (counts as 2), a golden ball
 // doubles it, and the sponsor's sign on the center-field wall pays Bones.
+//
+// In 3D on 1.3.0 (Steve, Dec 2026; mock-up
+// claude.ai/artifact/LoiCnXGnL7LUr3fHgzipPH): the ballpark at dusk
+// (ballpark/parkWorld.ts, the same park as Baseball's at-bat), the golf
+// games' pick at the plate, the camera after contact Follow, Plate or Side,
+// fireworks for 450 ft; a 3D switch in the header, kept on the phone. The
+// server's answer is the same either way (ballpark/hit.ts's derbyHit).
 //
 // The ballpark never scrolls away (Steve's ask, as H-O-R-S-E): only the
 // message and today's swings under it scroll; the button stays pinned at
@@ -208,6 +222,17 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
   const [signLit, setSignLit] = useState(false);
   const [mine, setMine] = useState<DerbySwingRow[]>([]);
   const [now, setNow] = useState(Date.now());
+  // 3D (1.3.0): the park, who bats, the hit being drawn, the zone on screen.
+  const park = useBallpark('hound.derby.3d');
+  const [golfer] = useGolfer();
+  const Three = park.in3D ? ballpark3D() : null;
+  const can3D = !!ballpark3D();
+  const [hit3D, setHit3D] = useState<(ParkHit & { id: number; startAt: number }) | null>(null);
+  const [zone3D, setZone3D] = useState<ZoneBox | null>(null);
+  const [replayId, setReplayId] = useState(0);
+  const [canReplay, setCanReplay] = useState(false);
+  const [boardFt, setBoardFt] = useState<number | null>(null);
+  const howTo = useHowToPlay(DERBY_HOW_TO);
   const sent = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => {
@@ -310,6 +335,41 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
     setPhase('waiting');
     try {
       const s = await swingDerby(challengeId, timing, at0);
+      if (Three) {
+        // 3D: the world draws the server's answer; the banner when it comes down.
+        const h = derbyHit(s);
+        const { landMs, doneMs } = hitTiming(h);
+        const start = Math.max(Date.now(), p.arriveAt);
+        setHit3D({ ...h, id: Date.now(), startAt: start });
+        setPhase('result');
+        later(() => {
+          setBanner(bannerFor(s));
+          if (s.sign) setSignLit(true);
+          if (s.result === 'hr') {
+            buzz('success');
+            setBoardFt(s.ft);
+          }
+          finish(s);
+        }, start - Date.now() + landMs);
+        later(() => {
+          setBanner(null);
+          setPitch(null);
+          setHit3D(null);
+          setSwingAt(null);
+          setTap(null);
+          setSignLit(false);
+          setBoardFt(null);
+          setCanReplay(s.result === 'hr');
+          setPhase('ready');
+          getDerbyLive(challengeId)
+            .then((l) => {
+              setLive(l);
+              if (l.recent.length) setMine([]);
+            })
+            .catch(() => {});
+        }, start - Date.now() + doneMs + 300);
+        return;
+      }
       const start = Math.max(Date.now(), p.arriveAt);
       const cross = zonePoint(spots.zb, p.p.px, p.p.py);
       const a = afterKeys(v, { x: cross.x, y: cross.y, d: spots.zone.d }, s, spots.sign);
@@ -368,6 +428,8 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
       setLastMark(null);
       setSwingAt(null);
       setAfter(null);
+      setHit3D(null);
+      setCanReplay(false);
       setPhase('waiting');
       try {
         const p = await throwDerbyPitch(challengeId, factor);
@@ -401,13 +463,40 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
 
   // The swing is a tap on the field, counted when the finger lands.
   const swingAtPoint = (x: number, y: number) => {
-    if (mode !== 'tap' || phase !== 'pitch' || !pitch || swingAt != null || sent.current || !spots) return;
+    // In 3D the zone is where the world drew it (its 'zone' event).
+    const zb = Three ? zone3D : spots?.zb;
+    if (mode !== 'tap' || phase !== 'pitch' || !pitch || swingAt != null || sent.current || !zb) return;
     const t = Date.now();
     if (t < pitch.releaseAt) return;
     setSwingAt(t);
     setTap({ x, y });
     buzz('light');
-    send(t - pitch.arriveAt, tapToZone(spots.zb, x, y), pitch);
+    send(t - pitch.arriveAt, tapToZone(zb, x, y), pitch);
+  };
+
+  // What the 3D world draws this frame.
+  const parkView = (): ParkView => ({
+    mode: 'derby',
+    pitch: pitch ? { id: pitch.p.n, golden: pitch.p.golden, px: pitch.p.px, py: pitch.p.py, ms: pitch.p.ms, countEnd: pitch.countEnd, releaseAt: pitch.releaseAt } : null,
+    swingAt,
+    hit: hit3D,
+    cam: park.cam,
+    tap: mode === 'tap',
+    board: [
+      'HOME RUN DERBY',
+      boardFt != null ? `${boardFt} FT` : `HR ${live?.me.hrs ?? 0}`,
+      signName ?? (live && live.dayNo > 0 ? `DAY ${live.dayNo} OF ${live.days}` : 'HOUND'),
+    ],
+    flash: boardFt != null,
+    signName,
+    signColor,
+    signLit,
+    replayId,
+  });
+  const flip3D = () => {
+    if (phase !== 'ready') return;
+    park.setIn3D(!park.in3D);
+    setCanReplay(false);
   };
 
   if (!live) {
@@ -518,6 +607,17 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
             <Text style={[styles.title, { color: ME_COLOR }]}>{live.me.hrs}</Text>
             <Text style={styles.small}>home runs</Text>
           </View>
+          {can3D && (
+            <Pressable
+              onPress={flip3D}
+              style={[styles.toggle, park.in3D && styles.toggleOn]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: park.in3D }}
+              accessibilityLabel="3D"
+            >
+              <Text style={[styles.toggleText, park.in3D && { color: '#fff' }]}>3D</Text>
+            </Pressable>
+          )}
           <HomeButton />
         </View>
 
@@ -546,7 +646,18 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
         </View>
 
         <View style={styles.field} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-          {v && spots && (
+          {Three && size.w > 0 ? (
+            <Three
+              w={size.w}
+              h={size.h}
+              look={park.look}
+              batter={golfer}
+              view={parkView}
+              onEvent={(e) => {
+                if (e.type === 'zone') setZone3D(e.rect);
+              }}
+            />
+          ) : v && spots && (
             <>
               <FieldArt v={v} />
               {spots.markers.map((m, i) => (
@@ -600,7 +711,25 @@ export function DerbyBatScreen({ challengeId, onBack }: { challengeId: string; o
             accessibilityRole="button"
             accessibilityLabel="Swing: tap where the ball crosses the plate"
           />
+          {Three && tap && swingAt != null && now - swingAt < 900 && <TapMark x={tap.x} y={tap.y} />}
           {counting && pitch && <Countdown n={Math.max(1, Math.ceil((pitch.countEnd - now) / COUNT_STEP))} color={GOLD} />}
+          {Three && phase === 'ready' && !howTo.open && (
+            <View style={styles.bottomLeft}>
+              <GolferPicker game="derby" />
+              <HowToPlayButton onPress={howTo.reopen} style={{ width: 32, height: 32 }} />
+            </View>
+          )}
+          {Three && phase !== 'pitch' && !howTo.open && (
+            <View style={styles.bottomRight}>
+              {canReplay && phase === 'ready' && (
+                <Pressable onPress={() => setReplayId((n) => n + 1)} style={styles.replay} accessibilityRole="button">
+                  <Text style={styles.replayText}>Replay</Text>
+                </Pressable>
+              )}
+              <CamPills cam={park.cam} onChange={park.setCam} />
+            </View>
+          )}
+          {Three && phase === 'ready' && howTo.open && <HowToPlayCard guide={DERBY_HOW_TO} onClose={howTo.close} />}
           <Text style={[styles.chip, { left: 10 }, golden && { color: GOLD }]}>{leftChip}</Text>
           {powerChip && <Text style={[styles.chip, { right: 10, color: ME_COLOR }]}>{powerChip}</Text>}
           {banner && (
@@ -721,6 +850,13 @@ function makeStyles(colors: Palette) {
     bankValue: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
     bankNote: { fontSize: 10.5, color: withAlpha(colors.text, 0.6) },
     field: { flex: 1, minHeight: 300, borderRadius: 16, overflow: 'hidden', backgroundColor: '#1d2133' },
+    toggle: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), marginBottom: 4 },
+    toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    toggleText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
+    bottomLeft: { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    bottomRight: { position: 'absolute', right: 10, bottom: 10, alignItems: 'flex-end', gap: 6 },
+    replay: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: GOLD },
+    replayText: { fontFamily: font.headingSemibold, fontSize: 12, color: '#161826' },
     zone: { position: 'absolute', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.75)', borderRadius: 4 },
     marker330: { position: 'absolute', width: 28, textAlign: 'center', fontSize: 9.5, fontFamily: font.headingSemibold, color: 'rgba(255,255,255,0.85)' },
     sign: { position: 'absolute', borderWidth: 2, borderRadius: 3, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },

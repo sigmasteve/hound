@@ -138,7 +138,7 @@ ever change.
   the meters.
 - Who swings (Golf, Putt-Putt, Hound Range in 3D): the same golfer pick
   (`GolferPicker`, `three/golferPref.ts`); a new 3D golf-like game uses it
-  too.
+  too, and so does who bats in the 3D ballpark (the Derby, Baseball).
 
 ## Sports fields are 2.5D
 
@@ -202,6 +202,36 @@ mound, with the distance markers (330 / 375 / 410) and the sponsor's sign
 on the center-field wall, and the outfielders playing deep. Like
 H-O-R-S-E, the ballpark never scrolls away: only the message and today's
 swings under it scroll, and the bar and Pitch / Swing! stay pinned.
+
+The Derby and Baseball's At bat in 3D (Steve, Dec 2026; mock-up
+claude.ai/artifact/LoiCnXGnL7LUr3fHgzipPH: "Camera after contact follow with
+Plate and Side to switch. Dusk now is good. Same avatar/character bats. Yes
+to fireworks. Baseball should be consistent"): on a 1.3.0 build (`HAS_3D`)
+by default, a 3D switch in the header kept on the phone (`hound.derby.3d`,
+`hound.baseball.3d`), 2D before; no server change. One ballpark for both
+(`ballpark/parkWorld.ts`, plain three.js behind `Ballpark3D.tsx`'s lazy
+require; `ballpark/parkUi.tsx` has the loader, the prefs and the camera
+pills): dusk, the wall at 330 / 375 / 410 in LED dots, foul poles, the
+warning track, the stands and their fans, light towers, the center-field
+board in dots (the Derby's homers and a homer's distance, Baseball's count)
+and the Derby's sponsor sign on the wall, lit when it's hit. Feet, home at
+the origin, center field down -z. Who bats is the golf games' pick
+(`GolferPicker`, `useGolfer`; 0377 lets `note_golfer` take 'derby' and
+'baseball'): your hound with a bat on its rig, or a man or a woman in
+golfer3d.ts's batting mode (`setBat`: upright, a level swing plane,
+`BAT_ARMS` etc.; Golf's swing is unchanged). The server decides every swing
+as before; `ballpark/hit.ts` turns its answer into a ParkHit (`derbyHit`,
+`baseballHit`: where it goes, how far, who fields it) and `hitTiming` is
+shared by the world and the screens, so the banner lands with the ball. The
+pitch: the camera behind the plate, the catcher crouched aside and fading
+while it comes in (Steve: the catcher covered the plate), the zone drawn
+bigger than life in tap mode and reported to the screen (`'zone'` event)
+for `tapToZone`; Baseball's grip tell over the pitcher. After contact the
+camera follows the ball (kept over the field), or Plate or Side
+(`hound.park.cam`, shared); after a homer it turns to the board, and 450 ft
+or more (`FIREWORKS_FT`) sets off fireworks over it. Replay watches the last
+ball in play from the side, slowed. The Derby in 3D has How to play
+(`ballpark/howTo.tsx`).
 
 A Most steps challenge is a race too (0233, `StepRace.tsx`): a straight
 track seen from behind the start, one lane each, the finish under the
@@ -471,7 +501,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout and Breakaway) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby and Baseball) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -953,8 +983,8 @@ Roll (`components/ramp/howTo.tsx`, over the lane while ready), Hound
 Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 (`range/howTo.tsx`, over the range while ready), Cricket Nets
 (`nets/howTo.tsx`, over the pitch while ready, after the day's lesson), and in
-3D the Shootout (`shootout/howTo.tsx`) and Golf (`golf3d/howTo.tsx`) have
-one. Steve: every new interactive game gets one.
+3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`) and the
+Home Run Derby (`ballpark/howTo.tsx`) have one. Steve: every new interactive game gets one.
 
 ## Miles challenges
 
