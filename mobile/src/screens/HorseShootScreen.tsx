@@ -37,6 +37,14 @@ import {
   type HorseSpot,
 } from '../challenges/horseLive';
 import { BoardLink } from '../components/BoardLink';
+import { GolferPicker } from '../components/GolferPicker';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { useGolfer } from '../three/golferPref';
+import { useBallpark } from '../ballpark/parkUi';
+import { horse3D } from '../horse3d/horseUi';
+import { HORSE_HOW_TO } from '../horse3d/howTo';
+import { legs3D, legsTiming, projectOverview, spot3D, unprojectFloor, type Leg3 } from '../horse3d/geom';
+import type { HorseView3D } from '../horse3d/horseWorld';
 
 // H-O-R-S-E, call your shot (0209), for a game made with "Take my own
 // shots": turn by turn, 24 hours a turn. On your turn to set, tap anywhere
@@ -57,6 +65,12 @@ import { BoardLink } from '../components/BoardLink';
 // 0.5 + u/2) and y from the baseline (0) to half court (1). Everything on
 // the floor goes through project(). The scoreboard hangs behind the
 // basket; the parking lot and the rooftop have their own outside scene.
+//
+// In 3D on 1.3.0 (Steve, Dec 2026: "Now do H-O-R-S-E in 3D"; horse3d/): the
+// gym, the street for the lot and the roof, the golf games' pick shooting a
+// jump shot, aiming from above half court (a tap read through geom.ts's
+// overview camera) and the shot from behind the shooter; a 3D switch in the
+// header, kept on the phone. The server decides every shot as before.
 
 type Phase = 'aim' | 'meter' | 'waiting' | 'flying' | 'result';
 type Pt = { x: number; y: number };
@@ -128,6 +142,13 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const later = (fn: () => void, ms: number) => {
     timers.current.push(setTimeout(fn, ms));
   };
+  // 3D (1.3.0): the gym, who shoots, the flight being drawn.
+  const park = useBallpark('hound.horse.3d');
+  const [golfer] = useGolfer();
+  const Three = park.in3D ? horse3D() : null;
+  const can3D = !!horse3D();
+  const [flight3D, setFlight3D] = useState<{ legs: Leg3[]; startAt: number; made: boolean } | null>(null);
+  const howTo = useHowToPlay(HORSE_HOW_TO);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const load = useCallback(async () => {
@@ -346,6 +367,20 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
     const sx = Number.isFinite(ne.locationX) ? ne.locationX : (ne.offsetX ?? NaN);
     const sy = Number.isFinite(ne.locationY) ? ne.locationY : (ne.offsetY ?? NaN);
     if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+    if (Three) {
+      // 3D: the stands and the rafters where the world draws them, else the floor under the tap.
+      if (outside || howTo.open) return;
+      for (const kind of ['stands', 'rafters'] as const) {
+        const q = projectOverview(spot3D({ kind }), courtW, courtH);
+        if (q && Math.hypot(sx - q.x, sy - q.y) < 30) return pickSpot({ kind });
+      }
+      const g = unprojectFloor(sx, sy, courtW, courtH);
+      if (!g) return;
+      if (g.u > 1.03 && g.v > 0.4 && g.v < 0.82) return pickSpot({ kind: 'bench' });
+      if (g.v < -0.02 || g.v > 1.03 || Math.abs(g.u) > 1.06) return;
+      pickSpot({ kind: 'floor', u: Math.max(-1, Math.min(1, g.u)), v: Math.max(0, Math.min(1, g.v)) });
+      return;
+    }
     // The spots beyond the court you can tap where they are.
     if (!outside) {
       for (const kind of ['stands', 'rafters'] as const) {
@@ -411,6 +446,32 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
     setPhase('waiting');
     try {
       const r = await shootHorse(challengeId, shot.spot, shot.calls, timing);
+      if (Three) {
+        // 3D: the world flies the ball through the calls; the banner when it gets there.
+        const l3 = legs3D(shot.spot, shot.calls, r.made || r.notNet, timing, obstacle, matching ? live?.pending?.overChair : undefined);
+        const { total, landAt } = legsTiming(l3);
+        setFlight3D({ legs: l3, startAt: Date.now(), made: r.made || r.notNet });
+        setPhase('flying');
+        later(() => {
+          setBanner(bannerFor(r, timing));
+          setPhase('result');
+          if (r.made) buzz('success');
+          if (r.highlight) {
+            setToast(true);
+            later(() => setToast(false), 2600);
+          }
+        }, landAt);
+        setMsg(r.message);
+        later(() => {
+          setBanner(null);
+          setFlight3D(null);
+          setPhase('aim');
+          getHorseLive(challengeId)
+            .then(setLive)
+            .catch(() => {});
+        }, total + 1600);
+        return;
+      }
       const ls = legsFor(shot.spot, shot.calls, r.made || r.notNet, timing);
       setLegs(ls);
       setPhase('flying');
@@ -502,6 +563,25 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const crowdLift = hype.interpolate({ inputRange: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], outputRange: [0, -5, 0, -5, 0, -5, 0, -5, 0, -4, 0] });
   const visibleCalls = HORSE_CALLS.filter((c) => callFits(c.id, shot.spot));
   const word = live.word ?? game.word;
+  // What the 3D world draws this frame.
+  const view3D = (): HorseView3D => ({
+    spot: shot.spot,
+    phase: phase === 'aim' ? 'aim' : 'shot',
+    legs: flight3D?.legs ?? null,
+    startAt: flight3D?.startAt ?? 0,
+    made: !!flight3D?.made,
+    ghost: matching && live.pending && phase === 'aim' ? legs3D(live.pending.spot, live.pending.calls, true, 0, obstacle, live.pending.overChair) : null,
+    board: [`YOU ${word.slice(0, mine) || '-'}`, `${themName.toUpperCase().slice(0, 6)} ${word.slice(0, theirs) || '-'}`],
+    obstacle,
+    rings: {
+      stands: shot.spot.kind === 'stands' ? 'on' : unlocked('stands') ? 'open' : 'locked',
+      rafters: shot.spot.kind === 'rafters' ? 'on' : unlocked('rafters') ? 'open' : 'locked',
+    },
+  });
+  const flip3D = () => {
+    if (phase !== 'aim') return;
+    park.setIn3D(!park.in3D);
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -530,6 +610,17 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             <Text style={styles.tries}>{live.tries}</Text>
             <Text style={styles.small}>tries ready</Text>
           </View>
+          {can3D && (
+            <Pressable
+              onPress={flip3D}
+              style={[styles.toggle, park.in3D && styles.toggleOn]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: park.in3D }}
+              accessibilityLabel="3D"
+            >
+              <Text style={[styles.toggleText, park.in3D && { color: '#fff' }]}>3D</Text>
+            </Pressable>
+          )}
           <HomeButton />
         </View>
 
@@ -541,6 +632,10 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
 
         {/* The court: fixed, never scrolls away. */}
         <Pressable onPress={onCourtPress} style={[styles.court, { width: courtW, height: courtH }]} accessibilityLabel="The court: tap anywhere on the floor to shoot from there">
+          {Three ? (
+            <Three w={courtW} h={courtH} look={park.look} shooter={golfer} view={view3D} />
+          ) : (
+          <>
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: crowdLift }] }]} pointerEvents="none">
             <Crowd w={courtW} stand={v.stand} />
           </Animated.View>
@@ -606,6 +701,15 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             <Basketball size={ballD} />
           </Animated.View>
           {!outside && <RimFront rim={rim} ky={ky} w={courtW} h={courtH} />}
+          </>
+          )}
+          {Three && phase === 'aim' && !howTo.open && (
+            <View style={styles.bottomLeft}>
+              <GolferPicker game="horse" />
+              <HowToPlayButton onPress={howTo.reopen} style={{ width: 32, height: 32 }} />
+            </View>
+          )}
+          {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={HORSE_HOW_TO} onClose={howTo.close} />}
 
           <Text style={[styles.chip, { left: 8 }]} numberOfLines={2}>
             {`${fresh?.spotName || spotName(shot.spot).replace(/^From the /, '').replace(/^From /, '').replace(', through the gym window', '').replace(/^./, (c) => c.toUpperCase())} · ${Math.round(fresh?.feet || feetOf(shot.spot))} ft`}
@@ -954,6 +1058,10 @@ function makeStyles(colors: Palette) {
     shadow: { position: 'absolute', bottom: -2, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.25)' },
     ball: { position: 'absolute', left: 0, top: 0 },
     ghost: { position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,216,176,0.9)' },
+    toggle: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), marginBottom: 4 },
+    toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    toggleText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
+    bottomLeft: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
     chip: {
       position: 'absolute',
       top: 8,

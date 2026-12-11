@@ -138,7 +138,8 @@ ever change.
   the meters.
 - Who swings (Golf, Putt-Putt, Hound Range in 3D): the same golfer pick
   (`GolferPicker`, `three/golferPref.ts`); a new 3D golf-like game uses it
-  too, and so does who bats in the 3D ballpark (the Derby, Baseball).
+  too, and so does who bats in the 3D ballpark (the Derby, Baseball) and who
+  shoots in H-O-R-S-E in 3D.
 
 ## Sports fields are 2.5D
 
@@ -181,6 +182,29 @@ chair in the lane. The parking lot and the rooftop have their own outside
 scene (the street, a HOUND billboard, the gym's lit window). The court
 never scrolls away: only the options under it scroll, and the meter and
 Shoot stay pinned (Steve's ask).
+
+H-O-R-S-E in 3D (Steve, Dec 2026: "Now do H-O-R-S-E in 3D"): on a 1.3.0
+build (`HAS_3D`) by default, a 3D switch in the header kept on the phone
+(`hound.horse.3d`), 2D before; no server change. `horse3d/horseWorld.ts`
+(plain three.js behind `Horse3D.tsx`'s lazy require, `horseUi.ts`): the
+gym's half court in feet (`geom.ts`: x = u × 25, z = v × 47 from the
+baseline, the rim 10 ft up over `BASKET_V`), the wood floor and its lines,
+the painted lane, the basket with its glass, rim and a net a swish shakes,
+the stand behind the basket full of fans, the scoreboard hung over the
+baseline with both players' letters in dots, the bench, the day's chair,
+the rafters' catwalk; the lot and the roof are a street scene of their own
+(`EXT`: the gym's brick wall and lit window with a hoop inside, the HOUND
+billboard, the lot and the building across the road). Who shoots is the
+golf games' pick (your hound with the ball, or a man or a woman in
+golfer3d.ts's jump shot, `setShoot`; 0378 lets `note_golfer` take
+'horse'). Aiming is from above half court like the 2D court: a tap is read
+through geom.ts's overview camera (`unprojectFloor`; the stands and rafters
+rings through `projectOverview`), the world drawing through the same
+`OVERVIEW` and `fovFor`, so change them together. The shot is from behind
+the shooter (`shotCam`), the ball through each call in order (`legs3D`,
+geom.ts, the 2D `legsFor`'s idea in feet; `legsTiming` gives the screen
+its banner time), and the setter's make shows as dots while you match it.
+How to play in 3D (`horse3d/howTo.tsx`).
 
 Since 0231 batting is for real: the pitch crosses somewhere (px, py in
 half-widths of the zone; `components/baseballSwing.tsx`) and you tap where
@@ -501,7 +525,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby and Baseball) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball and H-O-R-S-E) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -983,8 +1007,9 @@ Roll (`components/ramp/howTo.tsx`, over the lane while ready), Hound
 Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 (`range/howTo.tsx`, over the range while ready), Cricket Nets
 (`nets/howTo.tsx`, over the pitch while ready, after the day's lesson), and in
-3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`) and the
-Home Run Derby (`ballpark/howTo.tsx`) have one. Steve: every new interactive game gets one.
+3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`), the
+Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
+have one. Steve: every new interactive game gets one.
 
 ## Miles challenges
 
