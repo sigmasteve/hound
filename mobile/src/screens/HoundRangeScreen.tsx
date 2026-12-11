@@ -344,7 +344,7 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   const fNow = playing ? flightAt(hit.flight, ms) : null;
   const goldenColor = sponsor && shows(sponsor, 'golden') ? sponsor.color : GOLDEN;
   const sp3 = sponsor
-    ? { color: sponsor.color, sign: sponsor.sign, target: shows(sponsor, 'target') ? sponsor.target : null, wall: shows(sponsor, 'wall') }
+    ? { color: sponsor.color, sign: sponsor.sign, target: shows(sponsor, 'target') ? sponsor.target : null, wall: shows(sponsor, 'wall'), mult: s.sponsorMult }
     : null;
   const marks = s.balls.map((b) => ({ d: b.d, x: b.x }));
   const lit = s.game === 'lit' ? s.lit : null;

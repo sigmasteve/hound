@@ -38,6 +38,8 @@ export interface RangeSponsor3D {
   sign: string;
   target: number | null;
   wall: boolean;
+  // What their target multiplies by (range_config.sponsor_mult), for its flag.
+  mult?: number;
 }
 
 export interface RangeView3D {
@@ -118,6 +120,8 @@ export class RangeWorld {
   private t = 0;
   private shared: THREE.BufferGeometry[] = [];
   private golden: string;
+  // The sponsor's hot air balloon over the range, drifting (Steve, Dec 2026).
+  private balloon: THREE.Group | null = null;
 
   constructor(look: HoundLook, targets: RangeTarget[], sponsor: RangeSponsor3D | null, level: RangeLevel = 'ground') {
     const R = this.root;
@@ -215,6 +219,13 @@ export class RangeWorld {
     R.add(this.sign('HOUND RANGE', '#ffd23f', 26, [0, 5.4, FAR_YD + 1.1]));
     if (sponsor?.wall) {
       for (const sx of [-1, 1]) R.add(this.sign(sponsor.sign, '#ffffff', 22, [sx * 26, 5.4, FAR_YD + 1.1], undefined, sponsor.color));
+      // The back wall is 235 yards off and the far flags stand in front of
+      // it, so in 3D the name also flies over the range on a hot air
+      // balloon, a banner under its basket (Steve, Dec 2026: "the 2D
+      // version does a good job at displaying the sponsor names. The 3D
+      // version isn't really clear. Can we add a hot air balloon").
+      this.balloon = this.makeBalloon(sponsor);
+      R.add(this.balloon);
     }
     // Hills and trees behind it.
     const hillMat = new THREE.MeshStandardMaterial({ color: '#5d9a52', roughness: 1 });
@@ -480,6 +491,75 @@ export class RangeWorld {
     this.root.add(dome);
   }
 
+  // A hot air balloon in the sponsor's colour: an envelope of gores, the
+  // sponsor's colour and white, a skirt, a wicker basket on its ropes and,
+  // hanging under it, a banner with their name as wide as can be read from
+  // the bay. It stands high over the far half of the range, in the sky
+  // either camera sees above the targets, and drifts (step()).
+  private makeBalloon(sponsor: RangeSponsor3D): THREE.Group {
+    const g = new THREE.Group();
+    const R = 11;
+    // A balloon's shape: rounder up top, narrowing down to the skirt.
+    const shape = new THREE.SphereGeometry(R, 24, 16);
+    const sp = shape.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      const y = sp.getY(i);
+      const k = y < 0 ? 1 - 0.38 * Math.pow(-y / R, 1.6) : 1;
+      sp.setXYZ(i, sp.getX(i) * k, y * 1.12, sp.getZ(i) * k);
+    }
+    // Gores: 12 stripes round, the sponsor's colour and white, each face
+    // one colour (shared corners would blur them together).
+    const env = shape.toNonIndexed();
+    shape.dispose();
+    const ep = env.attributes.position;
+    const ec = new Float32Array(ep.count * 3);
+    const main = new THREE.Color(sponsor.color);
+    const white = new THREE.Color('#fbfbf6');
+    for (let f = 0; f < ep.count; f += 3) {
+      const cx = (ep.getX(f) + ep.getX(f + 1) + ep.getX(f + 2)) / 3;
+      const cz = (ep.getZ(f) + ep.getZ(f + 1) + ep.getZ(f + 2)) / 3;
+      const gore = Math.floor(((Math.atan2(cz, cx) + Math.PI) / (2 * Math.PI)) * 12) % 2;
+      const c = gore ? white : main;
+      for (let j = 0; j < 3; j++) ec.set([c.r, c.g, c.b], (f + j) * 3);
+    }
+    env.setAttribute('color', new THREE.BufferAttribute(ec, 3));
+    env.computeVertexNormals();
+    const skirt = new THREE.CylinderGeometry(R * 0.36, R * 0.22, 3, 16, 1, true);
+    const basket = new THREE.BoxGeometry(3.4, 2.6, 3.4);
+    this.shared.push(env, skirt, basket);
+    const envelope = new THREE.Mesh(env, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
+    envelope.position.y = R * 1.12;
+    g.add(envelope);
+    const sk = new THREE.Mesh(skirt, new THREE.MeshStandardMaterial({ color: main.clone().multiplyScalar(0.7), roughness: 0.8, side: THREE.DoubleSide }));
+    sk.position.y = 1.2 - R * 0.05;
+    g.add(sk);
+    const bk = new THREE.Mesh(basket, new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 1 }));
+    bk.position.y = -6.4;
+    g.add(bk);
+    // Ropes from the skirt to the basket's corners, and down to the banner.
+    const ropes: THREE.Vector3[] = [];
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ropes.push(new THREE.Vector3(sx * R * 0.22, 0, sz * R * 0.22), new THREE.Vector3(sx * 1.6, -5.1, sz * 1.6));
+    }
+    const px = drawSign(sponsor.sign.toUpperCase(), sponsor.color, '#ffffff');
+    const bh = 6.4;
+    const bw = Math.min(48, (bh * px.w) / px.h);
+    const bannerY = -11.6;
+    ropes.push(new THREE.Vector3(-1.6, -7.7, -1.6), new THREE.Vector3(-bw / 2 + 0.8, bannerY + bh / 2, -0.2));
+    ropes.push(new THREE.Vector3(1.6, -7.7, -1.6), new THREE.Vector3(bw / 2 - 0.8, bannerY + bh / 2, -0.2));
+    const rope = new THREE.BufferGeometry().setFromPoints(ropes);
+    this.shared.push(rope);
+    g.add(new THREE.LineSegments(rope, new THREE.LineBasicMaterial({ color: '#3b2a1a' })));
+    const bannerGeo = new THREE.PlaneGeometry(bw, bh);
+    this.shared.push(bannerGeo);
+    const banner = new THREE.Mesh(bannerGeo, new THREE.MeshBasicMaterial({ map: ledTexture(px), toneMapped: false, side: THREE.DoubleSide }));
+    banner.rotation.y = Math.PI;
+    banner.position.set(0, bannerY, -0.2);
+    g.add(banner);
+    g.position.set(0, 38, 170);
+    return g;
+  }
+
   private sign(text: string, fg: string, width: number, at: [number, number, number], height?: number, bg = '#07040f') {
     const px = drawSign(text, bg, fg);
     const mesh = new THREE.Mesh(
@@ -557,7 +637,10 @@ export class RangeWorld {
     // number so it fills the flag (Steve, Dec 2026: "Flags can be a little
     // larger with the number/distance on it ... make it so the contrast
     // sticks out").
-    const label = mine ? `${sponsor!.sign.slice(0, 12)} ${t.yd}` : String(t.yd);
+    // The sponsor's target says what it's worth ("150 X2"); their name is on
+    // the balloon, where it has room (a long name made the flag cover the
+    // flags beside it).
+    const label = mine ? `${t.yd} X${sponsor!.mult ?? 2}` : String(t.yd);
     const px = drawFlag(label, '#' + col.getHexString());
     const fh = 0.8 + t.yd * 0.008;
     const fw = (fh * px.w) / px.h;
@@ -602,6 +685,11 @@ export class RangeWorld {
       const on = yd === view.flash || yd === view.lit || yd === view.next;
       m.visible = on;
       if (on) (m.material as THREE.MeshBasicMaterial).opacity = yd === view.flash ? 0.6 + 0.4 * Math.sin(this.t * 14) : 0.45 + 0.25 * Math.sin(this.t * 3);
+    }
+    // The balloon drifts: a slow bob and a sway across, turning a little.
+    if (this.balloon) {
+      this.balloon.position.set(Math.sin(this.t * 0.07) * 6, 38 + Math.sin(this.t * 0.45) * 0.9, 170 + Math.sin(this.t * 0.05) * 4);
+      this.balloon.rotation.y = Math.sin(this.t * 0.11) * 0.18;
     }
     // The flags wave a little, and grow with distance from the camera (up to
     // 4x, as Golf's pin does) so the far ones' yards still read.
