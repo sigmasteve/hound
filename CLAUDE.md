@@ -607,7 +607,9 @@ modify Putt-putt, Hound Range and Golf to allow a selection"; "if we going
 to a guy, we should also have a woman with a cap"): your hound (everyone
 starts there), a man or a woman, each in a cap, with a skin tone of five.
 One choice for all three games, kept on the phone (`three/golferPref.ts`,
-`useGolfer`), picked from the pill over the game's view (`GolferPicker`) and
+`useGolfer`), picked from the pill over the game's view (`GolferPicker`, "Hound ▾"; in
+Golf it stays while a shot is lined up and hides only while a finger is
+down, Steve, Dec 2026: "I cannot select the man or woman") and
 noted for Admin (`note_golfer`; Admin → Overview → Games → Who swings in 3D
 golf, `admin_golfer_overview`). Only the picture. The figures are
 `three/golfer3d.ts` (`makeGolfer(tone, 'man' | 'woman')`): one unit tall,

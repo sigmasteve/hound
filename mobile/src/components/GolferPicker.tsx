@@ -31,7 +31,7 @@ export function GolferPicker({ game, style }: { game: GolferGame; style?: object
         accessibilityLabel={`Who swings: ${LABEL[pref.kind]}. Change`}
       >
         {pref.kind !== 'hound' ? <PersonSimpleIcon size={14} color="#fff" weight="bold" /> : <PawPrintIcon size={14} color="#fff" weight="fill" />}
-        <Text style={styles.pillText}>{SHORT[pref.kind]}</Text>
+        <Text style={styles.pillText}>{SHORT[pref.kind]} ▾</Text>
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close">
