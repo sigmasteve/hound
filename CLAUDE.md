@@ -121,7 +121,11 @@ ever change.
   Golf's controls (`GolfPlayScreen.tsx`). Put a finger anywhere on the view
   and pull down toward you, farther for longer (a full pull is `PULL_PX`,
   150 points), sideways to aim (pull left to aim right, `-dx / 2.5`
-  degrees); the caddie picks the club for the yards (Auto, the shortest club
+  degrees; the "pull down" hint shows until this phone has pulled once, the
+  putting hint until it has putted once: `hound.golf.pulled` /
+  `hound.golf.putted`, `hound.range.pulled`; Steve, Dec 2026: "this message
+  pops up on EVERY hole ... Once you finish the first hole, you know how to
+  do it"); the caddie picks the club for the yards (Auto, the shortest club
   that reaches), and a club tapped is yours for that shot only; tap Swing,
   then Hit as the marker crosses the middle (560 ms each way; early hooks or
   pulls it left, late slices or pushes it right). The same hint words:

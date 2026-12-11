@@ -69,6 +69,11 @@ type Phase = 'aim' | 'meter' | 'waiting' | 'flying' | 'holed';
 // (golf_shot with the putter, the yards and the aim). 2D keeps the pace
 // meter.
 const VIEW_KEY = 'hound.golf.3d';
+// The pull-down and putting hints show until this phone has done each once
+// (Steve, Dec 2026: "this message pops up on EVERY hole ... Once you finish
+// the first hole, you know how to do it"), like Hound Range's.
+const PULLED_KEY = 'hound.golf.pulled';
+const PUTTED_KEY = 'hound.golf.putted';
 // A full slingshot pull, in points: the putt's whole range (puttRange).
 const SLING_PX = 170;
 
@@ -135,6 +140,15 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const pending = useRef<GolfShotResult | null>(null);
   // A finger is on the course: hold the page still until it lifts.
   const [dragging, setDragging] = useState(false);
+  // null until read: no hint flashes before we know.
+  const [knows, setKnows] = useState<{ pull: boolean; putt: boolean } | null>(null);
+  const knowsRef = useRef(knows);
+  knowsRef.current = knows;
+  useEffect(() => {
+    AsyncStorage.multiGet([PULLED_KEY, PUTTED_KEY])
+      .then((r) => setKnows({ pull: r[0][1] === '1', putt: r[1][1] === '1' }))
+      .catch(() => setKnows({ pull: false, putt: false }));
+  }, []);
   // The slingshot putt is set (let go of) and waiting for Putt.
   const [puttSet, setPuttSet] = useState(false);
   // The course takes whatever height the controls leave.
@@ -205,7 +219,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
             ? fringeWords(Math.hypot(h.pin.d - mine.ball.d, h.pin.lat - mine.ball.lat))
             : mine?.lie === 'green' && h
             ? `On the green, ${Math.round(Math.hypot(h.pin.d - mine.ball.d, h.pin.lat - mine.ball.lat) * 3)} ft to the cup: pull sideways to set the line (it breaks ${h.green.break > 0 ? 'right' : 'left'}), then Putt.`
-            : `Your ${g.banks.steps.toLocaleString()} ${sw} since your last shot are ${g.banks.yards.toLocaleString()} yards. Pull down on the course: further is longer. The caddie picks the club.`,
+            : `Your ${g.banks.steps.toLocaleString()} ${sw} since your last shot are ${g.banks.yards.toLocaleString()} yards.${knowsRef.current?.pull ? '' : ' Pull down on the course: further is longer. The caddie picks the club.'}`,
         );
       }
     } catch (e) {
@@ -295,8 +309,8 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
 
   // The pull: down for distance, sideways to aim.
   const canPlay = !!game && !!me && game.handsOn && game.status === 'live' && !me.done && (strokes > 0 || game.today.canStart);
-  const live = useRef<{ phase: Phase; canPlay: boolean; onLetGo: (() => void) | null }>({ phase, canPlay: false, onLetGo: null });
-  live.current = { phase, canPlay: canPlay && !howTo.open, onLetGo: null };
+  const live = useRef<{ phase: Phase; canPlay: boolean; putting: boolean; onLetGo: (() => void) | null }>({ phase, canPlay: false, putting: false, onLetGo: null });
+  live.current = { phase, canPlay: canPlay && !howTo.open, putting: slinging, onLetGo: null };
   const responder = useMemo(
     () =>
       PanResponder.create({
@@ -304,6 +318,13 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
         onMoveShouldSetPanResponder: () => live.current.phase === 'aim' && live.current.canPlay,
         onPanResponderGrant: () => {
           setDragging(true);
+          // Learned: the hint for this kind of shot doesn't come back.
+          const k = knowsRef.current;
+          const putt = live.current.putting;
+          if (k && (putt ? !k.putt : !k.pull)) {
+            setKnows({ ...k, [putt ? 'putt' : 'pull']: true });
+            AsyncStorage.setItem(putt ? PUTTED_KEY : PULLED_KEY, '1').catch(() => {});
+          }
           setPuttSet(false);
           setPull({ dx: 0, dy: 0 });
         },
@@ -688,7 +709,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               </Text>
             )}
           </View>
-          {slinging && phase === 'aim' && !pull && canPlay && !howTo.open && (
+          {slinging && phase === 'aim' && !pull && canPlay && !howTo.open && knows?.putt === false && (
             <View style={styles.hint} pointerEvents="none">
               <Text style={styles.hintText}>Drag back from anywhere, like a slingshot, to set the line and strength. Then tap Putt.</Text>
             </View>
@@ -712,7 +733,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
           {Three && phase === 'aim' && !dragging && !howTo.open && <GolferPicker game="golf" style={{ position: 'absolute', right: 10, bottom: 58 }} />}
           {Three && phase === 'aim' && !dragging && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} />}
           {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={GOLF_HOW_TO} onClose={howTo.close} />}
-          {phase === 'aim' && !pull && strokes === 0 && canPlay && !putting && (
+          {phase === 'aim' && !pull && strokes === 0 && canPlay && !putting && knows?.pull === false && (
             <View style={styles.hint} pointerEvents="none">
               <Text style={styles.hintText}>Put your finger on the course and pull down toward you. Pull left or right to aim.</Text>
             </View>
