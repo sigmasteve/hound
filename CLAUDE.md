@@ -224,6 +224,20 @@ easing round to the side as it drops into the real rim (a swish, or the rim
 roll), with a comet tail behind it (`outsideCam`, `windowAt` in geom.ts;
 legs3D's make from outside goes window, then `IN_WIN` to the rim). A miss is
 chased to the wall and watched off the brick.
+Surfaces with texture (Steve, Dec 2026: "they look more 2D within a 3D
+world. We should have more texture, lanes on parking lot, buildings looking
+like it"): `three/texKit.ts` paints them on the phone, no image files: brick
+and cinderblock with normal maps, asphalt, concrete, a hardwood court and
+building fronts with windows (`facade`), each a known size in feet so a face
+fits it (`faceMat`, `boxMats`: a material a face, so bricks are one size on
+every side). One noise field is shared and each surface is made once a session
+(about 0.9 s for H-O-R-S-E's set without a JIT, so keep new ones cheap and
+cached). H-O-R-S-E's gym (maple floor, block walls) and street (the lot's
+stalls, wheel stops, arrows, light poles and cars on wheels; curbs, the road's
+double yellow and a crosswalk; brick gym with a stone-framed window and glass
+doors; windowed buildings and a skyline; sun shadows) use it first; a new 3D
+world uses it rather than flat colours. `disposeTree` frees each material's
+map and normal map, arrays too.
 How to play in 3D (`horse3d/howTo.tsx`).
 
 Since 0231 batting is for real: the pitch crosses somewhere (px, py in

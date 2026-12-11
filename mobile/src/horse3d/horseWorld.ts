@@ -3,6 +3,7 @@ import type { HoundLook } from '../fetchTrail/trailLooks';
 import { drawSign } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { makeGolfer, type Golfer } from '../three/golfer3d';
+import { asphalt, block, boxMats, brick, concrete, facade, faceMat, hardwood } from '../three/texKit';
 import type { GolferPref } from '../three/golferPref';
 import { isOutside, type HorseSpot } from '../challenges/horseLive';
 import {
@@ -107,7 +108,11 @@ export class HorseWorld {
     key.target.position.set(0, 0, 20);
     const sun = new THREE.DirectionalLight('#ffe3b8', 1.2);
     sun.position.set(EXT.x - 80, 120, EXT.z + 160);
-    sun.target.position.set(EXT.x, 0, EXT.z);
+    sun.target.position.set(EXT.x, 0, EXT.z + 60);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 10, far: 500 });
+    sun.shadow.bias = -0.0005;
     this.root.add(hemi, key, key.target, sun, sun.target);
     this.buildGym();
     this.buildBasket();
@@ -204,8 +209,9 @@ export class HorseWorld {
 
   private buildGym() {
     // The wood floor in boards, the apron round it a darker stain.
-    this.flat(96, 120, '#8a5a32', 0, -0.01, 10);
-    for (let i = 0; i < 20; i++) this.flat(2.5, LEN + 6, i % 2 ? '#c99a5c' : '#c2915a', -HALF_W + 1.25 + i * 2.5, 0, LEN / 2 - 1);
+    const maple = hardwood(13);
+    this.flat(96, 120, faceMat(maple, 96, 120, { color: '#a8784e', roughness: 0.6 }), 0, -0.01, 10);
+    this.flat(HALF_W * 2, LEN + 6, faceMat(maple, HALF_W * 2, LEN + 6, { roughness: 0.45 }), 0, 0, LEN / 2 - 1);
     const line = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     const L = (w: number, d: number, x: number, z: number) => this.flat(w, d, line, x, 0.03, z);
     L(HALF_W * 2, 0.17, 0, 0);
@@ -227,18 +233,20 @@ export class HorseWorld {
     // Centre circle at half court, and HOUND in it.
     this.arc(0, LEN, 6, Math.PI / 2, (3 * Math.PI) / 2, line);
     // The walls and the roof, dim, with the rafters' trusses and lights.
-    const wall = std('#2a3148', 0.95);
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => {
+    const blk = block(11);
+    const wallTop = std('#1d2336', 0.95);
+    const wallMats = (w: number, h: number, d: number) => boxMats(blk, w, h, d, { color: '#59647f', top: wallTop });
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material | THREE.Material[]) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
       b.position.set(x, y, z);
       b.receiveShadow = true;
       this.root.add(b);
       return b;
     };
-    box(1, 52, 130, -46, 26, 10, wall);
-    box(1, 52, 130, 46, 26, 10, wall);
-    box(94, 52, 1, 0, 26, -52, wall);
-    box(94, 52, 1, 0, 26, 74, wall);
+    box(1, 52, 130, -46, 26, 10, wallMats(1, 52, 130));
+    box(1, 52, 130, 46, 26, 10, wallMats(1, 52, 130));
+    box(94, 52, 1, 0, 26, -52, wallMats(94, 52, 1));
+    box(94, 52, 1, 0, 26, 74, wallMats(94, 52, 1));
     box(94, 1, 130, 0, 52, 10, std('#1d2336', 0.95));
     const steel = std('#55607e', 0.6);
     for (let z = -30; z <= 70; z += 20) box(92, 1.2, 1.2, 0, 44, z, steel);
@@ -367,15 +375,37 @@ export class HorseWorld {
     this.fans.instanceMatrix.needsUpdate = true;
   }
 
-  // The street: the gym's brick wall and lit window (a hoop just inside), the
-  // HOUND billboard, the lot and the building across the road, under a warm sky.
+  // The street (Steve, Dec 2026: "more texture, lanes on parking lot,
+  // buildings looking like it"; surfaces from three/texKit.ts): the gym in
+  // brick on a concrete base, its lit window framed in stone with mullions,
+  // glass doors under an awning; the lot in asphalt with painted stalls,
+  // wheel stops, aisle arrows, light poles and parked cars; curbs and
+  // sidewalks, the road with its double yellow and a crosswalk; the HOUND
+  // billboard; the building across the road (the rooftop spot) and a skyline
+  // behind the gym, every front with windows. The sun casts shadows here.
   private buildStreet() {
     const g = new THREE.Group();
-    const at = (o: THREE.Object3D, x: number, y: number, z: number) => {
+    const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number, shadow = false): T => {
       o.position.set(EXT.x + x, EXT.y + y, EXT.z + z);
+      if (shadow) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
       g.add(o);
       return o;
     };
+    const B = (w: number, h: number, d: number, m: THREE.Material | THREE.Material[], x: number, y: number, z: number, shadow = true) =>
+      at(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m), x, y, z, shadow);
+    const paintM = new THREE.MeshBasicMaterial({ color: '#f2f2ee' });
+    const yellowM = new THREE.MeshBasicMaterial({ color: '#f0c24a' });
+    const flatOn = (w: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+      const p = at(new THREE.Mesh(new THREE.PlaneGeometry(w, d), m), x, y, z);
+      p.rotation.x = -Math.PI / 2;
+      p.receiveShadow = true;
+      return p;
+    };
+
+    // Sky.
     const skyGeo = new THREE.SphereGeometry(700, 24, 12);
     const cols: number[] = [];
     const top = new THREE.Color('#7fb2e0');
@@ -388,50 +418,194 @@ export class HorseWorld {
     }
     skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     at(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })), 0, 0, 80);
-    const ground = at(new THREE.Mesh(new THREE.PlaneGeometry(600, 500), std('#3a3e52', 0.95)), 0, 0, 150);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    const road = at(new THREE.Mesh(new THREE.PlaneGeometry(600, 30), std('#2a2d3a', 0.95)), 0, 0.02, 138);
-    road.rotation.x = -Math.PI / 2;
-    for (let i = 0; i < 16; i++) {
-      const dash = at(new THREE.Mesh(new THREE.PlaneGeometry(6, 0.5), new THREE.MeshBasicMaterial({ color: '#f0c24a' })), -120 + i * 16, 0.04, 138);
-      dash.rotation.x = -Math.PI / 2;
+
+    // The ground: the lot's asphalt, the road a darker strip, concrete walks.
+    const lot = asphalt(3, 12);
+    flatOn(600, 500, faceMat(lot, 600, 500, { roughness: 0.95 }), 0, 0, 150);
+    const road = asphalt(8, -6);
+    flatOn(600, 24, faceMat(road, 600, 24, { roughness: 0.9 }), 0, 0.03, 138);
+    const walk = concrete(5);
+    const curbM = std('#b9b6ae', 0.85);
+    const sidewalk = (z0: number, z1: number) => {
+      const d = z1 - z0;
+      B(600, 0.5, d, [curbM, curbM, faceMat(walk, 600, d, { roughness: 0.9 }), curbM, curbM, curbM], 0, 0.25, (z0 + z1) / 2, false);
+    };
+    sidewalk(0, 9); // along the gym
+    sidewalk(120, 126);
+    sidewalk(150, 156);
+    // The road's lines: edge lines, a double yellow, a crosswalk to the lot.
+    flatOn(600, 0.5, paintM, 0, 0.05, 127.2);
+    flatOn(600, 0.5, paintM, 0, 0.05, 148.8);
+    flatOn(600, 0.35, yellowM, 0, 0.05, 137.6);
+    flatOn(600, 0.35, yellowM, 0, 0.05, 138.4);
+    for (let i = 0; i < 7; i++) flatOn(1.6, 22, paintM, -15 + i * 3.2, 0.06, 138);
+
+    // The lot: three rows of stalls, 9 ft wide and 18 deep, with wheel stops;
+    // aisles with arrows; the two stalls by the doors painted blue.
+    const stopM = std('#c7c3ba', 0.9);
+    const stalls = (zHead: number, dir: 1 | -1) => {
+      for (let i = 0; i <= 12; i++) flatOn(0.4, 18, paintM, -54 + i * 9, 0.05, zHead + dir * 9);
+      for (let i = 0; i < 12; i++) B(5.5, 0.45, 0.7, stopM, -49.5 + i * 9, 0.22, zHead + dir * 2, true);
+    };
+    stalls(10, 1);
+    stalls(70, -1);
+    stalls(70, 1);
+    flatOn(108, 0.4, paintM, 0, 0.05, 70);
+    flatOn(18, 18, new THREE.MeshBasicMaterial({ color: '#2f6fbf' }), 18, 0.04, 19);
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(-0.7, -4);
+    arrowShape.lineTo(0.7, -4);
+    arrowShape.lineTo(0.7, 1);
+    arrowShape.lineTo(2, 1);
+    arrowShape.lineTo(0, 4);
+    arrowShape.lineTo(-2, 1);
+    arrowShape.lineTo(-0.7, 1);
+    const arrowGeo = new THREE.ShapeGeometry(arrowShape);
+    for (const [x, z, a] of [
+      [-30, 40, Math.PI / 2],
+      [30, 40, -Math.PI / 2],
+      [-30, 100, -Math.PI / 2],
+      [30, 100, Math.PI / 2],
+    ] as [number, number, number][]) {
+      const m = at(new THREE.Mesh(arrowGeo, paintM), x, 0.06, z);
+      m.rotation.set(-Math.PI / 2, 0, a);
     }
-    for (let i = 0; i < 9; i++) {
-      const bay = at(new THREE.Mesh(new THREE.PlaneGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: '#e8e8ee' })), -40 + i * 10, 0.03, 100);
-      bay.rotation.x = -Math.PI / 2;
+    // Light poles in the islands, their lamps on.
+    const poleM = std('#4a5064', 0.5);
+    const lampM = new THREE.MeshBasicMaterial({ color: '#fff6d8' });
+    for (const x of [-48, 48]) {
+      B(3, 0.6, 12, curbM, x, 0.3, 70);
+      at(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 26, 8), poleM), x, 13, 70, true);
+      B(6, 0.4, 0.5, poleM, x, 26, 70);
+      for (const s of [-1, 1]) B(2.2, 0.6, 1.2, lampM, x + s * 3, 25.6, 70, false);
     }
-    for (const [x, col] of [
-      [-25, '#e5484d'],
-      [5, '#3f8fd0'],
-      [25, '#e0b04a'],
-    ] as [number, string][]) {
-      at(new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, 12), std(col, 0.5)), x, 1.6, 100);
-      at(new THREE.Mesh(new THREE.BoxGeometry(5.4, 2, 6), std('#202434', 0.3)), x, 4, 101);
+    // Parked cars: a body, a cabin of dark glass, wheels, lights.
+    const glassM = std('#1d2433', 0.2);
+    const tyreM = std('#16171c', 0.8);
+    const tailM = new THREE.MeshBasicMaterial({ color: '#d8333a' });
+    const headM = new THREE.MeshBasicMaterial({ color: '#fff3c8' });
+    const wheelGeo = new THREE.CylinderGeometry(1.15, 1.15, 0.8, 14);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const car = (x: number, z: number, col: string, face: 1 | -1) => {
+      const k = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(6, 2.3, 14.5), std(col, 0.35));
+      body.position.y = 2.15;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(5.3, 1.9, 7.4), glassM);
+      cab.position.set(0, 4.2, -0.6);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.25, 6.2), std(col, 0.35));
+      roof.position.set(0, 5.2, -0.6);
+      k.add(body, cab, roof);
+      for (const sx of [-2.9, 2.9])
+        for (const sz of [-4.6, 4.6]) {
+          const w = new THREE.Mesh(wheelGeo, tyreM);
+          w.position.set(sx, 1.15, sz);
+          k.add(w);
+        }
+      for (const sx of [-2.1, 2.1]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1), headM);
+        hl.position.set(sx, 2.5, 7.28);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1), tailM);
+        tl.position.set(sx, 2.6, -7.28);
+        k.add(hl, tl);
+      }
+      k.traverse((o) => {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      });
+      k.rotation.y = face > 0 ? 0 : Math.PI;
+      at(k, x, 0, z);
+    };
+    const carCols = ['#c8102e', '#3f8fd0', '#e0b04a', '#e8e8ee', '#2b2f3a', '#3e8e5a', '#8a8f9c', '#f08a24'];
+    const parked: [number, number, 1 | -1][] = [
+      [-49.5, 19, -1],
+      [-31.5, 19, -1],
+      [-4.5, 19, -1],
+      [40.5, 19, -1],
+      [-40.5, 61, 1],
+      [-4.5, 61, 1],
+      [31.5, 61, 1],
+      [-49.5, 79, -1],
+      [4.5, 79, -1],
+      [22.5, 79, -1],
+      [49.5, 79, -1],
+    ];
+    parked.forEach(([x, z, f], i) => car(x, z, carCols[i % carCols.length], f));
+    // Street trees along the walk.
+    const trunkM = std('#5b3d2a', 0.9);
+    const leafM = new THREE.MeshStandardMaterial({ color: '#4f8a3c', roughness: 0.9, flatShading: true });
+    for (const x of [-70, -40, 30, 60, 90]) {
+      at(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 10, 7), trunkM), x, 5, 123, true);
+      const crown = at(new THREE.Mesh(new THREE.IcosahedronGeometry(6, 1), leafM), x, 14, 123, true);
+      crown.scale.set(1, 0.85, 1);
     }
-    // The gym: brick, its sign, the lit window and a hoop seen through it.
-    at(new THREE.Mesh(new THREE.BoxGeometry(80, 34, 40), std('#8a4b3a', 0.95)), 0, 17, -20);
-    at(new THREE.Mesh(new THREE.BoxGeometry(84, 2, 44), std('#5a2f25', 0.9)), 0, 35, -20);
+
+    // The gym: brick on a concrete base, a stone cornice.
+    const brk = brick('#9a4a36', 7);
+    const roofM = std('#45403e', 0.95);
+    B(80, 34, 40, boxMats(brk, 80, 34, 40, { top: roofM }), 0, 17, -20);
+    const stone = std('#cfc6b4', 0.8);
+    B(80.6, 3, 40.6, stone, 0, 1.5, -20);
+    B(82, 1.6, 42, stone, 0, 34.8, -20);
+    B(80.6, 1.2, 40.6, stone, 0, 33.4, -20);
+    // The window: its light, mullions, a sill and a lintel in stone.
     const win = at(new THREE.Mesh(new THREE.PlaneGeometry(14, 9), new THREE.MeshBasicMaterial({ color: '#ffe9b0' })), WINDOW.x - EXT.x, WINDOW.y, 0.05);
     win.renderOrder = 1;
-    at(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(14.8, 9.8, 0.4)), new THREE.LineBasicMaterial({ color: '#5a2f25' })), WINDOW.x - EXT.x, WINDOW.y, 0.1);
+    const frameM = std('#2e2a2a', 0.6);
+    const wx = WINDOW.x - EXT.x;
+    for (const s of [-1, 1]) B(0.6, 9.6, 0.9, frameM, wx + s * 7.1, WINDOW.y, 0.3);
+    B(14.8, 0.6, 0.9, frameM, wx, WINDOW.y + 4.7, 0.3);
+    B(0.35, 9, 0.5, frameM, wx - 3.5, WINDOW.y, 0.25, false);
+    B(0.35, 9, 0.5, frameM, wx + 3.5, WINDOW.y, 0.25, false);
+    B(15.6, 0.7, 1.6, stone, wx, WINDOW.y - 4.9, 0.6);
+    B(15.6, 1.2, 0.8, stone, wx, WINDOW.y + 5.4, 0.3);
     const rimIn = at(new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 8, 24), std('#f08a24', 0.4)), RIM_IN.x - EXT.x, RIM_IN.y, 0.3);
     rimIn.rotation.x = Math.PI / 2.4;
     at(new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2), new THREE.MeshBasicMaterial({ color: '#ffffff' })), RIM_IN.x - EXT.x, RIM_IN.y + 1.4, 0.2);
     const gym = drawSign('GYM', '#161826', '#f0c24a');
     at(new THREE.Mesh(new THREE.PlaneGeometry(12, (12 * gym.h) / gym.w), new THREE.MeshBasicMaterial({ map: ledTexture(gym) })), 0, 26, 0.3);
+    // The doors: glass in dark frames, an awning, a lamp each side.
+    const doorGlass = std('#24304a', 0.15);
+    for (const s of [-1, 1]) {
+      B(3.6, 8, 0.3, doorGlass, 24 + s * 1.9, 4.5, 0.1, false);
+      B(0.4, 8.4, 0.6, frameM, 24 + s * 3.8, 4.7, 0.2);
+      B(1, 1.2, 0.8, lampM, 24 + s * 5.2, 9.6, 0.4, false);
+    }
+    B(8, 0.4, 0.6, frameM, 24, 8.7, 0.2);
+    const awn = B(11, 0.5, 5, std('#6b4ad6', 0.6), 24, 10.6, 2.6);
+    awn.rotation.x = 0.18;
+    // Downpipes at the corners.
+    for (const s of [-1, 1]) at(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 33, 8), std('#6d6a66', 0.5)), s * 39.4, 17, 0.4, true);
+
     // The billboard on its pole, facing the lot.
-    at(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, BILLBOARD.y, 8), std('#55607e', 0.5)), BILLBOARD.x - EXT.x, BILLBOARD.y / 2, BILLBOARD.z - EXT.z - 0.6);
+    at(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, BILLBOARD.y, 8), poleM), BILLBOARD.x - EXT.x, BILLBOARD.y / 2, BILLBOARD.z - EXT.z - 1.2, true);
     const hound = drawSign('HOUND', '#f2f2f6', '#6b4ad6');
     const bb = at(new THREE.Mesh(new THREE.PlaneGeometry(22, 7), new THREE.MeshBasicMaterial({ map: ledTexture(hound) })), BILLBOARD.x - EXT.x, BILLBOARD.y + 1.5, BILLBOARD.z - EXT.z);
     bb.lookAt(EXT.x - 6, BILLBOARD.y, EXT.z + 118);
     const tag = drawSign('WALK MORE. SHOOT FARTHER.', '#f2f2f6', '#161826');
     const tg = at(new THREE.Mesh(new THREE.PlaneGeometry(22, (22 * tag.h) / tag.w), new THREE.MeshBasicMaterial({ map: ledTexture(tag) })), BILLBOARD.x - EXT.x, BILLBOARD.y - 2.6, BILLBOARD.z - EXT.z);
     tg.quaternion.copy(bb.quaternion);
-    // The building across the road, the rooftop spot on it.
-    at(new THREE.Mesh(new THREE.BoxGeometry(40, 40, 30), std('#3b3f58', 0.9)), 30, 20, 168);
-    for (let r = 0; r < 5; r++)
-      for (let k = 0; k < 6; k++) at(new THREE.Mesh(new THREE.PlaneGeometry(3, 4), new THREE.MeshBasicMaterial({ color: '#ffe9b0' })), 14 + k * 6, 6 + r * 7, 152.9);
+    const bbBack = at(new THREE.Mesh(new THREE.BoxGeometry(23, 13, 0.8), std('#3a3f52', 0.6)), BILLBOARD.x - EXT.x, BILLBOARD.y - 0.2, BILLBOARD.z - EXT.z, true);
+    bbBack.quaternion.copy(bb.quaternion);
+    bbBack.translateZ(-0.5);
+
+    // Buildings with windows: across the road (the rooftop spot stands on
+    // it), beside the gym, and a skyline behind.
+    const building = (w: number, h: number, d: number, x: number, z: number, wall: string, seed: number, lit = 0.2) => {
+      const f = facade(wall, seed, lit);
+      B(w, h, d, boxMats(f, w, h, d, { top: faceMat(walk, w, d, { color: '#77777e', roughness: 0.95 }), roughness: 0.75 }), x, h / 2, z);
+      B(w + 0.8, 1.6, d + 0.8, std('#2f3340', 0.8), x, h + 0.8, z);
+    };
+    building(40, 40, 30, 30, 168, '#5d6478', 21, 0.3);
+    // On its roof: the AC units and a water tank.
+    B(5, 3, 4, std('#9aa0ad', 0.5), 44, 41.5, 176);
+    B(4, 2.5, 6, std('#9aa0ad', 0.5), 18, 41.3, 178);
+    at(new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 7, 12), std('#7a5a3c', 0.8)), 40, 47.5, 180, true);
+    building(50, 52, 50, -95, -30, '#6e5b4e', 31, 0.15);
+    building(46, 40, 44, 90, -25, '#4d5a6e', 41, 0.25);
+    building(60, 140, 50, -60, -140, '#56607a', 51, 0.35);
+    building(50, 110, 50, 40, -170, '#7a6a5a', 61, 0.3);
+    building(44, 180, 44, 120, -150, '#465068', 71, 0.4);
+    building(70, 90, 50, -160, -120, '#5f6a7f', 81, 0.25);
     this.root.add(g);
   }
 
