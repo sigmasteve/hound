@@ -10,6 +10,7 @@ import {
   BOARD_Z,
   EXT,
   HALF_W,
+  IN_WIN,
   LEN,
   OVERVIEW,
   RIM,
@@ -20,6 +21,8 @@ import {
   ballOnLeg,
   fovFor,
   legsTiming,
+  outsideCam,
+  windowAt,
   shotCam,
   spot3D,
   type Leg3,
@@ -38,7 +41,10 @@ import {
 // building across the road. The shooter is the golf games' pick (your hound
 // with the ball, or a man or a woman in golfer3d.ts's jump shot). The server
 // decides every shot; the world only flies the path the screen gives it
-// (legs3D), with the camera behind the shooter for the shot.
+// (legs3D), with the camera behind the shooter for the shot. From the lot or
+// the roof the camera flies with a make across the street and in through the
+// lit window, then rides it down from the window high on the gym's far wall
+// to the rim (outsideCam).
 
 const std = (c: string, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 const v3 = (p: V3) => new THREE.Vector3(p.x, p.y, p.z);
@@ -86,6 +92,8 @@ export class HorseWorld {
   private landed = false;
   private camPos = new THREE.Vector3(OVERVIEW.pos.x, OVERVIEW.pos.y, OVERVIEW.pos.z);
   private camLook = new THREE.Vector3(OVERVIEW.look.x, OVERVIEW.look.y, OVERVIEW.look.z);
+  private flash: THREE.Mesh;
+  private trail: THREE.InstancedMesh;
   private dummy = new THREE.Object3D();
   private tmp = new THREE.Vector3();
 
@@ -148,7 +156,19 @@ export class HorseWorld {
     }
     this.ghost = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd8b0', transparent: true, opacity: 0.8 }), 80);
     this.ghost.count = 0;
-    this.root.add(this.ball, this.shadow, this.spotRing, this.ghost);
+    // A comet tail behind the ball on a shot from outside.
+    this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffcf86', transparent: true, opacity: 0.45, depthWrite: false }), 14);
+    this.trail.count = 0;
+    this.trail.frustumCulled = false;
+    // The window's light filling the picture as the camera goes through it.
+    this.flash = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: '#fff1cf', transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }),
+    );
+    this.flash.renderOrder = 999;
+    this.flash.frustumCulled = false;
+    this.flash.visible = false;
+    this.root.add(this.ball, this.shadow, this.spotRing, this.ghost, this.trail, this.flash);
   }
 
   // ── The gym ──
@@ -238,6 +258,26 @@ export class HorseWorld {
     };
     banner('HOUND', -20, '#6b4ad6');
     banner('H-O-R-S-E', 20, '#c8102e');
+    // The window between them, the street's daylight in it, and its shaft of
+    // light down across the court: a make from outside comes in here.
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(14, 9), new THREE.MeshBasicMaterial({ color: '#bfe0f7' }));
+    sky.position.set(IN_WIN.x, IN_WIN.y, IN_WIN.z + 0.3);
+    sky.rotation.y = Math.PI;
+    this.root.add(sky);
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(14.8, 9.8, 0.4)), new THREE.LineBasicMaterial({ color: '#d9c7a0' }));
+    frame.position.set(IN_WIN.x, IN_WIN.y, IN_WIN.z + 0.2);
+    this.root.add(frame);
+    box(0.4, 9, 0.3, IN_WIN.x, IN_WIN.y, IN_WIN.z + 0.1, std('#d9c7a0', 0.6));
+    const shaftGeo = new THREE.CylinderGeometry(5, 11, 70, 4, 1, true);
+    shaftGeo.rotateY(Math.PI / 4);
+    const shaft = new THREE.Mesh(
+      shaftGeo,
+      new THREE.MeshBasicMaterial({ color: '#fff2c8', transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    shaft.position.set(IN_WIN.x, IN_WIN.y / 2 + 1, IN_WIN.z - 26);
+    shaft.lookAt(IN_WIN.x, IN_WIN.y, IN_WIN.z);
+    shaft.rotateX(Math.PI / 2);
+    this.root.add(shaft);
     // The bench on the right sideline.
     const wood = std('#7a4e2c', 0.7);
     box(3, 1.5, 14, 28.3, 0.75, 28, wood);
@@ -536,10 +576,10 @@ export class HorseWorld {
         this.landed = true;
         if (v.made) {
           this.cheer = 2;
-          if (!out) this.swish = 1;
+          this.swish = 1;
         }
       }
-      this.ball.visible = !(out && v.made && ft > total - 200);
+      this.ball.visible = ft <= total + 1500;
     } else {
       this.ball.visible = true;
       if (this.person) {
@@ -551,6 +591,22 @@ export class HorseWorld {
       }
     }
     this.shadow.visible = this.ball.visible;
+    // The tail, from outside only, never across the cut through the window.
+    let n = 0;
+    if (out && flying && v.legs) {
+      const cut = windowAt(v.legs);
+      for (let i = 1; i <= 14; i++) {
+        const tt = ft - i * 24;
+        if (tt < 0 || (cut != null && tt < cut && ft >= cut)) break;
+        const p = ballAt(v.legs, tt);
+        this.dummy.position.set(p.x, p.y, p.z);
+        this.dummy.scale.setScalar(1 - i / 15);
+        this.dummy.updateMatrix();
+        this.trail.setMatrixAt(n++, this.dummy.matrix);
+      }
+    }
+    this.trail.count = n;
+    this.trail.instanceMatrix.needsUpdate = true;
     const groundY = out ? 0 : 0;
     this.shadow.position.set(this.ball.position.x, groundY + 0.05, this.ball.position.z);
     this.shadow.scale.setScalar(Math.max(0.3, 1 - this.ball.position.y * 0.05));
@@ -568,7 +624,18 @@ export class HorseWorld {
     // The camera: the overview to aim, behind the shooter for the shot.
     let cp: V3;
     let cl: V3;
-    if (v.phase === 'aim' && !out) {
+    let roll = 0;
+    let flash = 0;
+    let cine = false;
+    if (out && flying && v.legs) {
+      // From outside: the camera flies with the ball (outsideCam).
+      const oc = outsideCam(v.spot, v.legs, ft);
+      cp = oc.pos;
+      cl = oc.look;
+      roll = oc.roll;
+      flash = oc.flash;
+      cine = true;
+    } else if (v.phase === 'aim' && !out) {
       cp = OVERVIEW.pos;
       cl = OVERVIEW.look;
     } else {
@@ -592,9 +659,9 @@ export class HorseWorld {
     }
     // A jump to or from the street is a cut, not a fly-over.
     const far = this.camPos.distanceTo(v3(cp)) > 300;
-    const k = far ? 1 : 0.08;
+    const k = far || cine ? 1 : 0.08;
     this.camPos.lerp(v3(cp), k);
-    this.camLook.lerp(v3(cl), far ? 1 : 0.1);
+    this.camLook.lerp(v3(cl), far || cine ? 1 : 0.1);
     const aspect = w > 0 && h > 0 ? w / h : 1;
     const fov = fovFor(aspect);
     if (Math.abs(camera.fov - fov) > 0.1 || Math.abs(camera.aspect - aspect) > 0.001) {
@@ -604,6 +671,19 @@ export class HorseWorld {
     }
     camera.position.copy(this.camPos);
     camera.lookAt(this.camLook);
+    if (roll) camera.rotateZ(roll);
+    // The flash: a sheet just in front of the lens, the window's light.
+    this.flash.visible = flash > 0.01;
+    if (this.flash.visible) {
+      camera.updateMatrixWorld();
+      const d = camera.near * 2;
+      const fh = 2 * d * Math.tan((camera.fov * Math.PI) / 360) * 1.2;
+      camera.getWorldDirection(this.tmp);
+      this.flash.position.copy(camera.position).addScaledVector(this.tmp, d);
+      this.flash.quaternion.copy(camera.quaternion);
+      this.flash.scale.set(fh * camera.aspect, fh, 1);
+      (this.flash.material as THREE.MeshBasicMaterial).opacity = Math.min(1, flash) * 0.92;
+    }
   }
 
   dispose() {

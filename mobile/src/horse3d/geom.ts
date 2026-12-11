@@ -27,6 +27,11 @@ export const EXT: V3 = { x: 2000, y: 0, z: 0 };
 export const WINDOW: V3 = { x: EXT.x, y: 16, z: EXT.z };
 export const RIM_IN: V3 = { x: EXT.x, y: 13.5, z: EXT.z - 5 };
 export const BILLBOARD: V3 = { x: EXT.x - 22, y: 27, z: EXT.z + 62 };
+// The same window seen from inside the gym: high on the far wall over half
+// court, so a make from outside comes in through it and drops into the real
+// rim (Steve, Dec 2026: "follow the ball in a cinematic way from outside
+// into the gym").
+export const IN_WIN: V3 = { x: 0, y: 30, z: 73 };
 
 const add = (a: V3, b: V3): V3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 const sub = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
@@ -161,12 +166,30 @@ export function legs3D(
     out.push({ a: at, b: to, peak, ms: ms ?? Math.max(260, Math.min(1300, 240 + d * 13)) });
     at = to;
   };
+  const dir = (side: number) => (side >= 0 ? 1 : -1);
+  // Round the rim: from the side the ball comes in on, a step at a time.
+  const onRim = (a: number): V3 => ({ x: RIM.x + Math.sin(a) * 0.74, y: RIM.y + 0.44, z: RIM.z + Math.cos(a) * 0.74 });
+  const roll = (front: number, sweep: number) => {
+    const n = Math.max(6, Math.round(Math.abs(sweep) / 0.4));
+    for (let i = 1; i <= n; i++) go(onRim(front + (sweep * i) / n), 0.05, 46 + i * 4);
+  };
   if (isOutside(s)) {
     if (has('billboard')) go({ x: BILLBOARD.x + 2, y: BILLBOARD.y, z: BILLBOARD.z + 0.6 }, 18);
     if (made) {
       go({ ...WINDOW }, has('billboard') ? 6 : 34);
-      go({ x: RIM_IN.x, y: RIM_IN.y + 0.4, z: RIM_IN.z }, 1.5, 280);
-      go({ x: RIM_IN.x, y: RIM_IN.y - 2.5, z: RIM_IN.z }, 0, 260);
+      // Through the window and into the gym: the same ball, high on the far
+      // wall, in slow motion down to the rim.
+      at = { ...IN_WIN };
+      const front = Math.atan2(IN_WIN.x - RIM.x, IN_WIN.z - RIM.z);
+      if (rim === 'roll') {
+        go(onRim(front), 7, 1900);
+        roll(front, Math.PI * 1.3);
+        go({ x: RIM.x, y: RIM.y - 1.6, z: RIM.z }, 0, 260);
+      } else {
+        go({ x: RIM.x, y: RIM.y + 0.5, z: RIM.z }, 7, 1900);
+        go({ x: RIM.x, y: RIM.y - 1.6, z: RIM.z }, 0, 240);
+      }
+      go({ x: 1.2, y: 0.4, z: RIM.z + 2 }, 1, 420);
     } else {
       const miss = { x: WINDOW.x + (timing < 0 ? -7 : 7), y: WINDOW.y + (timing < 0 ? -5 : 4), z: WINDOW.z + 0.5 };
       go(miss, has('billboard') ? 6 : 34);
@@ -182,25 +205,19 @@ export function legs3D(
   if (has('board')) go({ x: SCOREBOARD.x, y: SCOREBOARD.y - 2, z: SCOREBOARD.z + 1.4 }, has('floor') ? 6 : h * 0.8);
   if (has('glass')) go({ x: side * 1.6, y: 12, z: BOARD_Z + 0.4 }, has('board') ? 0.5 : h * 0.7);
   const lastPeak = has('glass') ? 0.6 : has('board') ? 0 : h;
-  // Round the rim: from the front (the shooter's side), a step at a time.
   const front = Math.atan2(feet.x - RIM.x, feet.z - RIM.z);
-  const onRim = (a: number): V3 => ({ x: RIM.x + Math.sin(a) * 0.74, y: RIM.y + 0.44, z: RIM.z + Math.cos(a) * 0.74 });
-  const roll = (sweep: number) => {
-    const n = Math.max(6, Math.round(Math.abs(sweep) / 0.4));
-    for (let i = 1; i <= n; i++) go(onRim(front + (sweep * i) / n), 0.05, 46 + i * 4);
-  };
-  const dir = side >= 0 ? 1 : -1;
+  const d = dir(side);
   if (made && rim === 'roll') {
     go(onRim(front), lastPeak);
-    roll(dir * Math.PI * 1.3);
+    roll(front, d * Math.PI * 1.3);
     go({ x: RIM.x, y: RIM.y - 1.6, z: RIM.z }, 0, 260);
     go({ x: side * 1.2, y: 0.4, z: RIM.z + 2 }, 1, 420);
     return out;
   }
   if (!made && rim === 'rimout') {
     go(onRim(front), lastPeak);
-    roll(dir * Math.PI * 0.95);
-    const a = front + dir * Math.PI * 0.95;
+    roll(front, d * Math.PI * 0.95);
+    const a = front + d * Math.PI * 0.95;
     go({ x: RIM.x + Math.sin(a) * 7, y: 0.4, z: RIM.z + Math.cos(a) * 7 }, 3, 650);
     return out;
   }
@@ -218,4 +235,67 @@ export function legs3D(
     go({ x: side * 8, y: 0.4, z: RIM.z + 4 }, 4, 700);
   }
   return out;
+}
+
+// ── From outside: the camera's flight with the ball ──
+
+// When the ball goes in through the window (the end of the leg that reaches
+// it), or null: a miss from outside never gets there.
+export function windowAt(legs: Leg3[]): number | null {
+  let t = 0;
+  for (const l of legs) {
+    t += l.ms;
+    if (dist(l.b, WINDOW) < 0.01) return t;
+  }
+  return null;
+}
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const smooth = (x: number) => {
+  const k = clamp01(x);
+  return k * k * (3 - 2 * k);
+};
+
+// The camera for a shot from the lot or the roof, t ms into the flight: it
+// leaves the shooter's shoulder and chases the ball across the street, closing
+// in until the lit window fills the picture (flash 0..1, the light), then it's
+// inside, just under the window, riding down behind the ball and easing round
+// to the side as it drops into the rim. A miss is chased to the wall and
+// watched off the brick. roll is a slight bank, in radians.
+export function outsideCam(s: HorseSpot, legs: Leg3[], t: number): { pos: V3; look: V3; roll: number; flash: number } {
+  const sc = shotCam(s);
+  const cut = windowAt(legs);
+  const { landAt } = legsTiming(legs);
+  const T1 = cut ?? landAt;
+  const chase = (tt: number) => {
+    const ball = ballAt(legs, Math.min(tt, T1));
+    const k = clamp01(tt / T1);
+    // A make: from behind the ball, toward the window. A miss lands off to
+    // the side of it, so the camera keeps the shooter's line to the wall.
+    const from = cut != null ? ball : sc.pos;
+    const back = norm({ x: from.x - WINDOW.x, y: (from.y - WINDOW.y) * 0.3, z: from.z - WINDOW.z });
+    const d = cut != null ? 16 + (3.2 - 16) * Math.pow(k, 1.6) : 22;
+    return { ball, k, pos: add(add(ball, mul(back, d)), { x: 0, y: cut != null ? 1.2 + 2.8 * (1 - k) : 4, z: 0 }) };
+  };
+  if (cut == null || t < cut) {
+    const c = chase(t);
+    const e = smooth(t / (T1 * 0.35));
+    const ball = ballAt(legs, t);
+    const pos = lerp3(sc.pos, c.pos, e);
+    const look = lerp3(sc.look, cut != null ? lerp3(ball, WINDOW, 0.3 + 0.5 * c.k) : ball, e);
+    const flash = cut != null ? clamp01((t - (cut - 220)) / 220) : 0;
+    return { pos, look, roll: Math.sin(Math.PI * c.k) * 0.07 * e, flash };
+  }
+  // Inside: just under the window behind the ball, then round to the side.
+  const t2 = t - cut;
+  const L = Math.max(1, landAt - cut);
+  const k = clamp01(t2 / L);
+  const ball = ballAt(legs, t);
+  const ride = { x: ball.x * 0.5 + 2, y: Math.min(46, ball.y + 3.5), z: Math.min(71.5, ball.z + 8) };
+  const side = { x: 8, y: 7.5, z: RIM.z + 11 };
+  const e = smooth((k - 0.4) / 0.6);
+  const pos = lerp3(ride, side, e);
+  const held = t2 > L ? { x: RIM.x, y: RIM.y - 0.5, z: RIM.z } : ball;
+  const look = lerp3(held, { x: RIM.x, y: RIM.y - 0.3, z: RIM.z }, e * 0.6);
+  return { pos, look, roll: -0.05 * (1 - e), flash: clamp01(1 - t2 / 450) };
 }

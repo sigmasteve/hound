@@ -214,6 +214,16 @@ mark (`swipeToMark`), so the server gets the same number either way. A
 swish drops clean, another make rolls round the rim and in, a miss in the
 green rims out (`legs3D`'s `RimWay`), and from the floor or the bench the
 camera swings round the court to the rim as the ball arcs.
+From the lot or the roof (Steve, Dec 2026: "something amazing for shots from
+outside the arena ... follow the ball in a cinematic way from outside into the
+gym"), the camera leaves the shooter's shoulder and chases the ball across the
+street (off the billboard too), closing in until the lit window fills the
+picture and its light flashes; then it's inside, under the same window high
+on the gym's far wall (`IN_WIN`), riding the ball down in slow motion and
+easing round to the side as it drops into the real rim (a swish, or the rim
+roll), with a comet tail behind it (`outsideCam`, `windowAt` in geom.ts;
+legs3D's make from outside goes window, then `IN_WIN` to the rim). A miss is
+chased to the wall and watched off the brick.
 How to play in 3D (`horse3d/howTo.tsx`).
 
 Since 0231 batting is for real: the pitch crosses somewhere (px, py in
