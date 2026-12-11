@@ -40,10 +40,15 @@ import {
   useSwingMode,
   zoneBox,
   zonePoint,
+  type ZoneBox,
 } from '../components/baseballSwing';
 import { BaseballMoundMode } from '../components/BaseballMound';
 import { BaseballStealMode } from '../components/BaseballSteal';
 import { BoardLink } from '../components/BoardLink';
+import { GolferPicker } from '../components/GolferPicker';
+import { useGolfer } from '../three/golferPref';
+import { ballpark3D, CamPills, useBallpark } from '../ballpark/parkUi';
+import { baseballHit, hitTiming, type ParkHit, type ParkView } from '../ballpark/hit';
 
 // Baseball, pitch by pitch (0207), for a game made with "Take my own
 // at-bats", made real in 0231 (mockup claude.ai/artifact/HGso1dZWWMbsHBxMMfSxP5):
@@ -254,6 +259,10 @@ export function BaseballBatScreen({ challengeId, onBack }: { challengeId: string
 
 // At bat (0207, and 0231's real swing): Pitch, a quick 3-2-1, the wind-up
 // with the grip showing, then tap where the ball crosses as it gets there.
+// In 3D on 1.3.0 it's the Home Run Derby's ballpark (ballpark/parkWorld.ts;
+// Steve, Dec 2026: "Baseball should be consistent"): the same batter pick,
+// the camera after contact Follow, Plate or Side, the fielders where they
+// play; the server's answer drawn by ballpark/hit.ts's baseballHit.
 function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boolean) => void }) {
   const { sw, SW } = useStepsWord();
   const { colors } = useTheme();
@@ -278,6 +287,15 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
   const [lastMark, setLastMark] = useState<number | null>(null);
   const [after, setAfter] = useState<{ keys: Key[]; startAt: number; landAt: number; catcher: string | null } | null>(null);
   const [now, setNow] = useState(Date.now());
+  // 3D (1.3.0): the park, who bats, the hit being drawn, the zone on screen.
+  const park = useBallpark('hound.baseball.3d');
+  const [golfer] = useGolfer();
+  const Three = park.in3D ? ballpark3D() : null;
+  const can3D = !!ballpark3D();
+  const [hit3D, setHit3D] = useState<(ParkHit & { id: number; startAt: number }) | null>(null);
+  const [zone3D, setZone3D] = useState<ZoneBox | null>(null);
+  const [replayId, setReplayId] = useState(0);
+  const [canReplay, setCanReplay] = useState(false);
   const sent = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => {
@@ -367,6 +385,33 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
     setPhase('waiting');
     try {
       const s = await swingBaseball(challengeId, timing, at0);
+      if (Three) {
+        // 3D: the world draws the server's answer; the banner when it comes down.
+        const h = baseballHit(s, timing);
+        const { landMs, doneMs } = hitTiming(h);
+        const start = Math.max(Date.now(), p.arriveAt);
+        setHit3D({ ...h, id: Date.now(), startAt: start });
+        setPhase('result');
+        later(() => {
+          setBanner(bannerFor(s));
+          if (s.call === 'in_play' && s.result && isLiveHit(s.result.kind)) buzz('success');
+          finish(s);
+        }, start - Date.now() + landMs);
+        later(() => {
+          setBanner(null);
+          setPitch(null);
+          setHit3D(null);
+          setSwingAt(null);
+          setTap(null);
+          setCanReplay(s.call === 'in_play');
+          if (s.done) setCount({ balls: 0, strikes: 0 });
+          setPhase('ready');
+          getBaseballLive(challengeId)
+            .then(setLive)
+            .catch(() => {});
+        }, start - Date.now() + doneMs + (s.done ? 700 : 200));
+        return;
+      }
       const start = Math.max(Date.now(), p.arriveAt);
       const cross = zonePoint(spots.zb, p.p.px, p.p.py);
       const zoneAt = { x: cross.x, y: cross.y, d: spots.zone.d };
@@ -421,6 +466,8 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
     setTap(null);
     setLastMark(null);
     setAfter(null);
+    setHit3D(null);
+    setCanReplay(false);
     setPhase('waiting');
     try {
       const p = await throwBaseballPitch(challengeId);
@@ -457,13 +504,38 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
 
   // The swing is a tap on the field, counted when the finger lands.
   const swingAtPoint = (x: number, y: number) => {
-    if (mode !== 'tap' || phase !== 'pitch' || !pitch || swingAt != null || sent.current || !spots) return;
+    // In 3D the zone is where the world drew it (its 'zone' event).
+    const zb = Three ? zone3D : spots?.zb;
+    if (mode !== 'tap' || phase !== 'pitch' || !pitch || swingAt != null || sent.current || !zb) return;
     const t = Date.now();
     if (t < pitch.releaseAt) return; // still winding up
     setSwingAt(t);
     setTap({ x, y });
     buzz('light');
-    send(t - pitch.arriveAt, tapToZone(spots.zb, x, y), pitch);
+    send(t - pitch.arriveAt, tapToZone(zb, x, y), pitch);
+  };
+
+  // What the 3D world draws this frame.
+  const parkView = (): ParkView => ({
+    mode: 'game',
+    pitch: pitch
+      ? { id: pitch.p.pitchNo, golden: false, px: pitch.p.px, py: pitch.p.py, ms: pitch.p.ms, kind: pitch.p.kind, countEnd: pitch.countEnd, releaseAt: pitch.releaseAt }
+      : null,
+    swingAt,
+    hit: hit3D,
+    cam: park.cam,
+    tap: mode === 'tap',
+    board: ['HOUND BASEBALL', `B ${count.balls}  S ${count.strikes}`, live?.pitcher?.name ? `VS ${live.pitcher.name}` : 'AT BAT'],
+    flash: false,
+    signName: null,
+    signColor: '#ffffff',
+    signLit: false,
+    replayId,
+  });
+  const flip3D = () => {
+    if (phase !== 'ready') return;
+    park.setIn3D(!park.in3D);
+    setCanReplay(false);
   };
 
   if (!live) {
@@ -531,6 +603,17 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
             </Text>
             <Text style={styles.small}>balls–strikes</Text>
           </View>
+          {can3D && (
+            <Pressable
+              onPress={flip3D}
+              style={[styles.toggle, park.in3D && styles.toggleOn]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: park.in3D }}
+              accessibilityLabel="3D"
+            >
+              <Text style={[styles.toggleText, park.in3D && { color: '#fff' }]}>3D</Text>
+            </Pressable>
+          )}
         </View>
 
         <View style={styles.banks}>
@@ -560,7 +643,18 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
         </View>
 
         <View style={styles.field} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-          {v && spots && (
+          {Three && size.w > 0 ? (
+            <Three
+              w={size.w}
+              h={size.h}
+              look={park.look}
+              batter={golfer}
+              view={parkView}
+              onEvent={(e) => {
+                if (e.type === 'zone') setZone3D(e.rect);
+              }}
+            />
+          ) : v && spots && (
             <>
               <FieldArt v={v} />
               {(Object.keys(AT) as (keyof typeof AT)[]).map((pos) => {
@@ -598,7 +692,24 @@ function BatMode({ challengeId, onBusy }: { challengeId: string; onBusy: (b: boo
               Power ×{live.power.pw.toFixed(2)}
             </Text>
           )}
+          {Three && winding && pitch && windK > 0.4 && windK < 0.95 && <GripTell kind={pitch.p.kind} x={size.w / 2 + 26} y={size.h * 0.4} />}
+          {Three && tap && swingAt != null && now - swingAt < 900 && <TapMark x={tap.x} y={tap.y} />}
           {counting && pitch && <Countdown n={Math.max(1, Math.ceil((pitch.countEnd - now) / COUNT_STEP))} />}
+          {Three && phase === 'ready' && (
+            <View style={styles.bottomLeft}>
+              <GolferPicker game="baseball" />
+            </View>
+          )}
+          {Three && phase !== 'pitch' && (
+            <View style={styles.bottomRight}>
+              {canReplay && phase === 'ready' && (
+                <Pressable onPress={() => setReplayId((n) => n + 1)} style={styles.replay} accessibilityRole="button">
+                  <Text style={styles.replayText}>Replay</Text>
+                </Pressable>
+              )}
+              <CamPills cam={park.cam} onChange={park.setCam} />
+            </View>
+          )}
           {banner && (
             <View pointerEvents="none" style={[styles.banner, { backgroundColor: banner.good ? '#ffd8b0' : '#e9e9ed' }]}>
               <Text style={styles.bannerText}>{banner.text}</Text>
@@ -879,6 +990,13 @@ function makeStyles(colors: Palette) {
     bankNote: { fontSize: 11, color: withAlpha(colors.text, 0.65), marginTop: 2 },
     field: { flex: 1, minHeight: 360, borderRadius: 16, overflow: 'hidden', backgroundColor: '#1d2133' },
     zone: { position: 'absolute', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.75)', borderRadius: 4 },
+    toggle: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), marginBottom: 4 },
+    toggleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    toggleText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
+    bottomLeft: { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    bottomRight: { position: 'absolute', right: 10, bottom: 10, alignItems: 'flex-end', gap: 6 },
+    replay: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: '#ffd8b0' },
+    replayText: { fontFamily: font.headingSemibold, fontSize: 12, color: '#161826' },
     chip: {
       position: 'absolute',
       top: 10,

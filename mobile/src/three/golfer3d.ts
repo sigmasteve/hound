@@ -59,6 +59,13 @@ const TURN: [number, number][] = [[0, 0], [0.42, 1.25], [0.58, -0.25], [1, -1.45
 const HIPS: [number, number][] = [[0, 0], [0.42, 0.55], [0.58, -0.45], [1, -1.2]];
 const HEAD: [number, number][] = [[0, 0], [0.62, 0], [1, -1.0]];
 const PUTT_ARMS: [number, number][] = [[0, 0], [0.4, -0.32], [0.58, 0.02], [0.8, 0.3], [1, 0.3]];
+// Batting (the 3D ballpark: the Home Run Derby and Baseball's at-bat): the
+// stance with the bat up behind (0), the load (0.3), contact (0.58) and the
+// finish (1), the swing plane flatter and belt-high.
+const BAT_ARMS: [number, number][] = [[0, -1.7], [0.3, -1.95], [0.58, 0], [0.8, 1.6], [1, 2.3]];
+const BAT_HINGE: [number, number][] = [[0, -1.3], [0.3, -1.45], [0.5, -0.7], [0.58, 0], [0.8, 0.6], [1, 1.0]];
+const BAT_TURN: [number, number][] = [[0, 0.5], [0.3, 0.8], [0.58, -0.3], [1, -1.2]];
+const BAT_HIPS: [number, number][] = [[0, 0.2], [0.3, 0.35], [0.58, -0.4], [1, -0.9]];
 
 // The club's angle in the swing plane at a phase (arms + hinge): what the
 // hound's club turns by too, so both swing the same.
@@ -73,6 +80,10 @@ export interface Golfer {
   // phase: 0..1 of the swing, or null standing at address (a waggle).
   pose(phase: number | null, t: number, putt: boolean): void;
   reach(): number;
+  // Hold a bat instead of a club, standing up to the plate (the ballpark);
+  // pose() then swings it. The plate is in front (+z), the pitcher to the
+  // left (+x), as the target is in golf.
+  setBat(on: boolean): void;
 }
 
 export function makeGolfer(tone: GolferTone, style: 'man' | 'woman' = 'man'): Golfer {
@@ -184,6 +195,12 @@ export function makeGolfer(tone: GolferTone, style: 'man' | 'woman' = 'man'): Go
   hands.add(glove);
   const club = new THREE.Group();
   hands.add(club);
+  // The bat (setBat): the handle in the hands, the barrel out along the club.
+  const batMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.024, 0.5, 12), std('#d8b27a', 0.5));
+  batMesh.position.y = -0.25;
+  batMesh.visible = false;
+  club.add(batMesh);
+  let bat = false;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.005, 1, 8), std('#c9ccd6', 0.25));
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.09, 8), std('#1d1f24', 0.8));
   const clubHead = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.03), std('#3a3a44', 0.35));
@@ -223,6 +240,28 @@ export function makeGolfer(tone: GolferTone, style: 'man' | 'woman' = 'man'): Go
   };
   setClub('iron');
 
+  // Batting: upright, the swing plane aimed belt-high over the plate.
+  const setBat = (on: boolean) => {
+    bat = on;
+    shaft.visible = grip.visible = clubHead.visible = !on;
+    batMesh.visible = on;
+    if (!on) {
+      chest.rotation.x = 0.42;
+      setClub(kind);
+      return;
+    }
+    chest.rotation.x = 0.12;
+    ball.set(0, 0.52, 0.42);
+    S.set(0, 0.8, 0.04);
+    pivot.position.copy(S);
+    const down = ball.clone().sub(S).normalize();
+    const y = down.clone().negate();
+    const x = new THREE.Vector3(1, 0, 0).sub(y.clone().multiplyScalar(y.x)).normalize();
+    const z = new THREE.Vector3().crossVectors(x, y).normalize();
+    pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    reach = 0.42;
+  };
+
   const tmpA = new THREE.Vector3();
   const tmpB = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
@@ -240,19 +279,20 @@ export function makeGolfer(tone: GolferTone, style: 'man' | 'woman' = 'man'): Go
 
   const pose = (phase: number | null, t: number, putt: boolean) => {
     const p = phase ?? 0;
-    const armsA = putt ? curve(PUTT_ARMS, p) : curve(ARMS, p);
-    const hinge = putt ? 0 : curve(HINGE, p);
-    const turn = putt ? 0 : curve(TURN, p);
-    const hipTurn = putt ? 0 : curve(HIPS, p);
+    const armsA = bat ? curve(BAT_ARMS, p) : putt ? curve(PUTT_ARMS, p) : curve(ARMS, p);
+    const hinge = bat ? curve(BAT_HINGE, p) : putt ? 0 : curve(HINGE, p);
+    const turn = bat ? curve(BAT_TURN, p) : putt ? 0 : curve(TURN, p);
+    const hipTurn = bat ? curve(BAT_HIPS, p) : putt ? 0 : curve(HIPS, p);
     // At address, a small waggle and breathing.
     const idle = phase == null ? Math.sin(t * 2.2) * 0.05 : 0;
     arms.rotation.z = armsA + idle;
     club.rotation.z = hinge + idle * 0.5;
     chest.rotation.y = turn * 0.75;
     hips.rotation.y = hipTurn * 0.5;
-    head.rotation.y = -chest.rotation.y + (putt ? 0 : curve(HEAD, p));
+    // A batter watches the pitcher (to the left), a golfer the ball.
+    head.rotation.y = -chest.rotation.y + (bat ? 1.25 : putt ? 0 : curve(HEAD, p));
     // Weight onto the front foot through the swing.
-    hips.position.x = putt ? 0 : curve([[0, 0], [0.42, -0.02], [0.7, 0.04], [1, 0.05]], p);
+    hips.position.x = putt || bat ? 0 : curve([[0, 0], [0.42, -0.02], [0.7, 0.04], [1, 0.05]], p);
     g.updateMatrixWorld(true);
     // The arms: from each shoulder (they turn with the chest) to the hands,
     // the elbow a little off the line.
@@ -278,5 +318,5 @@ export function makeGolfer(tone: GolferTone, style: 'man' | 'woman' = 'man'): Go
     if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
   });
   pose(null, 0, false);
-  return { g, setClub, pose, reach: () => reach };
+  return { g, setClub, pose, reach: () => reach, setBat };
 }

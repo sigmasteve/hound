@@ -16,7 +16,8 @@ export interface GolferPref {
   kind: GolferKind;
   tone: GolferTone;
 }
-export type GolferGame = 'golf' | 'puttputt' | 'range';
+// 0377: and who bats in the 3D ballpark (the Home Run Derby, Baseball).
+export type GolferGame = 'golf' | 'puttputt' | 'range' | 'derby' | 'baseball';
 
 const KEY = 'hound.golfer';
 const DEFAULT: GolferPref = { kind: 'hound', tone: 3 };
