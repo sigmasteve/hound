@@ -284,14 +284,22 @@ export async function rangeHit(challengeId: string, club: RangeClub, aim: number
 }
 
 // The line under the range after a ball.
-export function hitLine(h: RangeHit, game: RangeGame): string {
+// Around the Range says why a ball on another target scored nothing (Steve,
+// Dec 2026: "I started hitting the balls and didnt get any points and
+// realized it was around the Range"): `aroundOn` is the target you're on.
+export function hitLine(h: RangeHit, game: RangeGame, aroundOn?: number | null): string {
   const ring = h.ring === 'bull' ? 'Bullseye' : h.ring === 'mid' ? 'Middle ring' : h.ring === 'outer' ? 'Outer ring' : null;
+  const around = game === 'around' && aroundOn != null && !h.flight.onNext;
   const where =
     game === 'lit' && h.flight.litOff != null
       ? `${h.flight.litOff.toFixed(1)} yd from the lit target`
-      : h.target != null && ring
-        ? `${ring} on the ${h.target}`
-        : `${Math.round(h.flight.d)} yd, missed the targets`;
+      : around && h.target != null
+        ? `On the ${h.target}, but only the ${aroundOn} scores now`
+        : around
+          ? `${Math.round(h.flight.d)} yd, missed the ${aroundOn}`
+          : h.target != null && ring
+            ? `${ring} on the ${h.target}`
+            : `${Math.round(h.flight.d)} yd, missed the targets`;
   const extras = [h.sponsor ? 'sponsor’s target ×2' : null, h.golden ? 'golden ball ×3' : null].filter(Boolean).join(' · ');
   return `${where} · ${h.points} pts${extras ? ` · ${extras}` : ''}`;
 }

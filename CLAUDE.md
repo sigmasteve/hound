@@ -589,7 +589,15 @@ stronger), the yards labelled down the right screen edge level with them
 view; at rest only, far ones dropped where they'd crowd), and the target
 flags grow with distance from the camera, up to 4x, like Golf's pin.
 Less on screen (Steve, Dec 2026: "too much data/words around the screen"):
-the rule is a few words under the game's name (`GAME_SHORT`), the wind, Deck
+the rule is under the game's name in full, on two lines if need be
+(`GAME_LINE`; Steve, Dec 2026: the short form, cut off, left "Around the
+Range" unexplained and he scored nothing), the target that scores now is a
+pill over the range while you line up ("Next: the 25 · only it scores",
+"Lit: the 100"), a ball on the wrong one says so ("On the 50, but only the
+25 scores now", `hitLine`'s `aroundOn`), and each new day's game is a card
+over the range before the first pull (`DayCard`, kept on the phone per
+challenge and day: "for a new day or new rules, should be something on the
+first shot of the new day"), the wind, Deck
 / Ground and who swings are one row at the top right (the last two at rest
 only), and the aim is a small line at the top left while you pull. The
 "pull down" hint shows until this phone has pulled once (`hound.range.pulled`;
@@ -867,6 +875,19 @@ challenge's own sponsor (0111/0203).
   oldest invoice first, each sponsor's spend against its reach, the last 12
   months. Needs you shows an invoice unpaid 30 days on. One currency for now
   (`currency`, USD unless set; totals don't split by currency).
+
+## The leaderboard from inside a game
+
+The newer games (Kennel Lanes, Hound Pinball, Hound Range, Putt-Putt, Ramp
+Roll, Breakaway) open their board over the game (Steve, Dec 2026: "How do I
+see the leaderboard from these screens ... unless you go in through
+challenges"): the place on the game's strip ("3rd of 30") is a button with
+"Board ›" (`BoardButton` in `components/GameBoard.tsx`), opening
+`GameBoardSheet`, the same board as the game's card on the challenge page
+(each game's own read: Top, Friends, Your club, or Hound Range's Bays), and
+Breakaway's result and waiting screens have a Leaderboard row. A new game's
+screen does the same: its board joins `GameBoardKind` and `load()` there.
+The older games' screens link to the challenge page (`BoardLink`).
 
 ## How to play
 

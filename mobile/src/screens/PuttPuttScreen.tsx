@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, MapTrifoldIcon, CrosshairIcon, EyeIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -56,6 +57,8 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   const health = useHealthProvider();
   const { sw } = useStepsWord();
   const [s, setS] = useState<PuttState | null>(null);
+  // The leaderboard over the game (GameBoardSheet).
+  const [boardOpen, setBoardOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
@@ -335,10 +338,11 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
             {hole ? ` · ${THEME_NAMES[hole.theme]}` : ''}
           </Text>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
+        <BoardButton onPress={() => setBoardOpen(true)}>
           <Text style={styles.stripBold}>{s.holesDone ? toParText(s.toPar) : 'E'}</Text>
           <Text style={styles.small}>{s.rank ? `${ordinal(s.rank)} of ${s.players}` : `thru ${s.holesDone}`}</Text>
-        </View>
+        </BoardButton>
+        <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="putt" challengeId={challengeId} title="Putt-Putt" refreshKey={s.toPar} />
       </View>
       <Scorecard s={s} styles={styles} />
 

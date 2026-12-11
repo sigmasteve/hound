@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeftIcon, LockSimpleIcon, StarIcon, WindIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, LockSimpleIcon, StarIcon, TargetIcon, WindIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
@@ -18,12 +18,13 @@ import { countSponsor, flushSponsorCounts, getLiveSponsor, openSponsor, shows, t
 import { RANGE_HOW_TO } from '../range/howTo';
 import { RangeArt } from '../range/RangeArt';
 import { clubFor, flightAt, flightTimes, P as P2, project3D, rangeView, restCam, type RangeLevel } from '../range/rangeGeom';
+import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { GolferPicker } from '../components/GolferPicker';
 import { useGolfer } from '../three/golferPref';
 import {
   ballsLeft,
   CLUB_NAME,
-  GAME_SHORT,
+  GAME_LINE,
   getRangeSponsorOffer,
   rangeSponsorVisit,
   type RangeSponsorOffer,
@@ -69,6 +70,24 @@ const VIEW_KEY = 'hound.range.3d';
 // is for the first ball only (Steve, Dec 2026: "Why does the instruction
 // keep coming back? After the first hole, I know to pull down").
 const PULLED_KEY = 'hound.range.pulled';
+// The day's game this phone has shown (DayCard), per challenge: "day|game".
+const DAY_KEY = 'hound.range.day.';
+
+// What today's game means for the first ball (Steve, Dec 2026: "for a new
+// day or new rules, should be something on the first shot of the new day
+// that highlights this before I pull down and swing").
+function dayDetail(s: RangeState): string {
+  switch (s.game) {
+    case 'around':
+      return `Start on the ${s.aroundNext}. Land in it to move on to the next one; a ball anywhere else scores 0.`;
+    case 'lit':
+      return `Today's lit target is the ${s.lit}. Only it scores: the closer to its middle, the more.`;
+    case 'points':
+      return 'Every target scores. The farther it is, the more it’s worth.';
+    case 'long':
+      return 'Go long: a target scores its yards ÷ 4, and a bullseye doubles it.';
+  }
+}
 // In 3D, where you hit from: the upper deck (the default: it sees into the
 // bowls and the most yardages; Steve, Dec 2026) or the ground floor, kept on
 // the phone.
@@ -117,6 +136,20 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const health = useHealthProvider();
   const [s, setS] = useState<RangeState | null>(null);
+  const [boardOpen, setBoardOpen] = useState(false);
+  // Today's game, shown once a day before the first pull (DayCard).
+  const [dayCard, setDayCard] = useState(false);
+  const dayMark = s ? `${s.dayNo}|${s.game}` : null;
+  useEffect(() => {
+    if (!dayMark) return;
+    AsyncStorage.getItem(DAY_KEY + challengeId)
+      .then((v) => setDayCard(v !== dayMark))
+      .catch(() => setDayCard(false));
+  }, [challengeId, dayMark]);
+  const closeDayCard = () => {
+    setDayCard(false);
+    if (dayMark) AsyncStorage.setItem(DAY_KEY + challengeId, dayMark).catch(() => {});
+  };
   const [error, setError] = useState<string | null>(null);
   // The pull (down for distance, sideways to aim) and a club you picked for
   // this shot (null: the caddie picks).
@@ -301,7 +334,7 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
 
   // The pull, anywhere on the range (Golf's PanResponder).
   const live = useRef({ phase, canHit });
-  live.current = { phase, canHit: canHit && !howTo.open };
+  live.current = { phase, canHit: canHit && !howTo.open && !dayCard };
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -407,19 +440,23 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
         </Pressable>
       )}
       <View style={styles.strip}>
+        {/* The whole rule, on two lines if it needs them (Steve, Dec 2026:
+            "Around the Range ... because it's cut off, folks won't know what
+            that means"); the target you're on is also over the range. */}
         <View style={{ flexShrink: 1 }}>
           <Text style={styles.stripBold} numberOfLines={1}>
-            {GAME_NAME[s.game]}
+            {GAME_NAME[s.game]} <Text style={styles.small}>· Day {s.dayNo} of {s.days}</Text>
           </Text>
-          <Text style={styles.small} numberOfLines={1}>
-            Day {s.dayNo} of {s.days} · {GAME_SHORT[s.game]}
-            {s.game === 'around' ? ` · on the ${s.aroundNext}` : s.game === 'lit' ? ` · lit: the ${s.lit}` : ''}
-            {s.sponsorTarget ? ` · the ${s.sponsorTarget} ×${s.sponsorMult}` : ''}
+          <Text style={styles.small} numberOfLines={2}>
+            {GAME_LINE[s.game]}
+            {s.sponsorTarget ? ` The ${s.sponsorTarget} is ×${s.sponsorMult}.` : ''}
           </Text>
         </View>
-        <Text style={styles.stripBold}>
-          {s.total.toLocaleString()} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
-        </Text>
+        <BoardButton onPress={() => setBoardOpen(true)}>
+          <Text style={styles.stripBold}>{s.total.toLocaleString()} pts</Text>
+          {!!s.rank && <Text style={styles.small}>{`${ordinal(s.rank)} of ${s.players}`}</Text>}
+        </BoardButton>
+        <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="range" challengeId={challengeId} title="Hound Range" refreshKey={s.total} />
       </View>
       <View style={styles.balls}>
         {Array.from({ length: Math.max(s.bucket.balls, s.bucket.used) }, (_, i) => i + 1).map((n) => {
@@ -505,6 +542,13 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
           )}
           {Three && phase === 'ready' && !plan && !howTo.open && <GolferPicker game="range" />}
         </View>
+        {/* The target that scores now, over the range while you line up. */}
+        {(s.game === 'around' || s.game === 'lit') && (phase === 'ready' || phase === 'meter') && !howTo.open && (
+          <View style={styles.onNow} pointerEvents="none">
+            <TargetIcon size={15} color="#ffd23f" weight="bold" />
+            <Text style={styles.onNowText}>{s.game === 'around' ? `Next: the ${s.aroundNext} · only it scores` : `Lit: the ${s.lit} · get close`}</Text>
+          </View>
+        )}
         {phase === 'flying' && fNow && (
           <View style={styles.follow} pointerEvents="none">
             <Text style={styles.followText}>{Math.round(fNow.d)} yd</Text>
@@ -512,7 +556,7 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
         )}
         {phase === 'result' && hit && (
           <View style={[styles.banner, hit.golden && { backgroundColor: goldenColor }]} pointerEvents="none">
-            <Text style={styles.bannerText}>{hitLine(hit, s.game)}</Text>
+            <Text style={styles.bannerText}>{hitLine(hit, s.game, s.game === 'around' ? s.aroundNext : null)}</Text>
             {hit.coins > 0 && <Text style={styles.bannerSub}>+{hit.coins} Paw Coins</Text>}
           </View>
         )}
@@ -535,6 +579,21 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
         )}
         {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', left: 10, top: 10 }} />}
         {phase === 'ready' && howTo.open && <HowToPlayCard guide={RANGE_HOW_TO} onClose={howTo.close} />}
+        {phase === 'ready' && !howTo.open && dayCard && canHit && (
+          <View style={styles.dayWrap}>
+            <View style={styles.dayCard}>
+              <Text style={styles.dayKicker}>
+                DAY {s.dayNo} OF {s.days} · TODAY’S GAME
+              </Text>
+              <Text style={styles.dayName}>{GAME_NAME[s.game]}</Text>
+              <Text style={styles.dayText}>{dayDetail(s)}</Text>
+              {s.sponsorTarget ? <Text style={styles.dayNote}>The {s.sponsorTarget} counts ×{s.sponsorMult} today.</Text> : null}
+              <Pressable onPress={closeDayCard} style={styles.dayBtn} accessibilityRole="button">
+                <Text style={styles.dayBtnText}>Got it</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
       </View>
 
       <View style={styles.controls}>
@@ -660,6 +719,16 @@ function makeStyles(colors: Palette) {
     ballText: { fontFamily: font.headingSemibold, fontSize: 10.5, color: colors.text },
     range: { flex: 1, marginTop: 6, overflow: 'hidden' },
     topRow: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    dayWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,12,20,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
+    dayCard: { width: '100%', maxWidth: 380, borderRadius: 18, padding: 18, gap: 8, backgroundColor: colors.bg },
+    dayKicker: { fontSize: 11.5, letterSpacing: 0.8, fontFamily: font.headingSemibold, color: colors.accent },
+    dayName: { fontSize: 22, fontFamily: font.headingSemibold, color: colors.text },
+    dayText: { fontSize: 15, lineHeight: 21, color: colors.text },
+    dayNote: { fontSize: 13.5, color: withAlpha(colors.text, 0.7) },
+    dayBtn: { marginTop: 6, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    dayBtnText: { color: '#fff', fontSize: 16, fontFamily: font.headingSemibold },
+    onNow: { position: 'absolute', alignSelf: 'center', top: 56, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(20,28,40,0.78)' },
+    onNowText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 14 },
     wind: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(20,28,40,0.7)' },
     yd: { position: 'absolute', minWidth: 30, height: 18, paddingHorizontal: 4, justifyContent: 'center', alignItems: 'center', borderTopLeftRadius: 6, borderBottomLeftRadius: 6, backgroundColor: 'rgba(20,28,40,0.6)' },
     ydText: { color: '#fff', fontSize: 11.5, fontFamily: font.headingSemibold },
