@@ -1144,7 +1144,13 @@ top of Move, which becomes "Your walk is recording" while one is going).
   (`reps/repCount.ts`): the phone's motion (`motionStep`, the
   acceleration along gravity, peaks 0.6 s apart) and the camera's pose
   (`poseStep`: MoveNet's points, an angle at the elbow, knee or hip, or how
-  high the hands are, per exercise in `EXERCISES`). The camera
+  high the hands are, per exercise in `EXERCISES`). Squats and lunges count side on or
+  facing the phone (`squatDepth`; Steve, Dec 2026: "All of these are good
+  squats", filmed from the front, where the knee's angle on screen hardly
+  changes, and "most people wouldn't realize to turn to the side"): the
+  depth is the knee's bend or the drop of the shoulders and hips from where
+  you stand, in torso lengths, whichever says more, and the hips must drop
+  too, so a bow doesn't count. The camera
   (`reps/PoseCamera.tsx`, VisionCamera 5's frame processor running MoveNet
   through react-native-fast-tflite) and the model (`reps/poseModel.ts`,
   downloaded once from `rep_config.pose_model_url`) load only behind

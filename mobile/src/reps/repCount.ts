@@ -24,7 +24,7 @@ export const KP = {
 } as const;
 export type Keypoints = Float32Array | number[]; // 17 × [y, x, score]
 
-type Metric = 'elbow' | 'knee' | 'kneeMin' | 'hip' | 'handsUp';
+type Metric = 'elbow' | 'knee' | 'kneeMin' | 'hip' | 'handsUp' | 'squat' | 'lunge';
 
 export interface Exercise {
   id: string;
@@ -52,9 +52,12 @@ export const EXERCISES: Exercise[] = [
     id: 'squats',
     name: 'Squats',
     methods: ['camera', 'motion'],
-    pose: { metric: 'knee', startAbove: true, start: 160, mid: 110, cue: 'Sit back a little deeper' },
+    // Side on or facing the phone (Steve, Dec 2026: "All of these are good
+    // squats", filmed from the front: the knee's angle on screen hardly
+    // changes then, so none counted). See squatDepth.
+    pose: { metric: 'squat', startAbove: false, start: 0.15, mid: 0.35, cue: 'Sit back a little deeper' },
     motionHint: 'Hold the phone against your chest, or keep it in a front pocket.',
-    cameraHint: 'Prop the phone up to your side, about hip height, a few steps away.',
+    cameraHint: 'Prop the phone up facing you or to your side, a few steps away, so it sees you head to toe.',
   },
   {
     id: 'situps',
@@ -92,9 +95,9 @@ export const EXERCISES: Exercise[] = [
     id: 'lunges',
     name: 'Lunges',
     methods: ['camera', 'motion'],
-    pose: { metric: 'kneeMin', startAbove: true, start: 160, mid: 110, cue: 'Drop the back knee a little more' },
+    pose: { metric: 'lunge', startAbove: false, start: 0.15, mid: 0.35, cue: 'Drop the back knee a little more' },
     motionHint: 'Keep the phone in a front pocket.',
-    cameraHint: 'Prop the phone up to your side, about hip height, a few steps away.',
+    cameraHint: 'Prop the phone up facing you or to your side, a few steps away, so it sees you head to toe.',
   },
 ];
 
@@ -142,6 +145,9 @@ export function poseMetric(k: Keypoints, metric: Metric): number | null {
     }
     case 'hip':
       return sideAngle(k, [KP.lShoulder, KP.lHip, KP.lKnee], [KP.rShoulder, KP.rHip, KP.rKnee]);
+    case 'squat':
+    case 'lunge':
+      return null; // needs where you stand: squatDepth, in poseStep
     case 'handsUp': {
       // How far the higher wrist is above the shoulders, in torso lengths.
       const ls = pt(k, KP.lShoulder);
@@ -172,15 +178,70 @@ export interface PoseCounterState {
   // Reps that turned back before the far end (each one showed the cue):
   // the coach's "lower!", and a × among the paw stamps.
   shallow: number;
+  // Squats and lunges: where you stand (squatDepth).
+  stand?: Stand | null;
 }
 
-export const newPoseCounter = (): PoseCounterState => ({ reps: 0, phase: 'unknown', smoothed: null, furthest: null, cue: null, depth: 0, seenAt: 0, shallow: 0 });
+export const newPoseCounter = (): PoseCounterState => ({ reps: 0, phase: 'unknown', smoothed: null, furthest: null, cue: null, depth: 0, seenAt: 0, shallow: 0, stand: null });
+
+// ── Squats and lunges, side on or facing the phone ──
+//
+// Side on, the knee's angle shows the squat (160° standing, 110° deep).
+// Facing the phone it hardly changes (the thighs point at the camera), but
+// you drop: in Steve's front-on set (Dec 2026) the shoulders went down 0.7
+// to 1.3 torso lengths and the hips 0.3 to 0.85 at the bottom, against how
+// he stood. So a squat's depth is whichever says more: the knee's bend, or
+// the drop of your shoulders and hips (their average, in torso lengths, from
+// where you stand), as long as the hips drop too (a bow at the waist drops
+// only the shoulders). Depth 0 is standing, 0.35 a squat that counts; the
+// knee's 160° to 110° maps onto 0 to 0.4, so side on counts a little before
+// 110° as before.
+export interface Stand {
+  sy: number; // shoulders' height standing (0 top .. 1 bottom)
+  hy: number; // hips'
+  torso: number; // shoulders to hips, standing
+}
+const KNEE_TOP = 160;
+const KNEE_DEEP = 110;
+const DEEP = 0.4;
+const HIPS_MUST_DROP = 0.12;
+
+function center(k: Keypoints, a: number, b: number): number | null {
+  const p = [pt(k, a), pt(k, b)].filter((q) => q.s > MIN_SCORE);
+  return p.length ? p.reduce((t, q) => t + q.y, 0) / p.length : null;
+}
+
+export function squatDepth(k: Keypoints, metric: 'squat' | 'lunge', stand: Stand | null | undefined): { depth: number | null; stand: Stand | null } {
+  const knee = poseMetric(k, metric === 'squat' ? 'knee' : 'kneeMin');
+  const kneeDepth = knee == null ? null : ((KNEE_TOP - knee) / (KNEE_TOP - KNEE_DEEP)) * DEEP;
+  const sy = center(k, KP.lShoulder, KP.rShoulder);
+  const hy = center(k, KP.lHip, KP.rHip);
+  if (sy == null || hy == null || hy - sy < 0.02) return { depth: kneeDepth, stand: stand ?? null };
+  let st = stand ?? { sy, hy, torso: hy - sy };
+  const dropS = (sy - st.sy) / st.torso;
+  const dropH = (hy - st.hy) / st.torso;
+  let drop = (dropS + dropH) / 2;
+  if (dropH < HIPS_MUST_DROP) drop = Math.min(drop, DEEP * 0.75);
+  // Standing follows you up at once and down slowly (stepping back, the
+  // phone settling), and the torso is learned while you stand.
+  const up = (base: number, now: number) => (now < base ? base * 0.6 + now * 0.4 : base * 0.995 + now * 0.005);
+  const standing = drop < 0.1;
+  st = { sy: up(st.sy, sy), hy: up(st.hy, hy), torso: standing ? st.torso * 0.9 + (hy - sy) * 0.1 : st.torso };
+  const depth = kneeDepth == null ? drop : Math.max(drop, kneeDepth);
+  return { depth, stand: st };
+}
 
 export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: number): PoseCounterState {
   const rule = ex.pose;
   if (!rule) return st;
-  const raw = poseMetric(k, rule.metric);
-  if (raw == null) return { ...st, smoothed: st.smoothed };
+  let stand = st.stand ?? null;
+  let raw: number | null;
+  if (rule.metric === 'squat' || rule.metric === 'lunge') {
+    const r = squatDepth(k, rule.metric, stand);
+    raw = r.depth;
+    stand = r.stand;
+  } else raw = poseMetric(k, rule.metric);
+  if (raw == null) return { ...st, smoothed: st.smoothed, stand };
   const v = st.smoothed == null ? raw : st.smoothed * 0.5 + raw * 0.5;
   // "past" a threshold in the rep's direction.
   const atStart = rule.startAbove ? v >= rule.start : v <= rule.start;
@@ -209,7 +270,7 @@ export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: nu
     reps += 1;
     furthest = null;
   }
-  return { reps, phase, smoothed: v, furthest, cue, depth, seenAt: t, shallow };
+  return { reps, phase, smoothed: v, furthest, cue, depth, seenAt: t, shallow, stand };
 }
 
 // ── The phone's motion ──
