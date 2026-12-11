@@ -162,7 +162,9 @@ export class HorseWorld {
     this.ghost = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd8b0', transparent: true, opacity: 0.8 }), 80);
     this.ghost.count = 0;
     // A comet tail behind the ball on a shot from outside.
-    this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffcf86', transparent: true, opacity: 0.45, depthWrite: false }), 14);
+    // Many small steps close together, so it reads as one streak, not a
+    // string of balls (Steve's screenshots, Dec 2026).
+    this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffb766', transparent: true, opacity: 0.28, depthWrite: false }), 28);
     this.trail.count = 0;
     this.trail.frustumCulled = false;
     // The window's light filling the picture as the camera goes through it.
@@ -769,12 +771,12 @@ export class HorseWorld {
     let n = 0;
     if (out && flying && v.legs) {
       const cut = windowAt(v.legs);
-      for (let i = 1; i <= 14; i++) {
-        const tt = ft - i * 24;
+      for (let i = 1; i <= 28; i++) {
+        const tt = ft - i * 7;
         if (tt < 0 || (cut != null && tt < cut && ft >= cut)) break;
         const p = ballAt(v.legs, tt);
         this.dummy.position.set(p.x, p.y, p.z);
-        this.dummy.scale.setScalar(1 - i / 15);
+        this.dummy.scale.setScalar(Math.pow(1 - i / 29, 1.5));
         this.dummy.updateMatrix();
         this.trail.setMatrixAt(n++, this.dummy.matrix);
       }

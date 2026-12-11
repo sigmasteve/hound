@@ -111,7 +111,14 @@ export function shotCam(s: HorseSpot): { pos: V3; look: V3 } {
   const at = spot3D(s);
   const goal = isOutside(s) ? WINDOW : RIM;
   const flat = norm({ x: at.x - goal.x, y: 0, z: at.z - goal.z });
-  const back = isOutside(s) ? 12 : s.kind === 'rafters' || s.kind === 'stands' ? 14 : 15;
+  if (isOutside(s)) {
+    // Over the shooter's right shoulder (Steve, Dec 2026, screenshots of the
+    // lot: the shooter stood in the middle of the picture, over the window).
+    const right = { x: flat.z, y: 0, z: -flat.x };
+    const pos = { x: at.x + flat.x * 15 + right.x * 4.5, y: at.y + 9.5, z: at.z + flat.z * 15 + right.z * 4.5 };
+    return { pos, look: { x: goal.x + right.x * 1.5, y: goal.y - 2, z: goal.z } };
+  }
+  const back = s.kind === 'rafters' || s.kind === 'stands' ? 14 : 15;
   const pos = { x: at.x + flat.x * back, y: at.y + 8, z: at.z + flat.z * back };
   return { pos, look: { x: goal.x, y: goal.y - 1, z: goal.z } };
 }
@@ -274,8 +281,11 @@ export function outsideCam(s: HorseSpot, legs: Leg3[], t: number): { pos: V3; lo
     // the side of it, so the camera keeps the shooter's line to the wall.
     const from = cut != null ? ball : sc.pos;
     const back = norm({ x: from.x - WINDOW.x, y: (from.y - WINDOW.y) * 0.3, z: from.z - WINDOW.z });
-    const d = cut != null ? 16 + (3.2 - 16) * Math.pow(k, 1.6) : 22;
-    return { ball, k, pos: add(add(ball, mul(back, d)), { x: 0, y: cut != null ? 1.2 + 2.8 * (1 - k) : 4, z: 0 }) };
+    // A make closes right in on the window; a miss stops 50 ft out (Steve's
+    // screenshots: at 22 ft the picture was all brick), a touch to the side.
+    const d = cut != null ? 16 + (3.2 - 16) * Math.pow(k, 1.6) : 70 + (50 - 70) * k;
+    const side = cut != null ? { x: 0, y: 0, z: 0 } : mul({ x: back.z, y: 0, z: -back.x }, 6 * k);
+    return { ball, k, pos: add(add(add(ball, mul(back, d)), side), { x: 0, y: cut != null ? 1.2 + 2.8 * (1 - k) : 6, z: 0 }) };
   };
   if (cut == null || t < cut) {
     const c = chase(t);

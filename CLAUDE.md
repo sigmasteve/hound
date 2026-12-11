@@ -230,7 +230,10 @@ on the gym's far wall (`IN_WIN`), riding the ball down in slow motion and
 easing round to the side as it drops into the real rim (a swish, or the rim
 roll), with a comet tail behind it (`outsideCam`, `windowAt` in geom.ts;
 legs3D's make from outside goes window, then `IN_WIN` to the rim). A miss is
-chased to the wall and watched off the brick.
+chased toward the wall and watched off the brick from 50 ft out, a touch to
+the side (Steve's screenshots: closer, the picture was all brick). Outside,
+the aiming camera is over the shooter's right shoulder (`shotCam`), so the
+shooter stands to the left and the window is clear.
 Surfaces with texture (Steve, Dec 2026: "they look more 2D within a 3D
 world. We should have more texture, lanes on parking lot, buildings looking
 like it"): `three/texKit.ts` paints them on the phone, no image files: brick
