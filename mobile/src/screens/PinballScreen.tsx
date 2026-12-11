@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeftIcon, PauseIcon, StorefrontIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -74,6 +75,8 @@ export function PinballScreen({
   const health = useHealthProvider();
   const { sw } = useStepsWord();
   const [s, setS] = useState<PinballState | null>(null);
+  // The leaderboard over the game (GameBoardSheet).
+  const [boardOpen, setBoardOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [phase, setPhase] = useState<Phase>('ready');
@@ -327,12 +330,13 @@ export function PinballScreen({
             {s.dayScore === 'total' ? 'Every ball adds up' : 'Your best ball counts'} · {LOOK_NAMES[s.look]}
           </Text>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
+        <BoardButton onPress={() => setBoardOpen(true)}>
           <Text style={styles.stripBold}>{s.rank ? `${ordinal(s.rank)} of ${s.players}` : `${s.players} playing`}</Text>
           <Text style={styles.small}>
             {s.ballsLeft} of {s.ballsOpen} {s.ballsOpen === 1 ? 'ball' : 'balls'} left
           </Text>
-        </View>
+        </BoardButton>
+        <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="pinball" challengeId={challengeId} title="Hound Pinball" refreshKey={s.todayScore} />
       </View>
 
       <View style={styles.table} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>

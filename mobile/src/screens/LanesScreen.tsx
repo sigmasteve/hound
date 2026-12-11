@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeftIcon, ArrowUpIcon, LockSimpleIcon } from 'phosphor-react-native';
@@ -135,6 +136,8 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
   const health = useHealthProvider();
   const { sw: swCtx } = useStepsWord();
   const [s, setS] = useState<LanesState | null>(null);
+  // The leaderboard over the game (GameBoardSheet).
+  const [boardOpen, setBoardOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setModeState] = useState<RollMode>('swipe');
   const [board, setBoardState] = useState(20);
@@ -372,9 +375,12 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
         <Text style={styles.small}>
           Day {s.dayNo} of {s.days} · today {s.game.score}
         </Text>
-        <Text style={styles.stripBold}>
-          {s.total.toLocaleString()} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
-        </Text>
+        <BoardButton onPress={() => setBoardOpen(true)}>
+          <Text style={styles.stripBold}>
+            {s.total.toLocaleString()} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
+          </Text>
+        </BoardButton>
+        <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="lanes" challengeId={challengeId} title="Kennel Lanes" refreshKey={s.total} />
       </View>
       <ScoreSheet s={s} styles={styles} colors={colors} />
 

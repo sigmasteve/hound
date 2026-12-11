@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeftIcon, ArrowUpIcon, CoinsIcon, LockSimpleIcon } from 'phosphor-react-native';
@@ -111,6 +112,8 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   const health = useHealthProvider();
   const { sw: swCtx } = useStepsWord();
   const [s, setS] = useState<RampState | null>(null);
+  // The leaderboard over the game (GameBoardSheet).
+  const [boardOpen, setBoardOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setModeState] = useState<RampMode>('flick');
   const [perk, setPerk] = useState<RampPerk | null>(null);
@@ -336,9 +339,12 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
         <Text style={styles.small}>
           Day {s.dayNo} of {s.days} · best today {s.todayScore}
         </Text>
-        <Text style={styles.stripBold}>
-          {s.total.toLocaleString()} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
-        </Text>
+        <BoardButton onPress={() => setBoardOpen(true)}>
+          <Text style={styles.stripBold}>
+            {s.total.toLocaleString()} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
+          </Text>
+        </BoardButton>
+        <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="ramp" challengeId={challengeId} title="Ramp Roll" refreshKey={s.total} />
       </View>
       <View style={styles.balls}>
         {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => {

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -55,6 +56,8 @@ export function BreakawayScreen({ challengeId, onBack }: { challengeId: string; 
   const health = useHealthProvider();
   const { sw } = useStepsWord();
   const [s, setS] = useState<BkState | null>(null);
+  // The leaderboard over the game (GameBoardSheet).
+  const [boardOpen, setBoardOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [in3D, setIn3D] = useState(HAS_3D);
@@ -149,6 +152,7 @@ export function BreakawayScreen({ challengeId, onBack }: { challengeId: string; 
           look={look}
           sw={sw}
           onDone={(ins) => send(ins)}
+          onBoard={() => setBoardOpen(true)}
           sending={sending}
           sendError={sendError}
           retry={() => {
@@ -156,10 +160,11 @@ export function BreakawayScreen({ challengeId, onBack }: { challengeId: string; 
           }}
         />
       ) : result ? (
-        <After s={s} r={result} styles={styles} sw={sw} onNext={next} onBack={onBack} />
+        <After s={s} r={result} styles={styles} sw={sw} onNext={next} onBack={onBack} onBoard={() => setBoardOpen(true)} />
       ) : (
-        <Waiting s={s} styles={styles} sw={sw} onBack={onBack} />
+        <Waiting s={s} styles={styles} sw={sw} onBack={onBack} onBoard={() => setBoardOpen(true)} />
       )}
+      <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="breakaway" challengeId={challengeId} title="Breakaway" refreshKey={s.total} />
     </SafeAreaView>
   );
 }
@@ -176,6 +181,7 @@ function Run({
   onDone,
   sending,
   sendError,
+  onBoard,
 }: {
   s: BkState;
   styles: Styles;
@@ -187,6 +193,7 @@ function Run({
   sending: boolean;
   sendError: string | null;
   retry: () => void;
+  onBoard: () => void;
 }) {
   const field = s.field!;
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -232,10 +239,10 @@ function Run({
             {s.todayBest != null ? `Best today ${s.todayBest}` : 'A day counts its best run'} · {yards} yds, TD at {LENGTH}
           </Text>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
+        <BoardButton onPress={onBoard}>
           <Text style={styles.stripBold}>{s.total.toLocaleString()}</Text>
           <Text style={styles.small}>{s.rank ? `${ordinal(s.rank)} of ${s.players}` : 'points'}</Text>
-        </View>
+        </BoardButton>
       </View>
       <View style={styles.juiceRow}>
         <Text style={styles.juiceLabel}>Juice</Text>
@@ -348,7 +355,7 @@ function Chip({ styles, n, label }: { styles: Styles; n: number | string; label:
 
 // ── After a run ──────────────────────────────────────────────────────
 
-function After({ s, r, styles, sw, onNext, onBack }: { s: BkState; r: BkRunResult; styles: Styles; sw: string; onNext: () => void; onBack: () => void }) {
+function After({ s, r, styles, sw, onNext, onBack, onBoard }: { s: BkState; r: BkRunResult; styles: Styles; sw: string; onNext: () => void; onBack: () => void; onBoard: () => void }) {
   const st = r.state;
   const more = st.canRun && st.runNo != null;
   const best = st.todayBest ?? r.score;
@@ -371,6 +378,7 @@ function After({ s, r, styles, sw, onNext, onBack }: { s: BkState; r: BkRunResul
         <Line styles={styles} l="Your total" r={st.total.toLocaleString()} />
         {st.rank != null && <Line styles={styles} l="Place" r={`${ordinal(st.rank)} of ${st.players}`} />}
         <Line styles={styles} l="Runs today" r={`${st.runsUsed} of ${st.runsTotal}`} />
+        <BoardRow styles={styles} onPress={onBoard} />
       </View>
       {more ? (
         <Pressable onPress={onNext} style={styles.button} accessibilityRole="button">
@@ -404,7 +412,17 @@ function waitLine(s: BkState, sw: string): string {
   return `That's ${s.runsTotal} runs today. Back tomorrow.`;
 }
 
-function Waiting({ s, styles, sw, onBack }: { s: BkState; styles: Styles; sw: string; onBack: () => void }) {
+// The whole leaderboard, from a run's result or the waiting screen.
+function BoardRow({ styles, onPress }: { styles: Styles; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} style={styles.line} accessibilityRole="button">
+      <Text style={styles.lineL}>Leaderboard</Text>
+      <Text style={[styles.lineR, { color: '#8b7cf0' }]}>See it ›</Text>
+    </Pressable>
+  );
+}
+
+function Waiting({ s, styles, sw, onBack, onBoard }: { s: BkState; styles: Styles; sw: string; onBack: () => void; onBoard: () => void }) {
   const line = s.reason ?? (s.runsUsed >= s.runsTotal ? waitLine(s, sw) : 'Nothing to run right now.');
   return (
     <ScrollView contentContainerStyle={styles.after}>
@@ -420,6 +438,7 @@ function Waiting({ s, styles, sw, onBack }: { s: BkState; styles: Styles; sw: st
       <View style={styles.afterBox}>
         <Line styles={styles} l="Your total" r={s.total.toLocaleString()} />
         {s.rank != null && <Line styles={styles} l="Place" r={`${ordinal(s.rank)} of ${s.players}`} />}
+        <BoardRow styles={styles} onPress={onBoard} />
       </View>
       <Pressable onPress={onBack} style={styles.button} accessibilityRole="button">
         <Text style={styles.buttonText}>Done</Text>
