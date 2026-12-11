@@ -27,7 +27,7 @@ export interface Range3DProps {
 }
 
 export function Range3D({ w, h, look, targets, sponsor, level, golfer, view }: Range3DProps) {
-  const sKey = sponsor ? `${sponsor.color}|${sponsor.sign}|${sponsor.target}|${sponsor.wall}` : '';
+  const sKey = sponsor ? `${sponsor.color}|${sponsor.sign}|${sponsor.target}|${sponsor.wall}|${sponsor.mult ?? 2}` : '';
   const tKey = targets.map((t) => `${t.yd}:${t.x}:${t.r}`).join(',');
   const world = useMemo(
     () => new RangeWorld(look, targets, sponsor, level),

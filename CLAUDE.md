@@ -811,7 +811,12 @@ challenge's own sponsor (0111/0203).
 - Hound Range's placements (0365): "Presented by" (chip), a named target
   that scores ×2 (`sponsor_campaigns.range_target`, `range_config.sponsor_mult`),
   the golden ball in their colour, the bay screen between balls (never
-  mid-swing), the back-wall boards, "Prizes from" with the prize note
+  mid-swing), the back-wall boards (in 3D also a hot air balloon in their
+  colour drifting over the far half of the range, their name on a banner
+  under the basket, `makeBalloon` in rangeWorld.ts; Steve, Dec 2026: "the
+  2D version does a good job at displaying the sponsor names. The 3D
+  version isn't really clear"; their target's flag reads "150 X2", the
+  name being on the balloon), "Prizes from" with the prize note
   (`prize_note`) and their message and link after your last ball. Target
   hits and golden balls are counted from `range_balls.sponsor_id`.
   A visit gives a ball (0369, Steve, Dec 2026: "by clicking it - shouldn't

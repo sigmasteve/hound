@@ -33,7 +33,7 @@ export const PLACEMENT_LABEL: Record<SponsorPlacement, string> = {
   target: 'A named target that scores ×2',
   golden: 'The golden ball in their colour (once a day, ×3)',
   bay_screen: 'Bay screen between balls, never mid-swing',
-  wall: 'Back-wall boards behind the far targets',
+  wall: 'Back-wall boards, and in 3D a hot air balloon over the range',
   prizes: '“Prizes from” on the board, with the prize note',
   finish: 'After your last ball: their message and link',
 };
