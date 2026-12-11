@@ -180,8 +180,15 @@ through `project()`, with the stand and the scoreboard (both players'
 letters) behind the basket, the bench on the right sideline and the day's
 chair in the lane. The parking lot and the rooftop have their own outside
 scene (the street, a HOUND billboard, the gym's lit window). The court
-never scrolls away: only the options under it scroll, and the meter and
-Shoot stay pinned (Steve's ask).
+never scrolls away, and the meter and Shoot stay pinned (Steve's ask). The
+choices are in view too (Steve, Dec 2026, a recording of the options
+squeezed into two lines: "I cannot see the options, should they be
+somewhere else, maybe on screen"): where you shoot from is a row of pills
+along the top of the court (Floor or Bench, Stands, Rafters, Parking lot,
+Rooftop, a lock and the K a day needs on the ones not yet open), the calls
+one row of chips right under it (sideways when they don't fit), and in 3D
+Shoot with sits in the court's bottom right; only the call's words, the
+day's Move points, the stakes and the last shot scroll.
 
 H-O-R-S-E in 3D (Steve, Dec 2026: "Now do H-O-R-S-E in 3D"): on a 1.3.0
 build (`HAS_3D`) by default, a 3D switch in the header kept on the phone
