@@ -648,7 +648,13 @@ goal. Golf (`golf3d/golfWorld.ts` behind `Golf3D.tsx`, which takes
 GolfHole's props): the server's hole in yards (d is +z, lat is -x), the
 camera behind the ball looking at the pin, riding behind it in flight
 (Steve: "I want the camera to follow the ball") and down low within 30
-yards. The swing is the same; putting in 3D is Putt-Putt's (Steve: "for
+yards. A full shot lands and bounces like Hound Range's (Steve, Dec 2026:
+"in Hound Range the ball bounces like a real shot, can we add that to the
+regular Golf game"; `golf3d/shotPath.ts`): up a little faster than it comes
+down, two hops, then the roll out the server gave it (`golf_flight`'s 6% on
+the fairway, 3% on the green, none in the rough, the shot's `lie` passed on
+the flight); a bunker, water or the cup takes it as it lands. The swing is
+the same; putting in 3D is Putt-Putt's (Steve: "for
 putting in Golf, we can follow the putt-putt mechanics"): drag back like a
 slingshot (`slingPutt` in GolfPlayScreen: the direction the line, the
 length the strength over `puttRange`); letting go sets it and Putt hits it,
