@@ -246,8 +246,8 @@ card over the pitch before the first ball (`nets/lessons.ts`, a baseball
 comparison and the words to know; `note_nets_lesson` counts seen and
 closed), and each ball explained in plain words under the pitch
 (`explainShot`, `explainBowl`). Regional is a Global's Who sees it (0351).
-Day numbers count from New York's date like every game, so in India a day
-starts mid-morning. Prizes 500/300/200, 100 for 4th-10th, 5 Bones a six.
+Every player's day turns over at their own midnight, and a Global for
+some countries opens at theirs (0376). Prizes 500/300/200, 100 for 4th-10th, 5 Bones a six.
 Admin → Overview → Games → Cricket Nets (`admin_nets_overview`: each game
 with Training and countries, by country, each lesson seen / closed, and
 how many went on to a team Cricket match).
@@ -1445,6 +1445,13 @@ ideas are the doc claude.ai/artifact/LVgpiNqreyzHr7vw1koiU9):
   "🇮🇳 For India"), Try this and new users' first games
   (`auto_join_candidates`), and a trigger lets only them join (admins too).
   Join's cards say how many are playing in your country (`local_count`).
+  It opens at their midnight (0376, `challenge_align_to_audience`, run by
+  `admin_set_challenge_audience`; Steve, Dec 2026: "Can India's day start
+  at their midnight instead?"): until it opens, starts_at is the first
+  midnight of its first day in their time zones and ends_at the last
+  midnight after its last day, joining closing as many days in; Everyone
+  puts it back on the creator's midnight. Each player's day was already
+  their own date (start_day, 0085), so only day 1 opened late before.
 - Your country on the boards: a challenge's board gets a "🇨🇦 Canada" tab
   beside Everyone once 5 of its players are in your country
   (`challenge_country_board`), with your worldwide place under it; prizes
