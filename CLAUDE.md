@@ -1151,6 +1151,10 @@ top of Move, which becomes "Your walk is recording" while one is going).
   `HAS_POSE` (1.3.0), by require. Nothing from the camera is kept.
   `move_session_start` no longer closes a recording, so reps can be counted
   halfway round a walk.
+  The screen stays on through the sets and rests, and through a guided
+  routine (`useStayAwake` in `lib/stayAwake.ts`, expo-keep-awake; Steve, Dec
+  2026: the phone locked mid-set, since watching isn't touching). A new
+  screen people watch rather than touch uses it too.
 - Your hound coaches every set (0348, Steve, Dec 2026: "have the Hound
   offering words of encouragement, roasting, 'get down lower', 'come on
   you got this'"; mock-up claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, the

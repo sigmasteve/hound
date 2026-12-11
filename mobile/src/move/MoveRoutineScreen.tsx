@@ -1,4 +1,5 @@
 import { HomeButton } from '../components/HomeButton';
+import { useStayAwake } from '../lib/stayAwake';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +54,8 @@ export function MoveRoutineScreen({
   // Saved on the phone, to sync later: the minutes.
   const [queued, setQueued] = useState<number | null>(null);
   const [running, setRunning] = useState(false);
+  // The screen stays on while the routine runs: you follow it, not touch it.
+  useStayAwake(running);
   // Seconds done, from real time: banked while paused, plus since resume.
   const banked = useRef(0);
   const resumedAt = useRef<number | null>(null);
