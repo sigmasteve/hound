@@ -233,7 +233,11 @@ legs3D's make from outside goes window, then `IN_WIN` to the rim). A miss is
 chased toward the wall and watched off the brick from 50 ft out, a touch to
 the side (Steve's screenshots: closer, the picture was all brick). Outside,
 the aiming camera is over the shooter's right shoulder (`shotCam`), so the
-shooter stands to the left and the window is clear.
+shooter stands to the left and the window is clear. From the rafters (Steve's
+screenshot: a beam hid the shooter and the catwalk the basket) the camera is
+high over the right shoulder, the catwalk a railed grate that ends at the
+shooter's feet and runs back behind them, and no beam crosses the spot; from
+the stands it's higher and closer, over the fans' heads.
 Surfaces with texture (Steve, Dec 2026: "they look more 2D within a 3D
 world. We should have more texture, lanes on parking lot, buildings looking
 like it"): `three/texKit.ts` paints them on the phone, no image files: brick

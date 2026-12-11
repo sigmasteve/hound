@@ -251,13 +251,27 @@ export class HorseWorld {
     box(94, 52, 1, 0, 26, 74, wallMats(94, 52, 1));
     box(94, 1, 130, 0, 52, 10, std('#1d2336', 0.95));
     const steel = std('#55607e', 0.6);
-    for (let z = -30; z <= 70; z += 20) box(92, 1.2, 1.2, 0, 44, z, steel);
-    box(1.2, 1.2, 120, -14, 44.6, 10, steel);
-    box(1.2, 1.2, 120, 14, 44.6, 10, steel);
+    // Clear of the rafters spot (14, 40, 48): a beam over it hid the shooter
+    // (Steve's screenshot, Dec 2026).
+    for (let z = -40; z <= 60; z += 20) box(92, 1.2, 1.2, 0, 44, z, steel);
+    box(1.2, 1.2, 120, -22, 44.6, 10, steel);
+    box(1.2, 1.2, 120, 22, 44.6, 10, steel);
     const lamp = new THREE.MeshBasicMaterial({ color: '#fff8e0' });
     for (const x of [-24, 0, 24]) for (const z of [-10, 20, 50]) box(6, 0.4, 3, x, 50.8, z, lamp);
-    // The rafters' catwalk, for the rafters spot.
-    box(8, 0.6, 30, 14, 39.6, 48, steel);
+    // The rafters' catwalk, for the rafters spot: a narrow grate with rails,
+    // hung from the roof, so the floor shows past it.
+    const grate = new THREE.MeshStandardMaterial({ color: '#7a849e', roughness: 0.5, metalness: 0.3 });
+    // It ends at the shooter's feet, a rail across, and runs back behind
+    // them: ahead of them it hid the basket from the camera.
+    box(4, 0.25, 26, 14, 39.85, 59.5, grate);
+    for (const sx of [-1, 1]) {
+      box(0.15, 0.15, 26, 14 + sx * 2, 43, 59.5, steel);
+      box(0.15, 0.15, 26, 14 + sx * 2, 41.5, 59.5, steel);
+      for (let z = 47; z <= 71; z += 4) box(0.15, 3.2, 0.15, 14 + sx * 2, 41.5, z, steel);
+      for (const z of [60, 70]) box(0.1, 12, 0.1, 14 + sx * 2, 46, z, steel);
+    }
+    box(4, 0.15, 0.15, 14, 43, 46.6, steel);
+    box(4, 0.15, 0.15, 14, 41.5, 46.6, steel);
     // Banners on the far wall.
     const banner = (text: string, x: number, color: string) => {
       const px = drawSign(text, color, '#ffffff');

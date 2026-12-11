@@ -118,8 +118,16 @@ export function shotCam(s: HorseSpot): { pos: V3; look: V3 } {
     const pos = { x: at.x + flat.x * 15 + right.x * 4.5, y: at.y + 9.5, z: at.z + flat.z * 15 + right.z * 4.5 };
     return { pos, look: { x: goal.x + right.x * 1.5, y: goal.y - 2, z: goal.z } };
   }
-  const back = s.kind === 'rafters' || s.kind === 'stands' ? 14 : 15;
-  const pos = { x: at.x + flat.x * back, y: at.y + 8, z: at.z + flat.z * back };
+  if (s.kind === 'rafters') {
+    // Close over the right shoulder, looking down past the catwalk to the rim
+    // (Steve's screenshot: from 14 ft back the catwalk filled the picture).
+    const right = { x: flat.z, y: 0, z: -flat.x };
+    const pos = { x: at.x + flat.x * 5 + right.x * 2.4, y: at.y + 9.5, z: at.z + flat.z * 5 + right.z * 2.4 };
+    return { pos, look: { x: goal.x, y: goal.y - 1, z: goal.z } };
+  }
+  // From the stands, higher and closer, over the fans' heads.
+  const back = s.kind === 'stands' ? 9 : 15;
+  const pos = { x: at.x + flat.x * back, y: at.y + (s.kind === 'stands' ? 11 : 8), z: at.z + flat.z * back };
   return { pos, look: { x: goal.x, y: goal.y - 1, z: goal.z } };
 }
 
