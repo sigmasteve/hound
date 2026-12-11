@@ -388,10 +388,10 @@ function shoulderShare(kp: number[]): number | null {
 
 // The coach's side of a set: turns what the counter saw into moments
 // (a rep, a shallow one, a slow one, a pause, a new best, out of view).
-function useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow, lost, active }: CoachProps & { ex: Exercise; target: number; reps: number; shallow: number; lost: boolean; active: boolean }) {
+function useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow, lost, close = false, active }: CoachProps & { ex: Exercise; target: number; reps: number; shallow: number; lost: boolean; close?: boolean; active: boolean }) {
   const { say, tell } = useCoachVoice({ prefs, coach, ex, name: houndName });
   const best = useRef<number | null>(null);
-  const last = useRef({ reps: 0, shallow: 0, at: Date.now(), idleTold: false, lostTold: false, slowAt: -10 });
+  const last = useRef({ reps: 0, shallow: 0, at: Date.now(), idleTold: false, lostTold: false, closeTold: false, slowAt: -10 });
   const durations = useRef<number[]>([]);
   const [now, setNow] = useState(Date.now());
   const [marks, setMarks] = useState<('rep' | 'shallow')[]>([]);
@@ -447,6 +447,13 @@ function useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow, lost,
   }, [lost]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const L = last.current;
+    if (close && !L.closeTold) {
+      L.closeTold = true;
+      tell({ kind: 'close' });
+    } else if (!close) L.closeTold = false;
+  }, [close]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const L = last.current;
     if (active && !lost && reps > 0 && reps < target && !L.idleTold && now - L.at > 9000) {
       L.idleTold = true;
       tell({ kind: 'idle' });
@@ -464,6 +471,8 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
   const [now, setNow] = useState(Date.now());
   const [far, setFar] = useState(false);
   const farSince = useRef<{ far: number | null; near: number | null }>({ far: null, near: null });
+  const [close, setClose] = useState(false);
+  const closeSince = useRef<{ close: number | null; ok: number | null; wideAt: number }>({ close: null, ok: null, wideAt: 0 });
   const ref = useRef(counter);
   const noted = useRef(false);
   const flash = useRef(new Animated.Value(0)).current;
@@ -506,6 +515,28 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
         if (t - f.near > 1200) setFar(false);
       }
     }
+    // Too close (Steve, Dec 2026: "it should say to back up if I am"):
+    // shoulders over 42% of the frame for most of a second, or gone from
+    // the picture just after they were wide (you came at the lens). Fine
+    // again once they're under 32% for 2 s.
+    const c = closeSince.current;
+    if (share != null) {
+      if (share >= 0.35) c.wideAt = t;
+      if (share >= 0.42) {
+        c.ok = null;
+        c.close = c.close ?? t;
+        if (t - c.close > 800) setClose(true);
+      } else {
+        c.close = null;
+        if (share < 0.32) {
+          c.ok = c.ok ?? t;
+          if (t - c.ok > 2000) setClose(false);
+        } else c.ok = null;
+      }
+    } else if (t - c.wideAt < 600) {
+      c.ok = null;
+      setClose(true);
+    }
     if (next.reps > ref.current.reps) {
       flash.setValue(1);
       Animated.timing(flash, { toValue: 0, duration: 500, useNativeDriver: true }).start();
@@ -523,7 +554,7 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
 
   const reps = Math.max(0, counter.reps + adjust);
   const big = far || tablet;
-  const { say, marks } = useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow: counter.shallow, lost, active: !!model, kennel });
+  const { say, marks } = useSetCoach({ coach, prefs, ex, houndName, target, reps, shallow: counter.shallow, lost, close: close && !lost, active: !!model, kennel });
   const left = target - reps;
   const toGo = left > 0 ? `${left} to go` : left === 0 ? 'Goal!' : `${-left} past your goal`;
   const end = () => onEnd({ reps, adjusted: adjust, shallow: counter.shallow, across: far });
@@ -572,8 +603,8 @@ function CameraCount({ styles, colors, ex, setNo, sets, target, config, onEnd, o
           <View style={{ flex: 1 }} />
           {model && (
             <View style={styles.camChip}>
-              <View style={[styles.dot, { backgroundColor: lost ? colors.amber : '#57d68d' }]} />
-              {!big && <Text style={styles.camChipText}>{lost ? 'Can’t see you' : 'Seeing you'}</Text>}
+              <View style={[styles.dot, { backgroundColor: lost || close ? colors.amber : '#57d68d' }]} />
+              {!big && <Text style={styles.camChipText}>{lost ? 'Can’t see you' : close ? 'Too close: back up' : 'Seeing you'}</Text>}
             </View>
           )}
         </SafeAreaView>

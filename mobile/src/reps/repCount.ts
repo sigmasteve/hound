@@ -24,7 +24,7 @@ export const KP = {
 } as const;
 export type Keypoints = Float32Array | number[]; // 17 × [y, x, score]
 
-type Metric = 'elbow' | 'knee' | 'kneeMin' | 'hip' | 'handsUp' | 'squat' | 'lunge';
+type Metric = 'elbow' | 'knee' | 'kneeMin' | 'hip' | 'handsUp' | 'squat' | 'lunge' | 'pushup';
 
 export interface Exercise {
   id: string;
@@ -44,9 +44,12 @@ export const EXERCISES: Exercise[] = [
     id: 'pushups',
     name: 'Push-ups',
     methods: ['camera'],
-    pose: { metric: 'elbow', startAbove: true, start: 150, mid: 100, cue: 'A little lower: chest to fist height' },
+    // Side on or facing the phone (Steve, Dec 2026: "Not counting", filmed
+    // from the front: the elbow's angle on screen went 160° to 144°, never
+    // 100°). See pushDepth.
+    pose: { metric: 'pushup', startAbove: false, start: 0.15, mid: 0.45, cue: 'A little lower: chest to fist height' },
     motionHint: null,
-    cameraHint: 'Set the phone on the floor a few feet to your side, so it sees all of you.',
+    cameraHint: 'Set the phone on the floor a few steps away, in front of you or to your side, so it sees your head and hands all the way down.',
   },
   {
     id: 'squats',
@@ -145,6 +148,7 @@ export function poseMetric(k: Keypoints, metric: Metric): number | null {
     }
     case 'hip':
       return sideAngle(k, [KP.lShoulder, KP.lHip, KP.lKnee], [KP.rShoulder, KP.rHip, KP.rKnee]);
+    case 'pushup':
     case 'squat':
     case 'lunge':
       return null; // needs where you stand: squatDepth, in poseStep
@@ -180,9 +184,11 @@ export interface PoseCounterState {
   shallow: number;
   // Squats and lunges: where you stand (squatDepth).
   stand?: Stand | null;
+  // Push-ups: the top of the rep (pushDepth).
+  top?: PushTop | null;
 }
 
-export const newPoseCounter = (): PoseCounterState => ({ reps: 0, phase: 'unknown', smoothed: null, furthest: null, cue: null, depth: 0, seenAt: 0, shallow: 0, stand: null });
+export const newPoseCounter = (): PoseCounterState => ({ reps: 0, phase: 'unknown', smoothed: null, furthest: null, cue: null, depth: 0, seenAt: 0, shallow: 0, stand: null, top: null });
 
 // ── Squats and lunges, side on or facing the phone ──
 //
@@ -231,17 +237,74 @@ export function squatDepth(k: Keypoints, metric: 'squat' | 'lunge', stand: Stand
   return { depth, stand: st };
 }
 
+// ── Push-ups, side on or facing the phone ──
+//
+// Side on, the elbow's angle shows the push-up (150° up, 100° down). Facing
+// the phone it hardly changes (the arms bend toward the camera), but either
+// way your shoulders come down to your hands: depth is how much of the gap
+// between them (shoulders to wrists, up and down the picture) has gone, from
+// the top of the rep, or the elbow's bend if that says more. 0 is the top,
+// 0.45 counts (a chest-to-fist push-up closes it by 0.6 to 0.7). The wrists
+// are the anchor: if they move (you got up, picked the phone up) the drop
+// isn't read. Facing a phone set close, you fill the picture at the bottom
+// and the points go (Steve's set, Dec 2026): see poseStep.
+export interface PushTop {
+  sy: number; // shoulders' height at the top (0 top .. 1 bottom)
+  wy: number; // wrists'
+  share: number; // how wide the shoulders were, last seen (a share of the frame)
+}
+const ELBOW_TOP = 150;
+const ELBOW_DEEP = 100;
+const PUSH_DEEP = 0.5;
+
+export function pushDepth(k: Keypoints, top: PushTop | null | undefined): { depth: number | null; top: PushTop | null } {
+  const elbow = poseMetric(k, 'elbow');
+  const elbowDepth = elbow == null ? null : ((ELBOW_TOP - elbow) / (ELBOW_TOP - ELBOW_DEEP)) * PUSH_DEEP;
+  const sy = center(k, KP.lShoulder, KP.rShoulder);
+  const wy = center(k, KP.lWrist, KP.rWrist);
+  const ls = pt(k, KP.lShoulder);
+  const rs = pt(k, KP.rShoulder);
+  const share = ls.s > MIN_SCORE && rs.s > MIN_SCORE ? Math.abs(ls.x - rs.x) : top?.share ?? 0;
+  if (sy == null || wy == null || wy - sy < 0.03) return { depth: elbowDepth, top: top ? { ...top, share } : null };
+  let t = top ?? { sy, wy, share };
+  // Hands moved: start again from here.
+  if (Math.abs(wy - t.wy) > 0.12) t = { sy, wy, share };
+  const gap = t.wy - t.sy;
+  const drop = gap > 0.03 ? 1 - (wy - sy) / gap : 0;
+  // The top follows you up at once and down slowly (the phone settling).
+  const up = (base: number, now: number) => (now < base ? base * 0.6 + now * 0.4 : base * 0.995 + now * 0.005);
+  t = { sy: up(t.sy, sy), wy: t.wy * 0.9 + wy * 0.1, share };
+  const depth = elbowDepth == null ? drop : Math.max(drop, elbowDepth);
+  return { depth, top: t };
+}
+
+// Close to the phone, where a rep that's well on its way down and then
+// leaves the picture has gone down past it.
+const CLOSE_SHARE = 0.35;
+
 export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: number): PoseCounterState {
   const rule = ex.pose;
   if (!rule) return st;
   let stand = st.stand ?? null;
+  let top = st.top ?? null;
   let raw: number | null;
   if (rule.metric === 'squat' || rule.metric === 'lunge') {
     const r = squatDepth(k, rule.metric, stand);
     raw = r.depth;
     stand = r.stand;
+  } else if (rule.metric === 'pushup') {
+    const r = pushDepth(k, top);
+    raw = r.depth;
+    top = r.top;
   } else raw = poseMetric(k, rule.metric);
-  if (raw == null) return { ...st, smoothed: st.smoothed, stand };
+  if (raw == null) {
+    // A push-up past halfway that leaves the picture went down past it
+    // (you filled the frame): the bottom, once you come back up.
+    const span = rule.mid - rule.start;
+    const gone = rule.metric === 'pushup' && st.phase === 'start' && st.smoothed != null && (st.smoothed - rule.start >= span * 0.8 || (st.smoothed - rule.start >= span * 0.4 && (top?.share ?? 0) >= CLOSE_SHARE));
+    if (gone) return { ...st, phase: 'mid', cue: null, furthest: null, depth: 1, stand, top };
+    return { ...st, smoothed: st.smoothed, stand, top };
+  }
   const v = st.smoothed == null ? raw : st.smoothed * 0.5 + raw * 0.5;
   // "past" a threshold in the rep's direction.
   const atStart = rule.startAbove ? v >= rule.start : v <= rule.start;
@@ -270,7 +333,7 @@ export function poseStep(st: PoseCounterState, ex: Exercise, k: Keypoints, t: nu
     reps += 1;
     furthest = null;
   }
-  return { reps, phase, smoothed: v, furthest, cue, depth, seenAt: t, shallow, stand };
+  return { reps, phase, smoothed: v, furthest, cue, depth, seenAt: t, shallow, stand, top };
 }
 
 // ── The phone's motion ──

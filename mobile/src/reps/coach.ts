@@ -87,13 +87,14 @@ export type CoachMoment =
   | { kind: 'slow'; secs: number }
   | { kind: 'idle' }
   | { kind: 'lost' }
+  | { kind: 'close' }
   | { kind: 'best'; n: number }
   | { kind: 'done'; n: number; target: number; shallow: number };
 
 // The sound that goes with a line.
 export type CoachSound = 'yip' | 'bark' | 'whine' | 'howl' | null;
 
-type Bank = Record<'start' | 'rep' | 'half' | 'left3' | 'left2' | 'left1' | 'goal' | 'past' | 'shallow' | 'slow' | 'idle' | 'lost' | 'best' | 'done' | 'doneShallow', string[]>;
+type Bank = Record<'start' | 'rep' | 'half' | 'left3' | 'left2' | 'left1' | 'goal' | 'past' | 'shallow' | 'slow' | 'idle' | 'lost' | 'close' | 'best' | 'done' | 'doneShallow', string[]>;
 
 // {name} the hound, {n} reps, {left} to go, {cue} the form tip, {ex} one rep
 // ("push-up"). Lines stay short: they're read mid-rep, from the floor.
@@ -111,6 +112,7 @@ const LINES: Record<Coach, Bank> = {
     slow: ['Breathe. Then one more.', 'Take a breath. You’ve got this.'],
     idle: ['Still with me? Let’s finish!', 'Shake it off. One more!'],
     lost: ['I can’t see you! Step back a little.', 'Where’d you go? Step back so I can see.'],
+    close: ['Too close! Move the phone back a little so I see all of you.', 'I can only see part of you. Back the phone up a step.'],
     best: ['New best! I’m telling everyone!', 'That’s a new record! Wow!'],
     done: ['{name} got stronger today. Same time tomorrow?', 'Great set! {name} is so proud.'],
     doneShallow: ['Great set! Next time, every one all the way.'],
@@ -128,6 +130,7 @@ const LINES: Record<Coach, Bank> = {
     slow: ['Is that a rep or a nap? Move!', 'Faster! The bowl’s not filling itself!'],
     idle: ['Who said break? Back down!', 'I’m still counting. Move it!'],
     lost: ['Where’d you go, recruit? Back in frame!'],
+    close: ['Too close, recruit! Phone back a step. Now!'],
     best: ['New record. Don’t let it go to your head.'],
     done: ['Dismissed. Same time tomorrow, recruit.'],
     doneShallow: ['Dismissed. And next time, all the way down.'],
@@ -145,6 +148,7 @@ const LINES: Record<Coach, Bank> = {
     slow: ['That one took a week.', 'My grandma’s faster, and she’s a cat.', 'Are we buffering?'],
     idle: ['Did you fall asleep down there?', 'Hello? I’m getting older here.'],
     lost: ['Where’d you go? Hiding doesn’t count.'],
+    close: ['I can see up your nose. Move the phone back.', 'Too close! I need the whole you, not a close-up.'],
     best: ['New best? Who are you and what did you do with my human?'],
     done: ['Not bad. I’ll stop roasting… until tomorrow.'],
     doneShallow: ['Not bad. Some of those were bows, though.'],
@@ -199,6 +203,8 @@ export function coachSays(coach: Coach, m: CoachMoment, ctx: { name: string; ex:
       return { text: pick(bank.idle), sound: 'yip', big: false };
     case 'lost':
       return { text: pick(bank.lost), sound: null, big: true };
+    case 'close':
+      return { text: pick(bank.close), sound: 'whine', big: true };
     case 'best':
       return { text: pick(bank.best, { n: m.n }), sound: 'howl', big: true };
     case 'done':
