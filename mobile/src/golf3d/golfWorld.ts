@@ -7,6 +7,7 @@ import type { HoundLook } from '../fetchTrail/trailLooks';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { makeGolfer, type ClubKind, type Golfer } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
+import { flightAir, planShot, shotAt, type ShotPlan } from './shotPath';
 
 // Golf in 3D (Steve, Dec 2026: "Let's do ... Golf in 3D"; mock-up
 // claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9, the Golf 3D board): plain
@@ -79,6 +80,7 @@ export interface GolfFlight3D {
   to: GolfSpot;
   putt: boolean;
   carry: number;
+  lie?: string;
   key: number;
 }
 
@@ -117,7 +119,12 @@ function centerAt(hole: GolfHole, d: number): number {
 
 // How long a shot takes on screen, in seconds.
 export function flightSeconds(f: { putt: boolean; carry: number }): number {
-  return f.putt ? 1.3 : Math.min(3.2, 1.5 + f.carry / 160);
+  return f.putt ? 1.3 : flightAir(f.carry);
+}
+
+// A bunker or water where a shot comes down: it stays there (no bounce).
+function deadAt(hole: GolfHole, s: GolfSpot): boolean {
+  return hole.hazards.some((z) => (z.type === 'water' || z.type === 'bunker') && ((s.d - z.d) / z.rd) ** 2 + ((s.lat - z.lat) / z.rl) ** 2 <= 1);
 }
 
 const GREEN_VIEW_YD = 30;
@@ -147,6 +154,8 @@ export class GolfWorld {
     t: number;
     dur: number;
     f: GolfFlight3D;
+    // A full shot's flight, hops and roll (shotPath.ts); null for a putt.
+    plan: ShotPlan | null;
     done: boolean;
   } | null = null;
   private swing = 0;
@@ -694,11 +703,13 @@ export class GolfWorld {
 
     // A new shot.
     if (v.flight && (!this.fly || this.fly.key !== v.flight.key)) {
+      const plan = v.flight.putt ? null : planShot(v.flight.from, v.flight.to, v.flight.carry, v.flight.lie ?? null, deadAt(hole, v.flight.to));
       this.fly = {
         key: v.flight.key,
         t: 0,
-        dur: flightSeconds(v.flight),
+        dur: plan ? plan.total : flightSeconds(v.flight),
         f: v.flight,
+        plan,
         done: false,
       };
       this.swing = 0;
@@ -722,11 +733,11 @@ export class GolfWorld {
           d: f.from.d + dir.d * e,
           lat: f.from.lat + (dir.lat - brk) * e + brk * e * e,
         };
-      } else {
-        // Carry, then a short roll in the last tenth.
-        const c = Math.min(1, k / 0.9);
-        pos = { d: f.from.d + dir.d * c, lat: f.from.lat + dir.lat * c };
-        lift = Math.sin(Math.PI * c) * Math.max(2, f.carry * 0.13) * (1 - 0.25 * c);
+      } else if (this.fly.plan) {
+        // Up, down where it carried, two hops and the roll out (shotPath.ts).
+        const at = shotAt(this.fly.plan, this.fly.t - 0.25);
+        pos = at.pos;
+        lift = at.lift;
       }
       if (k >= 1 && !this.fly.done) {
         this.fly.done = true;

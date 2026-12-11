@@ -35,6 +35,8 @@ export interface GolfFlight {
   to: GolfSpot;
   putt: boolean;
   carry: number;
+  // Where it ended (the server's lie): how far it rolls in 3D (shotPath.ts).
+  lie?: string;
   // A new key starts the flight.
   key: number;
 }

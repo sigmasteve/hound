@@ -437,7 +437,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
         pending.current = r;
         // Fly to where it came down; after water or out of bounds, the next
         // shot is from r.ball (the drop, or where it was).
-        setFlight({ from: r.from, to: r.to, putt: plan.club === 'putter', carry: r.carry, key: Date.now() });
+        setFlight({ from: r.from, to: r.to, putt: plan.club === 'putter', carry: r.carry, lie: r.lie, key: Date.now() });
         setPhase('flying');
       } catch (e) {
         setPhase('aim');
