@@ -68,6 +68,7 @@ import { HoundRangeScreen } from '../screens/HoundRangeScreen';
 import { SponsorReportScreen } from '../screens/SponsorReportScreen';
 import { SponsorFinanceScreen } from '../screens/SponsorFinanceScreen';
 import { BreakawayScreen } from '../screens/BreakawayScreen';
+import { NetsScreen } from '../screens/NetsScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
 import { useChallengeCodeLinks } from '../challenges/codeLinks';
@@ -360,6 +361,7 @@ export function RootNavigator() {
                   onPlayPinball={() => navigation.navigate('Pinball', { challengeId: route.params.challengeId })}
                   onPlayRange={() => navigation.navigate('HoundRange', { challengeId: route.params.challengeId })}
                   onPlayBreakaway={() => navigation.navigate('Breakaway', { challengeId: route.params.challengeId })}
+                  onPlayNets={() => navigation.navigate('Nets', { challengeId: route.params.challengeId })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
               )}
@@ -1013,6 +1015,20 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <StepsWordProvider challengeId={route.params.challengeId}>
                   <BreakawayScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
+                  />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Nets" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Cricket Nets (0375), from the game's card or Up next. */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <NetsScreen
                     key={route.params.challengeId}
                     challengeId={route.params.challengeId}
                     onBack={() =>

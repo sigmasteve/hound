@@ -63,6 +63,7 @@ const WHO: Partial<Record<ChallengeKind, PickWho[]>> = {
   football: ['group'],
   bowling: ['group'],
   breakaway: ['group'],
+  nets: ['group'],
   titlebout: ['group'],
   doors: ['group'],
 };
@@ -93,6 +94,7 @@ const WHAT: Partial<Record<ChallengeKind, Exclude<PickWhat, '3d'>>> = {
   football: 'sports',
   bowling: 'sports',
   breakaway: 'sports',
+  nets: 'sports',
   titlebout: 'sports',
   chess: 'games',
   tictacgo: 'games',
@@ -117,6 +119,7 @@ const WORDS: Partial<Record<ChallengeKind, string>> = {
   shootout: 'soccer penalty kicks football goal',
   football: 'american football punt pass kick',
   breakaway: 'football kickoff return run',
+  nets: 'cricket nets batting bowling learn over india',
   bout: 'boxing punch',
   titlebout: 'boxing punch belt',
   rally: 'badminton tennis',

@@ -231,6 +231,10 @@ export function toChallengeCard(
     // The runs live in breakaway_runs, on the detail screen.
     stat = '12';
     statLabel = 'tacklers · best run a day counts';
+  } else if (challenge.kind === 'nets') {
+    // The overs live in nets_overs, on the detail screen.
+    stat = '6';
+    statLabel = 'balls an over · best over a day counts';
   } else if (challenge.kind === 'shootout') {
     // The goals live in shootout_players, on the detail screen.
     stat = '20';

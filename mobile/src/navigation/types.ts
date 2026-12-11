@@ -132,6 +132,8 @@ export type RootStackParamList = {
   PuttPutt: { challengeId: string };
   // Breakaway's kickoff return (0334): 3D on 1.3.0, 2D before.
   Breakaway: { challengeId: string };
+  // Cricket Nets (0375): an over a day, with its lesson.
+  Nets: { challengeId: string };
   // Hound Pinball's table, in 3D (0353).
   Pinball: { challengeId: string };
   // Hound Range's bay (0365).

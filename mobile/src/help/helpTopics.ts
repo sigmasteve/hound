@@ -565,6 +565,22 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       ],
     },
     {
+      id: 'nets',
+      section: 'challenges',
+      title: 'Cricket Nets',
+      summary: 'Learn cricket an over a day: a short lesson, then 6 balls to face. Move points open more overs; your best over each day counts.',
+      steps: [
+        'A Global Hound Challenge, usually a week, sometimes for people in some countries only. Join in its first 3 days. It plays on every version of Hound.',
+        'Each day has a lesson: guarding your stumps, fours and sixes, reading the length, spin, and how you’re out. The last-but-one day you bowl, and the last day is the super over, which counts double.',
+        'An over is 6 balls. Tap Bowl it, look up for the 3-2-1, watch where the ball bounces, then tap it as it reaches your bat. Where you tap is the shot and when you tap is the timing: early goes to the leg side, late to the off side. Don’t tap and you leave it, which is safe when it’s wide of the stumps.',
+        'An over scores its runs (1, 2, 4 along the ground to the rope, 6 over it), and each wicket takes 5 off. On the bowling day you pick pace, spin or a yorker, tap where it should bounce and let it go as the ring meets the circle: you start with 30, their runs come off it and each wicket adds 10.',
+        'One over a day is free, and every 2,500 Move points opens another, up to 3. 1,500 strength Move points give you power (more sixes) and 1,500 cardio a steady eye (your timing counts closer). Move points are your steps plus every workout and activity.',
+        'Each day counts your best over, and the board adds the days; ties go to more sixes.',
+        'With Training on (the game’s own setting), each day opens with the lesson, comparisons for anyone who knows baseball, and every ball explained in plain words.',
+        'The leaderboard shows the top 25, your friends and your club. At the end, 1st gets 500 Bones, 2nd 300, 3rd 200 and 4th to 10th 100 each (the game can set its own), and every six pays 5.',
+      ],
+    },
+    {
       id: 'shootout',
       section: 'challenges',
       title: 'Hound Shootout',

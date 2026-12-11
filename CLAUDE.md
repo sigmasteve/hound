@@ -218,6 +218,40 @@ reuses Baseball's `Batter` and `Figure`, and the 3-2-1 and tap marks from
 `baseballSwing.tsx`. The match card's ground (`CricketGround`) stays
 behind the batter.
 
+Cricket Nets (0374/0375, `NetsScreen.tsx`, kind `nets`, Global only;
+Steve, Dec 2026: "build it as a global and regional challenge ... with a
+switch on 'training', on/off per challenge. I want to be able to create
+one for my users in India and be able to let them validate it first,
+before making it a more global game"; mock-ups Nets1-5 on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY) teaches cricket an over a day.
+It's Cricket by hand's screen and controls (the pitch, `GroundArt`,
+`ballAt`, `P()` and the rest exported from `CricketPlayScreen.tsx`, with a
+net down each side and only the keeper), so whoever learns here can play a
+match the same way: change them together. Each day has a lesson
+(`nets_lesson`: basics, boundaries, length, spin, out, round again on a
+long Nets; the last-but-one day you bowl, the last is the super over,
+`nets_config.super_mult`), and the server bowls the over to fit it
+(`nets_delivery`, seeded per challenge, day, over and ball, the same for
+everyone) and judges every ball with team Cricket's rules
+(`cricket_shot_outcome`, `cricket_delivery_outcome`). An over is 6 balls:
+batting scores its runs less 5 a wicket, bowling 30 less their runs plus 10
+a wicket, ×2 on the super over; a day counts its best over and the board
+adds the days, ties to sixes. One over a day is free, +1 per 2,500 Move
+points up to 3; 1,500 strength is power, 1,500 cardio a steady eye (timing
+counts 20% closer): all `nets_config`, Admin's, and each over keeps the
+numbers it was played with. Training (`nets_games.training`, on unless
+off: Create → Global's Training switch, or the admin's switch on the
+game's card, `nets_set_training`) changes only the words: the day's lesson
+card over the pitch before the first ball (`nets/lessons.ts`, a baseball
+comparison and the words to know; `note_nets_lesson` counts seen and
+closed), and each ball explained in plain words under the pitch
+(`explainShot`, `explainBowl`). Regional is a Global's Who sees it (0351).
+Every player's day turns over at their own midnight, and a Global for
+some countries opens at theirs (0376). Prizes 500/300/200, 100 for 4th-10th, 5 Bones a six.
+Admin → Overview → Games → Cricket Nets (`admin_nets_overview`: each game
+with Training and countries, by country, each lesson seen / closed, and
+how many went on to a team Cricket match).
+
 Hound Roulette's wheel (0236, `RouletteScreen.tsx`) is a flat wheel, not
 a field: the server picks the slot (`roulette_segment`, seeded) and the
 wheel only turns to it, so the slots' order in `challenges/roulette.ts`
@@ -888,7 +922,7 @@ challenge's own sponsor (0111/0203).
 ## The leaderboard from inside a game
 
 The newer games (Kennel Lanes, Hound Pinball, Hound Range, Putt-Putt, Ramp
-Roll, Breakaway) open their board over the game (Steve, Dec 2026: "How do I
+Roll, Breakaway, Cricket Nets) open their board over the game (Steve, Dec 2026: "How do I
 see the leaderboard from these screens ... unless you go in through
 challenges"): the place on the game's strip ("3rd of 30") is a button with
 "Board ›" (`BoardButton` in `components/GameBoard.tsx`), opening
@@ -917,7 +951,8 @@ Breakaway (`breakaway/howTo.tsx`, over the field before a run),
 Putt-Putt (`puttPutt/howTo.tsx`, over the course, its ? top right), Ramp
 Roll (`components/ramp/howTo.tsx`, over the lane while ready), Hound
 Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
-(`range/howTo.tsx`, over the range while ready), and in
+(`range/howTo.tsx`, over the range while ready), Cricket Nets
+(`nets/howTo.tsx`, over the pitch while ready, after the day's lesson), and in
 3D the Shootout (`shootout/howTo.tsx`) and Golf (`golf3d/howTo.tsx`) have
 one. Steve: every new interactive game gets one.
 
@@ -1410,6 +1445,13 @@ ideas are the doc claude.ai/artifact/LVgpiNqreyzHr7vw1koiU9):
   "🇮🇳 For India"), Try this and new users' first games
   (`auto_join_candidates`), and a trigger lets only them join (admins too).
   Join's cards say how many are playing in your country (`local_count`).
+  It opens at their midnight (0376, `challenge_align_to_audience`, run by
+  `admin_set_challenge_audience`; Steve, Dec 2026: "Can India's day start
+  at their midnight instead?"): until it opens, starts_at is the first
+  midnight of its first day in their time zones and ends_at the last
+  midnight after its last day, joining closing as many days in; Everyone
+  puts it back on the creator's midnight. Each player's day was already
+  their own date (start_day, 0085), so only day 1 opened late before.
 - Your country on the boards: a challenge's board gets a "🇨🇦 Canada" tab
   beside Everyone once 5 of its players are in your country
   (`challenge_country_board`), with your worldwide place under it; prizes
