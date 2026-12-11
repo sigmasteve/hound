@@ -160,11 +160,13 @@ export function disposeTree(o: THREE.Object3D) {
     const mesh = m as THREE.Mesh;
     if (mesh.geometry) mesh.geometry.dispose();
     const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-    else if (mat) {
-      const map = (mat as THREE.MeshBasicMaterial).map;
-      if (map) map.dispose();
-      mat.dispose();
+    // Each material's own textures too (a box can have one a face, and a
+    // surface a normal map: three/texKit.ts).
+    for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+      const sm = x as THREE.MeshStandardMaterial;
+      sm.map?.dispose();
+      sm.normalMap?.dispose();
+      x.dispose();
     }
   });
 }

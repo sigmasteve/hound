@@ -138,7 +138,8 @@ ever change.
   the meters.
 - Who swings (Golf, Putt-Putt, Hound Range in 3D): the same golfer pick
   (`GolferPicker`, `three/golferPref.ts`); a new 3D golf-like game uses it
-  too, and so does who bats in the 3D ballpark (the Derby, Baseball).
+  too, and so does who bats in the 3D ballpark (the Derby, Baseball) and who
+  shoots in H-O-R-S-E in 3D.
 
 ## Sports fields are 2.5D
 
@@ -181,6 +182,63 @@ chair in the lane. The parking lot and the rooftop have their own outside
 scene (the street, a HOUND billboard, the gym's lit window). The court
 never scrolls away: only the options under it scroll, and the meter and
 Shoot stay pinned (Steve's ask).
+
+H-O-R-S-E in 3D (Steve, Dec 2026: "Now do H-O-R-S-E in 3D"): on a 1.3.0
+build (`HAS_3D`) by default, a 3D switch in the header kept on the phone
+(`hound.horse.3d`), 2D before; no server change. `horse3d/horseWorld.ts`
+(plain three.js behind `Horse3D.tsx`'s lazy require, `horseUi.ts`): the
+gym's half court in feet (`geom.ts`: x = u × 25, z = v × 47 from the
+baseline, the rim 10 ft up over `BASKET_V`), the wood floor and its lines,
+the painted lane, the basket with its glass, rim and a net a swish shakes,
+the stand behind the basket full of fans, the scoreboard hung over the
+baseline with both players' letters in dots, the bench, the day's chair,
+the rafters' catwalk; the lot and the roof are a street scene of their own
+(`EXT`: the gym's brick wall and lit window with a hoop inside, the HOUND
+billboard, the lot and the building across the road). Who shoots is the
+golf games' pick (your hound with the ball, or a man or a woman in
+golfer3d.ts's jump shot, `setShoot`; 0378 lets `note_golfer` take
+'horse'). Aiming is from above half court like the 2D court: a tap is read
+through geom.ts's overview camera (`unprojectFloor`; the stands and rafters
+rings through `projectOverview`), the world drawing through the same
+`OVERVIEW` and `fovFor`, so change them together. The shot is from behind
+the shooter (`shotCam`), the ball through each call in order (`legs3D`,
+geom.ts, the 2D `legsFor`'s idea in feet; `legsTiming` gives the screen
+its banner time), and the setter's make shows as dots while you match it.
+Shoot with: Meter | Swipe (Steve, Dec 2026: "swipe to shoot as the camera
+moves around the court, and the ball arcs into the rim ... like baseball
+swing, keep the meter as well"; `horse3d/shootWith.tsx`, kept on the phone,
+the meter the default, the swipe 3D only): Shoot, then flick up on the
+court; how hard the flick ends (`endSpeed`, against `flickFor`, firmer from
+farther out) and drifting off straight add up to the meter's own 0..1
+mark (`swipeToMark`), so the server gets the same number either way. A
+swish drops clean, another make rolls round the rim and in, a miss in the
+green rims out (`legs3D`'s `RimWay`), and from the floor or the bench the
+camera swings round the court to the rim as the ball arcs.
+From the lot or the roof (Steve, Dec 2026: "something amazing for shots from
+outside the arena ... follow the ball in a cinematic way from outside into the
+gym"), the camera leaves the shooter's shoulder and chases the ball across the
+street (off the billboard too), closing in until the lit window fills the
+picture and its light flashes; then it's inside, under the same window high
+on the gym's far wall (`IN_WIN`), riding the ball down in slow motion and
+easing round to the side as it drops into the real rim (a swish, or the rim
+roll), with a comet tail behind it (`outsideCam`, `windowAt` in geom.ts;
+legs3D's make from outside goes window, then `IN_WIN` to the rim). A miss is
+chased to the wall and watched off the brick.
+Surfaces with texture (Steve, Dec 2026: "they look more 2D within a 3D
+world. We should have more texture, lanes on parking lot, buildings looking
+like it"): `three/texKit.ts` paints them on the phone, no image files: brick
+and cinderblock with normal maps, asphalt, concrete, a hardwood court and
+building fronts with windows (`facade`), each a known size in feet so a face
+fits it (`faceMat`, `boxMats`: a material a face, so bricks are one size on
+every side). One noise field is shared and each surface is made once a session
+(about 0.9 s for H-O-R-S-E's set without a JIT, so keep new ones cheap and
+cached). H-O-R-S-E's gym (maple floor, block walls) and street (the lot's
+stalls, wheel stops, arrows, light poles and cars on wheels; curbs, the road's
+double yellow and a crosswalk; brick gym with a stone-framed window and glass
+doors; windowed buildings and a skyline; sun shadows) use it first; a new 3D
+world uses it rather than flat colours. `disposeTree` frees each material's
+map and normal map, arrays too.
+How to play in 3D (`horse3d/howTo.tsx`).
 
 Since 0231 batting is for real: the pitch crosses somewhere (px, py in
 half-widths of the zone; `components/baseballSwing.tsx`) and you tap where
@@ -501,7 +559,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby and Baseball) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball and H-O-R-S-E) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -983,8 +1041,9 @@ Roll (`components/ramp/howTo.tsx`, over the lane while ready), Hound
 Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 (`range/howTo.tsx`, over the range while ready), Cricket Nets
 (`nets/howTo.tsx`, over the pitch while ready, after the day's lesson), and in
-3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`) and the
-Home Run Derby (`ballpark/howTo.tsx`) have one. Steve: every new interactive game gets one.
+3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`), the
+Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
+have one. Steve: every new interactive game gets one.
 
 ## Miles challenges
 

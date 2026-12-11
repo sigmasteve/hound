@@ -37,7 +37,7 @@ export function GolferPicker({ game, style }: { game: GolferGame; style?: object
         <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close">
           <Pressable style={styles.sheet} onPress={() => {}}>
             <Text style={styles.title}>Who swings?</Text>
-            <Text style={styles.note}>The same in Golf, Putt-Putt, Hound Range, the Home Run Derby and Baseball. Only the picture changes: every shot and swing plays the same.</Text>
+            <Text style={styles.note}>The same in Golf, Putt-Putt, Hound Range, the Home Run Derby, Baseball and H-O-R-S-E. Only the picture changes: every shot and swing plays the same.</Text>
             <View style={styles.row}>
               {(['hound', 'man', 'woman'] as GolferKind[]).map((k) => {
                 const on = pref.kind === k;

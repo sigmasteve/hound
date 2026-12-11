@@ -37,7 +37,7 @@ export function GolferAdminCard({ onChanged }: { onChanged?: (o: GolferOverview)
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Who swings in 3D golf</Text>
-      <Text style={styles.note}>Golf, Putt-Putt, Hound Range, the Home Run Derby and Baseball in 3D: your hound (where everyone starts), a man or a woman. Only the picture: every shot plays the same.</Text>
+      <Text style={styles.note}>Golf, Putt-Putt, Hound Range, the Home Run Derby, Baseball and H-O-R-S-E in 3D: your hound (where everyone starts), a man or a woman. Only the picture: every shot plays the same.</Text>
       {data === undefined ? (
         <ActivityIndicator color={colors.accent} />
       ) : data === null ? (
