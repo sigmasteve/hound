@@ -425,7 +425,8 @@ export function MoveScreen({
                         {byHound(i) && <HoundBadge />}
                       </View>
                       <Text style={styles.small} numberOfLines={1}>
-                        {i.minutes} min · {fromHealth ? (i.app ?? 'Watch or Health') : itemTag(i)}
+                        {/* Counted reps (0373) are scored by the rep: say how many. */}
+                        {i.reps != null && i.kind !== 'covered' ? `${i.reps} reps · ${i.minutes} min · ✓ Counted` : `${i.minutes} min · ${fromHealth ? (i.app ?? 'Watch or Health') : itemTag(i)}`}
                         {i.prs > 0 ? ` · ${i.prs} new best` : ''}
                       </Text>
                       {how && (

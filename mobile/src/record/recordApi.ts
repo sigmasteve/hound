@@ -59,12 +59,16 @@ export async function finishRecording(p: {
 export interface RepConfig {
   poseModelUrl: string;
   cameraEnabled: boolean;
+  // Move points a rep, by exercise name (0373), and 'other'.
+  perRep: Record<string, number>;
 }
+const perRepOf = (v: any): Record<string, number> =>
+  Object.fromEntries(Object.entries<any>(v ?? {}).map(([k, n]) => [k, Number(n) || 0]));
 
 export async function getRepConfig(): Promise<RepConfig | null> {
   try {
     const d = await rpc<any>('my_rep_config');
-    return d ? { poseModelUrl: String(d.pose_model_url), cameraEnabled: d.camera_enabled !== false } : null;
+    return d ? { poseModelUrl: String(d.pose_model_url), cameraEnabled: d.camera_enabled !== false, perRep: perRepOf(d.per_rep) } : null;
   } catch {
     return null;
   }
@@ -173,15 +177,15 @@ export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null
         exercises7d: (p.exercises_7d ?? []).map((e: any) => ({ exercise: String(e.exercise), sets: num(e.sets), reps: num(e.reps) })),
         events7d: Object.fromEntries(Object.entries<any>(p.events_7d ?? {}).map(([k, v]) => [k, num(v)])),
       },
-      config: { poseModelUrl: String(d?.config?.pose_model_url ?? ''), cameraEnabled: d?.config?.camera_enabled !== false },
+      config: { poseModelUrl: String(d?.config?.pose_model_url ?? ''), cameraEnabled: d?.config?.camera_enabled !== false, perRep: {} },
     };
   } catch {
     return null;
   }
 }
 
-export async function adminSetRepConfig(url: string | null, cameraEnabled: boolean | null): Promise<void> {
-  await rpc('admin_set_rep_config', { p_url: url, p_camera: cameraEnabled });
+export async function adminSetRepConfig(url: string | null, cameraEnabled: boolean | null, perRep?: Record<string, number>): Promise<void> {
+  await rpc('admin_set_rep_config', { p_url: url, p_camera: cameraEnabled, ...(perRep ? { p_per_rep: perRep } : {}) });
 }
 
 export function recordRepsSummary(o: RecordRepsOverview): string {

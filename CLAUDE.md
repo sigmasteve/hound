@@ -1139,7 +1139,14 @@ top of Move, which becomes "Your walk is recording" while one is going).
   `HAS_HEALTH_WRITE`, 1.3.0).
 - Counting reps (`reps/RepsScreen.tsx`): a strength session (ref 'reps')
   finished with its sets, so Move points, bests and the strength goal come
-  from `move_session_finish`; `note_rep_counts` keeps how each set was
+  from `move_session_finish`; its Move points are by the rep, not the minute
+  (0373, Steve, Dec 2026: "1200 is WAY too many for 45 squats ... it should
+  be based on reps not time": each set's reps × `rep_config.per_rep` for its
+  exercise, Squats 8, Push-ups 8, Lunges 8, Sit-ups 5, Shoulder press 5,
+  Jumping jacks 4, Dumbbell curls 4, Other 5, at most a rep a second of the
+  session; `rep_points`, kept as `workout_history.rep_pts` / `reps`, which
+  `move_day_items` pays instead of minutes × rate; Admin sets them on Record &
+  reps; Move's row says "45 reps"); `note_rep_counts` keeps how each set was
   counted and what −1 / +1 fixed. The counters are pure
   (`reps/repCount.ts`): the phone's motion (`motionStep`, the
   acceleration along gravity, peaks 0.6 s apart) and the camera's pose

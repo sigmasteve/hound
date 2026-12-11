@@ -237,7 +237,8 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
               <LightningIcon size={22} color={colors.green} weight="bold" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.strong}>{result.pts.toLocaleString()} Move points</Text>
-                <Text style={styles.small}>{result.minutes} minutes of strength, timed in Hound</Text>
+                {/* 0373: by the rep, not the minute. */}
+                <Text style={styles.small}>For your {total} reps, counted in Hound</Text>
               </View>
             </View>
           )}
