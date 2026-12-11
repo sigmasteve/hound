@@ -1157,7 +1157,16 @@ top of Move, which becomes "Your walk is recording" while one is going).
   changes, and "most people wouldn't realize to turn to the side"): the
   depth is the knee's bend or the drop of the shoulders and hips from where
   you stand, in torso lengths, whichever says more, and the hips must drop
-  too, so a bow doesn't count. The camera
+  too, so a bow doesn't count. Push-ups the same way (`pushDepth`; Steve,
+  Dec 2026: "Not counting", the phone on the floor in front of him): how
+  much of the gap between the shoulders and the wrists has closed since the
+  top of the rep, or the elbow's bend if that says more; the wrists are the
+  anchor (if they move, it isn't read). Close to the phone you fill the
+  picture at the bottom and the points go, so a push-up past halfway that
+  leaves the picture counts as having reached the bottom once you come back
+  up. Too close (shoulders over 42% of the frame, or gone just after they
+  were wide) says so: the chip reads "Too close: back up" and the coach
+  says it once (the 'close' line in `coach.ts`). The camera
   (`reps/PoseCamera.tsx`, VisionCamera 5's frame processor running MoveNet
   through react-native-fast-tflite) and the model (`reps/poseModel.ts`,
   downloaded once from `rep_config.pose_model_url`) load only behind
