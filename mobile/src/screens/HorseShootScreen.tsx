@@ -132,6 +132,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const [live, setLive] = useState<HorseLive | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [spot, setSpot] = useState<HorseSpot>({ kind: 'floor', u: 0, v: 0.66 });
+  const lastFloor = useRef<HorseSpot>({ kind: 'floor', u: 0, v: 0.66 });
   const [calls, setCalls] = useState<HorseCall[]>([]);
   const [phase, setPhase] = useState<Phase>('aim');
   const [msg, setMsg] = useState('');
@@ -362,6 +363,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
     }
     // Keep only the calls that still fit the scene.
     setCalls((cs) => cs.filter((c) => callFits(c, s)));
+    if (s.kind === 'floor') lastFloor.current = s;
     setSpot(s);
     setLastM(null);
     setBanner(null);
@@ -777,10 +779,43 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             </View>
           )}
 
+          {/* Where you shoot from, on the court itself (Steve, Dec 2026: "I cannot
+              see the options, should they be somewhere else, maybe on screen"):
+              the floor (or the bench), then the spots past the court, locked
+              until a big enough day. */}
+          {myTurn && !matching && phase === 'aim' && !howTo.open ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.spotRow} contentContainerStyle={styles.spotRowBody} keyboardShouldPersistTaps="handled">
+              {[{ kind: 'floor', name: shot.spot.kind === 'bench' ? 'Bench' : 'Floor', need: 0, unlocked: true, feet: 0 }, ...unlocks].map((u) => {
+                const on = u.kind === 'floor' ? shot.spot.kind === 'floor' || shot.spot.kind === 'bench' : shot.spot.kind === u.kind;
+                const shut = !u.unlocked;
+                const short = u.kind === 'floor' ? u.name : u.kind === 'stands' ? 'Stands' : u.kind === 'rafters' ? 'Rafters' : u.kind === 'lot' ? 'Parking lot' : 'Rooftop';
+                return (
+                  <Pressable
+                    key={u.kind}
+                    onPress={() => (u.kind === 'floor' ? (shot.spot.kind === 'floor' || shot.spot.kind === 'bench' ? undefined : pickSpot(lastFloor.current)) : pickSpot({ kind: u.kind as HorseFarKind }))}
+                    style={[styles.spotPill, on && styles.spotPillOn, shut && !on && { opacity: 0.6 }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on, disabled: shut }}
+                    accessibilityLabel={shut ? `${short}: a ${u.need / 1000}K day unlocks it` : short}
+                  >
+                    <Text style={[styles.spotPillText, on && { color: '#161826' }]} numberOfLines={1}>
+                      {shut ? `🔒 ${short} · ${u.need / 1000}K` : on ? `${short} · ${Math.round(fresh?.feet || feetOf(shot.spot))} ft` : short}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : (
           <Text style={[styles.chip, { left: 8 }]} numberOfLines={2}>
             {`${fresh?.spotName || spotName(shot.spot).replace(/^From the /, '').replace(/^From /, '').replace(', through the gym window', '').replace(/^./, (c) => c.toUpperCase())} · ${Math.round(fresh?.feet || feetOf(shot.spot))} ft`}
           </Text>
-          <Text style={[styles.chip, { right: 8, color: '#ffd8b0' }]}>{starText(stars)}</Text>
+          )}
+          <Text style={[styles.chip, { right: 8, color: '#ffd8b0' }, myTurn && !matching && phase === 'aim' && !howTo.open && { top: 44 }]}>{starText(stars)}</Text>
+          {Three && phase === 'aim' && !howTo.open && (
+            <View style={styles.bottomRight}>
+              <ShootWithSwitch mode={shootWith} onChange={setShootWith} onCourt />
+            </View>
+          )}
           {banner && (
             <View pointerEvents="none" style={[styles.banner, { backgroundColor: banner.good ? '#ffd8b0' : '#e9e9ed' }]}>
               <Text style={styles.bannerText}>{banner.text}</Text>
@@ -793,13 +828,9 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
           )}
         </Pressable>
 
-        {/* Only the options scroll. */}
-        <ScrollView style={styles.options} contentContainerStyle={styles.optionsBody} keyboardShouldPersistTaps="handled">
-          <Text style={styles.callLine}>
-            {matching ? `${themName} called: ` : myTurn ? 'Your call: ' : 'The call: '}
-            {description}
-          </Text>
-          <View style={styles.chips}>
+        {/* The calls: one row right under the court, always in view; it
+            scrolls sideways when they don't all fit. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.callRow} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
             {visibleCalls.map((c) => {
               const on = shot.calls.includes(c.id);
               const locked = matching || !myTurn || phase !== 'aim';
@@ -818,41 +849,23 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
                 </Pressable>
               );
             })}
-          </View>
+        </ScrollView>
+
+        {/* Only the rest scrolls. */}
+        <ScrollView style={styles.options} contentContainerStyle={styles.optionsBody} keyboardShouldPersistTaps="handled">
+          <Text style={styles.callLine}>
+            {matching ? `${themName} called: ` : myTurn ? 'Your call: ' : 'The call: '}
+            {description}
+          </Text>
           {!matching && (
             <Text style={styles.small}>
               {CHAIN.filter((c) => shot.calls.includes(c)).length > 1 ? 'Calls chain in order: off the floor, off the scoreboard, off the glass. ' : ''}Tap anywhere on the floor to move your spot.
             </Text>
           )}
 
-          <View style={{ gap: 2 }}>
-            <Text style={styles.section}>BEYOND THE COURT · A BIG DAY UNLOCKS THEM FOR THE GAME</Text>
-            <Text style={styles.small}>
-              Today {formatSteps(live.steps)} · best day {formatSteps(Math.max(live.bestDay, live.steps))}
-            </Text>
-          </View>
-          <View style={styles.farGrid}>
-            {unlocks.map((u) => {
-              const on = shot.spot.kind === u.kind;
-              const shut = !u.unlocked;
-              return (
-                <Pressable
-                  key={u.kind}
-                  onPress={() => pickSpot({ kind: u.kind as HorseFarKind })}
-                  style={[styles.farCard, on && styles.farCardOn, shut && !on && { opacity: 0.55 }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on, disabled: shut }}
-                >
-                  <Text style={[styles.farName, on && { color: '#161826' }]} numberOfLines={2}>
-                    {u.name}
-                  </Text>
-                  <Text style={[styles.farSub, on && { color: 'rgba(22,24,38,0.75)' }]}>
-                    {shut ? `🔒 a ${u.need / 1000}K day unlocks it` : `${u.feet || farOf(u.kind)?.feet || ''} ft · unlocked for this game`}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Text style={styles.small}>
+            Past the court: stands 4K, rafters 7K, parking lot 10K, rooftop 15K, a day's Move points unlocks it for the game. Today {formatSteps(live.steps)} · best day {formatSteps(Math.max(live.bestDay, live.steps))}
+          </Text>
 
           {live.stakes && (
             <View style={styles.stakes}>
@@ -871,7 +884,6 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
         </ScrollView>
 
         {/* Pinned: the meter, Shoot and the message. */}
-        {Three && <ShootWithSwitch mode={shootWith} onChange={setShootWith} disabled={phase !== 'aim'} />}
         <View style={styles.meter} accessibilityLabel={`Meter: the green is ${Math.round(w * 100)}% wide`}>
           <View style={[styles.band, { backgroundColor: '#e5484d', left: 0, width: '100%' }]} />
           <View style={[styles.band, { backgroundColor: '#e0a94f', left: `${Math.max(0, 0.5 - w) * 100}%`, width: `${Math.min(1, 2 * w) * 100}%` }]} />
@@ -897,7 +909,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             {actLabel}
           </Text>
         </Pressable>
-        <Text style={styles.msg} numberOfLines={3}>
+        <Text style={styles.msg} numberOfLines={2}>
           {msg}
         </Text>
       </View>
@@ -1162,17 +1174,18 @@ function makeStyles(colors: Palette) {
     options: { flex: 1, minHeight: 60, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.text, 0.1) },
     optionsBody: { gap: 8, paddingVertical: 6 },
     callLine: { fontFamily: font.headingSemibold, fontSize: 13, lineHeight: 18, color: colors.text },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    chips: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+    callRow: { flexGrow: 0, flexShrink: 0 },
+    spotRow: { position: 'absolute', top: 6, left: 0, right: 0 },
+    spotRowBody: { gap: 5, paddingHorizontal: 8 },
+    spotPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: 'rgba(15,17,28,0.82)' },
+    spotPillOn: { backgroundColor: '#ffd8b0' },
+    spotPillText: { fontFamily: font.headingSemibold, fontSize: 12, color: '#fff' },
+    bottomRight: { position: 'absolute', right: 8, bottom: 8 },
     callChip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: colors.surface },
     callChipOn: { backgroundColor: '#ffd8b0' },
     callText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
     callHint: { fontSize: 12, color: withAlpha(colors.text, 0.65) },
-    section: { fontFamily: font.headingSemibold, fontSize: 11, letterSpacing: 0.7, color: withAlpha(colors.text, 0.6) },
-    farGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    farCard: { width: '48.5%', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: colors.surface },
-    farCardOn: { backgroundColor: '#ffd8b0' },
-    farName: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
-    farSub: { fontSize: 11, color: withAlpha(colors.text, 0.7), marginTop: 1 },
     stakes: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: 'rgba(255,216,176,0.1)', borderWidth: 1, borderColor: 'rgba(255,216,176,0.35)' },
     stakesText: { flex: 1, fontSize: 12.5, lineHeight: 17, color: colors.text },
     meter: { height: 30, borderRadius: 15, overflow: 'hidden', position: 'relative' },
@@ -1182,6 +1195,6 @@ function makeStyles(colors: Palette) {
     act: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
     actOff: { backgroundColor: withAlpha(colors.text, 0.1) },
     actText: { fontFamily: font.headingSemibold, fontSize: 17, color: '#161826', textAlign: 'center' },
-    msg: { fontSize: 12, lineHeight: 16, color: withAlpha(colors.text, 0.75), height: 48 },
+    msg: { fontSize: 12, lineHeight: 16, color: withAlpha(colors.text, 0.75), height: 32 },
   });
 }

@@ -180,8 +180,15 @@ through `project()`, with the stand and the scoreboard (both players'
 letters) behind the basket, the bench on the right sideline and the day's
 chair in the lane. The parking lot and the rooftop have their own outside
 scene (the street, a HOUND billboard, the gym's lit window). The court
-never scrolls away: only the options under it scroll, and the meter and
-Shoot stay pinned (Steve's ask).
+never scrolls away, and the meter and Shoot stay pinned (Steve's ask). The
+choices are in view too (Steve, Dec 2026, a recording of the options
+squeezed into two lines: "I cannot see the options, should they be
+somewhere else, maybe on screen"): where you shoot from is a row of pills
+along the top of the court (Floor or Bench, Stands, Rafters, Parking lot,
+Rooftop, a lock and the K a day needs on the ones not yet open), the calls
+one row of chips right under it (sideways when they don't fit), and in 3D
+Shoot with sits in the court's bottom right; only the call's words, the
+day's Move points, the stakes and the last shot scroll.
 
 H-O-R-S-E in 3D (Steve, Dec 2026: "Now do H-O-R-S-E in 3D"): on a 1.3.0
 build (`HAS_3D`) by default, a 3D switch in the header kept on the phone
@@ -223,7 +230,14 @@ on the gym's far wall (`IN_WIN`), riding the ball down in slow motion and
 easing round to the side as it drops into the real rim (a swish, or the rim
 roll), with a comet tail behind it (`outsideCam`, `windowAt` in geom.ts;
 legs3D's make from outside goes window, then `IN_WIN` to the rim). A miss is
-chased to the wall and watched off the brick.
+chased toward the wall and watched off the brick from 50 ft out, a touch to
+the side (Steve's screenshots: closer, the picture was all brick). Outside,
+the aiming camera is over the shooter's right shoulder (`shotCam`), so the
+shooter stands to the left and the window is clear. From the rafters (Steve's
+screenshot: a beam hid the shooter and the catwalk the basket) the camera is
+high over the right shoulder, the catwalk a railed grate that ends at the
+shooter's feet and runs back behind them, and no beam crosses the spot; from
+the stands it's higher and closer, over the fans' heads.
 Surfaces with texture (Steve, Dec 2026: "they look more 2D within a 3D
 world. We should have more texture, lanes on parking lot, buildings looking
 like it"): `three/texKit.ts` paints them on the phone, no image files: brick

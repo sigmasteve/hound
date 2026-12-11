@@ -59,12 +59,13 @@ export function swipeToMark(pts: SwipePt[], spot: HorseSpot, h: number): number 
   return Math.max(0.02, Math.min(0.98, m));
 }
 
-// "Shoot with: Meter | Swipe", over the pinned button (3D only: the swipe
-// is read on the 3D court).
-export function ShootWithSwitch({ mode, onChange, disabled }: { mode: ShootWith; onChange: (m: ShootWith) => void; disabled?: boolean }) {
+// "Shoot with: Meter | Swipe" (3D only: the swipe is read on the 3D court).
+// onCourt: drawn over the court's corner (Steve, Dec 2026: the options had
+// no room under the court), on a dark pill so it reads over the picture.
+export function ShootWithSwitch({ mode, onChange, disabled, onCourt }: { mode: ShootWith; onChange: (m: ShootWith) => void; disabled?: boolean; onCourt?: boolean }) {
   return (
-    <View style={[styles.row, disabled && { opacity: 0.5 }]}>
-      <Text style={styles.label}>Shoot with</Text>
+    <View style={[styles.row, onCourt && styles.court, disabled && { opacity: 0.5 }]}>
+      <Text style={[styles.label, onCourt && { color: '#d6dbe8' }]}>Shoot with</Text>
       {(['meter', 'swipe'] as const).map((m) => {
         const on = mode === m;
         return (
@@ -86,6 +87,7 @@ export function ShootWithSwitch({ mode, onChange, disabled }: { mode: ShootWith;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center' },
+  court: { backgroundColor: 'rgba(15,17,28,0.82)', borderRadius: 999, paddingLeft: 10, paddingRight: 3, paddingVertical: 3 },
   label: { fontFamily: font.headingSemibold, fontSize: 12, color: '#8a92a6' },
   pill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: 'rgba(138,146,166,0.5)' },
   pillOn: { backgroundColor: '#f08a24', borderColor: '#f08a24' },
