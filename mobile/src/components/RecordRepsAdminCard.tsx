@@ -5,7 +5,8 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { adminSetRepConfig, getRecordRepsOverview, type RecordRepsOverview } from '../record/recordApi';
+import { adminSetRepConfig, getRecordRepsOverview, getRepConfig, type RecordRepsOverview } from '../record/recordApi';
+import { EXERCISES } from '../reps/repCount';
 
 // Admin → Overview → Fitness → Record & reps (0317): who records walks,
 // runs, hikes and rides from Hound, who counts reps and how, what went
@@ -16,10 +17,18 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
   const [data, setData] = useState<RecordRepsOverview | null | undefined>(undefined);
   const [url, setUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  // Move points a rep (0373), as typed, and as saved.
+  const [perRep, setPerRep] = useState<Record<string, string>>({});
+  const [savedPerRep, setSavedPerRep] = useState<Record<string, number>>({});
 
   const onLoadedRef = useRef(onLoaded);
   onLoadedRef.current = onLoaded;
   const load = useCallback(() => {
+    getRepConfig().then((c) => {
+      if (!c) return;
+      setSavedPerRep(c.perRep);
+      setPerRep(Object.fromEntries(Object.entries(c.perRep).map(([k, v]) => [k, String(v)])));
+    });
     getRecordRepsOverview().then((d) => {
       setData(d);
       if (d) {
@@ -96,6 +105,51 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
           </Pressable>
         )}
       </View>
+      {Object.keys(savedPerRep).length > 0 && (
+        // 0373: Count reps earns by the rep (Steve: "it should be based on
+        // reps not time"), at most a rep a second of the session.
+        <View style={styles.row}>
+          <Text style={styles.value}>Move points a rep</Text>
+          <Text style={styles.label}>What Count reps pays for each rep (a step is 1), at most a rep a second. Anything not listed earns Other's.</Text>
+          {[...EXERCISES.map((e) => e.name), 'other'].map((name) => (
+            <View key={name} style={styles.switchRow}>
+              <Text style={[styles.label, { flex: 1, fontSize: 14 }]}>{name === 'other' ? 'Other' : name}</Text>
+              <TextInput
+                value={perRep[name] ?? ''}
+                onChangeText={(v) => setPerRep((p) => ({ ...p, [name]: v.replace(/[^0-9]/g, '') }))}
+                keyboardType="number-pad"
+                style={[styles.input, { width: 64, textAlign: 'center', fontSize: 15 }]}
+                accessibilityLabel={`Move points a rep, ${name}`}
+              />
+            </View>
+          ))}
+          {[...EXERCISES.map((e) => e.name), 'other'].some((n) => (perRep[n] ?? '') !== String(savedPerRep[n] ?? '')) && (
+            <Pressable
+              onPress={async () => {
+                const changed = Object.fromEntries(
+                  [...EXERCISES.map((e) => e.name), 'other']
+                    .filter((n) => perRep[n] !== '' && perRep[n] != null && Number(perRep[n]) !== savedPerRep[n])
+                    .map((n) => [n, Number(perRep[n])]),
+                );
+                setSaving(true);
+                try {
+                  await adminSetRepConfig(null, null, changed);
+                  load();
+                } catch (e) {
+                  Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              disabled={saving}
+              style={styles.btn}
+              accessibilityRole="button"
+            >
+              <Text style={styles.btnText}>{saving ? 'Saving…' : 'Save the points'}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </Card>
   );
 }

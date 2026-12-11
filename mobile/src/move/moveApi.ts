@@ -41,6 +41,8 @@ export interface MoveItem {
   pts: number;
   prs: number;
   ref: string | null;
+  // Counted reps (0373): the reps it was scored by, else null.
+  reps: number | null;
   // Steps taken during it, taken off its points (0277): they're already
   // in the day's steps.
   steps: number;
@@ -109,6 +111,7 @@ export async function getMyMove(now = new Date()): Promise<MyMove | null> {
         pts: num(i.pts),
         prs: num(i.prs),
         ref: i.ref ?? null,
+        reps: i.reps == null ? null : num(i.reps),
         steps: num(i.steps),
         effort: i.effort ? { walk: num(i.effort.walk), hr: num(i.effort.hr) } : null,
       })),
