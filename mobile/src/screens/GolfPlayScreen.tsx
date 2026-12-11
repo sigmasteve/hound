@@ -706,8 +706,11 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               />
             </View>
           )}
-          {Three && phase === 'aim' && !pull && !howTo.open && <GolferPicker game="golf" style={{ position: 'absolute', right: 10, bottom: 58 }} />}
-          {Three && phase === 'aim' && !pull && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} />}
+          {/* Who swings and How to play stay while a shot is lined up (Steve,
+              Dec 2026: "I cannot select the man or woman": they went at the
+              first pull); only a finger on the view hides them. */}
+          {Three && phase === 'aim' && !dragging && !howTo.open && <GolferPicker game="golf" style={{ position: 'absolute', right: 10, bottom: 58 }} />}
+          {Three && phase === 'aim' && !dragging && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} />}
           {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={GOLF_HOW_TO} onClose={howTo.close} />}
           {phase === 'aim' && !pull && strokes === 0 && canPlay && !putting && (
             <View style={styles.hint} pointerEvents="none">
