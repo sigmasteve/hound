@@ -9,7 +9,7 @@ import { HoopsCourt } from './HoopsCourt';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { formatSteps, spelled, type HorseShotId } from '../challenges/hoops';
-import { setHorseShot, type HorseGame, type HorsePlayer } from '../challenges/horseApi';
+import { setHorseShot, type HorseGame, type HorseLiveShot, type HorsePlayer } from '../challenges/horseApi';
 import { starText, timeLeft } from '../challenges/horseLive';
 import type { HoopsGame } from '../challenges/hoopsApi';
 import { GameDayLine, SportBonusRow, useGameDayIds } from './SportBonusRow';
@@ -39,8 +39,9 @@ export function HorseCard({
   game: HorseGame | null;
   stepsToday: number | null;
   onChanged: () => void;
-  // A hands-on game (0209): opens the shooting screen.
-  onShoot?: () => void;
+  // A hands-on game (0209): opens the shooting screen; with a shot, plays
+  // it there as the court opens (Watch).
+  onShoot?: (replay?: HorseLiveShot) => void;
 }) {
   const { sw } = useStepsWord();
   const { colors } = useTheme();
@@ -193,7 +194,7 @@ function HandsOn({
   game: HorseGame;
   styles: ReturnType<typeof makeStyles>;
   nameOf: (id: string | null) => string;
-  onShoot?: () => void;
+  onShoot?: (replay?: HorseLiveShot) => void;
   colors: Palette;
 }) {
   const live = game.live!;
@@ -203,6 +204,25 @@ function HandsOn({
   const final = game.status === 'final' || live.status === 'final';
   // Your turn: pinned to the bottom of the page (PinnedAction.tsx).
   const turnLabel = live.turn?.kind === 'match' ? 'Take your turn: match it' : 'Take your turn: set a shot';
+  // The shot to match, to watch: the set shot itself from Lately (its swish
+  // and timing), or as the turn describes it.
+  const pendingShot: HorseLiveShot | undefined = live.pending
+    ? game.recent.find((r) => r.kind === 'set' && r.made && r.at === live.pending?.at) ?? {
+        by: live.pending.by,
+        kind: 'set',
+        spot: live.pending.spot,
+        calls: live.pending.calls,
+        made: true,
+        swish: false,
+        timeout: false,
+        stars: live.pending.stars,
+        description: live.pending.description,
+        highlight: false,
+        at: live.pending.at,
+        timing: null,
+        win: null,
+      }
+    : undefined;
   const turnPinned = usePinnedAction(mine && live.canShoot && !final && onShoot ? { label: turnLabel, onPress: () => onShoot() } : null);
   const status = final
     ? game.winner
@@ -224,7 +244,14 @@ function HandsOn({
             <>
               <Text style={styles.kicker}>{live.pending.by === game.me ? 'YOUR SHOT TO MATCH' : 'THE SHOT TO MATCH'}</Text>
               <Text style={styles.big}>{live.pending.description}</Text>
-              <Text style={[styles.small, { color: '#e0a94f' }]}>{starText(live.pending.stars)}</Text>
+              <View style={styles.starsRow}>
+                <Text style={[styles.small, { color: '#e0a94f' }]}>{starText(live.pending.stars)}</Text>
+                {onShoot && (
+                  <Pressable onPress={() => onShoot(pendingShot)} style={styles.watch} accessibilityRole="button" accessibilityLabel="Watch the shot to match">
+                    <Text style={styles.watchText}>▶ Watch it</Text>
+                  </Pressable>
+                )}
+              </View>
             </>
           ) : (
             <>
@@ -245,7 +272,7 @@ function HandsOn({
           )}
           {!turnPinned && (
           <Pressable
-            onPress={onShoot}
+            onPress={() => onShoot?.()}
             disabled={!onShoot}
             style={[styles.shoot, mine && live.canShoot ? { backgroundColor: '#7fd39b' } : { backgroundColor: withAlpha(colors.text, 0.1) }]}
             accessibilityRole="button"
@@ -273,6 +300,11 @@ function HandsOn({
                   {r.highlight ? ' · Highlight, posted to Talk' : ''}
                 </Text>
               </View>
+              {onShoot && !r.timeout && (
+                <Pressable onPress={() => onShoot(r)} style={styles.watch} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Watch: ${r.description}`}>
+                  <Text style={styles.watchText}>▶ Watch</Text>
+                </Pressable>
+              )}
             </View>
           ))}
         </Card>
@@ -401,6 +433,9 @@ function makeStyles(colors: Palette) {
     track: { height: 8, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.1), overflow: 'hidden' },
     fill: { height: 8, borderRadius: 4 },
     hist: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.08) },
+    starsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+    watch: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, backgroundColor: withAlpha(colors.accent, 0.12), alignSelf: 'center' },
+    watchText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.accentActive },
     histDay: { width: 44, fontFamily: font.headingSemibold, fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     histLetter: { fontFamily: font.headingSemibold, fontSize: 12.5 },
     shoot: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },

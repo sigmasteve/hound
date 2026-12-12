@@ -125,7 +125,7 @@ function quad(a: Pt, b: Pt, peak: number, t: number): Pt {
   return { x: k * k * a.x + 2 * k * t * c.x + t * t * b.x, y: k * k * a.y + 2 * k * t * c.y + t * t * b.y };
 }
 
-export function HorseShootScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
+export function HorseShootScreen({ challengeId, onBack, replayOnOpen }: { challengeId: string; onBack: () => void; replayOnOpen?: HorseLiveShot }) {
   const { sw } = useStepsWord();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -162,6 +162,10 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const swipe = useRef<SwipePt[]>([]);
   const [trail, setTrail] = useState<SwipePt[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // Watch from the card: play that shot once the court is up (a moment, so
+  // the 3D view and the phone's 2D / 3D choice have settled).
+  const replayPending = useRef(replayOnOpen ?? null);
+  const replayRef = useRef<(r: HorseLiveShot) => void>(() => {});
 
   const load = useCallback(async () => {
     try {
@@ -560,8 +564,8 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   // Play the last shot again, a little slower: the same path the shot took
   // (its spot, calls, timing and green, 0379), from the same camera, ending
   // where you can see it drop or not.
-  const startReplay = () => {
-    const r = live?.last;
+  const startReplay = (shotToPlay?: HorseLiveShot) => {
+    const r = shotToPlay ?? live?.last;
     if (!r || r.timeout || phase !== 'aim') return;
     const timing = r.timing ?? (r.made ? 0 : 0.3);
     const win = r.win ?? w;
@@ -600,6 +604,16 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
     Animated.timing(fly, { toValue: 1, duration: total, easing: Easing.linear, useNativeDriver: false }).start();
     done(total, total - (ls.length ? ls[ls.length - 1].ms : 0));
   };
+
+  replayRef.current = startReplay;
+  const ready = !!game && !!live;
+  useEffect(() => {
+    if (!ready || !replayPending.current) return;
+    const r = replayPending.current;
+    replayPending.current = null;
+    const t = setTimeout(() => replayRef.current(r), 700);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   if (!game || !live) {
     return (
@@ -871,7 +885,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
           )}
           {phase === 'aim' && !howTo.open && live.last && !live.last.timeout && (
             <Pressable
-              onPress={startReplay}
+              onPress={() => startReplay()}
               style={[styles.replayPill, { bottom: Three ? 50 : 8 }]}
               accessibilityRole="button"
               accessibilityLabel={live.last.by === myId ? 'Replay your last shot' : `Replay ${themName}'s last shot`}
@@ -880,7 +894,10 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             </Pressable>
           )}
           {banner && (
-            <View pointerEvents="none" style={[styles.banner, { backgroundColor: banner.good ? '#ffd8b0' : '#e9e9ed' }]}>
+            // In 3D the camera ends on the rim, near the middle: the banner goes
+            // low so it doesn't cover what happened (Steve, Dec 2026: "rims
+            // out, covers the rim").
+            <View pointerEvents="none" style={[styles.banner, Three && { top: undefined, bottom: 14 }, { backgroundColor: banner.good ? '#ffd8b0' : '#e9e9ed' }]}>
               <Text style={styles.bannerText}>{banner.text}</Text>
             </View>
           )}

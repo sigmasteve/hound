@@ -1,3 +1,4 @@
+import type { HorseLiveShot } from '../challenges/horseApi';
 import type { RematchDraft } from '../challenges/rematch';
 import type { ChallengeKind } from '../data/sampleData';
 
@@ -118,7 +119,8 @@ export type RootStackParamList = {
   // Hound Chess's board (0238), or the puzzle of the day.
   Chess: { challengeId?: string; mode?: 'game' | 'puzzle' };
   // H-O-R-S-E, calling your own shots (0209).
-  HorseShoot: { challengeId: string };
+  // replay: a shot to play as the court opens (the card's Watch).
+  HorseShoot: { challengeId: string; replay?: HorseLiveShot };
   // The Home Run Derby, at the plate (0211).
   DerbyBat: { challengeId: string };
   // The Hound Shootout, at the penalty spot (0221).
