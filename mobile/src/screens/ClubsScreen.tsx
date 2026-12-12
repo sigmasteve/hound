@@ -258,7 +258,7 @@ export function ClubsScreen({
               <Text style={[styles.kicker, { color: colors.accentActive }]}>CLUB INVITES</Text>
               {invites.map((c) => (
                 <View key={c.id} style={styles.row}>
-                  <ClubBadge sport={c.sport} color={c.color} size={40} />
+                  <ClubBadge sport={c.sport} color={c.color} size={40} games={c.games} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.rowName}>{c.name}</Text>
                     <Text style={styles.rowMeta}>
@@ -283,7 +283,7 @@ export function ClubsScreen({
                 .filter((c) => !c.role)
                 .map((c) => (
                   <Pressable key={c.id} onPress={() => onOpenClub(c.id)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]} accessibilityRole="button">
-                    <ClubBadge sport={c.sport} color={c.color} size={40} />
+                    <ClubBadge sport={c.sport} color={c.color} size={40} games={c.games} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.rowName}>{c.name}</Text>
                       <Text style={styles.rowMeta} numberOfLines={2}>
@@ -319,7 +319,7 @@ export function ClubsScreen({
               ) : (
                 mine.map((c) => (
                   <Pressable key={c.id} onPress={() => onOpenClub(c.id)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]} accessibilityRole="button">
-                    <ClubBadge sport={c.sport} color={c.color} size={40} />
+                    <ClubBadge sport={c.sport} color={c.color} size={40} games={c.games} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.rowName}>{c.name}</Text>
                       <Text style={styles.rowMeta}>
@@ -385,7 +385,7 @@ export function ClubsScreen({
               ) : (
                 found.map((c) => (
                   <View key={c.id} style={styles.row}>
-                    <ClubBadge sport={c.sport} color={c.color} size={36} />
+                    <ClubBadge sport={c.sport} color={c.color} size={36} games={c.games} />
                     <Pressable style={{ flex: 1, gap: 2 }} onPress={() => onOpenClub(c.id)} accessibilityRole="button">
                       <Text style={styles.rowName}>{c.name}</Text>
                       <Text style={styles.rowMeta}>{clubMeta(c)}</Text>

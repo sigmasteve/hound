@@ -34,6 +34,8 @@ import {
   type ClubPage,
 } from '../clubs/clubsApi';
 import { CLUB_COLORS, ClubBadge, sportName } from '../clubs/clubLook';
+import { ClubGamesCard } from '../clubs/ClubGamesCard';
+import type { ChallengeKind } from '../challenges/types';
 import { formatClubCode } from '../clubs/ClubJoinCard';
 import { ClubInviteFriends } from '../clubs/ClubInviteFriends';
 import { CLUB_USERNAME_WHY, useUsernameAsk } from '../profiles/UsernameAsk';
@@ -64,6 +66,7 @@ export function ClubScreen({
   onOpenFasting,
   onOpenPackFun,
   onEdit,
+  onStartGame,
 }: {
   clubId: string;
   onBack: () => void;
@@ -74,6 +77,8 @@ export function ClubScreen({
   onOpenFasting?: () => void;
   onOpenPackFun?: (packId: string) => void;
   onEdit: () => void;
+  // Clubs for games (0386): Start a game for the club, maybe one of its games.
+  onStartGame?: (kind?: ChallengeKind) => void;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -294,7 +299,7 @@ export function ClubScreen({
       ) : (
         <ScrollView contentContainerStyle={styles.container}>
           <View style={styles.hero}>
-            <ClubBadge sport={club.sport} color={club.color} size={58} />
+            <ClubBadge sport={club.sport} color={club.color} size={58} games={club.games} />
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={[text.h2, { fontSize: 23 }]}>{club.name}</Text>
               <View style={styles.metaRow}>
@@ -353,6 +358,18 @@ export function ClubScreen({
                 <Button label={inviteOpen ? 'Hide invite' : 'Invite'} variant="secondary" small onPress={() => setInviteOpen((o) => !o)} />
               </View>
             </View>
+          )}
+
+          {/* Clubs for games (0386): the club's games first, and Start a game. */}
+          {onStartGame && (
+            <ClubGamesCard
+              clubId={clubId}
+              member={member}
+              canEdit={club.role === 'owner' || club.role === 'organizer'}
+              onStart={onStartGame}
+              onOpenChallenge={onOpenChallenge}
+              onEdit={onEdit}
+            />
           )}
 
           {member && inviteOpen && club.code && (

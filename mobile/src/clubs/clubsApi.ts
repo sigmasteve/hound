@@ -6,12 +6,24 @@ import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 // challenges to their clubs; the rest of the club sees them and joins.
 // A club never narrows who you can play with.
 
-export type ClubSport = 'running' | 'cycling' | 'walking' | 'hiking' | 'swimming' | 'mixed' | 'fasting';
+export type ClubSport = 'running' | 'cycling' | 'walking' | 'hiking' | 'swimming' | 'mixed' | 'fasting' | 'sports';
 export type ClubColor = 'orange' | 'blue' | 'green' | 'purple' | 'red' | 'teal';
 export type ClubRole = 'owner' | 'organizer' | 'member';
 
 // The kinds that can be posted to a club (club_kind_ok on the server).
-export const CLUB_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'hunt', 'bullseye', 'longshot', 'slots', 'roulette'];
+export const CLUB_KINDS: ChallengeKind[] = [
+  'steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'hunt', 'bullseye', 'longshot', 'slots', 'roulette',
+  // 0386: the newer games, and the ten that were Global only (0387).
+  'golf', 'puttputt', 'ramproll', 'pinball', 'range', 'dunk',
+  'threept', 'nets', 'breakaway', 'bowling', 'football', 'shootout', 'derby', 'titlebout', 'doors', 'packs',
+];
+
+// The games a club starts in one tap (club_start_game): nothing to pick but
+// the length. The rest open New challenge with the club set.
+export const CLUB_QUICK_KINDS: ChallengeKind[] = [
+  'dunk', 'threept', 'range', 'puttputt', 'pinball', 'ramproll', 'bowling', 'breakaway', 'football', 'shootout', 'derby', 'nets', 'titlebout',
+  'steps', 'doors', 'packs', 'slots', 'roulette', 'longshot', 'bullseye',
+];
 
 export interface Club {
   id: string;
@@ -23,6 +35,8 @@ export interface Club {
   isPublic: boolean;
   // A Hound club (0262): open to everyone, no member cap, featured.
   hound: boolean;
+  // The club's games (0386): they head its page; the first sets its badge.
+  games: ChallengeKind[];
   members: number;
   // Null when you're not in it.
   role: ClubRole | null;
@@ -101,6 +115,7 @@ function toClub(d: any): Club {
     color: d.color ?? 'orange',
     isPublic: !!d.is_public,
     hound: !!d.hound,
+    games: ((d.games ?? []) as string[]).filter((k) => (CLUB_KINDS as string[]).includes(k)) as ChallengeKind[],
     members: Number(d.members ?? 0),
     role: d.role ?? null,
     muted: !!d.muted,
@@ -176,6 +191,9 @@ export async function searchClubs(query: string, sport: ClubSport | null): Promi
   return ((await rpc<any[]>('search_clubs', { p_query: query, p_sport: sport })) ?? []).map(toClub);
 }
 
+// A server before 0386 has no p_games: try with the games, then without.
+const noGamesYet = (e: unknown) => e instanceof Error && /p_games|Could not find the function/i.test(e.message);
+
 export async function createClub(input: {
   name: string;
   sport: ClubSport;
@@ -183,27 +201,157 @@ export async function createClub(input: {
   description: string;
   color: ClubColor;
   isPublic: boolean;
+  games?: ChallengeKind[];
 }): Promise<{ id: string; code: string }> {
-  const d = await rpc('create_club', {
+  const args = {
     p_name: input.name,
     p_sport: input.sport,
     p_city: input.city,
     p_description: input.description,
     p_color: input.color,
     p_public: input.isPublic,
-  });
+  };
+  let d: any;
+  try {
+    d = await rpc('create_club', { ...args, p_games: input.games ?? [] });
+  } catch (e) {
+    if (!noGamesYet(e)) throw e;
+    d = await rpc('create_club', args);
+  }
   return { id: d.id, code: d.code };
 }
 
-export async function updateClub(id: string, input: { name: string; sport: ClubSport; city: string; description: string; color: ClubColor }): Promise<void> {
-  await rpc('update_club', {
+export async function updateClub(
+  id: string,
+  input: { name: string; sport: ClubSport; city: string; description: string; color: ClubColor; games?: ChallengeKind[] },
+): Promise<void> {
+  const args = {
     p_club_id: id,
     p_name: input.name,
     p_sport: input.sport,
     p_city: input.city,
     p_description: input.description,
     p_color: input.color,
-  });
+  };
+  try {
+    await rpc('update_club', { ...args, p_games: input.games ?? [] });
+  } catch (e) {
+    if (!noGamesYet(e)) throw e;
+    await rpc('update_club', args);
+  }
+}
+
+// ── Club games (0386) ──
+
+export interface ClubGameRun {
+  id: string;
+  kind: ChallengeKind;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  players: number;
+  joined: boolean;
+  open: boolean;
+}
+
+export interface ClubGames {
+  games: ChallengeKind[];
+  running: ClubGameRun[];
+  last: { id: string; kind: ChallengeKind; name: string; endsAt: string; days: number }[];
+}
+
+export async function getClubGames(clubId: string): Promise<ClubGames> {
+  const d = await rpc<any>('club_games_state', { p_club_id: clubId });
+  return {
+    games: ((d?.games ?? []) as ChallengeKind[]).filter((k) => CLUB_KINDS.includes(k)),
+    running: ((d?.running ?? []) as any[]).map((r) => ({
+      id: String(r.id),
+      kind: r.kind,
+      name: String(r.name ?? ''),
+      startsAt: String(r.starts_at ?? ''),
+      endsAt: String(r.ends_at ?? ''),
+      players: Number(r.players ?? 0),
+      joined: !!r.joined,
+      open: !!r.open,
+    })),
+    last: ((d?.last ?? []) as any[]).map((r) => ({ id: String(r.id), kind: r.kind, name: String(r.name ?? ''), endsAt: String(r.ends_at ?? ''), days: Number(r.days ?? 7) })),
+  };
+}
+
+// Any member starts one of the quick games for the club; it's posted with a
+// push. Returns the new challenge's id.
+export async function startClubGame(input: { clubId: string; kind: ChallengeKind; name: string; days: number; startsAt: Date; startDay: string }): Promise<string> {
+  return String(
+    await rpc('club_start_game', {
+      p_club_id: input.clubId,
+      p_kind: input.kind,
+      p_name: input.name,
+      p_days: input.days,
+      p_starts_at: input.startsAt.toISOString(),
+      p_start_day: input.startDay,
+    }),
+  );
+}
+
+export interface ChallengeClub {
+  id: string;
+  name: string;
+  sport: ClubSport;
+  color: ClubColor;
+  games: ChallengeKind[];
+  member: boolean;
+}
+
+// The club a challenge was started for, or null (and null on a server
+// before 0386).
+export async function getChallengeClub(challengeId: string): Promise<ChallengeClub | null> {
+  try {
+    const d = await rpc<any>('challenge_club', { p_challenge: challengeId });
+    if (!d) return null;
+    return { id: String(d.id), name: String(d.name ?? ''), sport: d.sport, color: d.color ?? 'orange', games: d.games ?? [], member: !!d.member };
+  } catch {
+    return null;
+  }
+}
+
+export interface ClubGamesOverview {
+  sportsClubs: number;
+  clubsWithGames: number;
+  games7d: number;
+  gamesEver: number;
+  live: number;
+  clubsStarted: number;
+  playersEver: number;
+  byKind: { kind: string; games: number; players: number }[];
+  picked: { kind: string; clubs: number }[];
+  topClubs: { id: string; name: string; games: number }[];
+}
+
+export async function getClubGamesOverview(): Promise<ClubGamesOverview | null> {
+  try {
+    const d = await rpc<any>('admin_club_games_overview');
+    const n = (v: unknown) => Number(v ?? 0);
+    return {
+      sportsClubs: n(d.sports_clubs),
+      clubsWithGames: n(d.clubs_with_games),
+      games7d: n(d.games_7d),
+      gamesEver: n(d.games_ever),
+      live: n(d.live),
+      clubsStarted: n(d.clubs_started),
+      playersEver: n(d.players_ever),
+      byKind: ((d.by_kind ?? []) as any[]).map((x) => ({ kind: String(x.kind), games: n(x.games), players: n(x.players) })),
+      picked: ((d.picked ?? []) as any[]).map((x) => ({ kind: String(x.kind), clubs: n(x.clubs) })),
+      topClubs: ((d.top_clubs ?? []) as any[]).map((x) => ({ id: String(x.id), name: String(x.name ?? ''), games: n(x.games) })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Admin's one line: "3 club games this week · 2 Sports clubs".
+export function clubGamesSummary(o: ClubGamesOverview): string {
+  if (o.gamesEver === 0 && o.clubsWithGames === 0) return 'No club games yet';
+  return `${o.games7d} club ${o.games7d === 1 ? 'game' : 'games'} this week · ${o.live} live · ${o.clubsWithGames} clubs with games`;
 }
 
 export async function getClubPage(id: string, weekStart: string): Promise<ClubPage> {

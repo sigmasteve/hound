@@ -1302,6 +1302,37 @@ Cross Training within it, with miles, on foot (a tread bootcamp counts);
 without a speed, or from another app, the name decides as before. The
 card says why ("a bike, top speed 27 mph").
 
+## Clubs for games
+
+A club can be for a game (0386; Steve, Dec 2026: "I want to be able to create
+clubs dedicated to certain challenges. Maybe we can add a sports pill here.
+All the challenges that we've done, I want to be able to initiate them from
+the clubs instead of global - in case there's no interest"; mock-up Club1-4 on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY): a Sports sport (a trophy) and the
+club's games (`clubs.games`, up to 8, any club kind; `ClubGamesPicker` on
+Start a club and Edit; `ClubBadge` takes the first one's icon, `games`). The
+club's page leads with Our games (`clubs/ClubGamesCard.tsx`, from
+`club_games_state`: each game with the one running for the club, Play / Join,
+or Start one) and Start a game for the club (`ClubGameStartScreen`, route
+`ClubGameStart`): Our games or Every game; a game with nothing to pick but its
+length (`CLUB_QUICK_KINDS`, the server's `club_quick_kind`) starts there
+(`club_start_game`: a friends' game, not a Global, `challenges.club_id` set,
+Move points on, joining open until day 3, `club_challenge_open` lets a club
+game join past the first day, posted with the club's push through
+`post_to_clubs`); the rest open New challenge with the club set. Any member
+can start one. A club game's page has the club strip ("Hoop Hounds club game ·
+Club ›") and, once it's over, Run it again (`ClubGameStrip`,
+`challenge_club`). The ten games that were Global only (the 3-Point Contest,
+Cricket Nets, Breakaway, Kennel Lanes, Punt Pass & Kick, the Shootout, the
+Derby, the Title Bout, Daily Doors, Pack Wars) are club games too (0387: set
+up as a club game is made, no Bones prizes, Paw Coins or per-play Bones, the
+board's places at the end); their cards leave "prizes in Bones" out when
+there are none (`clubPrizes`). `club_kind_ok` (posting to a club) takes the
+newer games too (`CLUB_KINDS`). Admin → Overview → Fitness → Clubs for games
+(`admin_club_games_overview`). A new game that a club can host joins
+`club_kind_ok` / `CLUB_KINDS`, and `club_quick_kind` / `CLUB_QUICK_KINDS`
+when it needs no options.
+
 ## Community challenges on the Clubs tab
 
 Clubs → Community challenges lists the featured ones (Admin → Social →

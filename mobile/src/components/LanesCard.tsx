@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -144,7 +145,7 @@ export function LanesCard({
             </View>
           ))}
           <Text style={styles.note}>
-            {board.players} bowling · prizes in {currency} at the end
+            {board.players} bowling{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
           </Text>
         </View>
       )}

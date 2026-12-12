@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -203,7 +204,7 @@ export function ThreePtCard({ challengeId, state, onPlay, onPrizes }: { challeng
           {[...board.rows, ...(board.me && !board.rows.some((r) => r.isMe) ? [board.me] : [])].map((r) => (
             <BoardRow key={r.userId} r={r} styles={styles} />
           ))}
-          <Text style={styles.note}>{board.players} shooting · prizes in {currency} at the end</Text>
+          <Text style={styles.note}>{board.players} shooting{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}</Text>
         </View>
       )}
     </Card>
