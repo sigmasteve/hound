@@ -81,6 +81,14 @@ the visit), so one website link per channel tracks both phones. Apple's
 provider token is 15499 (`APPLE_PT`). A new page with store links loads
 `/store-links.js` and joins its `PAGE` list. See `site/README.md`.
 
+## Hound's social accounts
+
+Instagram https://www.instagram.com/movewithhound/ and Facebook
+https://www.facebook.com/profile.php?id=61597660013474 (Steve, Dec 2026):
+linked from every website footer (the home page's as icons) and You → App
+("Hound on Instagram", "Hound on Facebook"). If the Facebook Page gets a
+username, change the link in both places.
+
 ## Maintenance
 
 Before Steve changes the server (a compute upgrade, a restart): Admin →

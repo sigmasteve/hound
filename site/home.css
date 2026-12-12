@@ -216,6 +216,9 @@ body.home {
   flex-wrap: wrap;
 }
 .home-footer .home-brand { font-size: 16px; }
+.home-social { display: flex; justify-content: center; gap: 18px; margin: 0 0 12px; }
+.home-social a { display: inline-flex; align-items: center; gap: 7px; color: rgba(233, 233, 237, 0.8); text-decoration: none; font-weight: 600; font-size: 14px; }
+.home-social a:hover { color: #fff; }
 .home-footer p { margin: 0; font-size: 13.5px; color: rgba(233, 233, 237, 0.55); }
 
 /* ---------- Phones ---------- */

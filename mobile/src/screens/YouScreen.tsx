@@ -1,5 +1,5 @@
 import React, { Fragment, useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -20,6 +20,8 @@ import {
   LightningIcon,
   PlusCircleIcon,
   FootprintsIcon,
+  InstagramLogoIcon,
+  FacebookLogoIcon,
 } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { Card } from '../components/Card';
@@ -270,6 +272,10 @@ export function YouScreen({
           : []),
         { label: 'Settings', Icon: GearSixIcon, detail: 'Profile, notifications, look', onPress: onOpenSettings },
         { label: 'Help', Icon: QuestionIcon, detail: 'How Hound works', onPress: onOpenHelp },
+        // Hound's own accounts (Steve, Dec 2026). Instagram's and Facebook's
+        // links open their apps when they're installed.
+        { label: 'Hound on Instagram', Icon: InstagramLogoIcon, detail: '@movewithhound', onPress: () => void Linking.openURL('https://www.instagram.com/movewithhound/').catch(() => {}) },
+        { label: 'Hound on Facebook', Icon: FacebookLogoIcon, detail: 'News, games and videos', onPress: () => void Linking.openURL('https://www.facebook.com/profile.php?id=61597660013474').catch(() => {}) },
       ],
     },
   ];
