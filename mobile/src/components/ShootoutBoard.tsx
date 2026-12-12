@@ -173,8 +173,9 @@ export function ShootoutBoard({
   useEffect(() => {
     if (!sponsor) return;
     const seen: SponsorPlacement[] = ['board'];
+    // One line now (BoardSponsor): "Presented by", else "Prizes from".
     if (sponsor.presented) seen.push('presented');
-    if (sponsor.prizes) seen.push('prizes');
+    else if (sponsor.prizes) seen.push('prizes');
     recordSponsorViews(challengeId, seen);
   }, [sponsor, challengeId]);
 
