@@ -648,7 +648,7 @@ export class GolfWorld {
     if (sponsor?.boards) {
       for (let i = 0; i < 5; i++) {
         const name = i % 2 ? 'HOUND' : sponsor.name;
-        const tex = ledTexture(drawSign(name, i % 2 ? '#f7f3ea' : sponsor.color, i % 2 ? '#2a2540' : '#ffffff'));
+        const tex = ledTexture(drawSign(name, i % 2 ? '#f7f3ea' : sponsor.color, i % 2 ? '#2a2540' : '#ffffff', true));
         const b2 = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), new THREE.MeshBasicMaterial({ map: tex }));
         const bl = gr.lat + (i - 2) * 11;
         const bd = gr.d + gr.r + 9;
@@ -662,8 +662,8 @@ export class GolfWorld {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), std('#5a4632'));
       post.position.set(X(14), sy + 1.3, 3);
       g.add(post);
-      const top = ledTexture(drawSign(sponsor.holeLabel ?? 'HOUND', '#1d1c2b', '#ffd24a'));
-      const name = ledTexture(drawSign(sponsor.name, sponsor.color, '#ffffff'));
+      const top = ledTexture(drawSign(sponsor.holeLabel ?? 'HOUND', '#1d1c2b', '#ffd24a', true));
+      const name = ledTexture(drawSign(sponsor.name, sponsor.color, '#ffffff', true));
       const a2 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.9), new THREE.MeshBasicMaterial({ map: top }));
       a2.position.set(X(14), sy + 2.9, 3);
       a2.rotation.y = Math.PI;

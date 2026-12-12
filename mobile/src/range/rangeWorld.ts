@@ -5,7 +5,8 @@ import { clubAngle, makeGolfer, type Golfer } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { DECK_Y, FAR_YD, HALF_W_YD, TARGET_COLORS, flightAt, flightTimes, restPose, type RangeLevel } from './rangeGeom';
-import { boardTexture, grassTexture, matTexture, netTexture, roughTexture, turfTexture, wallTexture } from './rangeTex';
+import { grassTexture, matTexture, netTexture, roughTexture, turfTexture, wallTexture } from './rangeTex';
+import { barkTint, boxUV, concrete, faceMat, feltTint, groundTint, leafTint, padTint, tintTex, woodTint, type Tint } from '../three/texKit';
 import type { RangeFlight, RangeTarget } from './rangeApi';
 
 // Hound Range in 3D, the flagship (on a 1.3.0 build, HAS_3D; plain three.js
@@ -65,6 +66,24 @@ const PART_D = 4.2;
 const PART_Z = 0.1;
 const SKY_LOW = '#d6eefc';
 const v3 = (p: [number, number, number]) => new THREE.Vector3(p[0], p[1], p[2]);
+// The bay building's surfaces (three/texKit.ts; Steve, Dec 2026: texturing
+// the 3D games). texKit sizes its tinted tiles in metres and concrete in
+// feet; the range is in yards.
+const YD_M = 0.9144;
+const tintYd = (t: Tint, color: string, w: number, h: number, rough = 0.9) =>
+  new THREE.MeshStandardMaterial({ color, roughness: rough, map: tintTex(t.map, (w * YD_M) / t.m, (h * YD_M) / t.m) });
+// A box in yards with texture coordinates to its size, one per tile of t
+// (boxUV), and a material for it with no repeat of its own.
+const boxYd = (t: Tint, w: number, h: number, d: number) => boxUV(new THREE.BoxGeometry(w, h, d), t.m / YD_M);
+const tileMat = (t: Tint, color: string, rough = 0.85) => new THREE.MeshStandardMaterial({ color, roughness: rough, map: tintTex(t.map, 1, 1) });
+// Concrete on a box in yards, each face fitted (texKit's feet).
+const concreteBox = (w: number, h: number, d: number, color = '#c9ccd0') => {
+  const f = (a: number, b: number) => faceMat(concrete(), a * 3, b * 3, { color, roughness: 0.95 });
+  const x = f(d, h);
+  const y = f(w, d);
+  const z = f(w, h);
+  return [x, x, y, y, z, z];
+};
 
 // A target's bowl, by the share of its radius out from the middle (r / R):
 // the cup at the bottom, the slopes up to the lip, the lip, then down the
@@ -228,7 +247,7 @@ export class RangeWorld {
       R.add(this.balloon);
     }
     // Hills and trees behind it.
-    const hillMat = new THREE.MeshStandardMaterial({ color: '#5d9a52', roughness: 1 });
+    const hillMat = tintYd(groundTint(), '#6aa85e', 120, 40, 1);
     for (let i = 0; i < 6; i++) {
       const hill = new THREE.Mesh(new THREE.SphereGeometry(60 + (i % 3) * 18, 18, 10), hillMat);
       hill.scale.y = 0.28;
@@ -238,8 +257,10 @@ export class RangeWorld {
     const cone = new THREE.ConeGeometry(4, 14, 7);
     const trunk = new THREE.CylinderGeometry(0.5, 0.7, 3, 6);
     this.shared.push(cone, trunk);
-    const treeMats = [new THREE.MeshStandardMaterial({ color: '#2f7a3d', roughness: 1 }), new THREE.MeshStandardMaterial({ color: '#3d8a48', roughness: 1 })];
-    const bark = new THREE.MeshStandardMaterial({ color: '#6b4a2b', roughness: 1 });
+    // Leaves and bark (texKit's tinted surfaces) on the cone's own UVs:
+    // round it (25 yards) and up it (14).
+    const treeMats = [tintYd(leafTint(), '#3b8c49', 25, 14, 1), tintYd(leafTint(), '#4a9c55', 25, 14, 1)];
+    const bark = tintYd(barkTint(), '#7a5634', 4, 3, 1);
     for (let i = 0; i < 26; i++) {
       const g = new THREE.Group();
       const top = new THREE.Mesh(cone, treeMats[i % 2]);
@@ -283,16 +304,28 @@ export class RangeWorld {
     mat.position.set(0, 0.04, 0.5);
     mat.receiveShadow = true;
     bay.add(mat);
-    const boards = boardTexture();
-    const partMat = new THREE.MeshStandardMaterial({ map: boards, roughness: 0.7 });
+    // The hitting mat on the rubber, like a real range's (Steve, Dec 2026:
+    // "put a little textured mat, like on driving ranges"): a strip of
+    // bristly turf, lighter than the rubber, on a dark edge, the tee in it.
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.05, 1.96), new THREE.MeshStandardMaterial({ color: '#173b22', roughness: 0.9 }));
+    edge.position.set(-0.08, 0.1, 0.15);
+    edge.receiveShadow = true;
+    bay.add(edge);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 1.8), tintYd(feltTint(), '#6cc35e', 1.2, 1.8, 1));
+    strip.position.set(-0.08, 0.11, 0.15);
+    strip.receiveShadow = true;
+    bay.add(strip);
+    // Wooden partitions (texKit's wood, the planks along them) under a padded cap.
+    const partMat = tileMat(woodTint(), '#d6a774', 0.7);
+    const capMat = tileMat(padTint(), '#2f6b3a', 0.8);
     // Low partitions, waist high and short, so the field shows past them
     // (Steve, Dec 2026: "lower the walls of the bay and show more of the field").
     for (const sx of [-1, 1]) {
-      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, PART_H, PART_D), partMat);
+      const part = new THREE.Mesh(boxYd(woodTint(), 0.2, PART_H, PART_D), partMat);
       part.position.set(sx * 3.6, PART_H / 2, PART_Z);
       part.castShadow = true;
       bay.add(part);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, PART_D + 0.1), new THREE.MeshStandardMaterial({ color: '#2f6b3a' }));
+      const cap = new THREE.Mesh(boxYd(padTint(), 0.32, 0.14, PART_D + 0.1), capMat);
       cap.position.set(sx * 3.6, PART_H + 0.05, PART_Z);
       bay.add(cap);
     }
@@ -435,18 +468,19 @@ export class RangeWorld {
   // the next bays' partitions either side, and the ground floor's roof edge.
   private deck(bay: THREE.Group) {
     const lift = this.lift;
-    const concrete = new THREE.MeshStandardMaterial({ map: boardTexture(), color: '#b9c0c8', roughness: 0.9 });
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(60, 0.6, 9), concrete);
+    // Concrete, each face fitted (texKit's), and a padded fascia in the bay's green.
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(60, 0.6, 9), concreteBox(60, 0.6, 9));
     slab.position.set(0, -0.3, -1.3);
     slab.receiveShadow = true;
     bay.add(slab);
-    const fascia = new THREE.Mesh(new THREE.BoxGeometry(60, 1.2, 0.3), new THREE.MeshStandardMaterial({ color: '#2f6b3a', roughness: 0.7 }));
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(60, 1.2, 0.3), tintYd(padTint(), '#2f6b3a', 60, 1.2, 0.8));
     fascia.position.set(0, -0.6, 3.2);
     bay.add(fascia);
     const pillar = new THREE.BoxGeometry(0.6, lift, 0.6);
     this.shared.push(pillar);
+    const pillarMats = concreteBox(0.6, lift, 0.6, '#bfc3c8');
     for (let x = -24; x <= 24; x += 8) {
-      const pl = new THREE.Mesh(pillar, concrete);
+      const pl = new THREE.Mesh(pillar, pillarMats);
       pl.position.set(x, -lift / 2, 2.6);
       bay.add(pl);
     }
@@ -465,9 +499,13 @@ export class RangeWorld {
       bay.add(pst);
     }
     // The next bays along, with their own buckets.
-    const partMat = new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.7 });
+    const partMat = tileMat(woodTint(), '#d6a774', 0.7);
+    const capMat = tileMat(padTint(), '#2f6b3a', 0.8);
     for (const x of [-10.8, -18, 10.8, 18]) {
-      const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, PART_H, PART_D), partMat);
+      const cap = new THREE.Mesh(boxYd(padTint(), 0.32, 0.14, PART_D + 0.1), capMat);
+      cap.position.set(x, PART_H + 0.05, PART_Z);
+      bay.add(cap);
+      const part = new THREE.Mesh(boxYd(woodTint(), 0.2, PART_H, PART_D), partMat);
       part.position.set(x, PART_H / 2, PART_Z);
       bay.add(part);
     }
@@ -541,7 +579,7 @@ export class RangeWorld {
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       ropes.push(new THREE.Vector3(sx * R * 0.22, 0, sz * R * 0.22), new THREE.Vector3(sx * 1.6, -5.1, sz * 1.6));
     }
-    const px = drawSign(sponsor.sign.toUpperCase(), sponsor.color, '#ffffff');
+    const px = drawSign(sponsor.sign.toUpperCase(), sponsor.color, '#ffffff', true);
     const bh = 6.4;
     const bw = Math.min(48, (bh * px.w) / px.h);
     const bannerY = -11.6;
@@ -561,7 +599,7 @@ export class RangeWorld {
   }
 
   private sign(text: string, fg: string, width: number, at: [number, number, number], height?: number, bg = '#07040f') {
-    const px = drawSign(text, bg, fg);
+    const px = drawSign(text, bg, fg, true);
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(width, height ?? (width * px.h) / px.w),
       new THREE.MeshBasicMaterial({ map: ledTexture(px), toneMapped: false }),

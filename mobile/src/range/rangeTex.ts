@@ -2,8 +2,7 @@ import * as THREE from 'three';
 
 // Hound Range's textures, made on the phone (no image files to ship): a
 // small value-noise generator painted into DataTextures. Grass with blades
-// and mown stripes, the targets' turf, the bay's rubber mat, the net's mesh,
-// the partitions' boards. Plain three.js, so only rangeWorld.ts (behind
+// and mown stripes, the targets' turf, the bay's rubber mat, the net's mesh. Plain three.js, so only rangeWorld.ts (behind
 // HAS_3D) may import it.
 
 // A repeatable hash noise in 0..1.
@@ -136,20 +135,6 @@ export function netTexture(): THREE.DataTexture {
       return [245, 245, 245, line ? 150 : 0];
     },
     [60, 4],
-  );
-}
-
-// The partitions: painted boards.
-export function boardTexture(): THREE.DataTexture {
-  const N = 64;
-  return tex(
-    N,
-    (x, y) => {
-      const seam = y % 16 === 0 ? 0.78 : 1;
-      const k = seam * (0.92 + fbm(x / 6, y / 24, N / 6, 44) * 0.16);
-      return [clamp(214 * k), clamp(222 * k), clamp(232 * k)];
-    },
-    [1, 2],
   );
 }
 
