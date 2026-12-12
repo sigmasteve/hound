@@ -82,11 +82,11 @@ export function cellPos(cell: Cell, f: PileFrame): { x: number; y: number; z: nu
 // inside the view less the screen's insets (a HUD above, buttons below),
 // centred there by a lens shift. 55° above the table like the mock-up; on a
 // tall phone, where the width decides the size, it looks down more steeply
-// (up to 64°) so the tiles stand taller on the screen and are easier to tap.
+// (up to 60°) so the tiles stand taller on the screen and are easier to tap.
 
 export const FOV = 34;
 export const ELEVATION = (55 * Math.PI) / 180;
-export const MAX_ELEVATION = (64 * Math.PI) / 180;
+export const MAX_ELEVATION = (60 * Math.PI) / 180;
 
 export interface Insets {
   top: number;

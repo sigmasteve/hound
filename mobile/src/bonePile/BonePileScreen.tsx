@@ -135,6 +135,8 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const [boardOpen, setBoardOpen] = useState(false);
   const [dareOpen, setDareOpen] = useState(false);
   const [view, setView] = useState({ w: 0, h: 0 });
+  // The 3D world mounts with the game; the pile goes in once it has drawn.
+  const [ready, setReady] = useState(false);
   const play = useRef<Play | null>(null);
   const passed = useRef<Set<string>>(new Set());
   const cfg: BoneConfig | null = st?.config ?? null;
@@ -220,7 +222,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       setGoldenUsed(0);
       setGoldenNext(cfg?.goldenPrices[0] ?? 100);
       setAsked(null);
-      world.current?.setPile(run.cells, run.faces, play.current.removed);
+      if (ready) world.current?.setPile(run.cells, run.faces, play.current.removed);
       setPhase('play');
     } catch (e) {
       setPhase('home');
@@ -464,7 +466,19 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       {/* The pile: the 3D world, picking by tap while playing. */}
       {inGame && World && (
         <View style={styles.pile} onLayout={(e) => setView({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-          <World ref={world} style={StyleSheet.absoluteFill} />
+          {view.w > 0 && (
+            <World
+              ref={world}
+              w={view.w}
+              h={view.h}
+              insets={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              onReady={() => {
+                setReady(true);
+                const q = play.current;
+                if (q) world.current?.setPile(q.run.cells, q.faces, q.removed);
+              }}
+            />
+          )}
           <Pressable style={StyleSheet.absoluteFill} onPress={onTap} accessibilityLabel="The pile: tap two free tiles that match" />
           {phase === 'play' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={styles.howBtn} />}
           {howTo.open && <HowToPlayCard guide={BONE_HOW_TO} onClose={howTo.close} />}

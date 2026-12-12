@@ -86,7 +86,7 @@ export const BonePile3D = forwardRef<BonePileHandle, BonePile3DProps>(function B
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }}>
       <Canvas
-        shadows
+        shadows="percentage"
         style={{ flex: 1 }}
         camera={{ fov: 34, near: 1, far: 120, position: [0, 20, 14] }}
         onCreated={({ gl }) => {

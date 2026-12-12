@@ -3,7 +3,7 @@
 -- and Golden Bones, Rewind, the bag from Move points, the boards and
 -- friends (test accounts left out), pass pushes, ask / give, Wave and Dare,
 -- pack piles, Admin.
-select plan(73);
+select plan(93);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -23,7 +23,7 @@ select public.bone_shape_of(:'today') as shape, public.bone_day_seed(:'today') a
 -- Moves that play pairs [p_from, p_from + p_count) of the deal's solution,
 -- p_dt ms apart from p_t0.
 create or replace function tests.bp_moves(p_shape text, p_seed bigint, p_from int, p_count int, p_t0 int, p_dt int)
-returns jsonb language sql as $$
+returns jsonb language sql security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_array(p_t0 + k * p_dt, 'm', s[2 * (p_from + k) + 1], s[2 * (p_from + k) + 2]) order by k), '[]'::jsonb)
   from (select public.bone_solution(p_shape, p_seed) as s) x, generate_series(0, p_count - 1) k;
 $$;
@@ -95,7 +95,7 @@ select tests.sign_in(:'ann');
 set local role authenticated;
 select public.bone_state(:'today') as st \gset
 select is(:'st'::jsonb -> 'bag', '{"sniff": 5, "dig": 4, "rewind": 0, "fetch": 0, "zoomies": 0}'::jsonb, 'The bag from today''s Move points');
-select is(:'st'::jsonb -> 'next', '{"kind": "dig", "need": 1000}'::jsonb, 'The next special-up and the Move points to go');
+select is(:'st'::jsonb -> 'next', '{"kind": "rewind", "need": 500}'::jsonb, 'The next special-up and the Move points to go (500 strength to a Rewind)');
 select is(:'st'::jsonb -> 'today' ->> 'shape', :'shape', 'Today''s shape');
 select public.bone_start(:'today', 'today') as s1 \gset
 reset role;
@@ -169,9 +169,8 @@ insert into public.workout_history (user_id, source_id, name, occurred_at, sourc
 select tests.sign_in(:'ann');
 set local role authenticated;
 select ok((public.bone_state(:'today') -> 'bag' ->> 'rewind')::int >= 1, 'Strength Move points earn Rewinds');
-select (public.bone_bag(:'ann', :'today') ->> 'rewind')::int as rw0 \gset
 reset role;
-select (public.bone_bag(:'ann', :'today') ->> 'rewind')::int as rw0 \gset
+select (public.bone_bag(:'ann', :'today') ->> 'rewind')::int as rw0, (public.bone_bag(:'ann', :'today') ->> 'dig')::int as dg0 \gset
 select tests.sign_in(:'ann');
 set local role authenticated;
 select (public.bone_start(:'today', 'today') ->> 'run')::bigint as run4 \gset
@@ -188,7 +187,7 @@ select is((select array_agg(f order by f) from jsonb_array_elements_text(:'d1'::
 select ok((select faces from public.bone_runs where id = :'run4') <> public.bone_deal(:'shape', :'seed'), '... in a new order');
 select ok(public.bone_free_pair(public.bone_keys(:'shape'), (select faces from public.bone_runs where id = :'run4'),
   (select removed from public.bone_runs where id = :'run4')) is not null, '... with a free pair to match');
-select is(:'d1'::jsonb -> 'bag' -> 'dig', '3', 'A Dig comes out of today''s bag');
+select is((:'d1'::jsonb -> 'bag' ->> 'dig')::int, :dg0 - 1, 'A Dig comes out of today''s bag');
 select is((:'d1'::jsonb -> 'bag' ->> 'rewind')::int, :rw0 - 1, '... and the Rewind used');
 select is(:'d1'::jsonb -> 'bag' -> 'sniff', '4', '... and the Sniff');
 select tests.sign_in(:'ann');
@@ -233,7 +232,7 @@ reset role;
 
 -- ── Friends and boards ──
 
--- Bob clears today's pile fast and passes Ann.
+-- Bob clears today's pile faster (0.5 s a pair: 38,240) and passes Ann.
 select tests.sign_in(:'bob');
 set local role authenticated;
 select public.bone_start(:'today', 'today') as b1 \gset
@@ -242,7 +241,7 @@ select is(:'b1'::jsonb -> 'faces', :'s1'::jsonb -> 'faces', 'Everyone gets the s
 update public.bone_runs set started_at = now() - interval '100 seconds' where id = (:'b1'::jsonb ->> 'run')::bigint;
 select tests.sign_in(:'bob');
 set local role authenticated;
-select public.bone_finish((:'b1'::jsonb ->> 'run')::bigint, :'mfull', 'cleared') as fb1 \gset
+select public.bone_finish((:'b1'::jsonb ->> 'run')::bigint, tests.bp_moves(:'shape', :'seed', 0, 72, 500, 500), 'cleared') as fb1 \gset
 reset role;
 select is(:'fb1'::jsonb -> 'passed', jsonb_build_array(jsonb_build_object('user_id', :'ann', 'name', 'Ann')), 'Bob passed Ann');
 select is((select count(*)::int from public.daily_push_log where user_id = :'ann' and kind = 'bone_pass'), 1, 'Ann hears about it');
@@ -311,7 +310,7 @@ select tests.sign_in(:'ann');
 set local role authenticated;
 select is(jsonb_array_length(public.bone_state(:'today') -> 'asks'), 1, 'Ann sees Bob''s ask');
 select ok(public.bone_give(:'ask1'), 'Ann gives Bob a Dig');
-select is(public.bone_state(:'today') -> 'bag' -> 'dig', '2', '... out of her own bag');
+select is((public.bone_state(:'today') -> 'bag' ->> 'dig')::int, :dg0 - 2, '... out of her own bag');
 reset role;
 select is((select gift_digs from public.bone_runs where id = :'brun'), 1, 'Bob''s pile has a Dig given');
 select is((select count(*)::int from public.daily_push_log where user_id = :'bob' and kind = 'bone_gift'), 1, '... and Bob hears');
@@ -347,7 +346,7 @@ select ok(not public.bone_wave(:'ann'), '... once a day');
 select throws_ok(format('select public.bone_wave(%L)', :'cat'), 'You can wave only at a friend.', 'Friends only');
 select ok(public.bone_dare(:'ann', 999999), 'Bob dares Ann');
 reset role;
-select is((select score from public.bone_dares where from_id = :'bob' and to_id = :'ann'), 37880, 'A dare is at most your best');
+select is((select score from public.bone_dares where from_id = :'bob' and to_id = :'ann'), 38240, 'A dare is at most your best');
 select is((select count(*)::int from public.daily_push_log where user_id = :'ann' and kind in ('bone_wave', 'bone_dare')), 2, 'Ann hears both');
 
 -- ── Pack piles ──

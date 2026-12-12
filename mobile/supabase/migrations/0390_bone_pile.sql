@@ -1052,9 +1052,9 @@ declare
   rp record;
   bag jsonb;
   dig int := coalesce((r.used ->> 'dig')::int, 0);
-  gift_used int := r.gift_used;
-  golden int := r.golden;
-  golden_bones int := r.golden_bones;
+  v_gift_used int := r.gift_used;
+  v_golden int := r.golden;
+  v_golden_bones int := r.golden_bones;
   price int;
   balance int;
   v_faces int[];
@@ -1068,7 +1068,7 @@ begin
   perform public.bone_check_bag(r, rp.n_sniff, rp.n_fetch, rp.n_rewind, rp.n_zoomies);
   if p_kind = 'dig' then
     if r.gift_digs > r.gift_used then
-      gift_used := gift_used + 1;
+      v_gift_used := v_gift_used + 1;
     else
       bag := public.bone_bag(r.user_id, r.day, r.id);
       if dig >= (bag ->> 'dig')::int then
@@ -1087,19 +1087,19 @@ begin
     end if;
     update public.profiles set bones_balance = bones_balance - price where id = r.user_id;
     balance := balance - price;
-    golden := golden + 1;
-    golden_bones := golden_bones + price;
+    v_golden := v_golden + 1;
+    v_golden_bones := v_golden_bones + price;
   end if;
   v_faces := public.bone_reshuffle(r.shape, r.faces, rp.removed, r.seed * 1000 + r.shuffles + 1);
-  r.golden := golden;
+  r.golden := v_golden;
   v_time := public.bone_limit_s(r, rp.n_zoomies);
   update public.bone_runs set faces = v_faces, removed = rp.removed, moves = p_moves, checkpoint = jsonb_array_length(p_moves),
-    shuffles = shuffles + 1, gift_used = bone_shuffle.gift_used, golden = bone_shuffle.golden, golden_bones = bone_shuffle.golden_bones,
+    shuffles = shuffles + 1, gift_used = v_gift_used, golden = v_golden, golden_bones = v_golden_bones,
     time_s = v_time,
     used = jsonb_build_object('sniff', rp.n_sniff, 'dig', dig, 'rewind', rp.n_rewind, 'fetch', rp.n_fetch, 'zoomies', rp.n_zoomies)
   where id = r.id;
   return jsonb_build_object('faces', to_jsonb(v_faces), 'removed', to_jsonb(rp.removed), 'time_s', v_time,
-    'bag', public.bone_bag(r.user_id, r.day), 'bones', balance, 'golden', golden, 'price_next', prices[golden + 1]);
+    'bag', public.bone_bag(r.user_id, r.day), 'bones', balance, 'golden', v_golden, 'price_next', prices[v_golden + 1]);
 end;
 $$;
 revoke execute on function public.bone_shuffle(bigint, jsonb, text) from public, anon;
@@ -1456,8 +1456,8 @@ security definer set search_path = public
 as $$
 declare
   c public.bone_config;
-  today date := (now() at time zone 'America/New_York')::date;
-  ws date := date_trunc('week', (now() at time zone 'America/New_York')::date)::date;
+  today date := current_date;
+  ws date := date_trunc('week', current_date)::date;
   since timestamptz := now() - interval '7 days';
 begin
   if not coalesce((select p.is_admin from public.profiles p where p.id = auth.uid()), false) then

@@ -39,6 +39,7 @@ const C = {
   face: new THREE.Color('#ffffff'),
   faceDim: new THREE.Color('#c2b9a6'),
   faceSel: new THREE.Color('#fff0d8'),
+  faceBad: new THREE.Color('#ffc2b6'),
 };
 
 // ── Painting (DataTextures, made once a session) ──
@@ -307,7 +308,7 @@ function feltTex(): THREE.DataTexture {
         const v = -x * sa + y * ca;
         const px = Math.floor(cx + x) & (S - 1);
         const py = Math.floor(cy + y) & (S - 1);
-        blend(data, (py * S + px) * 4, 10, 52, 30, 0.12 * Math.min(1, Math.max(0, 0.5 - paw(u, v))));
+        blend(data, (py * S + px) * 4, 10, 52, 30, 0.2 * Math.min(1, Math.max(0, 0.5 - paw(u, v))));
       }
   }
   feltTexture = texFrom(data, S, S);
@@ -869,12 +870,13 @@ export class BoneWorld {
       const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       const g = f.loose.g;
       g.visible = f.t >= f.delay;
-      const arc = Math.sin(Math.PI * e) * (f.back ? 1.6 : 2.4);
+      const arc = Math.sin(Math.PI * e) * (f.back ? 1.8 : 3.2);
       // Going: a quick lift first, then the arc to the bowl.
       g.position.set(f.from.x + (f.to.x - f.from.x) * e, f.from.y + (f.to.y - f.from.y) * e + arc, f.from.z + (f.to.z - f.from.z) * e);
       const sw = Math.sin(Math.PI * e);
       g.rotation.set(-0.6 * sw, (f.back ? -1 : 1) * f.side * 1.2 * e, 0.35 * f.side * sw);
-      const sc = f.back ? 0.45 + 0.55 * e : 1 - 0.55 * e;
+      // Going: a pop as it leaves, full size most of the way, small into the bowl.
+      const sc = f.back ? 0.45 + 0.55 * e : e < 0.6 ? 1 + 0.15 * Math.sin((Math.PI * e) / 0.6) : 1 - 0.55 * ((e - 0.6) / 0.4);
       g.scale.setScalar(sc);
       const op = f.back ? Math.min(1, u / 0.3) : u < 0.7 ? 1 : Math.max(0, 1 - (u - 0.7) / 0.3);
       for (const m of f.loose.mats) m.opacity = op;
@@ -917,7 +919,7 @@ export class BoneWorld {
       const sel = i === this.sel;
       const bad = t.shake > 0;
       this.ivoryI.setColorAt(i, bad ? C.ivoryBad : sel ? C.ivorySel : t.free || t.hop ? C.ivory : C.ivoryDim);
-      this.faceI.setColorAt(i, sel ? C.faceSel : t.free || t.hop ? C.face : C.faceDim);
+      this.faceI.setColorAt(i, bad ? C.faceBad : sel ? C.faceSel : t.free || t.hop ? C.face : C.faceDim);
     });
     if (this.ivoryI.instanceColor) this.ivoryI.instanceColor.needsUpdate = true;
     if (this.faceI.instanceColor) this.faceI.instanceColor.needsUpdate = true;

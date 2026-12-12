@@ -1084,6 +1084,47 @@ their Move board & Fetch Trail switch, Admin's `fetch_config.ghost_push`); the
 tap opens Fetch Trail with that run ready (`FetchTrail: { ghost }`). Admin →
 Overview → Hound → Fetch Trail ghosts (`admin_fetch_ghost_overview`).
 
+Bone Pile (0390; Steve, Dec 2026: "Everyone loves Fetch Trail and I want to
+make another one like it. A game similar to Mahjong (Hound themed) ... different
+by having multiple special-ups based on move points ... using bones to advance";
+"I want it to be 3D with texture and as we go through, show anyone that is
+passed. This is a social/fitness with friends app - so each thing needs to add
+community based elements throughout"; the "Bone Pile in 3D" row of
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "build it as drawn"; `src/bonePile/`)
+is your hound's own tile game, like Fetch Trail: always open from the Kennel (a
+row under Fetch Trail's) on a 1.3.0 build (`HAS_3D`) while Admin's "Bone Pile is
+open" is on (`bone_config.enabled`, `useBonePileOpen`). 144 tiles in a hound
+shape (`bone_layout`: the doghouse, the bone, the paw, a new one each day), nine
+hound faces; tap two free tiles that match (free: nothing on it and one side
+open; `isFree` in `rules.ts`, the server's the same). Today's pile is the same
+deal for everyone (`bone_deal`, seeded by the day, dealt by reverse play so it's
+always solvable) and your best ranks you on today's board; Free play is any
+shape, any time. The server deals, reshuffles (`bone_shuffle`: a Dig or a Golden
+Bone) and checks every match when a pile ends (`bone_finish` replays the move
+log: `[t_ms, 'm'|'f'|'u'|'h'|'z', a, b]`); the phone plays it in 3D
+(`boneWorld.ts` behind `BonePile3D.tsx`'s lazy require: thick two-tone tiles
+instanced, the nine faces in one atlas, felt with paw prints, texKit's wood
+rails, the bowl the pairs fly to; picking by raycast, `pick()`). Score: 100 a
+pair × the combo (each match within 3 s of the last, up to ×5), +10 a second left
+when the pile's cleared (`scoreRun`, the server's rules). Special-ups from
+today's Move points, never for sale, 5 of each a day (Admin's rates): Sniff per
+1,000 (shows a pair), Dig per 2,000 (shuffles), Rewind per 500 strength (takes
+back a match), Fetch per 1,000 cardio (clears a pair), Zoomies at 10,000 (+20 s).
+Stuck or out of time: a Golden Bone (100, 150, 250, 375, 500 Bones, 5 a pile,
+shuffles and +30 s, the Bones packs one tap away) or Ask your pack (friends get a
+push; the first to tap gives you a Dig from their own bag, `bone_ask` /
+`bone_give`, once a day each way). Friends all the way through: who's on today's
+pile (cleared, playing now, how far) and the score to beat; while playing their
+best runs today race along the strip at the same second (their match times,
+`trace`), and passing one says "You passed Sam!" with Wave (`bone_wave`, a
+push); at the end who you passed (a push to each, `bone_pass`), the friend
+still ahead (Race again), Dare a friend (`bone_dare`); and each club's weekly
+pack pile (every pair anyone in the club matches, `bone_config.pack_goal`).
+Pushes go through `board_push` (0359), kinds `bone_*`, data `{type:
+'bone_pile'}` (a friend's ask opens it with the ask to give). Admin → Overview
+→ Hound → Bone Pile (`admin_bone_overview`, the switch and the numbers,
+`admin_set_bone_config`). How to play (`bonePile/howTo.tsx`).
+
 ## Sponsor campaigns
 
 One system for any game's sponsors (0363, Steve, Dec 2026: Fetch Trail
