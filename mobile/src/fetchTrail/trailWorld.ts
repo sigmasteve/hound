@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { POWER_SECONDS, type PowerKind } from './powers';
 import { board as boardLook, rocket as rocketLook, trail as trailTheme, type HoundLook, type TrailLooks } from './trailLooks';
 import { drawSign } from '../components/lanes/ledBoard';
+import { barkTint, dirtTint, facade, groundTint, leafTint, tintTex, tuftTint, waterTint } from '../three/texKit';
 import {
   CAUGHT_TREATS,
   CHASE_SECONDS,
@@ -239,7 +240,13 @@ export class TrailWorld {
   private path!: THREE.Mesh;
   private edges: THREE.Mesh[] = [];
   private pathMat!: THREE.MeshStandardMaterial;
-  private dirtTex!: THREE.CanvasTexture;
+  private dirtTex!: THREE.Texture;
+  // Textures that slide with the run (Steve, Dec 2026: "more texture"):
+  // offset.y moves k per meter run; water also flows across (flow per s).
+  private scrolls: { tex: THREE.Texture; k: number; flow?: number }[] = [];
+  // The props' materials, made once a world and shared (a theme's trees
+  // used to make new ones each time it was put on).
+  private propMats = new Map<string, THREE.Material | THREE.Material[]>();
   private logMat = std('#8a5a32');
   // The logs you jump (Steve, Dec 2026: "I hit it because the road is
   // brown, my hound is brown, and the log is brown"): birch bark, pale
@@ -274,7 +281,7 @@ export class TrailWorld {
     }
     return m;
   }
-  private bushMat = std('#2f7a36');
+  private bushMat = new THREE.MeshStandardMaterial({ color: '#2f7a36', roughness: 0.9, map: tintTex(leafTint().map, 2, 1) });
   // Treats: gold bones that glow a little, so they read at speed (a tester's
   // video, Dec 2026: the pale ones were hard to see in the grass).
   private treatMat = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#b07400', emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.15 });
@@ -320,30 +327,47 @@ export class TrailWorld {
         const a = j * (GX + 1) + i;
         gIdx.push(a, a + GX + 1, a + 1, a + 1, a + GX + 1, a + GX + 2);
       }
+    // Its texture coordinates in tiles of the ground texture (8 m), the
+    // texture sliding as the run goes so the grass moves with the trail.
+    const g = groundTint();
+    const gUv = new Float32Array((GX + 1) * (GZ + 1) * 2);
+    for (let j = 0; j <= GZ; j++)
+      for (let i = 0; i <= GX; i++) {
+        const k = (j * (GX + 1) + i) * 3;
+        gUv.set([gPos[k] / g.m, gPos[k + 2] / g.m], (j * (GX + 1) + i) * 2);
+      }
     this.groundGeo = new THREE.BufferGeometry();
     this.groundGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+    this.groundGeo.setAttribute('uv', new THREE.BufferAttribute(gUv, 2));
     this.groundGeo.setIndex(gIdx);
-    this.ground = new THREE.Mesh(this.groundGeo, new THREE.MeshStandardMaterial({ color: '#7fbf5a', roughness: 0.9, side: THREE.DoubleSide }));
+    const groundTex = tintTex(g.map, 1, 1);
+    this.scrolls.push({ tex: groundTex, k: 1 / g.m });
+    this.ground = new THREE.Mesh(this.groundGeo, new THREE.MeshStandardMaterial({ color: '#7fbf5a', roughness: 0.95, side: THREE.DoubleSide, map: groundTex }));
     this.ground.receiveShadow = true;
     this.ground.frustumCulled = false;
     this.root.add(this.ground);
-    const dirt = new THREE.DataTexture(this.dirtData(), 64, 128, THREE.RGBAFormat);
-    // Mipmaps, or the far trail shimmers in stripes.
-    dirt.generateMipmaps = true;
-    dirt.minFilter = THREE.LinearMipmapLinearFilter;
-    dirt.magFilter = THREE.LinearFilter;
-    dirt.needsUpdate = true;
-    this.dirtTex = dirt as unknown as THREE.CanvasTexture;
-    this.dirtTex.wrapS = this.dirtTex.wrapT = THREE.RepeatWrapping;
+    // Packed dirt: grain, pebbles, two ruts, now and then paw prints; a
+    // tile 2 m along (ribbons' v is meters / TEX_M). Mipmapped (texKit), or
+    // the far trail shimmers in stripes.
+    const along = (m: number) => TEX_M / m;
+    this.dirtTex = tintTex(dirtTint(), 1, along(2));
+    this.scrolls.push({ tex: this.dirtTex, k: along(2) / TEX_M });
     // The path and its grass edges: ribbons along the bend.
     this.pathMat = new THREE.MeshStandardMaterial({ map: this.dirtTex, roughness: 0.95, side: THREE.DoubleSide, vertexColors: true });
     this.barkMat = new THREE.MeshStandardMaterial({ map: this.dataTex(this.barkData(), 32, 64, true), roughness: 0.95 });
     this.ringMat = new THREE.MeshStandardMaterial({ map: this.dataTex(this.ringData(), 64, 64, false), roughness: 0.8 });
     this.path = this.ribbon(this.pathMat, (w) => [-w, w], 0.02, true);
-    this.edges.push(this.ribbon(std('#5d8f3e', 0.9), (w) => [-w - 0.35, -w], 0.06), this.ribbon(std('#5d8f3e', 0.9), (w) => [w, w + 0.35], 0.06));
+    const tuft = tuftTint();
+    const edgeTex = tintTex(tuft.map, 1, along(tuft.m));
+    this.scrolls.push({ tex: edgeTex, k: along(tuft.m) / TEX_M });
+    const edgeMat = () => new THREE.MeshStandardMaterial({ color: '#5d8f3e', roughness: 0.95, map: edgeTex });
+    this.edges.push(this.ribbon(edgeMat(), (w) => [-w - 0.35, -w], 0.06), this.ribbon(edgeMat(), (w) => [w, w + 0.35], 0.06));
     for (const e of this.edges) (e.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
     // The stream either side of a log bridge.
-    const water = new THREE.MeshStandardMaterial({ color: '#4aa3df', roughness: 0.25, side: THREE.DoubleSide });
+    const wt = waterTint();
+    const waterTex = tintTex(wt.map, 1, along(wt.m));
+    this.scrolls.push({ tex: waterTex, k: along(wt.m) / TEX_M, flow: 0.12 });
+    const water = new THREE.MeshStandardMaterial({ color: '#4aa3df', roughness: 0.25, side: THREE.DoubleSide, map: waterTex });
     this.ribbon(water, (w, b) => [-w - 0.35 - 2.4 * b, -w - 0.35], 0.035);
     this.ribbon(water, (w, b) => [w + 0.35, w + 0.35 + 2.4 * b], 0.035);
     for (let k = 0; k < 6; k++) {
@@ -533,18 +557,6 @@ export class TrailWorld {
       o.add(m);
     }
     return o;
-  }
-
-  private dirtData() {
-    const d = new Uint8Array(64 * 128 * 4);
-    for (let i = 0; i < 64 * 128; i++) {
-      const x = i % 64;
-      const track = x === 20 || x === 21 || x === 42 || x === 43;
-      const r = Math.random();
-      const v = track ? 200 : r < 0.12 ? 215 : r > 0.9 ? 255 : 238;
-      d.set([v, v, v, 255], i * 4);
-    }
-    return d;
   }
 
   // Your hound (Steve's tester, Dec 2026: it "looks too round", and in the
@@ -759,6 +771,23 @@ export class TrailWorld {
     this.buildProps(th.prop);
   }
 
+  // A prop material, made once a world: bark on trunks, leaves on trees and
+  // palms (snow is the leaves in white), windows on the city's buildings.
+  private pm<T extends THREE.Material | THREE.Material[]>(key: string, make: () => T): T {
+    let m = this.propMats.get(key);
+    if (!m) {
+      m = make();
+      this.propMats.set(key, m);
+    }
+    return m as T;
+  }
+  private barkOf(color: string, ry: number) {
+    return this.pm(`bark:${color}:${ry}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.95, map: tintTex(barkTint().map, 2, ry) }));
+  }
+  private leavesOf(color: string) {
+    return this.pm(`leaf:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.9, map: tintTex(leafTint().map, 2, 2) }));
+  }
+
   private buildProps(kind: string) {
     for (const t of this.trees) this.props.remove(t);
     this.trees = [];
@@ -766,21 +795,21 @@ export class TrailWorld {
       const p = new THREE.Group();
       const side = i % 2 ? 1 : -1;
       if (kind === 'tree' || kind === 'snowtree') {
-        const trunk = new THREE.Mesh(this.sg('Cylinder', [0.18, 0.25, 1.4, 8], () => new THREE.CylinderGeometry(0.18, 0.25, 1.4, 8)), std('#7a5230'));
+        const trunk = new THREE.Mesh(this.sg('Cylinder', [0.18, 0.25, 1.4, 8], () => new THREE.CylinderGeometry(0.18, 0.25, 1.4, 8)), this.barkOf('#7a5230', 1.5));
         trunk.position.y = 0.7;
         p.add(trunk);
         for (let j = 0; j < 3; j++) {
-          const c = new THREE.Mesh(this.sg('Cone', [1.3 - j * 0.3, 1.6, 10], () => new THREE.ConeGeometry(1.3 - j * 0.3, 1.6, 10)), std(kind === 'snowtree' && j === 2 ? '#ffffff' : i % 3 ? '#3f8a3a' : '#2f7a36'));
+          const c = new THREE.Mesh(this.sg('Cone', [1.3 - j * 0.3, 1.6, 10], () => new THREE.ConeGeometry(1.3 - j * 0.3, 1.6, 10)), this.leavesOf(kind === 'snowtree' && j === 2 ? '#ffffff' : i % 3 ? '#3f8a3a' : '#2f7a36'));
           c.position.y = 1.7 + j * 0.8;
           p.add(c);
         }
       } else if (kind === 'palm') {
-        const trunk = new THREE.Mesh(this.sg('Cylinder', [0.14, 0.2, 3.2, 8], () => new THREE.CylinderGeometry(0.14, 0.2, 3.2, 8)), std('#a0784a'));
+        const trunk = new THREE.Mesh(this.sg('Cylinder', [0.14, 0.2, 3.2, 8], () => new THREE.CylinderGeometry(0.14, 0.2, 3.2, 8)), this.barkOf('#a0784a', 4));
         trunk.position.y = 1.6;
         trunk.rotation.z = side * 0.12;
         p.add(trunk);
         for (let j = 0; j < 5; j++) {
-          const leaf = new THREE.Mesh(this.sg('Sphere', [0.7, 10, 6], () => new THREE.SphereGeometry(0.7, 10, 6)), std('#3fa055'));
+          const leaf = new THREE.Mesh(this.sg('Sphere', [0.7, 10, 6], () => new THREE.SphereGeometry(0.7, 10, 6)), this.leavesOf('#3fa055'));
           leaf.scale.set(1.4, 0.15, 0.4);
           leaf.position.set(Math.cos(j * 1.25) * 0.7, 3.2, Math.sin(j * 1.25) * 0.7);
           leaf.rotation.y = -j * 1.25;
@@ -788,14 +817,22 @@ export class TrailWorld {
         }
       } else if (kind === 'building') {
         const h = 2.5 + (i % 4) * 1.4;
-        const b = new THREE.Mesh(this.sg('Box', [2.2, h, 2.2], () => new THREE.BoxGeometry(2.2, h, 2.2)), std(['#c9a27a', '#8fa3c0', '#d9d4c7', '#b9867a'][i % 4]));
+        // A bay of windows a side, a floor every 3 m (texKit's facade is 4
+        // bays by 4 floors of 3 m).
+        const col = ['#c9a27a', '#8fa3c0', '#d9d4c7', '#b9867a'][i % 4];
+        const mats = this.pm(`bld:${col}:${h}`, () => {
+          const side = new THREE.MeshStandardMaterial({ roughness: 0.8, map: tintTex(facade(col, 21 + (i % 4), 0.3).map, 0.25, h / 12.2) });
+          const top = std(col);
+          return [side, side, top, top, side, side];
+        });
+        const b = new THREE.Mesh(this.sg('Box', [2.2, h, 2.2], () => new THREE.BoxGeometry(2.2, h, 2.2)), mats);
         b.position.y = h / 2;
         p.add(b);
       } else {
-        const pk = new THREE.Mesh(this.sg('Sphere', [0.45, 14, 10], () => new THREE.SphereGeometry(0.45, 14, 10)), glow('#f08a24'));
+        const pk = new THREE.Mesh(this.sg('Sphere', [0.45, 14, 10], () => new THREE.SphereGeometry(0.45, 14, 10)), this.pm('pumpkin', () => glow('#f08a24')));
         pk.scale.y = 0.75;
         pk.position.y = 0.34;
-        const stem = new THREE.Mesh(this.sg('Cylinder', [0.05, 0.06, 0.2, 6], () => new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6)), std('#3a6a2a'));
+        const stem = new THREE.Mesh(this.sg('Cylinder', [0.05, 0.06, 0.2, 6], () => new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6)), this.pm('stem', () => std('#3a6a2a')));
         stem.position.y = 0.72;
         p.add(pk, stem);
       }
@@ -1647,7 +1684,10 @@ export class TrailWorld {
     }
     const mv = this.speed * dt;
     this.dist += mv;
-    this.dirtTex.offset.y += mv / TEX_M;
+    for (const sc of this.scrolls) {
+      sc.tex.offset.y += mv * sc.k;
+      if (sc.flow) sc.tex.offset.x += dt * sc.flow;
+    }
     for (const t of this.trees) {
       t.userData.z -= mv;
       if (t.userData.z < -10) t.userData.z += TREES * 3.2;

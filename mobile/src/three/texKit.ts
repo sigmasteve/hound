@@ -107,6 +107,21 @@ function paint(size: number, px: (x: number, y: number) => [number, number, numb
   return finish(new THREE.DataTexture(data, size, size, THREE.RGBAFormat), true);
 }
 
+// Any width and height (powers of two, so they tile and mipmap).
+function paintWH(w: number, h: number, px: (x: number, y: number) => [number, number, number]): THREE.DataTexture {
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const [r, g, b] = px(x, y);
+      const i = (y * w + x) * 4;
+      data[i] = clamp(r);
+      data[i + 1] = clamp(g);
+      data[i + 2] = clamp(b);
+      data[i + 3] = 255;
+    }
+  return finish(new THREE.DataTexture(data, w, h, THREE.RGBAFormat), true);
+}
+
 function normalFrom(height: Float32Array, size: number, strength: number): THREE.DataTexture {
   const data = new Uint8Array(size * size * 4);
   const at = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)];
@@ -307,4 +322,171 @@ export function boxMats(s: Surface, w: number, h: number, d: number, opts: { col
   const front = faceMat(s, w, h, opts);
   const top = opts.top ?? new THREE.MeshStandardMaterial({ color: '#3a3d48', roughness: 0.95 });
   return [side, side, top, top, front, front];
+}
+
+// ── Tinted surfaces ──
+// Light and grey, so a material's colour tints them: one texture serves a
+// woodland, a beach, snow or Halloween (Fetch Trail's themes, Dec 2026:
+// Steve, "start with Fetch trail first because of the complexity and because
+// it's used the most"). Each a tile of known size in meters (`m`); the
+// world sets its repeat. A 128 tile samples the noise at 16 or finer, a 64
+// at 8 or finer, so they still tile.
+
+export type Tint = { map: THREE.DataTexture; m: number };
+const tints = new Map<string, Tint>();
+function tintOnce(key: string, make: () => Tint): Tint {
+  let t = tints.get(key);
+  if (!t) {
+    t = make();
+    tints.set(key, t);
+  }
+  return t;
+}
+
+// Ground: mottled patches, short blades and specks (grass, sand or snow,
+// by the colour). 8 m a tile.
+export function groundTint(): Tint {
+  return tintOnce('ground', () => {
+    const S = 256;
+    const blade = new Float32Array(S * S);
+    for (let k = 0; k < 2600; k++) {
+      const x0 = Math.floor(hash(k, 1, 41) * S);
+      const y0 = Math.floor(hash(k, 2, 41) * S);
+      const len = 2 + Math.floor(hash(k, 3, 41) * 4);
+      const lean = hash(k, 4, 41) < 0.5 ? -1 : 1;
+      for (let t = 0; t < len; t++) {
+        const x = (x0 + (t >> 1) * lean + S) % S;
+        const y = (y0 + t) % S;
+        blade[y * S + x] = hash(k, 5, 41) < 0.6 ? -1 : 1;
+      }
+    }
+    return {
+      m: 8,
+      map: paintWH(S, S, (x, y) => {
+        const patch = n(x, y, 32, 41);
+        const fine = n(x, y, 8, 43);
+        const b = blade[y * S + x];
+        const v = 214 + (patch - 0.5) * 52 + (fine - 0.5) * 22 + (b < 0 ? -34 : b > 0 ? 18 : 0);
+        return [v, v + 2, v - 4];
+      }),
+    };
+  });
+}
+
+// Grass tufts for the edges along the path: denser and darker. 0.5 m.
+export function tuftTint(): Tint {
+  return tintOnce('tuft', () => {
+    const S = 128;
+    return {
+      m: 0.5,
+      map: paintWH(S, S, (x, y) => {
+        const stripe = Math.sin(x * 1.7 + n(x, y, 8, 51) * 9) * 0.5 + 0.5;
+        const v = 175 + stripe * 55 + (n(x, y, 16, 53) - 0.5) * 40 + (hash(x, y, 55) > 0.94 ? 30 : 0);
+        return [v, v + 3, v - 6];
+      }),
+    };
+  });
+}
+
+// A packed dirt path: grain, pebbles, two worn ruts and now and then a
+// line of paw prints. 256 across the path, 128 along: a tile is the path's
+// width by about 2 m (the world sets repeat).
+export function dirtTint(): THREE.DataTexture {
+  return tintOnce('dirt', () => {
+    const W = 256;
+    const H = 128;
+    const mark = new Float32Array(W * H);
+    const dot = (cx: number, cy: number, r: number, v: number) => {
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > r * r + 0.5) continue;
+          const x = (Math.round(cx) + dx + W) % W;
+          const y = (Math.round(cy) + dy + H) % H;
+          mark[y * W + x] = v;
+        }
+    };
+    // Pebbles: a light stone with a shadow under it.
+    for (let k = 0; k < 120; k++) {
+      const x = hash(k, 1, 61) * W;
+      const y = hash(k, 2, 61) * H;
+      const r = hash(k, 3, 61) < 0.8 ? 1 : 2;
+      dot(x, y + 1, r, -40);
+      dot(x, y, r, 26);
+    }
+    // Paw prints: a pad and four toes, a little line of them up the path.
+    for (let k = 0; k < 4; k++) {
+      const px = 60 + hash(k, 4, 63) * 136;
+      const py = 10 + k * 30;
+      const s = k % 2 ? 7 : -7;
+      dot(px + s, py + 3, 3, -30);
+      for (let t = 0; t < 4; t++) dot(px + s - 4.5 + t * 3, py - 3 - (t === 1 || t === 2 ? 1.5 : 0), 1, -30);
+    }
+    return {
+      m: 2,
+      map: paintWH(W, H, (x, y) => {
+        const rut = Math.min(Math.abs(x - 84), Math.abs(x - 172));
+        const worn = rut < 9 ? (9 - rut) * -2.2 : 0;
+        const v = 236 + (n(x, y, 16, 65) - 0.5) * 34 + (hash(x, y, 67) - 0.5) * 14 + worn + mark[y * W + x];
+        return [v, v - 2, v - 6];
+      }),
+    };
+  }).map;
+}
+
+// Leaves for trees and bushes: clumps with light and shade. 1 m.
+export function leafTint(): Tint {
+  return tintOnce('leaf', () => {
+    const S = 128;
+    return {
+      m: 1,
+      map: paintWH(S, S, (x, y) => {
+        const clump = n(x, y, 16, 71);
+        const fine = n(x, y, 4, 73);
+        const v = 150 + clump * 90 + (fine - 0.5) * 50 + (hash(x, y, 75) > 0.96 ? 40 : 0);
+        return [v, v + 4, v - 8];
+      }),
+    };
+  });
+}
+
+// Bark for trunks: grain running up the trunk (v), grooves round it (u).
+export function barkTint(): Tint {
+  return tintOnce('bark', () => {
+    const W = 64;
+    const H = 128;
+    return {
+      m: 1,
+      map: paintWH(W, H, (x, y) => {
+        const groove = Math.abs(Math.sin((x + n(x, y, 8, 81) * 10) * 0.6));
+        const v = 150 + groove * 90 + (n(x, y, 8, 83) - 0.5) * 30;
+        return [v, v - 6, v - 14];
+      }),
+    };
+  });
+}
+
+// Water: soft ripples and glints, for a stream that flows. 2 m.
+export function waterTint(): Tint {
+  return tintOnce('water', () => {
+    const S = 128;
+    return {
+      m: 2,
+      map: paintWH(S, S, (x, y) => {
+        const r = Math.sin(y * 0.35 + n(x, y, 16, 91) * 8) * 0.5 + 0.5;
+        const glint = hash(x, y, 93) > 0.985 ? 60 : 0;
+        const v = 196 + r * 44 + glint;
+        return [v - 8, v, v + 6];
+      }),
+    };
+  });
+}
+
+// A clone of a tinted surface's texture with its own repeat and offset (a
+// world scrolls its clone as the run goes; the image is shared).
+export function tintTex(t: THREE.Texture, rx: number, ry: number): THREE.Texture {
+  const c = t.clone();
+  c.wrapS = c.wrapT = THREE.RepeatWrapping;
+  c.repeat.set(rx, ry);
+  c.needsUpdate = true;
+  return c;
 }
