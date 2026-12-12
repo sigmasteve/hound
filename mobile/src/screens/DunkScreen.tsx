@@ -215,7 +215,8 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carOffer, sponsorId]);
 
-  const rules = s?.rules;
+  // A round keeps the numbers it was started with.
+  const rules = round.current?.rules ?? s?.rules;
   const hops = round.current ? round.current.hops : !!s?.hops;
   const hang = round.current ? round.current.hang : !!s?.hang;
   const beat = rules ? beatFor(rules, hang) : 560;
@@ -359,6 +360,7 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
       playSound('pop');
     }
     void send(r.id, {
+      idx: r.dunks.length,
       dunk: x.dunk,
       car: x.car,
       take: x.takeDt,

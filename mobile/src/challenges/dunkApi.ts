@@ -55,6 +55,7 @@ export interface DunkRound {
   done: boolean;
   score: number;
   dunks: DunkAttempt[];
+  rules: DunkRules | null; // the numbers the round was started with
 }
 
 export interface DunkSponsor {
@@ -135,6 +136,7 @@ export function toRound(r: any): DunkRound | null {
     done: !!r.done,
     score: num(r.score),
     dunks: ((r.dunks ?? []) as any[]).map(toAttempt),
+    rules: r.rules ? toRules(r.rules) : null,
   };
 }
 
@@ -228,6 +230,7 @@ export interface DunkSent {
   car: boolean;
   take: number; // ms off the take-off beat, minus early
   swipes: { k: Swipe | null; dt: number | null }[];
+  idx: number; // its place in the round (0..2): sent again, the same answer comes back
 }
 
 export interface DunkAttemptResult {
@@ -244,6 +247,7 @@ export async function sendDunk(roundId: number, s: DunkSent): Promise<DunkAttemp
     p_car: s.car,
     p_take: Math.round(s.take),
     p_swipes: s.swipes.map((w) => ({ k: w.k, dt: w.dt == null ? null : Math.round(w.dt) })),
+    p_idx: s.idx,
   });
   return { attempt: toAttempt(d?.attempt), round: toRound(d?.round), total: num(d?.total), rank: numOrNull(d?.rank) };
 }
@@ -392,7 +396,7 @@ export interface DunkOverview {
   bestScore: number | null;
   byDunk: { dunk: string; tried: number; made: number; avgPts: number | null }[];
   perfectTakes7d: number;
-  dayTries7d: number;
+  dayTries7d: number; // dunks of the day tried, all time
   hops7d: number;
   hang7d: number;
   car: { visits: number; jumps: number; made: number };
@@ -405,16 +409,16 @@ export async function getDunkOverview(): Promise<DunkOverview | null> {
   const d = data as any;
   return {
     raw: d,
-    games: ((d.games ?? []) as any[]).map((g) => ({ id: String(g.id), name: String(g.name ?? ''), global: !!g.is_global, players: num(g.players), live: !!g.live })),
+    games: ((d.games ?? []) as any[]).map((g) => ({ id: String(g.id), name: String(g.name ?? ''), global: !!g.global, players: num(g.players), live: !!g.live })),
     rounds7d: num(d.rounds_7d),
     roundsEver: num(d.rounds_ever),
     people7d: num(d.people_7d),
-    peopleEver: num(d.people_ever),
+    peopleEver: num(d.played_ever),
     avgScore7d: numOrNull(d.avg_score_7d),
     bestScore: numOrNull(d.best_score),
     byDunk: ((d.by_dunk ?? []) as any[]).map((x) => ({ dunk: String(x.dunk), tried: num(x.tried), made: num(x.made), avgPts: numOrNull(x.avg_pts) })),
     perfectTakes7d: num(d.perfect_takes_7d),
-    dayTries7d: num(d.day_tries_7d),
+    dayTries7d: num(d.day_dunk?.tried),
     hops7d: num(d.hops_rounds_7d),
     hang7d: num(d.hang_rounds_7d),
     car: { visits: num(d.car?.visits), jumps: num(d.car?.jumps), made: num(d.car?.made) },

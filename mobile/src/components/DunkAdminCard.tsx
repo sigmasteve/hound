@@ -104,7 +104,7 @@ export function DunkAdminCard({ onChanged }: { onChanged?: (o: DunkOverview) => 
           </View>
           <View style={styles.grid}>
             {stat('perfect take-offs', data.perfectTakes7d.toLocaleString())}
-            {stat('dunks of the day', data.dayTries7d.toLocaleString())}
+            {stat('dunks of the day, ever', data.dayTries7d.toLocaleString())}
             {stat('with Big hops', String(data.hops7d))}
             {stat('with Hang time', String(data.hang7d))}
           </View>
