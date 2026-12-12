@@ -88,16 +88,27 @@ export const CAR_Z: [number, number] = [6.8, 16.8];
 // for most dunks, from the line for the Free-throw line dunk, just inside the
 // line to clear the car.
 export const takeZ = (d: DunkDef, car: boolean) => (car ? 17.8 : d.far ? FT_LINE_Z : 10);
-// From the jump to the first beat in the air: longer from farther out.
-export const leadMs = (d: DunkDef, car: boolean) => Math.round(380 + (takeZ(d, car) - 10) * 45);
+// From the jump to the first beat in the air: the rise to the top of the jump,
+// so the first swipe lands as the ball is up over the rim (Steve, Dec 2026:
+// "the player doesn't get above the rim, so I'm unsure when to hit the down
+// swipe"; the beat was 380 ms in, still on the way up). Longer from farther out.
+export const leadMs = (d: DunkDef, car: boolean) => Math.round(560 + (takeZ(d, car) - 10) * 45);
 export const beatFor = (r: DunkRules, hang: boolean) => (hang ? r.hangBeatMs : r.beatMs);
-// Hang time: the lead, a beat a swipe, and the slam.
-export const hangMs = (d: DunkDef, car: boolean, beat: number) => leadMs(d, car) + d.seq.length * beat + 300;
+// The slam: it starts on the last swipe (the slam's ↓, the reverse's ↑), so
+// the ball goes down the moment you swipe it.
+export const SLAM_MS = 300;
+// Hang time: the rise, a beat between swipes, and the slam.
+export const hangMs = (d: DunkDef, car: boolean, beat: number) => leadMs(d, car) + Math.max(0, d.seq.length - 1) * beat + SLAM_MS;
 // Each beat's time after the jump.
 export const beatOffsets = (d: DunkDef, car: boolean, beat: number) => d.seq.map((_, i) => leadMs(d, car) + i * beat);
-// How high the dunker's hips rise, feet over standing: more from the line or
-// over the car, a little more off a perfect take-off.
-export const apexFt = (d: DunkDef, car: boolean, take: Grade | null) => (car || d.far ? 4.6 : 4.0) + (take === 'perfect' ? 0.35 : 0);
+// How high the dunker's feet rise: enough that the ball is well over the rim
+// at the top (a 6 ft 2 in dunker holds it about 7 ft over their feet, the
+// rim is 10 ft), more from the line or over the car, a little more off a
+// perfect take-off.
+export const apexFt = (d: DunkDef, car: boolean, take: Grade | null) => (car || d.far ? 5.2 : 4.6) + (take === 'perfect' ? 0.35 : 0);
+// The take-off's lead-in: a tick on each of the last two steps, so the jump
+// has a rhythm ("step, step, jump").
+export const STEP_TICKS_MS = [600, 300];
 
 // ── Reading a swipe ──
 

@@ -434,7 +434,16 @@ Bones prizes, Move points on; `settle_challenge_score_core` ranks it 35 / 25 /
 dunker runs in from the top of the key and you swipe up as the ring closes on
 the take-off (every swipe up jumps: early leaves from farther out and lands
 short, late runs under the rim; the moves still play), then each arrow of the
-dunk's swipes as its ring closes in the air (⟳ a circle). The dunks
+dunk's swipes as its ring closes in the air (⟳ a circle). The first beat in the air is the top of the jump
+(`leadMs`, 560 ms, the ball well over the rim: `apexFt` 4.6 ft, 5.2 from the
+line or over the car) and the last swipe starts the slam (`hangMs` = the rise,
+a beat between swipes, `SLAM_MS`), so the ball goes down as you swipe it
+(Steve, Dec 2026: "the player doesn't get above the rim, so I'm unsure when to
+hit the down swipe"; the beat was 380 ms in, still rising, and the slam a beat
+later). The take-off has a spot on the floor that lights up and goes green on
+the beat (`showTakeMark` in dunkWorld.ts), a tick on each of the last two steps
+(`STEP_TICKS_MS`), and every ring closes onto a fixed target ring that goes
+green in the window. The dunks
 (`dunk/rules.ts`'s `DUNKS`, the server's `dunk_list()`, the same ids and
 order): Two-hand slam ↓, Tomahawk ← ↓, Reverse → ↑, Windmill ⟳, Between the
 legs ↓ ↑ ↓, 360 ← → ↓, Free-throw line ↑ ↓ (from the line, 19 ft out). The
