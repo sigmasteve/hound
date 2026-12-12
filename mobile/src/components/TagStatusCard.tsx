@@ -10,12 +10,14 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import { formatTagTime, type TagMember } from '../challenges/tagApi';
 import type { TagRound } from '../challenges/types';
+import { RulesFold } from './picture/PictureFirst';
 
 // Game of Tag's live card on the challenge screen: the radar, and what
 // to do now. Each round counts from its start (0168): everyone begins
 // the round at 0, It may pick anyone (but whoever tagged them last,
 // unless it's just the two of them), and tags them by logging more than
-// them from the moment of the pick.
+// them from the moment of the pick. Picture first (components/picture/): the
+// radar and one short line, the rules folded.
 export function TagStatusCard({
   round,
   members,
@@ -41,7 +43,7 @@ export function TagStatusCard({
   selectingTargetId: string | null;
   onPick: (userId: string) => void;
 }) {
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // Under a fifth of the round left reads as urgent, like the radar's ring.
@@ -85,7 +87,7 @@ export function TagStatusCard({
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={text.h4}>Tag status</Text>
+        <Text style={styles.label}>THIS ROUND</Text>
         <Text style={[styles.footNote, { color: clockColor, fontFamily: font.heading }]}>
           {minutesLeft > 0 ? `${formatTagTime(minutesLeft)} left` : 'time’s up'}
         </Text>
@@ -105,20 +107,12 @@ export function TagStatusCard({
       />
       {iAmIt && !round.targetUserId ? (
         <>
-          <Text style={styles.footNote}>
-            You&rsquo;re It — pick who to tag.{' '}
-            {minutesLeft > 0 ? `${formatTagTime(minutesLeft)} left to pick and catch them.` : 'Time’s almost up.'}
-          </Text>
+          <Text style={styles.footNote}>You&rsquo;re It: pick who to tag.</Text>
           {actionError && <Text style={styles.loadError}>{actionError}</Text>}
           {targetable.length === 0 ? (
-            <Text style={styles.footNote}>
-              Nobody to tag yet — wait for more people to join.
-            </Text>
+            <Text style={styles.footNote}>Nobody to tag yet.</Text>
           ) : (
             <>
-              <Text style={styles.footNote}>
-                The chase starts when you pick: log more than them from then on to tag them.
-              </Text>
               {targetable.map((m) => (
                 <View key={m.userId} style={styles.row}>
                   <Avatar
@@ -149,9 +143,8 @@ export function TagStatusCard({
         <>
           <Text style={styles.footNote}>
             {iAmIt
-              ? `Chasing ${targetMember?.name ?? 'someone'} — `
-              : `${itMember?.name ?? 'Someone'} is It, chasing ${round.targetUserId === myUserId ? 'you' : (targetMember?.name ?? 'someone')} — `}
-            {minutesLeft > 0 ? `${formatTagTime(minutesLeft)} left.` : 'time’s almost up.'}
+              ? `Chasing ${targetMember?.name ?? 'someone'}.`
+              : `${itMember?.name ?? 'Someone'} is It, chasing ${round.targetUserId === myUserId ? 'you' : (targetMember?.name ?? 'someone')}.`}
           </Text>
           <ProgressBar pct={catchPct} fillColor={colors.accent} height={6} />
           <Text style={styles.footNote}>
@@ -168,9 +161,12 @@ export function TagStatusCard({
         </>
       ) : (
         <Text style={styles.footNote}>
-          {itMember?.name ?? 'Someone'} is It and hasn’t picked a target yet. You&rsquo;ve logged {formatMetric(myGain)} this round.
+          {itMember?.name ?? 'Someone'} is It, picking. You: {formatMetric(myGain)} this round.
         </Text>
       )}
+      <RulesFold>
+        {'Each round counts from its start: everyone begins it at 0. It picks anyone but whoever tagged them last (unless it’s just the two of you), and the chase starts at the pick: log more than them from then on to tag them, before time’s up.'}
+      </RulesFold>
     </Card>
   );
 }
@@ -178,6 +174,7 @@ export function TagStatusCard({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     footNote: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
+    label: { fontSize: 11, letterSpacing: 0.7, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     name: { fontSize: 14, color: colors.text, fontFamily: font.body },
     loadError: { fontSize: 12.5, color: colors.amber, textAlign: 'center' },

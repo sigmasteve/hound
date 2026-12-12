@@ -199,26 +199,7 @@ export function ShootoutBoard({
 
   const final = board.status === 'final';
   const me = board.me;
-  const sColor = sponsorColor(sponsor);
   const p = board.prizes;
-  const prizeLine = [
-    [p.first, p.second, p.third].some((b) => b > 0)
-      ? `${[p.first, p.second, p.third].map((b, i) => `${ordinal(i + 1)} ${b.toLocaleString()}`).join(' · ')} ${currency}`
-      : null,
-    p.top10 > 0 ? `4th–10th ${p.top10.toLocaleString()}` : null,
-    p.streak > 0 ? `the longest scoring streak ${p.streak.toLocaleString()}` : null,
-    p.fifteen > 0 ? `15+ goals ${p.fifteen}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const endsText = board.endsAt ? new Date(board.endsAt).toLocaleDateString(undefined, { weekday: 'long' }) : null;
-  const sub = [
-    board.days > 0 ? `${board.days} days` : null,
-    `${board.field.toLocaleString()} ${board.field === 1 ? 'hound' : 'hounds'} in`,
-    final ? 'final' : board.status === 'upcoming' ? 'starts soon' : endsText ? `ends ${endsText}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
   const canKick = !!live && live.joined && board.status === 'live' && live.canKick && live.kicksLeft > 0;
   const kickLabel = !live
     ? 'Step up to the spot'
@@ -227,15 +208,15 @@ export function ShootoutBoard({
       : (live.reason ?? 'No kicks ready');
 
   // The prizes you can still reach, and how close you are.
-  const nextPrizes: { key: string; label: string; bones: number; state: string; good: boolean; progress: number | null }[] = [];
+  const nextPrizes: { key: string; label: string; state: string; good: boolean; progress: number | null }[] = [];
   if (me && board.joined && !final) {
     if (p.fifteen > 0) {
       const got = me.points >= 15;
-      nextPrizes.push({ key: 'fifteen', label: '15+ goals', bones: p.fifteen, state: got ? 'Earned' : `${15 - me.points} to go`, good: got, progress: got ? null : Math.min(1, me.points / 15) });
+      nextPrizes.push({ key: 'fifteen', label: '15+ goals', state: got ? 'Earned' : `${15 - me.points} to go`, good: got, progress: got ? null : Math.min(1, me.points / 15) });
     }
     if (p.top10 > 0) {
       const inTop = me.pos != null && me.pos <= 10;
-      nextPrizes.push({ key: 'top', label: 'Top 10', bones: p.top10, state: inTop ? 'You’re in' : board.kicked < 10 ? 'Any goal gets you in' : 'Keep shooting', good: inTop, progress: null });
+      nextPrizes.push({ key: 'top', label: 'Top 10', state: inTop ? 'You’re in' : board.kicked < 10 ? 'Any goal gets you in' : 'Keep shooting', good: inTop, progress: null });
     }
     if (p.streak > 0) {
       const bs = board.bestStreak;
@@ -243,7 +224,6 @@ export function ShootoutBoard({
       nextPrizes.push({
         key: 'streak',
         label: 'Longest scoring streak',
-        bones: p.streak,
         state: holds ? 'You hold it' : bs ? `to beat: ${bs.streak} in a row` : 'No goals yet',
         good: holds,
         progress: null,
@@ -312,13 +292,13 @@ export function ShootoutBoard({
         )}
         {tab === 'club' && !board.club && <Text style={styles.gap}>Join a club on the Clubs tab to see your club here.</Text>}
         {tab === 'friends' && board.rows.length <= 1 && <Text style={styles.gap}>None of your friends have joined yet.</Text>}
-        {board.rows.map((r, i) => {
-          const prev = board.rows[i - 1];
-          const showGap = tab === 'top' && r.isMe && board.more != null && board.more > 0 && !!prev && !prev.isMe;
-          const sub2 = note(r);
-          return (
-            <View key={r.userId}>
-              {showGap && <Text style={styles.gap}>{board.more!.toLocaleString()} more</Text>}
+        <AroundYou
+          rows={board.rows}
+          isMe={(r) => r.isMe}
+          keyOf={(r) => r.userId}
+          render={(r) => {
+            const sub2 = note(r);
+            return (
               <View style={[styles.row, r.isMe && styles.rowMe]}>
                 <Text style={[styles.pos, r.pos === 1 && { color: ME_COLOR }]}>{shootoutPos(r.pos, r.tied)}</Text>
                 <View style={[styles.ring, { borderColor: r.isMe ? ME_COLOR : 'transparent' }]}>
@@ -337,11 +317,10 @@ export function ShootoutBoard({
                 <Text style={styles.rate}>{conversion(r.goals, r.kicks)}</Text>
                 <Text style={styles.goals}>{r.points}</Text>
               </View>
-            </View>
-          );
-        })}
+            );
+          }}
+        />
       </View>
-      <Text style={styles.small}>Most goals wins; ties go to the best conversion. Top bins count 2.</Text>
     </View>
   );
 
@@ -349,13 +328,13 @@ export function ShootoutBoard({
     .filter((r) => r.favZone != null)
     .map((r, i) => ({ zone: r.favZone as number, initials: r.initials, me: r.isMe, color: r.isMe ? '#9184d9' : DOTS[i % DOTS.length] }));
 
+  const toGo = live && live.nextKickAt != null ? `${Math.max(0, live.nextKickAt - live.steps).toLocaleString()} to go` : null;
+  const liveDay = !!live && live.joined && board.status === 'live';
+
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 4 }}>
-        <Text style={styles.kicker}>{final ? 'FINAL' : 'GLOBAL HOUND CHALLENGE'} · HOUND SHOOTOUT</Text>
-        {sponsor?.presented && <PresentedBy challengeId={challengeId} sponsor={sponsor} />}
-        <Text style={styles.sub}>{sub}</Text>
-      </View>
+      {final && <Text style={styles.kicker}>FINAL</Text>}
+      <BoardSponsor challengeId={challengeId} sponsor={sponsor} />
 
       {final ? (
         <>
@@ -422,51 +401,36 @@ export function ShootoutBoard({
               )}
             </View>
           )}
-          {sponsor && (
-            <View style={[styles.prizes, { borderColor: withAlpha(sColor, 0.45), backgroundColor: withAlpha(sColor, 0.08) }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <SponsorLogo sponsor={sponsor} size={28} />
-                <Text style={[styles.rowText, { flex: 1 }]}>
-                  Thanks to <Text style={{ fontFamily: font.headingSemibold }}>{sponsor.name}</Text>, on the boards and the keeper’s shirt all week.
-                </Text>
-              </View>
-            </View>
-          )}
         </>
       ) : (
         <View style={styles.place}>
           {me && board.joined ? (
             <>
-              <View style={styles.placeTop}>
-                <View style={styles.posBig}>
-                  <Text style={styles.posBigText}>{shootoutPos(me.pos, me.tied)}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.placeTitle}>
-                    {me.pos != null ? `You're ${shootoutPos(me.pos, me.tied)} · ${me.points} ${me.points === 1 ? 'goal' : 'goals'}` : 'You haven’t kicked yet'}
-                  </Text>
-                  <Text style={styles.placeLine}>
-                    {me.pos != null
-                      ? [
-                          me.moved > 0 ? `up ${me.moved} ${me.moved === 1 ? 'place' : 'places'} today` : me.moved < 0 ? `down ${-me.moved} today` : null,
-                          `${conversion(me.goals, me.kicks)} scored`,
-                          me.curStreak > 1 ? `${me.curStreak} in a row` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')
-                      : `Your ${sw} today buy the kicks: one every 1,000.`}
-                  </Text>
-                </View>
-              </View>
+              <GameHero
+                place={me.pos}
+                tied={me.tied}
+                of={board.kicked}
+                score={me.pos != null ? String(me.points) : null}
+                unit={me.points === 1 ? 'goal' : 'goals'}
+                empty="No kicks yet"
+                label={liveDay ? 'TODAY’S KICKS' : undefined}
+                right={
+                  me.pos != null
+                    ? [me.moved > 0 ? `↑${me.moved} today` : me.moved < 0 ? `↓${-me.moved} today` : null, `${conversion(me.goals, me.kicks)} scored`, me.curStreak > 1 ? `${me.curStreak} in a row` : null]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : null
+                }
+              >
+                {liveDay && live && <ManyPips taken={live.kicksTaken} earned={live.kicksEarned} cap={live.cap} toGo={toGo} />}
+              </GameHero>
               {nextPrizes.length > 0 && (
                 <View style={styles.next}>
-                  <Text style={styles.nextKicker}>YOUR NEXT PRIZES</Text>
+                  <Text style={styles.nextKicker}>NEXT PRIZES</Text>
                   {nextPrizes.map((n) => (
                     <View key={n.key} style={{ gap: 5 }}>
                       <View style={styles.nextRow}>
-                        <Text style={styles.nextLabel}>
-                          <Text style={styles.nextStrong}>{n.label}</Text> · {n.bones.toLocaleString()} {currency}
-                        </Text>
+                        <Text style={[styles.nextLabel, styles.nextStrong]}>{n.label}</Text>
                         <Text style={[styles.nextState, n.good && styles.nextStateGood]}>{n.state}</Text>
                       </View>
                       {n.progress != null && (
@@ -483,53 +447,35 @@ export function ShootoutBoard({
                   <Text style={[styles.playText, !canKick && { color: withAlpha(colors.text, 0.6), fontSize: 13.5 }]}>{kickLabel}</Text>
                 </Pressable>
               )}
-              {live && live.joined && board.status === 'live' && (
-                <Text style={styles.placeLine}>
-                  {live.steps.toLocaleString()} {sw} today · {live.kicksEarned} of {live.cap} kicks earned
-                  {live.nextKickAt != null ? ` · next at ${live.nextKickAt.toLocaleString()}` : ''}
-                </Text>
-              )}
             </>
           ) : (
-            <Text style={styles.placeLine}>{board.joined ? 'Loading your Shootout…' : 'Join the Shootout to kick. Kicks count from the day you join.'}</Text>
+            <Text style={styles.placeLine}>{board.joined ? 'Loading your Shootout…' : 'Join the Shootout to take your kicks.'}</Text>
           )}
         </View>
       )}
 
       {!final && spots.length > 0 && (
-        <View style={{ gap: 6 }}>
-          <ShootoutGoal spots={spots} board={sponsor?.name ?? 'Hound'} keeperColor={sponsor?.color && /^#[0-9a-fA-F]{6}$/.test(sponsor.color) ? sponsor.color : '#e0a94f'} />
-          <Text style={styles.small}>Each dot: where one of the top five scores most.</Text>
-        </View>
+        <ShootoutGoal spots={spots} board={sponsor?.name ?? 'Hound'} keeperColor={sponsor?.color && /^#[0-9a-fA-F]{6}$/.test(sponsor.color) ? sponsor.color : '#e0a94f'} />
+      )}
+
+      {!final && (
+        <RulesFold>
+          {[
+            `Each 1,000 ${sw} today buys a kick, up to ${live?.cap ?? 20} a day, from the day you join.`,
+            live && liveDay ? `Today: ${live.steps.toLocaleString()} ${sw}, ${live.kicksEarned} of ${live.cap} kicks earned${live.nextKickAt != null ? `, the next at ${live.nextKickAt.toLocaleString()}` : ''}.` : null,
+            'Most goals wins; ties go to the best conversion. Top bins count 2.',
+            spots.length > 0 ? 'Each dot on the goal: where one of the top five scores most.' : null,
+            [p.top10 > 0 ? `4th to 10th: ${p.top10.toLocaleString()} ${currency}` : null, p.streak > 0 ? `the longest scoring streak: ${p.streak.toLocaleString()}` : null, p.fifteen > 0 ? `15+ goals: ${p.fifteen.toLocaleString()}` : null]
+              .filter(Boolean)
+              .join(' · ') || null,
+            sponsor?.prizes && sponsor.prizeNote ? `Prizes from ${sponsor.name}: ${sponsor.prizeNote}` : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </RulesFold>
       )}
 
       {(!final || showFull) && rowsBlock}
-
-      {sponsor?.prizes ? (
-        <View style={[styles.prizes, { borderColor: withAlpha(sColor, 0.45), backgroundColor: withAlpha(sColor, 0.08) }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <SponsorLogo sponsor={sponsor} size={22} />
-            <Text style={[styles.prizesKicker, { color: sColor }]} numberOfLines={1}>
-              PRIZES FROM {sponsor.name.toUpperCase()}
-            </Text>
-          </View>
-          <Text style={styles.rowText}>
-            {prizeLine}
-            {sponsor.prizeNote ? `. ${sponsor.prizeNote}` : ''}
-          </Text>
-          {sponsor.url && (
-            <Pressable onPress={() => openSponsor(challengeId, sponsor.url!, 'prizes')} style={styles.visit} accessibilityRole="link" accessibilityLabel={`Visit ${sponsor.name}`}>
-              <Text style={styles.visitText}>Visit {sponsor.name}</Text>
-              <ArrowSquareOutIcon size={13} color={colors.text} />
-            </Pressable>
-          )}
-        </View>
-      ) : (
-        <Card style={styles.card} elevated={false}>
-          <Text style={styles.kicker}>PRIZES</Text>
-          <Text style={styles.rowText}>{prizeLine}</Text>
-        </Card>
-      )}
 
       {final && (
         <View style={{ flexDirection: 'row', gap: 8 }}>

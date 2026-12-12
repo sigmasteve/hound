@@ -15,7 +15,7 @@ import {
 import { Text } from './Text';
 import { Avatar } from './Avatar';
 import { Card } from './Card';
-import { DayCard } from './DayCard';
+import { AroundYou, GameHero, RulesFold } from './picture/PictureFirst';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import { DOOR_POINTS, RUN_FROM, taskHint, taskShort, taskTitle, type Door, type DoorTaskKind } from '../challenges/doors';
@@ -39,6 +39,9 @@ const TASK_ICON: Record<DoorTaskKind, React.ComponentType<{ size: number; color:
   cheer: HandsClappingIcon,
 };
 
+// Daily Doors on the challenge page, picture first (components/picture/
+// PictureFirst.tsx): your place and points big with your run, today's door,
+// the calendar of doors, the standings around you, and the rules folded.
 const doorColor = (no: number) => DOOR_COLORS[(no * 3) % DOOR_COLORS.length];
 
 export type DoorsPerson = Pick<Participant, 'userId' | 'name' | 'initials'> &
@@ -66,12 +69,11 @@ export function DoorsCard({
   // A cheer for someone on the board (counts for a cheer door).
   onCheer?: (userId: string) => Promise<void>;
 }) {
-  const { sw, SW, move } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { sw } = useStepsWord();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const doors = game.doors;
   const today = todaysDoor(game);
-  const dayNo = today?.no ?? null;
   const [cheered, setCheered] = useState<Set<string>>(new Set());
 
   // How far today's task has got, where it has a measure.
@@ -86,36 +88,23 @@ export function DoorsCard({
 
   return (
     <Card style={{ gap: 14 }} elevated={false}>
-      <View style={{ gap: 2 }}>
-        <Text style={text.h4}>{name}</Text>
-        <Text style={styles.meta}>
-          {doors.length} doors · one opens each morning{dayNo != null ? ` · Day ${dayNo} of ${doors.length}` : ''}
-        </Text>
-      </View>
-
-      <View style={styles.stats}>
-        <Stat label="Points" value={String(game.points)} styles={styles} />
-        <Stat label="Place" value={game.place != null ? `#${game.place}` : '—'} sub={`of ${game.players.toLocaleString()}`} styles={styles} />
-        <Stat
-          label="Run"
-          value={String(game.run)}
-          sub={game.run >= RUN_FROM ? '+1 a day' : `${RUN_FROM - game.run} to +1`}
-          icon={<FlameIcon size={14} color={game.run >= RUN_FROM ? '#e0782a' : withAlpha(colors.text, 0.35)} weight="fill" />}
-          styles={styles}
-        />
-      </View>
+      <GameHero place={game.place} of={game.players} score={game.points > 0 ? String(game.points) : null} empty={before ? 'Starts soon' : 'No doors yet'}>
+        <View style={styles.runRow} accessibilityLabel={`Run: ${game.run} in a row`}>
+          <FlameIcon size={16} color={game.run >= RUN_FROM ? '#e0782a' : withAlpha(colors.text, 0.35)} weight="fill" />
+          <Text style={styles.runText}>{game.run} in a row</Text>
+          <Text style={styles.statSub}>{game.run >= RUN_FROM ? '+1 a day' : `${RUN_FROM - game.run} to +1`}</Text>
+        </View>
+      </GameHero>
 
       {today && <TodayDoor door={today} houndName={houndName} progress={progress} onOpen={onOpen} styles={styles} />}
-      {before && <Text style={styles.note}>Door 1 opens on {formatDay(doors[0].day)}. Come back that morning and knock.</Text>}
+      {before && <Text style={styles.note}>Door 1 opens {formatDay(doors[0].day)}.</Text>}
       {!today && !before && (
         <Text style={styles.note}>
-          Every door’s been and gone. You opened {game.opened} and did {game.done}, for {game.points} points
-          {game.place != null ? `: #${game.place} of ${game.players.toLocaleString()}` : ''}.
+          All done: you opened {game.opened} and did {game.done}.
         </Text>
       )}
 
       <View style={{ gap: 8 }}>
-        <Text style={styles.sectionTitle}>The calendar</Text>
         <View style={styles.grid}>
           {doors.map((d) => (
             <SmallDoor key={d.no} door={d} styles={styles} />
@@ -131,12 +120,16 @@ export function DoorsCard({
       {game.board.length > 0 && (
         <View style={{ gap: 6 }}>
           <Text style={styles.sectionTitle}>Standings</Text>
-          {game.board.map((r) => {
+          <AroundYou
+            rows={game.board}
+            isMe={(r) => r.userId === userId}
+            keyOf={(r) => r.userId}
+            render={(r) => {
             const who = people.find((p) => p.userId === r.userId);
             const me = r.userId === userId;
             const done = cheered.has(r.userId);
             return (
-              <View key={r.userId} style={[styles.standRow, me && styles.standMe]}>
+              <View style={[styles.standRow, me && styles.standMe]}>
                 <Text style={styles.standPlace}>{r.place}</Text>
                 <Avatar
                   initials={who?.initials ?? '?'}
@@ -181,34 +174,19 @@ export function DoorsCard({
                 )}
               </View>
             );
-          })}
+            }}
+          />
         </View>
       )}
 
-      <DayCard title="How it works">
-        <Text style={styles.note}>
-          One door opens each morning, and only on its own day. Opening it is {DOOR_POINTS.open} point and shows today’s task. Do the task by midnight
-          for {DOOR_POINTS.done} more. From the {ordinal(RUN_FROM)} done door in a row, each one is worth {DOOR_POINTS.run} more. One missed day a week doesn’t
-          break your run. Tasks are checked from your Health data, water, goals and Kennel; nothing to tick. For a cheer door, tap 👏 beside someone in the standings.{' '}
-          {game.club
+      <RulesFold>
+        {`${doors.length} doors, one each morning, and only on its own day. Opening it is ${DOOR_POINTS.open} point and shows today’s task. Do the task by midnight for ${DOOR_POINTS.done} more. From the ${ordinal(RUN_FROM)} done door in a row, each one is worth ${DOOR_POINTS.run} more. One missed day a week doesn’t break your run. Tasks are checked from your Health data, water, goals and Kennel; nothing to tick. For a cheer door, tap 👏 beside someone in the standings. ${
+          game.club
             ? 'A club game: the places go on the club’s board.'
-            : `${game.bonusEvery === 1 ? 'Every door has' : `Every ${ordinal(game.bonusEvery)} door has`} Bones behind it, and when it’s over everyone in it gets ${game.finishBones + 5} Bones for finishing.`}
-        </Text>
-      </DayCard>
+            : `${game.bonusEvery === 1 ? 'Every door has' : `Every ${ordinal(game.bonusEvery)} door has`} Bones behind it, and when it’s over everyone in it gets ${game.finishBones + 5} Bones for finishing.`
+        }`}
+      </RulesFold>
     </Card>
-  );
-}
-
-function Stat({ label, value, sub, icon, styles }: { label: string; value: string; sub?: string; icon?: React.ReactNode; styles: Styles }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <View style={styles.statRow}>
-        {icon}
-        <Text style={styles.statValue}>{value}</Text>
-      </View>
-      {sub ? <Text style={styles.statSub}>{sub}</Text> : null}
-    </View>
   );
 }
 
@@ -400,14 +378,10 @@ type Styles = ReturnType<typeof makeStyles>;
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    meta: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
     note: { fontSize: 12.5, color: withAlpha(colors.text, 0.7), lineHeight: 18 },
     sectionTitle: { fontFamily: font.heading, fontSize: 14, color: colors.text },
-    stats: { flexDirection: 'row', gap: 8 },
-    stat: { flex: 1, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.08), gap: 1 },
-    statLabel: { fontSize: 11, letterSpacing: 0.5, textTransform: 'uppercase', color: withAlpha(colors.text, 0.55), fontFamily: font.headingSemibold },
-    statRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    statValue: { fontFamily: font.headingSemibold, fontSize: 20, color: colors.text, fontVariant: ['tabular-nums'] },
+    runRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    runText: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
     statSub: { fontSize: 11.5, color: withAlpha(colors.text, 0.55) },
     todayWrap: { gap: 6 },
     todayLabel: { fontFamily: font.heading, fontSize: 14, color: colors.text },

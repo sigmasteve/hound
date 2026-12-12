@@ -10,6 +10,11 @@ import { MAP_COLS, MAP_ROWS, PACKS, marchable, packOf } from '../challenges/pack
 import { heldBy, packDayNo, type PackWarsGame } from '../challenges/packWarsApi';
 import { localDayKey } from '../goals/goals';
 import { useStepsWord } from '../challenges/stepsWord';
+import { GameHero, RulesFold } from './picture/PictureFirst';
+
+// Pack Wars on the challenge page, picture first (components/picture/
+// PictureFirst.tsx): your pack's place and ground big, the ground as one
+// bar, the map to vote on, today's march, last night, and the rules folded.
 
 export function PackWarsCard({
   name,
@@ -24,8 +29,8 @@ export function PackWarsCard({
   // A territory to march on, or -1 to hold.
   onVote: (idx: number) => void;
 }) {
-  const { sw, SW, move } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { sw } = useStepsWord();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const me = packOf(game.myPack);
   const day = packDayNo(game);
@@ -39,16 +44,13 @@ export function PackWarsCard({
   const before = day == null && today < game.firstDay;
   const over = day == null && !before;
   const leaders = counts.filter((c) => c.n === lead).map((c) => c.pack);
+  const mine = heldBy(game, game.myPack);
+  const ahead = counts.filter((c) => c.n > mine).length;
+  const tied = counts.filter((c) => c.n === mine).length > 1;
 
   return (
     <Card style={{ gap: 14 }} elevated={false}>
-      <View style={{ gap: 2 }}>
-        <Text style={text.h4}>{name}</Text>
-        <Text style={styles.meta}>
-          Four packs, one map{day != null ? ` · Day ${day} of ${game.days}` : ` · ${game.days} days`} · most ground at the end wins
-        </Text>
-      </View>
-
+      <GameHero place={ahead + 1} tied={tied} of={counts.length} score={String(mine)} unit="held">
       <View style={[styles.myPack, { borderColor: me.color, backgroundColor: withAlpha(me.color, 0.1) }]}>
         <View style={[styles.flag, { backgroundColor: me.color }]} />
         <View style={{ flex: 1 }}>
@@ -78,6 +80,7 @@ export function PackWarsCard({
           ))}
         </View>
       </View>
+      </GameHero>
 
       <HoodMap game={game} can={can} taken={taken} onVote={voting ? () => {} : onVote} />
 
@@ -108,13 +111,10 @@ export function PackWarsCard({
               </Pressable>
             )}
           </View>
-          <Text style={styles.note}>
-            Tap a dashed territory to march on it, or Hold. Only members who vote add their {sw} today, and your pack goes where most
-            of you voted. The march is overnight.
-          </Text>
+          <Text style={styles.note}>Tap a dashed block to march, or Hold.</Text>
         </>
       )}
-      {before && <Text style={styles.note}>The first march is on {formatDay(game.firstDay)}. Come back that day and vote.</Text>}
+      {before && <Text style={styles.note}>First march: {formatDay(game.firstDay)}.</Text>}
       {over && (
         <Text style={styles.result}>
           {leaders.length === 1 ? `The ${leaders[0].name} took the most ground.` : `${leaders.map((p) => p.name).join(' and ')} finished level.`}{' '}
@@ -135,8 +135,8 @@ export function PackWarsCard({
                 <View style={[styles.dot, { backgroundColor: to.color }]} />
                 <Text style={styles.nightText}>
                   {l.to === game.myPack ? 'Your pack' : `The ${to.name}`} took {nameOf(l.idx)}
-                  {l.from ? ` from ${l.from === game.myPack ? 'you' : `the ${packOf(l.from).name}`}` : ''}: {l.avg.toLocaleString()} {sw} a member
-                  {l.vsAvg != null ? ` against ${l.vsAvg.toLocaleString()}` : ''}
+                  {l.from ? ` from ${l.from === game.myPack ? 'you' : `the ${packOf(l.from).name}`}` : ''}: {l.avg.toLocaleString()}
+                  {l.vsAvg != null ? ` vs ${l.vsAvg.toLocaleString()}` : ''}
                 </Text>
               </View>
             );
@@ -144,15 +144,11 @@ export function PackWarsCard({
         </DayCard>
       )}
 
-      <DayCard title="How it works">
-        <Text style={styles.note}>
-          {game.club ? 'Everyone’s in a pack (two to start, more as the club grows), kept even.' : 'Everyone’s in one of four packs, kept even.'} Each day, vote where your pack marches: a territory next to your ground, or Hold.
-          Your pack’s strength is the {sw} of the members who voted, shared over the whole pack, so every vote counts. Overnight, a
-          territory goes to the strongest pack on it if it beats the owner’s defence: all of its strength on a Hold, half while it
-          marches elsewhere. Most ground at the end wins
-          {game.club ? ': the places go on the club’s board.' : `: everyone in the winning pack gets ${game.winBones + 5} Bones, everyone else ${game.finishBones + 5}.`}
-        </Text>
-      </DayCard>
+      <RulesFold>
+        {`${game.club ? 'Everyone’s in a pack (two to start, more as the club grows), kept even.' : 'Everyone’s in one of four packs, kept even.'} Each day, vote where your pack marches: a territory next to your ground, or Hold. Only members who vote add their ${sw} that day: your pack’s strength is their ${sw}, shared over the whole pack (last night’s numbers are ${sw} a member), so every vote counts. Your pack goes where most of you voted, overnight: a territory goes to the strongest pack on it if it beats the owner’s defence, all of its strength on a Hold, half while it marches elsewhere. Most ground at the end wins${
+          game.club ? ': the places go on the club’s board.' : `: everyone in the winning pack gets ${game.winBones + 5} Bones, everyone else ${game.finishBones + 5}.`
+        }`}
+      </RulesFold>
     </Card>
   );
 }

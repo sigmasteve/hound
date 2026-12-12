@@ -3,23 +3,26 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText } from '../offline/cache';
 import { ActivityIndicator, Pressable, Share, StyleSheet, View } from 'react-native';
 import type { ChallengeShare } from '../share/ShareCard';
-import { ArrowSquareOutIcon } from 'phosphor-react-native';
 import { Text } from './Text';
 import { Card } from './Card';
 import { usePinnedAction } from './PinnedAction';
 import { Avatar } from './Avatar';
-import { PresentedBy, SponsorLogo, openSponsor } from './SponsorLine';
+import { AroundYou, GameHero, RulesFold } from './picture/PictureFirst';
+import { BoardSponsor, ManyPips } from './ShootoutBoard';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import { derbyPos, getDerbyBoard, type DerbyBoard as Board, type DerbyLive, type DerbyRow, type DerbyTab } from '../challenges/derbyApi';
 import { recordSponsorViews, sponsorColor, type ChallengeSponsor, type SponsorPlacement } from '../challenges/globalChallenges';
 
-// The Hound Home Run Derby (0211) on its challenge page: where you stand,
-// "Step up to the plate", then Top 25 / Friends / My club, today's
-// longest, the sponsor's sign hits and the prizes. Once it's over: the
-// podium, the longest home run, your Derby and its Bones, and the
-// sponsor's thanks.
+// The Hound Home Run Derby (0211) on its challenge page, picture first
+// (components/picture/PictureFirst.tsx): the sponsor once (the page skips
+// its own sponsor line for a sponsored Global Derby), your place big and
+// today's swings as dots, the prizes still in reach, today's longest and
+// the sign hits, the rules folded, then Top 25 / Friends / My club around
+// you. "Step up to the plate" is pinned to the bottom. The prizes are the
+// page's medals. Once it's over: the podium, the longest home run, your
+// Derby and its Bones.
 
 const TABS: { id: DerbyTab; name: string }[] = [
   { id: 'top', name: 'Top 25' },
@@ -118,42 +121,25 @@ export function DerbyBoard({
   const me = board.me;
   const sColor = sponsorColor(sponsor);
   const p = board.prizes;
-  const places = p.places.filter((b) => b > 0);
-  const prizeLine = [
-    places.length ? `${places.map((b, i) => `${ordinal(i + 1)} ${b.toLocaleString()}`).join(' · ')} ${currency}` : null,
-    p.top10 > 0 ? `4th–10th ${p.top10.toLocaleString()}` : null,
-    p.longest > 0 ? `the longest home run ${p.longest.toLocaleString()}` : null,
-    p.tenPlus > 0 ? `10+ home runs ${p.tenPlus}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
   // C (Steve's pick): the prizes you can still reach, how close you are,
   // and what to beat. Not at the end (the results say what you won).
-  const nextPrizes: { key: string; label: string; bones: number; state: string; good: boolean; progress: number | null }[] = [];
+  const nextPrizes: { key: string; label: string; state: string; good: boolean; progress: number | null }[] = [];
   if (me && board.joined && board.status !== 'final') {
     if (p.tenPlus > 0) {
       const got = me.hrs >= 10;
-      nextPrizes.push({ key: 'ten', label: '10+ home runs', bones: p.tenPlus, state: got ? 'Earned' : `${10 - me.hrs} to go`, good: true, progress: got ? null : Math.min(1, me.hrs / 10) });
+      nextPrizes.push({ key: 'ten', label: '10+ home runs', state: got ? 'Earned' : `${10 - me.hrs} to go`, good: true, progress: got ? null : Math.min(1, me.hrs / 10) });
     }
     if (p.top10 > 0) {
       const inTop = me.pos != null && me.pos <= 10;
       const state = inTop ? 'You\u2019re in' : tenth != null ? `#10 has ${tenth}` : board.field < 10 ? 'Any home run gets you in' : '';
-      if (state) nextPrizes.push({ key: 'top', label: 'Top 10', bones: p.top10, state, good: inTop, progress: null });
+      if (state) nextPrizes.push({ key: 'top', label: 'Top 10', state, good: inTop, progress: null });
     }
     if (p.longest > 0) {
       const lw = board.longestWeek;
       const holds = !!lw && me.longestFt > 0 && me.longestFt >= lw.ft;
-      nextPrizes.push({ key: 'long', label: 'Longest home run', bones: p.longest, state: holds ? 'You hold it' : lw ? `to beat: ${lw.ft} ft` : 'No home runs yet', good: holds, progress: null });
+      nextPrizes.push({ key: 'long', label: 'Longest home run', state: holds ? 'You hold it' : lw ? `to beat: ${lw.ft} ft` : 'No home runs yet', good: holds, progress: null });
     }
   }
-  const endsText = board.endsAt ? new Date(board.endsAt).toLocaleDateString(undefined, { weekday: 'long' }) : null;
-  const sub = [
-    board.days > 0 ? `${board.days} days` : null,
-    `${board.field.toLocaleString()} ${board.field === 1 ? 'hound' : 'hounds'} in`,
-    final ? 'final' : board.status === 'upcoming' ? 'starts soon' : endsText ? `ends ${endsText}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   const swingsLeft = live?.swingsLeft ?? 0;
   const canBat = !!live && live.joined && board.status === 'live' && (live.canSwing || !!live.pending);
@@ -225,13 +211,13 @@ export function DerbyBoard({
         )}
         {tab === 'club' && !board.club && <Text style={styles.gap}>Join a club on the Clubs tab to see your club here.</Text>}
         {tab === 'friends' && board.rows.length <= 1 && <Text style={styles.gap}>None of your friends have joined yet.</Text>}
-        {board.rows.map((r, i) => {
-          const prev = board.rows[i - 1];
-          const showGap = tab === 'top' && r.isMe && board.more != null && board.more > 0 && !!prev && !prev.isMe;
-          const sub2 = note(r);
-          return (
-            <View key={r.userId}>
-              {showGap && <Text style={styles.gap}>{board.more!.toLocaleString()} more</Text>}
+        <AroundYou
+          rows={board.rows}
+          isMe={(r) => r.isMe}
+          keyOf={(r) => r.userId}
+          render={(r) => {
+            const sub2 = note(r);
+            return (
               <View style={[styles.row, r.isMe && styles.rowMe]}>
                 <Text style={[styles.pos, r.pos === 1 && { color: ME_COLOR }]}>{derbyPos(r.pos, r.tied)}</Text>
                 <View style={[styles.ring, { borderColor: r.isMe ? ME_COLOR : 'transparent' }]}>
@@ -250,20 +236,20 @@ export function DerbyBoard({
                 <Text style={styles.hr}>{r.hrs}</Text>
                 <Text style={styles.ft}>{r.longestFt ? `${r.longestFt} ft` : '–'}</Text>
               </View>
-            </View>
-          );
-        })}
+            );
+          }}
+        />
       </View>
     </View>
   );
 
+  const toGo = live && live.nextSwingAt != null ? `${Math.max(0, live.nextSwingAt - live.steps).toLocaleString()} to go` : null;
+  const liveDay = !!live && live.joined && board.status === 'live';
+
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 4 }}>
-        <Text style={styles.kicker}>{final ? 'FINAL' : 'GLOBAL HOUND CHALLENGE'} · HOME RUN DERBY</Text>
-        {sponsor?.presented && <PresentedBy challengeId={challengeId} sponsor={sponsor} />}
-        <Text style={styles.sub}>{sub}</Text>
-      </View>
+      {final && <Text style={styles.kicker}>FINAL</Text>}
+      <BoardSponsor challengeId={challengeId} sponsor={sponsor} />
 
       {final ? (
         <>
@@ -330,22 +316,11 @@ export function DerbyBoard({
                   {board.myBones.tenPlus > 0 && <Text style={[styles.pill, styles.pillGood]}>+{board.myBones.tenPlus} for 10+ home runs</Text>}
                   {board.myBones.sign > 0 && (
                     <Text style={[styles.pill, { backgroundColor: withAlpha(sColor, 0.18), color: ME_COLOR }]}>
-                      +{board.myBones.sign} from {sponsor?.name ?? 'the sponsor'}
+                      +{board.myBones.sign} for the sign
                     </Text>
                   )}
                 </View>
               )}
-            </View>
-          )}
-          {sponsor && (
-            <View style={[styles.prizes, { borderColor: withAlpha(sColor, 0.45), backgroundColor: withAlpha(sColor, 0.08) }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <SponsorLogo sponsor={sponsor} size={28} />
-                <Text style={[styles.rowText, { flex: 1 }]}>
-                  Thanks to <Text style={{ fontFamily: font.headingSemibold }}>{sponsor.name}</Text>
-                  {board.signHitsTotal > 0 ? `, whose sign was hit ${board.signHitsTotal.toLocaleString()} times.` : '.'}
-                </Text>
-              </View>
             </View>
           )}
         </>
@@ -353,35 +328,29 @@ export function DerbyBoard({
         <View style={styles.place}>
           {me && board.joined ? (
             <>
-              <View style={styles.placeTop}>
-                <View style={styles.posBig}>
-                  <Text style={styles.posBigText}>{derbyPos(me.pos, me.tied)}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.placeTitle}>
-                    {me.pos != null ? `You're ${derbyPos(me.pos, me.tied)} · ${me.hrs} ${me.hrs === 1 ? 'home run' : 'home runs'}` : 'You haven’t swung yet'}
-                  </Text>
-                  <Text style={styles.placeLine}>
-                    {me.pos != null
-                      ? [
-                          me.moved > 0 ? `up ${me.moved} ${me.moved === 1 ? 'place' : 'places'} today` : me.moved < 0 ? `down ${-me.moved} today` : null,
-                          me.longestFt ? `longest ${me.longestFt} ft` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ') || `of ${board.field.toLocaleString()}`
-                      : `Your ${sw} today buy the swings: one every 1,000.`}
-                  </Text>
-                </View>
-              </View>
+              <GameHero
+                place={me.pos}
+                tied={me.tied}
+                of={board.field}
+                score={me.pos != null ? String(me.hrs) : null}
+                unit="HR"
+                empty="No swings yet"
+                label={liveDay ? 'TODAY’S SWINGS' : undefined}
+                right={
+                  me.pos != null
+                    ? [me.moved > 0 ? `↑${me.moved} today` : me.moved < 0 ? `↓${-me.moved} today` : null, me.longestFt ? `longest ${me.longestFt} ft` : null].filter(Boolean).join(' · ') || null
+                    : null
+                }
+              >
+                {liveDay && live && <ManyPips taken={live.swingsTaken} earned={live.swingsEarned} cap={live.cap} toGo={toGo} />}
+              </GameHero>
               {nextPrizes.length > 0 && (
                 <View style={styles.next}>
-                  <Text style={styles.nextKicker}>YOUR NEXT PRIZES</Text>
+                  <Text style={styles.nextKicker}>NEXT PRIZES</Text>
                   {nextPrizes.map((n) => (
                     <View key={n.key} style={{ gap: 5 }}>
                       <View style={styles.nextRow}>
-                        <Text style={styles.nextLabel}>
-                          <Text style={styles.nextStrong}>{n.label}</Text> · {n.bones.toLocaleString()} {currency}
-                        </Text>
+                        <Text style={[styles.nextLabel, styles.nextStrong]}>{n.label}</Text>
                         <Text style={[styles.nextState, n.good && styles.nextStateGood]}>{n.state}</Text>
                       </View>
                       {n.progress != null && (
@@ -398,15 +367,9 @@ export function DerbyBoard({
                   <Text style={[styles.playText, !canBat && { color: withAlpha(colors.text, 0.6), fontSize: 13.5 }]}>{batLabel}</Text>
                 </Pressable>
               )}
-              {live && live.joined && board.status === 'live' && (
-                <Text style={styles.placeLine}>
-                  {live.steps.toLocaleString()} {sw} today · {live.swingsEarned} of {live.cap} swings earned
-                  {live.nextSwingAt != null ? ` · next at ${live.nextSwingAt.toLocaleString()}` : ''}
-                </Text>
-              )}
             </>
           ) : (
-            <Text style={styles.placeLine}>{board.joined ? 'Loading your Derby…' : 'Join the Derby to swing. Swings count from the day you join.'}</Text>
+            <Text style={styles.placeLine}>{board.joined ? 'Loading your Derby…' : 'Join the Derby to take your swings.'}</Text>
           )}
         </View>
       )}
@@ -423,34 +386,29 @@ export function DerbyBoard({
           )}
           {board.signHitsTotal > 0 && sponsor && (
             <Text style={styles.small}>
-              {board.signHitsTotal.toLocaleString()} {board.signHitsTotal === 1 ? 'hit' : 'hits'} on the {sponsor.name} sign so far.
+              {board.signHitsTotal.toLocaleString()} {board.signHitsTotal === 1 ? 'hit' : 'hits'} on the sign so far
             </Text>
           )}
         </Card>
       )}
 
-      {(!final || showFull) && rowsBlock}
+      {!final && (
+        <RulesFold>
+          {[
+            `Each 1,000 ${sw} today buys a swing, up to ${live?.cap ?? 20} a day, from the day you join.`,
+            live && liveDay ? `Today: ${live.steps.toLocaleString()} ${sw}, ${live.swingsEarned} of ${live.cap} swings earned${live.nextSwingAt != null ? `, the next at ${live.nextSwingAt.toLocaleString()}` : ''}.` : null,
+            'Most home runs wins. 475 ft or more is a Moonshot.',
+            [p.top10 > 0 ? `4th to 10th: ${p.top10.toLocaleString()} ${currency}` : null, p.longest > 0 ? `the longest home run: ${p.longest.toLocaleString()}` : null, p.tenPlus > 0 ? `10+ home runs: ${p.tenPlus.toLocaleString()}` : null]
+              .filter(Boolean)
+              .join(' · ') || null,
+            sponsor?.prizes && sponsor.prizeNote ? `Prizes from ${sponsor.name}: ${sponsor.prizeNote}` : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </RulesFold>
+      )}
 
-      {sponsor?.prizes ? (
-        <View style={[styles.prizes, { borderColor: withAlpha(sColor, 0.45), backgroundColor: withAlpha(sColor, 0.08) }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <SponsorLogo sponsor={sponsor} size={22} />
-            <Text style={[styles.prizesKicker, { color: sColor }]} numberOfLines={1}>
-              PRIZES FROM {sponsor.name.toUpperCase()}
-            </Text>
-          </View>
-          <Text style={styles.rowText}>
-            {prizeLine}
-            {sponsor.prizeNote ? `. ${sponsor.prizeNote}` : ''}
-          </Text>
-          {sponsor.url && (
-            <Pressable onPress={() => openSponsor(challengeId, sponsor.url!, 'prizes')} style={styles.visit} accessibilityRole="link" accessibilityLabel={`Visit ${sponsor.name}`}>
-              <Text style={styles.visitText}>Visit {sponsor.name}</Text>
-              <ArrowSquareOutIcon size={13} color={colors.text} />
-            </Pressable>
-          )}
-        </View>
-      ) : null}
+      {(!final || showFull) && rowsBlock}
 
       {final && (
         <View style={{ flexDirection: 'row', gap: 8 }}>

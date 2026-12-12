@@ -7,16 +7,17 @@ import { usePinnedAction } from './PinnedAction';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, withAlpha, type Palette } from '../theme/tokens';
 import { useStepsWord } from '../challenges/stepsWord';
-import { useCurrencyName } from '../organizations/useCurrencyName';
-import { getPinballBoard, pinballHasPrizes, pinballReady, type PinballBoard, type PinballPrizes, type PinballState } from '../challenges/pinballApi';
+import { getPinballBoard, pinballReady, type PinballBoard, type PinballPrizes, type PinballState } from '../challenges/pinballApi';
 import { ordinal } from '../challenges/lanesApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
 import { PinballArt } from '../pinball/PinballArt';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Hound Pinball on the challenge's page (0353): the table, today's balls
-// (the free one and the ones Move points opened) and what opens the next,
-// today's score and your place, and the board (top, friends, your club).
+// Hound Pinball on the challenge's page (0353), picture first (components/
+// picture/PictureFirst.tsx): the table with today's score, your place big,
+// today's balls as circles (boxes past five), the rules folded, one on one
+// head to head, and the board around you (top, friends, your club).
 // "Launch ball N" is pinned to the page. The table is 3D, so it needs a
 // 1.3.0 build (HAS_3D): before that the card shows the board and how to
 // update, and nothing is pinned.
@@ -38,6 +39,24 @@ export function pinballTodayLine(s: PinballState, sw: string): string {
   return `${played} · more tomorrow`;
 }
 
+// A ball's score, short enough for a pip ("12k").
+function shortScore(n: number): string {
+  if (n < 10000) return n.toLocaleString();
+  if (n < 1000000) return `${Math.round(n / 1000)}k`;
+  return `${(n / 1000000).toFixed(1)}M`;
+}
+
+// Today's balls: played (its score), ready, then locked.
+function pinballPips(s: PinballState): Pip[] {
+  return Array.from({ length: Math.max(s.maxBalls, s.ballsOpen, 1) }, (_, i): Pip => {
+    if (i < s.ballsUsed) {
+      const b = s.today.find((x) => x.ball === i + 1);
+      return { state: 'done', mark: b ? shortScore(b.score) : undefined };
+    }
+    return i < s.ballsOpen ? { state: 'ready' } : { state: 'lock' };
+  });
+}
+
 export function PinballCard({
   challengeId,
   state,
@@ -52,7 +71,6 @@ export function PinballCard({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { sw } = useStepsWord();
-  const currency = useCurrencyName();
   const [tab, setTab] = useState<Tab>('top');
   const [board, setBoard] = useState<PinballBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,17 +94,18 @@ export function PinballCard({
   const ready = HAS_3D && state ? pinballReady(state) : 0;
   const pinned = usePinnedAction(ready > 0 && state ? { label: `Launch ball ${state.ballsUsed + 1}`, onPress: onPlay } : null);
   const needsUpdate = !HAS_3D && !state?.over;
+  const toGo = state && state.ballsLeft === 0 ? (state.nextBallAt != null ? `${Math.max(0, state.nextBallAt - state.points).toLocaleString()} to go` : 'Tomorrow') : null;
+  const boxes = !!state && Math.max(state.maxBalls, state.ballsOpen) > 5;
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>Hound Pinball</Text>
       <View style={styles.art} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {w > 0 && <PinballArt w={w} h={170} look={state?.look ?? 'kennel'} score={state?.joined ? state.todayScore : null} />}
       </View>
       {needsUpdate && (
         <View style={styles.update}>
-          <Text style={styles.updateTitle}>Hound Pinball is in 3D: update Hound to 1.3.0 to play</Text>
-          <Text style={styles.updateNote}>A pinball table with your hound guarding the drain, three balls a day free and more from your {sw}. The update is free.</Text>
+          <Text style={styles.updateTitle}>It’s in 3D: update Hound to 1.3.0 to play</Text>
+          <Text style={styles.updateNote}>The update is free.</Text>
           <Pressable onPress={() => void openStoreForUpdate()} style={styles.play} accessibilityRole="button">
             <Text style={styles.playText}>Update Hound</Text>
           </Pressable>
@@ -94,20 +113,27 @@ export function PinballCard({
       )}
       {state && state.joined ? (
         <>
-          {HAS_3D && <Text style={styles.note}>{pinballTodayLine(state, sw)}</Text>}
-          <Text style={styles.score}>
-            Today {state.todayScore.toLocaleString()} · total {state.total.toLocaleString()}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-            {state.jackpots > 0 ? ` · ${state.jackpots} ${state.jackpots === 1 ? 'Jackpot' : 'Jackpots'}` : ''}
-          </Text>
-          <Text style={styles.note}>
-            {state.freeBalls} {state.freeBalls === 1 ? 'ball' : 'balls'} a day {state.freeBalls === 1 ? 'is' : 'are'} free; every {state.perBall.toLocaleString()} {sw} adds one, up to {state.maxBalls}.{' '}
-            {state.dayScore === 'total' ? 'All your balls each day add up.' : 'Your best ball each day counts.'}
-            {state.isGlobal ? ` Every ball pays Paw Coins (1 per ${state.pawRate.toLocaleString()} points).` : ''}
-          </Text>
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.total > 0 ? state.total.toLocaleString() : null}
+            unit={state.jackpots > 0 ? `pts · ${state.jackpots} ${state.jackpots === 1 ? 'Jackpot' : 'Jackpots'}` : 'pts'}
+            empty="No balls yet"
+            label={HAS_3D && !state.over && state.started ? 'TODAY’S BALLS' : undefined}
+            right={HAS_3D && !state.over && state.started && boxes && toGo ? `next: ${toGo}` : null}
+          >
+            {HAS_3D && !state.over && state.started && <TodayPips kind={boxes ? 'boxes' : 'circles'} pips={pinballPips(state)} toGo={toGo} />}
+          </GameHero>
+          {!state.over && (
+            <RulesFold>
+              {`${state.freeBalls} ${state.freeBalls === 1 ? 'ball' : 'balls'} a day ${state.freeBalls === 1 ? 'is' : 'are'} free; every ${state.perBall.toLocaleString()} ${sw} adds one, up to ${state.maxBalls}. ${state.dayScore === 'total' ? 'All your balls each day add up.' : 'Your best ball each day counts.'}${state.isGlobal ? ` Every ball pays Paw Coins (1 per ${state.pawRate.toLocaleString()} points).` : ''} Spell H-O-U-N-D for multiball.`}
+            </RulesFold>
+          )}
         </>
       ) : state ? (
-        <Text style={styles.note}>Join to play: three balls a day free, more with your {sw}. Spell H-O-U-N-D for multiball.</Text>
+        <Text style={styles.note}>
+          Join for {state.freeBalls} free {state.freeBalls === 1 ? 'ball' : 'balls'} a day.
+        </Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
@@ -136,9 +162,13 @@ export function PinballCard({
       ) : board.rows.length === 0 ? (
         <Text style={styles.note}>No balls played yet.</Text>
       ) : (
-        <View style={{ gap: 6 }}>
-          {[...board.rows, ...(board.me && !board.rows.some((r) => r.isMe) ? [board.me] : [])].map((r) => (
-            <View key={r.userId} style={[styles.row, r.isMe && styles.rowMe]}>
+        <AroundYou
+          rows={board.rows}
+          me={board.me}
+          isMe={(r) => r.isMe}
+          keyOf={(r) => r.userId}
+          render={(r) => (
+            <View style={[styles.row, r.isMe && styles.rowMe]}>
               <Text style={styles.pos}>{r.pos == null ? '' : r.tied ? `T${r.pos}` : r.pos}</Text>
               <Avatar initials={r.initials} tint={TINT_A} size={28} fontSize={10} iconId={r.iconId} />
               <Text style={styles.name} numberOfLines={1}>
@@ -150,12 +180,8 @@ export function PinballCard({
               </Text>
               <Text style={styles.total}>{r.total.toLocaleString()}</Text>
             </View>
-          ))}
-          <Text style={styles.note}>
-            {board.players} playing{board.highBall ? ` · high ball ${board.highBall.score.toLocaleString()} (${board.highBall.name})` : ''}
-            {pinballHasPrizes(state?.prizes ?? null) ? ` · prizes in ${currency} at the end` : ''}
-          </Text>
-        </View>
+          )}
+        />
       )}
     </Card>
   );

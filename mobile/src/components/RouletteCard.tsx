@@ -304,7 +304,6 @@ function pct(steps: number | null, avg: number | null): string {
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    small: { fontSize: 12, lineHeight: 17, color: withAlpha(colors.text, 0.62) },
     alert: { borderRadius: 12, padding: 10, backgroundColor: withAlpha('#e05b5b', 0.16), borderWidth: 1, borderColor: withAlpha('#e05b5b', 0.45) },
     alertText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     duelCall: { borderRadius: 12, padding: 10, gap: 8, backgroundColor: withAlpha('#4f7be0', 0.14), borderWidth: 1, borderColor: withAlpha('#4f7be0', 0.45) },

@@ -27,6 +27,7 @@ import {
   type HandMilesEntry,
   type HandMilesState,
 } from '../challenges/handMilesApi';
+import { AroundYou, RulesFold } from './picture/PictureFirst';
 
 // A miles challenge's own card (0304), on its page:
 // - With a goal for each person ("100 miles each"): everyone's bar to the
@@ -39,6 +40,8 @@ import {
 //   count, and Don't count / Count again on each; the creator picks on
 //   foot (walks, runs, hikes) or rides too. After a change the phone
 //   counts again and the page reads the board.
+// Picture first (components/picture/PictureFirst.tsx): the bars around you,
+// one short line a part, and the explanations in one fold at the end.
 
 // Why Peloton's speed decided it (0308): "a bike, top speed 27 mph", "on
 // the Tread, top speed 6 mph".
@@ -151,7 +154,7 @@ export function MilesCard({
     setEditing(null);
     setOpen(true);
   };
-  usePinnedAction(canAdd ? { label: km ? 'Add distance' : 'Add miles', onPress: addNew } : null);
+  const pinned = usePinnedAction(canAdd ? { label: km ? 'Add distance' : 'Add miles', onPress: addNew } : null);
 
   const changed = (s: HandMilesState) => {
     setState(s);
@@ -165,6 +168,20 @@ export function MilesCard({
 
   const showCounting = choices && joined;
   if (!perPerson && !canAdd && mine.length === 0 && !showCounting) return null;
+  // The explanations, folded into one "How it works".
+  const rules = [
+    ...(perPerson && goal > 0 ? [`Everyone has their own ${whole(goal)} ${unitLong(undefined, u)} to cover. The board ranks the most ${km ? 'distance' : 'miles'}.`] : []),
+    ...(canAdd || mine.length > 0
+      ? [`Your phone’s ${km ? 'distance counts on its' : 'miles count on their'} own. Add what it missed by hand: a walk without your phone, a treadmill. Missed a few days? Add them back to the start.`]
+      : []),
+    ...(showCounting
+      ? [
+          `${onFoot ? 'Walks, runs and hikes count. Rides and other workouts don’t.' : km ? 'Every workout’s distance counts, rides too.' : 'Every workout’s miles count, rides too.'}${
+            isCreator ? ' You pick what counts, for everyone.' : ''
+          } Leave out any of yours that shouldn’t count.`,
+        ]
+      : []),
+  ];
   const listed = workouts ? (showAll ? workouts : workouts.slice(0, 6)) : [];
 
   return (
@@ -178,14 +195,17 @@ export function MilesCard({
               {reached} of {people.length} there
             </Text>
           </View>
-          <View style={{ gap: 10 }}>
-            {sorted.map((r) => {
+          <AroundYou
+            rows={sorted}
+            isMe={(r) => r.userId === userId}
+            keyOf={(r) => r.userId}
+            render={(r) => {
               const pct = Math.min(1, r.totalDistanceMi / goal);
               const done = r.totalDistanceMi >= goal;
               const hand = state?.byUser[r.userId] ?? 0;
               const isMe = r.userId === userId;
               return (
-                <View key={r.userId} style={styles.person}>
+                <View style={styles.person}>
                   <Avatar initials={r.initials} tint={isMe ? TINT_A : TINT_N} size={28} fontSize={11} frameId={r.frameId} backgroundId={r.backgroundId} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={styles.personTop}>
@@ -205,9 +225,8 @@ export function MilesCard({
                   </View>
                 </View>
               );
-            })}
-          </View>
-          <Text style={styles.note}>Everyone has their own {whole(goal)} {unitLong(undefined, u)} to cover. The board ranks the most {km ? 'distance' : 'miles'}.</Text>
+            }}
+          />
         </>
       )}
 
@@ -219,9 +238,7 @@ export function MilesCard({
             {state?.cap != null && <Text style={styles.headNote}>up to {d(state.cap)} {u} a day</Text>}
           </View>
           {mine.length === 0 ? (
-            <Text style={styles.note}>
-              Your phone&rsquo;s {km ? 'distance counts on its' : 'miles count on their'} own. Add what it missed: a walk without your phone, a treadmill. Missed a few days? Add them back to the start.
-            </Text>
+            <Text style={styles.note}>Add what your phone missed.</Text>
           ) : (
             mine.slice(0, 10).map((e) => (
               <Pressable
@@ -244,7 +261,7 @@ export function MilesCard({
             ))
           )}
           {mine.length > 0 && canAdd && <Text style={styles.note}>Tap one to change it or delete it.</Text>}
-          {canAdd && (
+          {canAdd && !pinned && (
             <Pressable onPress={addNew} style={styles.add} accessibilityRole="button">
               <Text style={styles.addText}>{km ? 'Add distance' : 'Add miles'}</Text>
             </Pressable>
@@ -260,7 +277,7 @@ export function MilesCard({
           </View>
           {isCreator ? (
             <View style={{ gap: 5 }}>
-              <Text style={styles.note}>What counts (yours to pick, for everyone)</Text>
+              <Text style={styles.note}>What counts, for everyone</Text>
               <SegmentedControl
                 options={[
                   { value: 'foot' as const, label: 'On foot' },
@@ -271,16 +288,11 @@ export function MilesCard({
               />
             </View>
           ) : null}
-          <Text style={styles.note}>
-            {onFoot
-              ? 'Walks, runs and hikes count. Rides and other workouts don’t.'
-              : km ? 'Every workout’s distance counts, rides too.' : 'Every workout’s miles count, rides too.'}{' '}
-            Leave out any of yours that shouldn&rsquo;t count.
-          </Text>
+          <Text style={styles.note}>{onFoot ? 'Walks, runs and hikes count.' : 'Rides count too.'}</Text>
           {workouts == null ? (
             <ActivityIndicator color={colors.accent} />
           ) : workouts.length === 0 ? (
-            <Text style={styles.note}>No workouts with {km ? 'a distance' : 'miles'} on your phone in this challenge yet.</Text>
+            <Text style={styles.note}>No workouts with {km ? 'a distance' : 'miles'} yet.</Text>
           ) : (
             listed.map((w) => {
               const how = milesCount({ milesOnFoot: onFoot }, w, skips);
@@ -322,6 +334,7 @@ export function MilesCard({
           )}
         </View>
       )}
+      {rules.length > 0 && <RulesFold>{rules.join(' ')}</RulesFold>}
       {state && canAdd && (
         <AddMilesSheet visible={open} challengeId={challenge.id} state={state} editing={editing} onClose={() => setOpen(false)} onChanged={changed} />
       )}

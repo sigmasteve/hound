@@ -645,7 +645,7 @@ export function BaseballCard({
   const usRuns = ourTeam === 'a' ? game.runsA : game.runsB;
   const themRuns = ourTeam === 'a' ? game.runsB : game.runsA;
   const scoreWhen =
-    game.status === 'final' ? 'Final' : done === 0 ? 'First pitch tomorrow morning' : `${inningLabel(game.inning, game.innings)} inning next`;
+    game.status === 'final' ? 'Final' : done === 0 ? 'First pitch tomorrow morning' : `After the ${ordinal(done)}`;
   // How it works, folded (picture first).
   const rules = [
     `${game.innings} innings, one a day, each played the next morning. ${sideName(game, game.homeTeam, participants, userId)} at home.`,
@@ -843,7 +843,7 @@ export function BaseballCard({
       {game.status === 'active' && me && <RulesFold>{rules}</RulesFold>}
 
       {game.status === 'final' && <Text style={styles.result}>{baseballResultLine(game, participants, userId)}</Text>}
-      {game.status === 'active' && done === 0 && !me?.joined && <Text style={styles.note}>First pitch is tomorrow morning.</Text>}
+      {game.status === 'active' && done === 0 && !myTeam && <Text style={styles.note}>First pitch is tomorrow morning.</Text>}
 
       {played.length > 0 && (
         <View style={{ gap: 6 }}>
