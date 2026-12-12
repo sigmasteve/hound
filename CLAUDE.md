@@ -1444,7 +1444,16 @@ top of Move, which becomes "Your walk is recording" while one is going).
   watch or Health workout covering the same time counts instead, as for
   every Hound session, so one saved to Health counts once. Saved to Health
   with its route when the switch is on (`saveWorkout` in both providers,
-  `HAS_HEALTH_WRITE`, 1.3.0).
+  `HAS_HEALTH_WRITE`, 1.3.0), and on iPhone with an estimate of its active
+  calories once Health allows saving them (`record/calories.ts`: ACSM's walk
+  and run equations from the pace and climb, a ride's MET by speed, your
+  weight from Health or 75 kg; Steve, Dec 2026: Hound's runs showed 0 calories
+  in Fitness). Android would need WRITE_ACTIVE_CALORIES_BURNED in a new build.
+  Health keeps the distance as the workout's total only, so the phone reads a
+  workout's miles from its walking/running samples or else that total
+  (`totalMiles` in iosProvider), and among copies of one session the one with a
+  distance wins (Steve's 100-mile challenge lost his Hound runs to WHOOP's
+  copies, which have none).
 - Counting reps (`reps/RepsScreen.tsx`): a strength session (ref 'reps')
   finished with its sets, so Move points, bests and the strength goal come
   from `move_session_finish`; its Move points are by the rep, not the minute

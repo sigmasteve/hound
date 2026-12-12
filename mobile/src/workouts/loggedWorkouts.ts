@@ -259,7 +259,7 @@ async function readLoggedSamples(): Promise<WorkoutSample[]> {
   if (!sess.session) return [];
   const { data, error } = await supabase
     .from('workout_history')
-    .select('source_id, name, occurred_at, logged_min, duration_min, source')
+    .select('source_id, name, occurred_at, logged_min, duration_min, source, distance_mi')
     // Timed in Hound (0270) too: guided routines and strength logs.
     .in('source', [MANUAL_SOURCE, 'hound'])
     .order('occurred_at', { ascending: false })
@@ -271,6 +271,9 @@ async function readLoggedSamples(): Promise<WorkoutSample[]> {
     when: new Date(r.occurred_at),
     source: r.source === 'hound' ? 'hound' : MANUAL_SOURCE,
     durationMin: num(r.logged_min ?? r.duration_min) || undefined,
+    // A walk or run recorded in Hound (0317) keeps its miles, so a miles
+    // challenge counts it when it wasn't saved to Health.
+    distanceMi: r.distance_mi != null ? num(r.distance_mi) : undefined,
   }));
 }
 

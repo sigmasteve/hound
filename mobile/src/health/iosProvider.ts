@@ -22,6 +22,7 @@ import type {
   WorkoutToSave,
 } from './types';
 import { HAS_HEALTH_WRITE } from './nativeBuild';
+import { activeKcal } from '../record/calories';
 import { appLabel, pickSessions } from './dedupeWorkouts';
 import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
@@ -72,7 +73,9 @@ const SIGNAL_STATS = [
 
 // What 1.3.0 saves (HAS_HEALTH_WRITE): a recorded workout, its route and a
 // ride's distance. Always asked for together with READ_TYPES.
-const WRITE_TYPES = ['HKWorkoutTypeIdentifier', 'HKWorkoutRouteTypeIdentifier', 'HKQuantityTypeIdentifierDistanceCycling'] as const;
+// And its estimated active calories (Steve, Dec 2026: Hound's runs showed
+// 0 calories in Fitness), asked for with the rest; saved only once allowed.
+const WRITE_TYPES = ['HKWorkoutTypeIdentifier', 'HKWorkoutRouteTypeIdentifier', 'HKQuantityTypeIdentifierDistanceCycling', 'HKQuantityTypeIdentifierActiveEnergyBurned'] as const;
 
 // Not in READ_TYPES: asked for only once someone sets a water goal.
 const WATER_TYPE = 'HKQuantityTypeIdentifierDietaryWater' as const;
@@ -142,6 +145,15 @@ function totalsByDay(
 // below is wrapped to fall back to a safe default instead of rejecting.
 function orDefault<T>(promise: Promise<T>, fallback: T): Promise<T> {
   return promise.catch(() => fallback);
+}
+
+// A Health quantity of distance in miles (a workout's total comes in the
+// unit it was saved in: meters from Hound, miles or km from others).
+const MI_PER: Record<string, number> = { m: 1 / 1609.344, km: 1 / 1.609344, mi: 1, yd: 1 / 1760, ft: 1 / 5280 };
+export function totalMiles(q: { quantity: number; unit: string } | undefined | null): number | undefined {
+  if (!q || !Number.isFinite(q.quantity) || q.quantity <= 0) return undefined;
+  const k = MI_PER[q.unit] ?? MI_PER[q.unit?.toLowerCase?.() ?? ''];
+  return k != null ? Math.round(q.quantity * k * 100) / 100 : undefined;
 }
 
 export const iosHealthProvider: HealthProvider = {
@@ -373,7 +385,10 @@ export const iosHealthProvider: HealthProvider = {
       activityKey: String(w.workoutActivityType),
       startMs: w.startDate.getTime(),
       endMs: w.endDate.getTime(),
-      richness: (w.totalDistance?.quantity ? 1 : 0) + (w.totalEnergyBurned?.quantity ? 1 : 0),
+      // A copy with a distance wins over one without (Steve, Dec 2026: a run
+      // Hound recorded and saved to Health lost to WHOOP's copy of it, which
+      // has no miles, and the 100-mile challenge didn't count it).
+      richness: (w.totalDistance?.quantity ? 2 : 0) + (w.totalEnergyBurned?.quantity ? 1 : 0),
     }));
     return Promise.all(
       sessions.map(async ({ item: w, copies }) => {
@@ -395,7 +410,11 @@ export const iosHealthProvider: HealthProvider = {
             app: appLabel(c.sourceRevision?.source?.name),
             durationMin: c.duration?.quantity != null ? Math.round(c.duration.quantity / 60) : undefined,
           })),
-          distanceMi: distanceStat?.sumQuantity?.quantity,
+          // The walking and running samples recorded during it, or else the
+          // workout's own total: a workout another app saved (Hound's own
+          // recorded walks and runs, 0317) has a total but no samples, so it
+          // read as 0 miles and a miles challenge didn't count it.
+          distanceMi: distanceStat?.sumQuantity?.quantity || totalMiles(w.totalDistance) || distanceStat?.sumQuantity?.quantity,
           // HKIndoorWorkout is only present when whatever logged the
           // workout actually recorded it (the Workout app does; a lot of
           // third-party apps and manual entries don't) — absent means
@@ -559,11 +578,28 @@ export const iosHealthProvider: HealthProvider = {
       // asked to save workouts on its own, Workouts left Hound's read list
       // and Health handed Hound only its own workouts).
       await requestAuthorization({ toRead: READ_TYPES, toShare: WRITE_TYPES });
-      const quantities =
+      const quantities: {
+        quantityType: 'HKQuantityTypeIdentifierDistanceCycling' | 'HKQuantityTypeIdentifierActiveEnergyBurned';
+        quantity: number;
+        unit: string;
+        startDate: Date;
+        endDate: Date;
+      }[] =
         w.kind === 'ride' && (w.distanceM ?? 0) > 0
-          ? [{ quantityType: 'HKQuantityTypeIdentifierDistanceCycling' as const, quantity: w.distanceM as number, unit: 'm', startDate: w.start, endDate: w.end }]
+          ? [{ quantityType: 'HKQuantityTypeIdentifierDistanceCycling', quantity: w.distanceM as number, unit: 'm', startDate: w.start, endDate: w.end }]
           : [];
-      const workout = await saveWorkoutSample(type, quantities, w.start, w.end, (w.distanceM ?? 0) > 0 ? { distance: w.distanceM } : undefined, {
+      // The estimated active calories, with your weight from Health, only
+      // once saving them is allowed (a sample Hound may not save would lose
+      // the whole workout).
+      let kcal = 0;
+      if (authorizationStatusFor('HKQuantityTypeIdentifierActiveEnergyBurned') === AuthorizationStatus.sharingAuthorized) {
+        const kg = await orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierBodyMass', 'kg'), undefined);
+        const movingMin = w.movingMin ?? (w.end.getTime() - w.start.getTime()) / 60000;
+        kcal = activeKcal({ kind: w.kind, movingMin, distanceM: w.distanceM ?? 0, climbM: w.climbM, weightKg: kg?.quantity });
+        if (kcal > 0) quantities.push({ quantityType: 'HKQuantityTypeIdentifierActiveEnergyBurned', quantity: kcal, unit: 'kcal', startDate: w.start, endDate: w.end });
+      }
+      const totals = (w.distanceM ?? 0) > 0 || kcal > 0 ? { ...((w.distanceM ?? 0) > 0 ? { distance: w.distanceM } : {}), ...(kcal > 0 ? { energyBurned: kcal } : {}) } : undefined;
+      const workout = await saveWorkoutSample(type, quantities, w.start, w.end, totals, {
         HKIndoorWorkout: w.kind === 'strength',
       });
       const route = (w.route ?? []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));

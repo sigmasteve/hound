@@ -221,7 +221,7 @@ export async function finishActiveRecording(health: HealthProvider): Promise<Fin
   }
   let healthSaved = r.healthSaved ?? false;
   if (r.saveToHealth && !healthSaved && health.saveWorkout) {
-    healthSaved = await health.saveWorkout({ kind: r.kind, start, end: new Date(endedAt), distanceM: r.track.distanceM, route: r.track.points }).catch(() => false);
+    healthSaved = await health.saveWorkout({ kind: r.kind, start, end: new Date(endedAt), distanceM: r.track.distanceM, route: r.track.points, movingMin: moving / 60000, climbM: r.track.climbM }).catch(() => false);
     // So a retry after a failed save to Hound doesn't save it to Health twice.
     if (healthSaved) await update((x) => ({ ...x, healthSaved: true }));
   }
