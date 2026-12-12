@@ -144,6 +144,15 @@ function orDefault<T>(promise: Promise<T>, fallback: T): Promise<T> {
   return promise.catch(() => fallback);
 }
 
+// A Health quantity of distance in miles (a workout's total comes in the
+// unit it was saved in: meters from Hound, miles or km from others).
+const MI_PER: Record<string, number> = { m: 1 / 1609.344, km: 1 / 1.609344, mi: 1, yd: 1 / 1760, ft: 1 / 5280 };
+export function totalMiles(q: { quantity: number; unit: string } | undefined | null): number | undefined {
+  if (!q || !Number.isFinite(q.quantity) || q.quantity <= 0) return undefined;
+  const k = MI_PER[q.unit] ?? MI_PER[q.unit?.toLowerCase?.() ?? ''];
+  return k != null ? Math.round(q.quantity * k * 100) / 100 : undefined;
+}
+
 export const iosHealthProvider: HealthProvider = {
   platform: 'ios',
   platformLabel: 'Apple Health',
@@ -373,7 +382,10 @@ export const iosHealthProvider: HealthProvider = {
       activityKey: String(w.workoutActivityType),
       startMs: w.startDate.getTime(),
       endMs: w.endDate.getTime(),
-      richness: (w.totalDistance?.quantity ? 1 : 0) + (w.totalEnergyBurned?.quantity ? 1 : 0),
+      // A copy with a distance wins over one without (Steve, Dec 2026: a run
+      // Hound recorded and saved to Health lost to WHOOP's copy of it, which
+      // has no miles, and the 100-mile challenge didn't count it).
+      richness: (w.totalDistance?.quantity ? 2 : 0) + (w.totalEnergyBurned?.quantity ? 1 : 0),
     }));
     return Promise.all(
       sessions.map(async ({ item: w, copies }) => {
@@ -395,7 +407,11 @@ export const iosHealthProvider: HealthProvider = {
             app: appLabel(c.sourceRevision?.source?.name),
             durationMin: c.duration?.quantity != null ? Math.round(c.duration.quantity / 60) : undefined,
           })),
-          distanceMi: distanceStat?.sumQuantity?.quantity,
+          // The walking and running samples recorded during it, or else the
+          // workout's own total: a workout another app saved (Hound's own
+          // recorded walks and runs, 0317) has a total but no samples, so it
+          // read as 0 miles and a miles challenge didn't count it.
+          distanceMi: distanceStat?.sumQuantity?.quantity || totalMiles(w.totalDistance) || distanceStat?.sumQuantity?.quantity,
           // HKIndoorWorkout is only present when whatever logged the
           // workout actually recorded it (the Workout app does; a lot of
           // third-party apps and manual entries don't) — absent means
