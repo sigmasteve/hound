@@ -662,7 +662,11 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
               </Text>
             </View>
           ) : null}
-          {message.text ? <Text style={[styles.msg, message.good && { color: '#ffd24a' }]}>{message.text}</Text> : null}
+          {/* Not under the score-to-beat or the ghost's banner while you're
+              ready (Steve, Dec 2026: the two overlapped and neither could be read). */}
+          {message.text && !(phase === 'ready' && !howTo.open && (ghost || target?.target)) ? (
+            <Text style={[styles.msg, message.good && { color: '#ffd24a' }]}>{message.text}</Text>
+          ) : null}
           {chase && phase === 'running' ? (
             <View style={styles.chase} accessibilityLabel={`Squirrel chase, ${chase.secs} seconds left`}>
               <View style={styles.rowBetween}>
@@ -740,7 +744,7 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
               <Text style={styles.targetTitle} numberOfLines={1}>
                 Race {ghostOf(ghost)}: {ghost.score.toLocaleString()}
               </Text>
-              <Text style={styles.targetSub} numberOfLines={1}>
+              <Text style={styles.targetSub} numberOfLines={2}>
                 {ghost.meters.toLocaleString()} m · {ghost.treats} treats · same trail{ghost.tries > 0 ? ` · try ${ghost.tries + 1}` : ''}
               </Text>
             </View>
@@ -758,10 +762,11 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
               <Text style={styles.targetFaceText}>{target.target.initial}</Text>
             </View>
             <View style={{ flex: 1, gap: 1 }}>
+              <Text style={styles.targetKicker}>TARGET</Text>
               <Text style={styles.targetTitle} numberOfLines={1}>
                 Beat {target.target.name}: {target.target.score.toLocaleString()}
               </Text>
-              <Text style={styles.targetSub} numberOfLines={1}>
+              <Text style={styles.targetSub} numberOfLines={2}>
                 {target.passedBy && target.passedBy.name === target.target.name
                   ? `Passed you at ${new Date(target.passedBy.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ${target.target.gap.toLocaleString()} more than your best`
                   : target.target.mode === 'top10'
@@ -769,7 +774,6 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
                     : `${target.target.gap.toLocaleString()} more than your best today, for ${ordinal(target.target.place)}`}
               </Text>
             </View>
-            <Text style={styles.targetTag}>TARGET</Text>
           </View>
         ) : null}
         {phase === 'ready' && !howTo.open ? <HowToPlayButton onPress={howTo.reopen} style={styles.howBtn} /> : null}
@@ -1025,7 +1029,7 @@ function makeStyles(colors: Palette) {
     topBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 40, paddingHorizontal: 10, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: withAlpha(colors.text, 0.1) },
     topBtnOn: { borderColor: '#8f7bff', backgroundColor: withAlpha('#8f7bff', 0.14) },
     // Clear of the ? at the top left.
-    ghostBanner: { borderWidth: 1.5, borderColor: '#8f7bff', left: 62, right: 12, top: 10 },
+    ghostBanner: { borderWidth: 1.5, borderColor: '#8f7bff', left: 56, right: 12, top: 10 },
     ghostChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(36,26,74,0.82)', borderColor: '#8f7bff', borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '90%' },
     ghostChipText: { color: '#efeaff', fontSize: 13.5, fontFamily: font.headingSemibold },
     ghostRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: withAlpha(colors.text, 0.08) },
@@ -1038,11 +1042,12 @@ function makeStyles(colors: Palette) {
     statLabel: { fontSize: 11, fontFamily: font.headingSemibold, letterSpacing: 1, color: withAlpha(colors.text, 0.6) },
     statValue: { fontSize: 20, fontFamily: font.heading, color: colors.text, fontVariant: ['tabular-nums'] },
     msgWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', gap: 8 },
+    // Right of the ? button (howBtn), so neither covers the other.
     target: {
       position: 'absolute',
-      top: 12,
-      left: 16,
-      right: 16,
+      top: 10,
+      left: 56,
+      right: 12,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
@@ -1055,7 +1060,7 @@ function makeStyles(colors: Palette) {
     targetFaceText: { color: '#a3306e', fontFamily: font.heading, fontSize: 16 },
     targetTitle: { color: '#ffffff', fontFamily: font.heading, fontSize: 16 },
     targetSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12.5 },
-    targetTag: { color: '#ffffff', fontFamily: font.heading, fontSize: 11.5, backgroundColor: '#f08a24', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, overflow: 'hidden' },
+    targetKicker: { color: '#ffb36b', fontFamily: font.heading, fontSize: 10.5, letterSpacing: 0.8 },
     tookBack: { color: '#7be0a2', fontFamily: font.headingSemibold, fontSize: 14 },
     chase: { width: 230, backgroundColor: 'rgba(11,10,20,0.78)', borderColor: '#8fe36b', borderWidth: 2, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7, gap: 5 },
     chaseTitle: { color: '#f2f1f8', fontSize: 13, fontFamily: font.heading },

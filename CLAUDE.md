@@ -1537,8 +1537,10 @@ Overview → Status → Daily reasons to open Hound
   `note_board_push_open`), 9 AM to 8 PM their time, never to test accounts,
   and each person's Settings → Notifications → Move board & Fetch Trail
   (`profiles.alert_board_push_enabled`). A tap opens Today or Fetch Trail.
-- Fetch Trail's score to beat (`fetch_target`): over the trail before a run,
-  the person just above your best today (before a first run, the last of
+- Fetch Trail's score to beat (`fetch_target`): over the trail before a run
+  (right of the ? button, "TARGET" over the name, the line under it on two
+  lines if need be, and the "Tap Start" message hidden while it shows: Steve,
+  Dec 2026, "I can't finish reading it"), the person just above your best today (before a first run, the last of
   today's top 10), and after a run "You're 2nd now · past Maya by 190". With
   the trail push on, the push ask after a run promises it.
 
