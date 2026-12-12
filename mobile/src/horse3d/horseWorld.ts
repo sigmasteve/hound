@@ -845,6 +845,21 @@ export class HorseWorld {
         const rr = r0 + (11 - r0) * k;
         cp = { x: RIM.x + Math.sin(a) * rr, y: sc.pos.y + (13 - sc.pos.y) * k, z: RIM.z + Math.cos(a) * rr };
         cl = { x: this.ball.position.x + (RIM.x - this.ball.position.x) * k * 0.6, y: this.ball.position.y + (RIM.y - this.ball.position.y) * k * 0.6, z: this.ball.position.z + (RIM.z - this.ball.position.z) * k * 0.6 };
+      } else if (flying && v.legs && (v.spot.kind === 'stands' || v.spot.kind === 'rafters')) {
+        // From the stands or the rafters the camera comes down beside the
+        // rim as the ball drops, so you see it go in or not (a player, Dec
+        // 2026: "I couldn't see it go in").
+        const { landAt } = legsTiming(v.legs);
+        const k0 = Math.max(0, Math.min(1, (ft - landAt * 0.3) / (landAt * 0.7 + 150)));
+        const k = k0 * k0 * (3 - 2 * k0);
+        const side = feet.x >= 0 ? -1 : 1;
+        const rimCam = { x: RIM.x + side * 8, y: 8.5, z: RIM.z + 10 };
+        // From the stands (behind the basket) it arcs up over the backboard
+        // on its way round, rather than through it.
+        const lift = v.spot.kind === 'stands' ? 10 * Math.sin(Math.PI * k) : 0;
+        cp = { x: sc.pos.x + (rimCam.x - sc.pos.x) * k, y: sc.pos.y + (rimCam.y - sc.pos.y) * k + lift, z: sc.pos.z + (rimCam.z - sc.pos.z) * k };
+        const toward = 0.3 + 0.5 * k;
+        cl = { x: this.ball.position.x + (RIM.x - this.ball.position.x) * toward, y: this.ball.position.y + (RIM.y - 0.5 - this.ball.position.y) * toward, z: this.ball.position.z + (RIM.z - this.ball.position.z) * toward };
       }
     }
     // A jump to or from the street is a cut, not a fly-over.
