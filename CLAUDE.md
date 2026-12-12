@@ -1359,6 +1359,8 @@ this week: listed ones with at least Admin's number of people
 most joined this week first. New ones you could join flag the Clubs tab's
 badge (`community_new_count` in `clubs_badge`) and the sub-tab ("Community ·
 N new") until you open it (`mark_community_seen`, `onClubsBadgeChanged`).
+The Clubs sub-tab leads with the clubs (invites, Your clubs, Find a club),
+then Pack Activities (Steve, Dec 2026: "I want to highlight the clubs").
 Clubs → Publish your own opens Create on "Anyone with the code"; step 1's
 "Who can join" is two cards (People I invite / Anyone with the code).
 
