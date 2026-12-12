@@ -1328,7 +1328,7 @@ length (`CLUB_QUICK_KINDS`, the server's `club_quick_kind`) starts there
 Move points on, joining open until day 3, `club_challenge_open` lets a club
 game join past the first day, posted with the club's push through
 `post_to_clubs`); the rest open New challenge with the club set. Any member
-can start one. A club game's page has the club strip ("Hoop Hounds club game ·
+can start one, and a club runs as many at once as its members start (0388: only a double tap, the same game by the same person within a minute, is caught, and it hands back the one just made). A club game's page has the club strip ("Hoop Hounds club game ·
 Club ›") and, once it's over, Run it again (`ClubGameStrip`,
 `challenge_club`). The ten games that were Global only (the 3-Point Contest,
 Cricket Nets, Breakaway, Kennel Lanes, Punt Pass & Kick, the Shootout, the
