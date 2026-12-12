@@ -8,10 +8,13 @@ import { usePinnedAction } from './PinnedAction';
 import { BullseyeFieldArt } from './BullseyeField';
 import { bullseyeWaiting, type BullseyeGame } from '../challenges/bullseyeApi';
 import { useStepsWord } from '../challenges/stepsWord';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Bullseye (0249) on the challenge page: today's field in miniature, the
-// gold balloon, the standings (points and best end), Robin Hoods, the
-// prizes. "To the field" is pinned when there are arrows to shoot.
+// Bullseye (0249) on the challenge page, picture first (components/
+// picture/PictureFirst.tsx): today's field in miniature, the gold balloon,
+// your place big and today's rounds of arrows as pips, the rules and prizes
+// folded, and the standings (points and best round) around you, with Robin
+// Hoods. "To the field" is pinned when there are arrows to shoot.
 
 const ord = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -42,6 +45,15 @@ export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPl
   const live = !game.over && game.dayNo >= 1 && game.dayNo <= game.days;
   const p = game.prizes.places;
   const robin = game.feed.find((f) => f.robin);
+  const t = game.today;
+  // Today's rounds (ends of arrowsPerEnd): shot, ready, still to earn.
+  const ape = Math.max(1, game.settings.arrowsPerEnd);
+  const doneEnds = Math.floor(t.used / ape);
+  const earnedEnds = Math.ceil((t.used + t.left) / ape);
+  const n = Math.max(game.settings.maxEnds, earnedEnds);
+  const pips: Pip[] | null =
+    live && game.me.joined && n <= 18 ? Array.from({ length: n }, (_, i): Pip => ({ state: i < doneEnds ? 'done' : i < earnedEnds ? 'ready' : 'lock' })) : null;
+  const toGo = t.nextAt != null ? `${fmt(Math.max(0, t.nextAt - t.steps))} to go` : null;
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
@@ -53,7 +65,7 @@ export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPl
           <Text style={styles.h}>
             {game.over ? 'The field is closed' : moon ? 'Today: the Moon field' : c.balloons ? 'Today: Balloon day!' : `Today: ${c.tempF}°F, a breeze from the ${c.wind.from}`}
           </Text>
-          <Text style={styles.small}>the same field for everyone{c.helper ? ' · aim helper on' : ''}</Text>
+          {c.helper && <Text style={styles.small}>aim helper on</Text>}
           {c.bounty && live && (
             <Text style={[styles.small, { color: '#ffd23f', fontFamily: font.headingSemibold }]}>
               {game.goldTaker
@@ -64,12 +76,36 @@ export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPl
         </View>
       </View>
 
-      {game.me.joined && (
-        <Text style={styles.line}>
-          You: {fmt(game.me.points)} points, {ord(game.me.rank)} of {fmt(game.players)}
-          {game.me.bestEnd ? ` · best round ${game.me.bestEnd}` : ''}
-          {live ? ` · ${ready} ${ready === 1 ? 'arrow' : 'arrows'} ready` : ''}
-        </Text>
+      {game.me.joined ? (
+        <GameHero
+          place={game.me.points > 0 ? game.me.rank : null}
+          of={game.players}
+          score={game.me.points > 0 ? fmt(game.me.points) : null}
+          empty="No arrows shot yet"
+          label={pips ? 'TODAY’S ROUNDS' : undefined}
+          right={live ? `${ready} ${ready === 1 ? 'arrow' : 'arrows'} ready` : game.me.bestEnd ? `best round ${game.me.bestEnd}` : null}
+        >
+          {pips && <TodayPips kind={pips.length > 5 ? 'boxes' : 'circles'} pips={pips} toGo={toGo} />}
+          {pips && pips.length > 5 && toGo && earnedEnds < n && <Text style={styles.small}>Next round: {toGo}</Text>}
+        </GameHero>
+      ) : (
+        !game.over && <Text style={styles.line}>Join to shoot at the targets.</Text>
+      )}
+
+      {!game.over && (
+        <RulesFold>
+          {[
+            `A round of ${game.settings.arrowsPerEnd} arrows for every ${fmt(game.settings.stepsPerEnd)} ${sw}, up to ${game.settings.maxEnds} a day. A ${game.settings.workoutMin}-minute ${move ? 'archery session' : 'workout'} steadies your hold.`,
+            'The field is the same for everyone each day.',
+            p.length > 0
+              ? `Prizes: ${fmt(game.pool)} Bones, paid by points: 1st ${fmt(p[0])}${p.length > 1 ? `, 2nd ${fmt(p[1])}` : ''}${p.length > 2 ? `, 3rd ${fmt(p[2])}` : ''}${p.length > 3 ? `, 4th to ${ord(p.length)} ${fmt(p[3])} each` : ''}.`
+              : null,
+            c.bounty ? `The gold balloon each day: ${game.settings.bountyBones} Bones to the first to pop it.` : null,
+            'No entry fee.',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </RulesFold>
       )}
 
       <View style={{ gap: 6 }}>
@@ -77,35 +113,27 @@ export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPl
           <Text style={styles.head}>STANDINGS</Text>
           <Text style={styles.head}>POINTS · BEST ROUND</Text>
         </View>
-        {game.board.length === 0 && <Text style={styles.small}>Nobody’s shot yet.</Text>}
-        {game.board.map((r) => (
-          <View key={r.userId} style={[styles.row, r.me && styles.meRow]}>
-            <Text style={[styles.rank, r.rank === 1 && { color: '#ffd23f' }]}>{r.rank}</Text>
-            <Text style={styles.name} numberOfLines={1}>
-              {r.me ? 'You' : r.name}
-            </Text>
-            <Text style={styles.pts}>{fmt(r.points)}</Text>
-            <Text style={styles.best}>{r.bestEnd || '–'}</Text>
-          </View>
-        ))}
-        {robin && <Text style={[styles.small, { color: '#f0c27a' }]}>Robin Hood! {robin.name} split their own arrow at {robin.dist} m.</Text>}
+        {game.board.length === 0 ? (
+          <Text style={styles.small}>Nobody’s shot yet.</Text>
+        ) : (
+          <AroundYou
+            rows={game.board}
+            isMe={(r) => r.me}
+            keyOf={(r) => r.userId}
+            render={(r) => (
+              <View style={[styles.row, r.me && styles.meRow]}>
+                <Text style={[styles.rank, r.rank === 1 && { color: '#ffd23f' }]}>{r.rank}</Text>
+                <Text style={styles.name} numberOfLines={1}>
+                  {r.me ? 'You' : r.name}
+                </Text>
+                <Text style={styles.pts}>{fmt(r.points)}</Text>
+                <Text style={styles.best}>{r.bestEnd || '–'}</Text>
+              </View>
+            )}
+          />
+        )}
+        {robin && <Text style={[styles.small, { color: '#f0c27a' }]}>Robin Hood! {robin.name} at {robin.dist} m</Text>}
       </View>
-
-      <View style={styles.prizes}>
-        <Text style={styles.head}>PRIZES · {fmt(game.pool)} BONES, PAID BY POINTS</Text>
-        <Text style={styles.line}>
-          {p.length > 0 ? `1st ${fmt(p[0])}` : ''}
-          {p.length > 1 ? ` · 2nd ${fmt(p[1])}` : ''}
-          {p.length > 2 ? ` · 3rd ${fmt(p[2])}` : ''}
-          {p.length > 3 ? ` · 4th to ${ord(p.length)} ${fmt(p[3])} each` : ''}
-        </Text>
-        <Text style={styles.small}>{c.bounty ? `Plus the gold balloon each day: ${game.settings.bountyBones} Bones to the first to pop it. ` : ''}No entry fee.</Text>
-      </View>
-
-      <Text style={styles.small}>
-        A round of {game.settings.arrowsPerEnd} arrows for every {fmt(game.settings.stepsPerEnd)} {sw}, up to {game.settings.maxEnds} a day. A {game.settings.workoutMin}-minute
-        {move ? 'archery session' : 'workout'} steadies your hold.
-      </Text>
 
       {!pinned && live && game.me.joined && (
         <Pressable onPress={onPlay} style={[styles.act, ready > 0 ? { backgroundColor: colors.green } : styles.actOff]} accessibilityRole="button">

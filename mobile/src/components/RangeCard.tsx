@@ -16,6 +16,7 @@ import {
   createBay,
   GAME_LINE,
   GAME_NAME,
+  GAME_SHORT,
   getRangeBoard,
   joinBay,
   leaveBay,
@@ -24,10 +25,13 @@ import {
   type RangeState,
   type RangeTab,
 } from '../range/rangeApi';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Hound Range on the challenge's page (0365): today's game and tomorrow's,
-// today's bucket (6 free, +2 per 1,500 Move points), Power and Steady, the
-// board (Everyone with flags, Friends, Bays), your bay (open one, or join a
+// Hound Range on the challenge's page (0365), picture first (components/
+// picture/PictureFirst.tsx): your place big, today's bucket as boxes (6 free,
+// +2 per 1,500 Move points), Power and Steady as chips, today's game and
+// tomorrow's, the rules folded, the board around you (Everyone with flags,
+// Friends, Bays), your bay (open one, or join a
 // friend's: up to 4), and, with a sponsor, "Prizes from" with their note.
 // "Hit" is pinned to the page.
 
@@ -38,6 +42,19 @@ export function rangePrizeRows(p: RangePrizes, currency: string): { label: strin
 }
 
 const hasPrizes = (p: RangePrizes | null) => !!p && (p.places.some((n) => n > 0) || p.top10 > 0);
+
+// Today's bucket as boxes: hit (its points while they fit), ready, then the
+// balls Move points could still open.
+function rangePips(s: RangeState): Pip[] {
+  const n = Math.max(s.bucket.max, s.bucket.balls, 1);
+  return Array.from({ length: n }, (_, i): Pip => {
+    if (i < s.bucket.used) {
+      const b = s.balls.find((x) => x.ball === i + 1);
+      return { state: 'done', mark: b ? (n <= 10 ? String(b.points) : b.points > 0 ? '✓' : '·') : undefined };
+    }
+    return i < s.bucket.balls ? { state: 'ready' } : { state: 'lock' };
+  });
+}
 
 export function RangeCard({
   challengeId,
@@ -92,7 +109,7 @@ export function RangeCard({
   }, [prizesFrom, sponsor]);
 
   const left = state ? ballsLeft(state) : 0;
-  usePinnedAction(left > 0 && state ? { label: `Hit · ${left} ${left === 1 ? 'ball' : 'balls'} left`, onPress: onPlay } : null);
+  const pinned = usePinnedAction(left > 0 && state ? { label: `Hit · ${left} ${left === 1 ? 'ball' : 'balls'} left`, onPress: onPlay } : null);
 
   const bayAct = async (f: () => Promise<unknown>) => {
     setBusy(true);
@@ -112,54 +129,54 @@ export function RangeCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>Hound Range</Text>
       {state && state.joined ? (
         <>
-          <View style={styles.today}>
-            <Text style={styles.small}>TODAY’S GAME · the same for everyone</Text>
-            <Text style={styles.game}>{GAME_NAME[state.game]}</Text>
-            <Text style={styles.note}>
-              {GAME_LINE[state.game]}
-              {state.game === 'lit' ? ` Lit today: the ${state.lit}.` : state.game === 'around' ? ` You’re on the ${state.aroundNext}.` : ''}
-            </Text>
-            {state.tomorrow && <Text style={styles.small}>Tomorrow: {GAME_NAME[state.tomorrow]}</Text>}
-          </View>
-          <View style={{ gap: 4 }}>
-            <Text style={styles.label}>
-              Your bucket · {state.bucket.used} of {state.bucket.balls} balls hit
-            </Text>
-            <View style={styles.bar}>
-              <View style={[styles.barFill, { width: `${(state.bucket.balls / Math.max(1, state.bucket.max)) * 100}%`, backgroundColor: withAlpha(colors.accent, 0.35) }]} />
-              <View style={[styles.barFill, { width: `${(state.bucket.used / Math.max(1, state.bucket.max)) * 100}%`, backgroundColor: colors.accent }]} />
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.total > 0 ? state.total.toLocaleString() : null}
+            unit={state.bulls > 0 ? `pts · ${state.bulls} ${state.bulls === 1 ? 'bull' : 'bulls'}` : 'pts'}
+            empty="No balls yet"
+            label={state.over || !state.started ? undefined : state.todayScore > 0 ? `TODAY’S BUCKET · ${state.todayScore.toLocaleString()}` : 'TODAY’S BUCKET'}
+            right={
+              state.over || !state.started
+                ? null
+                : state.bucket.nextAt != null
+                  ? `+${state.bucket.ballsPer}: ${Math.max(0, state.bucket.nextAt - state.points).toLocaleString()} to go`
+                  : state.bucket.used >= state.bucket.balls
+                    ? 'more tomorrow'
+                    : null
+            }
+          >
+            {!state.over && state.started && <TodayPips kind="boxes" pips={rangePips(state)} />}
+            <View style={styles.perks}>
+              <Text style={[styles.perk, state.perks.power && styles.perkOn]}>Power{state.perks.power ? ' ✓' : ''}</Text>
+              <Text style={[styles.perk, state.perks.steady && styles.perkOn]}>Steady{state.perks.steady ? ' ✓' : ''}</Text>
+              {state.coinsToday > 0 && <Text style={[styles.perk, styles.perkOn]}>+{state.coinsToday} Paw Coins</Text>}
             </View>
-            <Text style={styles.note}>
-              {state.bucket.free} free, +{state.bucket.ballsPer} per {state.bucket.per.toLocaleString()} {sw}, up to {state.bucket.max}
-              {state.bucket.nextAt != null ? ` · ${Math.max(0, state.bucket.nextAt - state.points).toLocaleString()} more for +${state.bucket.ballsPer}` : ''}
-            </Text>
-          </View>
-          <View style={styles.perks}>
-            <Text style={[styles.perk, state.perks.power && styles.perkOn]}>
-              Power +{state.perks.powerYd} yd: {state.perks.powerNeed.toLocaleString()} strength {sw}
-              {state.perks.power ? ' ✓' : ''}
-            </Text>
-            <Text style={[styles.perk, state.perks.steady && styles.perkOn]}>
-              Steady: {state.perks.steadyNeed.toLocaleString()} cardio {sw}
-              {state.perks.steady ? ' ✓' : ''}
-            </Text>
-          </View>
-          <Text style={styles.note}>
-            Today {state.todayScore.toLocaleString()} · week {state.total.toLocaleString()}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-            {state.bulls > 0 ? ` · ${state.bulls} bullseyes` : ''}
-            {state.coinsToday > 0 ? ` · +${state.coinsToday} Paw Coins today` : ''}
-          </Text>
+          </GameHero>
+          {!state.over && (
+            <View style={styles.today}>
+              <Text style={styles.small}>TODAY’S GAME</Text>
+              <Text style={styles.game}>{GAME_NAME[state.game]}</Text>
+              <Text style={styles.note}>
+                {state.game === 'lit' ? `Lit today: the ${state.lit}` : state.game === 'around' ? `You’re on the ${state.aroundNext}` : GAME_SHORT[state.game]}
+              </Text>
+              {state.tomorrow && <Text style={styles.small}>Tomorrow: {GAME_NAME[state.tomorrow]}</Text>}
+            </View>
+          )}
+          {!state.over && (
+            <RulesFold>
+              {`${GAME_NAME[state.game]}: ${GAME_LINE[state.game]} A new game each day, the same for everyone. Your bucket: ${state.bucket.free} balls free, +${state.bucket.ballsPer} per ${state.bucket.per.toLocaleString()} ${sw}, up to ${state.bucket.max}. ${state.perks.powerNeed.toLocaleString()} strength ${sw} give Power (+${state.perks.powerYd} yd), ${state.perks.steadyNeed.toLocaleString()} cardio Steady (less wobble). Every ball today adds up.`}
+            </RulesFold>
+          )}
         </>
       ) : state ? (
-        <Text style={styles.note}>Join to play: a bucket of balls a day at seven targets, a new game each day.</Text>
+        <Text style={styles.note}>Join to hit a bucket of balls a day.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
-      {state && left > 0 && (
+      {state && left > 0 && !pinned && (
         <Pressable onPress={onPlay} style={styles.play} accessibilityRole="button">
           <Text style={styles.playText}>
             Hit · {left} {left === 1 ? 'ball' : 'balls'} left
@@ -249,22 +266,24 @@ export function RangeCard({
         <Text style={styles.note}>No balls hit yet.</Text>
       ) : (
         <View style={{ gap: 6 }}>
-          {board.rows.map((r) => (
-            <View key={r.userId} style={[styles.row, r.isMe && styles.rowMe]}>
-              <Text style={styles.pos}>{r.pos ? (r.tied ? `T${r.pos}` : r.pos) : '–'}</Text>
-              <Avatar initials={r.initials} tint={TINT_A} size={28} fontSize={10} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
-              <Text style={styles.name} numberOfLines={1}>
-                {r.country ? `${flagOf(r.country)} ` : ''}
-                {r.isMe ? 'You' : r.name}
-              </Text>
-              <Text style={styles.sub}>{r.today ? `today ${r.today}` : ''}</Text>
-              <Text style={styles.total}>{r.total.toLocaleString()}</Text>
-            </View>
-          ))}
+          <AroundYou
+            rows={board.rows}
+            isMe={(r) => r.isMe}
+            keyOf={(r) => r.userId}
+            render={(r) => (
+              <View style={[styles.row, r.isMe && styles.rowMe]}>
+                <Text style={styles.pos}>{r.pos ? (r.tied ? `T${r.pos}` : r.pos) : '–'}</Text>
+                <Avatar initials={r.initials} tint={TINT_A} size={28} fontSize={10} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
+                <Text style={styles.name} numberOfLines={1}>
+                  {r.country ? `${flagOf(r.country)} ` : ''}
+                  {r.isMe ? 'You' : r.name}
+                </Text>
+                <Text style={styles.sub}>{r.today ? `today ${r.today}` : ''}</Text>
+                <Text style={styles.total}>{r.total.toLocaleString()}</Text>
+              </View>
+            )}
+          />
           {board.more > 0 && <Text style={styles.note}>… {board.more} more ahead of you</Text>}
-          <Text style={styles.note}>
-            {board.players} hitting{hasPrizes(state?.prizes ?? null) ? ` · prizes in ${currency} at the end` : ''}
-          </Text>
         </View>
       )}
 
