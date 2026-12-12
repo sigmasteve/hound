@@ -3,6 +3,7 @@ import type { HoundLook } from '../fetchTrail/trailLooks';
 import { drawSign } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { makeGolfer, type Golfer } from '../three/golfer3d';
+import { clayTint, gravelTint, groundTint, padTint, seatsTint, tintTex, type Tint } from '../three/texKit';
 import type { GolferPref } from '../three/golferPref';
 import { FIREWORKS_FT, hitTiming, SPOTS, wallAt, type Fielder, type ParkEvent, type ParkHit, type ParkView } from './hit';
 
@@ -25,6 +26,11 @@ import { FIREWORKS_FT, hitTiming, SPOTS, wallAt, type Fielder, type ParkEvent, t
 
 const DEG = Math.PI / 180;
 const std = (c: string, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+// Surfaces with texture (Steve, Dec 2026): a tinted surface tiled over w x h
+// feet of a face whose UVs run 0..1 (texKit's tiles are in meters).
+const FT_M = 3.281;
+const tinted = (t: Tint, color: string, w: number, h: number, r = 0.95) =>
+  new THREE.MeshStandardMaterial({ color, roughness: r, map: tintTex(t.map, w / (t.m * FT_M), h / (t.m * FT_M)) });
 const at = (deg: number, d: number, y = 0) => new THREE.Vector3(Math.sin(deg * DEG) * d, y, -Math.cos(deg * DEG) * d);
 // The stands rise from just behind the wall, 0.65 ft a foot back.
 const standY = (deg: number, d: number) => 14 + Math.max(0, d - wallAt(deg) - 6) * 0.65;
@@ -186,8 +192,8 @@ export class ParkWorld {
     this.root.add(dome);
   }
 
-  private flat(geo: THREE.BufferGeometry, color: string, y: number) {
-    const m = new THREE.Mesh(geo, std(color, 0.95));
+  private flat(geo: THREE.BufferGeometry, color: string, y: number, mat?: THREE.Material) {
+    const m = new THREE.Mesh(geo, mat ?? std(color, 0.95));
     m.rotation.x = -Math.PI / 2;
     m.position.y = y;
     m.receiveShadow = true;
@@ -198,17 +204,18 @@ export class ParkWorld {
   private buildField() {
     // Mown stripes across the outfield, out past the wall (the stands hide the ends).
     for (let i = 0; i < 16; i++) {
-      const s = this.flat(new THREE.PlaneGeometry(1100, 40), i % 2 ? '#2f7f3d' : '#2a7337', 0);
+      const col = i % 2 ? '#2f7f3d' : '#2a7337';
+      const s = this.flat(new THREE.PlaneGeometry(1100, 40), col, 0, tinted(groundTint(), col, 1100, 40));
       s.position.z = 40 - i * 40;
     }
     // The infield: a fan of dirt from home, the grass square inside the bases, the mound.
-    const dirt = this.flat(new THREE.CircleGeometry(160, 48, Math.PI * 0.25, Math.PI * 0.5), '#b9784a', 0.04);
+    const dirt = this.flat(new THREE.CircleGeometry(160, 48, Math.PI * 0.25, Math.PI * 0.5), '#b9784a', 0.04, tinted(clayTint(), '#c98654', 320, 320));
     dirt.position.z = 0;
-    const square = this.flat(new THREE.PlaneGeometry(80, 80), '#2e7d3c', 0.06);
+    const square = this.flat(new THREE.PlaneGeometry(80, 80), '#2e7d3c', 0.06, tinted(groundTint(), '#2e7d3c', 80, 80));
     square.rotation.z = Math.PI / 4;
     square.position.set(0, 0.06, -63.6);
-    this.flat(new THREE.CircleGeometry(13, 24), '#b9784a', 0.05);
-    const mound = new THREE.Mesh(new THREE.CylinderGeometry(6, 9, 1, 24), std('#b9784a', 0.95));
+    this.flat(new THREE.CircleGeometry(13, 24), '#b9784a', 0.05, tinted(clayTint(), '#c98654', 26, 26));
+    const mound = new THREE.Mesh(new THREE.CylinderGeometry(6, 9, 1, 24), tinted(clayTint(), '#c98654', 40, 18));
     mound.position.set(0, 0.5, -60.5);
     mound.receiveShadow = true;
     this.root.add(mound);
@@ -249,14 +256,17 @@ export class ParkWorld {
   }
 
   // A band between two curves across the outfield, from line to line.
-  private ribbon(a: (deg: number) => THREE.Vector3, b: (deg: number) => THREE.Vector3, mat: THREE.Material, n = 90) {
+  // uv: how many tiles of its texture along (u) and across (v).
+  private ribbon(a: (deg: number) => THREE.Vector3, b: (deg: number) => THREE.Vector3, mat: THREE.Material, n = 90, uvs?: [number, number]) {
     const pos: number[] = [];
     const idx: number[] = [];
+    const uv: number[] = [];
     for (let i = 0; i <= n; i++) {
       const deg = -47 + (94 * i) / n;
       const p = a(deg);
       const q = b(deg);
       pos.push(p.x, p.y, p.z, q.x, q.y, q.z);
+      if (uvs) uv.push((i / n) * uvs[0], 0, (i / n) * uvs[0], uvs[1]);
       if (i < n) {
         const k = i * 2;
         idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
@@ -264,6 +274,7 @@ export class ParkWorld {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (uvs) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
@@ -286,8 +297,12 @@ export class ParkWorld {
 
   private buildWall() {
     const side = THREE.DoubleSide;
-    this.ribbon((d) => at(d, wallAt(d) - 15, 0.07), (d) => at(d, wallAt(d), 0.07), Object.assign(std('#a8683f', 0.95), { side }));
-    this.ribbon((d) => at(d, wallAt(d), 0), (d) => at(d, wallAt(d), 10), Object.assign(std('#123b2a', 0.9), { side }));
+    // Along the wall is about 600 ft line to line: a warning track of crushed
+    // stone, the wall in padded panels.
+    const tile = (t: Tint, ft: number) => ft / (t.m * FT_M);
+    const tex = (t: Tint) => tintTex(t.map, 1, 1);
+    this.ribbon((d) => at(d, wallAt(d) - 15, 0.07), (d) => at(d, wallAt(d), 0.07), new THREE.MeshStandardMaterial({ color: '#b07048', roughness: 0.95, side, map: tex(gravelTint()) }), 90, [tile(gravelTint(), 600), tile(gravelTint(), 15)]);
+    this.ribbon((d) => at(d, wallAt(d), 0), (d) => at(d, wallAt(d), 10), new THREE.MeshStandardMaterial({ color: '#15452f', roughness: 0.9, side, map: tex(padTint()) }), 90, [tile(padTint(), 600), tile(padTint(), 10)]);
     this.ribbon((d) => at(d, wallAt(d) - 0.2, 9.4), (d) => at(d, wallAt(d) - 0.2, 10.1), new THREE.MeshBasicMaterial({ color: '#ffc93c', side }));
     // The distances on the wall, in dots.
     for (const [deg, ft] of [
@@ -313,7 +328,14 @@ export class ParkWorld {
 
   private buildStands() {
     const side = THREE.DoubleSide;
-    this.ribbon((d) => at(d, wallAt(d) + 6, 14), (d) => at(d, wallAt(d) + 100, 75), Object.assign(std('#26304a', 0.95), { side }));
+    // Rows of seats, a row about every 3 ft up the stand.
+    this.ribbon(
+      (d) => at(d, wallAt(d) + 6, 14),
+      (d) => at(d, wallAt(d) + 100, 75),
+      new THREE.MeshStandardMaterial({ color: '#33406a', roughness: 0.85, side, map: tintTex(seatsTint().map, 1, 1) }),
+      90,
+      [700 / (seatsTint().m * FT_M), 112 / (seatsTint().m * FT_M)],
+    );
     this.ribbon((d) => at(d, wallAt(d), 10), (d) => at(d, wallAt(d) + 6, 14), Object.assign(std('#1d2538', 0.95), { side }));
     // The fans: one shape drawn many times, each its own colour.
     const cols = ['#e8e3d9', '#d94a3d', '#2f6fd1', '#f0c24a', '#7a4fbf', '#2a9d6a', '#f08a24', '#0f172a'];

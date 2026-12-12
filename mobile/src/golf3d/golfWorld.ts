@@ -8,6 +8,7 @@ import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from
 import { makeGolfer, type ClubKind, type Golfer } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
 import { flightAir, planShot, shotAt, type ShotPlan } from './shotPath';
+import { barkTint, concrete, fineTint, groundTint, leafTint, planarUV, sandTint, tintTex, type Tint } from '../three/texKit';
 
 // Golf in 3D (Steve, Dec 2026: "Let's do ... Golf in 3D"; mock-up
 // claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9, the Golf 3D board): plain
@@ -24,6 +25,11 @@ import { flightAir, planShot, shotAt, type ShotPlan } from './shotPath';
 // server decides every shot (golf_shot); the world only plays it back.
 
 const std = (c: string, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+// Surfaces with texture (Steve, Dec 2026): texKit's tiles are in meters,
+// the hole in yards.
+const YD_M = 0.9144;
+const tileYd = (t: Tint) => t.m / YD_M;
+const texMat = (t: Tint, color: string, r = 0.9) => new THREE.MeshStandardMaterial({ color, roughness: r, map: tintTex(t.map, 1, 1) });
 const X = (lat: number) => -lat;
 
 export interface GolfStyle {
@@ -385,16 +391,18 @@ export class GolfWorld {
     }
     plane.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     plane.computeVertexNormals();
-    const landMesh = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    const g8 = groundTint();
+    const landMesh = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: tintTex(g8.map, W / tileYd(g8), L / tileYd(g8)) }));
     landMesh.receiveShadow = true;
     g.add(landMesh);
 
     // Anything flat laid on the land: its vertices lifted to the ground.
-    const drape = (geo: THREE.BufferGeometry, lift: number, color: string, rough = 0.9) => {
+    const drape = (geo: THREE.BufferGeometry, lift: number, color: string, rough = 0.9, surface?: Tint) => {
       const p2 = geo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p2.count; i++) p2.setY(i, height(p2.getZ(i), -p2.getX(i)) + lift);
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, std(color, rough));
+      if (surface) planarUV(geo, tileYd(surface));
+      const m = new THREE.Mesh(geo, surface ? texMat(surface, color, rough) : std(color, rough));
       m.receiveShadow = true;
       g.add(m);
       return m;
@@ -437,7 +445,8 @@ export class GolfWorld {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(q, 3));
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, std(i ? st.fairwayStripe : st.fairway, 0.9));
+      planarUV(geo, 4.4);
+      const m = new THREE.Mesh(geo, texMat(g8, i ? st.fairwayStripe : st.fairway, 0.9));
       m.material.side = THREE.DoubleSide;
       m.receiveShadow = true;
       g.add(m);
@@ -459,7 +468,8 @@ export class GolfWorld {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(q, 3));
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, std('#cfc6b0', 0.95));
+      planarUV(geo, 10 / 3);
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: 0.95, map: tintTex(concrete(5).map, 1, 1) }));
       m.material.side = THREE.DoubleSide;
       g.add(m);
     }
@@ -469,7 +479,7 @@ export class GolfWorld {
       const geo = new THREE.PlaneGeometry(14, 16, 7, 8);
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, 0, 4);
-      drape(geo, 0.05, st.fairway);
+      drape(geo, 0.05, st.fairway, 0.9, fineTint());
       for (const sx of [-1, 1]) {
         const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), std('#e5484d', 0.5));
         m.position.set(sx * 4.5, height(2, -sx * 4.5) + 0.2, 2);
@@ -478,8 +488,8 @@ export class GolfWorld {
     }
 
     // The green, its fringe, the cup, all on the plateau.
-    drape(ellipse(gr.d, gr.lat, gr.r + 3, gr.r + 3), 0.03, st.fairway);
-    drape(ellipse(gr.d, gr.lat, gr.r, gr.r), 0.06, '#7fcf6a');
+    drape(ellipse(gr.d, gr.lat, gr.r + 3, gr.r + 3), 0.03, st.fairway, 0.9, fineTint());
+    drape(ellipse(gr.d, gr.lat, gr.r, gr.r), 0.06, '#86d671', 0.9, fineTint());
     drape(ellipse(hole.pin.d, hole.pin.lat, 0.32, 0.32), 0.075, '#141a14', 0.6);
     // The green's slope: chevrons pointing downhill (+ break runs right).
     const brk = gr.break || 0;
@@ -524,7 +534,7 @@ export class GolfWorld {
         g.add(m);
         return;
       }
-      drape(ellipse(z.d, z.lat, z.rd, z.rl), 0.03, z.type === 'bunker' ? '#ecd9a6' : '#cdb07a', 1);
+      drape(ellipse(z.d, z.lat, z.rd, z.rl), 0.03, z.type === 'bunker' ? '#f4e2b0' : '#d8bb84', 1, sandTint());
     });
 
     // Trees beyond the rough on both sides, pines and round ones, on the hills.
@@ -550,9 +560,10 @@ export class GolfWorld {
       }
     const pines = trees.filter((t) => !t.round);
     const rounds = trees.filter((t) => t.round);
-    const foliage = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 7, 9), std(st.tree, 0.9), Math.max(1, pines.length));
-    const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(3, 12, 9), std(st.tree, 0.9), Math.max(1, rounds.length));
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.45, 2.4, 6), std('#6b4a2e', 0.9), Math.max(1, trees.length));
+    const leaves = () => new THREE.MeshStandardMaterial({ color: st.tree, roughness: 0.9, map: tintTex(leafTint().map, 3, 3) });
+    const foliage = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 7, 9), leaves(), Math.max(1, pines.length));
+    const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(3, 12, 9), leaves(), Math.max(1, rounds.length));
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.45, 2.4, 6), new THREE.MeshStandardMaterial({ color: '#7a5634', roughness: 0.95, map: tintTex(barkTint().map, 2, 2) }), Math.max(1, trees.length));
     foliage.count = pines.length;
     crowns.count = rounds.length;
     trunks.count = trees.length;

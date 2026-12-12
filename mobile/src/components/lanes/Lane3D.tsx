@@ -6,6 +6,7 @@ import { BOARD_H, BOARD_W, SIGN_H, drawBoard, drawSign, type Pixels } from './le
 import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
 import type { MovingPin } from './LaneArt';
 import { LANE3D_FOV, restCamera3D } from '../../challenges/lanesAim';
+import { block, boardsTint, tintTex } from '../../three/texKit';
 
 // Kennel Lanes in 3D (Steve, Dec 2026; mock-up
 // claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi), the default on every 1.3.0
@@ -136,15 +137,15 @@ function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', he
       {/* This lane, its approach, the pin deck, the foul line. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, LANE_END / 2]}>
         <planeGeometry args={[LANE_HALF * 2, LANE_END]} />
-        <meshStandardMaterial map={wood} roughness={0.5} metalness={0.02} />
+        <meshStandardMaterial map={wood.lane} color="#f6d29c" roughness={0.5} metalness={0.02} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, (HEAD_Z - 2.5 + LANE_END) / 2]}>
         <planeGeometry args={[LANE_HALF * 2, LANE_END - HEAD_Z + 2.5]} />
-        <meshStandardMaterial color={L.pinDeck} roughness={0.3} />
+        <meshStandardMaterial map={wood.deck} color={L.pinDeck} roughness={0.3} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, -7]}>
         <planeGeometry args={[LANE_HALF * 2 + 1.6, 14]} />
-        <meshStandardMaterial color={L.approach} roughness={0.4} />
+        <meshStandardMaterial map={wood.approach} color={L.approach} roughness={0.4} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
         <planeGeometry args={[LANE_HALF * 2, 0.06]} />
@@ -177,7 +178,7 @@ function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', he
           {[1, 2].map((n) => (
             <mesh key={n} rotation={[-Math.PI / 2, 0, 0]} position={[s * n * (LANE_HALF * 2 + 1.5), 0, LANE_END / 2]}>
               <planeGeometry args={[LANE_HALF * 2, LANE_END]} />
-              <meshStandardMaterial map={wood} color={L.others} roughness={0.3} />
+              <meshStandardMaterial map={wood.lane} color={L.others} roughness={0.3} />
             </mesh>
           ))}
         </React.Fragment>
@@ -221,20 +222,20 @@ function Scene({ look = 'day', board, standing, moving, ball, pose = 'ready', he
   );
 }
 
-// The boards' grain, made once (no canvas on a phone: a small DataTexture).
+// The boards (Steve, Dec 2026: "start on ballpark, Golf, Putt-Putt and Kennel
+// Lanes"): 39 maple boards across with their grain and joints (texKit's
+// boardsTint, light so each look's colours tint it), one tile 15 ft along;
+// the approach and the pin deck the same boards. No canvas on a phone: the
+// texture is painted into pixels once a session.
 function useWood() {
   return useMemo(() => {
-    const cols = 39;
-    const data = new Uint8Array(cols * 4);
-    for (let b = 0; b < cols; b++) {
-      const t = b % 2 ? -10 : 8;
-      data.set([0xe7 + t > 255 ? 255 : 0xe7 + t, 0xc4 + t, 0x8f + t, 255], b * 4);
-    }
-    const tex = new THREE.DataTexture(data, cols, 1, THREE.RGBAFormat);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.magFilter = THREE.NearestFilter;
-    tex.needsUpdate = true;
-    return tex;
+    const t = boardsTint();
+    const W = LANE_HALF * 2;
+    return {
+      lane: tintTex(t, 1, LANE_END / 15),
+      deck: tintTex(t, 1, (LANE_END - HEAD_Z + 2.5) / 15),
+      approach: tintTex(t, (W + 1.6) / W, 14 / 15),
+    };
   }, []);
 }
 
@@ -411,13 +412,20 @@ const ROOM_H = 14.2;
 function Room({ L }: { L: Look }) {
   const z0 = -15;
   const z1 = LANE_END + 1.3;
+  // Cinderblock relief (texKit's block, a block 16 in): only its normal map,
+  // so the joints catch the light and each look keeps its own colour (its
+  // colour map turned Fun's yellow olive).
+  const wall = useMemo(() => {
+    const b = block(11);
+    return { normal: b.normal ? tintTex(b.normal, (z1 - z0) / b.ft, ROOM_H / b.ft) : null };
+  }, [z0, z1]);
   return (
     <>
       {[-1, 1].map((s) => (
         <React.Fragment key={s}>
           <mesh position={[s * ROOM_HALF, ROOM_H / 2, (z0 + z1) / 2]} rotation={[0, (-s * Math.PI) / 2, 0]}>
             <planeGeometry args={[z1 - z0, ROOM_H]} />
-            <meshStandardMaterial color={L.sideWall} roughness={0.9} side={THREE.DoubleSide} />
+            <meshStandardMaterial color={L.sideWall} normalMap={wall.normal} roughness={0.9} side={THREE.DoubleSide} />
           </mesh>
           <mesh position={[s * (ROOM_HALF - 0.05), 3, (z0 + z1) / 2]}>
             <boxGeometry args={[0.1, 0.5, z1 - z0]} />

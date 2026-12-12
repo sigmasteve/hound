@@ -490,3 +490,152 @@ export function tintTex(t: THREE.Texture, rx: number, ry: number): THREE.Texture
   c.needsUpdate = true;
   return c;
 }
+
+// ── More tinted surfaces (the ballpark, Golf, Putt-Putt, Kennel Lanes;
+// Steve, Dec 2026: "start on ballpark, Golf, Putt-Putt and Kennel Lanes") ──
+
+// Infield clay: grain, rake lines across it, cleat specks. 4 m.
+export function clayTint(): Tint {
+  return tintOnce('clay', () => ({
+    m: 4,
+    map: paintWH(128, 128, (x, y) => {
+      const rake = Math.sin(y * 1.1 + n(x, y, 16, 101) * 5) * 7;
+      const spk = hash(x, y, 103);
+      const v = 222 + (n(x, y, 16, 105) - 0.5) * 30 + rake + (spk > 0.97 ? -40 : spk < 0.02 ? 22 : 0);
+      return [v, v - 3, v - 8];
+    }),
+  }));
+}
+
+// Crushed stone (a warning track): dense light and dark grains. 2 m.
+export function gravelTint(): Tint {
+  return tintOnce('gravel', () => ({
+    m: 2,
+    map: paintWH(128, 128, (x, y) => {
+      const g = hash(x, y, 111);
+      const v = 212 + (n(x, y, 8, 113) - 0.5) * 30 + (g > 0.8 ? 34 : g < 0.2 ? -36 : 0);
+      return [v, v - 2, v - 6];
+    }),
+  }));
+}
+
+// Sand: fine grain and a few raked ripples. 2 m.
+export function sandTint(): Tint {
+  return tintOnce('sand', () => ({
+    m: 2,
+    map: paintWH(128, 128, (x, y) => {
+      const rip = Math.sin((x + y) * 0.5 + n(x, y, 16, 121) * 7) * 6;
+      const v = 228 + (hash(x, y, 123) - 0.5) * 26 + (n(x, y, 8, 125) - 0.5) * 18 + rip;
+      return [v, v - 2, v - 7];
+    }),
+  }));
+}
+
+// Fine turf (a putting green, a tee box): close grain, soft mottling. 1 m.
+export function fineTint(): Tint {
+  return tintOnce('fine', () => ({
+    m: 1,
+    map: paintWH(128, 128, (x, y) => {
+      const v = 226 + (hash(x, y, 131) - 0.5) * 20 + (n(x, y, 8, 133) - 0.5) * 22;
+      return [v, v + 2, v - 4];
+    }),
+  }));
+}
+
+// Carpet felt (mini golf): a fibrous pile with a faint mottle. 0.5 m.
+export function feltTint(): Tint {
+  return tintOnce('felt', () => ({
+    m: 0.5,
+    map: paintWH(128, 128, (x, y) => {
+      const fib = hash(x, y, 141);
+      const v = 220 + (fib - 0.5) * 34 + (n(x, y, 8, 143) - 0.5) * 20;
+      return [v, v, v];
+    }),
+  }));
+}
+
+// Wood with its grain running along u (rails, benches). 1 m.
+export function woodTint(): Tint {
+  return tintOnce('wood', () => ({
+    m: 1,
+    map: paintWH(128, 64, (x, y) => {
+      const grain = Math.sin(y * 0.9 + n(x >> 2, y, 8, 151) * 6) * 12;
+      const v = 214 + grain + (n(x, y, 16, 153) - 0.5) * 18 + (y % 32 === 0 ? -50 : 0);
+      return [v, v - 8, v - 20];
+    }),
+  }));
+}
+
+// A bowling lane's boards: 39 across (8 px each), maple grain along them,
+// each board its own shade, a thin dark joint between. The tile is the lane's
+// width across by 15 ft along (Kennel Lanes' feet).
+export function boardsTint(): THREE.DataTexture {
+  return tintOnce('boards', () => ({
+    m: 15,
+    map: paintWH(312, 256, (x, y) => {
+      const b = Math.floor(x / 8);
+      const tone = (hash(b, 1, 161) - 0.5) * 22 + (b % 2 ? -5 : 4);
+      const grain = Math.sin(((x % 8) + n(b * 3, y, 8, 163) * 8) * 1.3) * 5 + (n(x, y, 16, 165) - 0.5) * 10;
+      const joint = x % 8 === 0 ? -30 : 0;
+      const v = 232 + tone + grain + joint;
+      return [v, v - 2, v - 6];
+    }),
+  })).map;
+}
+
+// Stadium seats: two rows a tile, the seat backs darker, a seam every seat.
+// 2 m (a row a metre).
+export function seatsTint(): Tint {
+  return tintOnce('seats', () => ({
+    m: 2,
+    map: paintWH(128, 128, (x, y) => {
+      const r = y % 64;
+      const back = r >= 40 && r < 58;
+      const seam = x % 32 < 2;
+      const v = (back ? 238 : r < 6 ? 150 : 200) + (seam && back ? -60 : 0) + (n(x, y, 16, 171) - 0.5) * 12;
+      return [v, v, v + 2];
+    }),
+  }));
+}
+
+// Wall padding: soft panels with a seam every 2 m. 2 m across.
+export function padTint(): Tint {
+  return tintOnce('pad', () => ({
+    m: 2,
+    map: paintWH(128, 128, (x, y) => {
+      const edge = Math.min(x, 127 - x);
+      const v = 222 + (edge < 3 ? -60 : edge < 8 ? (edge - 8) * 3 : 0) + Math.sin(y * 0.08) * 6 + (n(x, y, 16, 181) - 0.5) * 10;
+      return [v, v, v];
+    }),
+  }));
+}
+
+// Texture coordinates laid flat from above (x, z) in tiles of `tile`: for
+// meshes built by hand (golf's fairway bands, a ribbon) that have none.
+export function planarUV(geo: THREE.BufferGeometry, tile: number) {
+  const p = geo.attributes.position as THREE.BufferAttribute;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    uv[i * 2] = p.getX(i) / tile;
+    uv[i * 2 + 1] = p.getZ(i) / tile;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+// A box's texture coordinates to its own size, in tiles of `tile`, each
+// face projected along its normal, the long way as u: so a 3 m rail and a
+// 1 m one show the same grain.
+export function boxUV(geo: THREE.BufferGeometry, tile: number) {
+  const p = geo.attributes.position as THREE.BufferAttribute;
+  const nrm = geo.attributes.normal as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(nrm.getX(i));
+    const ay = Math.abs(nrm.getY(i));
+    const [a, b] = ax > 0.5 ? [p.getZ(i), p.getY(i)] : ay > 0.5 ? [p.getZ(i), p.getX(i)] : [p.getX(i), p.getY(i)];
+    uv.setXY(i, a / tile, b / tile);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
