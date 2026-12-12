@@ -17,8 +17,9 @@ export const STEP_X = TILE.w + GAP;
 export const STEP_Z = TILE.d + GAP;
 
 // The table (felt inside the frame), centred on the pile: room for the
-// largest layout (12 columns by 10 rows) and the bowl above it.
-export const TABLE = { halfW: 7.6, halfD: 9.2, frame: 0.7 } as const;
+// largest layout (12 columns by 10 rows) and the bowl above it, and deeper
+// on the far side so the felt reaches up behind the HUD on a tall phone.
+export const TABLE = { halfW: 7.6, near: 9.2, far: 14, frame: 0.7 } as const;
 
 export interface PileFrame {
   // Subtracted from a cell's raw position so the bottom layer is centred.
@@ -67,7 +68,7 @@ export function pileFrame(cells: Cell[]): PileFrame {
     top = Math.max(top, (L + 1) * TILE.h);
   }
   if (!Number.isFinite(minX)) minX = maxX = minZ = maxZ = 0;
-  return { ox, oz, minX, maxX, minZ, maxZ, topY: top, bowl: { x: Math.min(maxX - 0.5, TABLE.halfW - 1), z: Math.max(minZ - 1.0, -TABLE.halfD + 0.9) } };
+  return { ox, oz, minX, maxX, minZ, maxZ, topY: top, bowl: { x: Math.min(maxX - 0.5, TABLE.halfW - 1), z: Math.max(minZ - 1.0, -TABLE.far + 0.9) } };
 }
 
 // A cell's place: the centre of its footprint, y its bottom.
@@ -77,13 +78,15 @@ export function cellPos(cell: Cell, f: PileFrame): { x: number; y: number; z: nu
 }
 
 // ── The camera ──
-// Looking down at the pile from in front (ELEVATION above the table), the
-// whole pile and the bowl fitted inside the view less the screen's insets (a
-// HUD above, buttons below), centred there by a lens shift, so a tall phone
-// keeps the pile between them.
+// Looking down at the pile from in front, the whole pile and the bowl fitted
+// inside the view less the screen's insets (a HUD above, buttons below),
+// centred there by a lens shift. 55° above the table like the mock-up; on a
+// tall phone, where the width decides the size, it looks down more steeply
+// (up to 64°) so the tiles stand taller on the screen and are easier to tap.
 
 export const FOV = 34;
 export const ELEVATION = (55 * Math.PI) / 180;
+export const MAX_ELEVATION = (64 * Math.PI) / 180;
 
 export interface Insets {
   top: number;
@@ -148,10 +151,10 @@ function bounds(pts: V3[], pos: V3, target: V3, fov: number, aspect: number) {
   return { x0, x1, y0, y1 };
 }
 
-export function fitCamera(pts: V3[], f: PileFrame, w: number, h: number, insets: Insets = DEFAULT_INSETS, margin = 0.03): CamFit {
+function fitAt(pts: V3[], f: PileFrame, w: number, h: number, insets: Insets, margin: number, elev: number) {
   const aspect = w / Math.max(1, h);
   const target: V3 = [(f.minX + f.maxX) / 2, f.topY * 0.3, (f.minZ + f.maxZ) / 2 - 0.3];
-  const dir: V3 = [0, Math.sin(ELEVATION), Math.cos(ELEVATION)];
+  const dir: V3 = [0, Math.sin(elev), Math.cos(elev)];
   // The safe rect in NDC.
   const sx0 = -1 + (2 * insets.left) / w;
   const sx1 = 1 - (2 * insets.right) / w;
@@ -173,5 +176,17 @@ export function fitCamera(pts: V3[], f: PileFrame, w: number, h: number, insets:
   // Shift the picture so the pile's middle is the safe rect's middle.
   const dx = (sx0 + sx1) / 2 - (b.x0 + b.x1) / 2;
   const dy = (sy0 + sy1) / 2 - (b.y0 + b.y1) / 2;
-  return { pos, target, fov: FOV, offX: (-dx * w) / 2, offY: (dy * h) / 2 };
+  const fit: CamFit = { pos, target, fov: FOV, offX: (-dx * w) / 2, offY: (dy * h) / 2 };
+  // How much of the safe height the pile uses (1 when the height decides).
+  return { fit, fillH: (b.y1 - b.y0) / sh };
+}
+
+export function fitCamera(pts: V3[], f: PileFrame, w: number, h: number, insets: Insets = DEFAULT_INSETS, margin = 0.03): CamFit {
+  let best = fitAt(pts, f, w, h, insets, margin, ELEVATION);
+  // Steeper, a degree at a time, while there's height to spare.
+  for (let e = ELEVATION + Math.PI / 180; e <= MAX_ELEVATION + 1e-6 && best.fillH < 0.97; e += Math.PI / 180) {
+    const next = fitAt(pts, f, w, h, insets, margin, e);
+    best = next;
+  }
+  return best.fit;
 }
