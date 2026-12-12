@@ -136,6 +136,8 @@ export type RootStackParamList = {
   Breakaway: { challengeId: string };
   // Cricket Nets (0375): an over a day, with its lesson.
   Nets: { challengeId: string };
+  // The 3-Point Contest (0382): a round round the arc.
+  ThreePt: { challengeId: string };
   // Hound Pinball's table, in 3D (0353).
   Pinball: { challengeId: string };
   // Hound Range's bay (0365).

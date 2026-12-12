@@ -11,7 +11,7 @@ import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 // The kinds that work with an open-ended crowd — the same list
 // publish_global_challenge enforces server-side. Chase, Tag, and
 // Tic-Tac-Go all depend on a small, known group.
-export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'titlebout', 'slots', 'longshot', 'bullseye'];
+export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'threept', 'titlebout', 'slots', 'longshot', 'bullseye'];
 
 // How long after the start people can still join. 'start' closes
 // joining the moment it begins (only offered for a future start); 'end'
@@ -213,6 +213,14 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     kind: 'nets',
     durationDays: 7,
     blurb: 'Learn cricket an over a day: a lesson, then six balls to face, a bowling day and a super over at the end. One over a day is free, Move points add two more. Your best over each day counts.',
+    joinWindow: '3',
+  },
+  {
+    id: 'three-point',
+    name: '3-Point Contest',
+    kind: 'threept',
+    durationDays: 7,
+    blurb: 'A week of 3-point shooting for everyone: five racks round the arc, 60 seconds, money balls worth 2 and a money rack of your pick. One round a day is free, Move points open two more. Your best round each day counts.',
     joinWindow: '3',
   },
   {

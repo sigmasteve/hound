@@ -377,6 +377,41 @@ Admin → Overview → Games → Cricket Nets (`admin_nets_overview`: each game
 with Training and countries, by country, each lesson seen / closed, and
 how many went on to a team Cricket match).
 
+The 3-Point Contest (0381/0382, `ThreePtScreen.tsx`, kind `threept`, Global
+first; Steve, Dec 2026: "build the 3-point contest as a Global - don't forget
+about sponsorship placements: On the court, potential sign from rafters, extra
+ball if go to link"; mock-up claude.ai/artifact/DqjwNpwwn1dqL7fZUtW6dV) is
+the 3-point shootout in 3D only, on a 1.3.0 build (`HAS_3D`; older builds see
+the board and Update Hound, like Hound Pinball). A round is five racks round
+the arc (left corner, left wing, top, right wing, right corner), five balls
+each, against a 60 s clock that runs through the jog between racks; the last
+ball on a rack is a money ball (2) and every ball on the money rack you pick
+before the round is too: 34 at most. The shooting is H-O-R-S-E's, the same
+switch and words ("Similar games play the same"): Shoot with Meter (Release!
+in the green, the dark middle a swish) or Swipe (flick up the court, firmer
+from farther out; `threept/rules.ts`'s `swipeMark` is `swipeToMark` with the
+rack's feet), and who shoots is the golfer pick (`GolferPicker game="threept"`;
+`note_golfer` takes 'threept'). The phone judges each ball the server's way
+(`judge`: d = |m − 0.5| against the round's green, the middle quarter a
+swish, the rest of the green a roll in, up to twice as far a rim out, else
+short or long; `threept_judge`: change them together) so the picture is
+immediate, and sends every mark with its time at the end
+(`threept_round_finish`): the server judges the round again, checks the
+shots' order and spacing (200 ms apart, the last by the clock + 1.5 s), and
+its answer counts. A round's numbers are kept with it (`threept_rounds.green`
+already widened by Hot hand). Starting a round closes one left open at 0, so
+the screen never starts twice. One round a day is free, +1 per 1,500 Move
+points up to 3; 1,500 strength Move points is a Hot hand (the green 25%
+wider), 1,500 cardio Fresh legs (+5 s): all `threept_config`, Admin's. A day
+counts its best round and the board adds the days. Prizes 500/300/200, 100
+for 4th-10th. The court is H-O-R-S-E's gym (`threept/threeptWorld.ts` behind
+`ThreePt3D.tsx`'s lazy require, reading the screen's `ThreePtView` every
+frame; `threept/geom.ts`: the racks in H-O-R-S-E's feet, `feetToRim`,
+`shotTiming`, which times the screen's banners with the ball). Admin →
+Overview → Games → 3-Point Contest (`admin_threept_overview`: rounds, makes,
+swishes, money balls, which money rack people pick, the perks, the sponsor's
+deep ball; the numbers to change).
+
 Hound Roulette's wheel (0236, `RouletteScreen.tsx`) is a flat wheel, not
 a field: the server picks the slot (`roulette_segment`, seeded) and the
 wheel only turns to it, so the slots' order in `challenges/roulette.ts`
@@ -631,7 +666,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E and Hound Chess) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess and the 3-Point Contest) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -1015,7 +1050,7 @@ challenge's own sponsor (0111/0203).
   but needs one to go on a game. The Sponsors card lists each sponsor's
   Globals too (`admin_sponsor_globals`).
 - `sponsor_campaigns`: a sponsor on a surface (`fetch_trail`; Hound
-  Range's `range`, 0365): its sponsor (`sponsor_id`, with the sponsor's
+  Range's `range`, 0365; the 3-Point Contest's `threept`, 0382): its sponsor (`sponsor_id`, with the sponsor's
   name, logo (the `sponsor-logos` bucket), colour, link and label, message
   and sign copied on), start and end, the placements Admin ticked, free
   continues a day and treats for a look. One
@@ -1061,6 +1096,17 @@ challenge's own sponsor (0111/0203).
   `range_sponsor_offer` says whether it's still there). Admin sets the number
   on the Hound Range card (0 is off); the report counts bonus balls and
   visitors.
+- The 3-Point Contest's placements (0382): "Presented by" (chip, on the
+  screen and the challenge's card), their name painted at centre court
+  (`court`) and a banner hung from the rafters over the far baseline
+  (`rafters`; both drawn by threeptWorld.ts in the smooth font), the money
+  balls in their colour (`money`), and a visit to their page gives today's
+  deep ball (`deep`: "<their label>: a deep ball worth 3", before or after a
+  round; `threept_sponsor_visit`, once a challenge a day, Admin's
+  `threept_config.sponsor_deep`, 0 is off): the round's last shot, from the
+  deep spot after the last rack, worth `deep_pts`. Their message and link
+  after a round (`finish`). The report counts deep balls earned, shot and
+  made.
 - The report (0370, Steve, Dec 2026: "build the mechanisms to get to the
   reports easy for me, as well as make a shareable PDF"): one per sponsor,
   everything it's on together, every game's campaign and every Global
@@ -1109,7 +1155,7 @@ challenge's own sponsor (0111/0203).
 ## The leaderboard from inside a game
 
 The newer games (Kennel Lanes, Hound Pinball, Hound Range, Putt-Putt, Ramp
-Roll, Breakaway, Cricket Nets) open their board over the game (Steve, Dec 2026: "How do I
+Roll, Breakaway, Cricket Nets, the 3-Point Contest) open their board over the game (Steve, Dec 2026: "How do I
 see the leaderboard from these screens ... unless you go in through
 challenges"): the place on the game's strip ("3rd of 30") is a button with
 "Board ›" (`BoardButton` in `components/GameBoard.tsx`), opening
@@ -1142,7 +1188,8 @@ Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 (`nets/howTo.tsx`, over the pitch while ready, after the day's lesson), and in
 3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`), the
 Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
-have one, and Hound Chess (`chess3d/howTo.tsx`, in a game). Steve: every new interactive game gets one.
+have one, and Hound Chess (`chess3d/howTo.tsx`, in a game) and the 3-Point Contest
+(`threept/howTo.tsx`, over the court before a round). Steve: every new interactive game gets one.
 
 ## Miles challenges
 

@@ -235,6 +235,10 @@ export function toChallengeCard(
     // The overs live in nets_overs, on the detail screen.
     stat = '6';
     statLabel = 'balls an over · best over a day counts';
+  } else if (challenge.kind === 'threept') {
+    // The rounds live in threept_rounds, on the detail screen.
+    stat = '25';
+    statLabel = 'balls in 60 s · best round a day counts';
   } else if (challenge.kind === 'shootout') {
     // The goals live in shootout_players, on the detail screen.
     stat = '20';
