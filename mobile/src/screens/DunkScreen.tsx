@@ -77,8 +77,10 @@ type Hit = { k: Swipe | null; g: Grade; at: number };
 
 // The rings close over this long before each beat.
 const RING_MS = 650;
-// After the slam: the cards go up, then the next dunk.
-const NEXT_MS = 2900;
+// The five cards take this long to go up (180 ms apart, 260 ms each), then
+// the total shows this long before the next dunk.
+const CARDS_MS = 1000;
+const NEXT_MS = 1700;
 
 let Court3D: React.ComponentType<Dunk3DProps> | null = null;
 function court3D() {
@@ -319,6 +321,9 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // The 3D judges raise their cards at the later of the answer and 0.7 s
+  // after landing, 180 ms apart (dunkWorld.ts); the total shows once the
+  // last is up, and the next dunk a moment after.
   const send = async (roundId: number, sent: DunkSent) => {
     try {
       const res = await sendDunk(roundId, sent);
@@ -326,10 +331,11 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
       setLast(res.attempt);
       setUnsent(null);
       if (res.round) round.current = res.round;
+      const up = Math.max(0, (d.current.landAt ?? Date.now()) + 700 - Date.now());
       later(() => {
         setShowTotal(true);
         if (res.attempt.made && res.attempt.pts >= 45) playSound('party');
-      }, 1100);
+      }, up + CARDS_MS);
       later(() => {
         setShowTotal(false);
         if (round.current?.done) {
@@ -340,7 +346,7 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
         } else {
           toPhase('ready');
         }
-      }, NEXT_MS);
+      }, up + CARDS_MS + NEXT_MS);
     } catch (e) {
       setUnsent({ roundId, sent });
       setError(e instanceof Error ? e.message : 'Could not save the dunk.');
@@ -596,15 +602,8 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
           </View>
         )}
 
-        {phase === 'land' && last && (
+        {phase === 'land' && last && showTotal && (
           <View style={styles.judges} pointerEvents="none">
-            <View style={styles.cards}>
-              {last.cards.map((c, i) => (
-                <View key={i} style={[styles.card, c < 7 && styles.cardLow]}>
-                  <Text style={[styles.cardText, c < 7 && { color: '#fff' }]}>{c}</Text>
-                </View>
-              ))}
-            </View>
             {showTotal && (
               <Text style={styles.total}>
                 {last.made ? `${dunkDef(last.dunk).name}! ` : 'Off the rim · '}
@@ -831,10 +830,6 @@ function makeStyles(colors: Palette) {
     flashMiss: { backgroundColor: 'rgba(40,42,56,0.9)' },
     flashText: { color: '#fff', fontFamily: font.heading, fontSize: 17 },
     judges: { position: 'absolute', bottom: 14, left: 0, right: 0, alignItems: 'center', gap: 6 },
-    cards: { flexDirection: 'row', gap: 6 },
-    card: { width: 38, height: 46, borderRadius: 6, backgroundColor: '#fffaf0', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#1b1d2a' },
-    cardLow: { backgroundColor: '#c44d42' },
-    cardText: { fontFamily: font.heading, fontSize: 22, color: '#1b1d2a' },
     total: { color: '#fff', fontFamily: font.heading, fontSize: 17, backgroundColor: 'rgba(15,17,28,0.8)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5, overflow: 'hidden' },
     spinner: { position: 'absolute', top: '45%', alignSelf: 'center' },
     bottom: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 10 },
