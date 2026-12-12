@@ -165,6 +165,8 @@ import { dunkSummary, getDunkOverview } from '../challenges/dunkApi';
 import { getFetchOverview, fetchSummary, getGhostOverview, ghostSummary } from '../fetchTrail/fetchApi';
 import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
+import { BonePileAdminCard } from '../components/BonePileAdminCard';
+import { boneSummary, getBoneOverview } from '../bonePile/bonePileApi';
 import { MilesAdminCard } from '../components/MilesAdminCard';
 import { getMilesOverview, milesSummary } from '../challenges/handMilesApi';
 import { footballSummary, getFootballOverview } from '../challenges/footballApi';
@@ -393,6 +395,7 @@ export function AdminScreen({
   const [threePtLine, setThreePtLine] = useState<string | null>(null);
   const [dunkLine, setDunkLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
+  const [boneLine, setBoneLine] = useState<string | null>(null);
   const [ghostLine, setGhostLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
@@ -587,6 +590,9 @@ export function AdminScreen({
         .catch(() => {});
       getFetchOverview()
         .then((o) => o && setFetchLine(fetchSummary(o)))
+        .catch(() => {});
+      getBoneOverview()
+        .then((o) => o && setBoneLine(boneSummary(o)))
         .catch(() => {});
       getGhostOverview()
         .then((o) => o && setGhostLine(ghostSummary(o)))
@@ -1533,6 +1539,9 @@ export function AdminScreen({
                   <>
                   <AdminFold title="Fetch Trail" summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
                     <FetchTrailAdminCard onLoaded={(o) => setFetchLine(fetchSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Bone Pile" summary={boneLine ?? 'The tile game: players, piles cleared, friends, pack piles'}>
+                    <BonePileAdminCard onLoaded={(o) => setBoneLine(boneSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Fetch Trail ghosts" summary={ghostLine ?? 'Races against a friend’s run or your own best'}>
                     <FetchGhostAdminCard onLoaded={(o) => setGhostLine(ghostSummary(o))} />

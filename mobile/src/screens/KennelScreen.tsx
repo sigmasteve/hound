@@ -19,8 +19,9 @@ import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ArrowLeftIcon, BoneIcon, CheckCircleIcon, GhostIcon,
-  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon } from 'phosphor-react-native';
+  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon, SquaresFourIcon } from 'phosphor-react-native';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
+import { useBonePileOpen } from '../bonePile/useBonePileOpen';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -164,6 +165,7 @@ export function KennelScreen({
   onOpenLocker,
   onOpenFriend,
   onOpenFetchTrail,
+  onOpenBonePile,
   initialTab,
 }: {
   // Open on a tab (Paw Slots' "Open the Prize Counter").
@@ -172,12 +174,14 @@ export function KennelScreen({
   onOpenLocker: () => void;
   // Fetch Trail (0325): your hound's 3D run, on staging and 1.3.0 for now.
   onOpenFetchTrail?: () => void;
+  onOpenBonePile?: () => void;
   // A friend's hound tapped at the dog park (0170): their page.
   onOpenFriend?: (h: ParkHound) => void;
 }) {
   const { colors, text } = useTheme();
   // Fetch Trail's row: a 1.3.0 build while Admin's switch is on.
   const { open: fetchOpen } = useFetchTrailState();
+  const boneOpen = useBonePileOpen();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currencyName = useCurrencyName();
   const water = useWater();
@@ -892,6 +896,17 @@ export function KennelScreen({
             <View style={{ flex: 1 }}>
               <Text style={styles.fetchTitle}>Fetch Trail</Text>
               <Text style={styles.fetchSub}>Take {kennel.name} for a run · 3D</Text>
+            </View>
+            <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
+          </Pressable>
+        )}
+        {/* Bone Pile (0390): your hound's tile game, beside Fetch Trail. */}
+        {onOpenBonePile && boneOpen && (
+          <Pressable onPress={onOpenBonePile} style={styles.fetchRow} accessibilityRole="button" accessibilityLabel="Bone Pile: match the tiles with your friends">
+            <SquaresFourIcon size={20} color={colors.accentActive} weight="bold" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.fetchTitle}>Bone Pile</Text>
+              <Text style={styles.fetchSub}>Match the tiles · friends race along · 3D</Text>
             </View>
             <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
           </Pressable>
