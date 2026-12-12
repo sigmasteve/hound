@@ -176,4 +176,8 @@ export interface WorkoutToSave {
   end: Date;
   distanceM?: number;
   route?: RoutePoint[];
+  // For the calorie estimate saved with it (record/calories.ts): the
+  // minutes moving (pauses left out) and the climb.
+  movingMin?: number;
+  climbM?: number;
 }

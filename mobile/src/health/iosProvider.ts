@@ -22,6 +22,7 @@ import type {
   WorkoutToSave,
 } from './types';
 import { HAS_HEALTH_WRITE } from './nativeBuild';
+import { activeKcal } from '../record/calories';
 import { appLabel, pickSessions } from './dedupeWorkouts';
 import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
@@ -72,7 +73,9 @@ const SIGNAL_STATS = [
 
 // What 1.3.0 saves (HAS_HEALTH_WRITE): a recorded workout, its route and a
 // ride's distance. Always asked for together with READ_TYPES.
-const WRITE_TYPES = ['HKWorkoutTypeIdentifier', 'HKWorkoutRouteTypeIdentifier', 'HKQuantityTypeIdentifierDistanceCycling'] as const;
+// And its estimated active calories (Steve, Dec 2026: Hound's runs showed
+// 0 calories in Fitness), asked for with the rest; saved only once allowed.
+const WRITE_TYPES = ['HKWorkoutTypeIdentifier', 'HKWorkoutRouteTypeIdentifier', 'HKQuantityTypeIdentifierDistanceCycling', 'HKQuantityTypeIdentifierActiveEnergyBurned'] as const;
 
 // Not in READ_TYPES: asked for only once someone sets a water goal.
 const WATER_TYPE = 'HKQuantityTypeIdentifierDietaryWater' as const;
@@ -575,11 +578,28 @@ export const iosHealthProvider: HealthProvider = {
       // asked to save workouts on its own, Workouts left Hound's read list
       // and Health handed Hound only its own workouts).
       await requestAuthorization({ toRead: READ_TYPES, toShare: WRITE_TYPES });
-      const quantities =
+      const quantities: {
+        quantityType: 'HKQuantityTypeIdentifierDistanceCycling' | 'HKQuantityTypeIdentifierActiveEnergyBurned';
+        quantity: number;
+        unit: string;
+        startDate: Date;
+        endDate: Date;
+      }[] =
         w.kind === 'ride' && (w.distanceM ?? 0) > 0
-          ? [{ quantityType: 'HKQuantityTypeIdentifierDistanceCycling' as const, quantity: w.distanceM as number, unit: 'm', startDate: w.start, endDate: w.end }]
+          ? [{ quantityType: 'HKQuantityTypeIdentifierDistanceCycling', quantity: w.distanceM as number, unit: 'm', startDate: w.start, endDate: w.end }]
           : [];
-      const workout = await saveWorkoutSample(type, quantities, w.start, w.end, (w.distanceM ?? 0) > 0 ? { distance: w.distanceM } : undefined, {
+      // The estimated active calories, with your weight from Health, only
+      // once saving them is allowed (a sample Hound may not save would lose
+      // the whole workout).
+      let kcal = 0;
+      if (authorizationStatusFor('HKQuantityTypeIdentifierActiveEnergyBurned') === AuthorizationStatus.sharingAuthorized) {
+        const kg = await orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierBodyMass', 'kg'), undefined);
+        const movingMin = w.movingMin ?? (w.end.getTime() - w.start.getTime()) / 60000;
+        kcal = activeKcal({ kind: w.kind, movingMin, distanceM: w.distanceM ?? 0, climbM: w.climbM, weightKg: kg?.quantity });
+        if (kcal > 0) quantities.push({ quantityType: 'HKQuantityTypeIdentifierActiveEnergyBurned', quantity: kcal, unit: 'kcal', startDate: w.start, endDate: w.end });
+      }
+      const totals = (w.distanceM ?? 0) > 0 || kcal > 0 ? { ...((w.distanceM ?? 0) > 0 ? { distance: w.distanceM } : {}), ...(kcal > 0 ? { energyBurned: kcal } : {}) } : undefined;
+      const workout = await saveWorkoutSample(type, quantities, w.start, w.end, totals, {
         HKIndoorWorkout: w.kind === 'strength',
       });
       const route = (w.route ?? []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
