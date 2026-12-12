@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -14,10 +13,12 @@ import { ordinal } from '../challenges/lanesApi';
 import { getNetsBoard, oversReady, setNetsTraining, type NetsBoard, type NetsBoardRow, type NetsPrizes, type NetsState } from '../challenges/netsApi';
 import { LESSONS } from '../nets/lessons';
 import { flagOf } from '../regional/countries';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Cricket Nets on the challenge's page (0375): today's lesson and overs,
-// your total and place, the week of lessons, and the board (top, friends,
-// your club). Once it's over, the podium and your Bones. "Bat" (or "Bowl"
+// Cricket Nets on the challenge's page (0375), picture first (components/
+// picture/PictureFirst.tsx): today's lesson in a line, your place big,
+// today's overs as circles, the days, the rules folded, and the board around
+// you (top, friends, your club). Once it's over, the podium and your Bones. "Bat" (or "Bowl"
 // on the bowling day) is pinned to the page (usePinnedAction). An admin
 // sees the Training switch: the lessons, baseball comparisons and calls in
 // plain words, on or off for this game (Steve: validate it in India first).
@@ -42,6 +43,18 @@ export function netsTodayLine(s: NetsState, sw: string): string {
     return `${played} · the next opens at ${s.nextOverAt.toLocaleString()} ${sw} (${left.toLocaleString()} to go)`;
   }
   return `${played} · more tomorrow`;
+}
+
+// Today's overs as circles: played, ready, then locked (the first says
+// what's left to open it).
+function netsPips(s: NetsState): Pip[] {
+  return Array.from({ length: Math.max(s.oversMax, s.oversTotal, 1) }, (_, i) =>
+    i < s.oversDone ? { state: 'done' as const, mark: i === s.oversDone - 1 && s.todayBest != null ? `Best ${s.todayBest}` : 'Done' } : i < s.oversTotal ? { state: 'ready' as const } : { state: 'lock' as const },
+  );
+}
+function netsToGo(s: NetsState): string | null {
+  if (s.nextOverAt == null || s.oversTotal >= s.oversMax) return 'Tomorrow';
+  return `${Math.max(0, s.nextOverAt - s.points).toLocaleString()} to go`;
 }
 
 export function NetsCard({
@@ -108,8 +121,6 @@ export function NetsCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>Cricket Nets</Text>
-
       {final && podium.length > 0 && (
         <View style={styles.podium}>
           {[1, 0, 2].map((k) => {
@@ -141,18 +152,22 @@ export function NetsCard({
             {state.mult > 1 ? ` · ×${state.mult}` : ''}
           </Text>
           <Text style={styles.lessonTitle}>{lesson.title}</Text>
-          <Text style={styles.note}>{state.training ? lesson.lines[0] : lesson.short}</Text>
+          <Text style={styles.note}>{lesson.short}</Text>
         </View>
       )}
 
       {state && state.joined ? (
         <>
-          {!state.over && <Text style={styles.note}>{netsTodayLine(state, sw)}</Text>}
-          <Text style={styles.score}>
-            {state.total > 0 ? `${state.total.toLocaleString()} points` : 'No overs yet'}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-            {state.sixes > 0 ? ` · ${state.sixes} ${state.sixes === 1 ? 'six' : 'sixes'}` : ''}
-          </Text>
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.total > 0 ? state.total.toLocaleString() : null}
+            empty="No overs yet"
+            label={state.over || !state.started ? undefined : 'TODAY’S OVERS'}
+            right={state.sixes > 0 ? `${state.sixes} ${state.sixes === 1 ? 'six' : 'sixes'}` : null}
+          >
+            {!state.over && state.started && <TodayPips pips={netsPips(state)} toGo={netsToGo(state)} />}
+          </GameHero>
           {state.daysPlayed.length > 0 && (
             <View style={styles.days}>
               {Array.from({ length: state.days }, (_, i) => {
@@ -182,17 +197,13 @@ export function NetsCard({
             </View>
           )}
           {!state.over && (
-            <Text style={styles.note}>
-              {state.oversFree === 1 ? 'One over a day is free' : `${state.oversFree} overs a day are free`}, and every {state.overPer.toLocaleString()} {sw} opens another, up
-              to {state.oversMax}. {state.strengthPower.toLocaleString()} strength {sw} give power (more sixes), {state.cardioSteady.toLocaleString()} cardio a steady eye
-              (timing counts closer).
-            </Text>
+            <RulesFold>
+              {`${state.training && lesson ? `${lesson.lines[0]} ` : ''}A short lesson, then 6 balls a day. ${state.oversFree === 1 ? 'One over a day is free' : `${state.oversFree} overs a day are free`}, and every ${state.overPer.toLocaleString()} ${sw} opens another, up to ${state.oversMax}. ${state.strengthPower.toLocaleString()} strength ${sw} give power (more sixes), ${state.cardioSteady.toLocaleString()} cardio a steady eye (timing counts closer). Your best over each day adds up.`}
+            </RulesFold>
           )}
         </>
       ) : state ? (
-        <Text style={styles.note}>
-          Join to learn cricket an over a day: a short lesson, then 6 balls to face. Your {sw} open more overs, and your best over each day counts.
-        </Text>
+        <Text style={styles.note}>Join to learn cricket an over a day.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
@@ -207,7 +218,7 @@ export function NetsCard({
         <View style={styles.admin}>
           <View style={{ flex: 1 }}>
             <Text style={styles.adminTitle}>Training</Text>
-            <Text style={styles.note}>{training ? 'On: the lessons, baseball comparisons and calls in plain words.' : 'Off: the game alone, for people who play cricket.'}</Text>
+            <Text style={styles.note}>{training ? 'On: lessons and calls in plain words.' : 'Off: the game alone.'}</Text>
           </View>
           <Switch
             value={training}
@@ -231,14 +242,7 @@ export function NetsCard({
       ) : board.rows.length === 0 ? (
         <Text style={styles.note}>No overs yet.</Text>
       ) : (
-        <View style={{ gap: 6 }}>
-          {[...board.rows, ...(board.me && !board.rows.some((r) => r.isMe) ? [board.me] : [])].map((r) => (
-            <BoardRow key={r.userId} r={r} styles={styles} />
-          ))}
-          <Text style={styles.note}>
-            {board.players} batting{board.sixesTotal > 0 ? ` · ${board.sixesTotal.toLocaleString()} sixes` : ''}{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
-          </Text>
-        </View>
+        <AroundYou rows={board.rows} me={board.me} isMe={(r) => r.isMe} keyOf={(r) => r.userId} render={(r) => <BoardRow r={r} styles={styles} />} />
       )}
     </Card>
   );

@@ -11,14 +11,17 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { GUARDS, punchName, setGuard, type BoutGuard, type BoutLive } from '../challenges/boutApi';
 import { getTitleReplay, pickChampion, type TitleBout, type TitleTape } from '../challenges/titleBoutApi';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
 // The Title Bout (0227) on its challenge page, as mocked up (Main, Tape,
-// Belt): the champion once there is one; in the title fight's days, the
-// tale of the tape and your free pick (the fans' split shown); today's
-// fight (who you're matched with, last night's result and its replay);
-// your guard; the ladder with the belt line under #2; and the action
-// pinned to the bottom (Face N incoming, Throw an exchange, or Pick your
-// champion).
+// Belt), picture first (components/picture/PictureFirst.tsx): the champion
+// once there is one; your place on the ladder big and today's actions as
+// boxes; in the title fight's days, the tale of the tape and your free pick
+// (the fans' split shown); today's fight (who you're matched with, the last
+// result and its replay); your guard; the rules folded; the ladder around
+// you with the belt line under #2; and the action pinned to the bottom (Face
+// N incoming, Throw an exchange, or Pick your champion). The day, the name
+// and the prizes are the page's.
 
 const ME_COLOR = '#ffd8b0';
 const GOLD = '#f0c24a';
@@ -128,25 +131,20 @@ export function TitleBoutCard({
   const lf = tb.lastFight;
   const lastLine = lf
     ? lf.draw
-      ? `Last fight: a draw with ${lf.opp}, ${lf.mine}–${lf.theirs}: +1 on the ladder.`
+      ? `Last fight: drew with ${lf.opp}, ${lf.mine}–${lf.theirs} · +1`
       : lf.won
-        ? `Last fight: you beat ${lf.opp} ${lf.ko ? 'by KO' : `on points, ${lf.mine}–${lf.theirs}`}: +${lf.ko ? 3 : 2} on the ladder.`
-        : `Last fight: ${lf.opp} beat you ${lf.ko ? 'by KO' : `on points, ${lf.theirs}–${lf.mine}`}.`
+        ? `Last fight: beat ${lf.opp} ${lf.ko ? 'by KO' : `${lf.mine}–${lf.theirs}`} · +${lf.ko ? 3 : 2}`
+        : `Last fight: lost to ${lf.opp} ${lf.ko ? 'by KO' : `${lf.theirs}–${lf.mine}`}`
     : null;
+  // Today's actions as boxes: used, ready, still to earn (up to 10).
+  const d = live.day;
+  const actionPips: Pip[] | null = fighting
+    ? Array.from({ length: Math.max(10, d.earned) }, (_, i): Pip => ({ state: i < d.used ? 'done' : i < d.earned ? 'ready' : 'lock' }))
+    : null;
+  const toGo = d.nextAt != null ? `${Math.max(0, d.nextAt - d.steps).toLocaleString()} to go` : null;
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 2 }}>
-        <Text style={styles.kicker}>
-          GLOBAL HOUND CHALLENGE · {tb.phase === 'final' ? 'FINAL' : tb.dayNo < 1 ? 'STARTS SOON' : `DAY ${tb.dayNo} OF ${tb.days}`}
-        </Text>
-        <Text style={styles.title}>{name}</Text>
-        <Text style={styles.small}>
-          {tb.field.toLocaleString()} fighting ·{' '}
-          {titleDay ? 'the top 2 after day 5 fight for the belt on days 6 and 7' : t?.winner ? 'the belt has a new owner' : 'the title fight is on'}
-        </Text>
-      </View>
-
       {t?.winner && (
         <Card style={styles.champ} elevated={false}>
           <TitleBeltBadge size={30} />
@@ -160,11 +158,36 @@ export function TitleBoutCard({
                 : t.method === 'draw'
                   ? 'Level on the cards: the higher seed keeps it'
                   : 'On the cards'}
-              {t.winner === live.me ? '. The belt is in your Kennel, and your hound’s wearing it.' : '. Their hound wears the belt.'}
-              {tb.sponsor ? ` Presented by ${tb.sponsor.name}.` : ''}
+              {t.winner === live.me ? '. Your hound wears the belt.' : '. Their hound wears the belt.'}
             </Text>
           </View>
         </Card>
+      )}
+
+      {tb.me ? (
+        <GameHero
+          place={tb.me.pos}
+          of={tb.field}
+          score={String(tb.me.pts)}
+          unit="pts"
+          label={actionPips ? 'TODAY’S ACTIONS' : undefined}
+          right={`${record(tb.me.wins, tb.me.losses, tb.me.draws)}${tb.me.kos ? ` · ${tb.me.kos} KO` : ''}`}
+        >
+          {actionPips && (
+            <>
+              <TodayPips kind="boxes" pips={actionPips} />
+              {(!!toGo && d.earned < actionPips.length) || d.strength || d.camp ? (
+                <View style={styles.perks}>
+                  {!!toGo && d.earned < actionPips.length && <Text style={styles.small}>Next: {toGo}</Text>}
+                  {d.strength && <Text style={[styles.perk, styles.perkOn]}>Power ✓</Text>}
+                  {d.camp && <Text style={[styles.perk, styles.perkOn]}>Fight camp ✓</Text>}
+                </View>
+              ) : null}
+            </>
+          )}
+        </GameHero>
+      ) : (
+        !tb.joined && titleDay && <Text style={styles.body}>Join to climb the ladder.</Text>
       )}
 
       {t && (
@@ -228,7 +251,7 @@ export function TitleBoutCard({
           </View>
           <FansBar a={k.a} b={k.b} aName={first(t.a.name)} bName={first(t.b.name)} styles={styles} />
           {t.mine ? (
-            <Text style={styles.body}>You’re in the title fight: no picks for you. Win it.</Text>
+            <Text style={styles.body}>You’re in the title fight. Win it.</Text>
           ) : (
             <>
               {k.open && (
@@ -257,10 +280,10 @@ export function TitleBoutCard({
                     ? `You picked the champion${k.wonBones > 0 ? `: +${k.wonBones} ${currency}` : `: your ${currency} come when the Title Bout ends`}.`
                     : 'Your pick didn’t take the belt.'
                   : k.mine
-                    ? `You picked ${first(k.mine === t.a.id ? t.a.name : t.b.name)}.${k.open ? ' Change it any time before round 1 is scored.' : ''}`
+                    ? `You picked ${first(k.mine === t.a.id ? t.a.name : t.b.name)}.`
                     : k.open
                       ? k.reward > 0
-                        ? `Free to pick. Right: ${k.reward} ${currency}; right on the underdog (the one fewer picked): ${k.reward * 2}.`
+                        ? `Right: ${k.reward} ${currency} · the underdog: ${k.reward * 2}`
                         : 'Free to pick: who takes the belt?'
                       : 'You didn’t pick this time.'}
               </Text>
@@ -280,7 +303,7 @@ export function TitleBoutCard({
           <View style={styles.vsRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.vsName, { color: ME_COLOR }]}>You</Text>
-              <Text style={styles.small}>{tb.me ? `#${tb.me.pos} · ${tb.me.pts} pts · ${record(tb.me.wins, tb.me.losses, tb.me.draws)}` : ''}</Text>
+              <Text style={styles.small}>{tb.me ? record(tb.me.wins, tb.me.losses, tb.me.draws) : ''}</Text>
             </View>
             <Text style={styles.vsScore} accessibilityLabel={`Today so far: you ${live.tally.mine}, ${opp} ${live.tally.theirs}`}>
               {live.tally.mine}–{live.tally.theirs}
@@ -310,7 +333,6 @@ export function TitleBoutCard({
               )}
             </View>
           )}
-          {!lastLine && <Text style={styles.body}>Every 1,500 {sw} is an action, up to 10: throw an exchange or face one of their combinations.</Text>}
         </Card>
       )}
 
@@ -342,9 +364,23 @@ export function TitleBoutCard({
               );
             })}
           </View>
-          <Text style={styles.body}>{GUARDS.find((g) => g.id === guard)?.line} It stays up until you change it.</Text>
         </Card>
       )}
+
+      <RulesFold>
+        {[
+          'The top 2 on the ladder after day 5 fight for the belt on days 6 and 7, two rounds.',
+          `Every 1,500 ${sw} is an action, up to 10 a day: throw an exchange or face one of their combinations.`,
+          fighting
+            ? `Today: ${d.steps.toLocaleString()} ${sw}, ${d.earned} actions, ${d.used} used${d.nextAt != null ? `, the next at ${d.nextAt.toLocaleString()}` : ''}.${d.strength ? ` Power: ${d.kdNeeds} for a knockdown.` : ''}${d.camp ? ' Fight camp: a wider green.' : ''}`
+            : null,
+          `Your guard stays up until you change it. ${GUARDS.map((g) => `${g.name}: ${g.line}`).join(' ')}`,
+          'A KO win 3 · a win on points 2 · a draw 1. Ties go to knockdowns, then points landed.',
+          k && k.reward > 0 ? `Picking the champion is free: right is ${k.reward} ${currency}, right on the underdog (the one fewer picked) ${k.reward * 2}.` : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      </RulesFold>
 
       <Card style={{ gap: 0, paddingVertical: 4 }} elevated={false}>
         <View style={[styles.ladderRow, { minHeight: 32 }]}>
@@ -355,12 +391,12 @@ export function TitleBoutCard({
           <Text style={[styles.lPts, styles.head]}>PTS</Text>
         </View>
         {tb.ladder.length === 0 && <Text style={[styles.small, { paddingVertical: 8 }]}>Nobody on the ladder yet.</Text>}
-        {tb.ladder.map((r, i) => {
-          // You, below the top 25: a gap before your row.
-          const gap = i > 0 && r.isMe && r.pos > tb.ladder[i - 1].pos + 1;
-          return (
-            <React.Fragment key={r.userId}>
-              {gap && <Text style={[styles.small, { textAlign: 'center' }]}>⋯</Text>}
+        <AroundYou
+          rows={tb.ladder}
+          isMe={(r) => r.isMe}
+          keyOf={(r) => r.userId}
+          render={(r) => (
+            <>
               <View style={[styles.ladderRow, styles.tapeLine, r.isMe && styles.meRow]}>
                 <Text style={[styles.lPos, { color: withAlpha(colors.text, 0.6) }]}>{r.pos}</Text>
                 <View style={[styles.lName, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
@@ -373,7 +409,7 @@ export function TitleBoutCard({
                 <Text style={styles.lKo}>{r.kos}</Text>
                 <Text style={[styles.lPts, { fontFamily: font.headingSemibold }]}>{r.pts}</Text>
               </View>
-              {titleDay && i === 1 && tb.ladder.length > 2 && (
+              {titleDay && r.userId === tb.ladder[1]?.userId && tb.ladder.length > 2 && (
                 <View style={styles.cut}>
                   <TitleBeltBadge size={12} />
                   <View style={styles.cutLine} />
@@ -381,12 +417,9 @@ export function TitleBoutCard({
                   <View style={styles.cutLine} />
                 </View>
               )}
-            </React.Fragment>
-          );
-        })}
-        <Text style={[styles.small, styles.tapeLine, { paddingVertical: 8 }]}>
-          A KO win 3 · a win on points 2 · a draw 1. Ties go to knockdowns, then points landed.
-        </Text>
+            </>
+          )}
+        />
       </Card>
 
       {fighting && !pinned && (
@@ -402,14 +435,6 @@ export function TitleBoutCard({
             </Text>
           </Pressable>
         </View>
-      )}
-      {fighting && (
-        <Text style={styles.small}>
-          {live.day.steps.toLocaleString()} {sw} today · {live.day.earned} actions · {live.day.used} used
-          {live.day.nextAt != null ? ` · next at ${live.day.nextAt.toLocaleString()}` : ''}
-          {live.day.strength ? ` · power: ${live.day.kdNeeds} for a knockdown` : ''}
-          {live.day.camp ? ' · fight camp: a wider green' : ''}
-        </Text>
       )}
     </View>
   );
@@ -509,6 +534,9 @@ function makeStyles(colors: Palette) {
     cut: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
     cutLine: { flex: 1, borderTopWidth: 1.5, borderStyle: 'dashed', borderTopColor: '#6b5a2a' },
     cutText: { fontSize: 11, fontFamily: font.headingSemibold, color: GOLD },
+    perks: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+    perk: { fontSize: 12, fontFamily: font.headingSemibold, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, overflow: 'hidden', color: withAlpha(colors.text, 0.7), backgroundColor: withAlpha(colors.text, 0.06) },
+    perkOn: { color: '#a6e3b8', backgroundColor: withAlpha('#7fd39b', 0.16) },
     play: { minHeight: 48, borderRadius: 12, backgroundColor: '#7fd39b', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
     playOff: { backgroundColor: withAlpha(colors.text, 0.1) },
     playText: { fontFamily: font.headingSemibold, fontSize: 15, color: '#161826', textAlign: 'center' },

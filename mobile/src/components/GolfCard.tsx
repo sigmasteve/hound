@@ -11,12 +11,15 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { GOLF_FORMAT_NAME, GOLF_LIE_NAME, distanceText, ordinal, toParText } from '../challenges/golf';
 import { getGolfShots, type GolfGame, type GolfPlayer, type GolfSpot } from '../challenges/golfApi';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
 const ME_COLOR = '#f08a24';
 
-// Golf on the challenge page (0200): the field (who's where, to par,
-// skins), your scorecard, your banks and where the power came from, Play,
-// and watching a friend's hole played back on the course.
+// Golf on the challenge page (0200), picture first (components/picture/
+// PictureFirst.tsx): your place big and to par, your round as a box a hole
+// (the full card with pars folds open), the field (who's where, to par,
+// skins), your bag (yards and power) and Play, the rules folded, and
+// watching a friend's hole played back on the course.
 export function GolfCard({
   challengeId,
   game,
@@ -98,8 +101,79 @@ export function GolfCard({
   const canStart = game.today.canStart || (me?.strokesOnHole ?? 0) > 0;
   const playable = !!me && !me.done && game.status === 'live' && game.handsOn;
 
+  const myPlace = me ? field.findIndex((p) => p.userId === me.userId) + 1 : 0;
+  // Your round as boxes, a hole each (18 at most fit): played (the score),
+  // the one you're on, the rest to come.
+  const holeBoxes: Pip[] | null =
+    me && me.scores.length > 0 && me.scores.length <= 18
+      ? me.scores.map((sc, i): Pip => (sc != null ? { state: 'done', mark: String(sc) } : i + 1 === me.hole && !me.done ? { state: 'ready' } : { state: 'off' }))
+      : null;
+
   return (
     <View style={{ gap: 12 }}>
+      {/* You: your place big, your round as boxes. */}
+      {me && (
+        <Card style={styles.card} elevated={false}>
+          <GameHero
+            place={me.thru > 0 && game.players.length > 1 ? myPlace : null}
+            of={game.players.length > 1 ? game.players.length : null}
+            score={me.thru > 0 ? toParText(me.toPar) : null}
+            unit={me.thru > 0 ? (me.done ? `${me.total} strokes` : `thru ${me.thru}`) : ''}
+            empty={me.thru > 0 ? (me.done ? 'Finished' : `Thru ${me.thru}`) : 'Not teed off yet'}
+            label={holeBoxes ? 'YOUR CARD' : undefined}
+            right={game.status === 'live' && playable && !canStart && me.strokesOnHole === 0 ? 'More tomorrow' : null}
+          >
+            {holeBoxes && <TodayPips kind="boxes" pips={holeBoxes} />}
+          </GameHero>
+          <RulesFold label={holeBoxes ? 'Hole by hole' : 'Your card'}>
+            <View style={{ gap: 6 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View>
+                  <View style={styles.cardRow}>
+                    <Text style={[styles.cell, styles.cellHead]}>Hole</Text>
+                    {me.scores.map((_, i) => (
+                      <Text key={i} style={[styles.cell, styles.cellHead]}>
+                        {i + 1}
+                      </Text>
+                    ))}
+                  </View>
+                  <View style={styles.cardRow}>
+                    <Text style={[styles.cell, styles.cellLabel]}>Par</Text>
+                    {me.scores.map((_, i) => (
+                      <Text key={i} style={styles.cell}>
+                        {parOf(i)}
+                      </Text>
+                    ))}
+                  </View>
+                  <View style={styles.cardRow}>
+                    <Text style={[styles.cell, styles.cellLabel]}>You</Text>
+                    {me.scores.map((s, i) => {
+                      const d = s == null ? 0 : s - parOf(i);
+                      return (
+                        <View key={i} style={styles.cellBox}>
+                          <View
+                            style={[
+                              styles.mark,
+                              s != null && d <= -1 && styles.markCircle,
+                              s != null && d <= -2 && styles.markDouble,
+                              s != null && d >= 1 && styles.markSquare,
+                              s != null && d >= 2 && styles.markDouble,
+                            ]}
+                          >
+                            <Text style={[styles.score, s != null && d < 0 && { color: '#3fb37f' }]}>{s ?? (i + 1 === me.hole && !me.done ? '·' : '')}</Text>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              </ScrollView>
+              <Text style={styles.small}>Circles are under par, squares over.</Text>
+            </View>
+          </RulesFold>
+        </Card>
+      )}
+
       {/* The field. */}
       <View style={styles.board}>
         <View style={styles.boardHead}>
@@ -108,37 +182,41 @@ export function GolfCard({
             {GOLF_FORMAT_NAME[game.format].toUpperCase()} · {game.holes} HOLES
           </Text>
         </View>
-        {field.map((p, i) => (
-          <Pressable
-            key={p.userId}
-            onPress={() => (p.userId !== game.me ? startWatch(p) : undefined)}
-            disabled={p.userId === game.me}
-            style={styles.fieldRow}
-            accessibilityRole={p.userId === game.me ? undefined : 'button'}
-            accessibilityHint={p.userId === game.me ? undefined : 'Watch their hole'}
-          >
-            <Text style={styles.pos}>{i + 1}</Text>
-            <View style={[styles.ring, { borderColor: p.userId === game.me ? ME_COLOR : 'transparent' }]}>
-              <Avatar initials={p.initials} tint="#2a5a3a" size={34} fontSize={12} frameId={p.frameId} backgroundId={p.backgroundId} iconId={p.iconId} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fieldName} numberOfLines={1}>
-                {nameOf(p)}
-                {game.winner === p.userId ? ' · winner' : ''}
-              </Text>
-              <Text style={styles.fieldWhere} numberOfLines={1}>
-                {where(p)}
-                {game.format === 'match' && p.match ? ` · ${p.match}` : ''}
-              </Text>
-            </View>
-            {game.format === 'skins' && (
-              <Text style={styles.skins}>
-                {p.skins} {p.skins === 1 ? 'skin' : 'skins'}
-              </Text>
-            )}
-            <Text style={[styles.toPar, p.toPar < 0 && { color: '#7fd39b' }]}>{p.thru === 0 ? '–' : toParText(p.toPar)}</Text>
-          </Pressable>
-        ))}
+        <AroundYou
+          rows={field}
+          isMe={(p) => p.userId === game.me}
+          keyOf={(p) => p.userId}
+          render={(p) => (
+            <Pressable
+              onPress={() => (p.userId !== game.me ? startWatch(p) : undefined)}
+              disabled={p.userId === game.me}
+              style={styles.fieldRow}
+              accessibilityRole={p.userId === game.me ? undefined : 'button'}
+              accessibilityHint={p.userId === game.me ? undefined : 'Watch their hole'}
+            >
+              <Text style={styles.pos}>{field.indexOf(p) + 1}</Text>
+              <View style={[styles.ring, { borderColor: p.userId === game.me ? ME_COLOR : 'transparent' }]}>
+                <Avatar initials={p.initials} tint="#2a5a3a" size={34} fontSize={12} frameId={p.frameId} backgroundId={p.backgroundId} iconId={p.iconId} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldName} numberOfLines={1}>
+                  {nameOf(p)}
+                  {game.winner === p.userId ? ' · winner' : ''}
+                </Text>
+                <Text style={styles.fieldWhere} numberOfLines={1}>
+                  {where(p)}
+                  {game.format === 'match' && p.match ? ` · ${p.match}` : ''}
+                </Text>
+              </View>
+              {game.format === 'skins' && (
+                <Text style={styles.skins}>
+                  {p.skins} {p.skins === 1 ? 'skin' : 'skins'}
+                </Text>
+              )}
+              <Text style={[styles.toPar, p.toPar < 0 && { color: '#7fd39b' }]}>{p.thru === 0 ? '–' : toParText(p.toPar)}</Text>
+            </Pressable>
+          )}
+        />
         {game.players.length > 1 && <Text style={styles.boardHint}>Tap a friend to watch their hole.</Text>}
       </View>
 
@@ -179,32 +257,24 @@ export function GolfCard({
         </Card>
       )}
 
-      {/* Your banks and Play. */}
+      {/* Your bag and Play. */}
       {me && game.status !== 'final' && !me.done && (
         <Card style={styles.card} elevated={false}>
-          <Text style={styles.kicker}>YOUR BAG</Text>
           <View style={styles.banks}>
             <View style={styles.bank}>
               <Text style={styles.big}>{game.banks.yards.toLocaleString()}</Text>
-              <Text style={styles.small}>yards, from {game.banks.steps.toLocaleString()} {sw}</Text>
+              <Text style={styles.small}>yards</Text>
             </View>
             <View style={styles.bank}>
               <Text style={styles.big}>{game.banks.power}</Text>
-              <Text style={styles.small}>power from workouts</Text>
+              <Text style={styles.small}>power</Text>
             </View>
           </View>
-          {game.banks.powerFrom.length > 0 && (
-            <Text style={styles.small}>
-              {game.banks.powerFrom.map((p) => `${p.name} ${p.minutes} min${p.mult > 1 ? ` ×${p.mult}` : ''} = ${p.power}`).join(' · ')}
-            </Text>
-          )}
           {game.status === 'upcoming' ? (
-            <Text style={styles.note}>Tee time is when the challenge starts.</Text>
+            <Text style={styles.note}>Tee time is when it starts.</Text>
           ) : !game.handsOn ? (
-            <Text style={styles.note}>Your walks play this one: each Kennel walk of 10 minutes or more is a shot, played tonight.</Text>
-          ) : !canStart ? (
-            <Text style={styles.note}>That&rsquo;s {game.holesPerDay} holes today. More tomorrow.</Text>
-          ) : holePinned ? null : (
+            <Text style={styles.note}>Your Kennel walks play this one.</Text>
+          ) : !canStart || holePinned ? null : (
             <Button
               variant="primary"
               block
@@ -213,60 +283,17 @@ export function GolfCard({
               disabled={!playable}
             />
           )}
-        </Card>
-      )}
-
-      {/* Your scorecard. */}
-      {me && (
-        <Card style={styles.card} elevated={false}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.kicker}>YOUR CARD</Text>
-            <Text style={styles.small}>
-              {me.total > 0 ? `${me.total} · ${toParText(me.toPar)}` : ''}
-            </Text>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View>
-              <View style={styles.cardRow}>
-                <Text style={[styles.cell, styles.cellHead]}>Hole</Text>
-                {me.scores.map((_, i) => (
-                  <Text key={i} style={[styles.cell, styles.cellHead]}>
-                    {i + 1}
-                  </Text>
-                ))}
-              </View>
-              <View style={styles.cardRow}>
-                <Text style={[styles.cell, styles.cellLabel]}>Par</Text>
-                {me.scores.map((_, i) => (
-                  <Text key={i} style={styles.cell}>
-                    {parOf(i)}
-                  </Text>
-                ))}
-              </View>
-              <View style={styles.cardRow}>
-                <Text style={[styles.cell, styles.cellLabel]}>You</Text>
-                {me.scores.map((s, i) => {
-                  const d = s == null ? 0 : s - parOf(i);
-                  return (
-                    <View key={i} style={styles.cellBox}>
-                      <View
-                        style={[
-                          styles.mark,
-                          s != null && d <= -1 && styles.markCircle,
-                          s != null && d <= -2 && styles.markDouble,
-                          s != null && d >= 1 && styles.markSquare,
-                          s != null && d >= 2 && styles.markDouble,
-                        ]}
-                      >
-                        <Text style={[styles.score, s != null && d < 0 && { color: '#3fb37f' }]}>{s ?? (i + 1 === me.hole && !me.done ? '·' : '')}</Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          </ScrollView>
-          <Text style={styles.small}>Circles are under par, squares over.</Text>
+          <RulesFold>
+            {[
+              `Your ${sw} become yards: ${game.banks.yards.toLocaleString()} from ${game.banks.steps.toLocaleString()} ${sw} so far.`,
+              game.banks.powerFrom.length > 0
+                ? `Workouts add power: ${game.banks.powerFrom.map((p) => `${p.name} ${p.minutes} min${p.mult > 1 ? ` ×${p.mult}` : ''} = ${p.power}`).join(' · ')}.`
+                : 'Workouts add power.',
+              !game.handsOn ? 'Each Kennel walk of 10 minutes or more is a shot, played tonight.' : game.holesPerDay > 0 ? `Up to ${game.holesPerDay} holes a day.` : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </RulesFold>
         </Card>
       )}
 

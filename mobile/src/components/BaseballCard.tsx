@@ -45,6 +45,7 @@ import {
   type BaseballTeam,
 } from '../challenges/baseballApi';
 import { GameDayLine, SportBadge, SportBonusRow, useGameDayIds } from './SportBonusRow';
+import { RulesFold } from './picture/PictureFirst';
 
 // Whoever's on the field: the fields Participant and BoardEntry both
 // carry, so the detail screen and Home can each hand over what they have.
@@ -520,7 +521,7 @@ export function BaseballCard({
   onBat?: () => void;
 }) {
   const { sw } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [busy, setBusy] = useState<BaseballPickField | null>(null);
   const [step, setStep] = useState<number | null>(null);
@@ -581,7 +582,6 @@ export function BaseballCard({
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Baseball</Text>
         <Text style={styles.note}>This game never got set up. Delete it and start another.</Text>
       </Card>
     );
@@ -633,14 +633,29 @@ export function BaseballCard({
     }
   };
 
-  // "The 4th inning · Pitcher, catcher · bats 3rd · 4,210 steps today"
+  // "Pitcher, catcher · bats 3rd · 4,210 steps today" (the inning is
+  // under the big score)
   const statusLine = () => {
     if (!me) return '';
-    const where = done === 0 ? 'First pitch tomorrow morning' : `The ${inningLabel(game.inning, game.innings)} inning`;
     const roles = me.positions.map((x) => POSITION_NAMES[x]).join(', ') || 'No position yet';
     const steps = stepsToday == null ? `${sw} loading` : `${formatSteps(stepsToday, sw)} today`;
-    return `${where} · ${roles} · bats ${ordinal(me.seat)} · ${steps}`;
+    return `${roles} · bats ${ordinal(me.seat)} · ${steps}`;
   };
+  // The score, big: your side first, with where the game is.
+  const usRuns = ourTeam === 'a' ? game.runsA : game.runsB;
+  const themRuns = ourTeam === 'a' ? game.runsB : game.runsA;
+  const scoreWhen =
+    game.status === 'final' ? 'Final' : done === 0 ? 'First pitch tomorrow morning' : `After the ${ordinal(done)}`;
+  // How it works, folded (picture first).
+  const rules = [
+    `${game.innings} innings, one a day, each played the next morning. ${sideName(game, game.homeTeam, participants, userId)} at home.`,
+    `Your ${sw} today count for every at-bat and play you're in.`,
+    game.handsOn
+      ? 'Bat, pitch and steal yourself: tap where the pitch crosses as it gets there, pitch to their batters from the mound, and set your jump off first. The game uses each at-bat you take the next time you come up; at-bats you don’t take play for you as usual.'
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   // Your picks, short, for the row: "Swinging left · shift right · stealing"
   const anyPick = !!(picks.aim || (iCatch && picks.shift) || (iPitch && picks.approach) || picks.steal);
   const shortPicks = () => {
@@ -674,12 +689,14 @@ export function BaseballCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={{ gap: 2 }}>
-        <Text style={text.h4}>Baseball</Text>
-        <Text style={styles.meta}>
-          {game.innings} innings · one a day · {sideName(game, game.homeTeam, participants, userId)} at home
-        </Text>
-      </View>
+      {myTeam && (
+        <View style={styles.big} accessibilityLabel={`Your side ${usRuns}, theirs ${themRuns}. ${scoreWhen}`}>
+          <Text style={styles.bigScore}>
+            {usRuns}–{themRuns}
+          </Text>
+          <Text style={styles.bigWhen}>{scoreWhen}</Text>
+        </View>
+      )}
 
       <BaseballLineScore game={game} innings={innings} people={participants} userId={userId} />
 
@@ -753,17 +770,11 @@ export function BaseballCard({
           )}
           {live.abs.length > 0 ? (
             <Text style={styles.note}>
-              Your at-bats:{' '}
-              {live.abs.map((a) => `${LIVE_RESULT_SHORT[a.result] ?? a.result} (${liveAtBatWhen(a.used, a.inning)})`).join(' · ')}.
-              {live.abs.some((a) => !a.used) ? ' The game uses each one the next time you come up.' : ''}
+              Your at-bats: {live.abs.map((a) => `${LIVE_RESULT_SHORT[a.result] ?? a.result} (${liveAtBatWhen(a.used, a.inning)})`).join(' · ')}
             </Text>
-          ) : (
-            <Text style={styles.note}>
-              {live.canBat || live.ready > 0
-                ? 'Bat, pitch and steal yourself: tap where the pitch crosses as it gets there, pitch to their batters from the mound, and set your jump off first. At-bats you don’t take play for you as usual.'
-                : live.reason || 'At-bats you don’t take play for you as usual.'}
-            </Text>
-          )}
+          ) : !(live.canBat || live.ready > 0) && !!live.reason ? (
+            <Text style={styles.note}>{live.reason}</Text>
+          ) : null}
         </View>
       )}
 
@@ -773,7 +784,7 @@ export function BaseballCard({
           value={shortPicks()}
           picked={anyPick}
           busy={busy !== null}
-          note={`For the ${inningLabel(game.inning, game.innings)}, played tomorrow morning`}
+          note={`For the ${inningLabel(game.inning, game.innings)}`}
           sheetTitle={`Picks for the ${inningLabel(game.inning, game.innings)}`}
           sheetNote={`Your ${sw} today count for every at-bat and play you're in. Picks stay hidden from the other side until it's played.`}
         >
@@ -829,8 +840,10 @@ export function BaseballCard({
         </PickRow>
       )}
 
+      {game.status === 'active' && me && <RulesFold>{rules}</RulesFold>}
+
       {game.status === 'final' && <Text style={styles.result}>{baseballResultLine(game, participants, userId)}</Text>}
-      {game.status === 'active' && done === 0 && !me?.joined && <Text style={styles.note}>First pitch is tomorrow morning.</Text>}
+      {game.status === 'active' && done === 0 && !myTeam && <Text style={styles.note}>First pitch is tomorrow morning.</Text>}
 
       {played.length > 0 && (
         <View style={{ gap: 6 }}>
@@ -945,6 +958,9 @@ function chipStyle(p: BaseballPlay, styles: ReturnType<typeof makeStyles>) {
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     meta: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
+    big: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+    bigScore: { fontFamily: font.heading, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: colors.text, fontVariant: ['tabular-nums'] },
+    bigWhen: { fontSize: 14, color: withAlpha(colors.text, 0.6), paddingBottom: 6, flexShrink: 1 },
     note: { fontSize: 12.5, color: withAlpha(colors.text, 0.7), lineHeight: 18, flexShrink: 1 },
     result: { fontFamily: font.heading, fontSize: 15, color: colors.text },
     spot: { position: 'absolute', alignItems: 'center' },

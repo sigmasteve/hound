@@ -1111,7 +1111,8 @@ challenge's own sponsor (0111/0203).
   colour copied onto the challenge's sponsor columns as it's picked and by
   `sponsor_sync` whenever the sponsor changes, so every read of a Global's
   sponsor is as it was. The Global keeps only its own: where they show, the
-  sponsored hole, the finish message, the prize line. `SponsorEditor`
+  sponsored hole, the finish message (its "Prizes from" is gone: Steve, Dec
+  2026, the sponsor shows once, as "Presented by"; old rows still read). `SponsorEditor`
   (Create, and the Global list's sponsor button on Admin) shows the sponsors
   as chips (None, each one, + New sponsor; `listSponsors`,
   `admin_sponsor_list`); a new one typed in joins the list. A name typed by
@@ -2040,6 +2041,36 @@ turn, your hole, the Derby) hands it to the page through
 it to the bottom; the card then leaves its own copy out. New games do the
 same, and other screens keep their main action in view (pinned, or above
 anything that scrolls).
+
+## Challenge pages are picture first
+
+Steve, Dec 2026: "All the challenge pages have WAY too many words, it's
+difficult to know where to look at and it's scary or too much for some"; he
+picked option B of the "Challenge pages: far fewer words" row on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY. A challenge's page says each thing
+once, in a picture where it can:
+
+- The header: the game's icon and the challenge's name, "Day 3 of 7" with a
+  bar a day under it (`DayBar`), and a "Move points ⓘ" chip that opens 0270's
+  note (`MoveChallengeNote`, no longer a card on the board). No tag repeating
+  the game's name (a Chase or a Distance keeps its kind), no end date (it's in
+  Details). The sponsor is one slim line (`SponsorBanner`: logo, "Presented by
+  <name>", Visit, and their message under it in small type when they have
+  one; the Global boards' `BoardSponsor` the same, never "Prizes from"); the prizes are three medals in a line (`MedalRow` in
+  `ChallengePotCard`, All › for the rest and how they're paid).
+- Each game's card is built from `components/picture/PictureFirst.tsx`:
+  `GameHero` (your place big, "5th of 300", your score), `TodayPips` (today's
+  tries as circles, or boxes for frames, holes and balls: done, ready,
+  locked, the first locked one saying only "1,200 to go"), `RulesFold` (every
+  sentence about how it works, the perks and their thresholds, folded into
+  one "How it works ›") and `AroundYou` (the board's top 3 and the people
+  either side of you, See all for the rest; the shared Leaderboard too).
+- A card never repeats the game's name, the prizes, the player count or the
+  Move points note, its one action is pinned (`usePinnedAction`, with no copy
+  in the card while it's pinned), and not joined is one short line.
+
+A new game's card starts this way: the picture and your place, the rules in
+the fold, How to play for the controls.
 
 ## Switches show when they're off
 

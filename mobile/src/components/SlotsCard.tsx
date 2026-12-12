@@ -9,13 +9,28 @@ import { TEAM_COLOR, ordinal, teamName, winName, type SlotTeam } from '../challe
 import { slotsWaiting, type SlotsGame } from '../challenges/slotsApi';
 import { SlotsHowItWorks, SlotsMachinePicture } from './SlotsPromo';
 import { getPrizeCounter, type PrizeCounter } from '../kennel/prizeCounterApi';
-import { useStepsWord } from '../challenges/stepsWord';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Paw Slots on the challenge page (0242): the prize pool and what each
-// place (or team) would win, the standings (or the teams and your pack),
-// and today's big wins. The machine is SlotsScreen; "Play · N spins
+// Paw Slots on the challenge page (0242), picture first (components/
+// picture/PictureFirst.tsx): your place and Paw Coins big, today's spins as
+// boxes, the machine, the prize pool and what each place (or team) would
+// win, the rules folded, the standings around you (or the teams and your
+// pack), and today's big wins. The machine is SlotsScreen; "Play · N spins
 // ready" pins to the bottom of the page.
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+// Today's spins as boxes (18 at most): spun, ready, then one locked while
+// more Move points would open another. Past 18, the spun ones give way.
+function slotsPips(g: SlotsGame): Pip[] {
+  const lock = g.today.nextAt != null ? 1 : 0;
+  const ready = Math.min(g.today.left, 18 - lock);
+  const done = Math.min(g.today.used, 18 - lock - ready);
+  return [
+    ...Array.from({ length: done }, (): Pip => ({ state: 'done' })),
+    ...Array.from({ length: ready }, (): Pip => ({ state: 'ready' })),
+    ...Array.from({ length: lock }, (): Pip => ({ state: 'lock' })),
+  ];
+}
 
 export function SlotsCard({
   challengeId,
@@ -32,8 +47,7 @@ export function SlotsCard({
   // Over: the Kennel's Prize Counter, where the coins went (0243).
   onOpenPrizes: () => void;
 }) {
-  const { sw, SW, move } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const ready = slotsWaiting(game);
   const [picW, setPicW] = useState(0);
@@ -47,13 +61,13 @@ export function SlotsCard({
       .catch(() => {});
   }, [over]);
   const live = !!game && !game.over && game.dayNo >= 1 && game.dayNo <= game.days;
+  const myTeam = game?.teamBoard.find((t) => t.mine) ?? null;
 
   const pinned = usePinnedAction(ready > 0 ? { label: `Play · ${ready} ${ready === 1 ? 'spin' : 'spins'} ready`, onPress: onPlay } : null);
 
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Paw Slots</Text>
         <ActivityIndicator color={colors.accent} />
       </Card>
     );
@@ -83,19 +97,21 @@ export function SlotsCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={styles.headRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={text.h4}>Paw Slots</Text>
-          <Text style={styles.small}>
-            {game.over ? 'It’s over: final standings.' : live ? `Day ${game.dayNo} of ${game.days}` : game.dayNo < 1 ? 'Starts soon' : 'Results tomorrow'}
-            {team ? ` · ${game.teams} packs` : ''} · {fmt(game.players)} {game.players === 1 ? 'hound' : 'hounds'}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.coins}>{fmt(game.me.coins)}</Text>
-          <Text style={styles.small}>{team ? `Paw Coins · ${teamName(game.me.team)}` : `Paw Coins · ${ordinal(game.me.rank)}`}</Text>
-        </View>
-      </View>
+      {game.me.joined ? (
+        <GameHero
+          place={team ? (myTeam?.rank ?? null) : game.me.coins > 0 || game.me.presses > 0 ? game.me.rank : null}
+          of={team ? game.teams : game.players}
+          score={game.me.coins > 0 || game.me.presses > 0 ? fmt(game.me.coins) : null}
+          unit="Paw Coins"
+          empty={game.dayNo < 1 ? 'Starts soon' : 'No spins yet'}
+          label={live ? (team && myTeam ? `TODAY’S SPINS · THE ${teamName(game.me.team).toUpperCase()}` : 'TODAY’S SPINS') : game.over ? 'FINAL' : undefined}
+          right={live ? (game.today.nextAt != null ? `next: ${fmt(Math.max(0, game.today.nextAt - game.today.steps))} to go` : game.today.left > 18 ? `${game.today.left} left` : null) : null}
+        >
+          {live && slotsPips(game).length > 0 && <TodayPips kind="boxes" pips={slotsPips(game)} />}
+        </GameHero>
+      ) : (
+        <Text style={styles.small}>{game.over ? 'It’s over: final standings.' : 'Join to spin for Paw Coins.'}</Text>
+      )}
 
       <Pressable
         onPress={onPlay}
@@ -108,12 +124,6 @@ export function SlotsCard({
         {picW > 0 && <SlotsMachinePicture width={Math.min(picW, 420)} />}
       </Pressable>
 
-      {(game.dayNo < 1 || game.me.presses === 0) && !game.over && (
-        <View style={styles.how}>
-          <Text style={styles.howHead}>{game.dayNo < 1 ? 'How it works, once it starts' : 'How it works'}</Text>
-          <SlotsHowItWorks pool={game.pool} />
-        </View>
-      )}
 
       {isGlobal && game.over && game.me.joined && game.me.coins > 0 && (() => {
         const credit = wallet?.credits.find((c) => c.challengeId === challengeId);
@@ -123,11 +133,7 @@ export function SlotsCard({
             <Text style={styles.walletHead}>
               {credit ? `${fmt(credit.amount)} Paw Coins went to your wallet` : `${fmt(game.me.coins)} Paw Coins go to your wallet`}
             </Text>
-            <Text style={styles.walletSub}>
-              {credit
-                ? `Wallet: ${fmt(wallet?.balance ?? 0)}. Your place was scored on them; now they’re yours to spend at the Prize Counter. They never turn into Bones.`
-                : 'When it’s settled, within a day of the end, along with your Bones by place. Spend them at the Kennel’s Prize Counter.'}
-            </Text>
+            <Text style={styles.walletSub}>{credit ? `Wallet: ${fmt(wallet?.balance ?? 0)}.` : 'Within a day of the end.'}</Text>
             <Pressable onPress={onOpenPrizes} style={styles.walletBtn} accessibilityRole="button">
               <Text style={styles.walletBtnText}>Open the Prize Counter</Text>
             </Pressable>
@@ -138,7 +144,7 @@ export function SlotsCard({
       <View style={styles.prize}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Text style={styles.pool}>{fmt(game.pool)} Bones</Text>
-          <Text style={styles.prizeSub}>prize pool · paid when it ends</Text>
+          <Text style={styles.prizeSub}>prize pool</Text>
         </View>
         <View style={styles.ladder}>
           {ladder.map((l) => (
@@ -148,8 +154,16 @@ export function SlotsCard({
             </View>
           ))}
         </View>
-        <Text style={styles.prizeNote}>{note}</Text>
       </View>
+
+      {!game.over && (
+        <RulesFold>
+          <View style={{ gap: 10 }}>
+            <SlotsHowItWorks pool={game.pool} />
+            <Text style={styles.prizeNote}>{note}</Text>
+          </View>
+        </RulesFold>
+      )}
 
       {!team && (
         <View style={styles.table}>
@@ -159,12 +173,13 @@ export function SlotsCard({
             <Text style={[styles.th, { width: 78, textAlign: 'right' }]}>COINS</Text>
             <Text style={[styles.th, { width: 56, textAlign: 'right' }]}>BONES</Text>
           </View>
-          {game.board.map((r, i) => {
-            const gap = i > 0 && r.rank > game.board[i - 1].rank + 1 && game.board[i - 1].rank <= 10;
-            const bones = r.rank <= places.length ? fmt(places[r.rank - 1]) : rest != null ? `${p.restMin}+` : '';
-            return (
-              <React.Fragment key={r.userId}>
-                {gap && <Text style={styles.gap}>…</Text>}
+          <AroundYou
+            rows={game.board}
+            isMe={(r) => r.me}
+            keyOf={(r) => r.userId}
+            render={(r) => {
+              const bones = r.rank <= places.length ? fmt(places[r.rank - 1]) : rest != null ? `${p.restMin}+` : '';
+              return (
                 <View style={[styles.tr, r.me && styles.trMe]}>
                   <Text style={[styles.td, { width: 34, color: withAlpha(colors.text, 0.6) }]}>
                     {r.tied ? 'T' : ''}
@@ -176,9 +191,9 @@ export function SlotsCard({
                   <Text style={[styles.td, { width: 78, textAlign: 'right' }]}>{fmt(r.coins)}</Text>
                   <Text style={[styles.td, styles.bones, { width: 56 }]}>{bones}</Text>
                 </View>
-              </React.Fragment>
-            );
-          })}
+              );
+            }}
+          />
           {game.board.length === 0 && <Text style={[styles.small, { padding: 12 }]}>Nobody’s played yet.</Text>}
         </View>
       )}
@@ -228,7 +243,7 @@ export function SlotsCard({
       {game.feed.length > 0 && (
         <View style={{ gap: 6 }}>
           <Text style={styles.th}>BIG WINS TODAY</Text>
-          {game.feed.map((f, i) => {
+          {game.feed.slice(0, 3).map((f, i) => {
             const best = f.wins.reduce((a, w) => (w.n > a.n ? w : a), f.wins[0]);
             const tag = f.best >= 250 ? 'JACKPOT' : f.bet > 1 ? `×${f.bet}` : best?.collar ? 'COLLAR' : 'BIG WIN';
             return (
@@ -247,11 +262,6 @@ export function SlotsCard({
       {live && game.me.joined && (ready === 0 || !pinned) && (
         <Pressable onPress={onPlay} style={styles.open} accessibilityRole="button">
           <Text style={styles.openText}>{ready > 0 ? `Play · ${ready} ${ready === 1 ? 'spin' : 'spins'} ready` : 'Open the machine'}</Text>
-          <Text style={styles.small}>
-            {game.today.nextAt != null
-              ? `${fmt(Math.max(0, game.today.nextAt - game.today.steps))} ${sw} to your next spin`
-              : `All of today’s spins from ${sw} are in`}
-          </Text>
         </Pressable>
       )}
     </Card>
@@ -260,17 +270,13 @@ export function SlotsCard({
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    headRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
     small: { fontSize: 12, lineHeight: 17, color: withAlpha(colors.text, 0.65) },
-    coins: { fontFamily: font.headingSemibold, fontSize: 20, color: colors.text },
     walletBox: { borderRadius: 14, padding: 14, gap: 6, backgroundColor: '#23263a' },
     walletKicker: { fontFamily: font.headingSemibold, fontSize: 11, letterSpacing: 0.7, color: '#f0c24a' },
     walletHead: { fontFamily: font.headingSemibold, fontSize: 17, color: '#ffffff' },
     walletSub: { fontSize: 12.5, lineHeight: 18, color: '#c9cad3' },
     walletBtn: { marginTop: 6, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f08a24' },
     walletBtnText: { fontFamily: font.headingSemibold, fontSize: 15, color: '#1b1d29' },
-    how: { borderRadius: 14, padding: 12, gap: 10, backgroundColor: withAlpha(colors.text, 0.04) },
-    howHead: { fontFamily: font.headingSemibold, fontSize: 14.5, color: colors.text },
     prize: { borderRadius: 14, padding: 12, gap: 8, backgroundColor: withAlpha('#f0c24a', 0.12), borderWidth: 1, borderColor: withAlpha('#f0c24a', 0.35) },
     pool: { fontFamily: font.headingSemibold, fontSize: 19, color: '#c99a1a' },
     prizeSub: { fontSize: 12, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.7) },
@@ -286,7 +292,6 @@ function makeStyles(colors: Palette) {
     trMe: { backgroundColor: withAlpha('#f08a24', 0.16) },
     td: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     bones: { textAlign: 'right', color: '#c99a1a' },
-    gap: { paddingHorizontal: 12, color: withAlpha(colors.text, 0.5) },
     dot: { width: 10, height: 10, borderRadius: 5 },
     mates: { borderRadius: 14, padding: 12, gap: 5, backgroundColor: withAlpha(colors.text, 0.04) },
     matesHead: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },

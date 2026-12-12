@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -9,13 +8,15 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import { useStepsWord } from '../challenges/stepsWord';
 import { useCurrencyName } from '../organizations/useCurrencyName';
-import { getBkBoard, runsReady, type BkBoard, type BkBoardRow, type BkPrizes, type BkState, type BkTodayRun } from '../challenges/breakawayApi';
+import { getBkBoard, runsReady, type BkBoard, type BkBoardRow, type BkPrizes, type BkState } from '../challenges/breakawayApi';
 import { ordinal } from '../challenges/lanesApi';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Breakaway on the challenge's page (0334): today's runs and your best,
-// your total and place, the kit for every run (juice, spins, stiff-arms,
-// hurdles) and how Move points add to them, and the board (top, friends,
-// your club). Once it's over, the podium and your Bones. "Run" is pinned
+// Breakaway on the challenge's page (0334), picture first (components/
+// picture/PictureFirst.tsx): your place big, today's runs as circles (each
+// run's yards, TD for a touchdown), the kit for every run (juice, spins,
+// stiff-arms, hurdles), the rules folded, and the board around you (top,
+// friends, your club). Once it's over, the podium and your Bones. "Run" is pinned
 // to the page (usePinnedAction). It plays on every build: 3D on 1.3.0, 2D
 // before, so there's no update gate.
 
@@ -27,8 +28,6 @@ export function bkPrizeRows(p: BkPrizes, currency: string): { label: string; val
   if (p.td > 0) rows.push({ label: 'Every touchdown', value: `${p.td.toLocaleString()} ${currency}` });
   return rows;
 }
-
-const END_WORD: Record<BkTodayRun['end'], string> = { td: 'Touchdown', tackled: 'Tackled', tired: 'Out of juice' };
 
 // Today's runs in a line: "1 of 3 runs today", or what opens the next.
 export function bkTodayLine(s: BkState, sw: string): string {
@@ -49,6 +48,22 @@ export function bkTodayLine(s: BkState, sw: string): string {
 export function bkBestLine(s: BkState): string | null {
   if (s.todayBest == null) return null;
   return `Best today ${s.todayBest}${s.tdToday ? ' · a touchdown' : ''}`;
+}
+
+// Today's runs as circles: run (its yards, or TD), ready, then locked (the
+// first says what's left to open it).
+function bkPips(s: BkState): Pip[] {
+  return Array.from({ length: Math.max(s.runsMax, s.runsTotal, 1) }, (_, i): Pip => {
+    if (i < s.runsUsed) {
+      const r = s.today.find((x) => x.n === i + 1);
+      return { state: 'done', mark: r ? (r.end === 'td' ? 'TD!' : `${r.yards} yd`) : 'Done' };
+    }
+    return i < s.runsTotal ? { state: 'ready' } : { state: 'lock' };
+  });
+}
+function bkToGo(s: BkState): string | null {
+  if (s.nextRunAt == null || s.runsTotal >= s.runsMax) return 'Tomorrow';
+  return `${Math.max(0, s.nextRunAt - s.points).toLocaleString()} to go`;
 }
 
 export function BreakawayCard({
@@ -95,8 +110,6 @@ export function BreakawayCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>Breakaway</Text>
-
       {final && podium.length > 0 && (
         <View style={styles.podium}>
           {[1, 0, 2].map((k) => {
@@ -123,24 +136,16 @@ export function BreakawayCard({
 
       {state && state.joined ? (
         <>
-          {!state.over && <Text style={styles.note}>{bkTodayLine(state, sw)}</Text>}
-          <Text style={styles.score}>
-            {state.total > 0 ? `${state.total.toLocaleString()} points` : 'No runs yet'}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-            {state.tds > 0 ? ` · ${state.tds} ${state.tds === 1 ? 'touchdown' : 'touchdowns'}` : ''}
-            {state.bestYards > 0 ? ` · longest ${state.bestYards} yd` : ''}
-          </Text>
-          {state.today.length > 0 && (
-            <View style={styles.runs}>
-              {state.today.map((r) => (
-                <View key={r.n} style={[styles.run, r.end === 'td' && styles.runTd, r.score === state.todayBest && styles.runBest]}>
-                  <Text style={styles.runN}>Run {r.n}</Text>
-                  <Text style={styles.runYds}>{r.yards} yd</Text>
-                  <Text style={styles.runEnd}>{END_WORD[r.end]}</Text>
-                </View>
-              ))}
-            </View>
-          )}
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.total > 0 ? state.total.toLocaleString() : null}
+            empty="No runs yet"
+            label={state.over || !state.started ? undefined : 'TODAY’S RUNS'}
+            right={[state.tds > 0 ? `${state.tds} TD` : '', state.bestYards > 0 ? `longest ${state.bestYards} yd` : ''].filter(Boolean).join(' · ') || null}
+          >
+            {!state.over && state.started && <TodayPips pips={bkPips(state)} toGo={bkToGo(state)} />}
+          </GameHero>
           {state.over && board?.myBones && board.myBones.total > 0 && (
             <View style={styles.pills}>
               {board.myBones.placeBones > 0 && (
@@ -157,25 +162,23 @@ export function BreakawayCard({
           )}
           {!state.over && (
             <View style={styles.kit}>
-              <Text style={styles.kitTitle}>Your kit for every run today</Text>
+              <Text style={styles.kitTitle}>Kit for each run</Text>
               <View style={styles.kitRow}>
                 <KitItem styles={styles} value={`${state.kit.juice} yd`} label="juice" />
                 <KitItem styles={styles} value={String(state.kit.spins)} label={state.kit.spins === 1 ? 'spin' : 'spins'} />
                 <KitItem styles={styles} value={String(state.kit.stiffArms)} label={state.kit.stiffArms === 1 ? 'stiff-arm' : 'stiff-arms'} />
                 <KitItem styles={styles} value={String(state.kit.hurdles)} label={state.kit.hurdles === 1 ? 'hurdle' : 'hurdles'} />
               </View>
-              <Text style={styles.note}>
-                Juice is how far you can run: {state.juiceBase} yards plus 1 a {state.juicePer.toLocaleString()} {sw}, and every water bottle adds{' '}
-                {state.kit.bottleYards} and every tackler you beat {state.kit.beatYards}. Cardio {sw} add spins, strength {sw} stiff-arms, and
-                every 4,000 {sw} a hurdle. {state.runsFree} runs a day are free, and every {state.runsPer.toLocaleString()} {sw} opens another, up to {state.runsMax}.
-              </Text>
             </View>
+          )}
+          {!state.over && (
+            <RulesFold>
+              {`Run back the kickoff through 12 tacklers. Juice is how far you can run: ${state.juiceBase} yards plus 1 a ${state.juicePer.toLocaleString()} ${sw}, and every water bottle adds ${state.kit.bottleYards} and every tackler you beat ${state.kit.beatYards}. Cardio ${sw} add spins, strength ${sw} stiff-arms, and every 4,000 ${sw} a hurdle. ${state.runsFree} runs a day are free, and every ${state.runsPer.toLocaleString()} ${sw} opens another, up to ${state.runsMax}. Your best run each day adds up (yards, +20 a touchdown).`}
+            </RulesFold>
           )}
         </>
       ) : state ? (
-        <Text style={styles.note}>
-          Join to play: run back the kickoff through 12 tacklers, a few runs a day opened by your {sw}. Your best run each day counts.
-        </Text>
+        <Text style={styles.note}>Join to run back kickoffs every day.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
@@ -198,14 +201,7 @@ export function BreakawayCard({
       ) : board.rows.length === 0 ? (
         <Text style={styles.note}>No runs yet.</Text>
       ) : (
-        <View style={{ gap: 6 }}>
-          {[...board.rows, ...(board.me && !board.rows.some((r) => r.isMe) ? [board.me] : [])].map((r) => (
-            <BoardRow key={r.userId} r={r} styles={styles} />
-          ))}
-          <Text style={styles.note}>
-            {board.players} running{board.tdsTotal > 0 ? ` · ${board.tdsTotal} ${board.tdsTotal === 1 ? 'touchdown' : 'touchdowns'}` : ''}{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
-          </Text>
-        </View>
+        <AroundYou rows={board.rows} me={board.me} isMe={(r) => r.isMe} keyOf={(r) => r.userId} render={(r) => <BoardRow r={r} styles={styles} />} />
       )}
     </Card>
   );

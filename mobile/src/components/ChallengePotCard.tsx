@@ -9,6 +9,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { getChallengePot, getGlobalPrizes, joinChallengePot, type ChallengePot } from '../challenges/potApi';
+import { MedalRow } from './picture/PictureFirst';
 
 // A challenge's Bones pot (0107_challenge_pot.sql): what's in it, who's
 // in, a button to join while it's open, and how it ended. For a global
@@ -60,21 +61,13 @@ export function ChallengePotCard({
   if (isGlobal) {
     if (!prizes) return null;
     const places = (['1st', '2nd', '3rd'] as const).map((p, i) => [p, prizes[i]] as const).filter(([, b]) => b > 0);
+    if (places.length === 0) return null;
     return (
       <Card style={styles.card} elevated={false}>
-        <View style={styles.row}>
-          <TrophyIcon size={18} color={colors.amber} weight="fill" />
-          <Text style={styles.title}>
-            Prizes: {places.map(([p, b]) => `${p} ${b}`).join(' · ')} {currencyName}
-          </Text>
-          {!!allPrizes?.length && (
-            <Pressable onPress={() => setSheet(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="All prizes">
-              <Text style={styles.all}>All prizes ›</Text>
-            </Pressable>
-          )}
-        </View>
-        <Text style={styles.note}>Paid by Hound when it ends. Ties share a place.</Text>
-        {sheet && !!allPrizes?.length && (
+        {/* Picture first (Steve, Dec 2026): the prizes as three medals in a
+            line; how they're paid is in All. */}
+        <MedalRow prizes={[...prizes]} unit={currencyName} onAll={() => setSheet(true)} />
+        {sheet && (
           <Modal transparent animationType="slide" visible onRequestClose={() => setSheet(false)}>
             <View style={styles.backdrop}>
               <Pressable style={StyleSheet.absoluteFill} onPress={() => setSheet(false)} accessibilityLabel="Close" />
@@ -86,13 +79,13 @@ export function ChallengePotCard({
                     <XIcon size={18} color={withAlpha(colors.text, 0.5)} />
                   </Pressable>
                 </View>
-                {allPrizes.map((r, i) => (
-                  <View key={r.label} style={[styles.prizeRow, i < allPrizes.length - 1 && styles.prizeRule]}>
+                {(allPrizes?.length ? allPrizes : places.map(([p, b]) => ({ label: `${p} place`, value: `${b.toLocaleString()} ${currencyName}` }))).map((r, i, rows) => (
+                  <View key={r.label} style={[styles.prizeRow, i < rows.length - 1 && styles.prizeRule]}>
                     <Text style={styles.prizeLabel}>{r.label}</Text>
                     <Text style={styles.prizeValue}>{r.value}</Text>
                   </View>
                 ))}
-                <Text style={styles.note}>{allPrizesNote ?? 'Ties share the places they cover. Paid by Hound when it ends.'}</Text>
+                <Text style={styles.note}>{allPrizes?.length ? (allPrizesNote ?? 'Ties share the places they cover. Paid by Hound when it ends.') : 'Paid by Hound when it ends. Ties share a place.'}</Text>
               </View>
             </View>
           </Modal>

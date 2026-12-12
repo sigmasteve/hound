@@ -20,6 +20,7 @@ import {
   type TurnActivity,
 } from '../challenges/tictacgo';
 import { claimTicTacGoSquare, type TicTacGoGame } from '../challenges/tictacgoApi';
+import { RulesFold } from './picture/PictureFirst';
 
 function symbolFor(game: TicTacGoGame, userId: string | null): 'X' | 'O' | null {
   if (!userId) return null;
@@ -108,7 +109,7 @@ export function TicTacGoCard({
   now: number;
   onChanged: () => Promise<void> | void;
 }) {
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [selected, setSelected] = useState<number | null>(null);
   const [activity, setActivity] = useState<TurnActivity | null>(null);
@@ -163,7 +164,6 @@ export function TicTacGoCard({
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Tic-Tac-Go</Text>
         <Text style={styles.footNote}>This game&rsquo;s board was never set up. Delete it and start a new one.</Text>
       </Card>
     );
@@ -185,8 +185,11 @@ export function TicTacGoCard({
 
   const timeLeft = turnStart ? formatTimeLeft(turnDeadline(turnStart.toISOString()), now) : '';
   let status: string;
+  // The part of the turn's rules that changes with it, for the fold.
+  let turnNote = '';
   if (game.status === 'waiting') {
-    status = 'Waiting for your opponent to accept. A coin flip decides who goes first when they join.';
+    status = 'Waiting for your opponent to accept.';
+    turnNote = 'A coin flip decides who goes first when they join. ';
   } else if (game.status === 'won') {
     status = game.winnerUserId === userId ? 'You won with three in a row!' : `${nameOf(game.winnerUserId)} won with three in a row.`;
   } else if (game.status === 'draw') {
@@ -194,7 +197,7 @@ export function TicTacGoCard({
       game.endedReason === 'time_up'
         ? 'Time ran out — it’s a draw.'
         : game.endedReason === 'no_win'
-          ? 'Nobody can get three in a row any more — it’s a draw.'
+          ? 'No three in a row left: a draw.'
           : 'The board filled up — it’s a draw.';
   } else if (!turnBegun) {
     status = `The game starts ${turnStart?.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`;
@@ -204,9 +207,10 @@ export function TicTacGoCard({
       stepsSince && workoutsSince && stepsSince.getTime() > workoutsSince.getTime()
         ? ` (steps since ${fmt(stepsSince)}, your last steps square)`
         : '';
-    status = `Your move — ${timeLeft}. Activity since ${fmt(workoutsSince!)} counts${stepsNote} — claim one square whose goal you’ve met.`;
+    status = `Your move · ${timeLeft}. Claim a square you’ve met.`;
+    turnNote = `This turn, activity since ${fmt(workoutsSince!)} counts${stepsNote}. `;
   } else {
-    status = `${nameOf(game.turnUserId)}’s move — ${timeLeft}.`;
+    status = `${nameOf(game.turnUserId)}’s move · ${timeLeft}.`;
   }
 
   const claim = async (square: number) => {
@@ -239,10 +243,7 @@ export function TicTacGoCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={styles.headerRow}>
-        <Text style={text.h4}>Tic-Tac-Go</Text>
-        <Text style={styles.difficulty}>{TICTACGO_DIFFICULTY_NAME[game.difficulty]}</Text>
-      </View>
+      <Text style={styles.difficulty}>{TICTACGO_DIFFICULTY_NAME[game.difficulty]}</Text>
 
       {game.status !== 'waiting' && (
         <View style={styles.playersRow}>
@@ -306,18 +307,17 @@ export function TicTacGoCard({
         </View>
       )}
 
-      <Text style={styles.footNote}>
-        On your turn, claim one open square whose goal you&rsquo;ve met. Activity from the {game.activityWindowHours} hours
-        before your turn started counts too. Each workout can claim only one square, and a steps square uses up the
-        steps behind it. Three in a row wins; once nobody can, it’s a draw. You get {TICTACGO_TURN_HOURS} hours per turn, or the turn passes.
-      </Text>
+      {!gameOver && (
+        <RulesFold>
+          {`${turnNote}On your turn, claim one open square whose goal you’ve met. Activity from the ${game.activityWindowHours} hours before your turn started counts too. Each workout can claim only one square, and a steps square uses up the steps behind it. Three in a row wins; once nobody can, it’s a draw. You get ${TICTACGO_TURN_HOURS} hours per turn, or the turn passes.`}
+        </RulesFold>
+      )}
     </Card>
   );
 }
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     difficulty: { fontSize: 12.5, fontFamily: font.heading, color: colors.accent },
     playersRow: { flexDirection: 'row', gap: 8 },
     playerChip: {

@@ -17,10 +17,12 @@ import {
 import type { WorkoutSample } from '../health/types';
 import { ordinal } from '../challenges/shareResult';
 import { fmtDist } from '../units/distance';
+import { RulesFold } from './picture/PictureFirst';
 
 // Your hound Bingo card (houndBingo.ts): the column letters, the grid, a
 // banner once you have a BINGO, and what a tapped square takes, with any
-// workout from the challenge to link to it by hand.
+// workout from the challenge to link to it by hand. Picture first: the
+// card is the picture, the rules fold away (components/picture/).
 export function HoundBingoCard({
   me,
   entries,
@@ -135,10 +137,11 @@ export function HoundBingoCard({
         ))}
       </View>
       <Text style={styles.note}>
-        {me.squaresMarked} of {me.card.filter((c) => c !== 'free').length} squares. Any row, column or diagonal is a
-        BINGO. Each workout you log marks one square (steps alone don&rsquo;t), and a day&rsquo;s steps mark one step
-        square. Tap a square for what it takes, or to move a workout onto it.
+        {me.squaresMarked} of {me.card.filter((c) => c !== 'free').length} squares
       </Text>
+      <RulesFold>
+        {'Any row, column or diagonal is a BINGO. Each workout you log marks one square (steps alone don’t), and a day’s steps mark one step square. Tap a square for what it takes, or to move a workout onto it.'}
+      </RulesFold>
 
       {selected && info && (
         <View style={styles.panel}>
@@ -164,7 +167,7 @@ export function HoundBingoCard({
               )}
             </View>
           ) : info.source === 'workout' ? (
-            <Text style={styles.note}>Hound marks it from workouts you log, or pick one below to move it here.</Text>
+            <Text style={styles.note}>Marked by a workout, or pick one below.</Text>
           ) : (
             <Text style={styles.note}>Hound marks it on its own when a day does it.</Text>
           )}

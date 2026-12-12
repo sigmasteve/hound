@@ -205,6 +205,7 @@ import { botToParticipant } from '../challenges/botSimulation';
 import { settleChallengeScore } from '../challenges/scoreApi';
 import { getChallengeSponsor, isGlobalChallenge, type ChallengeSponsor } from '../challenges/globalChallenges';
 import { SponsorBanner } from '../components/SponsorLine';
+import { AroundYou } from '../components/picture/PictureFirst';
 import { ChallengePotCard } from '../components/ChallengePotCard';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import type { WorkoutSample } from '../health/types';
@@ -409,6 +410,8 @@ export function ChallengeDetailScreen({
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   // The finished challenge's Share result sheet is open.
   const [sharingResult, setSharingResult] = useState(false);
+  // Picture first: the Move points note opens from its chip in the header.
+  const [moveNoteOpen, setMoveNoteOpen] = useState(false);
   const [boardShare, setBoardShare] = useState<BoardShare | null>(null);
   // A community challenge (K-04, 0152): its code and state. Null for any
   // other challenge.
@@ -2581,15 +2584,29 @@ export function ChallengeDetailScreen({
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[text.h2, { fontSize: 24 }]}>{challenge.name}</Text>
+          {/* Picture first (Steve, Dec 2026): the day and a bar, no tag
+              repeating the game's name (the icon says it); a Chase or a
+              Distance keeps its kind, which the name may not. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Tag
-              label={challenge.kind === 'hunt' ? huntKindName() : distanceKindLabel(challenge, typeDef?.name ?? challenge.kind)}
-              variant={challenge.kind === 'hunt' ? 'accent' : 'neutral'}
-            />
-            <Text style={styles.headerMeta}>
-              {dayLabel} · {endsLabel}
-            </Text>
+            {(challenge.kind === 'hunt' || challenge.kind === 'distance') && (
+              <Tag label={challenge.kind === 'hunt' ? huntKindName() : distanceKindLabel(challenge, typeDef?.name ?? challenge.kind)} variant={challenge.kind === 'hunt' ? 'accent' : 'neutral'} />
+            )}
+            <Text style={styles.headerMeta}>{dayLabel}</Text>
+            {challenge.counts === 'move' && (
+              <Pressable
+                onPress={() => setMoveNoteOpen((o) => !o)}
+                hitSlop={8}
+                style={styles.moveChip}
+                accessibilityRole="button"
+                accessibilityLabel="Counts Move points: what that means"
+                accessibilityState={{ expanded: moveNoteOpen }}
+              >
+                <Text style={styles.moveChipText}>Move points</Text>
+                <InfoIcon size={12} color="#1f9e6a" weight="bold" />
+              </Pressable>
+            )}
           </View>
+          {started && challenge.durationDays > 1 && <DayBar day={Math.min(daysElapsed, challenge.durationDays)} days={challenge.durationDays} />}
         </View>
         {/* Pin to Today, from the header on every tab (Steve, Nov 2026: the
             switch at the bottom of Details was too hard to find). Filled
@@ -2620,6 +2637,7 @@ export function ChallengeDetailScreen({
       {sponsor && !((challenge.kind === 'golf' || challenge.kind === 'derby' || challenge.kind === 'shootout') && isGlobal && (sponsor.presented || sponsor.prizes)) && (
         <SponsorBanner challengeId={challengeId} sponsor={sponsor} />
       )}
+      {moveNoteOpen && <MoveChallengeNote challenge={challenge} />}
 
       <SegmentedControl
         options={[
@@ -3510,8 +3528,7 @@ export function ChallengeDetailScreen({
             </>
           )}
 
-          {/* 0270: a Most steps challenge that counts Move points says so. */}
-          <MoveChallengeNote challenge={challenge} />
+          {/* 0270's Move points note opens from the header's chip now. */}
           {/* 0233: Most steps' race, rival, bounty, yesterday and the
               finish; the Distance pool's trail. Above the Leaderboard. */}
           {challenge.kind === 'steps' && stepOptions && new Date(challenge.startsAt) <= new Date() && board.length > 0 && (
@@ -3547,9 +3564,6 @@ export function ChallengeDetailScreen({
                   <Text style={styles.boardUnitHead}>{stepsWord(challenge) === 'steps' ? 'Steps' : stepsWord(challenge)}</Text>
                 )}
               </View>
-              {!finished && board.some((r) => canInteractWith(r.userId, r.isBot)) && (
-                <Text style={styles.footNote}>Tap someone to cheer them on or nudge them.</Text>
-              )}
               {/* A finished-challenge acknowledgment — Tag gets its own recap
                   card above instead (never "won" — see that card's own
                   comment), and this Leaderboard already looks the same live
@@ -3705,7 +3719,17 @@ export function ChallengeDetailScreen({
                       {renderPersonActions(card.userId, card.name, false, 16 + 12 + 30 + 12)}
                     </Pressable>
                   ))
-                : (boardScope === 'country' && countryBoard ? streakBoard.filter((r) => countryBoard.members.has(r.userId)) : streakBoard).map((row, i) => {
+                : (() => {
+                    // Picture first: the top 3 and the people around you,
+                    // "See all" for the rest.
+                    const rowsShown = boardScope === 'country' && countryBoard ? streakBoard.filter((r) => countryBoard.members.has(r.userId)) : streakBoard;
+                    return (
+                      <AroundYou
+                        rows={rowsShown}
+                        isMe={(r) => r.userId === user?.id}
+                        keyOf={(r) => r.userId}
+                        render={(row) => {
+                    const i = rowsShown.indexOf(row);
                     // The Hunter's row shows their credited progress
                     // (huntEffectiveMetric), not their raw total — showing
                     // 50,610 here while the Chase progress card below says
@@ -3782,7 +3806,10 @@ export function ChallengeDetailScreen({
                         {renderPersonActions(row.userId, row.name, row.isBot, 22 + 12 + 30 + 12)}
                       </Pressable>
                     );
-                  })}
+                        }}
+                      />
+                    );
+                  })()}
               {board.length === 0 && <Text style={styles.footNote}>No participants found.</Text>}
             </Card>
           )}
@@ -4190,6 +4217,8 @@ function makeStyles(colors: Palette) {
     headerIcon: { width: 46, height: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
     pinButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
     headerMeta: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
+    moveChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha('#2fa36b', 0.14) },
+    moveChipText: { fontSize: 12, fontFamily: font.headingSemibold, color: '#1f9e6a' },
     detailsLine: { fontFamily: font.heading, fontSize: 14, color: colors.text },
     rulesHint: {
       flexDirection: 'row',
@@ -4328,4 +4357,24 @@ function derbyPrizeRows(p: DerbyBoardData['prizes'], currency: string): { label:
   if (p.longest > 0) rows.push({ label: 'Longest home run of the Derby', value: p.longest.toLocaleString() });
   if (p.tenPlus > 0) rows.push({ label: 'Everyone with 10+ home runs', value: p.tenPlus.toLocaleString() });
   return rows;
+}
+
+// The days as a thin bar under the header: a segment a day (a long one as one
+// bar), filled to today.
+function DayBar({ day, days }: { day: number; days: number }) {
+  const { colors } = useTheme();
+  if (days > 21) {
+    return (
+      <View style={{ height: 5, borderRadius: 3, backgroundColor: withAlpha(colors.text, 0.12), marginTop: 2 }} accessibilityLabel={`Day ${day} of ${days}`}>
+        <View style={{ width: `${Math.round((100 * day) / days)}%`, height: 5, borderRadius: 3, backgroundColor: colors.accent }} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', gap: 3, marginTop: 2 }} accessibilityLabel={`Day ${day} of ${days}`}>
+      {Array.from({ length: days }, (_, i) => (
+        <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < day ? colors.accent : withAlpha(colors.text, 0.12) }} />
+      ))}
+    </View>
+  );
 }

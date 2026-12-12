@@ -13,6 +13,7 @@ import { setHorseShot, type HorseGame, type HorseLiveShot, type HorsePlayer } fr
 import { starText, timeLeft } from '../challenges/horseLive';
 import type { HoopsGame } from '../challenges/hoopsApi';
 import { GameDayLine, SportBonusRow, useGameDayIds } from './SportBonusRow';
+import { RulesFold } from './picture/PictureFirst';
 
 const ME_COLOR = '#f08a24';
 // Where each shot is taken from, on the half court (0 at the baseline).
@@ -25,9 +26,10 @@ const HORSE_SPOT: Record<HorseShotId, { x: number; y: number }> = {
 };
 const THEM_COLOR = '#4f7ae5';
 
-// A game of H-O-R-S-E on the challenge page (0196): both players and the
-// letters they've taken, today's shot and its steps target, the setter's
-// pick, both players' steps against the target, and every day so far.
+// A game of H-O-R-S-E on the challenge page (0196), picture first
+// (components/picture/PictureFirst.tsx): both players and the letters
+// they've taken, today's shot and its target, the setter's pick, both
+// players' steps against the target (the rules folded), and every day so far.
 export function HorseCard({
   challengeId,
   game,
@@ -93,7 +95,7 @@ export function HorseCard({
           ? game.winner
             ? `${nameOf(game.winner)} ${game.winner === game.me ? 'win' : 'wins'}.`
             : 'A tie.'
-          : `Day ${Math.max(1, game.dayNo)} of ${game.days} · first to spell ${spelled(game.word)} loses.`}
+          : `Day ${Math.max(1, game.dayNo)} of ${game.days}`}
       </Text>
 
       <HoopsCourt game={court} compact spot={HORSE_SPOT[current.id] ?? HORSE_SPOT.three} gameDayIds={gameDayIds} />
@@ -105,11 +107,7 @@ export function HorseCard({
           <Text style={styles.big}>
             {current.name} · {formatSteps(current.target)} {sw}
           </Text>
-          <Text style={styles.note}>
-            {iSet
-              ? `You’re setting. Walk ${formatSteps(current.target)} by midnight to make it, then ${nameOf(them?.userId ?? null)} has to match it or take a letter. Miss, and they set tomorrow.`
-              : `${nameOf(game.setter)} is setting. If they make it, you need ${formatSteps(current.target)} too, or you take a letter.`}
-          </Text>
+          <Text style={styles.note}>{iSet ? 'You’re setting: pick the shot.' : `${nameOf(game.setter)} is setting. Match it or take a letter.`}</Text>
           {iSet && (
             <View style={styles.shots}>
               {game.shots.map((s) => {
@@ -142,6 +140,13 @@ export function HorseCard({
             );
           })}
           {me && <SportBonusRow challengeId={challengeId} kind="horse" userId={me.userId} />}
+          <RulesFold>
+            {`${
+              iSet
+                ? `You’re setting. Walk ${formatSteps(current.target)} ${sw} by midnight to make it, then ${nameOf(them?.userId ?? null)} has to match it or take a letter. Miss, and they set tomorrow.`
+                : `${nameOf(game.setter)} is setting. If they make it, you need ${formatSteps(current.target)} ${sw} too, or you take a letter.`
+            } First to spell ${spelled(game.word)} loses.`}
+          </RulesFold>
         </Card>
       )}
 
@@ -153,10 +158,10 @@ export function HorseCard({
             const shotName = game.shots.find((s) => s.id === h.shot)?.name ?? h.shot;
             const matcher = game.players.find((p) => p.userId !== h.setter)?.userId ?? null;
             const line = !h.made
-              ? `${nameOf(h.setter)} missed: ${formatSteps(h.setterSteps)} of ${formatSteps(h.target)}. ${nameOf(matcher)} ${matcher === game.me ? 'set' : 'sets'} next.`
+              ? `${nameOf(h.setter)} missed (${formatSteps(h.setterSteps)})`
               : h.matched
-                ? `${nameOf(h.setter)} made it (${formatSteps(h.setterSteps)}), and ${nameOf(matcher)} matched it (${formatSteps(h.matcherSteps ?? 0)}).`
-                : `${nameOf(h.setter)} made it (${formatSteps(h.setterSteps)}). ${nameOf(matcher)} didn’t (${formatSteps(h.matcherSteps ?? 0)}): a letter.`;
+                ? `Both made it (${formatSteps(h.setterSteps)} · ${formatSteps(h.matcherSteps ?? 0)})`
+                : `${nameOf(h.setter)} made it (${formatSteps(h.setterSteps)}) · ${nameOf(matcher)} didn’t (${formatSteps(h.matcherSteps ?? 0)})`;
             return (
               <View key={h.dayNo} style={styles.hist}>
                 <Text style={styles.histDay}>Day {h.dayNo}</Text>
@@ -197,6 +202,7 @@ function HandsOn({
   onShoot?: (replay?: HorseLiveShot) => void;
   colors: Palette;
 }) {
+  const { sw } = useStepsWord();
   const live = game.live!;
   const them = live.them?.name.split(' ')[0] ?? nameOf(game.players.find((p) => p.userId !== game.me)?.userId ?? null);
   const mine = !!live.turn?.mine;
@@ -256,18 +262,14 @@ function HandsOn({
           ) : (
             <>
               <Text style={styles.kicker}>CALL YOUR SHOT</Text>
-              <Text style={styles.note}>
-                Pick any spot (the bench too, or beyond the court once a big day unlocks it), chain your calls, and take one shot. Make it and the other
-                player has 24 hours to match it, or takes a letter.
-              </Text>
             </>
           )}
           <Text style={styles.small}>
-            {live.tries} {live.tries === 1 ? 'try' : 'tries'} ready (1 per 2,000 steps) · best day {formatSteps(Math.max(live.bestDay, live.steps))}
+            {live.tries} {live.tries === 1 ? 'try' : 'tries'} ready · best day {formatSteps(Math.max(live.bestDay, live.steps))}
           </Text>
           {live.stakes && (
             <Text style={styles.note}>
-              🧁 Stakes: the loser bakes the winner’s hound a {live.stakes.name}.
+              🧁 Loser bakes the winner’s hound a {live.stakes.name}.
             </Text>
           )}
           {!turnPinned && (
@@ -282,6 +284,9 @@ function HandsOn({
             </Text>
           </Pressable>
           )}
+          <RulesFold>
+            {`Pick any spot (the bench too, or beyond the court once a big day unlocks it), chain your calls, and take one shot. Make it and the other player has 24 hours to match it, or takes a letter. One try per 2,000 ${sw}. First to spell ${spelled(game.word)} loses.`}
+          </RulesFold>
         </Card>
       )}
       {game.recent.length > 0 && (
@@ -297,7 +302,7 @@ function HandsOn({
                 </Text>
                 <Text style={styles.small}>
                   {starText(r.stars)}
-                  {r.highlight ? ' · Highlight, posted to Talk' : ''}
+                  {r.highlight ? ' · Highlight' : ''}
                 </Text>
               </View>
               {onShoot && !r.timeout && (

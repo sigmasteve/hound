@@ -25,6 +25,7 @@ import {
 } from '../challenges/cricketApi';
 import { GameDayLine, SportBadge, SportBonusRow, useGameDayIds } from './SportBonusRow';
 import { usePinnedAction } from './PinnedAction';
+import { RulesFold } from './picture/PictureFirst';
 
 // Whoever's on the ground: the fields Participant and BoardEntry both
 // carry, so the detail screen and Home can each hand over what they have.
@@ -369,7 +370,7 @@ export function CricketCard({
   onPlay?: () => void;
 }) {
   const { sw } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // The report shows the last three overs until asked for the rest.
   const [allOvers, setAllOvers] = useState(false);
@@ -384,7 +385,6 @@ export function CricketCard({
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Cricket</Text>
         <Text style={styles.note}>This match never got set up. Delete it and start another.</Text>
       </Card>
     );
@@ -428,13 +428,6 @@ export function CricketCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={{ gap: 2 }}>
-        <Text style={text.h4}>Cricket</Text>
-        <Text style={styles.meta}>
-          {game.overs} overs a side · one over a day · {sideName(game, game.battingFirst, participants, userId)} won the toss and batted
-        </Text>
-      </View>
-
       <CricketScore game={game} people={participants} userId={userId} />
       {chasing && (
         <Text style={styles.chase}>
@@ -443,17 +436,21 @@ export function CricketCard({
       )}
       <CricketGround game={game} onStrike={onStrike} people={participants} userId={userId} gameDayIds={gameDayIds} />
 
-      {/* Where things stand, in one line. */}
+      {/* Where things stand: today's over, then who's in it. */}
       {game.status === 'active' && onStrike && (
-        <Text style={styles.status}>
-          Today · {onStrike.innings === 1 ? '1st' : '2nd'} innings, over {onStrike.overNo} of {game.overs} ·{' '}
-          {iBat
-            ? `you bat against ${nameOf(onStrike.bowlerId)} · ${mySteps}`
-            : iBowl
-              ? `you bowl to ${nameOf(onStrike.batterId)} · ${mySteps}`
-              : `${nameOf(onStrike.batterId)} bats, ${nameOf(onStrike.bowlerId)} bowls`}
-          {' · played tomorrow morning'}
-        </Text>
+        <View style={{ gap: 2 }}>
+          <Text style={styles.statusBig}>
+            Over {onStrike.overNo} of {game.overs}
+            {onStrike.innings === 2 ? ' · the chase' : ''}
+          </Text>
+          <Text style={styles.status}>
+            {iBat
+              ? `You bat vs ${nameOf(onStrike.bowlerId)} · ${mySteps}`
+              : iBowl
+                ? `You bowl to ${nameOf(onStrike.batterId)} · ${mySteps}`
+                : `${nameOf(onStrike.batterId)} bats, ${nameOf(onStrike.bowlerId)} bowls`}
+          </Text>
+        </View>
       )}
       {game.status === 'active' && (iBat || iBowl || game.players.some((p) => p.playerId === userId)) && (
         <SportBonusRow challengeId={game.challengeId} kind="cricket" userId={userId} />
@@ -466,14 +463,21 @@ export function CricketCard({
               <Text style={[styles.playText, !handReady && { color: colors.text }]}>{handReady ? handLabel : hand.role === 'bowl' ? 'Bowl your over' : 'Bat'}</Text>
             </Pressable>
           )}
-          <Text style={styles.note}>
-            {hand.role === 'bowl'
-              ? `You bowl today’s over: pick the ball and where it pitches.`
-              : `You bat today: tap the ball as it reaches your bat.`}{' '}
-            {hand.balls.length > 0 ? `So far: ${hand.balls.map((b) => ballLabel(b.outcome)).join(' ')}. ` : ''}
-            {hand.canPlay || hand.balls.length > 0 ? 'Tonight’s over uses them; the rest play for you.' : hand.reason}
-          </Text>
+          {hand.balls.length > 0 ? (
+            <Text style={styles.note}>So far: {hand.balls.map((b) => ballLabel(b.outcome)).join(' ')}</Text>
+          ) : !hand.canPlay && !!hand.reason ? (
+            <Text style={styles.note}>{hand.reason}</Text>
+          ) : null}
         </View>
+      )}
+      {game.status === 'active' && (
+        <RulesFold>
+          {`${game.overs} overs a side, one over a day, played the next morning. ${sideName(game, game.battingFirst, participants, userId)} won the toss and batted.${
+            hand?.handsOn && hand.role
+              ? ` ${hand.role === 'bowl' ? 'You bowl today’s over: pick the ball and where it pitches.' : 'You bat today: tap the ball as it reaches your bat.'} Tonight’s over uses the balls you play; the rest play for you.`
+              : ''
+          }`}
+        </RulesFold>
       )}
       {game.status === 'final' && <Text style={styles.result}>{cricketResultLine(game, participants, userId)}</Text>}
 
@@ -488,7 +492,7 @@ export function CricketCard({
                 key={`${o.innings}-${o.overNo}`}
                 title={`Day ${o.day} · over ${o.overNo}${o.innings === 2 ? ' of the chase' : ''}`}
                 score={`${runs}/${wk}`}
-                summary={`${nameOf(o.bowlerId)} to ${Array.from(new Set(o.balls.map((b) => nameOf(b.batterId)))).join(', ')} · steps ${o.balls[0].bowlerSteps.toLocaleString()} vs ${o.balls[0].batterSteps.toLocaleString()}`}
+                summary={`${nameOf(o.bowlerId)} to ${Array.from(new Set(o.balls.map((b) => nameOf(b.batterId)))).join(', ')} · ${o.balls[0].bowlerSteps.toLocaleString()} vs ${o.balls[0].batterSteps.toLocaleString()}`}
                 defaultOpen={i === 0}
               >
                 <View style={styles.chips}>
@@ -547,7 +551,6 @@ function chipStyle(o: CricketOutcome, styles: ReturnType<typeof makeStyles>) {
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    meta: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
     note: { fontSize: 12.5, color: withAlpha(colors.text, 0.7), lineHeight: 18 },
     play: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
     playOff: { backgroundColor: withAlpha(colors.text, 0.08) },
@@ -591,6 +594,7 @@ function makeStyles(colors: Palette) {
     scoreOvers: { fontSize: 13, color: withAlpha(colors.text, 0.55) },
     scoreYet: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     status: { fontSize: 12.5, color: withAlpha(colors.text, 0.62), lineHeight: 18 },
+    statusBig: { fontFamily: font.heading, fontSize: 14, color: colors.text },
     earlier: { alignSelf: 'center', paddingVertical: 8 },
     earlierText: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.accent },
     sectionTitle: { fontFamily: font.heading, fontSize: 14, color: colors.text },
