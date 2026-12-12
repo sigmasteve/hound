@@ -187,34 +187,34 @@ export function GolfCard({
           isMe={(p) => p.userId === game.me}
           keyOf={(p) => p.userId}
           render={(p) => (
-          <Pressable
-            onPress={() => (p.userId !== game.me ? startWatch(p) : undefined)}
-            disabled={p.userId === game.me}
-            style={styles.fieldRow}
-            accessibilityRole={p.userId === game.me ? undefined : 'button'}
-            accessibilityHint={p.userId === game.me ? undefined : 'Watch their hole'}
-          >
-            <Text style={styles.pos}>{field.indexOf(p) + 1}</Text>
-            <View style={[styles.ring, { borderColor: p.userId === game.me ? ME_COLOR : 'transparent' }]}>
-              <Avatar initials={p.initials} tint="#2a5a3a" size={34} fontSize={12} frameId={p.frameId} backgroundId={p.backgroundId} iconId={p.iconId} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fieldName} numberOfLines={1}>
-                {nameOf(p)}
-                {game.winner === p.userId ? ' · winner' : ''}
-              </Text>
-              <Text style={styles.fieldWhere} numberOfLines={1}>
-                {where(p)}
-                {game.format === 'match' && p.match ? ` · ${p.match}` : ''}
-              </Text>
-            </View>
-            {game.format === 'skins' && (
-              <Text style={styles.skins}>
-                {p.skins} {p.skins === 1 ? 'skin' : 'skins'}
-              </Text>
-            )}
-            <Text style={[styles.toPar, p.toPar < 0 && { color: '#7fd39b' }]}>{p.thru === 0 ? '–' : toParText(p.toPar)}</Text>
-          </Pressable>
+            <Pressable
+              onPress={() => (p.userId !== game.me ? startWatch(p) : undefined)}
+              disabled={p.userId === game.me}
+              style={styles.fieldRow}
+              accessibilityRole={p.userId === game.me ? undefined : 'button'}
+              accessibilityHint={p.userId === game.me ? undefined : 'Watch their hole'}
+            >
+              <Text style={styles.pos}>{field.indexOf(p) + 1}</Text>
+              <View style={[styles.ring, { borderColor: p.userId === game.me ? ME_COLOR : 'transparent' }]}>
+                <Avatar initials={p.initials} tint="#2a5a3a" size={34} fontSize={12} frameId={p.frameId} backgroundId={p.backgroundId} iconId={p.iconId} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldName} numberOfLines={1}>
+                  {nameOf(p)}
+                  {game.winner === p.userId ? ' · winner' : ''}
+                </Text>
+                <Text style={styles.fieldWhere} numberOfLines={1}>
+                  {where(p)}
+                  {game.format === 'match' && p.match ? ` · ${p.match}` : ''}
+                </Text>
+              </View>
+              {game.format === 'skins' && (
+                <Text style={styles.skins}>
+                  {p.skins} {p.skins === 1 ? 'skin' : 'skins'}
+                </Text>
+              )}
+              <Text style={[styles.toPar, p.toPar < 0 && { color: '#7fd39b' }]}>{p.thru === 0 ? '–' : toParText(p.toPar)}</Text>
+            </Pressable>
           )}
         />
         {game.players.length > 1 && <Text style={styles.boardHint}>Tap a friend to watch their hole.</Text>}

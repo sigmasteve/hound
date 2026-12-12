@@ -256,30 +256,30 @@ export function OpenBoard({
           isMe={(r) => r.isMe}
           keyOf={(r) => r.userId}
           render={(r) => (
-              <Pressable
-                onPress={() => startWatch(r)}
-                style={[styles.row, r.isMe && styles.rowMe]}
-                accessibilityRole="button"
-                accessibilityHint={r.isMe ? 'Watch your hole' : 'Watch their hole'}
-              >
-                <Text style={styles.pos}>{openPos(r.pos, r.tied)}</Text>
-                <View style={[styles.ring, { borderColor: r.isMe ? ME_COLOR : 'transparent' }]}>
-                  <Avatar initials={r.initials} tint="#33384f" size={30} fontSize={11} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {r.isMe ? 'You' : r.name}
-                  </Text>
-                  <Text style={styles.where} numberOfLines={1}>
-                    {r.isFriend && !r.isMe ? 'Friend · ' : ''}
-                    {note(r)}
-                  </Text>
-                </View>
-                <Text style={styles.thru}>{r.finished ? 'F' : r.thru === 0 ? '–' : r.thru}</Text>
-                <Text style={[styles.toPar, r.toPar < 0 && styles.under, r.toPar === 0 && r.thru > 0 && styles.even]}>
-                  {r.thru === 0 ? '–' : toParText(r.toPar)}
+            <Pressable
+              onPress={() => startWatch(r)}
+              style={[styles.row, r.isMe && styles.rowMe]}
+              accessibilityRole="button"
+              accessibilityHint={r.isMe ? 'Watch your hole' : 'Watch their hole'}
+            >
+              <Text style={styles.pos}>{openPos(r.pos, r.tied)}</Text>
+              <View style={[styles.ring, { borderColor: r.isMe ? ME_COLOR : 'transparent' }]}>
+                <Avatar initials={r.initials} tint="#33384f" size={30} fontSize={11} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {r.isMe ? 'You' : r.name}
                 </Text>
-              </Pressable>
+                <Text style={styles.where} numberOfLines={1}>
+                  {r.isFriend && !r.isMe ? 'Friend · ' : ''}
+                  {note(r)}
+                </Text>
+              </View>
+              <Text style={styles.thru}>{r.finished ? 'F' : r.thru === 0 ? '–' : r.thru}</Text>
+              <Text style={[styles.toPar, r.toPar < 0 && styles.under, r.toPar === 0 && r.thru > 0 && styles.even]}>
+                {r.thru === 0 ? '–' : toParText(r.toPar)}
+              </Text>
+            </Pressable>
           )}
         />
       </View>

@@ -132,7 +132,7 @@ export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPl
             )}
           />
         )}
-        {robin && <Text style={[styles.small, { color: '#f0c27a' }]}>Robin Hood! {robin.name} at {robin.dist} m</Text>}
+        {robin && <Text style={[styles.small, { color: '#f0c27a' }]}>Robin Hood! {robin.name} split an arrow at {robin.dist} m</Text>}
       </View>
 
       {!pinned && live && game.me.joined && (
