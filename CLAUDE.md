@@ -249,7 +249,8 @@ and a "Replay · Swish!" banner as it lands. The challenge page's H-O-R-S-E card
 "▶ Watch it" on the shot to match and "▶ Watch" on each Lately shot (Steve,
 Dec 2026: "where is the replay", looking at the card): it opens the court
 with that shot (`HorseShoot`'s `replay` param, `replayOnOpen`) and plays it
-once the court is up.
+once the court is up. In 3D the result banner sits at the bottom of the court, not over
+the rim the camera ends on (Steve: "rims out, covers the rim").
 Surfaces with texture (Steve, Dec 2026: "they look more 2D within a 3D
 world. We should have more texture, lanes on parking lot, buildings looking
 like it"): `three/texKit.ts` paints them on the phone, no image files: brick

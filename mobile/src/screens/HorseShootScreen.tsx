@@ -894,7 +894,10 @@ export function HorseShootScreen({ challengeId, onBack, replayOnOpen }: { challe
             </Pressable>
           )}
           {banner && (
-            <View pointerEvents="none" style={[styles.banner, { backgroundColor: banner.good ? '#ffd8b0' : '#e9e9ed' }]}>
+            // In 3D the camera ends on the rim, near the middle: the banner goes
+            // low so it doesn't cover what happened (Steve, Dec 2026: "rims
+            // out, covers the rim").
+            <View pointerEvents="none" style={[styles.banner, Three && { top: undefined, bottom: 14 }, { backgroundColor: banner.good ? '#ffd8b0' : '#e9e9ed' }]}>
               <Text style={styles.bannerText}>{banner.text}</Text>
             </View>
           )}
