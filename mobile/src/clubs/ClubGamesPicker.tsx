@@ -54,9 +54,9 @@ export function ClubGamesPicker({ value, onChange }: { value: ChallengeKind[]; o
               <View style={[styles.icon, { backgroundColor: on ? colors.accent : withAlpha(colors.text, 0.12) }]}>
                 <Icon size={16} color={on ? '#fff' : colors.text} weight="fill" />
               </View>
-              <Text style={styles.name} numberOfLines={1}>
-                {clubGameName(k)}
-              </Text>
+              {/* The whole name, on as many lines as it takes: a new player
+                  needs to read it (Steve, Dec 2026). */}
+              <Text style={styles.name}>{clubGameName(k)}</Text>
               <View style={[styles.box, on && { backgroundColor: colors.accent, borderColor: colors.accent }]}>{on && <CheckIcon size={12} color="#fff" weight="bold" />}</View>
             </Pressable>
           );
@@ -77,7 +77,7 @@ function makeStyles(colors: Palette) {
     cell: { width: '48.8%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 12, borderWidth: 1.5, borderColor: colors.divider },
     cellOn: { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.1) },
     icon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-    name: { flex: 1, fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    name: { flex: 1, fontSize: 13, lineHeight: 16, fontFamily: font.headingSemibold, color: colors.text },
     box: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: withAlpha(colors.text, 0.3), alignItems: 'center', justifyContent: 'center' },
   });
 }

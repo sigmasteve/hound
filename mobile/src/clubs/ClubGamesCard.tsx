@@ -70,7 +70,7 @@ export function ClubGamesCard({
                 <View style={[styles.icon, { backgroundColor: live ? '#f08a24' : withAlpha(colors.text, 0.12) }]}>
                   <Icon size={22} color={live ? '#fff' : colors.text} weight="fill" />
                 </View>
-                <Text style={styles.name} numberOfLines={2}>
+                <Text style={styles.name}>
                   {clubGameName(k)}
                 </Text>
                 <Text style={styles.line} numberOfLines={2}>
