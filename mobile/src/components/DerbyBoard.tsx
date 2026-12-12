@@ -32,11 +32,6 @@ const TABS: { id: DerbyTab; name: string }[] = [
 const ME_COLOR = '#ffd8b0';
 const GOLD = '#f0c24a';
 
-const ordinal = (n: number) => {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
-};
 
 export function DerbyBoard({
   challengeId,
@@ -397,7 +392,7 @@ export function DerbyBoard({
           {[
             `Each 1,000 ${sw} today buys a swing, up to ${live?.cap ?? 20} a day, from the day you join.`,
             live && liveDay ? `Today: ${live.steps.toLocaleString()} ${sw}, ${live.swingsEarned} of ${live.cap} swings earned${live.nextSwingAt != null ? `, the next at ${live.nextSwingAt.toLocaleString()}` : ''}.` : null,
-            'Most home runs wins. 475 ft or more is a Moonshot.',
+            'Most home runs wins; ties go to the longest. 475 ft or more is a Moonshot.',
             [p.top10 > 0 ? `4th to 10th: ${p.top10.toLocaleString()} ${currency}` : null, p.longest > 0 ? `the longest home run: ${p.longest.toLocaleString()}` : null, p.tenPlus > 0 ? `10+ home runs: ${p.tenPlus.toLocaleString()}` : null]
               .filter(Boolean)
               .join(' · ') || null,

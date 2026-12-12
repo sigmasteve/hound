@@ -24,7 +24,7 @@ import {
   type ShootoutRow,
   type ShootoutTab,
 } from '../challenges/shootoutApi';
-import { recordSponsorViews, sponsorColor, type ChallengeSponsor, type SponsorPlacement } from '../challenges/globalChallenges';
+import { recordSponsorViews, type ChallengeSponsor, type SponsorPlacement } from '../challenges/globalChallenges';
 
 // The Hound Shootout (0221) on its challenge page, picture first
 // (components/picture/PictureFirst.tsx): the sponsor once (the page skips
@@ -44,11 +44,6 @@ const ME_COLOR = '#ffd8b0';
 const GOLD = '#f0c24a';
 const DOTS = ['#f0892a', '#4f7be0', '#3f9a6b', '#c2410c', '#8b6fd6'];
 
-const ordinal = (n: number) => {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
-};
 
 // All the prizes, for the banner's "All prizes" sheet.
 export function shootoutPrizeRows(p: ShootoutPrizes, currency: string): { label: string; value: string }[] {
