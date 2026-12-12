@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { drawSign } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
+import { concrete, faceMat, groundTint, padTint, seatsTint, tintTex, type Tint } from '../three/texKit';
 import type { ShootView } from './shoot3d';
 
 // The Hound Shootout in 3D (mock-up claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9,
@@ -27,6 +28,13 @@ const ND = 1.8;
 const RUN = 0.35;
 
 const std = (c: string, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+// A tinted surface (three/texKit.ts) on a w × h metre face: the colour tints
+// the light grey pattern, so the pitch keeps its greens.
+const tinted = (t: Tint, color: string, w: number, h: number, r = 0.95) => {
+  const m = std(color, r);
+  m.map = tintTex(t.map, w / t.m, h / t.m);
+  return m;
+};
 
 export type ShootEvent =
   | { type: 'landed'; id: number }
@@ -139,9 +147,10 @@ export class ShootWorld {
   // ── The scene ──
 
   private buildPitch() {
-    // Mown stripes across the pitch.
+    // Mown stripes across the pitch, grass with its grain (texKit's ground).
+    const turf = [tinted(groundTint(), '#55ad61', 70, 5), tinted(groundTint(), '#74cc80', 70, 5)];
     for (let i = 0; i < 12; i++) {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(70, 5), std(i % 2 ? '#4aa457' : '#55b262', 0.95));
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(70, 5), turf[i % 2]);
       s.rotation.x = -Math.PI / 2;
       s.position.set(0, 0, 8 - i * 5);
       s.receiveShadow = true;
@@ -228,7 +237,13 @@ export class ShootWorld {
       b.rotation.y = Math.PI;
       this.root.add(b);
     }
-    const standMat = std('#3a4262', 0.9);
+    // Behind the boards a padded wall, then the rows of seats.
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(40, 1.6, 0.3), tinted(padTint(), '#2f4a7a', 40, 1.6, 0.9));
+    wall.position.set(0, 0.8, 5.2);
+    this.root.add(wall);
+    // A box's own UVs: a seat a metre along and one row on each step.
+    const standMat = std('#4a5480', 0.9);
+    standMat.map = tintTex(seatsTint().map, 40 / seatsTint().m, 0.5);
     for (let r = 0; r < 6; r++) {
       const s = new THREE.Mesh(new THREE.BoxGeometry(40, 0.9, 1.2), standMat);
       s.position.set(0, 0.45 + r * 0.8, 6 + r * 1.2);
@@ -250,8 +265,9 @@ export class ShootWorld {
         this.fans.setColorAt(i++, new THREE.Color(cols[(c * 7 + r * 3) % cols.length]));
       }
     this.root.add(this.fans);
+    const poleMat = faceMat(concrete(), 3, 52, { color: '#b9bfcc' });
     for (const x of [-19, 19]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 16, 8), std('#5a6078'));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 16, 8), poleMat);
       pole.position.set(x, 8, 12);
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 0.4), new THREE.MeshBasicMaterial({ color: '#fffbe0' }));
       lamp.position.set(x, 16.4, 12);
@@ -259,7 +275,7 @@ export class ShootWorld {
     }
     // Low hills beyond, so the sky meets something.
     for (let k = 0; k < 7; k++) {
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 10), std(k % 2 ? '#6fa86a' : '#7bb574', 1));
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 10), tinted(groundTint(), k % 2 ? '#7bb576' : '#88c280', 88, 44, 1));
       hill.scale.y = 0.35;
       hill.position.set(-45 + k * 15, 0, 40 + (k % 3) * 6);
       this.root.add(hill);

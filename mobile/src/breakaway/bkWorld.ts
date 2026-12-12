@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LANES, LENGTH, START_LANE } from '../challenges/breakawayRun';
 import type { BkView } from './useBkRun';
+import { boxUV, groundTint, padTint, seatsTint, tintTex, type Tint } from '../three/texKit';
 
 // Breakaway in 3D (0334; mock-up claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9,
 // the Breakaway 3D board): plain three.js, loaded only behind HAS_3D through
@@ -73,6 +74,13 @@ function rng(seed: number) {
 }
 
 const std = (c: string, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+// A tinted surface (three/texKit.ts) on a w × h face: the colour tints the
+// light grey pattern, so the turf keeps its greens.
+const tinted = (t: Tint, color: string, w: number, h: number, r = 0.95) => {
+  const m = std(color, r);
+  m.map = tintTex(t.map, w / t.m, h / t.m);
+  return m;
+};
 
 type Rig = { rig: THREE.Group; legs: THREE.Group[]; arms: THREE.Group[] };
 type Fig = THREE.Group & { userData: Rig };
@@ -130,8 +138,10 @@ export class BkWorld {
 
   private buildStadium() {
     const r = this.root;
+    // Striped turf with its grain (texKit's ground), two materials shared.
+    const turf = [tinted(groundTint(), '#2e8a40', 40, 5), tinted(groundTint(), '#3a9a4c', 40, 5)];
     for (let z = -20; z < 95; z += 5) {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(40, 5), std((z / 5) % 2 ? '#2f8a3e' : '#2a7e38', 0.95));
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(40, 5), turf[(z / 5) % 2 ? 0 : 1]);
       s.rotation.x = -Math.PI / 2;
       s.position.set(0, 0, z + 2.5);
       s.receiveShadow = true;
@@ -192,10 +202,18 @@ export class BkWorld {
     const rnd = rng(7);
     const fans = ['#e5484d', '#7b6ee0', '#ffd24a', '#46b37a', '#f08a24', '#ffffff', '#8fe3ff'].map((c) => std(c));
     const head = new THREE.SphereGeometry(0.35, 6, 5);
-    const stand = std('#2b2d45');
+    // Rows of seats (boxUV: a seat a metre along, a row on the face and two
+    // on the step), and a padded wall along each sideline in front of them.
+    const stand = std('#3c4170', 0.9);
+    stand.map = tintTex(seatsTint().map, 1, 1);
+    const pad = tinted(padTint(), '#4b3fa8', 115, 1.4, 0.9);
     for (const side of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(115, 1.4, 0.4), pad);
+      wall.position.set(side * 14.9, 0.7, 37);
+      wall.rotation.y = Math.PI / 2;
+      r.add(wall);
       for (let row = 0; row < 6; row++) {
-        const st = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 115), stand);
+        const st = new THREE.Mesh(boxUV(new THREE.BoxGeometry(2, 1, 115), seatsTint().m), stand);
         st.position.set(side * (16 + row * 1.6), row * 0.9 + 0.5, 37);
         r.add(st);
         for (let z = -18; z < 92; z += 1.3) {
