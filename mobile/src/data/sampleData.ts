@@ -91,6 +91,7 @@ export type ChallengeKind =
   | 'range'
   | 'breakaway'
   | 'nets'
+  | 'threept'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -360,6 +361,14 @@ export const CHALLENGE_TYPES: {
     desc: 'Learn cricket an over a day, in the nets. Each day starts with a short lesson (the stumps, fours and sixes, reading the length, spin, how you’re out), then you face your over: 6 balls, tap the ball as it reaches your bat. The last-but-one day you bowl, and the last is the super over, worth double. One over a day is free and every 2,500 Move points opens another, up to 3. Each day counts its best over, and the most over the days wins.',
     tint: '#1f5a34',
     iconColor: '#d8f5c8',
+  },
+  // Global first (0382_threept_contest.sql): the 3-point shootout.
+  {
+    id: 'threept',
+    name: '3-Point Contest',
+    desc: 'Five racks round the three-point line, five balls each, 60 seconds on the clock. The last ball on each rack is a money ball worth 2, and you pick one money rack where every ball is. Shoot with the meter or flick up the court. One round a day is free and every 1,500 Move points opens another, up to 3; strength Move points give you a Hot hand (a wider green) and cardio Fresh legs (+5 seconds). Each day counts its best round, and the most over the days wins.',
+    tint: '#5a2f12',
+    iconColor: '#ffd2a8',
   },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {

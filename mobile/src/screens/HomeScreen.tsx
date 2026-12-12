@@ -158,6 +158,7 @@ import { FieldArt, Football, Hound as FootballHound, type FieldView } from '../c
 import { framesReady, getLanesBoard, getLanesState } from '../challenges/lanesApi';
 import { ballsReady, getRampBoard, getRampState } from '../challenges/rampApi';
 import { getPinballBoard, getPinballState, pinballReady } from '../challenges/pinballApi';
+import { getThreePtBoard, getThreePtState, roundsReady as threePtRoundsReady } from '../challenges/threeptApi';
 import { ballsLeft as rangeBallsLeft, getRangeBoard, getRangeState } from '../range/rangeApi';
 import { PinballPreview, pinballPrimaryHeadline, type PrimaryPinball } from '../home/PinballPreview';
 import { RangePreview, rangePrimaryHeadline, type PrimaryRange } from '../home/RangePreview';
@@ -167,6 +168,7 @@ import { PuttPreview, puttHeadline, type PrimaryPutt } from '../home/PuttPreview
 import { getBkBoard, getBkState, runsReady as bkRunsReady } from '../challenges/breakawayApi';
 import { getNetsBoard, getNetsState, oversReady as netsOversReady } from '../challenges/netsApi';
 import { NetsPreview, netsHeadline, type PrimaryNets } from '../home/NetsPreview';
+import { ThreePtPreview, threePtHeadline, type PrimaryThreePt } from '../home/ThreePtPreview';
 import { BreakawayPreview, breakawayHeadline, type PrimaryBreakaway } from '../home/BreakawayPreview';
 import { HAS_3D } from '../health/nativeBuild';
 import { HorseBoard, horseCourt } from '../components/HorseCard';
@@ -668,6 +670,7 @@ function heroCopy(
   pinball: PrimaryPinball | null = null,
   range: PrimaryRange | null = null,
   nets: PrimaryNets | null = null,
+  threept: PrimaryThreePt | null = null,
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
@@ -747,6 +750,9 @@ function heroCopy(
   }
   if (challenge.kind === 'nets') {
     return { eyebrow, headline: netsHeadline(challenge.name, nets) };
+  }
+  if (challenge.kind === 'threept') {
+    return { eyebrow, headline: threePtHeadline(challenge.name, threept) };
   }
   if (challenge.kind === 'pinball') {
     return { eyebrow, headline: pinballPrimaryHeadline(challenge.name, pinball, stepsWord(challenge)) };
@@ -1707,6 +1713,7 @@ export function HomeScreen({
   const [primaryPutt, setPrimaryPutt] = useState<PrimaryPutt | null>(null);
   const [primaryBreakaway, setPrimaryBreakaway] = useState<PrimaryBreakaway | null>(null);
   const [primaryNets, setPrimaryNets] = useState<PrimaryNets | null>(null);
+  const [primaryThreePt, setPrimaryThreePt] = useState<PrimaryThreePt | null>(null);
   const [primaryPinball, setPrimaryPinball] = useState<PrimaryPinball | null>(null);
   const [primaryRange, setPrimaryRange] = useState<PrimaryRange | null>(null);
   const [primaryBout, setPrimaryBout] = useState<BoutLive | null>(null);
@@ -2732,6 +2739,14 @@ export function HomeScreen({
       } else {
         setPrimaryNets(null);
       }
+      if (primaryResult?.challenge.kind === 'threept') {
+        const tId = primaryResult.challenge.id;
+        Promise.all([getThreePtState(tId).catch(() => null), getThreePtBoard(tId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryThreePt({ state, board });
+        });
+      } else {
+        setPrimaryThreePt(null);
+      }
       if (primaryResult?.challenge.kind === 'pinball') {
         const nId = primaryResult.challenge.id;
         Promise.all([getPinballState(nId).catch(() => null), getPinballBoard(nId, 'top').catch(() => null)]).then(([state, board]) => {
@@ -2915,6 +2930,17 @@ export function HomeScreen({
                 .catch(() => 0),
             ]),
         );
+        // The 3-Point Contest (0382): rounds left today, only on a build with 3D.
+        const threeptEntriesP = Promise.all(
+          activeResults
+            .filter((r) => HAS_3D && r.challenge.kind === 'threept')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getThreePtState(r.challenge.id)
+                .then(threePtRoundsReady)
+                .catch(() => 0),
+            ]),
+        );
         // Bullseye (0249): arrows ready to shoot.
         const bullseyeEntriesP = Promise.all(
           activeResults
@@ -3069,6 +3095,7 @@ export function HomeScreen({
         const puttMap = new Map((await puttEntriesP).filter(([, p]) => p.holes > 0));
         const breakawayMap = new Map((await breakawayEntriesP).filter(([, n]) => n > 0));
         const netsMap = new Map((await netsEntriesP).filter(([, n]) => n > 0));
+        const threeptMap = new Map((await threeptEntriesP).filter(([, n]) => n > 0));
         const pinballMap = new Map((await pinballEntriesP).filter(([, n]) => n > 0));
         const rangeMap = new Map((await rangeEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
@@ -3114,6 +3141,7 @@ export function HomeScreen({
             puttReady: puttMap,
             breakawayReady: breakawayMap,
             netsReady: netsMap,
+            threeptReady: threeptMap,
             pinballReady: pinballMap,
             rangeReady: rangeMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),
@@ -3275,6 +3303,7 @@ export function HomeScreen({
         primaryPinball,
         primaryRange,
         primaryNets,
+        primaryThreePt,
       )
     : null;
   // The one Tag-specific override of heroCopy's own headline — everyone
@@ -4685,6 +4714,17 @@ export function HomeScreen({
                 onPlay={() => {
                   setOpenTile(null);
                   onOpenAction(['Nets', { challengeId: primary.challenge.id }]);
+                }}
+              />
+            ) : primary.challenge.kind === 'threept' ? (
+              <ThreePtPreview
+                name={primary.challenge.name}
+                f={primaryThreePt}
+                sw={stepsWord(primary.challenge)}
+                onOpen={sheetOpenPrimary}
+                onPlay={() => {
+                  setOpenTile(null);
+                  onOpenAction(['ThreePt', { challengeId: primary.challenge.id }]);
                 }}
               />
             ) : primary.challenge.kind === 'pinball' ? (

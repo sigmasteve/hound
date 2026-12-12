@@ -12,6 +12,7 @@ import { getPuttBoard, toParText } from '../challenges/puttApi';
 import { getRampBoard } from '../challenges/rampApi';
 import { getBkBoard } from '../challenges/breakawayApi';
 import { getNetsBoard } from '../challenges/netsApi';
+import { getThreePtBoard } from '../challenges/threeptApi';
 import { getRangeBoard } from '../range/rangeApi';
 
 // The leaderboard from inside a game (Steve, Dec 2026: "How do I see the
@@ -22,7 +23,7 @@ import { getRangeBoard } from '../range/rangeApi';
 // game's card on the challenge page (its own read: Top, Friends, Your club,
 // or Hound Range's Bays), so you never leave the game to see it.
 
-export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway' | 'nets';
+export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway' | 'nets' | 'threept';
 
 interface Row {
   key: string;
@@ -128,6 +129,14 @@ async function load(kind: GameBoardKind, challengeId: string, tab: string): Prom
         rows: withMe(b.rows, b.me).map((r) => ({ key: r.userId, pos: r.pos || null, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, frameId: r.frameId, backgroundId: r.backgroundId, country: r.country, sub: `${r.sixes > 0 ? `${r.sixes} six${r.sixes === 1 ? '' : 'es'} · ` : ''}best over ${n(r.bestOver)}`, total: n(r.total), isMe: r.isMe })),
         note: playing(b.players, 'batting') + (b.sixesTotal > 0 ? ` · ${n(b.sixesTotal)} sixes` : ''),
         empty: 'No overs yet.',
+      };
+    }
+    case 'threept': {
+      const b = await getThreePtBoard(challengeId, t);
+      return {
+        rows: withMe(b.rows, b.me).map((r) => ({ key: r.userId, pos: r.pos || null, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, frameId: r.frameId, backgroundId: r.backgroundId, country: r.country, sub: `best round ${n(r.bestRound)}${r.today != null ? ` · today ${n(r.today)}` : ''}`, total: n(r.total), isMe: r.isMe })),
+        note: playing(b.players, 'shooting'),
+        empty: 'No rounds yet.',
       };
     }
   }

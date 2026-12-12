@@ -42,7 +42,9 @@ export type ChallengeKind =
   | 'pinball'
   | 'range'
   // Cricket Nets (0374/0375): Global only, an over a day.
-  | 'nets';
+  | 'nets'
+  // The 3-Point Contest (0381/0382): Global, a round a day round the arc.
+  | 'threept';
 
 // A hunt has exactly one Hunter and one or more Hunted — never set for
 // any other challenge kind. 'zombie' is a one-way transition a Hunted
