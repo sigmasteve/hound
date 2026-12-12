@@ -637,6 +637,9 @@ Bones a touchdown. Every build plays it: 3D on 1.3.0 (`HAS_3D`, the 3D
 switch kept on the phone; `breakaway/bkWorld.ts`, plain three.js behind
 `Breakaway3D.tsx`'s lazy require: the stadium, the big screen in dots),
 2D before (`breakaway/BkField2D.tsx`, FootballArt through `project()`).
+The 3D stadium has texture (texKit's tinted surfaces): grass grain on the
+striped turf, rows of seats in the stands (`boxUV`) and a padded wall along
+each sideline; only the picture.
 
 Hound Pinball (0352/0353, `PinballScreen.tsx`, kind `pinball`, Global-first,
 then anyone's game like Ramp Roll; Steve, Dec 2026: "a 3D interactive
@@ -824,7 +827,10 @@ save chance, and any curl narrows the green up to 15%
 (`shootout_curl_width`, mirrored by `curlWidth` in shootoutApi.ts: change
 them together). The meter (2D on every build, and Kick with: Meter) has
 Bend: left, none, right (±80). Replay is the last goal or save in slow motion from beside the
-goal. Golf (`golf3d/golfWorld.ts` behind `Golf3D.tsx`, which takes
+goal. The Shootout's surfaces have texture (texKit's tinted surfaces, in
+metres): grass grain on the pitch's mown stripes and the hills, padding on
+the wall behind the boards, rows of seats in the stand, concrete light poles.
+Golf (`golf3d/golfWorld.ts` behind `Golf3D.tsx`, which takes
 GolfHole's props): the server's hole in yards (d is +z, lat is -x), the
 camera behind the ball looking at the pin, riding behind it in flight
 (Steve: "I want the camera to follow the ball") and down low within 30
