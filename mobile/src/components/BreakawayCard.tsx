@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -202,7 +203,7 @@ export function BreakawayCard({
             <BoardRow key={r.userId} r={r} styles={styles} />
           ))}
           <Text style={styles.note}>
-            {board.players} running{board.tdsTotal > 0 ? ` · ${board.tdsTotal} ${board.tdsTotal === 1 ? 'touchdown' : 'touchdowns'}` : ''} · prizes in {currency} at the end
+            {board.players} running{board.tdsTotal > 0 ? ` · ${board.tdsTotal} ${board.tdsTotal === 1 ? 'touchdown' : 'touchdowns'}` : ''}{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
           </Text>
         </View>
       )}

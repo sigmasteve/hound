@@ -36,6 +36,10 @@ export interface PackWarsGame {
   settled: boolean;
   winBones: number;
   finishBones: number;
+  // A club game (0387): two packs to start, more as the club grows (the
+  // packs in play), and no Bones for winning or finishing.
+  club: boolean;
+  packs: PackId[];
 }
 
 function fromServer(j: any): PackWarsGame {
@@ -54,6 +58,8 @@ function fromServer(j: any): PackWarsGame {
     settled: !!j.settled,
     winBones: j.winBones ?? 50,
     finishBones: j.finishBones ?? 20,
+    club: !!j.club,
+    packs: Array.isArray(j.packs) && j.packs.length > 0 ? (j.packs as PackId[]) : PACKS.map((p) => p.id),
   };
 }
 

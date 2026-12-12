@@ -29,7 +29,7 @@ export function PackWarsCard({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const me = packOf(game.myPack);
   const day = packDayNo(game);
-  const counts = PACKS.map((p) => ({ pack: p, n: heldBy(game, p.id) }));
+  const counts = PACKS.filter((p) => game.packs.includes(p.id)).map((p) => ({ pack: p, n: heldBy(game, p.id) }));
   const lead = Math.max(...counts.map((c) => c.n));
   const can = day != null && !game.settled ? marchable(game.map, game.myPack) : new Set<number>();
   const taken = new Set(game.lastNight.map((l) => l.idx));
@@ -146,11 +146,11 @@ export function PackWarsCard({
 
       <DayCard title="How it works">
         <Text style={styles.note}>
-          Everyone’s in one of four packs, kept even. Each day, vote where your pack marches: a territory next to your ground, or Hold.
+          {game.club ? 'Everyone’s in a pack (two to start, more as the club grows), kept even.' : 'Everyone’s in one of four packs, kept even.'} Each day, vote where your pack marches: a territory next to your ground, or Hold.
           Your pack’s strength is the {sw} of the members who voted, shared over the whole pack, so every vote counts. Overnight, a
           territory goes to the strongest pack on it if it beats the owner’s defence: all of its strength on a Hold, half while it
-          marches elsewhere. Most ground at the end wins: everyone in the winning pack gets {game.winBones + 5} Bones, everyone else{' '}
-          {game.finishBones + 5}.
+          marches elsewhere. Most ground at the end wins
+          {game.club ? ': the places go on the club’s board.' : `: everyone in the winning pack gets ${game.winBones + 5} Bones, everyone else ${game.finishBones + 5}.`}
         </Text>
       </DayCard>
     </Card>

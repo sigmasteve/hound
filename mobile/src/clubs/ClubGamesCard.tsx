@@ -1,0 +1,115 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Text } from '../components/Text';
+import { Card } from '../components/Card';
+import { Button } from '../components/Button';
+import { useTheme } from '../theme/ThemeContext';
+import { font, withAlpha, type Palette } from '../theme/tokens';
+import { kindIcon } from '../data/challengeIcons';
+import { getClubGames, type ClubGames } from './clubsApi';
+import { clubGameName } from './ClubGamesPicker';
+import type { ChallengeKind } from '../challenges/types';
+
+// "Our games" on a club's page (0386; mock-up Club2): each of the club's
+// games, with the club game of it running now (Play, or Join while it's
+// open) or Start one; then Start a game for the club, any game. Members
+// only see the buttons.
+
+export function ClubGamesCard({
+  clubId,
+  member,
+  canEdit,
+  onStart,
+  onOpenChallenge,
+  onEdit,
+}: {
+  clubId: string;
+  member: boolean;
+  canEdit: boolean;
+  onStart: (kind?: ChallengeKind) => void;
+  onOpenChallenge: (id: string) => void;
+  onEdit: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [g, setG] = useState<ClubGames | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      getClubGames(clubId)
+        .then(setG)
+        .catch(() => setG(null));
+    }, [clubId]),
+  );
+  if (!g) return null;
+  // Games picked, then any other game running for the club.
+  const kinds = [...g.games, ...g.running.map((r) => r.kind).filter((k) => !g.games.includes(k))];
+  if (kinds.length === 0 && !member) return null;
+  return (
+    <Card style={{ gap: 10 }} elevated={false}>
+      <View style={styles.head}>
+        <Text style={styles.kicker}>OUR GAMES</Text>
+        {canEdit && (
+          <Pressable onPress={onEdit} hitSlop={8} accessibilityRole="button">
+            <Text style={styles.link}>{g.games.length > 0 ? 'Edit' : 'Pick games'}</Text>
+          </Pressable>
+        )}
+      </View>
+      {kinds.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {kinds.map((k) => {
+            const run = g.running.find((r) => r.kind === k);
+            const Icon = kindIcon(k);
+            const live = !!run;
+            const label = !run ? 'Start one' : run.joined ? 'Play' : run.open ? 'Join' : 'Watch';
+            const line = run
+              ? `${run.name} · ${run.players} in · ends ${new Date(run.endsAt).toLocaleDateString(undefined, { weekday: 'short' })}`
+              : 'None running';
+            return (
+              <View key={k} style={[styles.tile, live && styles.tileLive]}>
+                <View style={[styles.icon, { backgroundColor: live ? '#f08a24' : withAlpha(colors.text, 0.12) }]}>
+                  <Icon size={22} color={live ? '#fff' : colors.text} weight="fill" />
+                </View>
+                <Text style={styles.name} numberOfLines={2}>
+                  {clubGameName(k)}
+                </Text>
+                <Text style={styles.line} numberOfLines={2}>
+                  {line}
+                </Text>
+                {member && (
+                  <Pressable
+                    onPress={() => (run ? onOpenChallenge(run.id) : onStart(k))}
+                    style={[styles.btn, live ? { backgroundColor: '#f08a24' } : { backgroundColor: withAlpha(colors.accent, 0.16) }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label}: ${clubGameName(k)}`}
+                  >
+                    <Text style={[styles.btnText, { color: live ? '#fff' : colors.accentActive }]}>{label}</Text>
+                  </Pressable>
+                )}
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <Text style={styles.note}>No games picked yet. Start any game for the club, or pick the club&rsquo;s games so they show here.</Text>
+      )}
+      {member && <Button label="Start a game for the club" variant="primary" small onPress={() => onStart()} />}
+    </Card>
+  );
+}
+
+function makeStyles(colors: Palette) {
+  return StyleSheet.create({
+    head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    kicker: { fontSize: 12, letterSpacing: 1.1, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.6) },
+    link: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
+    note: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
+    tile: { width: 120, gap: 6, padding: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.divider },
+    tileLive: { borderColor: '#f08a24' },
+    icon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+    name: { fontSize: 14, lineHeight: 17, fontFamily: font.headingSemibold, color: colors.text },
+    line: { fontSize: 11.5, lineHeight: 15, color: withAlpha(colors.text, 0.6), minHeight: 30 },
+    btn: { alignItems: 'center', paddingVertical: 7, borderRadius: 10 },
+    btnText: { fontSize: 13, fontFamily: font.headingSemibold },
+  });
+}

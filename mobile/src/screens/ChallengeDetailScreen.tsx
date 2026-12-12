@@ -171,6 +171,8 @@ import { getThreePtState, type ThreePtPrizes, type ThreePtState } from '../chall
 import { ThreePtCard, threePtPrizeRows } from '../components/ThreePtCard';
 import { getDunkState, type DunkPrizes, type DunkState } from '../challenges/dunkApi';
 import { DunkCard, dunkPrizeRows } from '../components/DunkCard';
+import { ClubGameStrip } from '../clubs/ClubGameStrip';
+import type { ChallengeKind } from '../challenges/types';
 import { getDerbyLive, type DerbyLive, type DerbyBoard as DerbyBoardData } from '../challenges/derbyApi';
 import { getGolfGame, type GolfGame } from '../challenges/golfApi';
 import { toParText, golfCourseName } from '../challenges/golf';
@@ -322,6 +324,8 @@ export function ChallengeDetailScreen({
   onPlayLongShot,
   onPlayBullseye,
   onOpenPrizes,
+  onOpenClub,
+  onRunClubGame,
   onPlayChess,
   onShootHorse,
   onBatDerby,
@@ -357,6 +361,9 @@ export function ChallengeDetailScreen({
   onPlayBullseye?: () => void;
   // Paw Slots over: the Kennel's Prize Counter (0243).
   onOpenPrizes?: () => void;
+  // Clubs for games (0386): a club game's club, and Run it again.
+  onOpenClub?: (clubId: string) => void;
+  onRunClubGame?: (clubId: string, kind: ChallengeKind, name: string, days: number) => void;
   // Hound Chess (0238): the board, or the puzzle of the day.
   onPlayChess?: (mode: 'game' | 'puzzle') => void;
   // H-O-R-S-E (hands-on, 0209): opens the shooting screen.
@@ -2554,6 +2561,18 @@ export function ChallengeDetailScreen({
       keyboardDismissMode="on-drag"
     >
       <BackRow label="Back" onBack={onBack} />
+
+      {onOpenClub && onRunClubGame && (
+        <ClubGameStrip
+          challengeId={challenge.id}
+          kind={challenge.kind}
+          name={challenge.name}
+          days={challenge.durationDays}
+          over={new Date(challenge.endsAt) <= new Date()}
+          onOpenClub={onOpenClub}
+          onRunAgain={onRunClubGame}
+        />
+      )}
 
       <View style={styles.headerRow}>
         {/* It was a hidden way home; the house in the Back row is the way now. */}

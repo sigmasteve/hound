@@ -12,10 +12,13 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { createClub, getClubPage, updateClub, type ClubColor, type ClubSport } from '../clubs/clubsApi';
 import { CLUB_COLORS, CLUB_SPORTS, ClubBadge } from '../clubs/clubLook';
+import { ClubGamesPicker } from '../clubs/ClubGamesPicker';
+import type { ChallengeKind } from '../challenges/types';
 import { localDayKey } from '../water/water';
 
 // Start a club (0185), or change one's details (clubId). Public or
-// private is picked once, when it's made.
+// private is picked once, when it's made. Since 0386 a club can be Sports and
+// pick its games (ClubGamesPicker), and the badge shows the first one.
 export function StartClubScreen({
   clubId,
   onBack,
@@ -33,6 +36,7 @@ export function StartClubScreen({
   const [description, setDescription] = useState('');
   const [color, setColor] = useState<ClubColor>('orange');
   const [isPublic, setIsPublic] = useState(true);
+  const [games, setGames] = useState<ChallengeKind[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +50,7 @@ export function StartClubScreen({
         setDescription(c.description ?? '');
         setColor(c.color);
         setIsPublic(c.isPublic);
+        setGames(c.games ?? []);
       })
       .catch(() => {});
   }, [clubId]);
@@ -55,10 +60,10 @@ export function StartClubScreen({
     setError(null);
     try {
       if (clubId) {
-        await updateClub(clubId, { name, sport, city, description, color });
+        await updateClub(clubId, { name, sport, city, description, color, games });
         onDone(clubId);
       } else {
-        const made = await createClub({ name, sport, city, description, color, isPublic });
+        const made = await createClub({ name, sport, city, description, color, isPublic, games });
         onDone(made.id);
       }
     } catch (e) {
@@ -73,10 +78,10 @@ export function StartClubScreen({
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <BackRow label="Back" onBack={onBack} />
         <View style={styles.hero}>
-          <ClubBadge sport={sport} color={color} size={56} />
+          <ClubBadge sport={sport} color={color} size={56} games={games} />
           <View style={{ flex: 1 }}>
             <Text style={text.h2}>{clubId ? 'Edit the club' : 'Start a club'}</Text>
-            <Text style={styles.note}>A run club, a cycling group, the Saturday walkers. Members post challenges and everyone can join.</Text>
+            <Text style={styles.note}>A run club, a cycling group, the Saturday walkers, a club for a game. Members post challenges and everyone can join.</Text>
           </View>
         </View>
 
@@ -115,6 +120,10 @@ export function StartClubScreen({
               ))}
             </View>
           </View>
+        </Card>
+
+        <Card style={{ gap: 10 }} elevated={false}>
+          <ClubGamesPicker value={games} onChange={setGames} />
         </Card>
 
         {!clubId && (

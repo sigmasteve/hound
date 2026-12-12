@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -235,7 +236,7 @@ export function NetsCard({
             <BoardRow key={r.userId} r={r} styles={styles} />
           ))}
           <Text style={styles.note}>
-            {board.players} batting{board.sixesTotal > 0 ? ` · ${board.sixesTotal.toLocaleString()} sixes` : ''} · prizes in {currency} at the end
+            {board.players} batting{board.sixesTotal > 0 ? ` · ${board.sixesTotal.toLocaleString()} sixes` : ''}{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
           </Text>
         </View>
       )}

@@ -100,6 +100,8 @@ import { getMaintenanceOverview } from '../maintenance/maintenance';
 import { PackFunAdminCard } from '../components/PackFunAdminCard';
 import { getPackFunOverview, packFunSummary } from '../packFun/packFunApi';
 import { ClubsAdminCard, clubsSummary } from '../components/ClubsAdminCard';
+import { ClubGamesAdminCard } from '../components/ClubGamesAdminCard';
+import { clubGamesSummary } from '../clubs/clubsApi';
 import { getClubsOverview } from '../clubs/clubsApi';
 import { getHolidayOverview } from '../holiday/holidayApi';
 import { localDayKey } from '../water/water';
@@ -420,6 +422,7 @@ export function AdminScreen({
   const [tryThisLine, setTryThisLine] = useState<string | null>(null);
   const [starterLine, setStarterLine] = useState<string | null>(null);
   const [houndClubsLine, setHoundClubsLine] = useState<string | null>(null);
+  const [clubGamesLine, setClubGamesLine] = useState<string | null>(null);
   const [moonLine, setMoonLine] = useState<string | null>(null);
   // The Not seeing steps fold's line (0205).
   const [healthZeroLine, setHealthZeroLine] = useState<string | null>(null);
@@ -1520,6 +1523,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Hound clubs" summary={houndClubsLine ?? 'Clubs open to everyone, like Intermittent Fasting'}>
                     <HoundClubsAdminCard onLoaded={(l) => setHoundClubsLine(houndClubsSummary(l))} />
+                  </AdminFold>
+                  <AdminFold title="Clubs for games" summary={clubGamesLine ?? 'Sports clubs, their games and the games started for a club'}>
+                    <ClubGamesAdminCard onChanged={(o) => setClubGamesLine(clubGamesSummary(o))} />
                   </AdminFold>
                   </>
                 )}

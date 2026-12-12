@@ -148,6 +148,8 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'Making a challenge? Tick your clubs under Share with your clubs, or share it later from its Details. Club members get a push, and anyone else can still join with your invite.',
         'Start your own from Clubs → Start a club, once you reach the level it asks for. Public clubs can be found; private ones are joined with their code, link or QR (Invite on its page).',
         'Too many pushes? Tap the bell on a club’s page to mute it. Clubs show usernames, so you’ll need one to join.',
+        'A club for a game: pick Sports (or any sport) and the club’s games when you start or edit it. They head its page, and the club’s badge shows the first one.',
+        'Start a game for the club from its page: any member can, in a tap for most games (Hound Dunk, the 3-Point Contest, Kennel Lanes, Cricket Nets and more), with no Global needed. Everyone in the club gets a push and can join until day 3; places go on the club’s board, with no Bones prizes. When it ends, Run it again starts the next one.',
       ],
     },
     {

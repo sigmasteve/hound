@@ -27,6 +27,7 @@ import { DiscoverScreen } from '../screens/DiscoverScreen';
 import { JoinCodeScreen } from '../screens/JoinCodeScreen';
 import { ClubScreen } from '../screens/ClubScreen';
 import { StartClubScreen } from '../screens/StartClubScreen';
+import { ClubGameStartScreen } from '../screens/ClubGameStartScreen';
 import { PackFunHubScreen } from '../packFun/PackFunHubScreen';
 import { PackFunStartScreen } from '../packFun/PackFunStartScreen';
 import { PackFunScreen } from '../packFun/PackFunScreen';
@@ -366,6 +367,8 @@ export function RootNavigator() {
                   onPlayNets={() => navigation.navigate('Nets', { challengeId: route.params.challengeId })}
                   onPlayThreePt={() => navigation.navigate('ThreePt', { challengeId: route.params.challengeId })}
                   onPlayDunk={() => navigation.navigate('Dunk', { challengeId: route.params.challengeId })}
+                  onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
+                  onRunClubGame={(clubId, kind, name, days) => navigation.navigate('ClubGameStart', { clubId, kind, name, days })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
               )}
@@ -579,6 +582,21 @@ export function RootNavigator() {
                   onStartPackFun={() => navigation.navigate('PackFunStart', { clubId: route.params.clubId })}
                   onOpenPackFun={(packId) => navigation.navigate('PackFun', { packId })}
                   onOpenFasting={() => navigation.navigate('Fasting')}
+                  onStartGame={(kind) => navigation.navigate('ClubGameStart', { clubId: route.params.clubId, kind })}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="ClubGameStart" options={{ animation: 'slide_from_bottom' }}>
+              {/* Clubs for games (0386): from a club's page or a club game's Run it again. */}
+              {({ navigation, route }) => (
+                <ClubGameStartScreen
+                  clubId={route.params.clubId}
+                  kind={route.params.kind}
+                  name={route.params.name}
+                  days={route.params.days}
+                  onBack={() => navigation.goBack()}
+                  onStarted={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
+                  onCreate={(kind) => navigation.replace('Create', { clubId: route.params.clubId, kind })}
                 />
               )}
             </Stack.Screen>
