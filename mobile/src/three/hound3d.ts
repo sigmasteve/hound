@@ -172,11 +172,15 @@ export function disposeTree(o: THREE.Object3D) {
 }
 
 // An LED texture from ledBoard.ts's pixels.
-export function ledTexture(p: { w: number; h: number; data: Uint8Array }): THREE.DataTexture {
+export function ledTexture(p: { w: number; h: number; data: Uint8Array; smooth?: boolean }): THREE.DataTexture {
   const t = new THREE.DataTexture(p.data, p.w, p.h, THREE.RGBAFormat);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.LinearFilter;
+  // LED dots stay sharp; the smooth font is filtered, with mipmaps so it
+  // stays clean far off.
+  t.magFilter = p.smooth ? THREE.LinearFilter : THREE.NearestFilter;
+  t.minFilter = p.smooth ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  t.generateMipmaps = !!p.smooth;
+  if (p.smooth) t.anisotropy = 4;
   t.needsUpdate = true;
   return t;
 }

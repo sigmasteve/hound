@@ -497,7 +497,12 @@ are, so the server's roll plays back the same way: inches become feet,
 camera over its shoulder, then riding the ball, then in on the pins
 (`zoom`). The frames board and the sign are on the wall over the pins in
 LED dots (`components/lanes/ledBoard.ts`: a 5×7 font painted into a
-texture, since a phone's 3D scene can't draw text). Three looks (Steve:
+texture, since a phone's 3D scene can't draw text; boards and LED signs
+keep the dots, and a painted sign, a banner or a flag takes `smooth`, the
+same layout drawn as rounded strokes with soft edges, `SMOOTH_PX` texels a
+dot, filtered with mipmaps by `ledTexture`; Steve, Dec 2026: "make the
+numbers not look so block-y"; the Range's flags, wall signs and balloon
+banner, Golf's sponsor boards and H-O-R-S-E's billboard). Three looks (Steve:
 "lighter colors ... more fun"), a pill beside 3D, kept on the phone: Day
 (bright, the default), Fun (candy colours) and Night (the dark alley);
 `LOOKS` in Lane3D.tsx. Borders, so the looks don't run together (Steve):
@@ -783,6 +788,11 @@ and while a finger is down the 3D camera rises and moves in toward the spot
 for the swing; the drag is Golf's pull, not read through the camera, so it
 can move. The flags are dark yards on white framed in the target's colour,
 tight round the number (`drawFlag` in ledBoard.ts).
+The bay building has texture (texKit; Steve, Dec 2026): wooden partitions
+under padded caps, a concrete deck and pillars, a padded fascia, leaves and
+bark on the trees, grass on the hills; and a hitting mat on the rubber, a
+strip of bristly turf the tee stands in (Steve: "a little textured mat, like
+on driving ranges").
 
 Who swings in 3D golf (0366; Steve, Dec 2026: "some users want a more
 human-centric experience potential with the club moving as well - can we

@@ -594,10 +594,10 @@ export class HorseWorld {
 
     // The billboard on its pole, facing the lot.
     at(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, BILLBOARD.y, 8), poleM), BILLBOARD.x - EXT.x, BILLBOARD.y / 2, BILLBOARD.z - EXT.z - 1.2, true);
-    const hound = drawSign('HOUND', '#f2f2f6', '#6b4ad6');
+    const hound = drawSign('HOUND', '#f2f2f6', '#6b4ad6', true);
     const bb = at(new THREE.Mesh(new THREE.PlaneGeometry(22, 7), new THREE.MeshBasicMaterial({ map: ledTexture(hound) })), BILLBOARD.x - EXT.x, BILLBOARD.y + 1.5, BILLBOARD.z - EXT.z);
     bb.lookAt(EXT.x - 6, BILLBOARD.y, EXT.z + 118);
-    const tag = drawSign('WALK MORE. SHOOT FARTHER.', '#f2f2f6', '#161826');
+    const tag = drawSign('WALK MORE. SHOOT FARTHER.', '#f2f2f6', '#161826', true);
     const tg = at(new THREE.Mesh(new THREE.PlaneGeometry(22, (22 * tag.h) / tag.w), new THREE.MeshBasicMaterial({ map: ledTexture(tag) })), BILLBOARD.x - EXT.x, BILLBOARD.y - 2.6, BILLBOARD.z - EXT.z);
     tg.quaternion.copy(bb.quaternion);
     const bbBack = at(new THREE.Mesh(new THREE.BoxGeometry(23, 13, 0.8), std('#3a3f52', 0.6)), BILLBOARD.x - EXT.x, BILLBOARD.y - 0.2, BILLBOARD.z - EXT.z, true);

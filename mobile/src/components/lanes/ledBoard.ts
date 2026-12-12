@@ -65,24 +65,45 @@ export interface Pixels {
   h: number;
   // RGBA, the first row the bottom (as a texture reads it).
   data: Uint8Array;
+  // Drawn in the smooth font (smoothly filtered, not as sharp dots).
+  smooth?: boolean;
+  // Texels per dot: 1 for LED dots, SMOOTH_PX for the smooth font. Sizes
+  // and positions are in dots either way, so a sign keeps its shape.
+  k?: number;
 }
 
-function canvas(w: number, h: number, bg: string): Pixels {
-  const data = new Uint8Array(w * h * 4);
+// Texels per dot in the smooth font.
+export const SMOOTH_PX = 6;
+
+function canvas(w: number, h: number, bg: string, smooth = false): Pixels {
+  const k = smooth ? SMOOTH_PX : 1;
+  const W = w * k;
+  const H = h * k;
+  const data = new Uint8Array(W * H * 4);
   const [r, g, b] = rgb(bg);
-  for (let i = 0; i < w * h; i++) data.set([r, g, b, 255], i * 4);
-  return { w, h, data };
+  for (let i = 0; i < W * H; i++) data.set([r, g, b, 255], i * 4);
+  return { w: W, h: H, data, smooth, k };
 }
 
-// x, y from the top left.
+// x, y from the top left, in texels.
 function dot(p: Pixels, x: number, y: number, c: RGB) {
   if (x < 0 || y < 0 || x >= p.w || y >= p.h) return;
   p.data.set([c[0], c[1], c[2], 255], ((p.h - 1 - y) * p.w + x) * 4);
 }
 
+// A share a of colour c over what's there.
+function blend(p: Pixels, x: number, y: number, c: RGB, a: number) {
+  if (x < 0 || y < 0 || x >= p.w || y >= p.h || a <= 0) return;
+  const i = ((p.h - 1 - y) * p.w + x) * 4;
+  const d = p.data;
+  for (let j = 0; j < 3; j++) d[i + j] = Math.round(d[i + j] + (c[j] - d[i + j]) * Math.min(1, a));
+}
+
+// In dots.
 function rect(p: Pixels, x: number, y: number, w: number, h: number, hex: string) {
   const c = rgb(hex);
-  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) dot(p, i, j, c);
+  const k = p.k ?? 1;
+  for (let j = y * k; j < (y + h) * k; j++) for (let i = x * k; i < (x + w) * k; i++) dot(p, i, j, c);
 }
 
 function text(p: Pixels, s: string, x: number, y: number, hex: string, maxW = Infinity) {
@@ -90,10 +111,152 @@ function text(p: Pixels, s: string, x: number, y: number, hex: string, maxW = In
   let cx = x;
   for (const ch of s.toUpperCase()) {
     if (cx + 5 > x + maxW) break;
-    const g = FONT[ch];
-    if (g) for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (g[j][i] === '1') dot(p, cx + i, y + j, c);
+    if (p.smooth) smoothGlyph(p, ch, cx, y, c);
+    else {
+      const g = FONT[ch];
+      if (g) for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (g[j][i] === '1') dot(p, cx + i, y + j, c);
+    }
     cx += 6;
   }
+}
+
+// ── The smooth font (Steve, Dec 2026: "Is there a way to make the numbers
+// not look so block-y") ──
+// The same 5×7 cell as the dots, so every layout is unchanged, but each
+// letter is drawn as rounded strokes with soft edges, SMOOTH_PX texels a
+// dot. Each glyph is a path in a 4 wide, 7 tall box, y down: M x y (move),
+// L x y (line), Q cx cy x y (curve), A cx cy rx ry from to (an arc, in
+// degrees, 0 is right and 90 down; it carries on the stroke), D x y (a dot).
+const SMOOTH: Record<string, string> = {
+  A: 'M 0 7 L 2 0 L 4 7 M 0.75 4.6 L 3.25 4.6',
+  B: 'M 0 3.4 L 2.4 3.4 Q 4 3.4 4 5.2 Q 4 7 2.4 7 L 0 7 L 0 0 L 2.2 0 Q 3.7 0 3.7 1.7 Q 3.7 3.4 2.2 3.4',
+  C: 'A 2.1 3.5 2.1 3.5 315 45',
+  D: 'M 0 0 L 0 7 L 1.6 7 Q 4 7 4 3.5 Q 4 0 1.6 0 L 0 0',
+  E: 'M 4 0 L 0 0 L 0 7 L 4 7 M 0 3.5 L 3 3.5',
+  F: 'M 4 0 L 0 0 L 0 7 M 0 3.5 L 3 3.5',
+  G: 'A 2.1 3.5 2.1 3.5 315 30 L 3.95 3.9 L 2.4 3.9',
+  H: 'M 0 0 L 0 7 M 4 0 L 4 7 M 0 3.5 L 4 3.5',
+  I: 'M 2 0 L 2 7 M 0.8 0 L 3.2 0 M 0.8 7 L 3.2 7',
+  J: 'M 3.6 0 L 3.6 5.1 Q 3.6 7 1.8 7 Q 0 7 0 5.3',
+  K: 'M 0 0 L 0 7 M 4 0 L 0 4.4 M 1.4 2.9 L 4 7',
+  L: 'M 0 0 L 0 7 L 3.8 7',
+  M: 'M 0 7 L 0 0 L 2 4 L 4 0 L 4 7',
+  N: 'M 0 7 L 0 0 L 4 7 L 4 0',
+  O: 'A 2 3.5 2 3.5 0 360',
+  P: 'M 0 7 L 0 0 L 2.3 0 Q 4 0 4 1.9 Q 4 3.8 2.3 3.8 L 0 3.8',
+  Q: 'A 2 3.5 2 3.5 0 360 M 2.5 5.2 L 4.1 7.1',
+  R: 'M 0 7 L 0 0 L 2.3 0 Q 4 0 4 1.9 Q 4 3.8 2.3 3.8 L 0 3.8 M 2.1 3.8 L 4 7',
+  S: 'M 3.8 0.9 Q 3.2 0 2 0 Q 0.1 0 0.1 1.8 Q 0.1 3.2 2 3.5 Q 3.9 3.8 3.9 5.2 Q 3.9 7 2 7 Q 0.7 7 0 6',
+  T: 'M 0 0 L 4 0 M 2 0 L 2 7',
+  U: 'M 0 0 L 0 5 Q 0 7 2 7 Q 4 7 4 5 L 4 0',
+  V: 'M 0 0 L 2 7 L 4 0',
+  W: 'M 0 0 L 0.9 7 L 2 2.6 L 3.1 7 L 4 0',
+  X: 'M 0 0 L 4 7 M 4 0 L 0 7',
+  Y: 'M 0 0 L 2 3.6 L 4 0 M 2 3.6 L 2 7',
+  Z: 'M 0 0 L 4 0 L 0 7 L 4 7',
+  '0': 'A 2 3.5 2 3.5 0 360',
+  '1': 'M 0.9 1.3 L 2.3 0 L 2.3 7',
+  '2': 'A 2 2 2 2 200 380 L 0 7 L 4 7',
+  '3': 'A 2 1.75 1.85 1.75 205 450 A 2 5.25 1.95 1.75 270 515',
+  '4': 'M 3 7 L 3 0 L 0 4.9 L 4 4.9',
+  '5': 'M 3.8 0 L 0.5 0 L 0.3 3.4 A 2 4.85 2 2.15 220 500',
+  '6': 'A 2 5 2 2 0 360 M 3.5 0.3 Q 0 0.9 0 5',
+  '7': 'M 0 0 L 4 0 L 1.3 7',
+  '8': 'A 2 1.7 1.75 1.7 0 360 M 2 3.4 A 2 5.15 2 1.85 270 630',
+  '9': 'A 2 2 2 2 0 360 M 4 2 Q 4 6.1 0.5 6.7',
+  '-': 'M 0.8 3.6 L 3.2 3.6',
+  '/': 'M 3.6 0 L 0.4 7',
+  '.': 'D 2 6.8',
+  ':': 'D 2 2 D 2 6',
+  "'": 'M 2 0 L 2 1.8',
+  '!': 'M 2 0 L 2 4.6 D 2 6.8',
+  '+': 'M 2 1.6 L 2 5.6 M 0 3.6 L 4 3.6',
+  '&': 'M 4 7 L 1 2.4 Q 0.4 1.4 1 0.6 Q 2 -0.2 3 0.6 Q 3.6 1.4 2.8 2.4 L 0.6 4.4 Q -0.2 5.6 0.6 6.5 Q 1.8 7.4 3 6.3 L 4 4.8',
+  _: 'M 0 7 L 4 7',
+};
+
+// A glyph's strokes, each a list of points (x, y) in its box; made once.
+const strokesMade = new Map<string, number[][]>();
+function strokesOf(ch: string): number[][] {
+  const had = strokesMade.get(ch);
+  if (had) return had;
+  const out: number[][] = [];
+  const tok = (SMOOTH[ch] ?? '').split(' ').filter(Boolean);
+  let cur: number[] | null = null;
+  let i = 0;
+  const num = () => parseFloat(tok[i++]);
+  const last = () => (cur && cur.length ? [cur[cur.length - 2], cur[cur.length - 1]] : [0, 0]);
+  while (i < tok.length) {
+    const op = tok[i++];
+    if (op === 'M' || op === 'D') {
+      cur = [num(), num()];
+      out.push(cur);
+      if (op === 'D') cur = null;
+    } else if (op === 'L' && cur) cur.push(num(), num());
+    else if (op === 'Q' && cur) {
+      const [x0, y0] = last();
+      const cx = num();
+      const cy = num();
+      const x1 = num();
+      const y1 = num();
+      for (let k = 1; k <= 8; k++) {
+        const t = k / 8;
+        const u = 1 - t;
+        cur.push(u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1);
+      }
+    } else if (op === 'A') {
+      const cx = num();
+      const cy = num();
+      const rx = num();
+      const ry = num();
+      const a0 = num();
+      const a1 = num();
+      if (!cur) {
+        cur = [];
+        out.push(cur);
+      }
+      const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 10));
+      for (let k = 0; k <= n; k++) {
+        const a = ((a0 + ((a1 - a0) * k) / n) * Math.PI) / 180;
+        cur.push(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
+      }
+    }
+  }
+  strokesMade.set(ch, out);
+  return out;
+}
+
+// One letter in the smooth font in the 5×7 cell at dot (x, y): the box
+// spans the cell's middle 4 dots across and 6 down (the strokes' width
+// fills it out), each texel shaded by how far it is from the nearest stroke.
+function smoothGlyph(p: Pixels, ch: string, x: number, y: number, c: RGB) {
+  const k = p.k ?? SMOOTH_PX;
+  const strokes = strokesOf(ch).map((st) => st.map((v, i) => (i % 2 ? (y + 0.5 + (v * 6) / 7) * k : (x + 0.5 + v) * k)));
+  if (!strokes.length) return;
+  const r = 0.58 * k;
+  const x0 = Math.floor((x - 0.3) * k);
+  const x1 = Math.ceil((x + 5.3) * k);
+  const y0 = Math.floor((y - 0.3) * k);
+  const y1 = Math.ceil((y + 7.3) * k);
+  for (let py = y0; py < y1; py++)
+    for (let px = x0; px < x1; px++) {
+      const qx = px + 0.5;
+      const qy = py + 0.5;
+      let d2 = Infinity;
+      for (const st of strokes) {
+        if (st.length === 2) d2 = Math.min(d2, (qx - st[0]) ** 2 + (qy - st[1]) ** 2);
+        for (let i = 2; i + 1 < st.length; i += 2) {
+          const ax = st[i - 2];
+          const ay = st[i - 1];
+          const dx = st[i] - ax;
+          const dy = st[i + 1] - ay;
+          const l2 = dx * dx + dy * dy;
+          const t = l2 > 0 ? Math.max(0, Math.min(1, ((qx - ax) * dx + (qy - ay) * dy) / l2)) : 0;
+          d2 = Math.min(d2, (qx - ax - dx * t) ** 2 + (qy - ay - dy * t) ** 2);
+        }
+      }
+      blend(p, px, py, c, r + 0.5 - Math.sqrt(d2));
+    }
 }
 
 const centered = (p: Pixels, s: string, cx: number, y: number, hex: string, maxW: number) => {
@@ -141,10 +304,12 @@ export const SIGN_H = 11;
 // The sign under it: HOUND, the sponsor's name, or STRIKE. As wide as its
 // words (a fixed 72 dots cut a sponsor's longer name, "W CONSULTIN"), 40
 // dots at least, 24 letters at most.
-export function drawSign(label: string, bg: string, fg: string): Pixels {
+// smooth: in the smooth font, for a painted sign or a banner rather than
+// an LED board.
+export function drawSign(label: string, bg: string, fg: string, smooth = false): Pixels {
   const shown = label.slice(0, 24);
   const w = Math.max(40, textWidth(shown) + 8);
-  const p = canvas(w, SIGN_H, bg);
+  const p = canvas(w, SIGN_H, bg, smooth);
   centered(p, shown, w / 2, 2, fg, w - 4);
   return p;
 }
@@ -152,11 +317,12 @@ export function drawSign(label: string, bg: string, fg: string): Pixels {
 // A flag (Hound Range's flagsticks; Steve, Dec 2026: "Flags can be a little
 // larger with the number/distance on it ... make it so the contrast sticks
 // out"): tight round the words so they fill it, dark on white, framed in the
-// band's colour with a thicker edge by the stick.
+// band's colour with a thicker edge by the stick. A flag is cloth, so it's in
+// the smooth font.
 export function drawFlag(label: string, band: string, fg = '#14181f', bg = '#ffffff'): Pixels {
   const shown = label.slice(0, 20);
   const w = textWidth(shown) + 8;
-  const p = canvas(w, 11, band);
+  const p = canvas(w, 11, band, true);
   rect(p, 3, 1, w - 4, 9, bg);
   text(p, shown, 5, 2, fg);
   return p;
