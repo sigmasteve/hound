@@ -52,6 +52,8 @@ export function usesDeviceSteps(challenge: Challenge): boolean {
     challenge.kind === 'nets' ||
     // And the 3-Point Contest's rounds (0382).
     challenge.kind === 'threept' ||
+    // And Hound Dunk's rounds (0384).
+    challenge.kind === 'dunk' ||
     // So do a Hound Bout's actions (0225).
     challenge.kind === 'bout' ||
     // And the Title Bout's (0227).
@@ -118,7 +120,7 @@ export function stepsWord(challenge: Pick<Challenge, 'counts'> | null | undefine
 // The kinds that can count Move points (0289; the same list as the
 // server's move_counts_kind_ok): every game whose day is its own steps.
 // Off unless the creator turns it on.
-const MOVE_KINDS = new Set(['steps', 'streak', 'tag', 'rally', 'soccer', 'cricket', 'baseball', 'hoops', 'horse', 'golf', 'derby', 'shootout', 'football', 'bout', 'titlebout', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'threept',
+const MOVE_KINDS = new Set(['steps', 'streak', 'tag', 'rally', 'soccer', 'cricket', 'baseball', 'hoops', 'horse', 'golf', 'derby', 'shootout', 'football', 'bout', 'titlebout', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'threept', 'dunk',
   // The second batch (0291).
   'chess', 'slots', 'longshot', 'bullseye', 'houndopoly', 'doors', 'packs', 'roulette']);
 export function canCountMove(c: { kind: string; distanceGoalUnit?: string | null; scoringMethod?: string | null }): boolean {

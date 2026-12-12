@@ -147,7 +147,7 @@ ever change.
 - Who swings (Golf, Putt-Putt, Hound Range in 3D): the same golfer pick
   (`GolferPicker`, `three/golferPref.ts`); a new 3D golf-like game uses it
   too, and so does who bats in the 3D ballpark (the Derby, Baseball) and who
-  shoots in H-O-R-S-E in 3D.
+  shoots in H-O-R-S-E in 3D, and who dunks in Hound Dunk.
 
 ## Sports fields are 2.5D
 
@@ -420,6 +420,59 @@ Overview → Games → 3-Point Contest (`admin_threept_overview`: rounds, makes,
 swishes, money balls, which money rack people pick, the perks, the sponsor's
 deep ball; the numbers to change).
 
+Hound Dunk (0383/0384, `DunkScreen.tsx`, kind `dunk`; Steve, Dec 2026, after
+a player asked for "a dunk contest next where you have to swipe at different
+time intervals and directions to do different dunks": "This will also need to
+be a community-style challenge in addition to global ... make the dunks as
+realistic as possible"; mock-up claude.ai/artifact/Y5Eiimawhz34q5WCLjqu2A) is
+a dunk contest in 3D only, on a 1.3.0 build (`HAS_3D`; older builds see the
+board and Update Hound), a Global or anyone's game (Create → Play it yourself,
+with friends from a day, or community from 3: `publish_community_challenge`
+takes 'dunk', a `dunk_on_create` trigger sets a non-Global up as it's made, no
+Bones prizes, Move points on; `settle_challenge_score_core` ranks it 35 / 25 /
+15, 5 for playing, `dunk_pay` places a non-Global). Pick a dunk, tap Go: the
+dunker runs in from the top of the key and you swipe up as the ring closes on
+the take-off (every swipe up jumps: early leaves from farther out and lands
+short, late runs under the rim; the moves still play), then each arrow of the
+dunk's swipes as its ring closes in the air (⟳ a circle). The dunks
+(`dunk/rules.ts`'s `DUNKS`, the server's `dunk_list()`, the same ids and
+order): Two-hand slam ↓, Tomahawk ← ↓, Reverse → ↑, Windmill ⟳, Between the
+legs ↓ ↑ ↓, 360 ← → ↓, Free-throw line ↑ ↓ (from the line, 19 ft out). The
+phone grades every swipe the server's way (`grade`: |dt| against perfect_ms 90
+and good_ms 175, ×1.3 with Big hops; `madeDunk`; `dunk_grade`: change them
+together) so the dunk plays at once, and sends each dunk as it lands
+(`dunk_attempt`, with its idx, so a retry gets the same answer); the five
+judges' cards (6-10 made, 4-10 missed, harder and better timed higher) and the
+points are the server's (`dunk_cards`), ×1.5 on the dunk of the day (one of
+the six past the slam, the same for everyone, `dunk_of_day`). Three dunks a
+round, the best two count; a day counts its best round and the board adds the
+days. One round a day is free, +1 per 1,500 Move points up to 3; 1,500
+strength Move points is Big hops (wider timing), 1,500 cardio Hang time (the
+beat in the air 700 ms, not 560): all `dunk_config`, Admin's, and a round keeps
+the numbers it started with (the round json's `rules`). Global prizes
+500/300/200, 100 for 4th-10th. The timing (`RUN_MS`, `takeZ`, `leadMs`,
+`hangMs`, `apexFt`) is in rules.ts and the 3D world flies the dunk from it, so
+the picture lands on the beats the screen grades. The world
+(`dunk/dunkWorld.ts`, H-O-R-S-E's gym, behind `Dunk3D.tsx`'s lazy require,
+reading the screen's `DunkView` every frame): the camera behind the dunker for
+the run-up, a low side-on broadcast angle in the air, close on the rim for the
+slam, then on the five hound judges at their table raising the cards (0.7 s
+after landing, 180 ms apart; the screen's total waits for the last); a made
+dunk goes down through the rim, the net snaps and the dunker hangs on the bent
+rim (not on the reverse); a miss clangs. Who dunks is the golfer pick
+(`GolferPicker game="dunk"`): your hound gallops with the ball in its mouth,
+rears up and dunks with its front paws, or a man or a woman in a jersey and
+high-tops (`makeDunker` in golfer3d.ts, arms and legs two fixed-length
+segments by IK, so nothing stretches). The scoreboard says the dunk and the
+round in dots. Sponsors (surface `dunk`): "Presented by", their name at centre
+court and banners from the rafters (as the 3-Point Contest), their car parked
+under the rim (`car`: a visit to their page from the game,
+`dunk_sponsor_visit`, unlocks it for the day; then each dunk can jump it from
+just inside the line, +3 made, `car_pts`; a missed take-off lands on the
+hood), and their message after a round. Admin → Overview → Games → Hound Dunk
+(`admin_dunk_overview`: each game, rounds, each dunk tried / made / average,
+take-offs, the dunk of the day, the perks, the car; the numbers to change).
+
 Hound Roulette's wheel (0236, `RouletteScreen.tsx`) is a flat wheel, not
 a field: the server picks the slot (`roulette_segment`, seeded) and the
 wheel only turns to it, so the slots' order in `challenges/roulette.ts`
@@ -674,7 +727,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess and the 3-Point Contest) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess, the 3-Point Contest and Hound Dunk) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -1058,7 +1111,7 @@ challenge's own sponsor (0111/0203).
   but needs one to go on a game. The Sponsors card lists each sponsor's
   Globals too (`admin_sponsor_globals`).
 - `sponsor_campaigns`: a sponsor on a surface (`fetch_trail`; Hound
-  Range's `range`, 0365; the 3-Point Contest's `threept`, 0382): its sponsor (`sponsor_id`, with the sponsor's
+  Range's `range`, 0365; the 3-Point Contest's `threept`, 0382; Hound Dunk's `dunk`, 0384): its sponsor (`sponsor_id`, with the sponsor's
   name, logo (the `sponsor-logos` bucket), colour, link and label, message
   and sign copied on), start and end, the placements Admin ticked, free
   continues a day and treats for a look. One
@@ -1115,6 +1168,13 @@ challenge's own sponsor (0111/0203).
   deep spot after the last rack, worth `deep_pts`. Their message and link
   after a round (`finish`). The report counts deep balls earned, shot and
   made.
+- Hound Dunk's placements (0384): "Presented by" (chip), their name at
+  centre court (`court`), banners from the rafters (`rafters`), their car
+  parked under the rim (`car`: a visit to their page from the game unlocks it
+  for the day, once a challenge a day, `sponsor_rewards` kind 'car'; jump it
+  and make the dunk for `dunk_config.car_pts`, 0 is off; with no sponsor the
+  world draws a red HOUND car) and their message and link after a round
+  (`finish`). The report counts car visits, jumps and dunks made over it.
 - The report (0370, Steve, Dec 2026: "build the mechanisms to get to the
   reports easy for me, as well as make a shareable PDF"): one per sponsor,
   everything it's on together, every game's campaign and every Global
@@ -1163,7 +1223,7 @@ challenge's own sponsor (0111/0203).
 ## The leaderboard from inside a game
 
 The newer games (Kennel Lanes, Hound Pinball, Hound Range, Putt-Putt, Ramp
-Roll, Breakaway, Cricket Nets, the 3-Point Contest) open their board over the game (Steve, Dec 2026: "How do I
+Roll, Breakaway, Cricket Nets, the 3-Point Contest, Hound Dunk) open their board over the game (Steve, Dec 2026: "How do I
 see the leaderboard from these screens ... unless you go in through
 challenges"): the place on the game's strip ("3rd of 30") is a button with
 "Board ›" (`BoardButton` in `components/GameBoard.tsx`), opening
@@ -1197,7 +1257,8 @@ Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`), the
 Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
 have one, and Hound Chess (`chess3d/howTo.tsx`, in a game) and the 3-Point Contest
-(`threept/howTo.tsx`, over the court before a round). Steve: every new interactive game gets one.
+(`threept/howTo.tsx`, over the court before a round), and Hound Dunk (`dunk/howTo.tsx`,
+over the court while ready). Steve: every new interactive game gets one.
 
 ## Miles challenges
 

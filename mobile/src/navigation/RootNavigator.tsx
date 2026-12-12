@@ -70,6 +70,7 @@ import { SponsorFinanceScreen } from '../screens/SponsorFinanceScreen';
 import { BreakawayScreen } from '../screens/BreakawayScreen';
 import { NetsScreen } from '../screens/NetsScreen';
 import { ThreePtScreen } from '../screens/ThreePtScreen';
+import { DunkScreen } from '../screens/DunkScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
 import { useChallengeCodeLinks } from '../challenges/codeLinks';
@@ -364,6 +365,7 @@ export function RootNavigator() {
                   onPlayBreakaway={() => navigation.navigate('Breakaway', { challengeId: route.params.challengeId })}
                   onPlayNets={() => navigation.navigate('Nets', { challengeId: route.params.challengeId })}
                   onPlayThreePt={() => navigation.navigate('ThreePt', { challengeId: route.params.challengeId })}
+                  onPlayDunk={() => navigation.navigate('Dunk', { challengeId: route.params.challengeId })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
                 />
               )}
@@ -1046,6 +1048,20 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <StepsWordProvider challengeId={route.params.challengeId}>
                   <ThreePtScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
+                  />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Dunk" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Hound Dunk (0384), from the game's card or Up next. */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <DunkScreen
                     key={route.params.challengeId}
                     challengeId={route.params.challengeId}
                     onBack={() =>

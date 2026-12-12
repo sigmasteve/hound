@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { GolferTone } from './golferPref';
+import { drawGlyph, type Pixels } from '../components/lanes/ledBoard';
+import { ledTexture } from './hound3d';
 
 // A person who golfs, for the 3D golf games (Golf, Putt-Putt, Hound Range;
 // Steve, Dec 2026: "some users want a more human-centric experience
@@ -353,4 +355,330 @@ export function makeGolfer(tone: GolferTone, style: 'man' | 'woman' = 'man'): Go
   });
   pose(null, 0, false);
   return { g, setClub, pose, reach: () => reach, setBat, setShoot, hands: () => hands };
+}
+
+// ── Dunking (Hound Dunk in 3D, dunk/dunkWorld.ts) ──
+//
+// The same man or woman as the golfer (the cap, the colours, the skin tone),
+// dressed to play (a jersey with 23 front and back, shorts, high-tops), and
+// jointed all over so a dunk can run, jump, tuck, spin and slam: every limb
+// is two segments of a fixed length (upper arm and forearm, thigh and shin)
+// laid by two-bone IK toward where the world wants the hand or the ankle,
+// so an arm never stretches (Steve, on the 2D mock-up: the arms "must not
+// stretch awkwardly"); a target out of reach leaves the limb straight,
+// pointing at it. Built one unit tall facing +z, its left +x, like the
+// golfer; the world scales it to a person's height. makeGolfer is unchanged.
+
+export interface DunkerPose {
+  // The hips' centre (units, the figure's own frame: feet at y 0).
+  pelvis: THREE.Vector3;
+  // The chest from the hips: lean forward (+), turn left (+), bend to its left (+).
+  lean: number;
+  twist: number;
+  bend: number;
+  // The head: + looks down.
+  look: number;
+  // Where the palms and the ankles go (units, the figure's frame).
+  handL: THREE.Vector3;
+  handR: THREE.Vector3;
+  footL: THREE.Vector3;
+  footR: THREE.Vector3;
+  // The feet: + points the toes down (in the air).
+  toe: number;
+}
+
+export interface Dunker {
+  g: THREE.Group;
+  pose(p: DunkerPose): void;
+  // After pose(): where a palm and a shoulder are, in the figure's frame.
+  hand(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3;
+  shoulder(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3;
+}
+
+// The figure's numbers (units of its height).
+export const DUNKER = {
+  upperArm: 0.17,
+  foreArm: 0.19,
+  thigh: 0.245,
+  shin: 0.235,
+  hip: 0.525, // the hips' centre standing
+  ankle: 0.045,
+  shoulderY: 0.27, // from the chest's origin
+  chestY: 0.03, // the chest's origin over the hips
+};
+
+export function dunkerStand(): DunkerPose {
+  return {
+    pelvis: new THREE.Vector3(0, DUNKER.hip, 0),
+    lean: 0.05,
+    twist: 0,
+    bend: 0,
+    look: 0,
+    handL: new THREE.Vector3(0.16, 0.5, 0.03),
+    handR: new THREE.Vector3(-0.16, 0.5, 0.03),
+    footL: new THREE.Vector3(0.085, DUNKER.ankle, 0),
+    footR: new THREE.Vector3(-0.085, DUNKER.ankle, 0),
+    toe: 0,
+  };
+}
+
+export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Dunker {
+  const woman = style === 'woman';
+  const g = new THREE.Group();
+  const skin = std(SKIN[tone] ?? SKIN[3], 0.6);
+  const jersey = std(woman ? '#e86a5a' : '#2f80d1', 0.7);
+  const trim = std('#ffffff', 0.6);
+  const shorts = std(woman ? '#2c3a55' : '#1f2a44', 0.75);
+  const sock = std('#ffffff', 0.7);
+  const shoeM = std(woman ? '#ffffff' : '#f4f4f4', 0.4);
+  const sole = std('#c8102e', 0.6);
+  const cap = std(woman ? '#ffffff' : '#20262f', 0.6);
+  const hair = std('#2b211b', 0.9);
+  const D = DUNKER;
+
+  const hips = new THREE.Group();
+  g.add(hips);
+  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.092, 0.11, 14), shorts);
+  pelvis.scale.z = 0.72;
+  pelvis.position.y = -0.005;
+  hips.add(pelvis);
+  const waist = new THREE.Mesh(new THREE.TorusGeometry(0.083, 0.008, 6, 20), trim);
+  waist.rotation.x = Math.PI / 2;
+  waist.scale.y = 0.72;
+  waist.position.y = 0.045;
+  hips.add(waist);
+
+  const chest = new THREE.Group();
+  chest.position.y = D.chestY;
+  hips.add(chest);
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(woman ? 0.092 : 0.1, woman ? 0.078 : 0.082, 0.29, 16), jersey);
+  torso.scale.z = 0.68;
+  torso.position.y = 0.145;
+  chest.add(torso);
+  // The jersey's trim round the neck and the arm holes.
+  const neckTrim = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.008, 6, 16), trim);
+  neckTrim.rotation.x = Math.PI / 2;
+  neckTrim.position.y = 0.288;
+  chest.add(neckTrim);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.07, 10), skin);
+  neck.position.y = 0.31;
+  chest.add(neck);
+  for (const s of [-1, 1]) {
+    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), skin);
+    delt.position.set(s * (woman ? 0.106 : 0.118), D.shoulderY, 0);
+    chest.add(delt);
+    const hole = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 14), trim);
+    hole.rotation.y = Math.PI / 2;
+    hole.position.set(s * (woman ? 0.09 : 0.1), D.shoulderY - 0.02, 0);
+    chest.add(hole);
+  }
+  // 23, front and back.
+  const numTex = ledTexture(numberPixels('23'));
+  const numMat = new THREE.MeshBasicMaterial({ map: numTex, transparent: true, depthWrite: false });
+  const numGeo = new THREE.PlaneGeometry(0.085, 0.07);
+  const front = new THREE.Mesh(numGeo, numMat);
+  front.position.set(0, 0.16, (woman ? 0.092 : 0.1) * 0.68 + 0.002);
+  chest.add(front);
+  const back = new THREE.Mesh(numGeo, numMat);
+  back.position.set(0, 0.17, -(woman ? 0.092 : 0.1) * 0.68 - 0.002);
+  back.rotation.y = Math.PI;
+  chest.add(back);
+
+  // The head, as the golfer's.
+  const head = new THREE.Group();
+  head.position.y = 0.375;
+  chest.add(head);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 12), skin);
+  face.scale.set(0.92, 1.05, 0.95);
+  head.add(face);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.067, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hair);
+  hairCap.position.y = 0.005;
+  hairCap.rotation.x = -0.2;
+  head.add(hairCap);
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), cap);
+  crown.position.y = 0.02;
+  head.add(crown);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.008, 14, 1, false, -Math.PI / 2, Math.PI), cap);
+  brim.position.set(0, 0.03, 0.05);
+  brim.scale.z = 1.3;
+  head.add(brim);
+  if (woman) {
+    const tie = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), hair);
+    tie.position.set(0, 0.03, -0.065);
+    head.add(tie);
+    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.09, 4, 8), hair);
+    tail.position.set(0, -0.025, -0.085);
+    tail.rotation.x = 0.35;
+    head.add(tail);
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), skin);
+  nose.position.set(0, -0.005, 0.064);
+  head.add(nose);
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), skin);
+    ear.position.set(s * 0.062, -0.005, 0);
+    head.add(ear);
+  }
+
+  // The limbs: each segment its true length (no scaling), laid between its
+  // two joints every frame.
+  const seg = (len: number, r0: number, r1: number, m: THREE.Material) => {
+    const geo = new THREE.CylinderGeometry(r1, r0, len, 10);
+    const mesh = new THREE.Mesh(geo, m);
+    g.add(mesh);
+    return mesh;
+  };
+  const ball = (r: number, m: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), m);
+    g.add(mesh);
+    return mesh;
+  };
+  const arm = () => ({
+    upper: seg(D.upperArm, 0.028, 0.024, skin),
+    elbow: ball(0.024, skin),
+    fore: seg(D.foreArm - 0.02, 0.023, 0.019, skin),
+    band: seg(0.03, 0.025, 0.025, trim),
+    hand: ball(0.027, skin),
+  });
+  const leg = () => ({
+    thigh: seg(D.thigh, 0.05, 0.036, skin),
+    short: seg(D.thigh * 0.55, 0.058, 0.05, shorts),
+    knee: ball(0.037, skin),
+    shin: seg(D.shin, 0.034, 0.027, skin),
+    sock: seg(0.07, 0.031, 0.029, sock),
+    shoe: (() => {
+      const s = new THREE.Group();
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.044, 0.115), shoeM);
+      upper.position.set(0, -0.012, 0.03);
+      const soleM = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.014, 0.12), sole);
+      soleM.position.set(0, -0.036, 0.03);
+      s.add(upper, soleM);
+      g.add(s);
+      return s;
+    })(),
+  });
+  const arms = { L: arm(), R: arm() };
+  const legs = { L: leg(), R: leg() };
+
+  const up = new THREE.Vector3(0, 1, 0);
+  const tA = new THREE.Vector3();
+  const lay = (m: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3) => {
+    tA.copy(b).sub(a);
+    const len = tA.length();
+    if (len < 1e-6) return;
+    m.position.copy(a).addScaledVector(tA, 0.5);
+    m.quaternion.setFromUnitVectors(up, tA.divideScalar(len));
+  };
+  // Two-bone IK: from root a toward target t, lengths l1 and l2, the middle
+  // joint bending toward pole; writes the joint and the end.
+  const dir = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const solve = (a: THREE.Vector3, t: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, joint: THREE.Vector3, end: THREE.Vector3) => {
+    dir.copy(t).sub(a);
+    let d = dir.length();
+    if (d < 1e-6) dir.set(0, -1, 0), (d = 1e-6);
+    dir.divideScalar(d);
+    d = Math.max(Math.abs(l1 - l2) + 0.004, Math.min(l1 + l2 - 0.0005, d));
+    const ca = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
+    const sa = Math.sqrt(1 - ca * ca);
+    side.copy(pole).addScaledVector(dir, -pole.dot(dir));
+    if (side.lengthSq() < 1e-8) side.set(0, 0, 1).addScaledVector(dir, -dir.z);
+    side.normalize();
+    joint.copy(a).addScaledVector(dir, l1 * ca).addScaledVector(side, l1 * sa);
+    end.copy(a).addScaledVector(dir, d);
+  };
+
+  const sh = { L: new THREE.Vector3(), R: new THREE.Vector3() };
+  const palm = { L: new THREE.Vector3(), R: new THREE.Vector3() };
+  const joint = new THREE.Vector3();
+  const end = new THREE.Vector3();
+  const pole = new THREE.Vector3();
+  const hipJ = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const gq = new THREE.Quaternion();
+  const fwd = new THREE.Vector3();
+  const bx = new THREE.Vector3();
+  const by = new THREE.Vector3();
+  const basis = new THREE.Matrix4();
+
+  const pose = (p: DunkerPose) => {
+    hips.position.copy(p.pelvis);
+    hips.rotation.set(p.lean * 0.3, p.twist * 0.25, 0, 'YXZ');
+    chest.rotation.set(p.lean * 0.7, p.twist * 0.75, p.bend, 'YXZ');
+    head.rotation.set(p.look - p.lean * 0.5, 0, -p.bend * 0.5);
+    g.updateMatrixWorld(true);
+    const toG = (o: THREE.Object3D, v: THREE.Vector3) => g.worldToLocal(o.localToWorld(v));
+    // The arms: elbows down and back by the side, out and forward overhead.
+    chest.getWorldQuaternion(q);
+    g.getWorldQuaternion(gq).invert();
+    q.premultiply(gq);
+    for (const s of ['L', 'R'] as const) {
+      const sx = s === 'L' ? 1 : -1;
+      toG(chest, sh[s].set(sx * (woman ? 0.106 : 0.118), D.shoulderY, 0));
+      const t = s === 'L' ? p.handL : p.handR;
+      const high = Math.max(0, Math.min(1, (t.y - sh[s].y + 0.05) / 0.25));
+      pole.set(sx * (0.6 + 0.3 * high), -0.45 + 0.5 * high, -0.6 + 0.85 * high).applyQuaternion(q);
+      solve(sh[s], t, D.upperArm, D.foreArm, pole, joint, end);
+      const a = arms[s];
+      lay(a.upper, sh[s], joint);
+      a.elbow.position.copy(joint);
+      tmp.copy(end).sub(joint).normalize();
+      const wrist = tmp.clone().multiplyScalar(D.foreArm - 0.02).add(joint);
+      lay(a.fore, joint, wrist);
+      lay(a.band, tmp.clone().multiplyScalar(D.foreArm - 0.05).add(joint), wrist);
+      a.hand.position.copy(end);
+      palm[s].copy(end);
+    }
+    // The legs: knees forward.
+    for (const s of ['L', 'R'] as const) {
+      const sx = s === 'L' ? 1 : -1;
+      toG(hips, hipJ.set(sx * 0.082, -0.01, 0));
+      const t = s === 'L' ? p.footL : p.footR;
+      pole.set(sx * 0.15, 0, 1).applyQuaternion(hips.quaternion);
+      solve(hipJ, t, D.thigh, D.shin, pole, joint, end);
+      const l = legs[s];
+      lay(l.thigh, hipJ, joint);
+      lay(l.short, hipJ, tmp.copy(joint).sub(hipJ).multiplyScalar(0.55).add(hipJ));
+      l.knee.position.copy(joint);
+      lay(l.shin, joint, end);
+      lay(l.sock, tmp.copy(joint).sub(end).normalize().multiplyScalar(0.07).add(end), end);
+      // The shoe under the ankle, square to the shin and pointing the way
+      // the figure faces, toes down in the air.
+      const shin = tmp.copy(end).sub(joint).normalize();
+      fwd.set(0, 0, 1).applyQuaternion(hips.quaternion);
+      fwd.addScaledVector(shin, -fwd.dot(shin)).normalize();
+      fwd.applyAxisAngle(bx.crossVectors(fwd, shin).normalize(), p.toe).normalize();
+      by.copy(shin).negate();
+      bx.crossVectors(by, fwd).normalize();
+      l.shoe.position.copy(end);
+      l.shoe.quaternion.setFromRotationMatrix(basis.makeBasis(bx, by, bx.clone().cross(by)));
+    }
+  };
+
+  g.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
+  });
+  front.castShadow = back.castShadow = false;
+  pose(dunkerStand());
+  return {
+    g,
+    pose,
+    hand: (s, out) => out.copy(palm[s]),
+    shoulder: (s, out) => out.copy(sh[s]),
+  };
+}
+
+// A jersey number in the smooth font, clear round it.
+function numberPixels(text: string): Pixels {
+  const glyphs = [...text].map((c) => drawGlyph(c, 'none', '#ffffff', true));
+  const w = glyphs.reduce((a, gl) => a + gl.w, 0);
+  const h = glyphs[0].h;
+  const data = new Uint8Array(w * h * 4);
+  let x0 = 0;
+  for (const gl of glyphs) {
+    for (let y = 0; y < h; y++) data.set(gl.data.subarray(y * gl.w * 4, (y + 1) * gl.w * 4), (y * w + x0) * 4);
+    x0 += gl.w;
+  }
+  return { w, h, data, smooth: true, k: glyphs[0].k };
 }

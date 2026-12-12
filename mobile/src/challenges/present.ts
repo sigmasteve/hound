@@ -239,6 +239,10 @@ export function toChallengeCard(
     // The rounds live in threept_rounds, on the detail screen.
     stat = '25';
     statLabel = 'balls in 60 s · best round a day counts';
+  } else if (challenge.kind === 'dunk') {
+    // The rounds live in dunk_rounds, on the detail screen.
+    stat = '3';
+    statLabel = 'dunks a round · best two count';
   } else if (challenge.kind === 'shootout') {
     // The goals live in shootout_players, on the detail screen.
     stat = '20';

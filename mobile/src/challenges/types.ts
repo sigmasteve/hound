@@ -44,7 +44,9 @@ export type ChallengeKind =
   // Cricket Nets (0374/0375): Global only, an over a day.
   | 'nets'
   // The 3-Point Contest (0381/0382): Global, a round a day round the arc.
-  | 'threept';
+  | 'threept'
+  // Hound Dunk (0383/0384): a Global or anyone's game, three dunks a round.
+  | 'dunk';
 
 // A hunt has exactly one Hunter and one or more Hunted — never set for
 // any other challenge kind. 'zombie' is a one-way transition a Hunted
