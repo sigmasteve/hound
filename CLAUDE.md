@@ -263,7 +263,9 @@ cached). H-O-R-S-E's gym (maple floor, block walls) and street (the lot's
 stalls, wheel stops, arrows, light poles and cars on wheels; curbs, the road's
 double yellow and a crosswalk; brick gym with a stone-framed window and glass
 doors; windowed buildings and a skyline; sun shadows) use it first; a new 3D
-world uses it rather than flat colours. `disposeTree` frees each material's
+world uses it rather than flat colours. Tinted surfaces (texKit's `Tint`s, made once a session) are
+light grey patterns for a material's colour to tint, so a themed world (Fetch Trail)
+keeps its colours; `tintTex` clones one with its own repeat and offset. `disposeTree` frees each material's
 map and normal map, arrays too.
 How to play in 3D (`horse3d/howTo.tsx`).
 
@@ -878,7 +880,17 @@ saved with 0 m). Every 3D shape in the trail world is made once and shared
 (`sg()` in trailWorld.ts) and a thing's own materials are freed in
 `take()`: each treat, bush and sign used to build its own, nothing freed
 them, and a long run (20,000 shapes by 5.7 km) ran an iPad out of memory.
-New trail objects use `this.sg(...)`, never a bare `new THREE.*Geometry`. Admin → Overview →
+New trail objects use `this.sg(...)`, never a bare `new THREE.*Geometry`. Surfaces have texture (Steve, Dec 2026: "start with Fetch trail first
+because of the complexity and because it's used the most"): texKit's tinted
+surfaces (`groundTint`, `tuftTint`, `dirtTint`, `leafTint`, `barkTint`,
+`waterTint`: light grey patterns the theme's colour tints, so one set serves
+every trail theme) on the ground (it has UVs, in 8 m tiles), the grass edges,
+the dirt path (grain, pebbles, two ruts, now and then paw prints), the
+streams (flowing), the trees' bark and leaves, the bushes and palms, and the
+city's buildings (texKit's `facade`, a bay of windows a side). The textures
+slide with the run (`scrolls`: offset per meter) so nothing drifts under your
+hound. Props' materials are made once a world and shared (`pm`, `barkOf`,
+`leavesOf`): each theme change used to make new ones for every tree. Admin → Overview →
 Hound → Fetch Trail (`admin_fetch_overview`: Golden Bones used, by whom,
 the Bones, how much further, packs opened and bought from a run).
 
