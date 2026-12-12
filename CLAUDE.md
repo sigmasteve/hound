@@ -426,6 +426,27 @@ pieces drawn as hounds standing on their squares and hit-tested before the
 square under them. The server holds the rules (`chess_legal`, a PL/pgSQL
 engine checked against the standard perft counts in test 128) and sends
 the moves you may make; the app never decides what's legal.
+In 3D (0380; Steve, Dec 2026: "Can we make Chess more 3D as well";
+"ability to switch between Hound and Marble, build 3D Chess"): on a 1.3.0
+build (`HAS_3D`) by default for a game (the puzzle keeps the 2D board), a 3D
+switch in the header kept on the phone (`hound.chess.3d`), 2D before.
+`chess3d/chessWorld.ts` (plain three.js behind `Chess3D.tsx`'s lazy
+require): the board seen from behind your side in its frame on the grass,
+files and ranks on the frame in the smooth font, the stand past the far end
+(the clock sits over its top; `fit()` keeps the board between the clock and
+the set's pill), fans who cheer a mate. Two sets (`chess3d/pieces.ts`), the
+pill under the board kept on the phone (`hound.chess.set`): Hound (the 2D
+hounds made solid: puppy pawns, leaping-hound knights, a doghouse rook, a
+bishop's hat, gold crowns) on a wooden board, or Marble (turned pieces in
+veined white and black marble, texKit's `marbleTex`, a carved horse's head)
+on white and green marble. A move slides (a knight hops), a taken piece is
+knocked off and tumbles, a pawn that promotes turns into its piece; resting
+pieces are see-through with the 2D's tag over one of each kind. A tap is
+read through the 3D camera (`pick()`: your piece hit, else the square under
+the finger; theirs to take). Only the picture: the server decides every
+move. `note_chess_view` keeps each person's view and set; Admin → Hound
+Chess shows who plays in 3D, Hound or Marble (`admin_chess_view_overview`),
+and How to play (`chess3d/howTo.tsx`, over the board in a game, 2D and 3D).
 
 Punt, Pass & Kick (0297/0298, `FootballScreen.tsx`, kind `football`,
 Global-first like the Shootout) has Breakaway built in. Each day: three
@@ -610,7 +631,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball and H-O-R-S-E) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E and Hound Chess) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -1121,7 +1142,7 @@ Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 (`nets/howTo.tsx`, over the pitch while ready, after the day's lesson), and in
 3D the Shootout (`shootout/howTo.tsx`), Golf (`golf3d/howTo.tsx`), the
 Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
-have one. Steve: every new interactive game gets one.
+have one, and Hound Chess (`chess3d/howTo.tsx`, in a game). Steve: every new interactive game gets one.
 
 ## Miles challenges
 

@@ -321,3 +321,45 @@ export function chessSummary(o: ChessOverview): string {
   if (o.live + o.waiting + o.finished === 0) return 'No games yet';
   return `${o.live} live · ${o.players7d} moved this week · ${o.puzzlesSolved7d} puzzles solved`;
 }
+
+// ── The board in 3D (0380): each phone's view and set, noted for Admin ──
+
+export type ChessViewNote = { view: '2d' | '3d'; set: 'hound' | 'marble' };
+
+// opened: the board was opened (else a switch). Quiet: a server without
+// 0380 changes nothing.
+export function noteChessView(v: ChessViewNote, opened: boolean) {
+  rpc('note_chess_view', { p_view: v.view, p_set: v.set, p_opened: opened }).catch(() => {});
+}
+
+export interface ChessViewOverview {
+  people: number;
+  tried3d: number;
+  now3d: number;
+  now2d: number;
+  hound: number;
+  marble: number;
+  triedMarble: number;
+  opens: number;
+  activeWeek: number;
+}
+
+export async function getChessViewOverview(): Promise<ChessViewOverview | null> {
+  try {
+    const d = await rpc<any>('admin_chess_view_overview', {});
+    const n = (k: string) => Number(d?.[k] ?? 0);
+    return {
+      people: n('people'),
+      tried3d: n('tried_3d'),
+      now3d: n('now_3d'),
+      now2d: n('now_2d'),
+      hound: n('hound'),
+      marble: n('marble'),
+      triedMarble: n('tried_marble'),
+      opens: n('opens'),
+      activeWeek: n('active_week'),
+    };
+  } catch {
+    return null;
+  }
+}

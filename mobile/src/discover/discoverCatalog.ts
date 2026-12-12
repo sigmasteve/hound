@@ -187,7 +187,7 @@ export const NO_FILTERS: Filters = { query: '', format: [], counts: [], players:
 
 // The challenges you play in 3D on Hound 1.3.0 (HAS_3D): their own 3D
 // screens, a 3D switch kept on the phone (Putt-Putt is 3D only).
-export const THREE_D_KINDS: ReadonlySet<ChallengeKind> = new Set<ChallengeKind>(['golf', 'puttputt', 'ramproll', 'pinball', 'range', 'bowling', 'shootout', 'breakaway', 'derby', 'baseball', 'horse']);
+export const THREE_D_KINDS: ReadonlySet<ChallengeKind> = new Set<ChallengeKind>(['golf', 'puttputt', 'ramproll', 'pinball', 'range', 'bowling', 'shootout', 'breakaway', 'derby', 'baseball', 'horse', 'chess']);
 
 export function isFiltered(f: Filters): boolean {
   return !!f.query.trim() || f.threeD || f.format.length + f.counts.length + f.players.length + f.level.length > 0;

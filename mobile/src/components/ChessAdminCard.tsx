@@ -5,7 +5,8 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getChessOverview, getChessUndoOverview, type ChessOverview, type ChessUndoOverview } from '../challenges/chessApi';
+import { getChessOverview, getChessUndoOverview, getChessViewOverview, type ChessOverview, type ChessUndoOverview, type ChessViewOverview } from '../challenges/chessApi';
+import { HowToPlayAdminLine } from './HowToPlay';
 
 // Admin → Hound Chess (0238): games with friends and the bot, how they
 // end, how often steps keep a piece resting, missed turns, and the puzzle
@@ -16,11 +17,14 @@ export function ChessAdminCard({ onChanged }: { onChanged?: (o: ChessOverview) =
   const [data, setData] = useState<ChessOverview | null>(null);
   // Undo (0258).
   const [undos, setUndos] = useState<ChessUndoOverview | null>(null);
+  // The board in 3D (0380): who plays in 3D, Hound or Marble.
+  const [views, setViews] = useState<ChessViewOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       getChessUndoOverview().then(setUndos);
+      getChessViewOverview().then(setViews);
       getChessOverview()
         .then((d) => {
           setData(d);
@@ -61,6 +65,14 @@ export function ChessAdminCard({ onChanged }: { onChanged?: (o: ChessOverview) =
               ],
             ] as [string, string][])
           : []),
+        ...(views && views.people
+          ? ([
+              [
+                'The board in 3D',
+                `${views.now3d} play in 3D (${views.hound} Hound, ${views.marble} Marble) · ${views.now2d} in 2D · ${views.tried3d} have tried 3D, ${views.triedMarble} Marble · ${views.activeWeek} opened it this week`,
+              ],
+            ] as [string, string][])
+          : []),
         ['This week', `${data.players7d} ${data.players7d === 1 ? 'player' : 'players'} · ${data.moves7d} moves · ${data.autoMoves7d} played by Hound (missed turns)`],
         [
           'Steps at work this week',
@@ -91,6 +103,7 @@ export function ChessAdminCard({ onChanged }: { onChanged?: (o: ChessOverview) =
           </View>
         ))
       )}
+      <HowToPlayAdminLine game="chess" />
     </Card>
   );
 }
