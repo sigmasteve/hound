@@ -11,7 +11,7 @@ import { getGolferOverview, type GolferOverview } from '../three/golferPref';
 // a man or a woman over their hound (everyone starts with the hound), the
 // skin tones picked, which game they picked it in, and changes this week.
 
-const GAME: Record<string, string> = { golf: 'Golf', puttputt: 'Putt-Putt', range: 'Hound Range', derby: 'the Derby', baseball: 'Baseball', horse: 'H-O-R-S-E', threept: '3-Point Contest' };
+const GAME: Record<string, string> = { golf: 'Golf', puttputt: 'Putt-Putt', range: 'Hound Range', derby: 'the Derby', baseball: 'Baseball', horse: 'H-O-R-S-E', threept: '3-Point Contest', dunk: 'Hound Dunk' };
 
 export function GolferAdminCard({ onChanged }: { onChanged?: (o: GolferOverview) => void }) {
   const { colors, text } = useTheme();

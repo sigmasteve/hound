@@ -11,7 +11,7 @@ import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 // The kinds that work with an open-ended crowd — the same list
 // publish_global_challenge enforces server-side. Chase, Tag, and
 // Tic-Tac-Go all depend on a small, known group.
-export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'threept', 'titlebout', 'slots', 'longshot', 'bullseye'];
+export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'threept', 'dunk', 'titlebout', 'slots', 'longshot', 'bullseye'];
 
 // How long after the start people can still join. 'start' closes
 // joining the moment it begins (only offered for a future start); 'end'
@@ -221,6 +221,14 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     kind: 'threept',
     durationDays: 7,
     blurb: 'A week of 3-point shooting for everyone: five racks round the arc, 60 seconds, money balls worth 2 and a money rack of your pick. One round a day is free, Move points open two more. Your best round each day counts.',
+    joinWindow: '3',
+  },
+  {
+    id: 'dunk-contest',
+    name: 'Hound Dunk',
+    kind: 'dunk',
+    durationDays: 7,
+    blurb: 'A week-long dunk contest for everyone: swipe on the beat for tomahawks, windmills and 360s while five judges hold up their cards. Three dunks a round, the best two count. One round a day is free and Move points open more; your best round each day adds up.',
     joinWindow: '3',
   },
   {

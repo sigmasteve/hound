@@ -34,6 +34,7 @@ export type PendingActionKind =
   | 'breakawayRun'
   | 'netsOver'
   | 'threeptRound'
+  | 'dunkRound'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -84,6 +85,7 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'breakaway' &&
     challenge.kind !== 'nets' &&
     challenge.kind !== 'threept' &&
+    challenge.kind !== 'dunk' &&
     challenge.kind !== 'bout' &&
     challenge.kind !== 'titlebout' &&
     challenge.kind !== 'roulette' &&
@@ -171,6 +173,8 @@ export interface PendingActionsInput {
   netsReady?: Map<string, number>;
   // The 3-Point Contest (0382): rounds left today (only on a build with 3D).
   threeptReady?: Map<string, number>;
+  // Hound Dunk (0384): rounds left today.
+  dunkReady?: Map<string, number>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -224,6 +228,7 @@ export function computePendingActions({
   breakawayReady = new Map(),
   netsReady = new Map(),
   threeptReady = new Map(),
+  dunkReady = new Map(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -506,6 +511,16 @@ export function computePendingActions({
           challengeId: c.id,
           challengeName: c.name,
           kind: 'threeptRound',
+          label: `${ready} ${ready === 1 ? 'round' : 'rounds'} left today in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'dunk') {
+      const ready = dunkReady.get(c.id) ?? 0;
+      if (ready > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'dunkRound',
           label: `${ready} ${ready === 1 ? 'round' : 'rounds'} left today in ${c.name}`,
         });
       }

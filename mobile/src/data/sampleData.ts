@@ -92,6 +92,7 @@ export type ChallengeKind =
   | 'breakaway'
   | 'nets'
   | 'threept'
+  | 'dunk'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -370,6 +371,14 @@ export const CHALLENGE_TYPES: {
     tint: '#5a2f12',
     iconColor: '#ffd2a8',
   },
+  // A Global or anyone's game (0384_dunk_contest.sql): the dunk contest.
+  {
+    id: 'dunk',
+    name: 'Hound Dunk',
+    desc: 'A dunk contest in 3D on Hound 1.3.0. Pick a dunk, swipe up as the ring closes to jump, then swipe each arrow on its beat in the air: tomahawks, windmills, 360s and one from the free-throw line. Five judges score it. Three dunks a round, the best two count; your best round each day adds up, and Move points open more rounds.',
+    tint: '#3a1d5c',
+    iconColor: '#e2c8ff',
+  },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {
     id: 'titlebout',
@@ -447,7 +456,7 @@ export const CHALLENGE_GROUPS: {
   sub: string;
   sections: { title?: string; kinds: ChallengeKind[] }[];
 }[] = [
-  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'range', 'ramproll', 'pinball', 'hoops', 'baseball', 'horse'] }] },
+  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'range', 'dunk', 'ramproll', 'pinball', 'hoops', 'baseball', 'horse'] }] },
   { id: 'one', label: 'One on one', chip: '1 on 1', sub: 'You against one friend, turn by turn.', sections: [{ kinds: ['chess', 'tictacgo', 'rally', 'bout', 'pinball'] }] },
   {
     id: 'group',

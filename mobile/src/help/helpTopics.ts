@@ -596,6 +596,21 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       ],
     },
     {
+      id: 'dunk',
+      section: 'challenges',
+      title: 'Hound Dunk',
+      summary: 'A dunk contest: swipe on the beat, five judges score it. Three dunks a round, the best two count.',
+      steps: [
+        'A Global Hound Challenge, or one you start yourself, with friends or for a community (Create → Play it yourself). It plays in 3D, on Hound 1.3.0 or later.',
+        'Pick a dunk and tap Go. Your dunker runs in from the top of the key: swipe up as the ring closes to jump. Any swipe up jumps, but early leaves from too far out and lands short, and late runs under the rim.',
+        'In the air, swipe each arrow as its ring closes: the Tomahawk is left then down, the 360 left, right, down, and the Windmill a circle. Miss one, or go the wrong way, and it comes off the rim; the moves still play, so it’s practice.',
+        'Five judges hold up cards from 6 to 10 for a dunk that goes down (4 to 10 for a miss). Harder dunks and better timing score more; the dunk of the day, the same for everyone, scores ×1.5.',
+        'A round is three dunks and the best two count. One round a day is free, and every 1,500 Move points opens another, up to 3. 1,500 strength Move points give you Big hops (more time on every swipe) and 1,500 cardio Hang time (a slower beat in the air). Move points are your steps plus every workout and activity.',
+        'When a sponsor presents it, a visit to their page parks their car under the rim for the day: jump it and make the dunk for +3.',
+        'Each day counts your best round, and the board adds the days. A Global pays 1st 500 Bones, 2nd 300, 3rd 200 and 4th to 10th 100 each (the game can set its own); one with friends ranks you for the places.',
+      ],
+    },
+    {
       id: 'shootout',
       section: 'challenges',
       title: 'Hound Shootout',

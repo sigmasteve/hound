@@ -169,6 +169,8 @@ import { getBkBoard, getBkState, runsReady as bkRunsReady } from '../challenges/
 import { getNetsBoard, getNetsState, oversReady as netsOversReady } from '../challenges/netsApi';
 import { NetsPreview, netsHeadline, type PrimaryNets } from '../home/NetsPreview';
 import { ThreePtPreview, threePtHeadline, type PrimaryThreePt } from '../home/ThreePtPreview';
+import { getDunkBoard, getDunkState, roundsReady as dunkRoundsReady } from '../challenges/dunkApi';
+import { DunkPreview, dunkHeadline, type PrimaryDunk } from '../home/DunkPreview';
 import { BreakawayPreview, breakawayHeadline, type PrimaryBreakaway } from '../home/BreakawayPreview';
 import { HAS_3D } from '../health/nativeBuild';
 import { HorseBoard, horseCourt } from '../components/HorseCard';
@@ -671,6 +673,7 @@ function heroCopy(
   range: PrimaryRange | null = null,
   nets: PrimaryNets | null = null,
   threept: PrimaryThreePt | null = null,
+  dunk: PrimaryDunk | null = null,
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
@@ -753,6 +756,9 @@ function heroCopy(
   }
   if (challenge.kind === 'threept') {
     return { eyebrow, headline: threePtHeadline(challenge.name, threept) };
+  }
+  if (challenge.kind === 'dunk') {
+    return { eyebrow, headline: dunkHeadline(challenge.name, dunk) };
   }
   if (challenge.kind === 'pinball') {
     return { eyebrow, headline: pinballPrimaryHeadline(challenge.name, pinball, stepsWord(challenge)) };
@@ -1714,6 +1720,7 @@ export function HomeScreen({
   const [primaryBreakaway, setPrimaryBreakaway] = useState<PrimaryBreakaway | null>(null);
   const [primaryNets, setPrimaryNets] = useState<PrimaryNets | null>(null);
   const [primaryThreePt, setPrimaryThreePt] = useState<PrimaryThreePt | null>(null);
+  const [primaryDunk, setPrimaryDunk] = useState<PrimaryDunk | null>(null);
   const [primaryPinball, setPrimaryPinball] = useState<PrimaryPinball | null>(null);
   const [primaryRange, setPrimaryRange] = useState<PrimaryRange | null>(null);
   const [primaryBout, setPrimaryBout] = useState<BoutLive | null>(null);
@@ -2747,6 +2754,14 @@ export function HomeScreen({
       } else {
         setPrimaryThreePt(null);
       }
+      if (primaryResult?.challenge.kind === 'dunk') {
+        const dId = primaryResult.challenge.id;
+        Promise.all([getDunkState(dId).catch(() => null), getDunkBoard(dId, 'top').catch(() => null)]).then(([state, board]) => {
+          if (!cancelled) setPrimaryDunk({ state, board });
+        });
+      } else {
+        setPrimaryDunk(null);
+      }
       if (primaryResult?.challenge.kind === 'pinball') {
         const nId = primaryResult.challenge.id;
         Promise.all([getPinballState(nId).catch(() => null), getPinballBoard(nId, 'top').catch(() => null)]).then(([state, board]) => {
@@ -2941,6 +2956,17 @@ export function HomeScreen({
                 .catch(() => 0),
             ]),
         );
+        // Hound Dunk (0384): rounds left today, only on a build with 3D.
+        const dunkEntriesP = Promise.all(
+          activeResults
+            .filter((r) => HAS_3D && r.challenge.kind === 'dunk')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getDunkState(r.challenge.id)
+                .then(dunkRoundsReady)
+                .catch(() => 0),
+            ]),
+        );
         // Bullseye (0249): arrows ready to shoot.
         const bullseyeEntriesP = Promise.all(
           activeResults
@@ -3096,6 +3122,7 @@ export function HomeScreen({
         const breakawayMap = new Map((await breakawayEntriesP).filter(([, n]) => n > 0));
         const netsMap = new Map((await netsEntriesP).filter(([, n]) => n > 0));
         const threeptMap = new Map((await threeptEntriesP).filter(([, n]) => n > 0));
+        const dunkMap = new Map((await dunkEntriesP).filter(([, n]) => n > 0));
         const pinballMap = new Map((await pinballEntriesP).filter(([, n]) => n > 0));
         const rangeMap = new Map((await rangeEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
@@ -3142,6 +3169,7 @@ export function HomeScreen({
             breakawayReady: breakawayMap,
             netsReady: netsMap,
             threeptReady: threeptMap,
+            dunkReady: dunkMap,
             pinballReady: pinballMap,
             rangeReady: rangeMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),
@@ -3304,6 +3332,7 @@ export function HomeScreen({
         primaryRange,
         primaryNets,
         primaryThreePt,
+        primaryDunk,
       )
     : null;
   // The one Tag-specific override of heroCopy's own headline — everyone
@@ -4725,6 +4754,17 @@ export function HomeScreen({
                 onPlay={() => {
                   setOpenTile(null);
                   onOpenAction(['ThreePt', { challengeId: primary.challenge.id }]);
+                }}
+              />
+            ) : primary.challenge.kind === 'dunk' ? (
+              <DunkPreview
+                name={primary.challenge.name}
+                f={primaryDunk}
+                sw={stepsWord(primary.challenge)}
+                onOpen={sheetOpenPrimary}
+                onPlay={() => {
+                  setOpenTile(null);
+                  onOpenAction(['Dunk', { challengeId: primary.challenge.id }]);
                 }}
               />
             ) : primary.challenge.kind === 'pinball' ? (
