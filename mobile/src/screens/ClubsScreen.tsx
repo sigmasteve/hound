@@ -252,7 +252,6 @@ export function ClubsScreen({
 
       {part === 'clubs' && (
         <>
-          <PackActivitiesCard list={packActivities} onOpen={onOpenPackFun} onStart={onStartPackFun} />
           {invites.length > 0 && (
             <Card style={[{ gap: 0 }, styles.featured]} elevated={false}>
               <Text style={[styles.kicker, { color: colors.accentActive }]}>CLUB INVITES</Text>
@@ -396,6 +395,9 @@ export function ClubsScreen({
               )}
             </Card>
           )}
+
+          {/* Pack Activities under Find a club, so the clubs lead the tab (Steve, Dec 2026). */}
+          <PackActivitiesCard list={packActivities} onOpen={onOpenPackFun} onStart={onStartPackFun} />
 
           <ClubJoinCard onJoined={onOpenClub} />
           <View style={styles.hintRow}>
