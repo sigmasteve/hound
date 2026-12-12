@@ -6,7 +6,7 @@ import { DUNKER, dunkerStand, makeDunker, type Dunker } from '../three/golfer3d'
 import type { GolferPref } from '../three/golferPref';
 import { HorseWorld, type HorseView3D } from '../horse3d/horseWorld';
 import { RIM, fovFor, type V3 } from '../horse3d/geom';
-import { CAR_Z, DEFAULT_DUNK_RULES, RUN_FROM_Z, RUN_MS, apexFt, dunkDef, hangMs, leadMs, madeDunk, takeZ, type DunkDef, type DunkId } from './rules';
+import { CAR_Z, DEFAULT_DUNK_RULES, RUN_FROM_Z, RUN_MS, SLAM_MS, apexFt, dunkDef, hangMs, leadMs, madeDunk, takeZ, type DunkDef, type DunkId } from './rules';
 import type { DunkView } from './geom';
 
 export type { DunkView };
@@ -54,8 +54,8 @@ const hash = (i: number) => ((i * 2654435761) % 1000) / 1000;
 const PH = 6.2;
 const HS = 2.6;
 const BALL_R = 0.4;
-// The slam: the last 300 ms before landAt.
-const SLAM = 300;
+// The slam: the last 300 ms before landAt, from the last swipe's beat.
+const SLAM = SLAM_MS;
 // Made: hanging on the rim, then the drop.
 const HANG = 520;
 
@@ -162,6 +162,7 @@ interface Plan {
   takeAt: number;
   landAt: number;
   T: number;
+  R: number; // the rise: to the top of the jump on the first beat (leadMs)
   z0: number;
   z1: number;
   A: number;
@@ -187,6 +188,16 @@ export class DunkWorld extends HorseWorld {
   private snapped = false;
   private camTarget = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
   private rim: THREE.Object3D[] = [];
+  // The take-off spot on the floor: it lights up as the dunker gets there,
+  // green on the beat (Steve, Dec 2026: "it's hard to know when to jump").
+  private takeMark = new THREE.Mesh(
+    new THREE.RingGeometry(1.05, 1.5, 48),
+    new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  private takeDot = new THREE.Mesh(
+    new THREE.CircleGeometry(0.55, 32),
+    new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+  );
   private rimShake = 0;
   private rimBend = 0;
   private netT = -1e9; // when the ball went through
@@ -245,6 +256,13 @@ export class DunkWorld extends HorseWorld {
     this.buildCar();
     this.buildJudges();
     this.buildSideStand();
+    for (const m of [this.takeMark, this.takeDot]) {
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(0, 0.035, 10);
+      m.renderOrder = 2;
+      m.visible = false;
+      this.root.add(m);
+    }
     this.root.add(this.sponsorGroup);
     this.setBoard(['DUNK 1 OF 3', 'SCORE 0']);
   }
@@ -633,8 +651,8 @@ export class DunkWorld extends HorseWorld {
     // The beat in the air: from the beats, else from the hang, else the rules'.
     let beat = DEFAULT_DUNK_RULES.beatMs;
     if (v.beats.length > 1) beat = v.beats[1].at - v.beats[0].at;
-    else if (v.landAt != null && d.seq.length) {
-      const b = (v.landAt - v.takeAt - leadMs(d, car) - 300) / d.seq.length;
+    else if (v.landAt != null && d.seq.length > 1) {
+      const b = (v.landAt - v.takeAt - leadMs(d, car) - SLAM) / (d.seq.length - 1);
       if (b > 300 && b < 1200) beat = b;
     }
     const landAt = v.landAt ?? v.takeAt + hangMs(d, car, beat);
@@ -648,7 +666,8 @@ export class DunkWorld extends HorseWorld {
       let z1 = z0 - (zt - (RIM.z + 1.3));
       if (!car) z1 = Math.max(z1, RIM.z + 0.95);
       const T = Math.max(400, landAt - v.takeAt);
-      p = { key, d, car, beat, t0: v.t0, takeAt: v.takeAt, landAt, T, z0, z1, A: apexFt(d, car, v.take) * (late ? 0.62 : 1), made: false, miss: null, moves: [], off: [] };
+      const R = Math.max(200, Math.min(leadMs(d, car), T - SLAM));
+      p = { key, d, car, beat, t0: v.t0, takeAt: v.takeAt, landAt, T, R, z0, z1, A: apexFt(d, car, v.take) * (late ? 0.62 : 1), made: false, miss: null, moves: [], off: [] };
       this.plan = p;
     }
     // What each swipe did (they keep coming in while it flies).
@@ -675,7 +694,7 @@ export class DunkWorld extends HorseWorld {
     const u = clamp01(tau / p.T);
     const z = p.z0 + (p.z1 - p.z0) * (0.55 * u + 0.45 * (1 - (1 - u) * (1 - u)));
     const A = this.dunker ? p.A : p.A + 1.1;
-    const R = Math.min(480, 0.4 * p.T);
+    const R = p.R;
     const s0 = p.T - SLAM;
     let y: number;
     if (tau < R) y = A * (1 - (1 - tau / R) ** 2);
@@ -690,7 +709,7 @@ export class DunkWorld extends HorseWorld {
   private trick(p: Plan, tau: number): Pose {
     const keys = DANCE[p.d.id];
     const dur = Math.min(0.8 * p.beat, 460);
-    const R = Math.min(480, 0.4 * p.T);
+    const R = p.R;
     // Rising from the gather at the chest into the first key.
     const k0 = keys[0];
     let cur: Key = k0;
@@ -823,6 +842,7 @@ export class DunkWorld extends HorseWorld {
       pose = this.gather(pose, gk);
       stage = 'run';
       camStage = 'run';
+      this.showTakeMark(zt, toTake);
     } else {
       tau = now - p.takeAt;
       if (tau < p.T) {
@@ -904,6 +924,7 @@ export class DunkWorld extends HorseWorld {
       }
     }
     this.lastPos = { x, z };
+    if (stage !== 'run' || v.phase === 'idle') this.showTakeMark(0, null);
 
     // The make, as the ball goes through: the net, the rim, the fans.
     if (p && now >= p.landAt && this.landedKey !== p.key) {
@@ -960,6 +981,27 @@ export class DunkWorld extends HorseWorld {
     this.setCards(v.cards, p?.landAt ?? v.landAt, now);
 
     this.camera(dt, camera, w, h, camStage, p, x, y, z, tau, after);
+  }
+
+  // The take-off spot: faint as the run starts, brighter as the dunker nears
+  // it, pulsing, and green in the window either side of the beat.
+  private showTakeMark(z: number, toTake: number | null) {
+    const on = toTake != null && toTake > -250;
+    this.takeMark.visible = on;
+    this.takeDot.visible = on;
+    if (!on) return;
+    const near = smooth(1 - toTake! / 1200);
+    const inWin = Math.abs(toTake!) < 175;
+    const col = inWin ? '#3ddc84' : '#ffd24a';
+    for (const m of [this.takeMark, this.takeDot]) {
+      m.position.z = z;
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.color.set(col);
+      mat.opacity = (m === this.takeDot ? 0.45 : 0.9) * (0.3 + 0.7 * near);
+    }
+    // The ring closes onto the dot as the beat comes, like the screen's.
+    const k = 1 + 1.4 * clamp01(toTake! / 900);
+    this.takeMark.scale.setScalar(k * (1 + 0.04 * Math.sin(this.t * 14)));
   }
 
   // A point of the choreography (the person's units, the dunker's frame) in

@@ -38,6 +38,7 @@ import {
   DUNKS_A_ROUND,
   LINE_PX,
   RUN_MS,
+  STEP_TICKS_MS,
   TURN_FIRE,
   TURN_LIFT,
   beatFor,
@@ -161,6 +162,7 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
     landAt: null as number | null,
     made: null as boolean | null,
     cards: null as number[] | null,
+    ticks: 0, // the take-off's step ticks given so far
   });
   // The phase as the swipes and timers see it, set with the state in one go.
   const phaseRef = useRef<Phase>('ready');
@@ -308,6 +310,13 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
     const id = setInterval(() => {
       const now = Date.now();
       const x = d.current;
+      // "Step, step, jump": a tick on each of the last two steps.
+      if (phaseRef.current === 'run') {
+        while (x.ticks < STEP_TICKS_MS.length && now >= takeBeat() - STEP_TICKS_MS[x.ticks]) {
+          x.ticks += 1;
+          buzz('light');
+        }
+      }
       if (phaseRef.current === 'run' && now > takeBeat() + win() + 250) jump(now);
       if (phaseRef.current === 'air') {
         while (x.hits.length < x.beats.length && now > x.beats[x.hits.length].at + win() + 60) {
@@ -389,6 +398,7 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
       x.dunk = pick;
       x.car = carOn && jumpCar;
       x.t0 = Date.now();
+      x.ticks = 0;
       x.takeAt = null;
       x.take = null;
       x.early = false;
@@ -521,7 +531,14 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
     prompt = { k: 'U', k2: dunkDef(x.dunk).seq, ring: Math.max(0, (takeBeat() - now) / RING_MS), label: 'Swipe up to jump' };
   } else if (phase === 'air' && x.hits.length < x.beats.length) {
     const b = x.beats[x.hits.length];
-    prompt = { k: b.k, k2: x.beats.slice(x.hits.length + 1).map((y) => y.k), ring: Math.max(0, (b.at - now) / RING_MS), label: b.k === 'C' ? 'Draw a circle' : 'Swipe on the beat' };
+    // The last swipe is the slam: the ball goes down the moment it lands.
+    const last = x.hits.length === x.beats.length - 1;
+    prompt = {
+      k: b.k,
+      k2: x.beats.slice(x.hits.length + 1).map((y) => y.k),
+      ring: Math.max(0, (b.at - now) / RING_MS),
+      label: b.k === 'C' ? 'Draw a circle' : last ? 'Slam it at the top' : 'Swipe on the beat',
+    };
   }
 
   return (
@@ -578,6 +595,8 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
           <View style={styles.prompt} pointerEvents="none">
             <View style={styles.promptRow}>
               <View style={styles.promptTarget}>
+                {/* Where the closing ring meets the beat. */}
+                <View style={[styles.ringTarget, prompt.ring < (win() / RING_MS) && styles.ringTargetOn]} />
                 <View style={[styles.ring, { transform: [{ scale: 1 + Math.min(1.6, prompt.ring * 1.6) }], opacity: prompt.ring > 1.4 ? 0.35 : 1 }]} />
                 <Text style={styles.promptArrow}>{ARROW[prompt.k]}</Text>
               </View>
@@ -821,6 +840,8 @@ function makeStyles(colors: Palette) {
     promptRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     promptTarget: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
     ring: { position: 'absolute', width: 60, height: 60, borderRadius: 30, borderWidth: 3, borderColor: '#ffd24a' },
+    ringTarget: { position: 'absolute', width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)', backgroundColor: 'rgba(0,0,0,0.25)' },
+    ringTargetOn: { borderColor: '#3ddc84', backgroundColor: 'rgba(61,220,132,0.3)' },
     promptArrow: { color: '#fff', fontFamily: font.heading, fontSize: 34, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
     promptNext: { color: 'rgba(255,255,255,0.55)', fontFamily: font.heading, fontSize: 20 },
     promptLabel: { color: '#fff', fontSize: 12.5, marginTop: 2, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 },
