@@ -351,7 +351,7 @@ export function RootNavigator() {
                   onPlayBullseye={() => navigation.navigate('Bullseye', { challengeId: route.params.challengeId })}
                   onOpenPrizes={() => navigation.navigate('Kennel', { tab: 'prizes' })}
                   onPlayChess={(mode) => navigation.navigate('Chess', { challengeId: route.params.challengeId, mode })}
-                  onShootHorse={() => navigation.navigate('HorseShoot', { challengeId: route.params.challengeId })}
+                  onShootHorse={(replay) => navigation.navigate('HorseShoot', { challengeId: route.params.challengeId, replay })}
                   onBatDerby={() => navigation.navigate('DerbyBat', { challengeId: route.params.challengeId })}
                   onKickShootout={() => navigation.navigate('ShootoutKick', { challengeId: route.params.challengeId })}
                   onPlayFootball={() => navigation.navigate('Football', { challengeId: route.params.challengeId })}
@@ -878,6 +878,7 @@ export function RootNavigator() {
                 <HorseShootScreen
                   key={route.params.challengeId}
                   challengeId={route.params.challengeId}
+                  replayOnOpen={route.params.replay}
                   onBack={() =>
                     navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
                   }

@@ -1,3 +1,4 @@
+import type { HorseLiveShot } from '../challenges/horseApi';
 import { BackRow } from '../components/HomeButton';
 import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -353,7 +354,8 @@ export function ChallengeDetailScreen({
   // Hound Chess (0238): the board, or the puzzle of the day.
   onPlayChess?: (mode: 'game' | 'puzzle') => void;
   // H-O-R-S-E (hands-on, 0209): opens the shooting screen.
-  onShootHorse?: () => void;
+  // replay: a shot from the card to watch as the court opens.
+  onShootHorse?: (replay?: HorseLiveShot) => void;
   // The Home Run Derby (0211): opens the batting screen.
   onBatDerby?: () => void;
   // The Hound Shootout (0221): opens the penalty spot.
@@ -2991,7 +2993,7 @@ export function ChallengeDetailScreen({
           )}
           {challenge.kind === 'golf' && !isGlobal && <GolfCard challengeId={challengeId} game={golfGame} onPlay={() => onPlayGolf?.()} />}
 
-          {challenge.kind === 'horse' && <HorseCard challengeId={challengeId} game={horseGame} stepsToday={soccerSteps} onChanged={loadHoops} onShoot={() => onShootHorse?.()} />}
+          {challenge.kind === 'horse' && <HorseCard challengeId={challengeId} game={horseGame} stepsToday={soccerSteps} onChanged={loadHoops} onShoot={(r) => onShootHorse?.(r)} />}
 
           {challenge.kind === 'cricket' && (
             <CricketCard
