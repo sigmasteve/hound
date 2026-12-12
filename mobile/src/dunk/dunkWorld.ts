@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { drawGlyph, drawSign, SMOOTH_PX, type Pixels } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
-import { DUNKER, dunkerStand, makeDunker, type Dunker, type DunkerPose } from '../three/golfer3d';
+import { DUNKER, dunkerStand, makeDunker, type Dunker } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
 import { HorseWorld, type HorseView3D } from '../horse3d/horseWorld';
 import { RIM, fovFor, type V3 } from '../horse3d/geom';
@@ -178,7 +178,6 @@ const runF = (p: number) => (p <= 0 ? 0 : p < ACC ? (p * p) / (2 * ACC) / (1 - A
 export class DunkWorld extends HorseWorld {
   private dunker: Dunker | null = null;
   private dPose = dunkerStand();
-  private houndRest: { legs: number[] } = { legs: [] };
   private houndLift = 0;
   private plan: Plan | null = null;
   private lastPhase: DunkView['phase'] = 'idle';
@@ -191,7 +190,6 @@ export class DunkWorld extends HorseWorld {
   private rimShake = 0;
   private rimBend = 0;
   private netT = -1e9; // when the ball went through
-  private netPull = 0;
   private cheerT = 0;
   private cheerFrac = 0;
   private landedKey = '';
@@ -244,7 +242,6 @@ export class DunkWorld extends HorseWorld {
     });
     for (const r of this.rim) r.userData.base = { y: r.position.y, z: r.position.z, rx: r.rotation.x };
     this.hound.g.scale.setScalar(HS);
-    this.houndRest.legs = this.hound.legs.map((l) => l.position.y);
     this.buildCar();
     this.buildJudges();
     this.buildSideStand();
@@ -423,7 +420,7 @@ export class DunkWorld extends HorseWorld {
     const armGeo = new THREE.CylinderGeometry(0.15, 0.13, 1.3, 8);
     armGeo.translate(0, 0.65, 0);
     const pawGeo = new THREE.SphereGeometry(0.18, 8, 6);
-    const cardGeo = new THREE.PlaneGeometry(1.5, 1.15);
+    const cardGeo = new THREE.PlaneGeometry(2.0, 1.5);
     const ink = std('#1b1612', 0.4);
     const white = std('#ffffff', 0.3);
     const tie = std('#c8102e', 0.6);
@@ -469,7 +466,7 @@ export class DunkWorld extends HorseWorld {
       paw.position.y = 1.3;
       arm.add(fore, paw);
       const card = new THREE.Mesh(cardGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
-      card.position.set(0, 1.85, 0.05);
+      card.position.set(0, 2.05, 0.05);
       card.visible = false;
       arm.add(card);
       j.add(arm);
@@ -600,7 +597,7 @@ export class DunkWorld extends HorseWorld {
         new THREE.MeshStandardMaterial({ map: ledTexture(px), roughness: 0.5, transparent: true, opacity: 0.9, depthWrite: false }),
       );
       m.rotation.x = -Math.PI / 2;
-      m.position.set(0, 0.014, 35.5);
+      m.position.set(0, 0.014, 24.5);
       m.receiveShadow = true;
       this.sponsorGroup.add(m);
     }
@@ -646,14 +643,15 @@ export class DunkWorld extends HorseWorld {
     if (!p || p.key !== key) {
       const zt = takeZ(d, car);
       const z0 = this.runZ(v.takeAt - v.t0, zt, car);
+      // Late has run on and goes up under the front of the rim, too low.
+      const late = v.take === 'miss' && !v.early;
       let z1 = z0 - (zt - (RIM.z + 1.3));
-      if (!car) z1 = Math.max(z1, 4.7);
+      if (!car) z1 = Math.max(z1, RIM.z + 0.95);
       const T = Math.max(400, landAt - v.takeAt);
-      p = { key, d, car, beat, t0: v.t0, takeAt: v.takeAt, landAt, T, z0, z1, A: apexFt(d, car, v.take), made: false, miss: null, moves: [], off: [] };
+      p = { key, d, car, beat, t0: v.t0, takeAt: v.takeAt, landAt, T, z0, z1, A: apexFt(d, car, v.take) * (late ? 0.62 : 1), made: false, miss: null, moves: [], off: [] };
       this.plan = p;
     }
     // What each swipe did (they keep coming in while it flies).
-    const dur = Math.min(0.8 * beat, 460);
     p.moves = d.seq.map((_, i) => {
       const h = v.hits[i];
       if (h) return h.at - p!.takeAt;
@@ -664,7 +662,6 @@ export class DunkWorld extends HorseWorld {
     const made = v.made ?? (v.take != null && madeDunk(v.take, d.seq.map((_, i) => v.hits[i]?.g ?? 'miss')));
     p.made = made;
     p.miss = made ? null : v.take === 'miss' ? (v.early ? 'short' : 'under') : 'clang';
-    void dur;
     return p;
   }
 
@@ -677,7 +674,7 @@ export class DunkWorld extends HorseWorld {
   private flight(p: Plan, tau: number) {
     const u = clamp01(tau / p.T);
     const z = p.z0 + (p.z1 - p.z0) * (0.55 * u + 0.45 * (1 - (1 - u) * (1 - u)));
-    const A = this.dunker ? p.A : p.A + 0.7;
+    const A = this.dunker ? p.A : p.A + 1.1;
     const R = Math.min(480, 0.4 * p.T);
     const s0 = p.T - SLAM;
     let y: number;
@@ -808,7 +805,7 @@ export class DunkWorld extends HorseWorld {
       yaw = walking ? Math.PI : 0;
       runK = walking ? 0.45 : 0;
       dist = walking ? (RUN_FROM_Z - this.restFrom.z) * smooth(back) : this.t * 1.4;
-      pose = this.dribble(this.t * 1.15, walking ? 0.5 : 0, dist);
+      pose = this.dribble(this.t * 1.15, walking ? 0.5 : 0);
       stage = walking ? 'run' : 'idle';
     } else if (!p || now < p.takeAt) {
       // The run-up.
@@ -820,7 +817,7 @@ export class DunkWorld extends HorseWorld {
       const moving = z > (car ? 17.3 : 4.6) + 0.01;
       runK = moving ? Math.min(1, pr / ACC) : 0;
       const toTake = v.t0 + RUN_MS - now;
-      pose = this.dribble(dist / 7.5, runK, dist);
+      pose = this.dribble(dist / 7.5, runK);
       // Gather the ball at the chest over the last steps, and dip.
       const gk = smooth(1 - toTake / 300);
       pose = this.gather(pose, gk);
@@ -843,7 +840,10 @@ export class DunkWorld extends HorseWorld {
           const sk = clamp01((tau - s0) / SLAM);
           const start = this.ballWorld(p, s0);
           const endPt = this.slamEnd(p);
-          const ctrl = this.v4.set(mix(start.x, RIM.x, 0.6), Math.max(start.y, RIM.y + 1.3) + 0.5, mix(start.z, RIM.z, 0.45));
+          const ctrl =
+            p.miss === 'under'
+              ? this.v4.set((start.x + endPt.x) / 2, Math.max(start.y, endPt.y) + 0.2, Math.max(start.z, endPt.z) + 0.6)
+              : this.v4.set(mix(start.x, RIM.x, 0.6), Math.max(start.y, RIM.y + 1.3) + 0.5, mix(start.z, RIM.z, 0.45));
           const e = sk * sk;
           const a = this.v1.copy(start).lerp(ctrl, e);
           const b = this.v2.copy(ctrl).lerp(endPt, e);
@@ -962,26 +962,30 @@ export class DunkWorld extends HorseWorld {
     this.camera(dt, camera, w, h, camStage, p, x, y, z, tau, after);
   }
 
+  // A point of the choreography (the person's units, the dunker's frame) in
+  // the world. The hound's paws reach less high and its head is in the way,
+  // so its ball is held lower and out in front of its snout.
+  private bodyPt(pt: P3, x: number, y: number, z: number, face: number, out = new THREE.Vector3()): THREE.Vector3 {
+    const c = Math.cos(face);
+    const sn = Math.sin(face);
+    const hound = !this.dunker;
+    const lx = pt[0] * PH * (hound ? 0.7 : 1);
+    const lz = hound ? pt[2] * PH * 0.6 + 2.7 : pt[2] * PH;
+    const ly = hound ? pt[1] * PH * 0.86 - 0.2 : pt[1] * PH;
+    return out.set(x + lx * c + lz * sn, y + ly, z - lx * sn + lz * c);
+  }
+
   // The ball's world position at tau (the trick's), for the slam to start from.
   private ballWorld(p: Plan, tau: number): THREE.Vector3 {
     const f = this.flight(p, tau);
     const pose = this.trick(p, tau);
-    const yaw = Math.PI + pose.yaw;
-    const s = this.dunker ? PH : PH;
-    const [bx, by, bz] = pose.ball;
-    const yOff = this.dunker ? 0 : -0.3;
-    const c = Math.cos(yaw);
-    const sn = Math.sin(yaw);
-    // The figure's frame: x left, z ahead; rotated by yaw about y.
-    const lx = bx * s;
-    const lz = bz * s;
-    return this.v3.set(lx * c + lz * sn, f.y + by * s + yOff, f.z - lx * sn + lz * c);
+    return this.bodyPt(pose.ball, 0, f.y, f.z, Math.PI + pose.yaw, this.v3);
   }
 
   // Where the slam ends: down through the middle of the rim, or onto it.
   private slamEnd(p: Plan): THREE.Vector3 {
     if (p.made) return new THREE.Vector3(RIM.x, RIM.y - 0.45, RIM.z);
-    if (p.miss === 'under') return new THREE.Vector3(RIM.x + 0.2, RIM.y + 0.25, RIM.z - 0.55);
+    if (p.miss === 'under') return new THREE.Vector3(RIM.x + 0.2, RIM.y - 0.42, RIM.z + 0.62);
     return new THREE.Vector3(RIM.x - 0.25, RIM.y + 0.35, RIM.z + 0.7);
   }
 
@@ -989,7 +993,7 @@ export class DunkWorld extends HorseWorld {
   private ballAfter(p: Plan, ms: number): V3 {
     const t = ms / 1000;
     const start = this.slamEnd(p);
-    const v = p.made ? { x: 0.4, y: -13, z: 2.2 } : p.miss === 'under' ? { x: 2.5, y: 7, z: 6 } : { x: -2.5, y: 9, z: 8 };
+    const v = p.made ? { x: 0.4, y: -13, z: 2.2 } : p.miss === 'under' ? { x: 1.5, y: -5, z: 6 } : { x: -2.5, y: 9, z: 8 };
     // Gravity and the floor: a few bounces, each 0.55 as high.
     let px = start.x;
     let py = start.y;
@@ -1030,7 +1034,7 @@ export class DunkWorld extends HorseWorld {
 
   // The dribble (idle and the run-up): the right hand pushes the ball down
   // beside the right foot, a bounce a stride.
-  private dribble(cycle: number, run: number, _dist: number): Pose {
+  private dribble(cycle: number, run: number): Pose {
     const ph = cycle - Math.floor(cycle);
     const handY = 0.46 + 0.04 * run;
     const bx = -0.17;
@@ -1213,12 +1217,11 @@ export class DunkWorld extends HorseWorld {
     // How far up on its hind legs: all the way in the air, down on landing.
     let rear = 0;
     if (stage === 'air' || stage === 'hang' || stage === 'fall') rear = 1;
-    if (stage === 'run') rear = pose.hold === 'B' ? 0.55 * (pose.lean > 0.15 ? 1 : 0) : 0;
     this.houndLift = mix(this.houndLift, rear, stage === 'down' ? 0.12 : 0.35);
     if (stage === 'air') this.houndLift = 1;
     if (stage === 'idle') this.houndLift = 0;
     const lift = this.houndLift;
-    const theta = -mix(0, stage === 'hang' ? 1.45 : 1.2 + 0.25 * clamp01(pose.lean * 2 - 0.3) * -1 + 0.0, lift);
+    const theta = -mix(0, stage === 'hang' ? 1.4 : 1.15 - 0.2 * clamp01(pose.lean * 2), lift);
     H.g.position.set(x, y, z);
     H.g.rotation.set(0, face, 0);
     // Pitch the body about its hind hips, the hips over the feet.
@@ -1239,7 +1242,7 @@ export class DunkWorld extends HorseWorld {
     }
     H.g.updateMatrixWorld(true);
     // The head looks at the rim as it rears.
-    H.head.rotation.x = -theta * 0.55 * lift + pose.look * 0.5 * lift;
+    H.head.rotation.x = (-theta * 0.35 + Math.min(0, pose.look) * 0.6) * lift;
     const r = BALL_R;
     // The front paws.
     const aim = (i: number, target: THREE.Vector3) => {
@@ -1256,13 +1259,7 @@ export class DunkWorld extends HorseWorld {
       leg.updateMatrixWorld(true);
     };
     const pawTip = (i: number) => legs[i].localToWorld(new THREE.Vector3(0, -0.86, 0.03));
-    const toWorld = (pt: P3) => {
-      const c = Math.cos(face);
-      const sn = Math.sin(face);
-      const lx = pt[0] * PH * 0.8;
-      const lz = pt[2] * PH * 0.8;
-      return new THREE.Vector3(x + lx * c + lz * sn, y + pt[1] * PH - 0.3, z - lx * sn + lz * c);
-    };
+    const toWorld = (pt: P3) => this.bodyPt(pt, x, y, z, face);
     // Which paw is which: the hound's right is -x (leg 0), its left +x (leg 1).
     const right = 0;
     const left = 1;
@@ -1329,8 +1326,6 @@ export class DunkWorld extends HorseWorld {
       cl = rest.look;
     } else if (stage === 'run' && p == null) {
       // Behind the dunker, then round to the side as the take-off nears.
-      const toTake = (this.plan && this.plan.takeAt) || 0;
-      void toTake;
       const behind = [x + 3, 8.8, z + 15];
       const look = [0, 7, Math.min(z - 6, RIM.z + 6)];
       cp = behind;
@@ -1360,8 +1355,8 @@ export class DunkWorld extends HorseWorld {
       rate = 2.5;
     } else {
       // The judges, from the court.
-      cp = [-6, 7.5, 21];
-      cl = [-29, 4.8, 18.5];
+      cp = [-13.5, 6.4, 19];
+      cl = [-29, 4.9, 18.5];
       rate = 2.5;
     }
     const first = !this.snapped;
@@ -1378,7 +1373,6 @@ export class DunkWorld extends HorseWorld {
     }
     camera.position.copy(this.camPos);
     camera.lookAt(this.camLook);
-    void y;
   }
 
   dispose() {

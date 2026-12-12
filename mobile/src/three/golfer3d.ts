@@ -548,10 +548,10 @@ export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Du
     sock: seg(0.07, 0.031, 0.029, sock),
     shoe: (() => {
       const s = new THREE.Group();
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.05, 0.12), shoeM);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.044, 0.115), shoeM);
       upper.position.set(0, -0.012, 0.03);
-      const soleM = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.016, 0.126), sole);
-      soleM.position.set(0, -0.04, 0.03);
+      const soleM = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.014, 0.12), sole);
+      soleM.position.set(0, -0.036, 0.03);
       s.add(upper, soleM);
       g.add(s);
       return s;
