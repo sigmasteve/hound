@@ -36,6 +36,7 @@ const DO_NOW: Partial<Record<string, string>> = {
   puttputt: 'Mini golf in 3D: Move points open the holes',
   breakaway: 'Run back the kickoff: Move points open more runs',
   nets: 'Learn cricket an over a day: Move points open more overs',
+  threept: 'A round round the arc a day: Move points open more rounds',
   titlebout: 'A new opponent every day: 1 action per 1,500 steps',
 };
 

@@ -36,6 +36,7 @@ export const ACTION_VERB: Record<PendingActionKind, string> = {
   puttPutt: 'Putt',
   breakawayRun: 'Run',
   netsOver: 'Bat',
+  threeptRound: 'Shoot',
   boutIncoming: 'Slip',
   boutPunches: 'Punch',
   horseSetShot: 'Set',
@@ -165,6 +166,8 @@ export function actionRoute(a: PendingAction): ActionRoute {
       return ['Breakaway', { challengeId: c }];
     case 'netsOver':
       return ['Nets', { challengeId: c }];
+    case 'threeptRound':
+      return ['ThreePt', { challengeId: c }];
     case 'horseTurn':
       return ['HorseShoot', { challengeId: c }];
     case 'golfPlay':

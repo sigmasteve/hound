@@ -67,38 +67,54 @@ export interface HorseView3D {
   rings: { stands: HorseRing; rafters: HorseRing };
 }
 
+// What the gym is built with: H-O-R-S-E's by default. The 3-Point Contest
+// (threept/threeptWorld.ts) builds the same gym without the street outside
+// and with its own banners on the far wall.
+export interface GymOpts {
+  // The parking lot and the rooftop's street scene, and its sun (H-O-R-S-E's).
+  street?: boolean;
+  // The banners on the far wall, left and right: [text, colour].
+  banners?: [string, string][];
+}
+
+const HORSE_BANNERS: [string, string][] = [
+  ['HOUND', '#6b4ad6'],
+  ['H-O-R-S-E', '#c8102e'],
+];
+
 export class HorseWorld {
   readonly root = new THREE.Group();
   readonly sky = '#1b2236';
-  private t = 0;
-  private hound: Hound3D;
-  private person: Golfer | null = null;
-  private personKey = 'hound';
-  private ball: THREE.Group;
-  private shadow: THREE.Mesh;
-  private net: THREE.LineSegments;
-  private netBase: Float32Array;
-  private swish = 0;
-  private chair: THREE.Group;
-  private spotRing: THREE.Mesh;
-  private farRings = new Map<'stands' | 'rafters', THREE.Mesh>();
-  private ghost: THREE.InstancedMesh;
-  private ghostKey = '';
-  private boardPlanes: THREE.Mesh[] = [];
-  private boardKey = '';
-  private fans!: THREE.InstancedMesh;
-  private fanBase: { x: number; y: number; z: number; k: number }[] = [];
-  private cheer = 0;
-  private flightKey = '';
-  private landed = false;
-  private camPos = new THREE.Vector3(OVERVIEW.pos.x, OVERVIEW.pos.y, OVERVIEW.pos.z);
-  private camLook = new THREE.Vector3(OVERVIEW.look.x, OVERVIEW.look.y, OVERVIEW.look.z);
-  private flash: THREE.Mesh;
-  private trail: THREE.InstancedMesh;
-  private dummy = new THREE.Object3D();
-  private tmp = new THREE.Vector3();
+  protected t = 0;
+  protected hound: Hound3D;
+  protected person: Golfer | null = null;
+  protected personKey = 'hound';
+  protected ball: THREE.Group;
+  protected shadow: THREE.Mesh;
+  protected net: THREE.LineSegments;
+  protected netBase: Float32Array;
+  protected swish = 0;
+  protected chair: THREE.Group;
+  protected spotRing: THREE.Mesh;
+  protected farRings = new Map<'stands' | 'rafters', THREE.Mesh>();
+  protected ghost: THREE.InstancedMesh;
+  protected ghostKey = '';
+  protected boardPlanes: THREE.Mesh[] = [];
+  protected boardKey = '';
+  protected fans!: THREE.InstancedMesh;
+  protected fanBase: { x: number; y: number; z: number; k: number }[] = [];
+  protected cheer = 0;
+  protected flightKey = '';
+  protected landed = false;
+  protected camPos = new THREE.Vector3(OVERVIEW.pos.x, OVERVIEW.pos.y, OVERVIEW.pos.z);
+  protected camLook = new THREE.Vector3(OVERVIEW.look.x, OVERVIEW.look.y, OVERVIEW.look.z);
+  protected flash: THREE.Mesh;
+  protected trail: THREE.InstancedMesh;
+  protected dummy = new THREE.Object3D();
+  protected tmp = new THREE.Vector3();
 
-  constructor(look: HoundLook) {
+  constructor(look: HoundLook, opts: GymOpts = {}) {
+    const street = opts.street !== false;
     const hemi = new THREE.HemisphereLight('#fff4e0', '#5a4a3a', 1.1);
     const key = new THREE.DirectionalLight('#ffffff', 1.0);
     key.position.set(10, 46, 30);
@@ -113,11 +129,12 @@ export class HorseWorld {
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 10, far: 500 });
     sun.shadow.bias = -0.0005;
-    this.root.add(hemi, key, key.target, sun, sun.target);
-    this.buildGym();
+    this.root.add(hemi, key, key.target);
+    if (street) this.root.add(sun, sun.target);
+    this.buildGym(opts.banners ?? HORSE_BANNERS);
     this.buildBasket();
     this.buildStand();
-    this.buildStreet();
+    if (street) this.buildStreet();
     const nb = this.buildNet();
     this.net = nb.net;
     this.netBase = nb.base;
@@ -180,7 +197,7 @@ export class HorseWorld {
 
   // ── The gym ──
 
-  private flat(w: number, d: number, color: string | THREE.Material, x: number, y: number, z: number, rot = 0) {
+  protected flat(w: number, d: number, color: string | THREE.Material, x: number, y: number, z: number, rot = 0) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), typeof color === 'string' ? std(color, 0.6) : color);
     m.rotation.x = -Math.PI / 2;
     m.rotation.z = rot;
@@ -191,7 +208,7 @@ export class HorseWorld {
   }
 
   // A flat band along an arc on the floor, centre (cx, cz), angles from +z.
-  private arc(cx: number, cz: number, r: number, a0: number, a1: number, mat: THREE.Material, w = 0.17, y = 0.03) {
+  protected arc(cx: number, cz: number, r: number, a0: number, a1: number, mat: THREE.Material, w = 0.17, y = 0.03) {
     const pos: number[] = [];
     const idx: number[] = [];
     const n = 48;
@@ -209,7 +226,7 @@ export class HorseWorld {
     this.root.add(m);
   }
 
-  private buildGym() {
+  protected buildGym(banners: [string, string][]) {
     // The wood floor in boards, the apron round it a darker stain.
     const maple = hardwood(13);
     this.flat(96, 120, faceMat(maple, 96, 120, { color: '#a8784e', roughness: 0.6 }), 0, -0.01, 10);
@@ -280,8 +297,7 @@ export class HorseWorld {
       m.rotation.y = Math.PI;
       this.root.add(m);
     };
-    banner('HOUND', -20, '#6b4ad6');
-    banner('H-O-R-S-E', 20, '#c8102e');
+    banners.slice(0, 2).forEach(([text, color], i) => banner(text, i === 0 ? -20 : 20, color));
     // The window between them, the street's daylight in it, and its shaft of
     // light down across the court: a make from outside comes in here.
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(14, 9), new THREE.MeshBasicMaterial({ color: '#bfe0f7' }));
@@ -308,7 +324,7 @@ export class HorseWorld {
     box(3, 0.3, 14, 28.3, 1.5, 28, std('#c9a06a', 0.6));
   }
 
-  private buildBasket() {
+  protected buildBasket() {
     const pad = std('#1d2336', 0.6);
     const base = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 4), pad);
     base.position.set(0, 1.5, -6);
@@ -341,7 +357,7 @@ export class HorseWorld {
     }
   }
 
-  private buildNet() {
+  protected buildNet() {
     const segs: number[] = [];
     const ring = (r: number, y: number) => Array.from({ length: 13 }, (_, i) => [RIM.x + Math.cos((i / 12) * Math.PI * 2) * r, y, RIM.z + Math.sin((i / 12) * Math.PI * 2) * r]);
     const top = ring(0.72, RIM.y);
@@ -358,7 +374,7 @@ export class HorseWorld {
     return { net, base: new Float32Array(segs) };
   }
 
-  private buildStand() {
+  protected buildStand() {
     // Bleachers behind the basket, rising back to the wall, full of fans.
     const step = std('#3a4262', 0.9);
     for (let r = 0; r < 12; r++) {
@@ -380,7 +396,7 @@ export class HorseWorld {
     this.placeFans(0);
   }
 
-  private placeFans(jump: number) {
+  protected placeFans(jump: number) {
     this.fanBase.forEach((f, i) => {
       const y = f.y + (jump > 0 ? Math.abs(Math.sin(this.t * 11 + f.k)) * 1.2 : Math.abs(Math.sin(this.t * 1.5 + f.k)) * 0.1);
       this.dummy.position.set(f.x, y, f.z);
@@ -399,7 +415,7 @@ export class HorseWorld {
   // sidewalks, the road with its double yellow and a crosswalk; the HOUND
   // billboard; the building across the road (the rooftop spot) and a skyline
   // behind the gym, every front with windows. The sun casts shadows here.
-  private buildStreet() {
+  protected buildStreet() {
     const g = new THREE.Group();
     const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number, shadow = false): T => {
       o.position.set(EXT.x + x, EXT.y + y, EXT.z + z);
@@ -625,7 +641,7 @@ export class HorseWorld {
     this.root.add(g);
   }
 
-  private makeChair() {
+  protected makeChair() {
     const g = new THREE.Group();
     const m = std('#c8102e', 0.6);
     const seat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 1.6), m);
@@ -647,7 +663,7 @@ export class HorseWorld {
     return g;
   }
 
-  private setBoard(lines: [string, string]) {
+  protected setBoard(lines: [string, string]) {
     const key = lines.join('|');
     if (key === this.boardKey) return;
     this.boardKey = key;

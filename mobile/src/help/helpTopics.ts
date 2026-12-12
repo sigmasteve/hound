@@ -581,6 +581,21 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       ],
     },
     {
+      id: 'threept',
+      section: 'challenges',
+      title: '3-Point Contest',
+      summary: 'Five racks round the arc, 60 seconds, money balls worth 2. Move points open more rounds; your best round each day counts.',
+      steps: [
+        'A Global Hound Challenge, usually a week. Join in its first 3 days. It plays in 3D, on Hound 1.3.0 or later.',
+        'A round is 25 balls: five racks round the three-point line (left corner, left wing, top, right wing, right corner), five balls each, in 60 seconds. Your shooter jogs to the next rack as the last ball leaves, and the clock keeps running.',
+        'Shoot with the meter (tap Release! as the mark crosses the green; the dark middle swishes) or a swipe (flick up on the court, firmer from farther out): the same as H-O-R-S-E in 3D. A ball a little off the green rims out; farther off it’s short or long.',
+        'The last ball on each rack is a money ball, worth 2. Before a round you pick one money rack, where every ball is worth 2. A perfect round is 34.',
+        'One round a day is free, and every 1,500 Move points opens another, up to 3. 1,500 strength Move points give you a Hot hand (the green 25% wider) and 1,500 cardio Fresh legs (5 more seconds). Move points are your steps plus every workout and activity.',
+        'When a sponsor presents the contest, a visit to their page gives you today’s deep ball: one more shot, worth 3, from the deep spot after the last rack.',
+        'Each day counts your best round, and the board adds the days. At the end, 1st gets 500 Bones, 2nd 300, 3rd 200 and 4th to 10th 100 each (the game can set its own).',
+      ],
+    },
+    {
       id: 'shootout',
       section: 'challenges',
       title: 'Hound Shootout',

@@ -11,7 +11,7 @@ import { getGolferOverview, type GolferOverview } from '../three/golferPref';
 // a man or a woman over their hound (everyone starts with the hound), the
 // skin tones picked, which game they picked it in, and changes this week.
 
-const GAME: Record<string, string> = { golf: 'Golf', puttputt: 'Putt-Putt', range: 'Hound Range' };
+const GAME: Record<string, string> = { golf: 'Golf', puttputt: 'Putt-Putt', range: 'Hound Range', derby: 'the Derby', baseball: 'Baseball', horse: 'H-O-R-S-E', threept: '3-Point Contest' };
 
 export function GolferAdminCard({ onChanged }: { onChanged?: (o: GolferOverview) => void }) {
   const { colors, text } = useTheme();
@@ -37,7 +37,7 @@ export function GolferAdminCard({ onChanged }: { onChanged?: (o: GolferOverview)
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Who swings in 3D golf</Text>
-      <Text style={styles.note}>Golf, Putt-Putt, Hound Range, the Home Run Derby, Baseball and H-O-R-S-E in 3D: your hound (where everyone starts), a man or a woman. Only the picture: every shot plays the same.</Text>
+      <Text style={styles.note}>Golf, Putt-Putt, Hound Range, the Home Run Derby, Baseball, H-O-R-S-E and the 3-Point Contest in 3D: your hound (where everyone starts), a man or a woman. Only the picture: every shot plays the same.</Text>
       {data === undefined ? (
         <ActivityIndicator color={colors.accent} />
       ) : data === null ? (

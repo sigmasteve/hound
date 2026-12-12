@@ -43,7 +43,7 @@ import {
 // Overview → Games it's the report, by sponsor. Counts only, test accounts
 // left out: nothing about a person goes to the sponsor.
 
-const SURFACES: SponsorSurface[] = ['fetch_trail', 'range'];
+const SURFACES: SponsorSurface[] = ['fetch_trail', 'range', 'threept'];
 const STATUS_LABEL: Record<string, string> = { live: 'Live', scheduled: 'Scheduled', paused: 'Paused', ended: 'Ended', waiting: 'Waiting (another is live)' };
 
 interface SponsorDraft {

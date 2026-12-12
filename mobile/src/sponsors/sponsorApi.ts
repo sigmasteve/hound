@@ -7,19 +7,22 @@ import { supabase } from '../lib/supabase';
 // (views, seconds on screen) and tapped. Counts only: nothing about a person
 // goes to the sponsor.
 
-export type SponsorSurface = 'fetch_trail' | 'range';
+export type SponsorSurface = 'fetch_trail' | 'range' | 'threept';
 export type SponsorPlacement =
   | 'chip' | 'arch' | 'billboards' | 'bones' | 'crash_visit' | 'after_run'
   // Hound Range (0365).
-  | 'target' | 'golden' | 'bay_screen' | 'wall' | 'prizes' | 'finish';
-export const PLACEMENTS: SponsorPlacement[] = ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish'];
+  | 'target' | 'golden' | 'bay_screen' | 'wall' | 'prizes' | 'finish'
+  // The 3-Point Contest (0382).
+  | 'court' | 'rafters' | 'money' | 'deep';
+export const PLACEMENTS: SponsorPlacement[] = ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish', 'court', 'rafters', 'money', 'deep'];
 
 // Each surface's own placements, in the order Admin lists them.
 export const SURFACE_PLACEMENTS: Record<SponsorSurface, SponsorPlacement[]> = {
   fetch_trail: ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run'],
   range: ['chip', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish'],
+  threept: ['chip', 'court', 'rafters', 'money', 'deep', 'finish'],
 };
-export const SURFACE_LABEL: Record<SponsorSurface, string> = { fetch_trail: 'Fetch Trail', range: 'Hound Range' };
+export const SURFACE_LABEL: Record<SponsorSurface, string> = { fetch_trail: 'Fetch Trail', range: 'Hound Range', threept: '3-Point Contest' };
 // The named target's yards on Hound Range.
 export const RANGE_TARGET_YARDS = [25, 50, 75, 100, 125, 150, 200];
 
@@ -36,6 +39,10 @@ export const PLACEMENT_LABEL: Record<SponsorPlacement, string> = {
   wall: 'Back-wall boards, and in 3D a hot air balloon over the range',
   prizes: '“Prizes from” on the board, with the prize note',
   finish: 'After your last ball: their message and link',
+  court: 'Their name painted at centre court',
+  rafters: 'A banner hanging from the rafters',
+  money: 'The money balls in their colour',
+  deep: 'A visit to their link earns the deep ball (worth 3)',
 };
 
 export interface LiveSponsor {
