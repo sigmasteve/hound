@@ -34,8 +34,8 @@ set local role authenticated;
 select public.club_start_game(:'hoops', 'range', 'Range Night', 7, now(), (now() at time zone 'UTC')::date) as game \gset
 select throws_ok($$select public.club_start_game('$$ || :'hoops' || $$', 'golf', 'Golf', 7, now(), null)$$,
   'That game is started from New challenge, with the club picked.', 'A game with options is started from New challenge');
-select throws_ok($$select public.club_start_game('$$ || :'hoops' || $$', 'range', 'Again', 7, now(), null)$$,
-  'One at a time: that one''s just started.', 'One start at a time');
+-- A double tap hands back the game just made (0388; it was an error).
+select is(public.club_start_game(:'hoops', 'range', 'Again', 7, now(), null), :'game'::uuid, 'A double tap opens the one just made');
 reset role;
 select is((select club_id from public.challenges where id = :'game'), :'hoops'::uuid, 'The game belongs to the club');
 select is((select is_global from public.challenges where id = :'game'), false, 'It''s not a Global');

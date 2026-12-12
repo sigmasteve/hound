@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { kindIcon } from '../data/challengeIcons';
-import { getClubGames, type ClubGames } from './clubsApi';
+import { getClubGames, joinClubChallenge, type ClubGames } from './clubsApi';
 import { clubGameName } from './ClubGamesPicker';
 import type { ChallengeKind } from '../challenges/types';
 
@@ -34,13 +34,27 @@ export function ClubGamesCard({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [g, setG] = useState<ClubGames | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      getClubGames(clubId)
-        .then(setG)
-        .catch(() => setG(null));
-    }, [clubId]),
-  );
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(() => {
+    getClubGames(clubId)
+      .then(setG)
+      .catch(() => setG(null));
+  }, [clubId]);
+  useFocusEffect(load);
+  // Join first, then open it: a friends' game is only readable by its
+  // players, so opening it first showed an error (Steve, Dec 2026; 0389).
+  const join = async (id: string) => {
+    setBusy(id);
+    try {
+      await joinClubChallenge(clubId, id);
+      onOpenChallenge(id);
+    } catch (e) {
+      Alert.alert('Couldn’t join', e instanceof Error ? e.message : 'Try again.');
+      load();
+    } finally {
+      setBusy(null);
+    }
+  };
   if (!g) return null;
   // Games picked, then any other game running for the club.
   const kinds = [...g.games, ...g.running.map((r) => r.kind).filter((k) => !g.games.includes(k))];
@@ -61,7 +75,8 @@ export function ClubGamesCard({
             const run = g.running.find((r) => r.kind === k);
             const Icon = kindIcon(k);
             const live = !!run;
-            const label = !run ? 'Start one' : run.joined ? 'Play' : run.open ? 'Join' : 'Watch';
+            // A game that's closed to joining can't be opened by someone not in it.
+            const label = !run ? 'Start one' : run.joined ? 'Play' : run.open ? 'Join' : 'Closed';
             const line = run
               ? `${run.name} · ${run.players} in · ends ${new Date(run.endsAt).toLocaleDateString(undefined, { weekday: 'short' })}`
               : 'None running';
@@ -78,12 +93,17 @@ export function ClubGamesCard({
                 </Text>
                 {member && (
                   <Pressable
-                    onPress={() => (run ? onOpenChallenge(run.id) : onStart(k))}
+                    onPress={() => (!run ? onStart(k) : run.joined ? onOpenChallenge(run.id) : run.open ? join(run.id) : undefined)}
+                    disabled={(!!run && !run.joined && !run.open) || (!!run && busy === run.id)}
                     style={[styles.btn, live ? { backgroundColor: '#f08a24' } : { backgroundColor: withAlpha(colors.accent, 0.16) }]}
                     accessibilityRole="button"
                     accessibilityLabel={`${label}: ${clubGameName(k)}`}
                   >
-                    <Text style={[styles.btnText, { color: live ? '#fff' : colors.accentActive }]}>{label}</Text>
+                    {busy && busy === run?.id ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={[styles.btnText, { color: live ? '#fff' : colors.accentActive }]}>{label}</Text>
+                    )}
                   </Pressable>
                 )}
               </View>
