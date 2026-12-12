@@ -16,10 +16,13 @@ import {
   type RouletteRow,
 } from '../challenges/rouletteApi';
 import { useStepsWord } from '../challenges/stepsWord';
+import { AroundYou, GameHero, RulesFold } from './picture/PictureFirst';
 
-// Hound Roulette on the challenge page (0236): your ride and banked
-// points, a Duel call to answer, the standings (with Raid and Duel on
-// everyone else), Duels under way, and what's happened on the wheel.
+// Hound Roulette on the challenge page (0236), picture first (components/
+// picture/PictureFirst.tsx): your place and banked points big, your ride, a
+// Duel call to answer, the standings around you (with Raid and Duel on
+// everyone else), Duels under way, what's happened on the wheel, and the
+// rules folded.
 // The wheel itself is RouletteScreen; "Spin today's wheel" or "Answer
 // the Duel" pins to the bottom of the page.
 export function RouletteCard({
@@ -35,8 +38,8 @@ export function RouletteCard({
   onSpin: () => void;
   onChanged: (g: RouletteGame) => void;
 }) {
-  const { sw, SW, move } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { sw } = useStepsWord();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [busy, setBusy] = useState(false);
   // The row whose Duel stakes are open.
@@ -83,7 +86,6 @@ export function RouletteCard({
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Hound Roulette</Text>
         <ActivityIndicator color={colors.accent} />
       </Card>
     );
@@ -94,6 +96,7 @@ export function RouletteCard({
   const myDuels = game.duels.filter((d) => d.status === 'on' || (d.status === 'open' && d.mine));
   const results = game.duels.filter((d) => d.status === 'done');
   const live = !game.settled && game.dayNo >= 1 && game.dayNo <= game.days;
+  const meAt = game.board.findIndex((r) => r.userId === userId);
 
   const raidable = (r: RouletteRow) =>
     live && !raidSent && !r.raidedBy && r.ride >= 2 && r.today?.status !== 'done' && game.banked >= s.raidCost;
@@ -113,29 +116,26 @@ export function RouletteCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={styles.headRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={text.h4}>Hound Roulette</Text>
-          <Text style={styles.small}>
-            {game.settled ? 'It’s over: final standings.' : live ? `Day ${game.dayNo} of ${game.days}` : game.dayNo < 1 ? 'Starts soon' : 'Results tomorrow'}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.big}>{game.banked}</Text>
-          <Text style={styles.small}>banked{game.ride > 0 ? ` · ${game.ride} riding × ${game.mult}` : ''}</Text>
-        </View>
-      </View>
+      <GameHero
+        place={meAt >= 0 ? meAt + 1 : null}
+        of={game.board.length}
+        score={String(game.banked)}
+        unit="banked"
+        empty={game.dayNo < 1 ? 'Starts soon' : 'Not on the board yet'}
+        label={game.settled ? 'FINAL' : game.ride > 0 ? `RIDING: ${game.ride} × ${game.mult}` : undefined}
+        right={!game.settled && !live && game.dayNo >= 1 ? 'Results tomorrow' : null}
+      />
 
       {game.raidOnMe && (
         <View style={styles.alert}>
-          <Text style={styles.alertText}>{game.raidOnMe.by.split(' ')[0]} is raiding your ride: make today’s task, or they take it.</Text>
+          <Text style={styles.alertText}>{game.raidOnMe.by.split(' ')[0]} is raiding your ride: make today’s task.</Text>
         </View>
       )}
 
       {waiting.duel && (
         <View style={styles.duelCall}>
           <Text style={styles.duelText}>
-            {waiting.duel.other.split(' ')[0]} called you out for {waiting.duel.stake} points: tomorrow’s steps, each against your own average. Most above it takes both.
+            {waiting.duel.other.split(' ')[0]} called you out for {waiting.duel.stake} points.
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Pressable onPress={() => answer(waiting.duel!, true)} disabled={busy} style={[styles.btn, styles.btnGo]} accessibilityRole="button">
@@ -165,7 +165,12 @@ export function RouletteCard({
           <Text style={[styles.colHead, { width: 70, textAlign: 'right' }]}>RIDING</Text>
           <Text style={[styles.colHead, { width: 54, textAlign: 'right' }]}>BANKED</Text>
         </View>
-        {game.board.map((r, i) => {
+        <AroundYou
+          rows={game.board}
+          isMe={(r) => r.userId === userId}
+          keyOf={(r) => r.userId}
+          render={(r) => {
+          const i = game.board.indexOf(r);
           const me = r.userId === userId;
           const chip = todayChip(r);
           const stakes = me ? [] : duelStakes(r);
@@ -242,7 +247,8 @@ export function RouletteCard({
               )}
             </View>
           );
-        })}
+          }}
+        />
       </View>
 
       {myDuels.length > 0 && (
@@ -251,10 +257,10 @@ export function RouletteCard({
           {myDuels.map((d) => (
             <Text key={d.id} style={styles.line}>
               {d.status === 'open'
-                ? `You called ${d.other.split(' ')[0]} out for ${d.stake}: waiting for an answer.`
-                : `Against ${d.other.split(' ')[0]} for ${d.stake}: ${d.myDay === game.today ? 'today' : 'tomorrow'} is the step-off. Beat ${
+                ? `You called ${d.other.split(' ')[0]} out for ${d.stake}: waiting.`
+                : `${d.other.split(' ')[0]} for ${d.stake}, ${d.myDay === game.today ? 'today' : 'tomorrow'}: beat ${
                     d.myAvg != null ? d.myAvg.toLocaleString('en-US') : 'your average'
-                  } by more than they beat theirs.`}
+                  }.`}
             </Text>
           ))}
           {results.slice(0, 2).map((d) => (
@@ -262,8 +268,8 @@ export function RouletteCard({
               {d.push
                 ? `Dead level with ${d.other.split(' ')[0]}: your ${d.stake} came back.`
                 : d.won
-                  ? `You beat ${d.other.split(' ')[0]}: ${pct(d.mySteps, d.myAvg)} of your average to their ${pct(d.theirSteps, d.theirAvg)}. +${d.stake}.`
-                  : `${d.other.split(' ')[0]} won: ${pct(d.theirSteps, d.theirAvg)} of their average to your ${pct(d.mySteps, d.myAvg)}. −${d.stake}.`}
+                  ? `You beat ${d.other.split(' ')[0]}: ${pct(d.mySteps, d.myAvg)} to ${pct(d.theirSteps, d.theirAvg)}. +${d.stake}.`
+                  : `${d.other.split(' ')[0]} won: ${pct(d.theirSteps, d.theirAvg)} to ${pct(d.mySteps, d.myAvg)}. −${d.stake}.`}
             </Text>
           ))}
         </View>
@@ -275,7 +281,7 @@ export function RouletteCard({
           {game.feed
             .map((e) => ({ e, t: feedLine(e, userId) }))
             .filter((x) => x.t)
-            .slice(0, 6)
+            .slice(0, 3)
             .map(({ e, t }, i) => (
               <Text key={`${e.at}:${i}`} style={styles.line}>
                 {t}
@@ -284,11 +290,9 @@ export function RouletteCard({
         </View>
       )}
 
-      <Text style={styles.small}>
-        Safe +{s.safe} · Bold +{s.bold} · All in doubles your ride. Each day riding adds ×0.5 when you bank, up to ×3. Miss a task and the ride’s gone; banked
-        points are safe. Raid someone for {s.raidCost}, or call them out for {s.duelMin} to {s.duelMax}. At the end, most banked wins the Lucky Bandana for
-        their hound, and every banked point is a Bone (up to {s.bonesCap}).
-      </Text>
+      <RulesFold>
+        {`Spin a task a day. Safe +${s.safe} · Bold +${s.bold} · All in doubles your ride. Each day riding adds ×0.5 when you bank, up to ×3. Miss a task and the ride’s gone; banked points are safe. Raid someone for ${s.raidCost}, or call them out for ${s.duelMin} to ${s.duelMax}: a Duel is tomorrow’s ${sw}, each against your own average, and most above it takes both. At the end, most banked wins the Lucky Bandana for their hound, and every banked point is a Bone (up to ${s.bonesCap}).`}
+      </RulesFold>
     </Card>
   );
 }
@@ -300,8 +304,6 @@ function pct(steps: number | null, avg: number | null): string {
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    headRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-    big: { fontFamily: font.headingSemibold, fontSize: 22, color: colors.text },
     small: { fontSize: 12, lineHeight: 17, color: withAlpha(colors.text, 0.62) },
     alert: { borderRadius: 12, padding: 10, backgroundColor: withAlpha('#e05b5b', 0.16), borderWidth: 1, borderColor: withAlpha('#e05b5b', 0.45) },
     alertText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },

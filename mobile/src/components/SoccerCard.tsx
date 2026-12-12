@@ -38,6 +38,7 @@ import {
 export { SoccerPitch, type PitchPerson } from './SoccerField';
 import { SoccerPitch, shotResult, type PitchPerson } from './SoccerField';
 import { GameDayLine, SportBonusRow, useGameDayIds } from './SportBonusRow';
+import { RulesFold } from './picture/PictureFirst';
 
 const PITCH = '#2f7a4f';
 
@@ -166,7 +167,7 @@ export function SoccerCard({
   shots: SoccerShot[];
 }) {
   const { sw } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // Today's picks the viewer may see: their own side's (0145).
@@ -265,7 +266,6 @@ export function SoccerCard({
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Soccer</Text>
         <Text style={styles.note}>This match never got set up. Delete it and start another.</Text>
       </Card>
     );
@@ -276,8 +276,6 @@ export function SoccerCard({
   const nameOf = (id: string | null) => (id === userId ? 'You' : (participants.find((p) => p.userId === id)?.name ?? 'Someone'));
   const waiting = game.players.filter((p) => !p.joined).length;
   const todaysShots = stepsToday == null ? null : shotsFor(stepsToday, game.shotSteps);
-  const us = myTeam === 'a' ? game.goalsA : game.goalsB;
-  const them = myTeam === 'a' ? game.goalsB : game.goalsA;
 
   const myPick = tactics?.find((t) => t.playerId === userId) ?? null;
   const theirForwards = game.players.filter((p) => p.team !== myTeam && p.position === 'forward');
@@ -306,16 +304,16 @@ export function SoccerCard({
     })
     .filter((l) => l.length > 0);
 
-  // "Day 5 · Defender · 764 steps today"
+  // "Forward · 2 shots · next at 3,000" (the page's day bar has the day)
   const statusLine = () => {
     if (!me) return '';
-    if (dayNo == null) return `Starts soon · your ${sw} count from day 1`;
+    if (dayNo == null) return 'Starts soon';
     const steps = stepsToday == null ? `${sw} loading` : `${formatSteps(stepsToday, sw)} today`;
     const extra =
       me.position === 'forward' && todaysShots != null
-        ? ` = ${todaysShots} shot${todaysShots === 1 ? '' : 's'} · next at ${Math.round(game.shotSteps * (todaysShots + 1)).toLocaleString()}`
-        : '';
-    return `Day ${dayNo} · ${SOCCER_POSITION_NAME[me.position]} · ${steps}${extra}`;
+        ? `${todaysShots} shot${todaysShots === 1 ? '' : 's'} · next at ${Math.round(game.shotSteps * (todaysShots + 1)).toLocaleString()}`
+        : steps;
+    return `${SOCCER_POSITION_NAME[me.position]} · ${extra}`;
   };
   // Your pick, short, for the row.
   const shortPick = () => {
@@ -325,30 +323,22 @@ export function SoccerCard({
     if (myPick.markId) return `Marking ${nameOf(myPick.markId)}`;
     return 'No pick yet';
   };
-  const roleLine = () => {
-    if (!me) return null;
-    if (game.status === 'final') return null;
-    if (dayNo == null) return `The match hasn’t started yet. Your ${sw} count from day 1.`;
-    const steps = stepsToday == null ? `your ${sw} so far` : formatSteps(stepsToday, sw);
-    switch (me.position) {
-      case 'forward':
-        return `Day ${dayNo}: ${steps} today${todaysShots != null ? ` = ${todaysShots} shot${todaysShots === 1 ? '' : 's'} so far` : ''}. Next shot at ${formatSteps(game.shotSteps * ((todaysShots ?? 0) + 1), sw)}.`;
-      case 'defender':
-        return `Day ${dayNo}: ${steps} today, on the back line. The more the defense walks, the more of their shots miss.`;
-      case 'keeper':
-        return `Day ${dayNo}: ${steps} today, in goal. The more you walk, the more shots on target you stop.`;
-    }
-  };
+  // How it works, folded (picture first): the match's rules and your
+  // position's part in them.
+  const rules = [
+    `${days} days. A shot every ${formatSteps(game.shotSteps, sw)}, up to 4 a day; each day's shots are played out the next morning.`,
+    me?.position === 'defender'
+      ? 'On the back line: the more the defense walks, the more of their shots miss.'
+      : me?.position === 'keeper'
+        ? 'In goal: the more you walk, the more shots on target you stop.'
+        : '',
+    'Pick where to shoot, where to dive or who to mark. Picks stay hidden from the other side until the next report.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={styles.header}>
-        <Text style={text.h4}>Soccer</Text>
-        <Text style={styles.meta}>
-          {days} days · a shot every {formatSteps(game.shotSteps)} · up to 4 a day · resolved each morning
-        </Text>
-      </View>
-
       <SoccerScore game={game} people={participants} userId={userId} days={days} />
       <View ref={pitchRef} collapsable={false}>
         <SoccerPitch
@@ -535,9 +525,10 @@ export function SoccerCard({
         </PickRow>
       )}
       {pickError && <Text style={styles.error}>{pickError}</Text>}
+      {me && game.status !== 'final' && <RulesFold>{rules}</RulesFold>}
       {game.status === 'final' && (
         <Text style={styles.note}>
-          Full time, {us}–{them}. {game.winnerTeam == null ? 'A draw.' : game.winnerTeam === myTeam ? 'Your side won!' : 'Their side won.'}
+          Full time. {game.winnerTeam == null ? 'A draw.' : game.winnerTeam === myTeam ? 'Your side won!' : 'Their side won.'}
         </Text>
       )}
 
@@ -629,8 +620,6 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     status: { fontSize: 12.5, color: withAlpha(colors.text, 0.62) },
     earlier: { alignSelf: 'center', paddingVertical: 8 },
-    header: { gap: 2 },
-    meta: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
     note: { fontSize: 12.5, color: withAlpha(colors.text, 0.7), lineHeight: 18 },
     score: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     scoreSide: { flex: 1, minWidth: 0 },

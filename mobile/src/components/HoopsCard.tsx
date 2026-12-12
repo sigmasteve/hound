@@ -35,11 +35,13 @@ import {
   type HoopsPlayer,
 } from '../challenges/hoopsApi';
 import { PlayedForReal, SportBonusRow, useGameDayIds } from './SportBonusRow';
+import { RulesFold } from './picture/PictureFirst';
 
-// A game of Hoops on the challenge page (0195): the scoreboard and line
-// score, the court replaying last night's quarter, every play with why
-// it went the way it did, your shots today with your shot and the team's
-// defense, and the lineup and box score.
+// A game of Hoops on the challenge page (0195), picture first (components/
+// picture/PictureFirst.tsx): the scoreboard and line score, the court
+// replaying last night's quarter, the last few plays with why they went the
+// way they did, your shots today with your shot and the team's defense (the
+// rules folded), and the lineup and box score.
 export function HoopsCard({
   challengeId,
   game,
@@ -56,7 +58,7 @@ export function HoopsCard({
   onShoot?: () => void;
 }) {
   const { sw } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [play, setPlay] = useState<{ event: HoopsEvent; n: number } | null>(null);
   const [replayAt, setReplayAt] = useState<number | null>(null);
@@ -173,7 +175,7 @@ export function HoopsCard({
     return bits.join(' · ');
   };
 
-  const shownPlays = allPlays ? events : events.slice(0, 5);
+  const shownPlays = allPlays ? events : events.slice(0, 3);
   const teams: HoopsTeam[] = ['home', 'away'];
 
   return (
@@ -235,7 +237,7 @@ export function HoopsCard({
             : game.status === 'upcoming'
               ? 'Tip-off tonight at midnight'
               : nextLabel
-                ? `${nextLabel} is on today. It plays tonight at midnight.`
+                ? `${nextLabel} plays tonight at midnight.`
                 : 'Playing tonight at midnight.'}
         </Text>
       </View>
@@ -288,7 +290,7 @@ export function HoopsCard({
               <Text style={[styles.playPts, { color: e.made ? HOOPS_TEAM_TEXT[e.team] : withAlpha(colors.text, 0.35) }]}>{e.made ? `+${e.pts}` : 'miss'}</Text>
             </Pressable>
           ))}
-          {events.length > 5 && (
+          {events.length > 3 && (
             <Pressable onPress={() => setAllPlays((v) => !v)} hitSlop={8} accessibilityRole="button">
               <Text style={styles.link}>{allPlays ? 'Show fewer' : `All ${events.length} plays`}</Text>
             </Pressable>
@@ -319,10 +321,7 @@ export function HoopsCard({
               );
             })}
           </View>
-          <Text style={styles.small}>
-            A shot every {formatSteps(game.shotSteps)} {sw}, up to {HOOPS_MAX_SHOTS_A_DAY} a day.
-            {toNext != null ? ` Your next at ${formatSteps(myStepsToday + toNext)}.` : ' All five earned.'}
-          </Text>
+          <Text style={styles.small}>{toNext != null ? `Next shot at ${formatSteps(myStepsToday + toNext)}` : 'All shots earned'}</Text>
           <SportBonusRow challengeId={challengeId} kind="hoops" userId={me.userId} />
 
           {/* Taking your own shots (0206). */}
@@ -341,22 +340,17 @@ export function HoopsCard({
               )}
               {game.live.shots.length > 0 ? (
                 <Text style={styles.small}>
-                  Today you've taken {game.live.shots.length}{' '}
-                  {game.live.shots.length === 1 ? 'shot' : 'shots'}:{' '}
+                  Today:{' '}
                   {game.live.shots
                     .map((x) =>
                       x.made ? `${HOOPS_SHOT_NAME[x.kind]} +${x.pts}` : x.putback?.made ? `${HOOPS_SHOT_NAME[x.kind]} miss, putback +${x.putback.pts}` : `${HOOPS_SHOT_NAME[x.kind]} miss`,
                     )
-                    .join(' · ')}
-                  . {game.live.todayPts} {game.live.todayPts === 1 ? 'point' : 'points'}, counted tonight.
+                    .join(' · ')}{' '}
+                  · {game.live.todayPts} {game.live.todayPts === 1 ? 'pt' : 'pts'}
                 </Text>
-              ) : (
-                <Text style={styles.small}>
-                  {game.live.canShoot || game.live.ready > 0
-                    ? 'Shoot them yourself: time the release in the green. Any you don’t take play for you tonight.'
-                    : game.live.reason || 'Any shots you don’t take play for you tonight.'}
-                </Text>
-              )}
+              ) : !(game.live.canShoot || game.live.ready > 0) && !!game.live.reason ? (
+                <Text style={styles.small}>{game.live.reason}</Text>
+              ) : null}
             </View>
           )}
 
@@ -383,11 +377,6 @@ export function HoopsCard({
                   );
                 })}
               </View>
-              <Text style={styles.small}>
-                {defender
-                  ? `The odds are for today so far. They go up as you out-walk ${defender.name.split(' ')[0]}, who’s guarding you (${formatSteps(defender.stepsToday)} so far), and change with ${teamName(defender.team)}’ defense.`
-                  : 'The odds are for today so far, and go up the more you walk.'}
-              </Text>
 
               <Text style={styles.label}>Team defense tonight</Text>
               <View style={styles.chips}>
@@ -410,9 +399,23 @@ export function HoopsCard({
                   );
                 })}
               </View>
-              <Text style={styles.small}>The team votes; most votes by midnight wins. Guard what they shoot and their shots get harder.</Text>
             </>
           ) : null}
+          <RulesFold>
+            {[
+              `A shot every ${formatSteps(game.shotSteps)} ${sw}, up to ${HOOPS_MAX_SHOTS_A_DAY} a day.`,
+              game.handsOn && game.live ? 'Shoot them yourself: time the release in the green. Any you don’t take play for you tonight, and your points count tonight.' : null,
+              live || game.status === 'upcoming'
+                ? defender
+                  ? `The odds are for today so far. They go up as you out-walk ${defender.name.split(' ')[0]}, who’s guarding you (${formatSteps(defender.stepsToday)} so far), and change with ${teamName(defender.team)}’ defense.`
+                  : 'The odds are for today so far, and go up the more you walk.'
+                : null,
+              live || game.status === 'upcoming' ? 'The team votes on its defense; most votes by midnight wins. Guard what they shoot and their shots get harder.' : null,
+              HOOPS_HOW,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </RulesFold>
         </Card>
       )}
 
@@ -464,12 +467,13 @@ export function HoopsCard({
           );
         })}
       </Card>
-      <Text style={[text.body, styles.note]}>
-        Your steps take the shots, your shot pick decides what kind, and out-walking whoever’s guarding you makes them fall. Rebounds go to the side that walked more.
-      </Text>
+      {!me && !final && <RulesFold>{HOOPS_HOW}</RulesFold>}
     </View>
   );
 }
+
+const HOOPS_HOW =
+  'Your steps take the shots, your shot pick decides what kind, and out-walking whoever’s guarding you makes them fall. Rebounds go to the side that walked more.';
 
 function LineupRow({ p, me, shotSteps, styles, colors }: { p: HoopsPlayer; me: boolean; shotSteps: number; styles: Styles; colors: Palette }) {
   const shots = hoopsShotsFor(p.stepsToday, shotSteps);

@@ -2,12 +2,13 @@ import { useStepsWord } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText } from '../offline/cache';
 import { ActivityIndicator, Pressable, Share, StyleSheet, View } from 'react-native';
-import { ArrowSquareOutIcon } from 'phosphor-react-native';
+import { ArrowSquareOutIcon, LockSimpleIcon } from 'phosphor-react-native';
 import { Text } from './Text';
 import { Card } from './Card';
 import { usePinnedAction } from './PinnedAction';
 import { Avatar } from './Avatar';
-import { PresentedBy, SponsorLogo, openSponsor } from './SponsorLine';
+import { SponsorLogo, openSponsor } from './SponsorLine';
+import { AroundYou, GameHero, RulesFold } from './picture/PictureFirst';
 import { ShootoutGoal } from './ShootoutGoal';
 import type { ChallengeShare } from '../share/ShareCard';
 import { useTheme } from '../theme/ThemeContext';
@@ -25,11 +26,14 @@ import {
 } from '../challenges/shootoutApi';
 import { recordSponsorViews, sponsorColor, type ChallengeSponsor, type SponsorPlacement } from '../challenges/globalChallenges';
 
-// The Hound Shootout (0221) on its challenge page: where you stand, "Step
-// up to the spot" (pinned to the bottom when you've kicks), the goal with
-// where the top five score most, then Top 25 / Friends / My club and the
-// prizes. Once it's over: the podium, the longest scoring streak, your
-// Shootout and its Bones, and the sponsor's thanks.
+// The Hound Shootout (0221) on its challenge page, picture first
+// (components/picture/PictureFirst.tsx): the sponsor once (the page skips
+// its own sponsor line for a sponsored Global Shootout), your place big and
+// today's kicks as dots, the prizes still in reach, the goal with where the
+// top five score most, the rules folded, then Top 25 / Friends / My club
+// around you. "Step up to the spot" is pinned to the bottom when you've
+// kicks. The prizes are the page's medals. Once it's over: the podium, the
+// longest scoring streak, your Shootout and its Bones.
 
 const TABS: { id: ShootoutTab; name: string }[] = [
   { id: 'top', name: 'Top 25' },
@@ -57,6 +61,72 @@ export function shootoutPrizeRows(p: ShootoutPrizes, currency: string): { label:
     { label: 'Everyone with 15+ goals', b: p.fifteen },
   ];
   return rows.filter((r) => r.b > 0).map((r) => ({ label: r.label, value: `${r.b.toLocaleString()} ${currency}` }));
+}
+
+// The sponsor, once, on a sponsored Global's board (the Shootout, the
+// Derby, the Open): their logo, "Presented by" (or "Prizes from") and a
+// link. Shared with DerbyBoard and OpenBoard.
+export function BoardSponsor({ challengeId, sponsor }: { challengeId: string; sponsor: ChallengeSponsor | null }) {
+  const { colors } = useTheme();
+  if (!sponsor || !(sponsor.presented || sponsor.prizes)) return null;
+  const url = sponsor.url;
+  const placement: SponsorPlacement = sponsor.presented ? 'presented' : 'prizes';
+  const body = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
+      <SponsorLogo sponsor={sponsor} size={22} />
+      <Text style={{ flex: 1, fontSize: 13, color: withAlpha(colors.text, 0.6) }} numberOfLines={1}>
+        {sponsor.presented ? 'Presented by ' : 'Prizes from '}
+        <Text style={{ fontFamily: font.headingSemibold, color: colors.text }}>{sponsor.name}</Text>
+      </Text>
+      {url && <ArrowSquareOutIcon size={13} color={colors.accentActive} />}
+    </View>
+  );
+  if (!url) return body;
+  return (
+    <Pressable onPress={() => openSponsor(challengeId, url, placement)} hitSlop={6} accessibilityRole="link" accessibilityLabel={`${sponsor.presented ? 'Presented by' : 'Prizes from'} ${sponsor.name}. Opens their site.`}>
+      {body}
+    </Pressable>
+  );
+}
+
+// Today's tries when there are too many for TodayPips (up to 20 kicks or
+// swings): a row of small dots, taken (green), ready (orange), still locked
+// (dashed), with what's left to open the next under it. Shared with
+// DerbyBoard.
+export function ManyPips({ taken, earned, cap, toGo }: { taken: number; earned: number; cap: number; toGo?: string | null }) {
+  const { colors } = useTheme();
+  const n = Math.max(cap, earned, 1);
+  const lockAt = Math.max(earned, taken);
+  return (
+    <View style={{ gap: 6 }} accessible accessibilityLabel={`${taken} taken, ${Math.max(0, earned - taken)} ready, ${Math.max(0, n - lockAt)} still to earn`}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+        {Array.from({ length: n }, (_, i) => {
+          const done = i < taken;
+          const ready = !done && i < earned;
+          return (
+            <View
+              key={i}
+              style={{
+                width: 13,
+                height: 13,
+                borderRadius: 7,
+                backgroundColor: done ? '#2fa36b' : ready ? '#f08a24' : withAlpha(colors.text, 0.06),
+                borderWidth: done || ready ? 0 : 1.5,
+                borderStyle: 'dashed',
+                borderColor: withAlpha(colors.text, 0.22),
+              }}
+            />
+          );
+        })}
+      </View>
+      {!!toGo && lockAt < n && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <LockSimpleIcon size={12} color={withAlpha(colors.text, 0.45)} weight="bold" />
+          <Text style={{ fontSize: 12, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.65) }}>Next: {toGo}</Text>
+        </View>
+      )}
+    </View>
+  );
 }
 
 export function ShootoutBoard({

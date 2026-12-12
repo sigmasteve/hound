@@ -10,12 +10,14 @@ import { RingReplay } from './RingReplay';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getBoutReplay, GUARDS, punchName, setGuard, type BoutGuard, type BoutLive, type BoutReplay } from '../challenges/boutApi';
+import { RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Hound Bout (0225) on its challenge page: last night's round (with its
-// replay: both hounds, punch by punch, attacking and defending), the
-// scorecard, your guard for today, today's power and fight camp, and the
-// action pinned to the bottom: Slip N incoming first, then Throw your
-// punches.
+// Hound Bout (0225) on its challenge page, picture first (components/
+// picture/PictureFirst.tsx): last night's round (with its replay: both
+// hounds, punch by punch, attacking and defending), the scorecard, your
+// guard for today, today's exchanges as circles, today's perks as chips, the
+// rules folded, and the action pinned to the bottom: Slip N incoming first,
+// then Throw your punches.
 
 const ME_COLOR = '#ffd8b0';
 
@@ -99,12 +101,13 @@ export function BoutCard({
       .catch(() => setGuardState(live.guard));
   };
   const rounds = Array.from({ length: live.rounds }, (_, i) => i + 1);
+  const pips = boutPips(live);
 
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 2 }}>
         <Text style={styles.kicker}>
-          HOUND BOUT · {live.rounds} ROUNDS{active && live.round >= 1 ? ` · ROUND ${Math.min(live.rounds, live.round)} TODAY` : final ? ' · FINAL' : ''}
+          {active && live.round >= 1 ? `ROUND ${Math.min(live.rounds, live.round)} OF ${live.rounds} TODAY` : final ? `${live.rounds} ROUNDS · FINAL` : `${live.rounds} ROUNDS`}
         </Text>
         <Text style={styles.title}>You vs {live.opponent?.name ?? 'an empty corner'}</Text>
       </View>
@@ -137,12 +140,12 @@ export function BoutCard({
         {l && (l.myDown > 0 || l.theirDown > 0 || l.theirGuard) && (
           <Text style={styles.small}>
             {[
-              l.theirDown > 0 ? `You put ${opp} down ${l.theirDown === 1 ? 'once' : `${l.theirDown} times`}.` : null,
-              l.myDown > 0 ? `${opp} put you down ${l.myDown === 1 ? 'once' : `${l.myDown} times`}.` : null,
-              l.theirGuard ? `${opp} had a ${l.theirGuard} guard up.` : null,
+              l.theirDown > 0 ? `${opp} down ×${l.theirDown}` : null,
+              l.myDown > 0 ? `You down ×${l.myDown}` : null,
+              l.theirGuard ? `${opp}’s guard: ${l.theirGuard}` : null,
             ]
               .filter(Boolean)
-              .join(' ')}
+              .join(' · ')}
           </Text>
         )}
         {replayRound != null && <BoutReplayView challengeId={challengeId} round={replayRound} oppName={opp} apron={sponsorName ?? 'Hound Bout'} />}
@@ -196,23 +199,16 @@ export function BoutCard({
               );
             })}
           </View>
-          <Text style={styles.body}>{GUARDS.find((g) => g.id === guard)?.line} It stays up until you change it.</Text>
         </Card>
       )}
 
       {active && (live.day.strength || live.day.cardio || live.stars > 0) && (
-        <Card style={styles.powerCard} elevated={false}>
+        <View style={styles.powerCard}>
           <BoxingGloveIcon size={22} color={ME_COLOR} />
-          <Text style={[styles.body, { flex: 1 }]}>
-            {[
-              live.stars > 0 ? `${live.stars} ${live.stars === 1 ? 'star' : 'stars'}: arm a Star punch in the ring for double points.` : null,
-              live.day.strength ? 'Power today: two power punches that land in one combination is a knockdown.' : null,
-              live.day.cardio ? 'Cardio: 2 extra actions today.' : null,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </Text>
-        </Card>
+          {live.stars > 0 && <Text style={[styles.perk, styles.perkOn]}>{live.stars} {live.stars === 1 ? 'star' : 'stars'} ★</Text>}
+          {live.day.strength && <Text style={[styles.perk, styles.perkOn]}>Power ✓</Text>}
+          {live.day.cardio && <Text style={[styles.perk, styles.perkOn]}>Cardio ✓</Text>}
+        </View>
       )}
 
       {active && !pinned && (
@@ -230,13 +226,38 @@ export function BoutCard({
         </View>
       )}
       {active && (
-        <Text style={styles.small}>
-          {live.day.steps.toLocaleString()} {sw} today · {live.day.earned} actions · {live.day.used} used
-          {live.day.nextAt != null ? ` · next at ${live.day.nextAt.toLocaleString()}` : ''}
-        </Text>
+        <View style={{ gap: 8 }}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.kicker}>TODAY’S EXCHANGES</Text>
+            <Text style={styles.small}>
+              {live.day.steps.toLocaleString()} {sw}
+            </Text>
+          </View>
+          <TodayPips kind={pips.length > 5 ? 'boxes' : 'circles'} pips={pips} toGo={live.day.nextAt != null ? `${Math.max(0, live.day.nextAt - live.day.steps).toLocaleString()} to go` : null} />
+          <RulesFold>
+            {[
+              `Your ${sw} earn exchanges: ${live.day.earned} today, ${live.day.used} used${live.day.nextAt != null ? `, the next at ${live.day.nextAt.toLocaleString()}` : ''}.`,
+              `Your guard stays up until you change it, and ${opp} can’t see it.`,
+              ...GUARDS.map((g) => `${g.name}: ${g.line}`),
+              'Stars arm a Star punch in the ring for double points.',
+              'Power (a strength day): two power punches that land in one combination is a knockdown.',
+              'Cardio: 2 extra actions today.',
+            ].join(' ')}
+          </RulesFold>
+        </View>
       )}
     </View>
   );
+}
+
+// Today's exchanges: used, ready, then one locked if more can open.
+function boutPips(live: BoutLive): Pip[] {
+  const pips: Pip[] = [
+    ...Array.from({ length: live.day.used }, (): Pip => ({ state: 'done' })),
+    ...Array.from({ length: live.day.left }, (): Pip => ({ state: 'ready' })),
+  ];
+  if (live.day.nextAt != null) pips.push({ state: 'lock' });
+  return pips.slice(-18);
 }
 
 // A scored round, replayed in the ring: every punch either hound threw, in
@@ -302,7 +323,9 @@ function makeStyles(colors: Palette) {
     guard: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.05), borderWidth: 2, borderColor: 'transparent' },
     guardOn: { borderColor: ME_COLOR, backgroundColor: withAlpha(ME_COLOR, 0.14) },
     guardText: { fontFamily: font.headingSemibold, fontSize: 14.5, color: colors.text },
-    powerCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    powerCard: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    perk: { fontSize: 12.5, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.6), paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: withAlpha(colors.text, 0.06) },
+    perkOn: { color: colors.text, backgroundColor: withAlpha(ME_COLOR, 0.22) },
     play: { minHeight: 48, borderRadius: 12, backgroundColor: '#7fd39b', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
     playOff: { backgroundColor: withAlpha(colors.text, 0.1) },
     playText: { fontFamily: font.headingSemibold, fontSize: 15, color: '#161826', textAlign: 'center' },

@@ -7,13 +7,37 @@ import { usePinnedAction } from './PinnedAction';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, withAlpha, type Palette } from '../theme/tokens';
 import { useStepsWord } from '../challenges/stepsWord';
-import { useCurrencyName } from '../organizations/useCurrencyName';
 import { ballsReady, getRampBoard, type RampBoard, type RampPrizes, type RampState } from '../challenges/rampApi';
 import { ordinal } from '../challenges/lanesApi';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Ramp Roll on the challenge's page (0314): today's games and the best one,
-// the games Move points have opened, the hot and big balls, Paw Coins, and
-// the board (top, friends, your club). "Roll" is pinned to the page.
+// Ramp Roll on the challenge's page (0314), picture first (components/
+// picture/PictureFirst.tsx): your place big, today's games as circles and the
+// game you're on as nine boxes, the hot and big balls as two chips, Paw
+// Coins, the rules folded, and the board around you (top, friends, your
+// club). "Roll" is pinned to the page.
+
+const GAMES_MAX = 3;
+
+// Today's games as circles: finished (its score), open, then locked.
+function rampGamePips(s: RampState): Pip[] {
+  return Array.from({ length: GAMES_MAX }, (_, i): Pip => {
+    const g = s.games.find((x) => x.game === i + 1);
+    if (g && g.balls.length >= 9) return { state: 'done', mark: String(g.score) };
+    if (i + 1 <= s.gamesOpen) return { state: 'ready', mark: g && g.balls.length > 0 ? `${g.balls.length}/9` : undefined };
+    return { state: 'lock' };
+  });
+}
+// The game you're on, ball by ball.
+function rampBallPips(s: RampState): Pip[] | null {
+  const n = s.next.game;
+  if (n == null || s.next.done || n > s.gamesOpen) return null;
+  const balls = s.games.find((x) => x.game === n)?.balls ?? [];
+  return Array.from({ length: 9 }, (_, i): Pip => {
+    const b = balls.find((x) => x.ball === i + 1);
+    return b ? { state: 'done', mark: String(b.points) } : i + 1 === s.next.ball ? { state: 'ready' } : { state: 'off' };
+  });
+}
 
 type Tab = 'top' | 'friends' | 'club';
 
@@ -40,7 +64,6 @@ export function RampCard({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { sw } = useStepsWord();
-  const currency = useCurrencyName();
   const [tab, setTab] = useState<Tab>('top');
   const [board, setBoard] = useState<RampBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,56 +84,48 @@ export function RampCard({
   }, [state?.prizes, onPrizes]);
 
   const ready = state ? ballsReady(state) : 0;
-  usePinnedAction(ready > 0 && state?.next.ball ? { label: `Roll ball ${state.next.ball} · game ${state.next.game}`, onPress: onPlay } : null);
+  const pinned = usePinnedAction(ready > 0 && state?.next.ball ? { label: `Roll ball ${state.next.ball} · game ${state.next.game}`, onPress: onPlay } : null);
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>Ramp Roll</Text>
       {state && state.joined ? (
         <>
-          <View style={styles.games}>
-            {[1, 2, 3].map((n) => {
-              const g = state.games.find((x) => x.game === n);
-              const open = n <= state.gamesOpen;
-              const best = g && g.score === state.todayScore && state.todayScore > 0;
-              return (
-                <View key={n} style={[styles.game, !open && styles.gameShut, best && styles.gameBest]}>
-                  <Text style={styles.gameLabel}>Game {n}</Text>
-                  <Text style={styles.gameScore}>{g ? g.score : open ? '—' : 'locked'}</Text>
-                  <Text style={styles.gameSub}>{g ? `${g.balls.length} of 9` : open ? 'ready' : `${((n - 1) * 1500).toLocaleString()}`}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <Text style={styles.note}>
-            One game a day is free; every 1,500 {sw} opens another, up to 3. Your best game each day counts.
-          </Text>
-          <View style={styles.perks}>
-            <Text style={[styles.perk, state.perks.hotEarned && styles.perkOn]}>
-              {state.perks.need.toLocaleString()} cardio {sw}: a hot ball (×2){state.perks.hotEarned ? ' ✓' : ''}
-            </Text>
-            <Text style={[styles.perk, state.perks.bigEarned && styles.perkOn]}>
-              {state.perks.need.toLocaleString()} strength {sw}: a big ball{state.perks.bigEarned ? ' ✓' : ''}
-            </Text>
-          </View>
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.total > 0 ? state.total.toLocaleString() : null}
+            empty="No games yet"
+            label={state.over || !state.started ? undefined : 'TODAY’S GAMES'}
+            right={state.hundreds > 0 ? `${state.hundreds} corner ${state.hundreds === 1 ? 'pocket' : 'pockets'}` : null}
+          >
+            {!state.over && state.started && (
+              <TodayPips
+                pips={rampGamePips(state)}
+                toGo={state.nextGameAt != null && state.gamesOpen < GAMES_MAX ? `${Math.max(0, state.nextGameAt - state.points).toLocaleString()} to go` : 'Tomorrow'}
+              />
+            )}
+            {!state.over && state.started && rampBallPips(state) && <TodayPips kind="boxes" pips={rampBallPips(state)!} />}
+            <View style={styles.perks}>
+              <Text style={[styles.perk, state.perks.hotEarned && styles.perkOn]}>Hot ball{state.perks.hotEarned ? ' ✓' : ''}</Text>
+              <Text style={[styles.perk, state.perks.bigEarned && styles.perkOn]}>Big ball{state.perks.bigEarned ? ' ✓' : ''}</Text>
+            </View>
+          </GameHero>
           <Pressable onPress={onOpenPrizes} style={styles.coins} accessibilityRole="button">
             <Text style={styles.coinsText}>
-              {state.coinsToday > 0 ? `+${state.coinsToday} Paw Coins today · ` : ''}
-              {state.wallet.toLocaleString()} in your wallet · Prize Counter ›
+              {state.coinsToday > 0 ? `+${state.coinsToday} today · ` : ''}
+              {state.wallet.toLocaleString()} Paw Coins · Prize Counter ›
             </Text>
           </Pressable>
-          <Text style={styles.note}>
-            Week: {state.total.toLocaleString()}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-            {state.hundreds > 0 ? ` · ${state.hundreds} corner pockets` : ''}
-          </Text>
+          <RulesFold>
+            {`Flick nine balls a game up the ramp and into the rings. One game a day is free; every 1,500 ${sw} opens another, up to 3. Your best game each day counts. ${state.perks.need.toLocaleString()} cardio ${sw} give a hot ball (×2), ${state.perks.need.toLocaleString()} strength ${sw} a big ball. Every ball pays Paw Coins into your wallet.`}
+          </RulesFold>
         </>
       ) : state ? (
-        <Text style={styles.note}>Join to play: flick nine balls a game up the ramp and into the rings.</Text>
+        <Text style={styles.note}>Join to roll nine balls a game.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
-      {state && ready > 0 && (
+      {state && ready > 0 && !pinned && (
         <Pressable onPress={onPlay} style={styles.play} accessibilityRole="button">
           <Text style={styles.playText}>Roll · {ready} {ready === 1 ? 'ball' : 'balls'} ready</Text>
         </Pressable>
@@ -128,9 +143,13 @@ export function RampCard({
       ) : board.rows.length === 0 ? (
         <Text style={styles.note}>No games yet.</Text>
       ) : (
-        <View style={{ gap: 6 }}>
-          {board.rows.map((r) => (
-            <View key={r.userId} style={[styles.row, r.isMe && styles.rowMe]}>
+        <AroundYou
+          rows={board.rows}
+          me={board.me}
+          isMe={(r) => r.isMe}
+          keyOf={(r) => r.userId}
+          render={(r) => (
+            <View style={[styles.row, r.isMe && styles.rowMe]}>
               <Text style={styles.pos}>{r.tied ? `T${r.pos}` : r.pos}</Text>
               <Avatar initials={r.initials} tint={TINT_A} size={28} fontSize={10} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
               <Text style={styles.name} numberOfLines={1}>
@@ -139,13 +158,8 @@ export function RampCard({
               <Text style={styles.sub}>{r.bestGame ? `best ${r.bestGame}` : ''}</Text>
               <Text style={styles.total}>{r.total.toLocaleString()}</Text>
             </View>
-          ))}
-          <Text style={styles.note}>
-            {board.players} rolling
-            {/* A friends' or community game (0345) has no prizes. */}
-            {state?.prizes && (state.prizes.places.some((n) => n > 0) || state.prizes.top10 > 0 || state.prizes.highGame > 0) ? ` · prizes in ${currency} at the end` : ''}
-          </Text>
-        </View>
+          )}
+        />
       )}
     </Card>
   );

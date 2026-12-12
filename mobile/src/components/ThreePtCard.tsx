@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -15,10 +14,12 @@ import { HAS_3D } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
 import { openSponsor, PLACEMENTS, type SponsorPlacement } from '../sponsors/sponsorApi';
 import { flagOf } from '../regional/countries';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// The 3-Point Contest on the challenge's page (0382): today's rounds and
-// best, your total and place, the days, and the board (top, friends, your
-// club). Once it's over, the podium and your Bones. "Shoot" is pinned to the
+// The 3-Point Contest on the challenge's page (0382), picture first
+// (components/picture/PictureFirst.tsx): your place big, today's rounds as
+// circles, the days, the rules folded, and the board around you (top,
+// friends, your club). Once it's over, the podium and your Bones. "Shoot" is pinned to the
 // page (usePinnedAction); an older build is offered the update instead (3D
 // only, like Hound Pinball).
 
@@ -41,6 +42,18 @@ export function threePtTodayLine(s: ThreePtState, sw: string): string {
     return `${played} · the next opens at ${s.nextRoundAt.toLocaleString()} ${sw} (${left.toLocaleString()} to go)`;
   }
   return `${played} · more tomorrow`;
+}
+
+// Today's rounds as circles: played, ready, then locked (the first says
+// what's left to open it).
+function threePtPips(s: ThreePtState): Pip[] {
+  return Array.from({ length: Math.max(s.roundsMax, s.roundsTotal, 1) }, (_, i) =>
+    i < s.roundsDone ? { state: 'done' as const, mark: i === s.roundsDone - 1 && s.todayBest != null ? `Best ${s.todayBest}` : 'Done' } : i < s.roundsTotal ? { state: 'ready' as const } : { state: 'lock' as const },
+  );
+}
+function threePtToGo(s: ThreePtState): string | null {
+  if (s.nextRoundAt == null || s.roundsTotal >= s.roundsMax) return 'Tomorrow';
+  return `${Math.max(0, s.nextRoundAt - s.points).toLocaleString()} to go`;
 }
 
 export function ThreePtCard({ challengeId, state, onPlay, onPrizes }: { challengeId: string; state: ThreePtState | null; onPlay: () => void; onPrizes?: (p: ThreePtPrizes) => void }) {
@@ -79,7 +92,6 @@ export function ThreePtCard({ challengeId, state, onPlay, onPrizes }: { challeng
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>3-Point Contest</Text>
       {showChip && sp && (
         <Pressable
           onPress={() =>
@@ -140,12 +152,15 @@ export function ThreePtCard({ challengeId, state, onPlay, onPrizes }: { challeng
 
       {state && state.joined ? (
         <>
-          {!state.over && <Text style={styles.note}>{threePtTodayLine(state, sw)}</Text>}
-          <Text style={styles.score}>
-            {state.total > 0 ? `${state.total.toLocaleString()} points` : 'No rounds yet'}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-            {state.todayBest != null ? ` · today’s best ${state.todayBest}` : ''}
-          </Text>
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.total > 0 ? state.total.toLocaleString() : null}
+            empty="No rounds yet"
+            label={state.over || !state.started ? undefined : 'TODAY’S ROUNDS'}
+          >
+            {!state.over && state.started && <TodayPips pips={threePtPips(state)} toGo={threePtToGo(state)} />}
+          </GameHero>
           {state.daysPlayed.length > 0 && (
             <View style={styles.days}>
               {Array.from({ length: state.days }, (_, i) => {
@@ -166,18 +181,13 @@ export function ThreePtCard({ challengeId, state, onPlay, onPrizes }: { challeng
             </Text>
           )}
           {!state.over && (
-            <Text style={styles.note}>
-              {state.roundsFree === 1 ? 'One round a day is free' : `${state.roundsFree} rounds a day are free`}, and every {state.roundPer.toLocaleString()} {sw} opens another, up
-              to {state.roundsMax}. {state.hotNeed.toLocaleString()} strength {sw} give a Hot hand (a wider green), {state.freshNeed.toLocaleString()} cardio Fresh legs (more
-              time).
-            </Text>
+            <RulesFold>
+              {`Five racks round the arc, 60 seconds, money balls worth 2. ${state.roundsFree === 1 ? 'One round a day is free' : `${state.roundsFree} rounds a day are free`}, and every ${state.roundPer.toLocaleString()} ${sw} opens another, up to ${state.roundsMax}. ${state.hotNeed.toLocaleString()} strength ${sw} give a Hot hand (a wider green), ${state.freshNeed.toLocaleString()} cardio Fresh legs (more time). Your best round each day adds up.${HAS_3D ? '' : ' The contest is in 3D: update Hound to 1.3.0 to shoot.'}`}
+            </RulesFold>
           )}
-          {!HAS_3D && !state.over && <Text style={styles.note}>The contest is in 3D: update Hound to 1.3.0 to shoot.</Text>}
         </>
       ) : state ? (
-        <Text style={styles.note}>
-          Join to shoot a round a day: five racks round the arc, 60 seconds, money balls worth 2. Your {sw} open more rounds, and your best round each day counts.
-        </Text>
+        <Text style={styles.note}>Join to shoot a round a day.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
@@ -200,12 +210,7 @@ export function ThreePtCard({ challengeId, state, onPlay, onPrizes }: { challeng
       ) : board.rows.length === 0 ? (
         <Text style={styles.note}>No rounds yet.</Text>
       ) : (
-        <View style={{ gap: 6 }}>
-          {[...board.rows, ...(board.me && !board.rows.some((r) => r.isMe) ? [board.me] : [])].map((r) => (
-            <BoardRow key={r.userId} r={r} styles={styles} />
-          ))}
-          <Text style={styles.note}>{board.players} shooting{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}</Text>
-        </View>
+        <AroundYou rows={board.rows} me={board.me} isMe={(r) => r.isMe} keyOf={(r) => r.userId} render={(r) => <BoardRow r={r} styles={styles} />} />
       )}
     </Card>
   );
