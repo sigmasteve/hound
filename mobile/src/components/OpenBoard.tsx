@@ -92,9 +92,8 @@ export function OpenBoard({
   useEffect(() => {
     if (!sponsor) return;
     const seen: SponsorPlacement[] = ['board'];
-    // One line now (BoardSponsor): "Presented by", else "Prizes from".
-    if (sponsor.presented) seen.push('presented');
-    else if (sponsor.prizes) seen.push('prizes');
+    // One line now (BoardSponsor): "Presented by".
+    if (sponsor.presented || sponsor.prizes) seen.push('presented');
     recordSponsorViews(challengeId, seen);
   }, [sponsor, challengeId]);
 
@@ -432,7 +431,6 @@ export function OpenBoard({
             `Your ${sw} since you joined become yards. Pull back on the 1st tee to start.`,
             game && game.holesPerDay > 0 ? `Up to ${game.holesPerDay} holes a day.` : null,
             board.finishBones > 0 ? `Finish every hole: ${board.finishBones} ${currency}.` : null,
-            sponsor?.prizes && sponsor.prizeNote ? `Prizes from ${sponsor.name}: ${sponsor.prizeNote}` : null,
           ]
             .filter(Boolean)
             .join(' ')}

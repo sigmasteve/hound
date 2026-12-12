@@ -86,9 +86,8 @@ export function DerbyBoard({
   useEffect(() => {
     if (!sponsor) return;
     const seen: SponsorPlacement[] = ['board'];
-    // One line now (BoardSponsor): "Presented by", else "Prizes from".
-    if (sponsor.presented) seen.push('presented');
-    else if (sponsor.prizes) seen.push('prizes');
+    // One line now (BoardSponsor): "Presented by".
+    if (sponsor.presented || sponsor.prizes) seen.push('presented');
     recordSponsorViews(challengeId, seen);
   }, [sponsor, challengeId]);
 
@@ -397,7 +396,6 @@ export function DerbyBoard({
             [p.top10 > 0 ? `4th to 10th: ${p.top10.toLocaleString()} ${currency}` : null, p.longest > 0 ? `the longest home run: ${p.longest.toLocaleString()}` : null, p.tenPlus > 0 ? `10+ home runs: ${p.tenPlus.toLocaleString()}` : null]
               .filter(Boolean)
               .join(' · ') || null,
-            sponsor?.prizes && sponsor.prizeNote ? `Prizes from ${sponsor.name}: ${sponsor.prizeNote}` : null,
           ]
             .filter(Boolean)
             .join(' ')}

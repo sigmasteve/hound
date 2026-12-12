@@ -128,13 +128,14 @@ function makeStyles(colors: Palette) {
 
 // The challenge page's version, under its name: one slim line, the sponsor
 // once (picture first, Steve, Dec 2026: "WAY too many words"): their logo,
-// "Presented by <name>" and Visit. Their message shows where a game puts it
-// (the finish), not on every visit.
+// "Presented by <name>" and Visit, and their message under it in small type
+// when they have one ("if there's a special message, we can add it").
 export function SponsorBanner({ challengeId, sponsor }: { challengeId: string; sponsor: ChallengeSponsor }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeBannerStyles(colors), [colors]);
   const url = sponsor.url;
   const body = (
+    <View style={{ gap: 2 }}>
     <View style={styles.banner}>
       {sponsor.logoUrl || sponsor.presented ? <SponsorLogo sponsor={sponsor} size={22} /> : <HandshakeIcon size={18} color={colors.accentActive} weight="fill" />}
       <Text style={styles.label} numberOfLines={1}>
@@ -147,6 +148,12 @@ export function SponsorBanner({ challengeId, sponsor }: { challengeId: string; s
           <ArrowSquareOutIcon size={12} color={colors.accentActive} />
         </View>
       )}
+    </View>
+    {!!sponsor.message && (
+      <Text style={styles.message} numberOfLines={2}>
+        {sponsor.message}
+      </Text>
+    )}
     </View>
   );
   if (!url) return body;
@@ -164,5 +171,6 @@ function makeBannerStyles(colors: Palette) {
     name: { fontFamily: font.headingSemibold, color: colors.text },
     visit: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     visitText: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.accentActive },
+    message: { fontSize: 12, color: withAlpha(colors.text, 0.55), marginLeft: 30 },
   });
 }

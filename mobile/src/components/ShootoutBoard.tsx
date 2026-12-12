@@ -59,18 +59,18 @@ export function shootoutPrizeRows(p: ShootoutPrizes, currency: string): { label:
 }
 
 // The sponsor, once, on a sponsored Global's board (the Shootout, the
-// Derby, the Open): their logo, "Presented by" (or "Prizes from") and a
+// Derby, the Open): their logo, "Presented by" and a
 // link. Shared with DerbyBoard and OpenBoard.
 export function BoardSponsor({ challengeId, sponsor }: { challengeId: string; sponsor: ChallengeSponsor | null }) {
   const { colors } = useTheme();
   if (!sponsor || !(sponsor.presented || sponsor.prizes)) return null;
   const url = sponsor.url;
-  const placement: SponsorPlacement = sponsor.presented ? 'presented' : 'prizes';
+  const placement: SponsorPlacement = 'presented';
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
       <SponsorLogo sponsor={sponsor} size={22} />
       <Text style={{ flex: 1, fontSize: 13, color: withAlpha(colors.text, 0.6) }} numberOfLines={1}>
-        {sponsor.presented ? 'Presented by ' : 'Prizes from '}
+        Presented by{' '}
         <Text style={{ fontFamily: font.headingSemibold, color: colors.text }}>{sponsor.name}</Text>
       </Text>
       {url && <ArrowSquareOutIcon size={13} color={colors.accentActive} />}
@@ -78,7 +78,7 @@ export function BoardSponsor({ challengeId, sponsor }: { challengeId: string; sp
   );
   if (!url) return body;
   return (
-    <Pressable onPress={() => openSponsor(challengeId, url, placement)} hitSlop={6} accessibilityRole="link" accessibilityLabel={`${sponsor.presented ? 'Presented by' : 'Prizes from'} ${sponsor.name}. Opens their site.`}>
+    <Pressable onPress={() => openSponsor(challengeId, url, placement)} hitSlop={6} accessibilityRole="link" accessibilityLabel={`Presented by ${sponsor.name}. Opens their site.`}>
       {body}
     </Pressable>
   );
@@ -173,9 +173,8 @@ export function ShootoutBoard({
   useEffect(() => {
     if (!sponsor) return;
     const seen: SponsorPlacement[] = ['board'];
-    // One line now (BoardSponsor): "Presented by", else "Prizes from".
-    if (sponsor.presented) seen.push('presented');
-    else if (sponsor.prizes) seen.push('prizes');
+    // One line now (BoardSponsor): "Presented by".
+    if (sponsor.presented || sponsor.prizes) seen.push('presented');
     recordSponsorViews(challengeId, seen);
   }, [sponsor, challengeId]);
 
@@ -464,7 +463,6 @@ export function ShootoutBoard({
             [p.top10 > 0 ? `4th to 10th: ${p.top10.toLocaleString()} ${currency}` : null, p.streak > 0 ? `the longest scoring streak: ${p.streak.toLocaleString()}` : null, p.fifteen > 0 ? `15+ goals: ${p.fifteen.toLocaleString()}` : null]
               .filter(Boolean)
               .join(' · ') || null,
-            sponsor?.prizes && sponsor.prizeNote ? `Prizes from ${sponsor.name}: ${sponsor.prizeNote}` : null,
           ]
             .filter(Boolean)
             .join(' ')}

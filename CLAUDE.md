@@ -1111,7 +1111,8 @@ challenge's own sponsor (0111/0203).
   colour copied onto the challenge's sponsor columns as it's picked and by
   `sponsor_sync` whenever the sponsor changes, so every read of a Global's
   sponsor is as it was. The Global keeps only its own: where they show, the
-  sponsored hole, the finish message, the prize line. `SponsorEditor`
+  sponsored hole, the finish message (its "Prizes from" is gone: Steve, Dec
+  2026, the sponsor shows once, as "Presented by"; old rows still read). `SponsorEditor`
   (Create, and the Global list's sponsor button on Admin) shows the sponsors
   as chips (None, each one, + New sponsor; `listSponsors`,
   `admin_sponsor_list`); a new one typed in joins the list. A name typed by
@@ -2054,7 +2055,8 @@ once, in a picture where it can:
   note (`MoveChallengeNote`, no longer a card on the board). No tag repeating
   the game's name (a Chase or a Distance keeps its kind), no end date (it's in
   Details). The sponsor is one slim line (`SponsorBanner`: logo, "Presented by
-  <name>", Visit); the prizes are three medals in a line (`MedalRow` in
+  <name>", Visit, and their message under it in small type when they have
+  one; the Global boards' `BoardSponsor` the same, never "Prizes from"); the prizes are three medals in a line (`MedalRow` in
   `ChallengePotCard`, All › for the rest and how they're paid).
 - Each game's card is built from `components/picture/PictureFirst.tsx`:
   `GameHero` (your place big, "5th of 300", your score), `TodayPips` (today's
