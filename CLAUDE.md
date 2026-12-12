@@ -1327,7 +1327,16 @@ Cricket Nets, Breakaway, Kennel Lanes, Punt Pass & Kick, the Shootout, the
 Derby, the Title Bout, Daily Doors, Pack Wars) are club games too (0387: set
 up as a club game is made, no Bones prizes, Paw Coins or per-play Bones, the
 board's places at the end); their cards leave "prizes in Bones" out when
-there are none (`clubPrizes`). `club_kind_ok` (posting to a club) takes the
+there are none (`clubPrizes`). How each is set up (0387, `club_game_on_create`,
+`club_game_check`): every prize 0 (places, per-play Bones, the Derby's sign),
+Move points on; the Title Bout is a week only (one player spars the sparring
+hound; a club champion gets no Belt); Daily Doors has no Bones behind its
+doors and no Doorbell Ring (`doors_state`'s `club`); Pack Wars starts with
+two packs and opens the 3rd at 8 players and the 4th at 16 (`pack_state`'s
+`club` and `packs`, which `PackWarsCard` draws), 7 to 30 days. A club game
+settles by its board (35 / 25 / 15, 5 for playing) with its own push
+(`<kind>_pay`, or `club_game_notify` for Doors and Pack Wars), never through
+`pay_global_places`. `club_kind_ok` (posting to a club) takes the
 newer games too (`CLUB_KINDS`). Admin → Overview → Fitness → Clubs for games
 (`admin_club_games_overview`). A new game that a club can host joins
 `club_kind_ok` / `CLUB_KINDS`, and `club_quick_kind` / `CLUB_QUICK_KINDS`

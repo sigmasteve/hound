@@ -189,7 +189,10 @@ export function DoorsCard({
         <Text style={styles.note}>
           One door opens each morning, and only on its own day. Opening it is {DOOR_POINTS.open} point and shows today’s task. Do the task by midnight
           for {DOOR_POINTS.done} more. From the {ordinal(RUN_FROM)} done door in a row, each one is worth {DOOR_POINTS.run} more. One missed day a week doesn’t
-          break your run. Tasks are checked from your Health data, water, goals and Kennel; nothing to tick. For a cheer door, tap 👏 beside someone in the standings. {game.bonusEvery === 1 ? 'Every door has' : `Every ${ordinal(game.bonusEvery)} door has`} Bones behind it, and when it’s over everyone in it gets {game.finishBones + 5} Bones for finishing.
+          break your run. Tasks are checked from your Health data, water, goals and Kennel; nothing to tick. For a cheer door, tap 👏 beside someone in the standings.{' '}
+          {game.club
+            ? 'A club game: the places go on the club’s board.'
+            : `${game.bonusEvery === 1 ? 'Every door has' : `Every ${ordinal(game.bonusEvery)} door has`} Bones behind it, and when it’s over everyone in it gets ${game.finishBones + 5} Bones for finishing.`}
         </Text>
       </DayCard>
     </Card>

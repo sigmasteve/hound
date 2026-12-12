@@ -38,6 +38,8 @@ export interface DoorsGame {
   // for everyone when it's over.
   bonusEvery: number;
   finishBones: number;
+  // A club game (0387): no Bones behind the doors or for finishing.
+  club: boolean;
 }
 
 function fromServer(j: any): DoorsGame {
@@ -67,6 +69,7 @@ function fromServer(j: any): DoorsGame {
     settled: !!j.settled,
     bonusEvery: j.bonusEvery ?? 3,
     finishBones: j.finishBones ?? 25,
+    club: !!j.club,
   };
 }
 

@@ -259,7 +259,9 @@ export function TitleBoutCard({
                   : k.mine
                     ? `You picked ${first(k.mine === t.a.id ? t.a.name : t.b.name)}.${k.open ? ' Change it any time before round 1 is scored.' : ''}`
                     : k.open
-                      ? `Free to pick. Right: ${k.reward} ${currency}; right on the underdog (the one fewer picked): ${k.reward * 2}.`
+                      ? k.reward > 0
+                        ? `Free to pick. Right: ${k.reward} ${currency}; right on the underdog (the one fewer picked): ${k.reward * 2}.`
+                        : 'Free to pick: who takes the belt?'
                       : 'You didn’t pick this time.'}
               </Text>
             </>

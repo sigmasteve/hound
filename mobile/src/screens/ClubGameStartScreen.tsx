@@ -26,6 +26,9 @@ import type { ChallengeKind } from '../challenges/types';
 // The games that were Global only before clubs could start them (0387).
 const WAS_GLOBAL: ChallengeKind[] = ['threept', 'nets', 'breakaway', 'bowling', 'football', 'shootout', 'derby', 'titlebout', 'doors', 'packs'];
 const LENGTHS = [3, 7, 14];
+// Some games have a length of their own (0387): the Title Bout is a week (a
+// ladder, then the title fight), and Pack Wars runs 7 to 30 days.
+const lengthsFor = (k: ChallengeKind | null): number[] => (k === 'titlebout' ? [7] : k === 'packs' ? [7, 14, 21] : LENGTHS);
 
 const firstLine = (k: ChallengeKind) => {
   const d = CHALLENGE_TYPES.find((t) => t.id === k)?.desc ?? '';
@@ -57,7 +60,11 @@ export function ClubGameStartScreen({
   const [tab, setTab] = useState<'ours' | 'all'>('ours');
   const [kind, setKind] = useState<ChallengeKind | null>(firstKind ?? null);
   const [name, setName] = useState(firstName ?? '');
-  const [days, setDays] = useState(firstDays && LENGTHS.includes(firstDays) ? firstDays : 7);
+  const [days, setDays] = useState(firstDays && lengthsFor(firstKind ?? null).includes(firstDays) ? firstDays : 7);
+  // A game picked with other lengths keeps a length it allows.
+  useEffect(() => {
+    if (!lengthsFor(kind).includes(days)) setDays(7);
+  }, [kind, days]);
   const [tomorrow, setTomorrow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -158,7 +165,7 @@ export function ClubGameStartScreen({
                 <View style={styles.line}>
                   <Text style={styles.label}>How long</Text>
                   <View style={styles.pills}>
-                    {LENGTHS.map((d) => (
+                    {lengthsFor(kind).map((d) => (
                       <Pressable key={d} onPress={() => setDays(d)} style={[styles.pill, days === d && styles.pillOn]} accessibilityRole="radio" accessibilityState={{ selected: days === d }}>
                         <Text style={[styles.pillText, days === d && { color: colors.accentActive }]}>{d} days</Text>
                       </Pressable>
