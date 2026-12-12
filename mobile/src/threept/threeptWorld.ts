@@ -339,18 +339,19 @@ export class ThreePtWorld extends HorseWorld {
     const text = (sp.sign || sp.name || '').trim().toUpperCase().slice(0, 24) || 'SPONSOR';
     // Their name painted big in the middle of the half court, between the
     // free-throw line and the arc: from behind the shooter at the top of the
-    // key it reads the right way up.
+    // key it reads the right way up. Drawn long, like words painted on a
+    // road, so it isn't squashed flat seen from 15 ft up and 20 ft back.
     if (sp.court) {
       const px = drawSign(text, color, '#ffffff', true);
       const dots = px.w / (px.k ?? 1);
-      const W = Math.min(22, (6 * dots) / 11);
-      const H = (W * 11) / dots;
+      const W = Math.min(22, (5.8 * dots) / 11);
+      const H = Math.min(9, ((W * 11) / dots) * 1.55);
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(W, H),
         new THREE.MeshStandardMaterial({ map: ledTexture(px), roughness: 0.5, transparent: true, opacity: 0.9, depthWrite: false }),
       );
       m.rotation.x = -Math.PI / 2;
-      m.position.set(0, 0.014, 22.6);
+      m.position.set(0, 0.014, 23.9);
       m.receiveShadow = true;
       this.sponsorGroup.add(m);
     }

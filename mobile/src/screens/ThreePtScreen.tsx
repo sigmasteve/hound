@@ -35,7 +35,7 @@ import {
   type ThreePtState,
 } from '../challenges/threeptApi';
 import { BALLS, DEEP_RACK, RACKS, RACK_LABEL, ballValue, greenFor, isMoneyBall, judge, madeShot, meterAt, shotWord, swipeMark, type SwipePt } from '../threept/rules';
-import { feetToRim, shotTiming } from '../threept/geom';
+import { feetToRim, jogMs, shotTiming } from '../threept/geom';
 import type { ThreePt3DProps, ThreePtView } from '../threept/ThreePt3D';
 
 // The 3-Point Contest (0382): five racks round the arc, five balls each,
@@ -55,10 +55,13 @@ import type { ThreePt3DProps, ThreePtView } from '../threept/ThreePt3D';
 type Phase = 'ready' | 'starting' | 'playing' | 'saving' | 'done';
 type Fired = { id: number; rack: number; i: number; how: ThreePtShot; money: boolean; deep: boolean; at: number; pts: number };
 
-// A ball comes up GATHER ms after the last left; the jog to the next rack
-// takes JOG ms. The clock runs through both, as in the real contest.
-const GATHER = 380;
-const JOG = 1100;
+// A ball comes up GATHER ms after the last left (once the jump shot has
+// landed, threeptWorld.ts's 560 ms, so no ball appears in the hands
+// mid-jump); the jog to the next rack waits JOG_WAIT ms after a rack's last
+// ball (a money ball: its swing plays out) and takes geom's jogMs. The clock
+// runs through all of it, as in the real contest.
+const GATHER = 580;
+const JOG_WAIT = 600;
 
 let Court3D: React.ComponentType<ThreePt3DProps> | null = null;
 function court3D() {
@@ -200,7 +203,7 @@ export function ThreePtScreen({ challengeId, onBack }: { challengeId: string; on
     const mr = r ? r.moneyRack : moneyRack;
     return {
       rack: rack.current,
-      moving: moving.current && now - moving.current.at < JOG ? moving.current : null,
+      moving: moving.current && now - moving.current.at < jogMs(moving.current.from, moving.current.to) ? moving.current : null,
       ready: phase === 'ready' || (playing && now >= readyAt.current && secsNow() > 0),
       holdMoney: !deep && isMoneyBall(rack.current, ball.current, mr),
       holdDeep: deep,
@@ -345,10 +348,10 @@ export function ThreePtScreen({ challengeId, onBack }: { challengeId: string; on
       readyAt.current = now + GATHER;
     } else if (at < lastRack()) {
       const to = at === RACKS - 1 ? DEEP_RACK : at + 1;
-      moving.current = { from: at, to, at: now + 250 };
+      moving.current = { from: at, to, at: now + JOG_WAIT };
       rack.current = to;
       ball.current = 0;
-      readyAt.current = now + 250 + JOG;
+      readyAt.current = now + JOG_WAIT + jogMs(at, to);
     } else {
       finish();
       return;
