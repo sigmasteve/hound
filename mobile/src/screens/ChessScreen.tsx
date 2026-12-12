@@ -1,4 +1,5 @@
 import { HomeButton } from '../components/HomeButton';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -44,7 +45,13 @@ import {
   getChessLooks,
   type ChessLook,
   type ChessClock,
+  noteChessView,
 } from '../challenges/chessApi';
+import { HAS_3D } from '../health/nativeBuild';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { CHESS_HOW_TO } from '../chess3d/howTo';
+import type { Chess3DProps } from '../chess3d/Chess3D';
+import type { ChessWorld } from '../chess3d/chessWorld';
 import { BoardLink } from '../components/BoardLink';
 import { useStepsWord } from '../challenges/stepsWord';
 
@@ -57,6 +64,28 @@ import { useStepsWord } from '../challenges/stepsWord';
 // move. mode 'puzzle' is the puzzle of the day on the same board.
 
 const M = 0.035; // the board's margin on the ground
+
+// In 3D on a 1.3.0 build (HAS_3D) by default (Steve, Dec 2026: "Can we make
+// Chess more 3D as well"; "ability to switch between Hound and Marble"):
+// chess3d/Chess3D.tsx by a lazy require, so older phones never load three.
+// The 3D switch and the set (Hound or Marble) are kept on the phone and
+// noted for Admin (note_chess_view, 0380). The puzzle stays on this board.
+const VIEW_KEY = 'hound.chess.3d';
+const SET_KEY = 'hound.chess.set';
+type PieceSet = 'hound' | 'marble';
+// Room under the 3D board for the set's pill.
+const SET_ROOM = 38;
+let Board3D: React.ComponentType<Chess3DProps> | null = null;
+function board3D() {
+  if (!HAS_3D) return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Board3D) Board3D = require('../chess3d/Chess3D').Chess3D as React.ComponentType<Chess3DProps>;
+  } catch {
+    return null;
+  }
+  return Board3D;
+}
 
 type Sel = { sq: number } | null;
 
@@ -344,6 +373,50 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
   const [lastPuzzleMove, setLastPuzzleMove] = useState<{ from: string; to: string } | null>(null);
   const [hint, setHint] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The board in 3D, and which set (kept on the phone).
+  const [in3D, setIn3D] = useState(HAS_3D && mode === 'game');
+  const [pieceSet, setPieceSet] = useState<PieceSet>('hound');
+  const [world, setWorld] = useState<ChessWorld | null>(null);
+  // A re-draw once the 3D camera has settled, for the resting tags.
+  const [, setSettled] = useState(0);
+  const [cheer, setCheer] = useState(0);
+  const howTo = useHowToPlay(CHESS_HOW_TO);
+  useEffect(() => {
+    if (!HAS_3D || mode !== 'game') return;
+    let live = true;
+    Promise.all([AsyncStorage.getItem(VIEW_KEY), AsyncStorage.getItem(SET_KEY)])
+      .then(([v, st]) => {
+        if (!live) return;
+        const view3d = v !== '0';
+        const set: PieceSet = st === 'marble' ? 'marble' : 'hound';
+        setIn3D(view3d);
+        setPieceSet(set);
+        noteChessView({ view: view3d && board3D() ? '3d' : '2d', set }, true);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [mode]);
+  useEffect(() => {
+    if (!world) return;
+    const id = setTimeout(() => setSettled((n) => n + 1), 400);
+    return () => clearTimeout(id);
+  }, [world, size.w, size.h]);
+  const flip3D = () => {
+    const next = !in3D;
+    setIn3D(next);
+    setSel(null);
+    AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
+    noteChessView({ view: next ? '3d' : '2d', set: pieceSet }, false);
+  };
+  const flipSet = () => {
+    const next: PieceSet = pieceSet === 'hound' ? 'marble' : 'hound';
+    setPieceSet(next);
+    buzz('light');
+    AsyncStorage.setItem(SET_KEY, next).catch(() => {});
+    noteChessView({ view: '3d', set: next }, false);
+  };
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
@@ -493,6 +566,7 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
         if (g.status === 'final') {
           flash(g.method === 'mate' ? 'Checkmate!' : 'Game over', g.result !== 'draw' && (g.result === 'white') === (g.me === 'w'));
           buzz('success');
+          if (g.method === 'mate') setCheer((n) => n + 1);
         } else if (theirs && theirs.side !== g.me && g.bot) {
           flash(theirs.check ? 'Check!' : 'Hound bot moved', false);
         } else if (mine?.captured) {
@@ -511,14 +585,24 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
     }
   };
 
+  const Three = in3D && mode === 'game' ? board3D() : null;
+  const can3D = mode === 'game' && !!board3D();
+
   const onTap = (X: number, Y: number) => {
     if (!v || !parsed) return;
-    const sq = squareAt(v, X, Y, me);
+    let sq = squareAt(v, X, Y, me);
     // A tall piece covers the square behind it: hit-test pieces first, the
     // nearest in front.
     let hit: ChessPiece | null = null;
     let best = -1;
-    for (const p of parsed.pieces) {
+    if (Three && world) {
+      // In 3D, through the camera that draws it: the piece hit (yours to
+      // pick, or theirs to take), else the square under the finger.
+      const pk = world.pick(X, Y, size.w, size.h);
+      sq = pk.piece ?? pk.sq;
+      const onIt = pk.piece != null ? parsed.pieces.find((p) => p.sq === pk.piece && p.color === me) : null;
+      if (onIt) hit = onIt;
+    } else for (const p of parsed.pieces) {
       if (p.color !== me) continue;
       const c = sqPoint(v, p.sq, me, 0.5, 0.62);
       const k = c.s * (v.w / 358) * 1.22 * pieceFit(v);
@@ -622,6 +706,17 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
   }
   const occupied = new Set(parsed?.pieces.map((p) => p.sq));
   const dots = targets.map((o) => ({ sq: sqIndex(o.to), cap: occupied.has(sqIndex(o.to)) }));
+  // Your resting pieces (see-through in 3D), and one tag a resting kind.
+  const restingPieces = parsed ? parsed.pieces.filter(isResting) : [];
+  const restingSqs = restingPieces.map((p) => p.sq);
+  const tags3D: { sq: number; tag: string }[] = [];
+  const tagged = new Set<string>();
+  for (const p of restingPieces) {
+    if (tagged.has(p.type)) continue;
+    tagged.add(p.type);
+    const tag = restTag(p);
+    if (tag) tags3D.push({ sq: p.sq, tag });
+  }
 
   // The words.
   const them = mode === 'game' && game ? (game.me === 'w' ? game.black : game.white) : null;
@@ -699,12 +794,40 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
             </Text>
             <Text style={styles.small}>{mode === 'puzzle' ? 'day streak' : 'material'}</Text>
           </View>
+          {can3D && (
+            <Pressable
+              onPress={flip3D}
+              style={[styles.pill, in3D && styles.pillOn]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: in3D }}
+              accessibilityLabel="3D"
+            >
+              <Text style={[styles.pillText, in3D && { color: '#fff' }]}>3D</Text>
+            </Pressable>
+          )}
           <HomeButton />
         </View>
 
         <View style={styles.field} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-          {v && parsed && (
-            <Board v={v} me={me} pieces={parsed.pieces} marks={marks} dots={dots} resting={isResting} restTag={restTag} crowdFrom={showClock ? CLOCK_ROOM : 0} />
+          {v && parsed && Three ? (
+            <Three
+              w={size.w}
+              h={size.h}
+              top={showClock ? CLOCK_ROOM : 40}
+              bottom={SET_ROOM}
+              set={pieceSet}
+              me={me}
+              pieces={parsed.pieces}
+              posKey={fen ?? ''}
+              marks={marks}
+              dots={dots}
+              resting={restingSqs}
+              cheer={cheer}
+              onWorld={setWorld}
+            />
+          ) : (
+            v &&
+            parsed && <Board v={v} me={me} pieces={parsed.pieces} marks={marks} dots={dots} resting={isResting} restTag={restTag} crowdFrom={showClock ? CLOCK_ROOM : 0} />
           )}
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -712,6 +835,31 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
             accessibilityRole="button"
             accessibilityLabel="The board: tap a piece, then a square to move it"
           />
+          {Three &&
+            world &&
+            tags3D.map((t) => {
+              const at = world.headOf(t.sq);
+              return at ? (
+                <View key={t.sq} pointerEvents="none" style={[styles.tag3d, { left: at.x - 18, top: at.y - 18 }]}>
+                  <Text style={styles.tag3dText}>{t.tag}</Text>
+                </View>
+              ) : null;
+            })}
+          {Three && (
+            <Pressable
+              onPress={flipSet}
+              style={styles.setPill}
+              accessibilityRole="button"
+              accessibilityLabel={`Pieces: ${pieceSet === 'hound' ? 'Hound' : 'Marble'}. Tap for ${pieceSet === 'hound' ? 'Marble' : 'Hound'}`}
+            >
+              <Text style={[styles.setOpt, pieceSet === 'hound' && styles.setOn]}>Hound</Text>
+              <Text style={[styles.setOpt, pieceSet === 'marble' && styles.setOn]}>Marble</Text>
+            </Pressable>
+          )}
+          {mode === 'game' && game?.status === 'active' && howTo.open === false && (
+            <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: Three ? 6 : 10 }} />
+          )}
+          {mode === 'game' && game?.status === 'active' && howTo.open && <HowToPlayCard guide={CHESS_HOW_TO} onClose={howTo.close} />}
           {!showClock && (
             <Text style={[styles.chip, { left: 10 }]} pointerEvents="none">
               {mode === 'puzzle' ? 'You’re White · find mate' : `${(game?.steps ?? 0).toLocaleString('en-US')} ${sw} today${(game?.workoutMin ?? 0) >= (game?.needs.queenWorkout ?? 20) ? ' · workout done' : ''}`}
@@ -875,6 +1023,14 @@ function makeStyles(colors: Palette) {
       justifyContent: 'center',
     },
     sideText: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
+    pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25), marginBottom: 6 },
+    pillOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    pillText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
+    setPill: { position: 'absolute', left: 10, bottom: 6, flexDirection: 'row', backgroundColor: 'rgba(15,17,28,0.85)', borderRadius: 999, padding: 3 },
+    setOpt: { fontFamily: font.headingSemibold, fontSize: 12, color: '#c9cad3', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+    setOn: { backgroundColor: '#f08a24', color: '#161826' },
+    tag3d: { position: 'absolute', width: 36, height: 16, borderRadius: 8, backgroundColor: 'rgba(22,24,38,0.92)', alignItems: 'center', justifyContent: 'center' },
+    tag3dText: { fontSize: 9.5, fontFamily: font.headingSemibold, color: '#ffd27a' },
     act: { flex: 1, minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
     actOff: { backgroundColor: withAlpha(colors.text, 0.1) },
     actText: { fontFamily: font.headingSemibold, fontSize: 16, color: '#161826', textAlign: 'center' },

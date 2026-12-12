@@ -639,3 +639,31 @@ export function boxUV(geo: THREE.BufferGeometry, tile: number) {
   uv.needsUpdate = true;
   return geo;
 }
+
+// ── Marble (Hound Chess's Marble set; Steve, Dec 2026: "ability to switch
+// between Hound and Marble, build 3D Chess") ──
+// Veined stone, 1 m a tile: light with grey veins, or dark with pale veins
+// (a dark tint would hide them, so each is painted on its own).
+const marbles = new Map<string, THREE.DataTexture>();
+export function marbleTex(dark: boolean): THREE.DataTexture {
+  const key = dark ? 'dark' : 'light';
+  let t = marbles.get(key);
+  if (!t) {
+    t = paintWH(128, 128, (x, y) => {
+      // A turbulent ridge: thin where the sine crosses zero.
+      const turb = n(x, y, 32, dark ? 191 : 193) * 9 + n(x, y, 16, 195) * 4;
+      const ridge = Math.abs(Math.sin((x + y * 0.6) * 0.06 + turb));
+      const vein = Math.pow(1 - ridge, 10);
+      const fine = Math.pow(1 - Math.abs(Math.sin((x * 0.7 - y) * 0.11 + n(x, y, 16, 197) * 6)), 16) * 0.5;
+      const cloud = (n(x, y, 32, 199) - 0.5) * 18;
+      if (dark) {
+        const v = 34 + cloud * 0.6 + (vein + fine) * 150;
+        return [v + 2, v + 6, v + 4];
+      }
+      const v = 236 + cloud - (vein + fine) * 95;
+      return [v, v - 2, v - 5];
+    });
+    marbles.set(key, t);
+  }
+  return t;
+}

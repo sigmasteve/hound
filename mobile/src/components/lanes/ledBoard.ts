@@ -75,13 +75,16 @@ export interface Pixels {
 // Texels per dot in the smooth font.
 export const SMOOTH_PX = 6;
 
+// bg 'none': clear, so only the letters show (a label on a board's frame).
 function canvas(w: number, h: number, bg: string, smooth = false): Pixels {
   const k = smooth ? SMOOTH_PX : 1;
   const W = w * k;
   const H = h * k;
   const data = new Uint8Array(W * H * 4);
-  const [r, g, b] = rgb(bg);
-  for (let i = 0; i < W * H; i++) data.set([r, g, b, 255], i * 4);
+  if (bg !== 'none') {
+    const [r, g, b] = rgb(bg);
+    for (let i = 0; i < W * H; i++) data.set([r, g, b, 255], i * 4);
+  }
   return { w: W, h: H, data, smooth, k };
 }
 
@@ -96,6 +99,12 @@ function blend(p: Pixels, x: number, y: number, c: RGB, a: number) {
   if (x < 0 || y < 0 || x >= p.w || y >= p.h || a <= 0) return;
   const i = ((p.h - 1 - y) * p.w + x) * 4;
   const d = p.data;
+  if (d[i + 3] < 255) {
+    // A clear canvas: the letter's colour, as opaque as it covers.
+    d.set(c, i);
+    d[i + 3] = Math.max(d[i + 3], Math.round(255 * Math.min(1, a)));
+    return;
+  }
   for (let j = 0; j < 3; j++) d[i + j] = Math.round(d[i + j] + (c[j] - d[i + j]) * Math.min(1, a));
 }
 
@@ -330,8 +339,10 @@ export function drawFlag(label: string, band: string, fg = '#14181f', bg = '#fff
 
 // One letter on its own (Hound Pinball's lane lights, 0353): 5×7 dots in
 // a 7×9 square.
-export function drawGlyph(ch: string, bg: string, fg: string): Pixels {
-  const p = canvas(7, 9, bg);
+// smooth: in the smooth font (bg 'none' for the letter alone, like the
+// files and ranks on Hound Chess's 3D board).
+export function drawGlyph(ch: string, bg: string, fg: string, smooth = false): Pixels {
+  const p = canvas(7, 9, bg, smooth);
   text(p, ch, 1, 1, fg);
   return p;
 }
