@@ -74,6 +74,10 @@ export interface HorseLiveShot {
   description: string;
   highlight: boolean;
   at: string | null;
+  // How the release went (0379): the meter's mark less the middle
+  // (-0.5..0.5) and the green it was judged against; null on an older server.
+  timing: number | null;
+  win: number | null;
 }
 
 export interface HorseLive {
@@ -146,6 +150,8 @@ function toLiveShot(x: any): HorseLiveShot {
     description: x?.description ?? '',
     highlight: !!x?.highlight,
     at: x?.at ?? null,
+    timing: x?.timing == null ? null : Number(x.timing),
+    win: x?.win == null ? null : Number(x.win),
   };
 }
 

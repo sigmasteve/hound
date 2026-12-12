@@ -238,6 +238,14 @@ screenshot: a beam hid the shooter and the catwalk the basket) the camera is
 high over the right shoulder, the catwalk a railed grate that ends at the
 shooter's feet and runs back behind them, and no beam crosses the spot; from
 the stands it's higher and closer, over the fans' heads.
+From the stands and the rafters the camera comes down beside the rim as the
+ball drops (from the stands arcing over the backboard), so you see it go in
+or not. Replay (a player in Talk, Dec 2026: "I couldn't see it go in ...
+Should have a replay option"): "▶ Replay your shot" / "Sam's shot" over the
+court while you aim plays the last shot again, 1.6× slower (`REPLAY_SLOW`,
+`startReplay`), 2D and 3D, from the same spot and calls with the timing and
+green it was judged on (0379: `horse_shot_json` carries `timing` and `win`),
+and a "Replay · Swish!" banner as it lands.
 Surfaces with texture (Steve, Dec 2026: "they look more 2D within a 3D
 world. We should have more texture, lanes on parking lot, buildings looking
 like it"): `three/texKit.ts` paints them on the phone, no image files: brick

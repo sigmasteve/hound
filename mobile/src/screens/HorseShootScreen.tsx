@@ -14,7 +14,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { buzz } from '../celebrate/feedback';
 import { formatSteps } from '../challenges/hoops';
-import { getHorse, getHorseLive, previewHorseShot, shootHorse, type HorseGame, type HorseLive, type HorsePreview, type HorseShotResult } from '../challenges/horseApi';
+import { getHorse, getHorseLive, previewHorseShot, shootHorse, type HorseGame, type HorseLive, type HorseLiveShot, type HorsePreview, type HorseShotResult } from '../challenges/horseApi';
 import {
   BASKET_V,
   BENCH,
@@ -75,6 +75,8 @@ import type { HorseView3D } from '../horse3d/horseWorld';
 // header, kept on the phone. The server decides every shot as before.
 
 type Phase = 'aim' | 'meter' | 'swipe' | 'waiting' | 'flying' | 'result';
+// A replay plays the shot this much slower.
+const REPLAY_SLOW = 1.6;
 type Pt = { x: number; y: number };
 type Leg = { a: Pt; b: Pt; peak: number; ms: number };
 
@@ -151,6 +153,9 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const Three = park.in3D ? horse3D() : null;
   const can3D = !!horse3D();
   const [flight3D, setFlight3D] = useState<{ legs: Leg3[]; startAt: number; made: boolean } | null>(null);
+  // The last shot, played again (a player in Talk, Dec 2026: "I couldn't see
+  // it go in ... Should have a replay option").
+  const [replay, setReplay] = useState<HorseLiveShot | null>(null);
   const howTo = useHowToPlay(HORSE_HOW_TO);
   // Shoot with the meter (the default) or a swipe up on the 3D court.
   const [shootWith, setShootWith] = useShootWith();
@@ -189,7 +194,11 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
   const look = parseHoundAvatar(me?.iconId ?? null);
   const themName = live?.them?.name?.split(' ')[0] ?? game?.players.find((p) => p.userId !== game.me)?.name.split(' ')[0] ?? 'Your opponent';
   const matching = !!live?.turn?.mine && live.turn.kind === 'match' && !!live.pending;
-  const shot: { spot: HorseSpot; calls: HorseCall[] } = matching && live?.pending ? { spot: live.pending.spot, calls: live.pending.calls } : { spot, calls };
+  const shot: { spot: HorseSpot; calls: HorseCall[] } = replay
+    ? { spot: replay.spot, calls: replay.calls }
+    : matching && live?.pending
+      ? { spot: live.pending.spot, calls: live.pending.calls }
+      : { spot, calls };
   const outside = isOutside(shot.spot);
   const obstacle = live?.obstacle ?? null;
   const steady = live?.steady ?? 1;
@@ -548,6 +557,50 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
     }
   };
 
+  // Play the last shot again, a little slower: the same path the shot took
+  // (its spot, calls, timing and green, 0379), from the same camera, ending
+  // where you can see it drop or not.
+  const startReplay = () => {
+    const r = live?.last;
+    if (!r || r.timeout || phase !== 'aim') return;
+    const timing = r.timing ?? (r.made ? 0 : 0.3);
+    const win = r.win ?? w;
+    const label = r.made ? (r.swish ? 'Swish!' : 'In!') : timing < 0 && Math.abs(timing) > win ? 'Short' : Math.abs(timing) <= win ? 'Rims out' : 'Long';
+    const slow = <L extends { ms: number }>(ls: L[]) => ls.map((l) => ({ ...l, ms: l.ms * REPLAY_SLOW }));
+    setReplay(r);
+    setBanner(null);
+    setLastM(null);
+    const done = (total: number, landAt: number) => {
+      later(() => setBanner({ text: `Replay · ${label}`, good: r.made }), landAt);
+      later(() => {
+        setBanner(null);
+        setFlight3D(null);
+        setLegs(null);
+        fly.setValue(0);
+        setReplay(null);
+        setPhase('aim');
+      }, total + 1400);
+    };
+    if (Three) {
+      const rimWay = r.made ? (r.swish ? 'swish' : 'roll') : Math.abs(timing) <= win ? 'rimout' : null;
+      const l3 = slow(legs3D(r.spot, r.calls, r.made, timing, obstacle, undefined, rimWay));
+      const { total, landAt } = legsTiming(l3);
+      setFlight3D({ legs: l3, startAt: Date.now(), made: r.made });
+      setPhase('flying');
+      done(total, landAt);
+      return;
+    }
+    const ls = slow(legsFor(r.spot, r.calls, r.made, timing));
+    setLegs(ls);
+    setPhase('flying');
+    fly.setValue(0);
+    jump.setValue(0);
+    Animated.timing(jump, { toValue: 1, duration: 420 * REPLAY_SLOW, easing: Easing.linear, useNativeDriver: false }).start();
+    const total = ls.reduce((a, l) => a + l.ms, 0);
+    Animated.timing(fly, { toValue: 1, duration: total, easing: Easing.linear, useNativeDriver: false }).start();
+    done(total, total - (ls.length ? ls[ls.length - 1].ms : 0));
+  };
+
   if (!game || !live) {
     return (
       <SafeAreaView style={styles.root} edges={['top']}>
@@ -807,7 +860,7 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             </ScrollView>
           ) : (
           <Text style={[styles.chip, { left: 8 }]} numberOfLines={2}>
-            {`${fresh?.spotName || spotName(shot.spot).replace(/^From the /, '').replace(/^From /, '').replace(', through the gym window', '').replace(/^./, (c) => c.toUpperCase())} · ${Math.round(fresh?.feet || feetOf(shot.spot))} ft`}
+            {`${replay ? 'Replay · ' : ''}${!replay && fresh?.spotName ? fresh.spotName : spotName(shot.spot).replace(/^From the /, '').replace(/^From /, '').replace(', through the gym window', '').replace(/^./, (c) => c.toUpperCase())} · ${Math.round((!replay && fresh?.feet) || feetOf(shot.spot))} ft`}
           </Text>
           )}
           <Text style={[styles.chip, { right: 8, color: '#ffd8b0' }, myTurn && !matching && phase === 'aim' && !howTo.open && { top: 44 }]}>{starText(stars)}</Text>
@@ -815,6 +868,16 @@ export function HorseShootScreen({ challengeId, onBack }: { challengeId: string;
             <View style={styles.bottomRight}>
               <ShootWithSwitch mode={shootWith} onChange={setShootWith} onCourt />
             </View>
+          )}
+          {phase === 'aim' && !howTo.open && live.last && !live.last.timeout && (
+            <Pressable
+              onPress={startReplay}
+              style={[styles.replayPill, { bottom: Three ? 50 : 8 }]}
+              accessibilityRole="button"
+              accessibilityLabel={live.last.by === myId ? 'Replay your last shot' : `Replay ${themName}'s last shot`}
+            >
+              <Text style={styles.replayText}>▶ Replay {live.last.by === myId ? 'your shot' : `${themName}’s shot`}</Text>
+            </Pressable>
           )}
           {banner && (
             <View pointerEvents="none" style={[styles.banner, { backgroundColor: banner.good ? '#ffd8b0' : '#e9e9ed' }]}>
@@ -1182,6 +1245,8 @@ function makeStyles(colors: Palette) {
     spotPillOn: { backgroundColor: '#ffd8b0' },
     spotPillText: { fontFamily: font.headingSemibold, fontSize: 12, color: '#fff' },
     bottomRight: { position: 'absolute', right: 8, bottom: 8 },
+    replayPill: { position: 'absolute', right: 8, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(15,17,28,0.82)' },
+    replayText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: '#ffd8b0' },
     callChip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: colors.surface },
     callChipOn: { backgroundColor: '#ffd8b0' },
     callText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: colors.text },
