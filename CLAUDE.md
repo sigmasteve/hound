@@ -265,7 +265,10 @@ double yellow and a crosswalk; brick gym with a stone-framed window and glass
 doors; windowed buildings and a skyline; sun shadows) use it first; a new 3D
 world uses it rather than flat colours. Tinted surfaces (texKit's `Tint`s, made once a session) are
 light grey patterns for a material's colour to tint, so a themed world (Fetch Trail)
-keeps its colours; `tintTex` clones one with its own repeat and offset. `disposeTree` frees each material's
+keeps its colours; `tintTex` clones one with its own repeat and offset. The
+tinted set: ground, tuft, dirt, leaf, bark, water, clay, gravel, sand, fine
+turf, felt, wood, lane boards, seats and padding; `planarUV` and `boxUV` give
+hand-built meshes and boxes texture coordinates to scale. `disposeTree` frees each material's
 map and normal map, arrays too.
 How to play in 3D (`horse3d/howTo.tsx`).
 
@@ -318,7 +321,12 @@ camera follows the ball (kept over the field), or Plate or Side
 (`hound.park.cam`, shared); after a homer it turns to the board, and 450 ft
 or more (`FIREWORKS_FT`) sets off fireworks over it. Replay watches the last
 ball in play from the side, slowed. The Derby in 3D has How to play
-(`ballpark/howTo.tsx`).
+(`ballpark/howTo.tsx`). Surfaces with texture (Steve, Dec 2026: "start on ballpark, Golf,
+Putt-Putt and Kennel Lanes"; texKit's tinted surfaces, tiles in meters so
+parkWorld's `tinted` converts from feet): grass on the outfield's stripes and
+the infield square, raked clay on the infield, the mound and round the plate,
+a gravel warning track, padded panels on the wall and rows of seats in the
+stands (`ribbon` takes how many tiles along and across).
 
 A Most steps challenge is a race too (0233, `StepRace.tsx`): a straight
 track seen from behind the start, one lane each, the finish under the
@@ -496,7 +504,12 @@ texture, since a phone's 3D scene can't draw text). Three looks (Steve:
 the 3D lane sits in a rounded frame like the score sheet, the alley has
 side walls and trim in the look's colour, the scoreboard a bezel, and the
 pins, ball and hound an outline (`Hull`, the shape a little bigger seen
-from inside).
+from inside). The lane is real boards (Steve, Dec 2026, texturing the 3D games):
+texKit's `boardsTint`, 39 maple boards across with grain and joints, light so
+each look's colour tints it, one tile 15 ft along (`useWood`: the lane, the pin
+deck, the approach and the lanes either side), and the side walls have
+cinderblock relief (only `block`'s normal map, so a look keeps its colour);
+only the picture, so a running Global plays the same.
 
 Ramp Roll (0312/0314, `RampRollScreen.tsx`, kind `ramproll`, Global-first)
 is an arcade lane with a ring target: nine balls a game, grabbed and
@@ -554,7 +567,11 @@ from anywhere like a slingshot; ⟲ ⟳ and Whole hole turn the view, and
 Above looks down on the ball (kept for the next hole; Steve, Dec 2026: the
 ball hid under hole 2's Doghouse); a building between the camera and the
 ball fades. Fading a material that was drawn solid needs `needsUpdate`
-(three builds a solid one with its alpha fixed at 1), or it stays solid. The first hole each day is
+(three builds a solid one with its alpha fixed at 1), or it stays solid. Surfaces have texture (texKit's tinted surfaces, in meters):
+grass, sand or snow on the ground by the theme's colour, carpet on the felt
+(its UVs are the shape's own meters) and the slopes, wooden rails (`boxUV`, the
+grain one size whatever a rail's length), sand or mud, and ponds whose
+ripples drift. The first hole each day is
 free and every 2,000 Move points opens another (`putt_games.per_hole`), 3
 a day, or no cap with Unlimited (`putt_games.unlimited`, Create's switch).
 6 is the most on a hole, water is +1 and back, Back to the tee +1. The
@@ -838,6 +855,12 @@ the corner (`components/GolfHoleMap.tsx`: the fairway along its bend,
 hazards, out of bounds, the green and pin, a tick every 100 yards, your ball
 and where the shot you've lined up lands; tap it to make it big). The 2D
 hole frames the whole hole itself, so it has none.
+Golf 3D's surfaces have texture too (texKit's tinted surfaces, in yards via
+`tileYd`): grass grain on the land (over its vertex colours) and a closer cut
+on the fairway bands, fine turf on the tee, green and fringe, raked sand in
+bunkers and waste, concrete on the cart path, leaves and bark on the trees;
+meshes built by hand get flat UVs from `planarUV`, and `drape` takes a
+surface.
 
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's

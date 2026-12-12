@@ -1,6 +1,7 @@
 import { disposeTree as freeTree } from '../three/hound3d';
 import { makeGolfer, type Golfer } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
+import { boxUV, feltTint, groundTint, sandTint, tintTex, waterTint, woodTint, type Tint } from '../three/texKit';
 import * as THREE from 'three';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { PuttEvent, PuttHole, PuttTheme } from '../challenges/puttApi';
@@ -54,6 +55,11 @@ export const THEMES: Record<PuttTheme, Theme> = {
 
 function std(color: string, roughness = 0.8) {
   return new THREE.MeshStandardMaterial({ color, roughness });
+}
+// Surfaces with texture (Steve, Dec 2026): a tinted surface over a w x h m
+// face whose UVs run 0..1, or (w = h = 1) one whose UVs are already meters.
+function tex(t: Tint, color: string, w: number, h: number, roughness = 0.95) {
+  return new THREE.MeshStandardMaterial({ color, roughness, map: tintTex(t.map, w / t.m, h / t.m) });
 }
 function rand(seed: number) {
   let s = seed % 2147483647 || 1;
@@ -262,24 +268,26 @@ export class PuttWorld {
     this.sun.position.set(cx - 8, 20, cz - 12);
 
     // The ground round the course.
-    const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(140, 140), std(T.ground, 0.95)));
+    const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(140, 140), tex(groundTint(), T.ground, 140, 140)));
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(cx, -0.02, cz);
     ground.receiveShadow = true;
 
-    // The felt: the outline as a shape, raised on a little plinth.
+    // The felt: the outline as a shape, raised on a little plinth; carpet
+    // (its UVs are the shape's own meters).
     const shape = new THREE.Shape(hole.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const felt = add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: FELT_Y, bevelEnabled: false }), std(T.felt, 0.95)));
+    const felt = add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: FELT_Y, bevelEnabled: false }), tex(feltTint(), T.felt, 1, 1)));
     felt.rotation.x = -Math.PI / 2;
     felt.receiveShadow = true;
 
     // Rails: every edge of the outline, then the walls inside it.
-    const railMat = std(T.rail, 0.7);
+    // Wooden rails, the grain the same size whatever a rail's length (boxUV).
+    const railMat = tex(woodTint(), T.rail, 1, 1, 0.7);
     const edges: [[number, number], [number, number]][] = hole.outline.map((p, i) => [p, hole.outline[(i + 1) % hole.outline.length]]);
     this.walls = edges.concat(hole.walls);
     for (const [[x0, z0], [x1, z1]] of this.walls) {
       const len = Math.hypot(x1 - x0, z1 - z0);
-      const w = add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, len + 0.2), railMat));
+      const w = add(new THREE.Mesh(boxUV(new THREE.BoxGeometry(0.2, 0.32, len + 0.2), woodTint().m), railMat));
       w.position.set((x0 + x1) / 2, FELT_Y + 0.12, (z0 + z1) / 2);
       w.rotation.y = Math.atan2(x1 - x0, z1 - z0);
       w.castShadow = true;
@@ -287,13 +295,13 @@ export class PuttWorld {
 
     // Sand or mud, water, slopes (lighter felt with chevrons downhill).
     for (const [x0, z0, x1, z1] of hole.sand) {
-      const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), std(hole.mud ? '#6b4a2e' : T.sand, 1)));
+      const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), tex(sandTint(), hole.mud ? '#6b4a2e' : T.sand, x1 - x0, z1 - z0, 1)));
       s.rotation.x = -Math.PI / 2;
       s.position.set((x0 + x1) / 2, FELT_Y + 0.005, (z0 + z1) / 2);
       s.receiveShadow = true;
     }
     for (const [x0, z0, x1, z1] of hole.water) {
-      const m = new THREE.MeshStandardMaterial({ color: '#3fa7e0', roughness: 0.15, metalness: 0.1 });
+      const m = new THREE.MeshStandardMaterial({ color: '#3fa7e0', roughness: 0.15, metalness: 0.1, map: tintTex(waterTint().map, (x1 - x0) / waterTint().m, (z1 - z0) / waterTint().m) });
       this.water.push(m);
       const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), m));
       s.rotation.x = -Math.PI / 2;
@@ -312,7 +320,7 @@ export class PuttWorld {
     }
     for (const sl of hole.slopes) {
       const [x0, z0, x1, z1] = sl.r;
-      const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), std(T.slope, 0.95)));
+      const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), tex(feltTint(), T.slope, x1 - x0, z1 - z0)));
       s.rotation.x = -Math.PI / 2;
       s.position.set((x0 + x1) / 2, FELT_Y + 0.004, (z0 + z1) / 2);
       s.receiveShadow = true;
@@ -937,7 +945,11 @@ export class PuttWorld {
     if (this.blades) this.blades.rotation.z += dt * 1.6;
     if (this.flag) this.flag.rotation.y = Math.sin(this.time * 3) * 0.25;
     for (const [i, d] of this.ducks.entries()) d.position.y = FELT_Y + Math.sin(this.time * 2 + i) * 0.03;
-    for (const m of this.water) m.color.setHSL(0.56, 0.7, 0.55 + Math.sin(this.time * 1.5) * 0.03);
+    for (const m of this.water) {
+      m.color.setHSL(0.56, 0.7, 0.55 + Math.sin(this.time * 1.5) * 0.03);
+      // The ripples drift.
+      if (m.map) m.map.offset.set(this.time * 0.03, this.time * 0.05);
+    }
     if (this.person) {
       // The stroke: back and through as the ball leaves, then held.
       if (this.strokeT != null) this.strokeT += dt;
