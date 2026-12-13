@@ -7,15 +7,15 @@ import type { HowToGuide } from '../components/HowToPlay';
 const C = '#7b6ee0';
 export const BONE_HOW_TO: HowToGuide = {
   id: 'bone_pile',
-  version: 1,
+  version: 2,
   title: 'How to play Bone Pile',
   steps: [
     { icon: <HandTapIcon size={20} color={C} weight="fill" />, text: 'Tap two free tiles with the same picture to clear them.' },
-    { icon: <StackIcon size={20} color={C} weight="fill" />, text: 'A tile is free when nothing is on it and one side is open.' },
+    { icon: <StackIcon size={20} color={C} weight="fill" />, text: 'Free tiles: nothing on top, one side open. Your day: all 3 added.' },
     { icon: <TimerIcon size={20} color="#f08a24" weight="fill" />, text: 'Match fast for combos. Time left at the end adds to your score.' },
     { icon: <LightningIcon size={20} color="#2fa36b" weight="fill" />, text: 'Today’s Move points fill your bag: Sniff, Dig, Rewind, Fetch, Zoomies.' },
     { icon: <BoneIcon size={20} color="#e0a92e" weight="fill" />, text: 'Stuck? A Golden Bone shuffles and adds time, or ask your pack.' },
     { icon: <UsersThreeIcon size={20} color={C} weight="fill" />, text: 'Friends race along the top. Pass them, wave, and dare them back.' },
-    { icon: <TrophyIcon size={20} color="#e0a92e" weight="fill" />, text: 'Today’s pile is the same for everyone. Your best counts.' },
+    { icon: <TrophyIcon size={20} color="#e0a92e" weight="fill" />, text: 'Three piles a day, each harder. The same for everyone.' },
   ],
 };

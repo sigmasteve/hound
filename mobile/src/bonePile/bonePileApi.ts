@@ -46,8 +46,21 @@ export interface BonePerson {
   golden: number;
   playing: boolean;
   trace: number[];
+  // Each pile's best today (0393), so a race is on the pile being played.
+  levels: Record<number, { score: number; trace: number[] }>;
   me: boolean;
 }
+// One of the day's three piles (0393): the same for everyone, harder each
+// time. Open once the one before has been played.
+export interface BonePileLevel {
+  level: 1 | 2 | 3;
+  shape: string;
+  tiles: number;
+  timeS: number;
+  best: { score: number; pairs: number; cleared: boolean } | null;
+  open: boolean;
+}
+export const PILE_NAME: Record<number, string> = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 export interface BonePack {
   clubId: string;
   name: string;
@@ -65,6 +78,9 @@ export interface BoneState {
   enabled: boolean;
   canPlay: boolean;
   shape: string;
+  // The day's three piles and the next to play (0393); empty before it.
+  piles: BonePileLevel[];
+  nextLevel: number;
   myBest: { score: number; pairs: number; cleared: boolean; golden: number } | null;
   myPlace: number | null;
   players: number;
@@ -96,7 +112,20 @@ function toPerson(r: any): BonePerson {
     golden: num(r?.golden),
     playing: !!r?.playing,
     trace: ((r?.trace ?? []) as unknown[]).map(num),
+    levels: Object.fromEntries(
+      Object.entries((r?.levels ?? {}) as Record<string, any>).map(([k, v]) => [Number(k), { score: num(v?.score), trace: ((v?.trace ?? []) as unknown[]).map(num) }]),
+    ),
     me: !!r?.me,
+  };
+}
+function toPile(p: any): BonePileLevel {
+  return {
+    level: (num(p?.level) || 1) as 1 | 2 | 3,
+    shape: String(p?.shape ?? 'doghouse'),
+    tiles: num(p?.tiles),
+    timeS: num(p?.time_s),
+    best: p?.best ? { score: num(p.best.score), pairs: num(p.best.pairs), cleared: !!p.best.cleared } : null,
+    open: !!p?.open,
   };
 }
 export const DEFAULT_BONE_CONFIG: BoneConfig = {
@@ -133,6 +162,8 @@ export async function getBoneState(day = today()): Promise<BoneState> {
     enabled: !!d?.enabled,
     canPlay: d?.can_play !== false && !!d?.enabled,
     shape: String(d?.today?.shape ?? 'doghouse'),
+    piles: ((d?.today?.piles ?? []) as any[]).map(toPile),
+    nextLevel: num(d?.today?.next_level) || 1,
     myBest: d?.today?.my_best
       ? { score: num(d.today.my_best.score), pairs: num(d.today.my_best.pairs), cleared: !!d.today.my_best.cleared, golden: num(d.today.my_best.golden) }
       : null,
@@ -167,10 +198,13 @@ export interface BoneRun {
   faces: number[];
   timeS: number;
   bag: Bag;
+  // Which of today's piles (0393); null for free play.
+  level: number | null;
 }
-export async function startBonePile(mode: 'today' | 'free', shape?: string, day = today()): Promise<BoneRun> {
-  const d = await rpc<any>('bone_start', { p_day: day, p_mode: mode, ...(shape ? { p_shape: shape } : {}) });
+export async function startBonePile(mode: 'today' | 'free', shape?: string, level?: number, day = today()): Promise<BoneRun> {
+  const d = await rpc<any>('bone_start', { p_day: day, p_mode: mode, ...(shape ? { p_shape: shape } : {}), ...(level ? { p_level: level } : {}) });
   return {
+    level: numOrNull(d?.level),
     run: num(d?.run),
     shape: String(d?.shape ?? 'doghouse'),
     seed: num(d?.seed),
@@ -214,6 +248,10 @@ export interface BoneFinish {
   passed: { userId: string; name: string }[];
   ahead: { userId: string; name: string; score: number; trace: number[] } | null;
   pack: { clubId: string; name: string; pairs: number; goal: number; mineAdded: number }[];
+  // Today's pile it was, the day's total now and the pile that opens (0393).
+  level: number | null;
+  dayScore: number | null;
+  nextLevel: number | null;
 }
 export async function finishBonePile(run: number, moves: Move[], ended: 'cleared' | 'time' | 'quit'): Promise<BoneFinish> {
   const d = await rpc<any>('bone_finish', { p_run: run, p_moves: moves, p_ended: ended });
@@ -228,6 +266,9 @@ export async function finishBonePile(run: number, moves: Move[], ended: 'cleared
     passed: ((d?.passed ?? []) as any[]).map((p) => ({ userId: String(p.user_id), name: String(p.name ?? '') })),
     ahead: d?.ahead ? { userId: String(d.ahead.user_id), name: String(d.ahead.name ?? ''), score: num(d.ahead.score), trace: ((d.ahead.trace ?? []) as unknown[]).map(num) } : null,
     pack: ((d?.pack ?? []) as any[]).map((p) => ({ clubId: String(p.club_id), name: String(p.name ?? ''), pairs: num(p.pairs), goal: num(p.goal) || 1000, mineAdded: num(p.mine_added) })),
+    level: numOrNull(d?.level),
+    dayScore: numOrNull(d?.day_score),
+    nextLevel: numOrNull(d?.next_level),
   };
 }
 

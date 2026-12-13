@@ -1096,10 +1096,19 @@ row under Fetch Trail's) on a 1.3.0 build (`HAS_3D`) while Admin's "Bone Pile is
 open" is on (`bone_config.enabled`, `useBonePileOpen`). 144 tiles in a hound
 shape (`bone_layout`: the doghouse, the bone, the paw, a new one each day), nine
 hound faces; tap two free tiles that match (free: nothing on it and one side
-open; `isFree` in `rules.ts`, the server's the same). Today's pile is the same
-deal for everyone (`bone_deal`, seeded by the day, dealt by reverse play so it's
-always solvable) and your best ranks you on today's board; Free play is any
-shape, any time. The server deals, reshuffles (`bone_shuffle`: a Dig or a Golden
+open; `isFree` in `rules.ts`, the server's the same). Three piles a day (0393;
+Steve, Dec 2026: "3 a day, with increasing difficulty ... the same 3 a day to
+standardize scoring and then randomized each day"): pile 1 Easy is one layer
+(60-72 tiles, 3 min), pile 2 Medium two (120-128, 5 min), pile 3 Hard the full
+144 (6 min): the same shapes capped (`'bone:1'`, `'paw:2'`; no cap is the full
+one, `bone_shape_map`), each pile's shape and deal from the day's seed
+(`bone_day_piles`), the same for everyone, dealt by reverse play so they're
+always solvable. A pile opens once the one before has been played; any can be
+played again. Your day is your best on each pile added up (`bone_user_best`,
+`bone_day_bests`, the boards; All-time is each person's best day), friends race
+on the same pile (their best run on it, `levels`), and passing a friend is
+passing their day (never someone on 0). Admin sets each pile's clock
+(`time_1_s`, `time_2_s`, `time_s`). Free play is any shape, any time. The server deals, reshuffles (`bone_shuffle`: a Dig or a Golden
 Bone) and checks every match when a pile ends (`bone_finish` replays the move
 log: `[t_ms, 'm'|'f'|'u'|'h'|'z', a, b]`); the phone plays it in 3D
 (`boneWorld.ts` behind `BonePile3D.tsx`'s lazy require: thick two-tone tiles
