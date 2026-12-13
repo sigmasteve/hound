@@ -1508,7 +1508,11 @@ earned 12,270): two watch or Health workouts overlapping for 80% of the
 longer are the same, `move_dup_of` picks the one that counts (scored by
 heart rate, then longer, then the lower rate) and the other is kind 'dup'
 with no points; the phone drops the copy before saving too
-(`sameSession` in `health/dedupeWorkouts.ts`). Each workout keeps the app
+(`sameSession` in `health/dedupeWorkouts.ts`). A copy inside another app's longer recording counts
+once too (0394, Steve, Dec 2026: WHOOP auto-detected 7:46-8:17 inside
+Peloton's 7:33-8:26 ride and both counted): the same activity, the shorter
+80% inside the longer and at least half as long; a short set inside a long
+session (a 10-minute core set in a bootcamp hour) still counts on its own. Each workout keeps the app
 that recorded it (`workout_history.app`) and Move's list shows it: the phone
 still saves the other apps' copies (`copies` on a `WorkoutSample`, from
 `pickSessions`) so the counted-once one says WHOOP, Garmin or Strava, and
