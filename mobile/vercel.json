@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)supabase' ':(exclude)scripts' ':(exclude)ios' ':(exclude)android' ':(exclude)targets'",
   "framework": null,
   "installCommand": "npm ci",
   "buildCommand": "npx expo export --platform web --output-dir dist",
