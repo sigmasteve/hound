@@ -7,7 +7,7 @@ import type { HowToGuide } from '../components/HowToPlay';
 const C = '#7b6ee0';
 export const GOLF_HOW_TO: HowToGuide = {
   id: 'golf',
-  version: 2,
+  version: 3,
   title: 'How to play Golf',
   steps: [
     {
@@ -32,7 +32,7 @@ export const GOLF_HOW_TO: HowToGuide = {
     },
     {
       icon: <TargetIcon size={20} color="#3f9a6b" weight="fill" />,
-      text: 'On the green, drag back like a slingshot, then tap Putt.',
+      text: 'On the green, drag back like a slingshot and let go to putt.',
     },
     {
       icon: <FlagPennantIcon size={20} color="#e0a92e" weight="fill" />,

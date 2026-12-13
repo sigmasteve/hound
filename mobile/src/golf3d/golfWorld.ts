@@ -88,8 +88,19 @@ export interface GolfFlight3D {
   putt: boolean;
   carry: number;
   lie?: string;
+  // It went in: the ball rolls to the middle of the cup and drops (like
+  // Putt-Putt's) before onLanded.
+  holed?: boolean;
   key: number;
 }
+
+// Into the cup: to the middle, then down out of sight, then a beat to see
+// it gone before the screen's banner (seconds).
+const SINK_TO_MIDDLE = 0.2;
+const SINK_DROP_FROM = 0.14;
+const SINK_DROP = 0.42;
+const SINK_HOLD = 0.32;
+const SINK_TOTAL = SINK_DROP_FROM + SINK_DROP + SINK_HOLD;
 
 export interface GolfView {
   ball: GolfSpot;
@@ -290,6 +301,9 @@ export class GolfWorld {
     // A full shot's flight, hops and roll (shotPath.ts); null for a putt.
     plan: ShotPlan | null;
     done: boolean;
+    // Seconds into dropping into the cup (a holed shot), once it's there.
+    sink: number | null;
+    landed: boolean;
   } | null = null;
   private swing = 0;
   // A person in place of your hound, when that's the pick (golferPref.ts).
@@ -1063,6 +1077,8 @@ export class GolfWorld {
         f: v.flight,
         plan,
         done: false,
+        sink: null,
+        landed: false,
       };
       this.swing = 0;
     } else if (!v.flight) this.fly = null;
@@ -1093,15 +1109,40 @@ export class GolfWorld {
       }
       if (k >= 1 && !this.fly.done) {
         this.fly.done = true;
-        this.onLanded(this.fly.key);
+        if (f.holed) this.fly.sink = 0;
+        else {
+          this.fly.landed = true;
+          this.onLanded(this.fly.key);
+        }
+      }
+      // In the hole: it runs to the middle of the cup, drops out of sight,
+      // and the screen hears once it's gone.
+      if (this.fly.sink != null) {
+        this.fly.sink += dt;
+        const s = this.fly.sink;
+        const u = Math.min(1, s / SINK_TO_MIDDLE);
+        const e = 1 - (1 - u) * (1 - u);
+        pos = { d: f.to.d + (hole.pin.d - f.to.d) * e, lat: f.to.lat + (hole.pin.lat - f.to.lat) * e };
+        const dz = Math.max(0, Math.min(1, (s - SINK_DROP_FROM) / SINK_DROP));
+        // A little rattle round the rim as it goes down.
+        const rattle = dz > 0 && dz < 0.6 ? Math.sin(dz * 30) * 0.04 * (1 - dz / 0.6) : 0;
+        pos = { d: pos.d + rattle, lat: pos.lat + rattle * 0.6 };
+        lift = -dz * dz * 0.42;
+        if (s >= SINK_TOTAL && !this.fly.landed) {
+          this.fly.landed = true;
+          this.onLanded(this.fly.key);
+        }
       }
     } else this.swing = 0;
     const holedNow = v.holed && !this.fly;
-    this.ball.visible = !holedNow;
+    const sinking = this.fly?.sink != null;
+    const gone = sinking && this.fly!.sink! >= SINK_DROP_FROM + SINK_DROP;
+    this.ball.visible = !holedNow && !gone;
     const posY = this.gy(pos);
     this.ball.position.set(X(pos.lat), posY + 0.18 + lift, pos.d);
+    this.ballShadow.visible = !holedNow && !(sinking && lift < -0.05);
     this.ballShadow.position.set(X(pos.lat), posY + 0.09, pos.d);
-    this.ballShadow.scale.setScalar(Math.max(0.4, 1 - lift * 0.02));
+    this.ballShadow.scale.setScalar(Math.max(0.4, 1 - Math.max(0, lift) * 0.02));
 
     // Your hound stands left of the ball, facing it, the club swinging.
     const eye = v.cameraAt ?? (this.fly ? this.fly.f.from : v.ball);
@@ -1230,7 +1271,16 @@ export class GolfWorld {
     // flight; down low to read a putt.
     const want = new THREE.Vector3();
     const look = new THREE.Vector3();
-    if (this.fly && !this.fly.f.putt && !this.fly.done) {
+    if (this.fly && this.fly.sink != null) {
+      // Dropping in: down low by the cup, looking into it (Putt-Putt's
+      // drop, seen close).
+      const dl = Math.max(0.5, Math.hypot(dir.d, dir.lat));
+      const ud = dir.d / dl;
+      const ul = dir.lat / dl;
+      const cy = this.gy(hole.pin);
+      want.set(X(hole.pin.lat - ul * 2.6), cy + 1.25, hole.pin.d - ud * 2.6);
+      look.set(X(hole.pin.lat), cy, hole.pin.d);
+    } else if (this.fly && !this.fly.f.putt && !this.fly.done) {
       const dl = Math.max(1, Math.hypot(dir.d, dir.lat));
       const ud = dir.d / dl;
       const ul = dir.lat / dl;
@@ -1263,7 +1313,7 @@ export class GolfWorld {
       const ahead = Math.min(dist * 0.6, 34);
       look.set(X(eye.lat + fl * ahead), this.ground(eye.d + fd * ahead, eye.lat + fl * ahead), eye.d + fd * ahead);
     }
-    const k = this.camReady ? 1 - Math.exp(-dt * (this.fly && !this.fly.done ? 8 : 3.5)) : 1;
+    const k = this.camReady ? 1 - Math.exp(-dt * (this.fly && (!this.fly.done || this.fly.sink != null) ? (this.fly.sink != null ? 5 : 8) : 3.5)) : 1;
     this.camReady = true;
     this.camPos.lerp(want, k);
     this.camLook.lerp(look, k);

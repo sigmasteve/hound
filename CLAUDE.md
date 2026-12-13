@@ -1004,9 +1004,15 @@ the flight); a bunker, water or the cup takes it as it lands. The swing is
 the same; putting in 3D is Putt-Putt's (Steve: "for
 putting in Golf, we can follow the putt-putt mechanics"): drag back like a
 slingshot (`slingPutt` in GolfPlayScreen: the direction the line, the
-length the strength over `puttRange`); letting go sets it and Putt hits it,
-dragging again starts over (Steve: "Putting doesn't allow for any
-mistakes"); no pace meter or drop band. The hole has land (Steve: "the hole
+length the strength over `puttRange`), with Putt-Putt's power bar on the
+course while you pull (green, yellow, red, a gold tick at the cup), and
+letting go putts it, as in Putt-Putt (Steve, Dec 2026: "pull back on the
+screen and the power bar is visible like putt-putt"); sliding back to where
+the finger went down calls it off, so a slip isn't a stroke; no pace meter
+or drop band. A holed shot drops in like Putt-Putt's (`GolfFlight.holed`:
+the ball runs to the middle of the cup and sinks out of sight, the 3D camera
+down low by the cup, then the banner; 2D shrinks it into the cup), with
+Putt-Putt's sounds (pop, a hole in one's party, picked up's womp). The hole has land (Steve: "the hole
 should be more 3D"): `ground(d, lat)` in golfWorld.ts, only the picture
 (the server's hole is flat): rolls, mounds rising off the fairway, hills
 past out of bounds (a beach on a links' sea side), an uphill or downhill
