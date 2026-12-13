@@ -41,6 +41,26 @@ export interface GolfFlight {
   key: number;
 }
 
+// Extreme Golf's weather for a hole (0401): only the picture, the server
+// decides the shot. 2D here; golf3d/golfWorld.ts draws it in 3D.
+export type { GolfWeather } from '../challenges/golf';
+import type { GolfWeather } from '../challenges/golf';
+// In fog the pin can't be seen past this from the ball.
+const FOG_HIDE_YD = 150;
+
+// The same scatter every time (rain and snow in 2D are a still picture).
+function scatter(n: number, seed: number): [number, number, number][] {
+  let a = seed >>> 0;
+  const r = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return Array.from({ length: n }, () => [r(), r(), r()] as [number, number, number]);
+}
+
 interface Camera {
   d: number;
   lat: number;
@@ -112,6 +132,8 @@ export function GolfHole({
   sponsor,
   putt,
   holed,
+  weather,
+  wind,
 }: {
   hole: Hole;
   course: GolfCourseId;
@@ -135,6 +157,10 @@ export function GolfHole({
   putt?: { line: GolfSpot[]; roll: GolfSpot[] | null; rest: GolfSpot | null; drops: boolean } | null;
   // In the cup: no ball to draw.
   holed?: boolean;
+  // Extreme Golf (0401): the hole's weather, and the wind to slant rain by.
+  // Absent or null is Golf's usual day.
+  weather?: GolfWeather | null;
+  wind?: { mph: number; deg: number } | null;
 }) {
   const [w, setW] = useState(0);
   const h = height;
@@ -366,6 +392,44 @@ export function GolfHole({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w, h, hole, cam.d, cam.lat, cam.len, cam.fd, cam.fl, putting, sponsor?.boards, sponsor?.holeSign, sponsor?.color, sponsor?.name]);
 
+  const sky = useMemo(() => {
+    if (!weather || !w) return null;
+    const wr0 = ((wind?.deg ?? 0) * Math.PI) / 180;
+    const sd = Math.sin(wr0) * cam.fd - Math.cos(wr0) * cam.fl;
+    const g0 = Math.min(1, (wind?.mph ?? 0) / 30);
+    const fx = (n: number) => n.toFixed(1);
+    let rain = '';
+    let flakes = '';
+    let gusts = '';
+    if (weather === 'storm') {
+      const dx = sd * (4 + 10 * g0);
+      for (const [a, b, c] of scatter(60, 401)) {
+        const x = -20 + a * (w + 40);
+        const y = b * h;
+        const len = 12 + c * 8;
+        rain += `M${fx(x)} ${fx(y)} l${fx(dx * (len / 16))} ${fx(len)} `;
+      }
+    } else if (weather === 'snow') {
+      for (const [a, b, c] of scatter(70, 402)) {
+        const r = 1.2 + c * 1.6;
+        const x = a * w;
+        const y = b * h;
+        flakes += `M${fx(x - r)} ${fx(y)} a${fx(r)} ${fx(r)} 0 1 0 ${fx(2 * r)} 0 a${fx(r)} ${fx(r)} 0 1 0 ${fx(-2 * r)} 0 `;
+      }
+    } else if (weather === 'wind') {
+      const dir = sd < -0.15 ? -1 : 1;
+      const hz = view(w, h).y0;
+      for (const [a, b, c] of scatter(5, 403)) {
+        const L = 40 + c * 40;
+        const x = dir > 0 ? a * (w - L) : L + a * (w - L);
+        const y = hz * (0.2 + b * 0.65);
+        gusts += `M${fx(x)} ${fx(y)} q${fx(dir * L * 0.5)} -7 ${fx(dir * L)} 0 q${fx(dir * L * 0.2)} 4 ${fx(dir * L * 0.32)} -3 `;
+      }
+    }
+    return { rain, flakes, gusts };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weather, w, h, wind?.deg, wind?.mph, cam.fd, cam.fl]);
+
   if (!w || !art) {
     return <View style={[styles.box, { height: h }]} onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))} />;
   }
@@ -428,6 +492,18 @@ export function GolfHole({
   const ringGold = !!putt?.drops && !!putt?.rest && !flight;
   const showBall = !(holed && !flight);
 
+  // Extreme Golf's weather (0401).
+  const foggy = weather === 'fog';
+  const pinHidden = foggy && Math.hypot(hole.pin.d - eye.d, hole.pin.lat - eye.lat) > FOG_HIDE_YD;
+  const greenHidden = foggy && Math.hypot(hole.green.d - eye.d, hole.green.lat - eye.lat) > FOG_HIDE_YD;
+  // Fog: where 150 yards from the ball comes on screen (the far edge of the
+  // view if that's further).
+  let fogY = horizon;
+  if (foggy) {
+    const along = (eye.d - cam.d) * cam.fd + (eye.lat - cam.lat) * cam.fl + FOG_HIDE_YD;
+    const yn = 1 - along / cam.len;
+    if (yn > 0) fogY = project(v, 0.5, Math.min(1.6, yn)).y;
+  }
   const trailPath = (trail ?? []).map((s) => path([[s.from.d, s.from.lat], [s.to.d, s.to.lat]])).join(' ');
 
   // Your hound, beside the ball (not while it flies).
@@ -435,6 +511,8 @@ export function GolfHole({
   const hs = Math.round(70 * hq.s + 12);
   const look = parseHoundAvatar(houndIcon);
   const showHound = !flight && !compact;
+  // How strong the gusts' lines are drawn.
+  const gust = Math.min(1, (wind?.mph ?? 0) / 30);
 
   return (
     <View style={[styles.box, { height: h }]} onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))}>
@@ -458,6 +536,10 @@ export function GolfHole({
             <Stop offset="0" stopColor="#1d2a20" />
             <Stop offset="1" stopColor="#050806" />
           </RadialGradient>
+          <LinearGradient id="golfFog" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#c9ced6" stopOpacity="0.93" />
+            <Stop offset="1" stopColor="#c9ced6" stopOpacity="0" />
+          </LinearGradient>
           {cup3d ? (
             <ClipPath id="golfCupClip">
               <Ellipse cx={cup3d.cx} cy={cup3d.cy} rx={cup3d.irx} ry={cup3d.iry} />
@@ -474,6 +556,8 @@ export function GolfHole({
           <Path d={`M0 ${horizon} L0 ${horizon - 20} Q ${w * 0.17} ${horizon - 34} ${w * 0.33} ${horizon - 24} T ${w * 0.67} ${horizon - 28} T ${w} ${horizon - 22} L${w} ${horizon} Z`} fill={st.far} />
         )}
         {st.sea && <Path d={`M${w * 0.56} ${horizon} L${w * 0.56} ${horizon - 8} L${w} ${horizon - 10} L${w} ${horizon} Z`} fill={st.sea} />}
+        {weather === 'storm' ? <Rect x={0} y={0} width={w} height={horizon} fill="#2e3542" opacity={0.68} /> : null}
+        {weather === 'snow' ? <Rect x={0} y={0} width={w} height={horizon} fill="#e6eaf0" opacity={0.6} /> : null}
         <Rect x={0} y={horizon} width={w} height={h - horizon} fill={st.rough} />
         <Path d={art.roughStripes} fill={st.roughStripe} />
         <Path d={art.waste} fill="#d9c08a" opacity={0.85} />
@@ -522,8 +606,17 @@ export function GolfHole({
         ))}
         <Path d={art.trees} fill={st.tree} />
         <Path d={art.treesLight} fill={st.treeLight} />
+        {weather === 'snow' ? <Rect x={0} y={horizon} width={w} height={h - horizon} fill="#ffffff" opacity={0.28} /> : null}
         <Rect x={0} y={horizon} width={w} height={h - horizon} fill="url(#golfHaze)" />
+        {weather === 'storm' ? <Rect x={0} y={horizon} width={w} height={h - horizon} fill="#1b2330" opacity={0.24} /> : null}
         {art.markerLines ? <Path d={art.markerLines} stroke="#ffffff" strokeWidth={1.5} strokeLinecap="round" /> : null}
+        {foggy ? (
+          <>
+            {/* Fog: thick past 150 yards from the ball, thinning to nothing nearer. */}
+            <Rect x={0} y={0} width={w} height={Math.max(horizon, fogY)} fill="#c9ced6" opacity={0.93} />
+            <Rect x={0} y={Math.max(horizon, fogY)} width={w} height={Math.min(70, h * 0.18)} fill="url(#golfFog)" />
+          </>
+        ) : null}
         {preview ? <Path d={preview} fill="none" stroke="#ffffff" strokeWidth={2} strokeDasharray="3 5" strokeLinecap="round" /> : null}
         {landing ? <Path d={landing} fill="rgba(255,255,255,0.18)" stroke="#ffffff" strokeWidth={1.5} /> : null}
         {puttLine ? <Path d={puttLine} fill="none" stroke="#ffffff" strokeWidth={1.6} strokeDasharray="3 6" strokeOpacity={0.6} strokeLinecap="round" /> : null}
@@ -535,7 +628,7 @@ export function GolfHole({
           </>
         ) : null}
         {trailPath ? <Path d={trailPath} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.5} strokeLinecap="round" /> : null}
-        {!putting ? (
+        {!putting && !pinHidden ? (
           <>
             <Line x1={pinQ.x} y1={pinQ.y} x2={pinQ.x} y2={pinQ.y - poleH} stroke="#f4f4f4" strokeWidth={1.6} />
             <Path d={`M${f(pinQ.x)} ${f(pinQ.y - poleH)} l${f(9 * pinQ.s + 4)} ${f(3 * pinQ.s + 1.5)} l${f(-(9 * pinQ.s + 4))} ${f(3 * pinQ.s + 1.5)} Z`} fill="#e5484d" />
@@ -543,7 +636,7 @@ export function GolfHole({
         ) : null}
         {showBall ? <Ellipse cx={bq.x} cy={bq.y} rx={ballR * 0.9} ry={ballR * 0.35} fill="rgba(0,0,0,0.3)" /> : null}
       </Svg>
-      {art.markers.map((m) => (
+      {art.markers.filter((m) => !foggy || Math.abs(Number(m.text) - eye.d) <= FOG_HIDE_YD).map((m) => (
         <Text
           key={m.text}
           style={[styles.marker, { left: m.x + 3, top: m.y - 14 * m.s - 8, fontSize: Math.max(9, Math.round(12 * m.s + 4)) }]}
@@ -553,7 +646,7 @@ export function GolfHole({
         </Text>
       ))}
       {art.boards.map((b, i) =>
-        b.wpx >= 26 && b.hpx >= 7 ? (
+        !greenHidden && b.wpx >= 26 && b.hpx >= 7 ? (
           <Text
             key={`boardText${i}`}
             numberOfLines={1}
@@ -602,6 +695,9 @@ export function GolfHole({
         </View>
       )}
       <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+        {sky?.rain ? <Path d={sky.rain} stroke="#dbe4f0" strokeOpacity={0.6} strokeWidth={1.2} strokeLinecap="round" /> : null}
+        {sky?.flakes ? <Path d={sky.flakes} fill="#ffffff" fillOpacity={0.88} /> : null}
+        {sky?.gusts ? <Path d={sky.gusts} fill="none" stroke="#ffffff" strokeOpacity={0.6 + 0.3 * gust} strokeWidth={1.6} strokeLinecap="round" /> : null}
         {showBall ? <Circle cx={bq.x} cy={bq.y - lift - ballR * 0.6} r={ballR} fill="#ffffff" stroke="rgba(0,0,0,0.35)" strokeWidth={0.8} /> : null}
       </Svg>
     </View>

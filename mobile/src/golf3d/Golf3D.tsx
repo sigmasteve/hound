@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GolfWorld, type GolfSponsor3D, type GolfView } from './golfWorld';
 import type { GolfHole, GolfSpot } from '../challenges/golfApi';
 import type { GolfCourseId } from '../challenges/golf';
-import type { GolfFlight } from '../components/GolfHole';
+import type { GolfFlight, GolfWeather } from '../components/GolfHole';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { GolferPref } from '../three/golferPref';
 
@@ -34,6 +34,9 @@ export interface Golf3DProps {
   golfer?: GolferPref;
   // A finger is down lining up a full shot: the camera goes out over the landing.
   aiming?: boolean;
+  // Extreme Golf's weather for the hole (0401): rain and lightning, snow,
+  // thick fog or a gale. Absent or null is Golf's usual day.
+  weather?: GolfWeather | null;
 }
 
 export function Golf3D(props: Golf3DProps) {
@@ -52,7 +55,7 @@ export function Golf3D(props: Golf3DProps) {
     world.setHole(props.hole, props.course, sp ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, props.hole, props.course, sp?.name, sp?.color, sp?.boards, sp?.holeSign, sp?.holeLabel]);
-  world.setWind(props.wind);
+  world.setWeather(props.weather ?? null, props.wind);
   world.setGolfer(props.golfer ?? { kind: 'hound', tone: 3 });
   const view = useRef<GolfView>({
     ball: props.ball,
@@ -87,10 +90,8 @@ export function Golf3D(props: Golf3DProps) {
 function Scene({ world, view, w, h }: { world: GolfWorld; view: React.MutableRefObject<GolfView>; w: number; h: number }) {
   const { scene, camera } = useThree();
   useFrame((_, dt) => {
-    if (!scene.background || (scene.background as THREE.Color).getHexString() !== world.sky.slice(1)) {
-      scene.background = new THREE.Color(world.sky);
-      scene.fog = new THREE.Fog(world.sky, 260, 900);
-    }
+    // The sky and fog are the world's (the weather and lightning change them).
+    world.applyScene(scene);
     world.step(Math.min(dt, 0.033), camera as THREE.PerspectiveCamera, view.current, w, h);
   });
   return <primitive object={world.root} />;

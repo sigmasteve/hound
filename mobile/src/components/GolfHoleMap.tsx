@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import Svg, { Circle, Ellipse, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { centerAt } from './GolfHole';
 import type { GolfHole as Hole, GolfSpot } from '../challenges/golfApi';
 
@@ -23,12 +23,16 @@ export function GolfHoleMap({
   plan,
   big,
   onToggle,
+  fog,
 }: {
   hole: Hole;
   ball: GolfSpot;
   plan: { to: GolfSpot; putt: boolean } | null;
   big: boolean;
   onToggle: () => void;
+  // Extreme Golf's fog (0401): past 150 yards from the ball is hidden (the
+  // pin, the green and hazards out there), as in the 3D view.
+  fog?: boolean;
 }) {
   const W = big ? 150 : 64;
   const H = big ? 320 : 150;
@@ -64,6 +68,11 @@ export function GolfHoleMap({
   const obR = P(0, g.half).x;
   const ticks: number[] = [];
   for (let d = 100; d < hole.length; d += 100) ticks.push(d);
+  // Fog: clear round the ball out to 150 yards, then a soft edge into thick grey.
+  const FOG_YD = 150;
+  const fogIn = FOG_YD * k;
+  const fogR = fogIn + (big ? 14 : 8);
+  const pinHidden = !!fog && Math.hypot(hole.pin.d - ball.d, hole.pin.lat - ball.lat) > FOG_YD;
 
   return (
     <Pressable
@@ -73,6 +82,15 @@ export function GolfHoleMap({
       accessibilityLabel={`The hole from above: ${Math.round(hole.length)} yards, your ball ${Math.round(Math.hypot(hole.pin.d - ball.d, hole.pin.lat - ball.lat))} yards from the pin. ${big ? 'Tap to make it small' : 'Tap to make it bigger'}`}
     >
       <Svg width={W} height={H}>
+        {fog ? (
+          <Defs>
+            <RadialGradient id="mapFog" cx={b.x} cy={b.y} r={fogR} fx={b.x} fy={b.y} gradientUnits="userSpaceOnUse">
+              <Stop offset="0" stopColor="#d4d8de" stopOpacity="0" />
+              <Stop offset={String(Math.min(0.99, fogIn / fogR))} stopColor="#d4d8de" stopOpacity="0" />
+              <Stop offset="1" stopColor="#d4d8de" stopOpacity="0.88" />
+            </RadialGradient>
+          </Defs>
+        ) : null}
         <Rect x={0} y={0} width={W} height={H} fill="#3e7a3f" />
         {hole.ob > 0 && (
           <G opacity={0.7}>
@@ -100,14 +118,19 @@ export function GolfHoleMap({
             </G>
           );
         })}
+        {fog ? <Rect x={0} y={0} width={W} height={H} fill="url(#mapFog)" /> : null}
         {to && (
           <G>
             <Line x1={b.x} y1={b.y} x2={to.x} y2={to.y} stroke="#fff27a" strokeWidth={big ? 2 : 1.5} strokeDasharray={plan?.putt ? undefined : '3 2'} />
             <Circle cx={to.x} cy={to.y} r={big ? 4 : 3} fill="none" stroke="#fff27a" strokeWidth={1.5} />
           </G>
         )}
-        <Line x1={pin.x} y1={pin.y} x2={pin.x} y2={pin.y - (big ? 12 : 8)} stroke="#ffffff" strokeWidth={1} />
-        <Path d={`M ${pin.x} ${pin.y - (big ? 12 : 8)} l ${big ? 7 : 5} 2 l ${big ? -7 : -5} 2 Z`} fill="#e5484d" />
+        {!pinHidden && (
+          <>
+            <Line x1={pin.x} y1={pin.y} x2={pin.x} y2={pin.y - (big ? 12 : 8)} stroke="#ffffff" strokeWidth={1} />
+            <Path d={`M ${pin.x} ${pin.y - (big ? 12 : 8)} l ${big ? 7 : 5} 2 l ${big ? -7 : -5} 2 Z`} fill="#e5484d" />
+          </>
+        )}
         <Circle cx={b.x} cy={b.y} r={big ? 4 : 3} fill="#ffffff" stroke="#1c2430" strokeWidth={1.2} />
         <SvgText x={W - 4} y={11} fontSize={big ? 11 : 9} fontWeight="700" fill="#ffffff" textAnchor="end">
           {`${Math.round(hole.length)}`}

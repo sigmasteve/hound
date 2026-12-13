@@ -24,6 +24,12 @@ import {
   golfClub,
   ordinal,
   scoreWord,
+  WEATHER_ICON,
+  WEATHER_NAME,
+  WEATHER_WHAT,
+  playsLike,
+  windCarry,
+  windFrom,
   type GolfClubId,
 } from '../challenges/golf';
 import { getGolfGame, takeGolfShot, type GolfGame, type GolfShotResult, type GolfSpot } from '../challenges/golfApi';
@@ -40,7 +46,7 @@ import { HAS_3D } from '../health/nativeBuild';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
-import { GOLF_HOW_TO } from '../golf3d/howTo';
+import { GOLF_EXTREME_HOW_TO, GOLF_HOW_TO } from '../golf3d/howTo';
 import type { Golf3DProps } from '../golf3d/Golf3D';
 
 // Golf, played a shot at a time (0200_golf.sql), the way the prototype
@@ -108,6 +114,9 @@ function fringeWords(toPinYd: number): string {
   return `Just off the green, ${Math.round(toPinYd * 3)} ft to the cup: putt it (pull sideways to set the line), or tap Auto to chip.`;
 }
 
+// Extreme Golf's colour (0401).
+const EXTREME = '#ff6a3d';
+
 function windArrow(deg: number): string {
   const d = ((deg % 360) + 360) % 360;
   if (d < 45 || d >= 315) return '↑';
@@ -165,6 +174,12 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const [in3D, setIn3D] = useState(HAS_3D);
   // 3D's hole from above, small in the corner or big (tap to switch).
   const [mapBig, setMapBig] = useState(false);
+  // Extreme Golf (0401): the wind gusts a new way before every swing; when
+  // it changes, a banner says so for a few seconds.
+  const [gust, setGust] = useState<string | null>(null);
+  const lastWind = useRef<{ hole: number; mph: number; deg: number } | null>(null);
+  const gustTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (gustTimer.current) clearTimeout(gustTimer.current); }, []);
   const [golfer] = useGolfer();
   const [kennel, setKennel] = useState<Kennel | null>(null);
   useEffect(() => {
@@ -179,7 +194,8 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const look3D = useMemo(() => houndLookOf(kennel), [kennel]);
   const Three = in3D ? hole3D() : null;
   const can3D = !!hole3D();
-  const howTo = useHowToPlay(GOLF_HOW_TO);
+  const golfGuide = game?.extreme ? GOLF_EXTREME_HOW_TO : GOLF_HOW_TO;
+  const howTo = useHowToPlay(golfGuide);
 
   const me = game?.players.find((p) => p.userId === game.me) ?? null;
   const holeNo = me?.hole ?? 1;
@@ -193,6 +209,10 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const courseNo = ((holeNo - 1) % 9) + 1;
   const sponsorHole = !!sponsor && sponsor.hole != null && sponsor.hole === courseNo;
   const toPin = hole ? Math.hypot(hole.pin.d - ball.d, hole.pin.lat - ball.lat) : 0;
+  // Extreme Golf (0401): this hole's weather today, and what the pin plays
+  // like in its wind (head or tail; the server's golf_flight).
+  const weather = game?.extreme ? (game.extreme.days.find((d) => d.no === courseNo)?.weather ?? 'wind') : null;
+  const plays = game?.extreme ? playsLike(toPin, game.wind) : toPin;
 
   const load = useCallback(async () => {
     try {
@@ -200,6 +220,15 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
       if (!g) return;
       setGame(g);
       const mine = g.players.find((p) => p.userId === g.me);
+      if (g.extreme && mine) {
+        const was = lastWind.current;
+        if (was && was.hole === mine.hole && (Math.abs(was.mph - g.wind.mph) >= 3 || Math.abs(((g.wind.deg - was.deg + 540) % 360) - 180) >= 12)) {
+          setGust(`Gust! Now ${Math.round(g.wind.mph)} mph ${windFrom(g.wind.deg)}`);
+          if (gustTimer.current) clearTimeout(gustTimer.current);
+          gustTimer.current = setTimeout(() => setGust(null), 4000);
+        }
+        lastWind.current = { hole: mine.hole, mph: g.wind.mph, deg: g.wind.deg };
+      }
       const h = mine ? g.course.holes[(mine.hole - 1) % Math.max(1, g.course.holes.length)] : null;
       if (mine && h) {
         setBall(mine.ball);
@@ -575,6 +604,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
           <View style={{ flex: 1 }}>
             <BoardLink challengeId={challengeId}>
               <Text style={styles.kicker} numberOfLines={1}>
+                {game.extreme ? <Text style={{ color: EXTREME }}>⚡ EXTREME · </Text> : null}
                 {game.course.name.toUpperCase()} · HOLE {holeNo} · {hole.name.toUpperCase()}
                 {hole.slope ? ` · ${hole.slope.toUpperCase()}` : ''}
               </Text>
@@ -658,6 +688,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               look={look3D}
               golfer={golfer}
               wind={game.wind}
+              weather={weather}
               // The slingshot's line, its first stretch only: the length is yours to judge.
               puttLine={sling && putt ? putt.line.slice(0, 9) : null}
               sponsor={
@@ -679,6 +710,8 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
             trail={trail}
             cameraAt={phase === 'holed' ? holedFrom : null}
             putt={putt && (phase === 'aim' || phase === 'meter') ? { line: putt.line, roll: putt.roll, rest: putt.rest, drops: putt.drops } : null}
+            weather={weather}
+            wind={weather ? game.wind : null}
             holed={phase === 'holed'}
             sponsor={
               sponsor && (sponsor.boards || sponsorHole)
@@ -697,10 +730,15 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               Wind doesn't move a putt (only the break does), so on the
               green its chip steps aside. */}
           <View style={styles.chips} pointerEvents="none">
-            <Text style={styles.chip}>{phase === 'holed' ? 'In the hole' : `${distanceText(toPin)} to the ${toPin < 30 ? 'cup' : 'pin'}`}</Text>
+            <Text style={styles.chip}>
+              {phase === 'holed'
+                ? 'In the hole'
+                : `${distanceText(toPin)} to the ${toPin < 30 ? 'cup' : 'pin'}${weather && !putting && Math.abs(plays - toPin) >= 3 ? ` · plays ${Math.round(plays)}` : ''}`}
+            </Text>
             {!putting && phase !== 'holed' && (
-              <Text style={styles.chip}>
-                Wind {Math.round(game.wind.mph)} mph {windArrow(game.wind.deg)}
+              <Text style={[styles.chip, weather ? { color: '#ffb08f' } : null]}>
+                {weather ? `${WEATHER_ICON[weather]} ` : 'Wind '}
+                {Math.round(game.wind.mph)} mph {windArrow(game.wind.deg)}
               </Text>
             )}
             {phase !== 'holed' && (
@@ -725,6 +763,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
                 plan={plan && phase !== 'waiting' ? { to: plan.to, putt: plan.club === 'putter' } : null}
                 big={mapBig}
                 onToggle={() => setMapBig((b) => !b)}
+                fog={weather === 'fog'}
               />
             </View>
           )}
@@ -733,10 +772,28 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               first pull); only a finger on the view hides them. */}
           {Three && phase === 'aim' && !dragging && !howTo.open && <GolferPicker game="golf" style={{ position: 'absolute', right: 10, bottom: 58 }} />}
           {Three && phase === 'aim' && !dragging && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} />}
-          {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={GOLF_HOW_TO} onClose={howTo.close} />}
+          {Three && phase === 'aim' && howTo.open && <HowToPlayCard guide={golfGuide} onClose={howTo.close} />}
           {phase === 'aim' && !pull && strokes === 0 && canPlay && !putting && knows?.pull === false && (
             <View style={styles.hint} pointerEvents="none">
               <Text style={styles.hintText}>Put your finger on the course and pull down toward you. Pull left or right to aim.</Text>
+            </View>
+          )}
+          {/* Extreme Golf: the gust before this swing, and today's weather. */}
+          {gust && phase === 'aim' && (
+            <View style={styles.gust} pointerEvents="none">
+              <Text style={styles.gustTitle}>{gust}</Text>
+              <Text style={styles.gustSub}>It shifted since your last shot. Aim into it.</Text>
+            </View>
+          )}
+          {weather && !gust && phase === 'aim' && strokes === 0 && !pull && (
+            <View style={[styles.gust, { borderColor: withAlpha(EXTREME, 0.5) }]} pointerEvents="none">
+              <Text style={styles.gustTitle}>
+                {WEATHER_ICON[weather]} {WEATHER_NAME[weather]}: {WEATHER_WHAT[weather]}
+              </Text>
+              <Text style={styles.gustSub}>
+                {Math.round(game.wind.mph)} mph {windFrom(game.wind.deg)}
+                {Math.abs(plays - toPin) >= 3 ? ` · the pin plays ${Math.round(plays)}` : ''}
+              </Text>
             </View>
           )}
           {plan && (phase === 'aim' || phase === 'meter') && (
@@ -749,6 +806,11 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               <Text style={[styles.pullText, { color: '#a6e3b8' }]}>
                 {(plan.yd * GOLF_STEPS_PER_YARD).toLocaleString()} {sw}{pick && plan.club !== 'putter' ? ` + ${pick} power` : ''}
               </Text>
+              {weather && plan.club !== 'putter' && Math.abs(windCarry(plan.carry, game.wind) - plan.carry) >= 3 && (
+                <Text style={[styles.pullText, { color: '#ffb08f' }]}>
+                  In this wind it goes about {Math.round(windCarry(plan.carry, game.wind))} yd
+                </Text>
+              )}
             </View>
           )}
           {slinging && sling && (
@@ -1006,6 +1068,9 @@ function makeStyles(colors: Palette) {
     },
     lieChip: { marginLeft: 'auto' },
     hint: { position: 'absolute', left: '50%', bottom: 70, width: 240, marginLeft: -120, backgroundColor: 'rgba(15,17,28,0.82)', borderRadius: 12, padding: 10 },
+    gust: { position: 'absolute', left: 10, right: 10, top: 44, backgroundColor: 'rgba(40,16,10,0.9)', borderWidth: 1.5, borderColor: EXTREME, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 2 },
+    gustTitle: { fontFamily: font.headingSemibold, fontSize: 14, color: '#ffb08f' },
+    gustSub: { fontSize: 12, color: '#e0c8bd' },
     hintText: { color: '#fff', fontSize: 12.5, fontFamily: font.headingSemibold, textAlign: 'center' },
     pullInfo: {
       position: 'absolute',

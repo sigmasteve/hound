@@ -7,7 +7,7 @@ import { HowToPlayAdminLine } from './HowToPlay';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getGolfOverview, getGolfPuttingOverview, setGolfConfig, type GolfConfig, type GolfOverview, type GolfPushMin, type GolfPuttingOverview } from '../challenges/golfApi';
+import { getGolfExtremeOverview, getGolfOverview, getGolfPuttingOverview, setGolfConfig, setGolfExtremeMult, type GolfConfig, type GolfExtremeOverview, type GolfOverview, type GolfPushMin, type GolfPuttingOverview } from '../challenges/golfApi';
 import { SegmentedControl } from './SegmentedControl';
 
 // Which scores send the others in a game a push (0284), for every golf game.
@@ -49,8 +49,33 @@ export function GolfAdminCard({ onChanged }: { onChanged?: (o: GolfOverview) => 
   const [saving, setSaving] = useState(false);
   const changed = useRef(onChanged);
   changed.current = onChanged;
+  const [extreme, setExtreme] = useState<GolfExtremeOverview | null>(null);
+  const [multDraft, setMultDraft] = useState('');
+  const saveMult = async () => {
+    const n = Number(multDraft);
+    if (!Number.isFinite(n) || n < 1 || n > 5) {
+      Alert.alert('Extreme Golf', 'The multiplier is a number from 1 to 5, like 1.5.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await setGolfExtremeMult(n);
+      load();
+    } catch (e) {
+      Alert.alert('Extreme Golf', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const load = useCallback(() => {
+    // Extreme Golf (0401): how it plays, and its Global multiplier.
+    getGolfExtremeOverview()
+      .then((x) => {
+        setExtreme(x);
+        setMultDraft(String(x.mult));
+      })
+      .catch(() => setExtreme(null));
     getGolfPuttingOverview()
       .then(setPutting)
       .catch(() => setPutting(null));
@@ -189,6 +214,53 @@ export function GolfAdminCard({ onChanged }: { onChanged?: (o: GolfOverview) => 
                 }}
               />
               <Text style={styles.label}>{PUSH_NOTE[data.config.push_min]}</Text>
+            </View>
+          )}
+          {extreme && (
+            <View style={{ gap: 6, paddingTop: 6 }}>
+              <Text style={styles.value}>Extreme Golf</Text>
+              {(
+                [
+                  ['Games', `${extreme.live} on now · ${extreme.games} ever · ${extreme.globals} Global`],
+                  ['Players', `${extreme.players} · ${extreme.swings7d.toLocaleString()} swings this week`],
+                  [
+                    'Average to par a hole',
+                    `${extreme.toParExtreme == null ? '–' : `${extreme.toParExtreme > 0 ? '+' : ''}${extreme.toParExtreme.toFixed(2)}`} Extreme · ${
+                      extreme.toParNormal == null ? '–' : `${extreme.toParNormal > 0 ? '+' : ''}${extreme.toParNormal.toFixed(2)}`
+                    } Normal`,
+                  ],
+                  ['Shots in the water', `${extreme.waterShare}%`],
+                  [
+                    'Swings by weather',
+                    Object.keys(extreme.byWeather).length
+                      ? Object.entries(extreme.byWeather).map(([k, n]) => `${k} ${n.toLocaleString()}`).join(' · ')
+                      : 'None yet',
+                  ],
+                  ['Storm Chasers', `${extreme.stormChasers} finished a round`],
+                ] as [string, string][]
+              ).map(([label, value]) => (
+                <View key={label} style={styles.row}>
+                  <Text style={styles.label}>{label}</Text>
+                  <Text style={styles.value}>{value}</Text>
+                </View>
+              ))}
+              <View style={styles.field}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.value}>A Global's places pay ×</Text>
+                  <Text style={styles.label}>Its prizes go up by this as it's made Extreme (1 to 5).</Text>
+                </View>
+                <TextInput
+                  style={styles.input}
+                  value={multDraft}
+                  onChangeText={(v) => setMultDraft(v.replace(/[^0-9.]/g, ''))}
+                  keyboardType="decimal-pad"
+                  maxLength={4}
+                  accessibilityLabel="Extreme Global multiplier"
+                />
+              </View>
+              {multDraft !== String(extreme.mult) && (
+                <Button label={saving ? 'Saving…' : 'Save the multiplier'} variant="secondary" block onPress={!saving ? saveMult : undefined} disabled={saving} />
+              )}
             </View>
           )}
           <Text style={[styles.value, { paddingTop: 6 }]}>Banks and Bones</Text>

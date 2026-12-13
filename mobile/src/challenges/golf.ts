@@ -41,6 +41,44 @@ export function caddieClub(yards: number): GolfClub {
   return list.find((c) => c.max >= yards) ?? list[list.length - 1];
 }
 
+// ── Extreme Golf (0401) ──
+// Each hole's weather for the day (the server's golf_extreme_weather).
+export type GolfWeather = 'storm' | 'snow' | 'fog' | 'wind';
+export const WEATHER_ICON: Record<GolfWeather, string> = { storm: '⛈️', snow: '❄️', fog: '🌫️', wind: '🌬️' };
+export const WEATHER_NAME: Record<GolfWeather, string> = { storm: 'Storm', snow: 'Snow', fog: 'Fog', wind: 'High wind' };
+export const WEATHER_WHAT: Record<GolfWeather, string> = {
+  storm: 'rain: half the roll',
+  snow: 'no roll at all',
+  fog: 'the pin hides past 150 yds',
+  wind: 'it blows harder',
+};
+
+// The wind along the line to the pin: + behind you (toward the green), −
+// in your face. deg 0 blows toward the green.
+export function windAlong(wind: { mph: number; deg: number }): number {
+  return Math.cos((wind.deg * Math.PI) / 180) * wind.mph;
+}
+// How far a shot of `yards` carries in Extreme's wind, the server's
+// golf_flight: 0.4% a mph farther with it behind, 0.6% a mph shorter into it.
+export function windCarry(yards: number, wind: { mph: number; deg: number }): number {
+  const a = windAlong(wind);
+  return yards * Math.max(0.5, 1 + a * (a > 0 ? 0.004 : 0.006));
+}
+// What a distance plays like in that wind: the yards you'd hit to get there.
+export function playsLike(yards: number, wind: { mph: number; deg: number }): number {
+  const a = windAlong(wind);
+  return yards / Math.max(0.5, 1 + a * (a > 0 ? 0.004 : 0.006));
+}
+// "from the right", "behind you", "in your face" (deg 90 blows right, so it
+// comes from the left).
+export function windFrom(deg: number): string {
+  const d = ((deg % 360) + 360) % 360;
+  if (d < 30 || d >= 330) return 'behind you';
+  if (d < 150) return d < 60 ? 'from behind on your left' : d > 120 ? 'from your left, into you' : 'from the left';
+  if (d < 210) return 'in your face';
+  return d < 240 ? 'from your right, into you' : d > 300 ? 'from behind on your right' : 'from the right';
+}
+
 export const GOLF_FORMAT_NAME: Record<GolfFormat, string> = { stroke: 'Stroke play', skins: 'Skins', match: 'Match play' };
 export const GOLF_FORMAT_NOTE: Record<GolfFormat, string> = {
   stroke: 'Fewest strokes wins',

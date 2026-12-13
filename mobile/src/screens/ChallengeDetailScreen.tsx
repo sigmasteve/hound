@@ -143,6 +143,7 @@ import { HorseBoard, HorseCard, horseCourt } from '../components/HorseCard';
 import { advanceHoops, getHoops, type HoopsGame } from '../challenges/hoopsApi';
 import { advanceHorse, getHorse, type HorseGame } from '../challenges/horseApi';
 import { GolfCard } from '../components/GolfCard';
+import { ExtremeGolfStrip } from '../components/ExtremeGolfStrip';
 import { OpenBoard } from '../components/OpenBoard';
 import { DerbyBoard } from '../components/DerbyBoard';
 import { ShootoutBoard, shootoutPrizeRows } from '../components/ShootoutBoard';
@@ -2993,6 +2994,8 @@ export function ChallengeDetailScreen({
 
           {challenge.kind === 'hoops' && <HoopsCard challengeId={challengeId} game={hoopsGame} stepsToday={soccerSteps} onChanged={loadHoops} onShoot={() => onShootHoops?.()} />}
 
+          {/* Extreme Golf (0401): the tag and today's weather, over its card. */}
+          {challenge.kind === 'golf' && golfGame?.extreme && <ExtremeGolfStrip game={golfGame} isGlobal={isGlobal} />}
           {challenge.kind === 'golf' && isGlobal && (
             <OpenBoard challengeId={challengeId} name={challenge.name} game={golfGame} sponsor={sponsor} onPlay={() => onPlayGolf?.()} onShare={setBoardShare} />
           )}
