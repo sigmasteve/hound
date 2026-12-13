@@ -7,6 +7,7 @@ import type { HoundLook } from '../fetchTrail/trailLooks';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { makeGolfer, type ClubKind, type Golfer } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
+import type { GolfWeather } from '../components/GolfHole';
 import { flightAir, planShot, shotAt, type ShotPlan } from './shotPath';
 import { barkTint, concrete, fineTint, groundTint, leafTint, planarUV, sandTint, tintTex, type Tint } from '../three/texKit';
 
@@ -139,9 +140,131 @@ function deadAt(hole: GolfHole, s: GolfSpot): boolean {
 
 const GREEN_VIEW_YD = 30;
 
+// Extreme Golf's weather (0401): only the picture, the server decides the
+// shot. The sky and fog it brings, and how bright the day is. Wind keeps the
+// course's own sky.
+const WEATHER: Record<GolfWeather, { sky: string | null; near: number; far: number; hemi: number; hemiSky: string; hemiGround: string; sun: number }> = {
+  storm: { sky: '#4a5260', near: 70, far: 420, hemi: 0.62, hemiSky: '#b8c2d0', hemiGround: '#3c4a3c', sun: 0.28 },
+  snow: { sky: '#d9dee5', near: 60, far: 380, hemi: 1.0, hemiSky: '#ffffff', hemiGround: '#d8dde4', sun: 0.9 },
+  fog: { sky: '#c9ced6', near: 40, far: 170, hemi: 1.0, hemiSky: '#ffffff', hemiGround: '#8a9a8a', sun: 0.4 },
+  wind: { sky: null, near: 260, far: 900, hemi: 1.1, hemiSky: '#ffffff', hemiGround: '#4f7f3e', sun: 1.5 },
+};
+// In fog the pin can't be seen past this from the ball.
+const FOG_HIDE_YD = 150;
+const SNOW_WHITE = new THREE.Color('#f2f4f7');
+const FLASH_SKY = new THREE.Color('#aeb7c8');
+
+// A soft white sprite: round for snow, a streak (soft ends) for rain and wind.
+function softTex(round: boolean): THREE.DataTexture {
+  const n = 32;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const u = (x + 0.5) / n;
+      const v = (y + 0.5) / n;
+      const a = round ? Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2) ** 1.5 : Math.sin(Math.PI * v) * Math.max(0, 1 - Math.abs(u - 0.5) * 2);
+      const i = (y * n + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i + 3] = Math.round(255 * Math.min(1, a * (round ? 1.6 : 1.3)));
+    }
+  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+// Rain, snow or wind streaks: n quads in a box that rides with the camera.
+// Each keeps its place in the world and wraps round the box, so moving the
+// camera never empties it. Made once, written into the same arrays every
+// frame (no new objects), never culled.
+class Drift {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private p: Float32Array;
+  private k: Float32Array;
+  private v: Float32Array;
+  private attr: THREE.BufferAttribute;
+  constructor(
+    private n: number,
+    mat: THREE.MeshBasicMaterial,
+    private half: [number, number, number],
+  ) {
+    this.p = new Float32Array(n * 3);
+    this.k = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      this.p[i * 3] = (Math.random() * 2 - 1) * half[0];
+      this.p[i * 3 + 1] = (Math.random() * 2 - 1) * half[1];
+      this.p[i * 3 + 2] = (Math.random() * 2 - 1) * half[2];
+      this.k[i] = 0.7 + Math.random() * 0.6;
+    }
+    this.v = new Float32Array(n * 12);
+    const uv = new Float32Array(n * 8);
+    const idx = new Uint16Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8);
+      const b = i * 4;
+      idx.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
+    }
+    const geo = new THREE.BufferGeometry();
+    this.attr = new THREE.BufferAttribute(this.v, 3);
+    this.attr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', this.attr);
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 5;
+    this.mesh.visible = false;
+  }
+
+  // Move each by (vx, vy, vz) × its own speed (plus a sideways wobble for
+  // snow), wrap it into the box round c, and draw it as a quad: along a (from
+  // its centre if centred) and s to either side.
+  update(c: THREE.Vector3, dt: number, vx: number, vy: number, vz: number, wob: number, t: number, a: THREE.Vector3, s: THREE.Vector3, centred: boolean) {
+    const { p, k, v, n } = this;
+    const [hx, hy, hz] = this.half;
+    const ox = centred ? a.x / 2 : 0;
+    const oy = centred ? a.y / 2 : 0;
+    const oz = centred ? a.z / 2 : 0;
+    for (let i = 0; i < n; i++) {
+      const j = i * 3;
+      const ki = k[i];
+      const sway = wob ? Math.sin(t * 1.3 + i * 1.7) * wob : 0;
+      let x = p[j] + (vx * ki + sway) * dt;
+      let y = p[j + 1] + vy * ki * dt;
+      let z = p[j + 2] + (vz * ki + sway * 0.5) * dt;
+      x -= Math.floor((x - c.x + hx) / (2 * hx)) * 2 * hx;
+      y -= Math.floor((y - c.y + hy) / (2 * hy)) * 2 * hy;
+      z -= Math.floor((z - c.z + hz) / (2 * hz)) * 2 * hz;
+      p[j] = x;
+      p[j + 1] = y;
+      p[j + 2] = z;
+      const bx = x - ox;
+      const by = y - oy;
+      const bz = z - oz;
+      const q = i * 12;
+      v[q] = bx - s.x;
+      v[q + 1] = by - s.y;
+      v[q + 2] = bz - s.z;
+      v[q + 3] = bx + s.x;
+      v[q + 4] = by + s.y;
+      v[q + 5] = bz + s.z;
+      v[q + 6] = bx + a.x + s.x;
+      v[q + 7] = by + a.y + s.y;
+      v[q + 8] = bz + a.z + s.z;
+      v[q + 9] = bx + a.x - s.x;
+      v[q + 10] = by + a.y - s.y;
+      v[q + 11] = bz + a.z - s.z;
+    }
+    this.attr.needsUpdate = true;
+  }
+}
+
 export class GolfWorld {
   readonly root = new THREE.Group();
-  sky: string;
+  // The course's own sky; `sky` is what shows (the weather's, if any).
+  private baseSky: string;
   private holeGroup = new THREE.Group();
   private hound: Hound3D;
   private club = new THREE.Group();
@@ -177,12 +300,41 @@ export class GolfWorld {
   private camReady = false;
   private dummy = new THREE.Object3D();
   private wind = { mph: 0, deg: 0 };
+  // Extreme Golf's weather (0401), and what it changes.
+  private weather: GolfWeather | null = null;
+  private bg = new THREE.Color();
+  private fogObj = new THREE.Fog('#ffffff', 260, 900);
+  private skyC = new THREE.Color();
+  private rain: Drift | null = null;
+  private snow: Drift | null = null;
+  private streaks: Drift | null = null;
+  private flashAt = -1;
+  private nextFlash = 0;
+  private hemiBase = 1.1;
+  // What snow whitens: the hole's materials and the land's own colours.
+  private snowMats: { c: THREE.Color; base: THREE.Color; k: number }[] = [];
+  private landCols: { a: THREE.BufferAttribute; base: Float32Array } | null = null;
+  // The trees, so they can sway in the wind.
+  private treeSet: {
+    list: { x: number; y: number; z: number; s: number; round: boolean }[];
+    foliage: THREE.InstancedMesh;
+    crowns: THREE.InstancedMesh;
+    trunks: THREE.InstancedMesh;
+  } | null = null;
+  private swaying = false;
+  private axis = new THREE.Vector3();
+  private v1 = new THREE.Vector3();
+  private v2 = new THREE.Vector3();
+  private v3 = new THREE.Vector3();
+  private v4 = new THREE.Vector3();
+  private v5 = new THREE.Vector3();
+  private v6 = new THREE.Vector3();
 
   constructor(
     look: HoundLook,
     private onLanded: (key: number) => void,
   ) {
-    this.sky = GOLF_STYLES.links.sky;
+    this.baseSky = GOLF_STYLES.links.sky;
     this.hemi = new THREE.HemisphereLight('#ffffff', '#4f7f3e', 1.1);
     this.sun = new THREE.DirectionalLight('#fff3d6', 1.5);
     this.sun.castShadow = true;
@@ -294,10 +446,178 @@ export class GolfWorld {
       }),
     );
     this.root.add(this.dots, this.landing, this.beam);
+    this.refreshSky();
   }
 
   setWind(w: { mph: number; deg: number }) {
     this.wind = w;
+  }
+
+  // The sky that shows: the weather's, else the course's.
+  get sky(): string {
+    return (this.weather && WEATHER[this.weather].sky) || this.baseSky;
+  }
+
+  // The scene's background and fog are the world's own (the weather and a
+  // lightning flash change them in place): Golf3D hands its scene here.
+  applyScene(scene: THREE.Scene) {
+    if (scene.background !== this.bg) scene.background = this.bg;
+    if (scene.fog !== this.fogObj) scene.fog = this.fogObj;
+  }
+
+  private refreshSky() {
+    const wx = this.weather ? WEATHER[this.weather] : WEATHER.wind;
+    this.skyC.set(this.sky);
+    this.bg.copy(this.skyC);
+    this.fogObj.color.copy(this.skyC);
+    this.fogObj.near = wx.near;
+    this.fogObj.far = wx.far;
+  }
+
+  // Extreme Golf's weather (0401): storm, snow, fog or wind, or null for
+  // Golf as it always looks. Only the picture: the server decides the shot.
+  setWeather(w: GolfWeather | null, wind?: { mph: number; deg: number }) {
+    if (wind) this.setWind(wind);
+    if (w === this.weather) return;
+    this.weather = w;
+    const wx = w ? WEATHER[w] : WEATHER.wind;
+    this.hemiBase = wx.hemi;
+    this.hemi.intensity = wx.hemi;
+    this.hemi.color.set(wx.hemiSky);
+    this.hemi.groundColor.set(wx.hemiGround);
+    this.sun.intensity = wx.sun;
+    this.refreshSky();
+    this.applySnow();
+    if (w === 'storm' && !this.rain) {
+      // Short streaks, a soft grey-white.
+      this.rain = new Drift(600, new THREE.MeshBasicMaterial({ color: '#d8e0ec', map: softTex(false), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }), [14, 9, 16]);
+      this.root.add(this.rain.mesh);
+    }
+    if (w === 'snow' && !this.snow) {
+      this.snow = new Drift(400, new THREE.MeshBasicMaterial({ color: '#ffffff', map: softTex(true), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }), [16, 9, 18]);
+      this.root.add(this.snow.mesh);
+    }
+    if (w === 'wind' && !this.streaks) {
+      this.streaks = new Drift(36, new THREE.MeshBasicMaterial({ color: '#ffffff', map: softTex(false), transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }), [30, 6, 30]);
+      this.root.add(this.streaks.mesh);
+    }
+    if (this.rain) this.rain.mesh.visible = w === 'storm';
+    if (this.snow) this.snow.mesh.visible = w === 'snow';
+    if (this.streaks) this.streaks.mesh.visible = w === 'wind';
+    // The first flash a few seconds in, then every 6-12 s.
+    this.flashAt = -1;
+    this.nextFlash = this.t + 3 + Math.random() * 3;
+    if (!w && this.swaying) this.placeTrees(0);
+  }
+
+  // Snow whitens the ground, the fairway and greens a little less (so they
+  // still read), the trees and the hills.
+  private applySnow() {
+    const on = this.weather === 'snow' ? 1 : 0;
+    for (const m of this.snowMats) m.c.copy(m.base).lerp(SNOW_WHITE, m.k * on);
+    const lc = this.landCols;
+    if (lc) {
+      const arr = lc.a.array as Float32Array;
+      const sw = [SNOW_WHITE.r, SNOW_WHITE.g, SNOW_WHITE.b];
+      for (let i = 0; i < arr.length; i++) arr[i] = lc.base[i] + (sw[i % 3] - lc.base[i]) * 0.55 * on;
+      lc.a.needsUpdate = true;
+    }
+  }
+
+  // The trees, leaning `lean` radians with the wind (0: upright), each a
+  // little out of step, pivoting at the foot of the trunk.
+  private placeTrees(lean: number) {
+    const ts = this.treeSet;
+    if (!ts) return;
+    const wr = (this.wind.deg * Math.PI) / 180;
+    const wx = X(Math.sin(wr));
+    const wz = Math.cos(wr);
+    this.axis.set(wz, 0, -wx);
+    const d = this.dummy;
+    let fi = 0;
+    let ci = 0;
+    ts.list.forEach((tr, i) => {
+      const a = lean ? lean * (0.55 + 0.45 * Math.sin(this.t * (1.2 + this.wind.mph / 30) + tr.z * 0.07 + tr.x * 0.05)) : 0;
+      const put = (h: number, k: number) => {
+        const b = a * k;
+        d.position.set(tr.x + wx * h * Math.sin(b), tr.y + h * Math.cos(b), tr.z + wz * h * Math.sin(b));
+        d.quaternion.setFromAxisAngle(this.axis, b);
+      };
+      put(1.2 * tr.s, 0.4);
+      d.scale.setScalar(tr.s);
+      d.updateMatrix();
+      ts.trunks.setMatrixAt(i, d.matrix);
+      if (tr.round) {
+        put((2.4 + 2.4) * tr.s, 1);
+        d.scale.set(tr.s, tr.s * 0.9, tr.s);
+        d.updateMatrix();
+        ts.crowns.setMatrixAt(ci++, d.matrix);
+      } else {
+        put((2.4 + 3.5) * tr.s, 1);
+        d.scale.setScalar(tr.s);
+        d.updateMatrix();
+        ts.foliage.setMatrixAt(fi++, d.matrix);
+      }
+    });
+    d.quaternion.identity();
+    ts.trunks.instanceMatrix.needsUpdate = true;
+    ts.crowns.instanceMatrix.needsUpdate = true;
+    ts.foliage.instanceMatrix.needsUpdate = true;
+    this.swaying = lean !== 0;
+  }
+
+  // A frame of weather, once the camera has moved: rain, snow or streaks
+  // round it, the trees in the wind, lightning.
+  private stepWeather(dt: number) {
+    const w = this.weather;
+    if (!w) return;
+    const mph = this.wind.mph;
+    const wr = (this.wind.deg * Math.PI) / 180;
+    const wx = X(Math.sin(wr));
+    const wz = Math.cos(wr);
+    // Stronger wind, stronger sway (about 7 degrees at 40 mph).
+    this.placeTrees(0.02 + Math.min(1, mph / 40) * 0.1);
+    // The camera's axes, from where it is and where it looks.
+    const fwd = this.v1.subVectors(this.camLook, this.camPos).normalize();
+    const right = this.v2.crossVectors(fwd, this.v3.set(0, 1, 0)).normalize();
+    const up = this.v3.crossVectors(right, fwd);
+    // The box sits a little ahead of the camera, where you're looking.
+    const c = this.v4.set(fwd.x, 0, fwd.z).normalize();
+    const a = this.v5;
+    const s = this.v6;
+    if (w === 'storm' && this.rain) {
+      const vx = wx * mph * 0.35;
+      const vz = wz * mph * 0.35;
+      c.multiplyScalar(10).add(this.camPos);
+      c.y += 2;
+      // A streak a little over a yard long, slanting with the wind.
+      a.set(-vx, 22, -vz).multiplyScalar(0.045);
+      s.crossVectors(a, fwd).normalize().multiplyScalar(0.014);
+      this.rain.update(c, dt, vx, -22, vz, 0, this.t, a, s, false);
+      // Lightning: a flash and a flicker, about 120 ms each.
+      if (this.t >= this.nextFlash) {
+        this.flashAt = this.t;
+        this.nextFlash = this.t + 6 + Math.random() * 6;
+      }
+      const ft = this.flashAt < 0 ? -1 : this.t - this.flashAt;
+      const on = ft >= 0 && (ft < 0.12 || (ft > 0.2 && ft < 0.3));
+      this.hemi.intensity = on ? this.hemiBase + 1.9 : this.hemiBase;
+      this.bg.copy(on ? FLASH_SKY : this.skyC);
+      this.fogObj.color.copy(this.bg);
+    } else if (w === 'snow' && this.snow) {
+      c.multiplyScalar(10).add(this.camPos);
+      c.y += 2;
+      a.copy(up).multiplyScalar(0.16);
+      s.copy(right).multiplyScalar(0.08);
+      this.snow.update(c, dt, wx * mph * 0.09, -1.3, wz * mph * 0.09, 0.5, this.t, a, s, true);
+    } else if (w === 'wind' && this.streaks) {
+      c.multiplyScalar(20).add(this.camPos);
+      a.set(wx, 0, wz).multiplyScalar(5);
+      s.crossVectors(a, fwd);
+      if (s.lengthSq() < 1e-4) s.copy(up);
+      s.normalize().multiplyScalar(0.03);
+      this.streaks.update(c, dt, wx * mph * 0.5, 0, wz * mph * 0.5, 0.3, this.t, a, s, true);
+    }
   }
 
   // ── A hole ──
@@ -310,7 +630,7 @@ export class GolfWorld {
 
   setHole(hole: GolfHole, course: GolfCourseId, sponsor: GolfSponsor3D | null) {
     const st = GOLF_STYLES[course] ?? GOLF_STYLES.links;
-    this.sky = st.sky;
+    this.baseSky = st.sky;
     this.hole = hole;
     this.camReady = false;
     this.root.remove(this.holeGroup);
@@ -456,6 +776,7 @@ export class GolfWorld {
       planarUV(geo, 4.4);
       const m = new THREE.Mesh(geo, texMat(g8, i ? st.fairwayStripe : st.fairway, 0.9));
       m.material.side = THREE.DoubleSide;
+      m.material.userData.snow = 0.32;
       m.receiveShadow = true;
       g.add(m);
     });
@@ -479,6 +800,7 @@ export class GolfWorld {
       planarUV(geo, 10 / 3);
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: 0.95, map: tintTex(concrete(5).map, 1, 1) }));
       m.material.side = THREE.DoubleSide;
+      m.material.userData.snow = 0.2;
       g.add(m);
     }
 
@@ -487,18 +809,19 @@ export class GolfWorld {
       const geo = new THREE.PlaneGeometry(14, 16, 7, 8);
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, 0, 4);
-      drape(geo, 0.05, st.fairway, 0.9, fineTint());
+      drape(geo, 0.05, st.fairway, 0.9, fineTint()).material.userData.snow = 0.32;
       for (const sx of [-1, 1]) {
         const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), std('#e5484d', 0.5));
+        m.material.userData.snow = 0;
         m.position.set(sx * 4.5, height(2, -sx * 4.5) + 0.2, 2);
         g.add(m);
       }
     }
 
     // The green, its fringe, the cup, all on the plateau.
-    drape(ellipse(gr.d, gr.lat, gr.r + 3, gr.r + 3), 0.03, st.fairway, 0.9, fineTint());
-    drape(ellipse(gr.d, gr.lat, gr.r, gr.r), 0.06, '#86d671', 0.9, fineTint());
-    drape(ellipse(hole.pin.d, hole.pin.lat, 0.32, 0.32), 0.075, '#141a14', 0.6);
+    drape(ellipse(gr.d, gr.lat, gr.r + 3, gr.r + 3), 0.03, st.fairway, 0.9, fineTint()).material.userData.snow = 0.3;
+    drape(ellipse(gr.d, gr.lat, gr.r, gr.r), 0.06, '#86d671', 0.9, fineTint()).material.userData.snow = 0.25;
+    drape(ellipse(hole.pin.d, hole.pin.lat, 0.32, 0.32), 0.075, '#141a14', 0.6).material.userData.snow = 0;
     // The green's slope: chevrons pointing downhill (+ break runs right).
     const brk = gr.break || 0;
     if (Math.abs(brk) >= 0.02) {
@@ -537,12 +860,13 @@ export class GolfWorld {
         const geo = new THREE.CircleGeometry(1, 48);
         geo.rotateX(-Math.PI / 2);
         const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f8fc8', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 }));
+        m.material.userData.snow = 0;
         m.scale.set(z.rl * 1.08, 1, z.rd * 1.08);
         m.position.set(X(z.lat), rim - 0.2, z.d);
         g.add(m);
         return;
       }
-      drape(ellipse(z.d, z.lat, z.rd, z.rl), 0.03, z.type === 'bunker' ? '#f4e2b0' : '#d8bb84', 1, sandTint());
+      drape(ellipse(z.d, z.lat, z.rd, z.rl), 0.03, z.type === 'bunker' ? '#f4e2b0' : '#d8bb84', 1, sandTint()).material.userData.snow = 0.3;
     });
 
     // Trees beyond the rough on both sides, pines and round ones, on the hills.
@@ -575,30 +899,19 @@ export class GolfWorld {
     foliage.count = pines.length;
     crowns.count = rounds.length;
     trunks.count = trees.length;
-    trees.forEach((tr, i) => {
-      this.dummy.position.set(tr.x, tr.y + 1.2 * tr.s, tr.z);
-      this.dummy.scale.setScalar(tr.s);
-      this.dummy.updateMatrix();
-      trunks.setMatrixAt(i, this.dummy.matrix);
-    });
-    pines.forEach((tr, i) => {
-      this.dummy.position.set(tr.x, tr.y + (2.4 + 3.5) * tr.s, tr.z);
-      this.dummy.scale.setScalar(tr.s);
-      this.dummy.updateMatrix();
-      foliage.setMatrixAt(i, this.dummy.matrix);
-    });
-    rounds.forEach((tr, i) => {
-      this.dummy.position.set(tr.x, tr.y + (2.4 + 2.4) * tr.s, tr.z);
-      this.dummy.scale.set(tr.s, tr.s * 0.9, tr.s);
-      this.dummy.updateMatrix();
-      crowns.setMatrixAt(i, this.dummy.matrix);
-    });
+    trunks.material.userData.snow = 0.15;
+    (foliage.material as THREE.Material).userData.snow = 0.4;
+    (crowns.material as THREE.Material).userData.snow = 0.4;
+    // Upright (placeTrees sways them in Extreme Golf's wind).
+    this.treeSet = { list: trees, foliage, crowns, trunks };
+    this.placeTrees(0);
     foliage.castShadow = true;
     crowns.castShadow = true;
     g.add(foliage, crowns, trunks);
     // Rocks on the mountain and the desert, among the hills.
     if (course === 'mountain' || course === 'desert') {
       const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.4, 0), std(course === 'desert' ? '#b9875a' : '#8a8f99', 1), 30);
+      (rocks.material as THREE.Material).userData.snow = 0.3;
       for (let i = 0; i < 30; i++) {
         const side = i % 2 ? 1 : -1;
         const rl = side * (hw + 30 + ((i * 37) % 40));
@@ -622,11 +935,13 @@ export class GolfWorld {
       if (dTo < 20) return;
       const l = centerAt(hole, dTo) + hw + 2;
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.4, 8), std(c as string, 0.5));
+      m.material.userData.snow = 0;
       m.position.set(X(l), height(dTo, l) + 0.7, dTo);
       g.add(m);
     });
     // Far scenery: hills, mesas or peaks, the sea on the links.
     const farMat = std(st.far, 1);
+    farMat.userData.snow = 0.55;
     const farY = land(gr.d + 150, 0);
     for (let k = 0; k < 9; k++) {
       const x = -260 + k * 65;
@@ -649,6 +964,7 @@ export class GolfWorld {
       const seaGeo = new THREE.PlaneGeometry(600, len + 600);
       seaGeo.rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(seaGeo, std(st.sea, 0.2));
+      m.material.userData.snow = 0;
       m.position.set(hole.ob + 320, land(gr.d / 2, -(hole.ob + 75)) + 0.5, len / 2);
       g.add(m);
     }
@@ -668,6 +984,7 @@ export class GolfWorld {
     if (sponsor?.holeSign) {
       const sy = height(3, 14);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), std('#5a4632'));
+      post.material.userData.snow = 0;
       post.position.set(X(14), sy + 1.3, 3);
       g.add(post);
       const top = ledTexture(drawSign(sponsor.holeLabel ?? 'HOUND', '#1d1c2b', '#ffd24a', true));
@@ -685,6 +1002,20 @@ export class GolfWorld {
     this.pole.position.set(X(hole.pin.lat), py, hole.pin.d);
     this.cupRing.position.set(X(hole.pin.lat), py + 0.09, hole.pin.d);
     this.trailKey = '';
+    // What snow whitens (0401): each material's own colour, kept to go back to.
+    this.snowMats = [];
+    const seen = new Set<THREE.Material>();
+    g.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (!(m instanceof THREE.MeshStandardMaterial) || m.vertexColors || seen.has(m)) return;
+      seen.add(m);
+      const k = (m.userData.snow as number | undefined) ?? 0.45;
+      if (k > 0) this.snowMats.push({ c: m.color, base: m.color.clone(), k });
+    });
+    const ca = plane.attributes.color as THREE.BufferAttribute;
+    this.landCols = { a: ca, base: Float32Array.from(ca.array as Float32Array) };
+    this.applySnow();
+    this.refreshSky();
   }
 
   // ── A frame ──
@@ -718,7 +1049,9 @@ export class GolfWorld {
     animateHound(this.hound, this.t);
     // The flag flies with the wind (deg: 0 is toward the green, clockwise).
     const wr = (this.wind.deg * Math.PI) / 180;
-    this.flag.rotation.y = Math.atan2(-Math.cos(wr), -Math.sin(wr)) + Math.sin(this.t * 3) * 0.15 * Math.min(1, this.wind.mph / 10 + 0.2);
+    // In Extreme Golf's weather it flaps harder and faster with the mph.
+    const flap = this.weather ? Math.sin(this.t * (3 + this.wind.mph / 8)) * (0.15 + 0.4 * Math.min(1, this.wind.mph / 40)) : Math.sin(this.t * 3) * 0.15 * Math.min(1, this.wind.mph / 10 + 0.2);
+    this.flag.rotation.y = Math.atan2(-Math.cos(wr), -Math.sin(wr)) + flap;
 
     // A new shot.
     if (v.flight && (!this.fly || this.fly.key !== v.flight.key)) {
@@ -811,8 +1144,11 @@ export class GolfWorld {
     // From afar the pin is drawn bigger, as golf games do (Steve, Dec 2026:
     // "The flag is too hard to see on the fairway"): at its real size it's
     // a speck from 150 yards. Real size within 30 yards of the camera.
+    // In fog it isn't (0401): real size, and gone past 150 yards from the ball.
+    const foggy = this.weather === 'fog';
     const pinFar = this.camPos.distanceTo(this.at(hole.pin, 1));
-    this.pole.scale.setScalar(putting ? 1 : Math.max(1, Math.min(7, pinFar / 30)));
+    this.pole.scale.setScalar(putting || foggy ? 1 : Math.max(1, Math.min(7, pinFar / 30)));
+    this.pole.visible = !(foggy && Math.hypot(hole.pin.d - eye.d, hole.pin.lat - eye.lat) > FOG_HIDE_YD);
     (this.pole.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material.opacity = putting ? 0.45 : 1;
     this.cupRing.visible = putting;
 
@@ -944,6 +1280,7 @@ export class GolfWorld {
     // Shadows near where we're looking.
     this.sun.target.position.set(X(pos.lat), posY, pos.d);
     this.sun.position.set(X(pos.lat) + 10, posY + 30, pos.d - 14);
+    this.stepWeather(dt);
   }
 
   dispose() {
