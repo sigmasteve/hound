@@ -81,6 +81,19 @@ the visit), so one website link per channel tracks both phones. Apple's
 provider token is 15499 (`APPLE_PT`). A new page with store links loads
 `/store-links.js` and joins its `PAGE` list. See `site/README.md`.
 
+## Vercel builds only what changed
+
+The website (`site/`) and Hound on the web (`mobile/`) are two Vercel
+projects, and each skips its build when nothing in its own folder changed
+(Steve, Dec 2026: "it's deploying on every CI to both /site and /mobile"):
+`ignoreCommand` in each `vercel.json`, run from the project's Root Directory,
+`git diff --quiet HEAD^ HEAD -- .` (exit 0 skips). The mobile one also leaves
+out `supabase/`, `scripts/`, `ios/`, `android/` and `targets/`, which don't
+change the web build. A merge to master compares with the master before it, so
+a PR's whole change counts. Each project's Settings → Git → Ignored Build Step
+must be left on Automatic (or "Run my command" with the same line) for
+vercel.json's to apply.
+
 ## Hound's social accounts
 
 Instagram https://www.instagram.com/movewithhound/ and Facebook
