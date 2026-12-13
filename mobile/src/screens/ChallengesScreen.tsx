@@ -13,7 +13,14 @@ import {
   HouseIcon,
   MedalIcon,
   PlusCircleIcon,
+  BuildingsIcon,
+  GlobeHemisphereWestIcon,
+  MegaphoneIcon,
+  UserIcon,
+  UsersIcon,
+  UsersThreeIcon,
 } from 'phosphor-react-native';
+import { countryName, flagOf } from '../regional/countries';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { LoadingView } from '../components/LoadingView';
@@ -78,8 +85,13 @@ let cachedChallengesState: {
 // The headings the active list is split under. Each only shows when it
 // has an active challenge in it, and none show when everything is in one
 // group.
-type ChallengeGroup = 'global' | 'personal' | 'org';
-const GROUP_ORDER: ChallengeGroup[] = ['global', 'personal', 'org'];
+// Split by who's playing (Steve, Dec 2026: "Global / Personal ... my
+// daughter can't tell the difference"; "even regional"): everyone on
+// Hound, a Global for some countries ('region:IN,NP'), an organization, a
+// club's game, a community challenge, friends, or just you.
+type ChallengeGroup = 'everyone' | `region:${string}` | 'org' | 'club' | 'community' | 'friends' | 'solo';
+const GROUP_RANK = (g: string) =>
+  g === 'everyone' ? 0 : g.startsWith('region:') ? 1 : ['org', 'club', 'community', 'friends', 'solo'].indexOf(g) + 2;
 let cachedInvites: ChallengeInvite[] | null = null;
 
 function placeholderFinishedCard(c: Challenge): ChallengeCard {
@@ -184,8 +196,22 @@ export function ChallengesScreen({
     ]);
     const globalIds = new Set(globals.map((g) => g.id));
     setOpenToJoin(globals.filter((g) => !g.joined && canJoin(g)).length);
+    const audience = new Map(globals.map((g) => [g.id, (g.audienceCountries ?? []).slice().sort().join(',')]));
     const groups = new Map<string, ChallengeGroup>(
-      challenges.map((c) => [c.id, globalIds.has(c.id) ? 'global' : c.organizationId ? 'org' : 'personal']),
+      challenges.map((c): [string, ChallengeGroup] => [
+        c.id,
+        globalIds.has(c.id)
+          ? audience.get(c.id)
+            ? `region:${audience.get(c.id)}`
+            : 'everyone'
+          : c.organizationId
+            ? 'org'
+            : c.clubId
+              ? 'club'
+              : c.community
+                ? 'community'
+                : 'friends',
+      ]),
     );
     const orgId = challenges.find((c) => !globalIds.has(c.id) && c.organizationId)?.organizationId ?? null;
     const org = orgId ? await offlineOr(getOrganization(orgId), null).catch(() => null) : null;
@@ -212,6 +238,8 @@ export function ChallengesScreen({
     const cards = await Promise.all(
       stillScheduled.map(async (c) => {
         const { participants, leaderboard, bots, headStartLeaderboard } = boardInputs.get(c.id)!;
+        // Nobody else in it: Just you.
+        if (groups.get(c.id) === 'friends' && participants.length <= 1) groups.set(c.id, 'solo');
         const card = toChallengeCard(
           c,
           participants,
@@ -396,10 +424,9 @@ export function ChallengesScreen({
   // fabricated content — see the challengesLoading comment below for why
   // that's correct even before Supabase's first fetch resolves.
   const challenges = liveCards?.filter((c) => !c.finished) ?? [];
-  const activeGroups = GROUP_ORDER.map((group) => ({
-    group,
-    cards: challenges.filter((c) => (groupById.get(c.id) ?? 'personal') === group),
-  })).filter((g) => g.cards.length > 0);
+  const activeGroups = [...new Set(challenges.map((c) => groupById.get(c.id) ?? 'friends'))]
+    .sort((a, b) => GROUP_RANK(a) - GROUP_RANK(b) || a.localeCompare(b))
+    .map((group) => ({ group, cards: challenges.filter((c) => (groupById.get(c.id) ?? 'friends') === group) }));
   // Headings only help when there's more than one group to tell apart.
   const showGroupHeadings = activeGroups.length > 1;
   // The early-concluded ones already came back from the eager fetch
@@ -527,8 +554,9 @@ export function ChallengesScreen({
                 <View key={group} style={{ gap: 8 }}>
                   {showGroupHeadings && (
                     <View style={styles.groupHeading}>
-                      <Text style={styles.groupTitle}>
-                        {group === 'global' ? 'Global' : group === 'org' ? orgName ?? 'Organization' : 'Personal'}
+                      <GroupMark group={group} color={withAlpha(colors.text, 0.7)} />
+                      <Text style={styles.groupTitle} numberOfLines={1}>
+                        {groupLabel(group, orgName)}
                       </Text>
                       <Text style={styles.groupCount}>{cards.length}</Text>
                     </View>
@@ -835,8 +863,8 @@ function makeStyles(colors: Palette) {
     },
     inviteTitle: { fontFamily: font.heading, fontSize: 14, color: colors.text },
     inviteSub: { fontSize: 12.5, color: withAlpha(colors.text, 0.7) },
-    groupHeading: { flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: 4, marginTop: 4 },
-    groupTitle: { fontFamily: font.headingSemibold, fontSize: 13, letterSpacing: 0.6, color: withAlpha(colors.text, 0.7), textTransform: 'uppercase' },
+    groupHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, marginTop: 4 },
+    groupTitle: { flexShrink: 1, fontFamily: font.headingSemibold, fontSize: 13, letterSpacing: 0.6, color: withAlpha(colors.text, 0.7), textTransform: 'uppercase' },
     groupCount: { fontSize: 12.5, color: withAlpha(colors.text, 0.45) },
     listCard: { paddingVertical: 2, paddingHorizontal: 14 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
@@ -895,3 +923,32 @@ function makeStyles(colors: Palette) {
 }
 
 type ChallengesStyles = ReturnType<typeof makeStyles>;
+
+// Each group's heading: what it means in a few words.
+function groupLabel(group: string, orgName: string | null): string {
+  if (group === 'everyone') return 'Everyone on Hound';
+  if (group.startsWith('region:')) {
+    const codes = group.slice(7).split(',').filter(Boolean);
+    const names = codes.slice(0, 2).map(countryName).join(' & ');
+    return `Just for ${names}${codes.length > 2 ? ` +${codes.length - 2}` : ''}`;
+  }
+  if (group === 'org') return orgName ?? 'Organization';
+  if (group === 'club') return 'Clubs';
+  if (group === 'community') return 'Community';
+  if (group === 'solo') return 'Just you';
+  return 'With friends';
+}
+
+function GroupMark({ group, color }: { group: string; color: string }) {
+  if (group.startsWith('region:')) {
+    const codes = group.slice(7).split(',').filter(Boolean);
+    return <Text style={{ fontSize: 15 }}>{codes.slice(0, 3).map(flagOf).join('')}</Text>;
+  }
+  const size = 16;
+  if (group === 'everyone') return <GlobeHemisphereWestIcon size={size} color={color} weight="bold" />;
+  if (group === 'org') return <BuildingsIcon size={size} color={color} weight="bold" />;
+  if (group === 'club') return <UsersThreeIcon size={size} color={color} weight="bold" />;
+  if (group === 'community') return <MegaphoneIcon size={size} color={color} weight="bold" />;
+  if (group === 'solo') return <UserIcon size={size} color={color} weight="bold" />;
+  return <UsersIcon size={size} color={color} weight="bold" />;
+}
