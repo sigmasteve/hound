@@ -2253,6 +2253,20 @@ place on Hound; opens counted for Admin → Overview → Status → Move rank,
 games shows them as icons with short names under Play your turns ("PPK ·
 Lanes", +N more) instead of a sentence.
 
+A colour for each kind of section (Steve, Dec 2026: "everything is simply a
+rounded rectangular card without any detail to differentiate"; option B of
+the "Today: a colour for each kind of section" row on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "build the tinted cards on
+Today"): `home/sections.tsx`. Your day is activity, green with a heartbeat;
+the Move board is Move points, blue with a bolt (and the Move ring is blue
+too); the Kennel, Fetch Trail and Bone Pile are your hound, gold with a paw;
+Your games is games, purple with a trophy. Each card gets a faint wash and
+an edge in its colour (`sectionCard`) and its label is a chip with the icon
+(`SectionLabel`), both looks (`sectionColor(kind, mode)`: lighter on dark,
+deeper on light). Orange stays for Play buttons and anything to act on
+(Collect, Play your turns, a turn's dot). A new Today section picks one of
+the four kinds, or a new kind with its own colour and icon.
+
 Above the scrolling grid, outside it, one notice at a time
 (`components/NoticeSlot.tsx`: the first of these that wants to show; the
 next takes its place once it goes): the offline strip (OfflineStrip,

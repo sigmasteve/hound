@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf } from '../regional/countries';
 import type { BoardRow, MoveCheckin } from '../rank/moveBoardApi';
+import { SectionLabel, sectionCard, sectionColor } from './sections';
 
 // The Move board on Today (0359; Steve, Dec 2026: "Build both", the mock-up
 // rows Daily1 and Daily2 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Two
@@ -60,9 +61,9 @@ export function MoveBoardMorning({
   const change = moved && y.before != null ? y.before - (y.place as number) : null;
   const streak = state.daily.streak;
   return (
-    <View style={[styles.card, styles.morning]}>
+    <View style={[styles.card, sectionCard('move', colors, mode)]}>
       <Pressable onPress={onOpen} style={styles.head} accessibilityRole="button" accessibilityLabel="Open the Move board">
-        <Text style={styles.label}>Move board · yesterday</Text>
+        <SectionLabel kind="move" text="Move board · yesterday" />
         <Text style={styles.when}>{dayName(y.day)}</Text>
       </Pressable>
       {moved ? (
@@ -121,9 +122,9 @@ export function MoveBoardToday({ state, onOpen }: { state: MoveCheckin; onOpen: 
   const t = state.today;
   if (!t) return null;
   return (
-    <Pressable onPress={onOpen} style={styles.card} accessibilityRole="button" accessibilityLabel={`Move board: ${ordinal(t.place)} of ${t.people} today`}>
+    <Pressable onPress={onOpen} style={[styles.card, sectionCard('move', colors, mode)]} accessibilityRole="button" accessibilityLabel={`Move board: ${ordinal(t.place)} of ${t.people} today`}>
       <View style={styles.head}>
-        <Text style={styles.label}>Move board · today</Text>
+        <SectionLabel kind="move" text="Move board · today" />
         <View style={styles.more}>
           <Text style={styles.placeText}>
             #{t.place} of {t.people.toLocaleString()}
@@ -176,7 +177,7 @@ function Rows({
       {rows.map((r) => (
         <View key={`${r.place}-${r.name}`} style={[styles.row, r.me && styles.rowMe]}>
           <Text style={styles.rowPlace}>{r.place}</Text>
-          <View style={[styles.face, r.me && { backgroundColor: withAlpha(ORANGE, 0.25) }]}>
+          <View style={[styles.face, r.me && styles.meFace]}>
             <Text style={[styles.faceText, r.me && styles.meFaceText]}>{r.initial}</Text>
           </View>
           <View style={{ flex: 1, gap: 1 }}>
@@ -195,12 +196,14 @@ function Rows({
 
 function makeStyles(colors: Palette, mode: string) {
   const ORANGE_DEEP = deepOrange(mode);
+  // The Move board is a Move points section (home/sections.tsx): blue, with
+  // orange kept for Collect, the streak and who passed you.
+  const MOVE = sectionColor('move', mode);
   return StyleSheet.create({
-    meFaceText: { color: ORANGE_DEEP },
+    meFaceText: { color: MOVE },
+    meFace: { backgroundColor: withAlpha(MOVE, 0.25) },
     card: { borderRadius: 18, backgroundColor: colors.surface, padding: 14, gap: 12 },
-    morning: { borderWidth: 1.5, borderColor: withAlpha(ORANGE, 0.45) },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-    label: { fontSize: 12, letterSpacing: 0.7, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.6), textTransform: 'uppercase' },
     when: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     more: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     placeText: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.text },
@@ -210,13 +213,13 @@ function makeStyles(colors: Palette, mode: string) {
       height: 56,
       borderRadius: 28,
       borderWidth: 3,
-      borderColor: ORANGE,
-      backgroundColor: withAlpha(ORANGE, 0.14),
+      borderColor: MOVE,
+      backgroundColor: withAlpha(MOVE, 0.14),
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 4,
     },
-    medalText: { fontSize: 20, fontFamily: font.heading, color: ORANGE_DEEP },
+    medalText: { fontSize: 20, fontFamily: font.heading, color: MOVE },
     big: { fontSize: 17.5, lineHeight: 23, fontFamily: font.heading, color: colors.text },
     sub: { fontSize: 13, color: withAlpha(colors.text, 0.65) },
     collect: { minHeight: 50, borderRadius: 15, backgroundColor: ORANGE, alignItems: 'center', justifyContent: 'center' },
@@ -229,9 +232,9 @@ function makeStyles(colors: Palette, mode: string) {
     gapRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
     gapText: { flex: 1, fontSize: 16, fontFamily: font.heading, color: colors.text },
     bar: { height: 8, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08), overflow: 'hidden' },
-    fill: { height: 8, borderRadius: 4, backgroundColor: ORANGE },
+    fill: { height: 8, borderRadius: 4, backgroundColor: MOVE },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent' },
-    rowMe: { backgroundColor: withAlpha(colors.accent, 0.12), borderColor: withAlpha(colors.accent, 0.6) },
+    rowMe: { backgroundColor: withAlpha(MOVE, 0.12), borderColor: withAlpha(MOVE, 0.55) },
     rowPlace: { width: 24, fontSize: 13, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
     face: { width: 28, height: 28, borderRadius: 14, backgroundColor: withAlpha(colors.accent, 0.2), alignItems: 'center', justifyContent: 'center' },
     faceText: { fontSize: 13, fontFamily: font.heading, color: colors.accentActive },
