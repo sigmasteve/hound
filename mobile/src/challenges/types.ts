@@ -163,6 +163,10 @@ export interface Challenge {
   // choice and friend picker have a real column to write to and filter
   // on, not something to fake with client-side-only state.
   organizationId: string | null;
+  // A club's game (0386) and a community challenge (anyone with the code):
+  // the Challenges tab files them under Clubs and Community.
+  clubId?: string | null;
+  community?: boolean;
 }
 
 export interface LeaderboardEntry {

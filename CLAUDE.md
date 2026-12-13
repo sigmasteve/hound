@@ -2140,6 +2140,18 @@ once, in a picture where it can:
 A new game's card starts this way: the picture and your place, the rules in
 the fold, How to play for the controls.
 
+## The Challenges tab says who you're playing
+
+The Active list is split by who's in each challenge, not Global /
+Personal (Steve, Dec 2026: "My daughter can't tell the difference"; "even
+regional"; `groupLabel` / `GroupMark` in ChallengesScreen): Everyone on
+Hound (a Global for everyone, a globe), Just for India (a Global for some
+countries, their flags: `audienceCountries`, one heading per audience), the
+organization, Clubs (a club's game, `clubId`), Community (`community`),
+With friends, and Just you (nobody else in it). Headings show only when
+there's more than one group. A new kind of challenge files under the one
+that says who plays it.
+
 ## Switches show when they're off
 
 Every `<Switch>` sets `trackColor`'s `false` and `ios_backgroundColor`,

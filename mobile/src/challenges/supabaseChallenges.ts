@@ -112,7 +112,7 @@ function challengeRowToInviteWindowInput(row: {
 }
 
 const CHALLENGE_COLUMNS =
-  'id, name, kind, created_by, duration_days, starts_at, start_day, created_at, ends_at, daily_goal_steps, scoring_method, head_start_days, distance_goal_mi, distance_goal_steps, distance_goal_unit, counts, tag_round_minutes, tag_mode, tag_head_start, race_scene, distance_source, bingo_card_type, bingo_size, course_id, organization_id, distance_per_person, hand_miles_cap, miles_on_foot';
+  'id, name, kind, created_by, duration_days, starts_at, start_day, created_at, ends_at, daily_goal_steps, scoring_method, head_start_days, distance_goal_mi, distance_goal_steps, distance_goal_unit, counts, tag_round_minutes, tag_mode, tag_head_start, race_scene, distance_source, bingo_card_type, bingo_size, course_id, organization_id, distance_per_person, hand_miles_cap, miles_on_foot, club_id, community';
 
 interface ChallengeRow {
   id: string;
@@ -143,6 +143,8 @@ interface ChallengeRow {
   miles_on_foot?: boolean | null;
   course_id: string | null;
   organization_id: string | null;
+  club_id?: string | null;
+  community?: boolean | null;
 }
 
 interface ChallengeInviteRow {
@@ -193,6 +195,8 @@ function rowToChallenge(row: ChallengeRow): Challenge {
     milesOnFoot: row.miles_on_foot !== false,
     courseId: row.course_id ?? null,
     organizationId: row.organization_id,
+    clubId: row.club_id ?? null,
+    community: !!row.community,
   };
 }
 
