@@ -3,8 +3,14 @@ select plan(9);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Ada', true) as ada \gset
-update public.profiles set time_zone = 'UTC' where id = :'ann';
-select (now() at time zone 'utc')::date as today \gset
+-- Ann's clock reads about midday whenever this runs (Etc/GMT-N is N hours
+-- ahead of UTC), so a session started up to 12 minutes ago started today
+-- for her: move_session_finish reads its Move points under today's date,
+-- and in UTC just after midnight the backdated starts fall on yesterday.
+select 'Etc/GMT' || case when k > 0 then '-' || k when k < 0 then '+' || -k else '' end as tz
+  from (select 12 - extract(hour from now() at time zone 'utc')::int as k) x \gset
+update public.profiles set time_zone = :'tz' where id = :'ann';
+select (now() at time zone :'tz')::date as today \gset
 
 -- 45 squats over 12 minutes (rests, a locked screen): 45 × 8, not 12 × 100.
 select tests.sign_in(:'ann');
