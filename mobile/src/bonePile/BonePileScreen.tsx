@@ -19,7 +19,7 @@ import { HAS_3D } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
 import { ordinal } from '../challenges/lanesApi';
 import { BONE_HOW_TO } from './howTo';
-import { freePairs, isFree } from './rules';
+import { freePairs, isFree, sameGroup } from './rules';
 import type { BonePileHandle } from './BonePile3D';
 import {
   askBonePile,
@@ -301,7 +301,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       world.current.select(next);
       return;
     }
-    if (p.faces[sel] === p.faces[i]) matchPair(sel, i, 'm');
+    if (sameGroup(p.faces[sel], p.faces[i])) matchPair(sel, i, 'm');
     else {
       setSel(i);
       world.current.select(i);
@@ -604,9 +604,10 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
           {error && <Text style={styles.soft}>{error}</Text>}
           {!st && !error && <ActivityIndicator color={INK} />}
 
-          {/* Today's three piles (0393): the same for everyone, harder each
-              time; each opens once the one before is played. Your day is the
-              three bests added up. */}
+          {/* Today's three piles (0393): the same layouts for everyone, harder
+              each time (0395: a new layout each day, a fresh deal each start);
+              each opens once the one before is played. Your day is the three
+              bests added up. */}
           {st && st.piles.length > 0 && (
             <View style={styles.card}>
               <View style={styles.cardHead}>
@@ -624,13 +625,15 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
                       style={[styles.pileTile, on && x.open && styles.pileTileOn, !x.open && { opacity: 0.5 }]}
                       accessibilityRole="button"
                       accessibilityState={{ selected: on, disabled: !x.open }}
-                      accessibilityLabel={`Pile ${x.level}, ${PILE_NAME[x.level]}, ${x.tiles} tiles${x.best ? `, best ${x.best.score}` : ''}${x.open ? '' : ', locked'}`}
+                      accessibilityLabel={`Pile ${x.level}, ${PILE_NAME[x.level]}, ${x.tiles} tiles, ${x.types} kinds${x.best ? `, best ${x.best.score}` : ''}${x.open ? '' : ', locked'}`}
                     >
                       <PileStack level={x.level} />
                       <Text style={styles.pileName}>{`${x.level} · ${PILE_NAME[x.level]}`}</Text>
                       <Text style={styles.pileSub}>
                         {x.tiles} tiles · {Math.round(x.timeS / 60)} min
                       </Text>
+                      {/* 0395: how many kinds of tile it's dealt from. */}
+                      <Text style={styles.pileSub}>{x.types} kinds</Text>
                       <Text style={[styles.pileBest, x.best?.cleared && { color: '#3ddc84' }]} numberOfLines={1}>
                         {!x.open ? `After pile ${x.level - 1}` : x.best ? `${x.best.cleared ? '✓ ' : ''}${x.best.score.toLocaleString()}` : 'Not yet'}
                       </Text>

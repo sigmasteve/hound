@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { boxUV, woodTint } from '../three/texKit';
 import { isFree, type Cell } from './rules';
+import { ALL_FACES, circ, ell, union } from './faces';
 import { DEFAULT_INSETS, TABLE, TILE, cellPos, fitCamera, fitPoints, pileFrame, type CamFit, type Insets, type PileFrame } from './geom';
 
 // Bone Pile's world (0390; mock-up: the "Bone Pile in 3D" row): a pile of
@@ -13,7 +14,7 @@ import { DEFAULT_INSETS, TABLE, TILE, cellPos, fitCamera, fitPoints, pileFrame, 
 // The tiles are three InstancedMeshes (the bone-coloured base, the ivory
 // top, the painted face) sharing one geometry each, so 144 tiles are three
 // draws: no new geometry or material per tile (Fetch Trail's lesson). The
-// nine faces are painted once a session into one atlas (a phone's 3D can't
+// 42 faces (0395's set, faces.ts) are painted once a session into one atlas (a phone's 3D can't
 // draw a canvas, so pixels) and each face instance reads its slot. A pair
 // that's cleared leaves the instances and flies to the bowl as one of a few
 // loose tiles kept for that (their own materials, so they can fade).
@@ -90,155 +91,58 @@ function rgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-// ── The faces: shapes as distance functions in a 24-unit icon box ──
+// ── The faces (faces.ts: 0395's 34-tile set and its 8 bonus tiles) ──
 
-type Sdf = (x: number, y: number) => number;
-const circ = (cx: number, cy: number, r: number): Sdf => (x, y) => Math.hypot(x - cx, y - cy) - r;
-const ell = (cx: number, cy: number, rx: number, ry: number): Sdf => (x, y) => (Math.hypot((x - cx) / rx, (y - cy) / ry) - 1) * Math.min(rx, ry);
-function segDist(x: number, y: number, ax: number, ay: number, bx: number, by: number) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const l = dx * dx + dy * dy;
-  let t = l ? ((x - ax) * dx + (y - ay) * dy) / l : 0;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return Math.hypot(x - ax - dx * t, y - ay - dy * t);
-}
-// A filled polygon [x0, y0, x1, y1, ...].
-const poly =
-  (p: number[]): Sdf =>
-  (x, y) => {
-    let d = Infinity;
-    let inside = false;
-    const n = p.length / 2;
-    for (let i = 0, j = n - 1; i < n; j = i++) {
-      const xi = p[i * 2];
-      const yi = p[i * 2 + 1];
-      const xj = p[j * 2];
-      const yj = p[j * 2 + 1];
-      d = Math.min(d, segDist(x, y, xi, yi, xj, yj));
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside ? -d : d;
-  };
-// A stroke along a polyline, w its half width.
-const line =
-  (p: number[], w: number): Sdf =>
-  (x, y) => {
-    let d = Infinity;
-    for (let i = 0; i + 3 < p.length; i += 2) d = Math.min(d, segDist(x, y, p[i], p[i + 1], p[i + 2], p[i + 3]));
-    return d - w;
-  };
-const union =
-  (...s: Sdf[]): Sdf =>
-  (x, y) => {
-    let d = Infinity;
-    for (const f of s) d = Math.min(d, f(x, y));
-    return d;
-  };
-const cut = (a: Sdf, b: Sdf): Sdf => (x, y) => Math.max(a(x, y), -b(x, y));
-const within = (a: Sdf, b: Sdf): Sdf => (x, y) => Math.max(a(x, y), b(x, y));
-const curve = (f: (s: number) => [number, number], n = 16): number[] => {
-  const out: number[] = [];
-  for (let i = 0; i <= n; i++) out.push(...f(i / n));
-  return out;
-};
-
-type Part = { d: Sdf; col: string; shadow?: boolean };
-
-function boneShape(): Sdf {
-  const u = [Math.SQRT1_2, Math.SQRT1_2];
-  const p = [Math.SQRT1_2, -Math.SQRT1_2];
-  const A = [8.2, 8.2];
-  const B = [15.8, 15.8];
-  const k = (P: number[], s: number, side: number) => circ(P[0] + u[0] * 0.7 * s + p[0] * 1.45 * side, P[1] + u[1] * 0.7 * s + p[1] * 1.45 * side, 1.95);
-  return union(line([A[0], A[1], B[0], B[1]], 1.3), k(A, -1, 1), k(A, -1, -1), k(B, 1, 1), k(B, 1, -1));
-}
-function heartShape(): number[] {
-  return curve((s) => {
-    const t = s * Math.PI * 2;
-    const x = 16 * Math.sin(t) ** 3;
-    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-    return [12 + x * 0.42, 12.4 - y * 0.42];
-  }, 60);
-}
-
-// FACES' order: bone, paw, ball, house, bowl, heart, star, moon, stick.
-function faceParts(): Part[][] {
-  const ball = circ(12, 12, 7);
-  return [
-    [{ d: boneShape(), col: '#c98a3a', shadow: true }],
-    [{ d: union(ell(12, 15.5, 4.2, 3.4), circ(7, 10.5, 1.9), circ(10, 7.3, 1.9), circ(14, 7.3, 1.9), circ(17, 10.5, 1.9)), col: '#6b5fd6', shadow: true }],
-    [
-      { d: ball, col: '#2fa36b', shadow: true },
-      { d: within(union((x, y) => Math.abs(Math.hypot(x - 4.7, y - 12) - 3.85) - 0.55, (x, y) => Math.abs(Math.hypot(x - 19.3, y - 12) - 3.85) - 0.55), ball), col: '#ffffff' },
-    ],
-    [
-      { d: union(poly([5, 12, 12, 5.6, 19, 12, 19, 19, 5, 19]), poly([15.2, 8.4, 15.2, 6, 17, 6, 17, 10])), col: '#d1423a', shadow: true },
-      { d: union(poly([10, 19, 10, 15.5, 14, 15.5, 14, 19]), circ(12, 15.5, 2)), col: '#fff6e8' },
-    ],
-    [
-      { d: poly([4, 12, 20, 12, 18, 18, 6, 18]), col: '#1f7fb8', shadow: true },
-      { d: union(line(curve((s) => [8 + 4 * s, 9.2 - 1.8 * Math.sin(Math.PI * s)]), 0.7), line(curve((s) => [12 + 4 * s, 9.2 - 1.8 * Math.sin(Math.PI * s)]), 0.7)), col: '#1f7fb8' },
-      { d: line([8.6, 14.6, 15.4, 14.6], 0.55), col: '#9fd3f2' },
-    ],
-    [{ d: poly(heartShape()), col: '#e0559a', shadow: true }],
-    [{ d: poly([12, 4.5, 14.3, 9.2, 19.5, 10, 15.7, 13.6, 16.6, 18.7, 12, 16.3, 7.4, 18.7, 8.3, 13.6, 4.5, 10, 9.7, 9.2]), col: '#e0a92e', shadow: true }],
-    [{ d: cut(circ(12.95, 12.06, 7.5), circ(17.25, 10.75, 6)), col: '#5a4fb0', shadow: true }],
-    [
-      { d: union(line([5.2, 18, 18.4, 5.4], 0.85), line([11.2, 12.2, 8.2, 8.4], 0.6)), col: '#8a5a2b', shadow: true },
-      { d: ell(7.7, 7.6, 1.5, 0.8), col: '#58a35a' },
-    ],
-  ];
-}
-
-// The atlas: 3 x 3 slots of 192 x 256 (a tile face's shape), one per face.
-const SW = 192;
-const SH = 256;
-const AW = SW * 3;
-const AH = SH * 3;
-const ICON_S = 9;
+// The atlas: 7 x 6 slots of 128 x 170 (a tile face's shape), one per face.
+export const ATLAS_COLS = 7;
+export const ATLAS_ROWS = 6;
+const SW = 128;
+const SH = 170;
+const AW = SW * ATLAS_COLS;
+const AH = SH * ATLAS_ROWS;
+const ICON_S = 5;
 let atlas: THREE.DataTexture | null = null;
-function faceAtlas(): THREE.DataTexture {
-  if (atlas) return atlas;
+export function paintFaceAtlas(): Uint8Array {
   const data = new Uint8Array(AW * AH * 4);
   // Ivory with a fine grain along the tile, everywhere (so mipmaps never
   // bleed one slot's picture into another).
   for (let y = 0; y < AH; y++)
     for (let x = 0; x < AW; x++) {
       const i = (y * AW + x) * 4;
-      const n = (hash(x, y, 3) - 0.5) * 9 + Math.sin(x * 0.55 + vnoise(x / 24, y / 6, 999, 5) * 7) * 2.2;
+      const n = (hash(x, y, 3) - 0.5) * 9 + Math.sin(x * 0.82 + vnoise(x / 16, y / 4, 999, 5) * 7) * 2.2;
       data[i] = clamp255(250 + n);
       data[i + 1] = clamp255(244 + n);
       data[i + 2] = clamp255(230 + n * 0.8);
       data[i + 3] = 255;
     }
-  const parts = faceParts();
-  parts.forEach((list, f) => {
-    const sx = (f % 3) * SW;
-    const sy = Math.floor(f / 3) * SH;
-    // A soft engraved frame.
-    const fi = 13;
-    const fw = 4.5;
+  ALL_FACES().forEach((art, f) => {
+    const sx = (f % ATLAS_COLS) * SW;
+    const sy = Math.floor(f / ATLAS_COLS) * SH;
+    // A soft engraved frame; the seasons' and treats' in their colour.
+    const fi = 9;
+    const fw = 3 * (art.frame?.w ?? 1);
+    const [fr, fg, fb] = art.frame ? rgb(art.frame.col) : [150, 120, 70];
+    const fa = art.frame?.a ?? 0.3;
     for (let y = 0; y < SH; y++)
       for (let x = 0; x < SW; x++) {
         const dx = Math.min(Math.abs(x + 0.5 - fi), Math.abs(SW - x - 0.5 - fi));
         const dy = Math.min(Math.abs(y + 0.5 - fi), Math.abs(SH - y - 0.5 - fi));
         const onV = dx < fw / 2 && y > fi - fw / 2 && y < SH - fi + fw / 2;
         const onH = dy < fw / 2 && x > fi - fw / 2 && x < SW - fi + fw / 2;
-        if (onV || onH) blend(data, ((sy + y) * AW + sx + x) * 4, 150, 120, 70, 0.3);
+        if (onV || onH) blend(data, ((sy + y) * AW + sx + x) * 4, fr, fg, fb, fa);
       }
     // The picture: icon units to slot pixels. Row 0 is the tile's near edge
     // (v = 0), so the icon's top goes to the last rows.
     const ox = SW / 2 - 12 * ICON_S;
     const oy = SH / 2 - 12 * ICON_S;
-    for (const part of list) {
+    for (const part of art.parts) {
       // Only where the shape is: a coarse look first.
-      let x0 = 24;
-      let x1 = 0;
-      let y0 = 24;
-      let y1 = 0;
-      for (let v = 0; v <= 24; v += 0.5)
-        for (let u = 0; u <= 24; u += 0.5)
+      let x0 = 28;
+      let x1 = -4;
+      let y0 = 28;
+      let y1 = -4;
+      for (let v = -4; v <= 28; v += 0.5)
+        for (let u = -2; u <= 26; u += 0.5)
           if (part.d(u, v) < 0.9) {
             x0 = Math.min(x0, u);
             x1 = Math.max(x1, u);
@@ -264,7 +168,11 @@ function faceAtlas(): THREE.DataTexture {
         }
     }
   });
-  atlas = texFrom(data, AW, AH, false);
+  return data;
+}
+function faceAtlas(): THREE.DataTexture {
+  if (atlas) return atlas;
+  atlas = texFrom(paintFaceAtlas(), AW, AH, false);
   return atlas;
 }
 
@@ -467,7 +375,7 @@ export class BoneWorld {
     this.faceMat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec2 faceOff;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = vMapUv * (1.0 / 3.0) + faceOff;\n#endif');
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = vMapUv * vec2(1.0 / 7.0, 1.0 / 6.0) + faceOff;\n#endif');
     };
     this.faceMat.customProgramCacheKey = () => 'bonePileFace';
     this.makeInstances(CAP);
@@ -542,7 +450,7 @@ export class BoneWorld {
     const base = this.mat(this.baseMat.clone());
     const ivory = this.mat(this.ivoryMat.clone());
     const map = faceAtlas().clone();
-    map.repeat.set(1 / 3, 1 / 3);
+    map.repeat.set(1 / ATLAS_COLS, 1 / ATLAS_ROWS);
     this.texs.push(map);
     const face = this.mat(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, map }));
     const hull = this.mat(new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.BackSide }));
@@ -826,7 +734,7 @@ export class BoneWorld {
   // ── Internals ──
 
   private setFaceOff(i: number, face: number) {
-    this.faceOff.setXY(i, (face % 3) / 3, Math.floor(face / 3) / 3);
+    this.faceOff.setXY(i, (face % ATLAS_COLS) / ATLAS_COLS, Math.floor(face / ATLAS_COLS) / ATLAS_ROWS);
     this.faceOff.needsUpdate = true;
   }
 
@@ -847,7 +755,7 @@ export class BoneWorld {
     }
     loose.busy = true;
     const face = this.tiles[tile].face;
-    loose.face.map!.offset.set((face % 3) / 3, Math.floor(face / 3) / 3);
+    loose.face.map!.offset.set((face % ATLAS_COLS) / ATLAS_COLS, Math.floor(face / ATLAS_COLS) / ATLAS_ROWS);
     this.tiles[tile].away = true;
     this.flights.push({ loose, tile, from, to, t: 0, dur: back ? BACK_S : FLY_S, delay, back, side });
     this.dirty = true;
