@@ -145,7 +145,7 @@ const GREEN_VIEW_YD = 30;
 // course's own sky.
 const WEATHER: Record<GolfWeather, { sky: string | null; near: number; far: number; hemi: number; hemiSky: string; hemiGround: string; sun: number }> = {
   storm: { sky: '#4a5260', near: 70, far: 420, hemi: 0.62, hemiSky: '#b8c2d0', hemiGround: '#3c4a3c', sun: 0.28 },
-  snow: { sky: '#d9dee5', near: 60, far: 380, hemi: 1.0, hemiSky: '#ffffff', hemiGround: '#d8dde4', sun: 0.9 },
+  snow: { sky: '#d9dee5', near: 60, far: 380, hemi: 1.15, hemiSky: '#ffffff', hemiGround: '#e2e6ec', sun: 1.0 },
   fog: { sky: '#c9ced6', near: 40, far: 170, hemi: 1.0, hemiSky: '#ffffff', hemiGround: '#8a9a8a', sun: 0.4 },
   wind: { sky: null, near: 260, far: 900, hemi: 1.1, hemiSky: '#ffffff', hemiGround: '#4f7f3e', sun: 1.5 },
 };
@@ -494,11 +494,11 @@ export class GolfWorld {
       this.root.add(this.rain.mesh);
     }
     if (w === 'snow' && !this.snow) {
-      this.snow = new Drift(400, new THREE.MeshBasicMaterial({ color: '#ffffff', map: softTex(true), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }), [16, 9, 18]);
+      this.snow = new Drift(400, new THREE.MeshBasicMaterial({ color: '#ffffff', map: softTex(true), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }), [11, 7, 12]);
       this.root.add(this.snow.mesh);
     }
     if (w === 'wind' && !this.streaks) {
-      this.streaks = new Drift(36, new THREE.MeshBasicMaterial({ color: '#ffffff', map: softTex(false), transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }), [30, 6, 30]);
+      this.streaks = new Drift(48, new THREE.MeshBasicMaterial({ color: '#ffffff', map: softTex(false), transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }), [30, 6, 30]);
       this.root.add(this.streaks.mesh);
     }
     if (this.rain) this.rain.mesh.visible = w === 'storm';
@@ -519,7 +519,7 @@ export class GolfWorld {
     if (lc) {
       const arr = lc.a.array as Float32Array;
       const sw = [SNOW_WHITE.r, SNOW_WHITE.g, SNOW_WHITE.b];
-      for (let i = 0; i < arr.length; i++) arr[i] = lc.base[i] + (sw[i % 3] - lc.base[i]) * 0.55 * on;
+      for (let i = 0; i < arr.length; i++) arr[i] = lc.base[i] + (sw[i % 3] - lc.base[i]) * 0.75 * on;
       lc.a.needsUpdate = true;
     }
   }
@@ -605,8 +605,8 @@ export class GolfWorld {
       this.bg.copy(on ? FLASH_SKY : this.skyC);
       this.fogObj.color.copy(this.bg);
     } else if (w === 'snow' && this.snow) {
-      c.multiplyScalar(10).add(this.camPos);
-      c.y += 2;
+      c.multiplyScalar(8).add(this.camPos);
+      c.y += 1;
       a.copy(up).multiplyScalar(0.16);
       s.copy(right).multiplyScalar(0.08);
       this.snow.update(c, dt, wx * mph * 0.09, -1.3, wz * mph * 0.09, 0.5, this.t, a, s, true);
@@ -615,7 +615,7 @@ export class GolfWorld {
       a.set(wx, 0, wz).multiplyScalar(5);
       s.crossVectors(a, fwd);
       if (s.lengthSq() < 1e-4) s.copy(up);
-      s.normalize().multiplyScalar(0.03);
+      s.normalize().multiplyScalar(0.05);
       this.streaks.update(c, dt, wx * mph * 0.5, 0, wz * mph * 0.5, 0.3, this.t, a, s, true);
     }
   }
@@ -900,8 +900,8 @@ export class GolfWorld {
     crowns.count = rounds.length;
     trunks.count = trees.length;
     trunks.material.userData.snow = 0.15;
-    (foliage.material as THREE.Material).userData.snow = 0.4;
-    (crowns.material as THREE.Material).userData.snow = 0.4;
+    (foliage.material as THREE.Material).userData.snow = 0.5;
+    (crowns.material as THREE.Material).userData.snow = 0.5;
     // Upright (placeTrees sways them in Extreme Golf's wind).
     this.treeSet = { list: trees, foliage, crowns, trunks };
     this.placeTrees(0);

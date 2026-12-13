@@ -43,7 +43,8 @@ export interface GolfFlight {
 
 // Extreme Golf's weather for a hole (0401): only the picture, the server
 // decides the shot. 2D here; golf3d/golfWorld.ts draws it in 3D.
-export type GolfWeather = 'storm' | 'snow' | 'fog' | 'wind';
+export type { GolfWeather } from '../challenges/golf';
+import type { GolfWeather } from '../challenges/golf';
 // In fog the pin can't be seen past this from the ball.
 const FOG_HIDE_YD = 150;
 

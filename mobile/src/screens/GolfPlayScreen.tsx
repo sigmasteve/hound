@@ -711,6 +711,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
             cameraAt={phase === 'holed' ? holedFrom : null}
             putt={putt && (phase === 'aim' || phase === 'meter') ? { line: putt.line, roll: putt.roll, rest: putt.rest, drops: putt.drops } : null}
             weather={weather}
+            wind={weather ? game.wind : null}
             holed={phase === 'holed'}
             sponsor={
               sponsor && (sponsor.boards || sponsorHole)
