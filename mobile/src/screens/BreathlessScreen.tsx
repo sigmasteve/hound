@@ -8,6 +8,7 @@ import { HomeButton } from '../components/HomeButton';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
+import { restingExplained, useRestingHeartRate } from '../health/useRestingHeartRate';
 import { HAS_HEART_RATE } from '../health/nativeBuild';
 import { useBreathless } from '../breathless/useBreathless';
 import { clockOf, DEFAULT_GOAL, pickMax, ZONE_SHARE } from '../breathless/breathless';
@@ -149,6 +150,8 @@ function Setup({ b, styles, colors, onBack }: { b: B; styles: Styles; colors: Pa
 
 function Detail({ b, styles, colors }: { b: B; styles: Styles; colors: Palette }) {
   const health = useHealthProvider();
+  // Your resting heart rate, as Move scores rides against it (Steve, Dec 2026).
+  const resting = useRestingHeartRate();
   const prefs = b.prefs!;
   const goal = prefs.goal;
   const today = b.today;
@@ -209,6 +212,11 @@ function Detail({ b, styles, colors }: { b: B; styles: Styles; colors: Palette }
           <Text style={styles.statusTitle}>{minutes >= goal ? 'Goal hit today' : `${left} more to go today`}</Text>
           <Text style={styles.small}>A brisk hill, a few flights of stairs or a hard interval gets you there.</Text>
           {b.max && <Text style={styles.pill}>Your zone: {b.max.zone} bpm and up</Text>}
+          {resting && (
+            <Pressable onPress={() => Alert.alert(`Resting heart rate: ${resting.bpm} bpm`, restingExplained(resting))} accessibilityRole="button">
+              <Text style={styles.pill}>Resting: {resting.bpm} bpm ⓘ</Text>
+            </Pressable>
+          )}
         </View>
       </View>
 

@@ -1547,7 +1547,11 @@ the lower of the last 14 days' median and, with 3 readings, the last 3
 days' median, never the latest reading (Steve, Dec 2026: WHOOP wrote 58,
 the watch 52, and whichever arrived last moved a ride 480 points; a week of
 high readings on vacation doesn't take points off, and back home it's
-normal again in about 3 days). It's kept in `effort.rest`. Rides (Cycling and Spin class; 0292, Steve, Nov 2026: a flat
+normal again in about 3 days). It's kept in `effort.rest`, and shown
+(Steve: "add the resting HR somewhere visible"): Move's Today card ("Resting
+heart rate 55 bpm ⓘ", today's baseline, `useRestingHeartRate`), each row
+scored by heart rate ("By heart rate above 55 bpm", 0398's `rest` in
+`my_move`'s effort) and a pill on Breathless beside Your zone. Rides (Cycling and Spin class; 0292, Steve, Nov 2026: a flat
 195 a minute was more than a run's own steps, and the same easy or hard)
 are scored the same way on their own levels (`move_config.hr_cardio_bands`,
 `move_hr_cardio`; 40 above resting earns a brisk walk's 100 a minute);

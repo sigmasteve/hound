@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -16,6 +16,7 @@ import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { TileSheet } from '../home/TodayTiles';
 import { useHealthProvider } from '../health/HealthContext';
+import { restingExplained, useRestingHeartRate } from '../health/useRestingHeartRate';
 import { LogWorkoutSheet } from '../workouts/LogWorkoutSheet';
 import { invalidateLoggedSamples } from '../workouts/loggedWorkouts';
 import { useTheme } from '../theme/ThemeContext';
@@ -123,6 +124,8 @@ export function MoveScreen({
     syncAllChallenges(health, { force: true }).catch(() => {});
   };
   const health = useHealthProvider();
+  // Your resting heart rate as rides are scored against it (Steve, Dec 2026).
+  const resting = useRestingHeartRate();
   const { user } = useAuth();
   const [me, setMe] = useState<MyMove | null | undefined>(undefined);
   const [steps, setSteps] = useState<number | null>(null);
@@ -345,6 +348,18 @@ export function MoveScreen({
                   </View>
                 </>
               )}
+              {resting && (
+                <Pressable
+                  onPress={() => Alert.alert(`Resting heart rate: ${resting.bpm} bpm`, restingExplained(resting))}
+                  style={styles.restRow}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Resting heart rate ${resting.bpm} beats a minute. How it's used`}
+                >
+                  <HeartbeatIcon size={14} color={withAlpha(colors.text, 0.6)} weight="bold" />
+                  <Text style={styles.small}>Resting heart rate {resting.bpm} bpm</Text>
+                  <Text style={[styles.small, { color: colors.accentActive }]}>ⓘ</Text>
+                </Pressable>
+              )}
             </View>
 
 
@@ -406,7 +421,7 @@ export function MoveScreen({
                   i.kind === 'dup'
                     ? `Same session as ${i.countedAs ?? 'another app'}'s: counted once`
                     : i.effort
-                      ? `By heart rate · ${i.effort.hr} min${i.effort.walk > 0 ? ` · ${i.effort.walk} min walking` : ''}${
+                      ? `By heart rate${i.effort.rest ? ` above ${i.effort.rest} bpm` : ''} · ${i.effort.hr} min${i.effort.walk > 0 ? ` · ${i.effort.walk} min walking` : ''}${
                           shortCap && i.minutes < shortCap.min && i.minutes > 0 && i.pts === i.minutes * shortCap.cap
                             ? ` · short, so ${shortCap.cap} a minute at most`
                             : ''
@@ -752,6 +767,7 @@ function makeStyles(colors: Palette) {
     stack: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: withAlpha(colors.text, 0.06), gap: 2 },
     key: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     keyItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    restRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, alignSelf: 'flex-start' },
     keyDot: { width: 8, height: 8, borderRadius: 2 },
     strong: { fontSize: 14.5, fontFamily: font.headingSemibold, color: colors.text },
     small: { fontSize: 12.5, lineHeight: 17, color: withAlpha(colors.text, 0.6) },

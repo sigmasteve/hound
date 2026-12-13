@@ -48,7 +48,8 @@ export interface MoveItem {
   steps: number;
   // A workout with no type scored by heart rate (0280): its walking
   // minutes (their steps count) and the minutes scored by heart rate.
-  effort: { walk: number; hr: number } | null;
+  // rest: the resting heart rate it was scored against (0398; null before).
+  effort: { walk: number; hr: number; rest: number | null } | null;
 }
 
 export interface StrengthWeek {
@@ -113,7 +114,7 @@ export async function getMyMove(now = new Date()): Promise<MyMove | null> {
         ref: i.ref ?? null,
         reps: i.reps == null ? null : num(i.reps),
         steps: num(i.steps),
-        effort: i.effort ? { walk: num(i.effort.walk), hr: num(i.effort.hr) } : null,
+        effort: i.effort ? { walk: num(i.effort.walk), hr: num(i.effort.hr), rest: i.effort.rest == null ? null : num(i.effort.rest) || null } : null,
       })),
       strength: strength(d?.strength),
     };

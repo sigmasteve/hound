@@ -45,7 +45,7 @@ select is((select pts from public.move_day_items(:'ann', :'today') where source_
 select tests.sign_in(:'ann');
 set local role authenticated;
 select is((select i -> 'effort' from jsonb_array_elements(public.my_move(:'today') -> 'items') i where i ->> 'source_id' = 'hk-spin'),
-  '{"hr": 10, "walk": 0}'::jsonb, 'Move''s list shows how the ride was scored');
+  '{"hr": 10, "walk": 0, "rest": 58}'::jsonb, 'Move''s list shows how the ride was scored, and against what resting heart rate (0398)');
 select throws_ok($$select public.admin_move_hr_overview()$$, 'Admins only.', 'Admin only');
 reset role;
 
