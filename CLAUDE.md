@@ -2311,7 +2311,10 @@ with country flag and place"; `rank/MoveRankScreen.tsx`, `move_rank_board`:
 today or the last 7 days, your place on Hound and in your country (from 3
 there) and against the day or week before, steps + Move points = total,
 your best place this week, everyone together, the top 10 with flags (friends
-by name, anyone else by their hound's name, a paw beside it), the countries
+by name, anyone else by their username, or their hound's name with a paw
+when they have none: 0399, Steve, Dec 2026, every stranger read "Scout 🐾",
+the name a new hound starts with; `board_name` / `board_username`, which the
+Move board, who passed you, its pushes and Fetch Trail's target use too), the countries
 by their average per person, and you and your friends with each one's
 place on Hound; opens counted for Admin → Overview → Status → Move rank,
 `admin_move_rank_overview`); Stats & records keeps the step ranks; and Up next with two or more
