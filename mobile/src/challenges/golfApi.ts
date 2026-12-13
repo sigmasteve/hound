@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { cachedRead } from '../offline/cache';
-import type { GolfClubId, GolfCourseId, GolfFormat } from './golf';
+import type { GolfClubId, GolfCourseId, GolfFormat, GolfWeather } from './golf';
 
 // The client-facing half of Golf — see 0200_golf.sql. The server keeps
 // the banks and plays every shot; the app only sends what you chose.
@@ -28,6 +28,8 @@ export interface GolfHazard {
   rd: number;
   rl: number;
   drop?: GolfSpot | null;
+  // Extreme Golf's creek across the fairway (0401).
+  creek?: boolean;
 }
 
 export interface GolfHole {
@@ -95,6 +97,9 @@ export interface GolfGame {
   isGlobal: boolean;
   // Bones for finishing every hole of the Open, or null for Admin's default.
   finishBones: number | null;
+  // Extreme Golf (0401): today's weather hole by hole (the course's numbers)
+  // and how much more a Global's places pay; null for a Normal game.
+  extreme: { mult: number; days: { no: number; weather: GolfWeather; mph: number }[] } | null;
 }
 
 export interface GolfShotResult {
@@ -153,6 +158,7 @@ export function toGolfHole(h: any): GolfHole {
       rd: num(z.rd) || 6,
       rl: num(z.rl) || 6,
       drop: z.drop ? spot(z.drop) : null,
+      creek: !!z.creek,
     })),
     ob: num(h.ob) || 70,
     wind: { mph: num(h.wind?.mph), deg: h.wind?.deg == null ? 90 : num(h.wind.deg) },
@@ -181,6 +187,12 @@ export function toGolfGame(d: any): GolfGame {
     },
     today: { holesStarted: num(d.today?.holes_started), canStart: d.today?.can_start !== false },
     wind: { mph: num(d.wind?.mph), deg: d.wind?.deg == null ? 90 : num(d.wind.deg) },
+    extreme: d.extreme
+      ? {
+          mult: num(d.extreme.mult) || 1.5,
+          days: ((d.extreme.days ?? []) as any[]).map((x) => ({ no: num(x.no), weather: toWeather(x.weather), mph: num(x.mph) })),
+        }
+      : null,
     players: ((d.players ?? []) as any[]).map((p) => ({
       userId: p.user_id,
       name: p.name ?? 'Someone',
@@ -205,6 +217,51 @@ export function toGolfGame(d: any): GolfGame {
     isGlobal: !!d.is_global,
     finishBones: d.finish_bones == null ? null : num(d.finish_bones),
   };
+}
+
+function toWeather(w: unknown): GolfWeather {
+  return w === 'storm' || w === 'snow' || w === 'fog' ? w : 'wind';
+}
+
+// Conditions: Normal or Extreme (0401), right after the game's set up and
+// before anyone swings (a Global's prizes go up by Admin's multiplier).
+export async function setGolfExtreme(challengeId: string, on: boolean): Promise<void> {
+  await rpc('golf_set_extreme', { p_challenge_id: challengeId, p_on: on });
+}
+
+export interface GolfExtremeOverview {
+  mult: number;
+  games: number;
+  live: number;
+  globals: number;
+  players: number;
+  swings7d: number;
+  waterShare: number;
+  stormChasers: number;
+  toParExtreme: number | null;
+  toParNormal: number | null;
+  byWeather: Record<string, number>;
+}
+
+export async function getGolfExtremeOverview(): Promise<GolfExtremeOverview> {
+  const d = await rpc<any>('admin_golf_extreme_overview', {});
+  return {
+    mult: num(d?.mult) || 1.5,
+    games: num(d?.games),
+    live: num(d?.live),
+    globals: num(d?.globals),
+    players: num(d?.players),
+    swings7d: num(d?.swings_7d),
+    waterShare: num(d?.water_share),
+    stormChasers: num(d?.storm_chasers),
+    toParExtreme: d?.to_par_hole_extreme == null ? null : num(d.to_par_hole_extreme),
+    toParNormal: d?.to_par_hole_normal == null ? null : num(d.to_par_hole_normal),
+    byWeather: Object.fromEntries(Object.entries<any>(d?.by_weather ?? {}).map(([k, v]) => [k, num(v)])),
+  };
+}
+
+export async function setGolfExtremeMult(mult: number): Promise<void> {
+  await rpc('admin_set_golf_extreme_mult', { p_mult: mult });
 }
 
 export async function getGolfGame(challengeId: string): Promise<GolfGame | null> {

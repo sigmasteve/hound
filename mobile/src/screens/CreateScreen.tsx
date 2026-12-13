@@ -107,7 +107,7 @@ const HORSE_STAKES: { id: string | null; name: string }[] = [
   { id: 'frosty_paws', name: 'Frosty paws' },
   { id: 'birthday_cake', name: 'Birthday cake' },
 ];
-import { setupGlobalGolf, setupGolf } from '../challenges/golfApi';
+import { setGolfExtreme, setupGlobalGolf, setupGolf } from '../challenges/golfApi';
 import { DEFAULT_DERBY_PRIZES, setupGlobalDerby } from '../challenges/derbyApi';
 import { DEFAULT_SHOOTOUT_PRIZES, setupGlobalShootout } from '../challenges/shootoutApi';
 import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, type FootballEvent } from '../challenges/footballApi';
@@ -392,6 +392,9 @@ export function CreateScreen({
   const [golfFormat, setGolfFormat] = useState<GolfFormat>('stroke');
   const [golfHandsOn, setGolfHandsOn] = useState(true);
   const [golfDailyCap, setGolfDailyCap] = useState(true);
+  // Extreme Golf (0401): the same course with high winds that gust every
+  // shot, weather each day and more to clear.
+  const [golfExtreme, setGolfExtremeOn] = useState(false);
   const [myPosition, setMyPosition] = useState<SoccerPosition>('forward');
   const [soccerSeats, setSoccerSeats] = useState<Map<string, { team: 'a' | 'b'; position: SoccerPosition }>>(new Map());
   // A distance goal is typed in the person's unit and kept in miles (0351):
@@ -1235,6 +1238,7 @@ export function CreateScreen({
               holesPerDay: golfDailyCap ? GOLF_HOLES_PER_DAY : 0,
               finishBones: golfFinishBones,
             });
+            if (golfExtreme) await setGolfExtreme(globalId, true);
           } catch (e) {
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
@@ -1783,6 +1787,7 @@ export function CreateScreen({
             holesPerDay: golfDailyCap ? GOLF_HOLES_PER_DAY : 0,
             players: [user?.id ?? '', ...invited],
           });
+          if (golfExtreme) await setGolfExtreme(created.id, true);
         } catch (e) {
           await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
           throw e;
@@ -3070,6 +3075,27 @@ export function CreateScreen({
                   setLength(String(golfDays(n)));
                 }}
               />
+              {/* Extreme Golf (0401; Steve, Dec 2026: "crazy weather and high
+                  winds and obstacles"). */}
+              <View style={styles.huntBlockHeader}>
+                <Text style={styles.huntBlockLabel}>Conditions</Text>
+                <Text style={styles.huntBlockValue}>{golfExtreme ? 'Much harder' : 'As the course plays'}</Text>
+              </View>
+              <SegmentedControl
+                options={[
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'extreme', label: '⚡ Extreme' },
+                ]}
+                value={golfExtreme ? 'extreme' : 'normal'}
+                onChange={(v) => setGolfExtremeOn(v === 'extreme')}
+              />
+              {golfExtreme && (
+                <Text style={styles.huntBlockNote}>
+                  The same course and swing, much harder: 15 to 35 mph winds that gust before every shot (into it plays
+                  longer), a storm, snow or fog on each hole each day, island greens, creeks across the fairways and
+                  narrower fairways. Expect about +8 on 18.{globalGolf ? ' Its places pay 1.5 times the Bones.' : ''}
+                </Text>
+              )}
               {globalGolf ? (
                 <Text style={styles.huntBlockNote}>
                   Stroke play only: Skins and Match play are for friends’ games. Everyone takes their own shots; there’s no
@@ -3757,6 +3783,7 @@ export function CreateScreen({
               if (draftType === 'golf') {
                 rows.push(['Course', GOLF_COURSES.find((c) => c.id === golfCourse)?.name ?? golfCourse]);
                 rows.push(['Holes', `${golfHoles}, stroke play`]);
+                if (golfExtreme) rows.push(['Conditions', 'Extreme: places pay 1.5×']);
                 rows.push(['Holes a day', golfDailyCap ? `Up to ${GOLF_HOLES_PER_DAY}` : 'No limit']);
               }
               if (sponsorName.trim()) rows.push(['Sponsor', sponsorName.trim()]);

@@ -1029,6 +1029,46 @@ camera follows the aiming ... it's hard to see if it's water or sand traps on
 the mini-map"; `aiming` on `GolfView`, from GolfPlayScreen's `dragging`); the
 landing ring is drawn over water and sand (`depthTest` off), and the map's
 hazards have an edge in a darker shade so water and sand tell apart.
+
+Extreme Golf (0401; Steve, Dec 2026: "an Extreme Golf challenge. Based on the
+same Golf (it may even be an option when creating a new challenge), but with
+crazy weather and high winds and obstacles"; "Build Extreme Golf as drawn, all
+three weather types. Rewards are extra bones for Global placement"; the Extreme
+Golf row of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY) is Golf with Create's
+Conditions: Extreme (`golf_games.extreme`, `golf_set_extreme` right after the
+setup, before anyone swings; friends', community and Globals). The same course
+and swing, harder, and Normal Golf untouched (`golf_flight`'s `p_ex` is null
+for it):
+- Wind 15 to 35 mph from any side (`golf_extreme_wind`; 'wind' weather 5 more),
+  gusting before every swing by the hole's swing number (± 6 mph, ± 25°, the
+  same for everyone on that swing), and blowing along the hole too: deg 0 is
+  behind you, a tail wind carries 0.4% a mph farther, a head wind 0.6% a mph
+  shorter (`golf_flight`; the app's `windCarry` / `playsLike` in
+  `challenges/golf.ts` mirror it: change them together). The landing marker
+  leaves the wind out, as for crosswind; the chips say what the pin plays like
+  ("· plays 196") and the pull says how far it goes in this wind. When the
+  wind changes after a shot, "Gust! Now 34 mph from the right" for 4 s.
+- Weather each day, hole by hole (`golf_extreme_weather`, the same for
+  everyone): storm (half the roll, `golf_extreme_roll`), snow (no roll), fog
+  (the 3D view and the map hide the pin past 150 yards) or high wind. Drawn by
+  golfWorld.ts (rain, lightning, snow, fog, swaying trees) and GolfHole.tsx
+  (an overlay); the map's `fog`.
+- More to clear (`golf_extreme_hole`, the same every day, served through
+  `golf_hole_of` to `golf_view`, `golf_strike`, `golf_shot` and
+  `golf_play_walks`): fairways a third narrower, an island green on every par 3
+  (water front, back and either side, its drop walked back out of any water the
+  hole has), a creek across every par 4 and 5's landing zone (165-195 yds) and
+  one short of a par 5's green, each with a drop; test 265 checks every pin is
+  on the green and every drop dry on all four courses.
+- A Global's places pay `golf_config.extreme_mult` (1.5, Admin's) times the
+  Bones: `golf_set_extreme` raises its `prize_bones` as it's made Extreme (and
+  back if it's put back), so the medals, the board and `pay_global_places`
+  agree. Finishing a round is the Storm Chaser badge (`storm_chaser`).
+- The challenge page: `ExtremeGolfStrip` over the card (the EXTREME tag, today's
+  weather and wind a hole); the play screen's kicker says ⚡ EXTREME; How to play
+  is `GOLF_EXTREME_HOW_TO`. Admin → Golf: `admin_golf_extreme_overview` (games,
+  players, to par Extreme against Normal, water, swings by weather, Storm
+  Chasers) and the multiplier (`admin_set_golf_extreme_mult`).
 Golf 3D's surfaces have texture too (texKit's tinted surfaces, in yards via
 `tileYd`): grass grain on the land (over its vertex colours) and a closer cut
 on the fairway bands, fine turf on the tee, green and fringe, raked sand in
