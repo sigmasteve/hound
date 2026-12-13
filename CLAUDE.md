@@ -1141,7 +1141,10 @@ back a match), Fetch per 1,000 cardio (clears a pair), Zoomies at 10,000 (+20 s)
 Stuck or out of time: a Golden Bone (100, 150, 250, 375, 500 Bones, 5 a pile,
 shuffles and +30 s, the Bones packs one tap away) or Ask your pack (friends get a
 push; the first to tap gives you a Dig from their own bag, `bone_ask` /
-`bone_give`, once a day each way). Friends all the way through: who's on today's
+`bone_give`, once a day each way; a friend's Dig also adds the Golden Bone's
+seconds, `golden_s`, counted in `bone_limit_s` by `gift_used`, 0396; Steve,
+Dec 2026: "add the +30 seconds to a friend's Dig", so asking helps when the
+clock has run out too). Friends all the way through: who's on today's
 pile (cleared, playing now, how far) and the score to beat; while playing their
 best runs today race along the strip at the same second (their match times,
 `trace`), and passing one says "You passed Sam!" with Wave (`bone_wave`, a
