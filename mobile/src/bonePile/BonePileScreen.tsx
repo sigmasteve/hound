@@ -395,7 +395,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
         .then((g) => {
           if (!g) return;
           setAsked(null);
-          say(`${g.name.split(' ')[0]} gave you a Dig`);
+          say(`${g.name.split(' ')[0]} gave you a Dig · +${cfg?.goldenS ?? 30} s`);
           void reshuffle('dig');
         })
         .catch(() => {});
@@ -567,7 +567,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
           ) : null}
           {!deadEnd && !st?.askToday && asked == null && (
             <Pressable onPress={() => void ask()} style={styles.askBtn} accessibilityRole="button">
-              <Text style={styles.askText}>Ask your pack for a Dig</Text>
+              <Text style={styles.askText}>Ask your pack for a Dig · +{cfg?.goldenS ?? 30} s</Text>
             </Pressable>
           )}
           {asked != null && <Text style={styles.stuckSub}>Asked your pack · waiting for a Dig…</Text>}

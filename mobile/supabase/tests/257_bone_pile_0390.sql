@@ -3,7 +3,7 @@
 -- and Golden Bones, Rewind, the bag from Move points, the boards and
 -- friends (test accounts left out), pass pushes, ask / give, Wave and Dare,
 -- pack piles, Admin.
-select plan(94);
+select plan(95);
 
 -- 0395: which groups a pile shape's deal uses ('x:1' pile 1, 'x:2' pile 2,
 -- the full shape pile 3 and free play).
@@ -352,7 +352,9 @@ select is((select count(*)::int from public.daily_push_log where user_id = :'bob
 select tests.sign_in(:'bob');
 set local role authenticated;
 select is(public.bone_ask_state(:'ask1') -> 'given_by' ->> 'name', 'Ann', 'Bob''s stuck card sees who gave');
-select ok((public.bone_shuffle(:'brun', '[]', 'dig') -> 'faces') is not null, 'Bob digs with the given Dig');
+select public.bone_shuffle(:'brun', '[]', 'dig') as bdig \gset
+select ok((:'bdig'::jsonb -> 'faces') is not null, 'Bob digs with the given Dig');
+select is((:'bdig'::jsonb ->> 'time_s')::int, 360 + 30, '... and it adds 30 s to his clock (0396)');
 select throws_ok(format('select public.bone_shuffle(%s, %L, %L)', :'brun', '[]', 'dig'), 'No Digs left today.', '... once');
 reset role;
 select tests.sign_in(:'dan');

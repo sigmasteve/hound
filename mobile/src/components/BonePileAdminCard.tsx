@@ -35,7 +35,7 @@ const FIELDS: { key: string; label: string }[] = [
   { key: 'zoomies_at', label: 'Zoomies: Move points' },
   { key: 'max_each', label: 'Most of each a day' },
   { key: 'zoomies_s', label: 'Zoomies: seconds added' },
-  { key: 'golden_s', label: 'Golden Bone: seconds added' },
+  { key: 'golden_s', label: 'Golden Bone or a friend’s Dig: seconds added' },
   { key: 'pack_goal', label: 'Pack pile: pairs a week' },
 ];
 
