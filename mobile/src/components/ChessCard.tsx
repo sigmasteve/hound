@@ -9,10 +9,12 @@ import { BOT_NAME, moveLine, resultLine } from '../challenges/chess';
 import type { ChessGame } from '../challenges/chessApi';
 import { ChessBoardPicture } from '../screens/ChessScreen';
 import { useStepsWord } from '../challenges/stepsWord';
+import { RulesFold } from './picture/PictureFirst';
 
-// Hound Chess on the challenge page (0238): whose move, both sides' steps
-// and the pieces they've freed today, the last few moves, and the puzzle
-// of the day, under the board as it stands (tap it to play). "Your move"
+// Hound Chess on the challenge page (0238), picture first (components/
+// picture/PictureFirst.tsx): whose move, the board as it stands (tap it to
+// play), both sides' steps and the pieces they've freed today, the last few
+// moves, the puzzle of the day, and the rules folded. "Your move"
 // pins to the bottom of the page; the board to play on is ChessScreen.
 export function ChessCard({
   game,
@@ -30,7 +32,7 @@ export function ChessCard({
   onRematch?: () => void;
 }) {
   const { sw, SW, move } = useStepsWord();
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [boardW, setBoardW] = useState(0);
   const iWon = !!game && game.status === 'final' && game.result !== 'draw' && (game.result === 'white') === (game.me === 'w');
@@ -45,7 +47,6 @@ export function ChessCard({
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Hound Chess</Text>
         <ActivityIndicator color={colors.accent} />
       </Card>
     );
@@ -62,12 +63,9 @@ export function ChessCard({
   return (
     <Card style={{ gap: 12 }} elevated={false}>
       <View style={styles.headRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={text.h4}>Hound Chess</Text>
-          <Text style={styles.small}>
-            You’re {game.me === 'b' ? 'Black' : 'White'} against {themName}
-          </Text>
-        </View>
+        <Text style={[styles.vs, { flex: 1 }]} numberOfLines={2}>
+          You’re {game.me === 'b' ? 'Black' : 'White'} vs {themName}
+        </Text>
         <Text style={styles.status}>
           {game.status === 'waiting'
             ? 'Waiting'
@@ -79,7 +77,7 @@ export function ChessCard({
         </Text>
       </View>
 
-      {game.status === 'waiting' && <Text style={styles.line}>Waiting for your opponent to accept. You’re White, so you move first once they’re in.</Text>}
+      {game.status === 'waiting' && <Text style={styles.line}>Waiting for your opponent to accept.</Text>}
       {game.status === 'final' && <Text style={styles.result}>{resultLine(game.result, game.method, game.me)}</Text>}
       {game.status === 'final' && (onRematch || (onShare && !pinned)) && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -115,7 +113,7 @@ export function ChessCard({
       {game.status !== 'waiting' && (
         <View style={styles.sides}>
           <View style={styles.side}>
-            <Text style={styles.sideLabel}>YOU · {game.steps.toLocaleString('en-US')} STEPS</Text>
+            <Text style={styles.sideLabel}>YOU · {game.steps.toLocaleString('en-US')} {SW.toUpperCase()}</Text>
             <Text style={styles.sideValue}>{pieces(game.free)}</Text>
           </View>
           <View style={styles.side}>
@@ -147,12 +145,11 @@ export function ChessCard({
         <Text style={styles.btnQuietText}>Puzzle of the day</Text>
       </Pressable>
 
-      <Text style={styles.small}>
-        Your {sw} free your pieces: knights and bishops at {game.needs.knightBishop.toLocaleString('en-US')}, rooks at{' '}
-        {game.needs.rook.toLocaleString('en-US')}, the queen at {game.needs.queen.toLocaleString('en-US')}
-        {move ? '' : ` or after a ${game.needs.queenWorkout}-minute workout`},
-        on today’s {sw} or yesterday’s, whichever is more. In check, everything’s free. {game.needs.moveHours} hours a move: miss it and Hound moves for you; miss two in a row and the game’s lost.
-      </Text>
+      <RulesFold>
+        {`${game.status === 'waiting' ? 'You’re White, so you move first once they’re in. ' : ''}Your ${sw} free your pieces: knights and bishops at ${game.needs.knightBishop.toLocaleString('en-US')}, rooks at ${game.needs.rook.toLocaleString('en-US')}, the queen at ${game.needs.queen.toLocaleString('en-US')}${
+          move ? '' : ` or after a ${game.needs.queenWorkout}-minute workout`
+        }, on today’s ${sw} or yesterday’s, whichever is more. In check, everything’s free. ${game.needs.moveHours} hours a move: miss it and Hound moves for you; miss two in a row and the game’s lost.`}
+      </RulesFold>
     </Card>
   );
 }
@@ -160,7 +157,7 @@ export function ChessCard({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     headRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-    small: { fontSize: 12, lineHeight: 17, color: withAlpha(colors.text, 0.62) },
+    vs: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
     status: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
     result: { fontFamily: font.headingSemibold, fontSize: 16, color: colors.text },
     warn: { fontSize: 13, color: colors.amber },

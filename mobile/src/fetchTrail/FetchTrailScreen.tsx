@@ -777,9 +777,14 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
           </View>
         ) : null}
         {phase === 'ready' && !howTo.open ? <HowToPlayButton onPress={howTo.reopen} style={styles.howBtn} /> : null}
-        <Pressable onPress={() => setTilt((t) => !t)} style={styles.tilt} accessibilityRole="button" accessibilityLabel={tilt ? 'Tilt to steer is on. Turn off' : 'Steer by tilting the phone'}>
-          <Text style={styles.tiltText}>{tilt ? 'Tilt: on' : 'Tilt: off'}</Text>
-        </Pressable>
+        {/* Tilt is picked before a run and hidden while it runs (Steve's
+            daughter, Dec 2026: on an iPad her arm kept touching it); the
+            choice holds for the run. */}
+        {(phase === 'ready' || phase === 'over') && (
+          <Pressable onPress={() => setTilt((t) => !t)} style={styles.tilt} accessibilityRole="button" accessibilityLabel={tilt ? 'Tilt to steer is on. Turn off' : 'Steer by tilting the phone'}>
+            <Text style={styles.tiltText}>{tilt ? 'Tilt: on' : 'Tilt: off'}</Text>
+          </Pressable>
+        )}
         {phase === 'ready' && howTo.open ? <HowToPlayCard guide={FETCH_HOW_TO} onClose={howTo.close} /> : null}
 
 

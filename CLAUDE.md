@@ -1009,7 +1009,7 @@ claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
 own 3D runner, not a challenge: always open, from the Kennel (a row under
 its header) on a 1.3.0 build (`HAS_3D`) while Admin's "Fetch Trail is open" is on (`fetch_config.enabled`, `useFetchTrailState`; staging and production alike, Steve, Dec 2026: "use the admin switch"; off hides it and `fetch_run_start` refuses). Three lanes seen from
 behind your hound in its Kennel look (`houndLookOf`; the model, `buildHound`, is slim with a chest, haunches, its head up on a neck so it shows over the back, hanging or perky ears, a curled tail, and eyes, nose and brows for the shop's preview: a tester found it "too round" with "no eyes", Dec 2026): swipe for a lane (or
-tilt, `expo-sensors`), up or tap to jump logs (birch, pale with dark marks, moss and an outline, so they don't vanish into a brown trail behind a brown hound: Steve, Dec 2026; `logObj`; tap again in the air for a double jump, with a twirl: one a jump, up to about 1.56 m, so bushes, now 1.6 m to match how they're drawn, still need going round or Spring paws; a tap just before landing jumps on landing; Steve's daughter, Dec 2026: "you can't double jump and she crashes"), go round bushes, grab
+tilt, `expo-sensors`; its Tilt switch shows before and after a run, hidden while running: Steve's daughter's arm kept touching it on an iPad), up or tap to jump logs (birch, pale with dark marks, moss and an outline, so they don't vanish into a brown trail behind a brown hound: Steve, Dec 2026; `logObj`; tap again in the air for a double jump, with a twirl: one a jump, up to about 1.56 m, so bushes, now 1.6 m to match how they're drawn, still need going round or Spring paws; a tap just before landing jumps on landing; Steve's daughter, Dec 2026: "you can't double jump and she crashes"), go round bushes, grab
 treats (gold bones that glow and bob, half as big again, so they read at speed), a stick every 200 m. While running, the trail takes most of the screen (the camera a little higher and further back, looking further ahead), the gear you have is buttons on it, and messages fade after about 2 s; at a crash the Golden Bone card sits under the trail, so what tripped you stays in view (a tester's video, Dec 2026). A pause button (bottom left; Steve: "Can we add a pause button?") holds the world still (`TrailWorld.pause`: no time, gear, chase or input), with Resume (a 3-2-1) and End run; leaving Hound mid-run pauses it. `trailWorld.ts` is the plain three.js world
 (loaded only behind `HAS_3D`, through `FetchTrail3D.tsx`'s React Three
 Fiber canvas); the screen hands out gear and hears back through
@@ -1152,7 +1152,8 @@ challenge's own sponsor (0111/0203).
   colour copied onto the challenge's sponsor columns as it's picked and by
   `sponsor_sync` whenever the sponsor changes, so every read of a Global's
   sponsor is as it was. The Global keeps only its own: where they show, the
-  sponsored hole, the finish message, the prize line. `SponsorEditor`
+  sponsored hole, the finish message (its "Prizes from" is gone: Steve, Dec
+  2026, the sponsor shows once, as "Presented by"; old rows still read). `SponsorEditor`
   (Create, and the Global list's sponsor button on Admin) shows the sponsors
   as chips (None, each one, + New sponsor; `listSponsors`,
   `admin_sponsor_list`); a new one typed in joins the list. A name typed by
@@ -2081,6 +2082,36 @@ turn, your hole, the Derby) hands it to the page through
 it to the bottom; the card then leaves its own copy out. New games do the
 same, and other screens keep their main action in view (pinned, or above
 anything that scrolls).
+
+## Challenge pages are picture first
+
+Steve, Dec 2026: "All the challenge pages have WAY too many words, it's
+difficult to know where to look at and it's scary or too much for some"; he
+picked option B of the "Challenge pages: far fewer words" row on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY. A challenge's page says each thing
+once, in a picture where it can:
+
+- The header: the game's icon and the challenge's name, "Day 3 of 7" with a
+  bar a day under it (`DayBar`), and a "Move points ⓘ" chip that opens 0270's
+  note (`MoveChallengeNote`, no longer a card on the board). No tag repeating
+  the game's name (a Chase or a Distance keeps its kind), no end date (it's in
+  Details). The sponsor is one slim line (`SponsorBanner`: logo, "Presented by
+  <name>", Visit, and their message under it in small type when they have
+  one; the Global boards' `BoardSponsor` the same, never "Prizes from"); the prizes are three medals in a line (`MedalRow` in
+  `ChallengePotCard`, All › for the rest and how they're paid).
+- Each game's card is built from `components/picture/PictureFirst.tsx`:
+  `GameHero` (your place big, "5th of 300", your score), `TodayPips` (today's
+  tries as circles, or boxes for frames, holes and balls: done, ready,
+  locked, the first locked one saying only "1,200 to go"), `RulesFold` (every
+  sentence about how it works, the perks and their thresholds, folded into
+  one "How it works ›") and `AroundYou` (the board's top 3 and the people
+  either side of you, See all for the rest; the shared Leaderboard too).
+- A card never repeats the game's name, the prizes, the player count or the
+  Move points note, its one action is pinned (`usePinnedAction`, with no copy
+  in the card while it's pinned), and not joined is one short line.
+
+A new game's card starts this way: the picture and your place, the rules in
+the fold, How to play for the controls.
 
 ## Switches show when they're off
 

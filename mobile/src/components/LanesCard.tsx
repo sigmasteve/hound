@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { clubPrizes } from '../clubs/clubPrizes';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Card } from './Card';
@@ -8,12 +7,14 @@ import { usePinnedAction } from './PinnedAction';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, withAlpha, type Palette } from '../theme/tokens';
 import { useStepsWord } from '../challenges/stepsWord';
-import { useCurrencyName } from '../organizations/useCurrencyName';
 import { framesReady, getLanesBoard, ordinal, type LanesBoard, type LanesPrizes, type LanesState } from '../challenges/lanesApi';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Kennel Lanes on the challenge's page (0313): today's game frame by frame,
-// the frames Move points have opened, today's perks, and the board (top,
-// friends, your club). "Bowl frame N" is pinned to the page.
+// Kennel Lanes on the challenge's page (0313), picture first (components/
+// picture/PictureFirst.tsx): your place big, today's game as ten frames
+// (bowled, ready, locked), the perks as two chips, the rules folded, and the
+// board around you (top, friends, your club). "Bowl frame N" is pinned to
+// the page, and only there.
 
 type Tab = 'top' | 'friends' | 'club';
 
@@ -38,7 +39,6 @@ export function LanesCard({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { sw } = useStepsWord();
-  const currency = useCurrencyName();
   const [tab, setTab] = useState<Tab>('top');
   const [board, setBoard] = useState<LanesBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,56 +64,37 @@ export function LanesCard({
   const byF = new Map((state?.game.frames ?? []).map((f) => [f.f, f]));
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>Kennel Lanes</Text>
       {state && state.joined ? (
         <>
-          <View style={styles.headRow}>
-            <Text style={styles.sub}>Today’s game</Text>
-            <Text style={styles.score}>{state.game.score}</Text>
-          </View>
-          <View style={styles.frames}>
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((f) => {
-              const fr = byF.get(f);
-              const open = f <= state.framesOpen;
-              return (
-                <View key={f} style={[styles.frame, fr ? styles.frameDone : open ? styles.frameOpen : styles.frameShut]}>
-                  <Text style={styles.frameText}>{fr ? fr.marks.join('') : ''}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <Text style={styles.note}>
-            {state.game.done
-              ? `Today’s game is done: ${state.game.score}. Back tomorrow.`
-              : `${state.framesOpen} of 10 frames open: 3 to start, one more every 1,000 ${sw}.${
-                  state.nextFrameAt != null ? ` ${Math.max(0, state.nextFrameAt - state.points).toLocaleString()} more opens the next.` : ''
-                }`}
-          </Text>
-          <View style={styles.perks}>
-            <Text style={[styles.perk, state.perks.heavy && styles.perkOn]}>
-              {state.perks.need.toLocaleString()} strength {sw}: heavy ball{state.perks.heavy ? ' ✓' : ''}
-            </Text>
-            <Text style={[styles.perk, state.perks.steady && styles.perkOn]}>
-              {state.perks.need.toLocaleString()} cardio {sw}: steady hand{state.perks.steady ? ' ✓' : ''}
-            </Text>
-          </View>
-          <Text style={styles.note}>
-            Week: {state.total.toLocaleString()}
-            {state.bestDays ? ` (your best ${state.bestDays} days)` : ' (every day added up)'}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-          </Text>
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.total > 0 ? state.total.toLocaleString() : null}
+            empty="No games yet"
+            label={state.game.done ? `TODAY: ${state.game.score}` : 'TODAY’S FRAMES'}
+            right={!state.game.done && state.nextFrameAt != null ? `next: ${Math.max(0, state.nextFrameAt - state.points).toLocaleString()} to go` : null}
+          >
+            <TodayPips
+              kind="boxes"
+              pips={Array.from({ length: 10 }, (_, i): Pip => {
+                const fr = byF.get(i + 1);
+                return fr ? { state: 'done', mark: fr.marks.join('') } : i + 1 <= state.framesOpen ? { state: 'ready' } : { state: 'lock' };
+              })}
+            />
+            <View style={styles.perks}>
+              <Text style={[styles.perk, state.perks.heavy && styles.perkOn]}>Heavy ball{state.perks.heavy ? ' ✓' : ''}</Text>
+              <Text style={[styles.perk, state.perks.steady && styles.perkOn]}>Steady hand{state.perks.steady ? ' ✓' : ''}</Text>
+            </View>
+          </GameHero>
+          <RulesFold>
+            {`10 frames a day, scored like the real thing: 3 open to start and one more every 1,000 ${sw}. ${state.perks.need.toLocaleString()} strength ${sw} give the heavy ball, ${state.perks.need.toLocaleString()} cardio a steady hand. The week adds ${state.bestDays ? `your best ${state.bestDays} days` : 'every day'}.`}
+          </RulesFold>
         </>
       ) : state ? (
-        <Text style={styles.note}>Join to bowl: a game of 10 frames every day, rolled with a swipe.</Text>
+        <Text style={styles.note}>Join to bowl a game a day.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
-      {state && ready > 0 && (
-        <Pressable onPress={onPlay} style={styles.play} accessibilityRole="button">
-          <Text style={styles.playText}>Bowl · {ready} {ready === 1 ? 'frame' : 'frames'} ready</Text>
-        </Pressable>
-      )}
-
       <View style={styles.tabs}>
         {(['top', 'friends', 'club'] as Tab[]).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === t }}>
@@ -129,24 +110,26 @@ export function LanesCard({
         <View style={{ gap: 6 }}>
           <View style={styles.row}>
             <Text style={[styles.pos, { opacity: 0 }]}>0</Text>
-            <Text style={[styles.name, styles.colHead, { marginLeft: 36 }]}>{board.bestDays ? `Best ${board.bestDays} days` : 'Every day'}</Text>
+            <Text style={[styles.name, styles.colHead, { marginLeft: 36 }]} />
             <Text style={[styles.col, styles.colHead]}>Today</Text>
             <Text style={[styles.total, styles.colHead]}>Week</Text>
           </View>
-          {board.rows.map((r) => (
-            <View key={r.userId} style={[styles.row, r.isMe && styles.rowMe]}>
-              <Text style={styles.pos}>{r.tied ? `T${r.pos}` : r.pos}</Text>
-              <Avatar initials={r.initials} tint={TINT_A} size={28} fontSize={10} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
-              <Text style={styles.name} numberOfLines={1}>
-                {r.isMe ? 'You' : r.name}
-              </Text>
-              <Text style={styles.col}>{r.today || ''}</Text>
-              <Text style={styles.total}>{r.total.toLocaleString()}</Text>
-            </View>
-          ))}
-          <Text style={styles.note}>
-            {board.players} bowling{clubPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
-          </Text>
+          <AroundYou
+            rows={board.rows}
+            isMe={(r) => r.isMe}
+            keyOf={(r) => r.userId}
+            render={(r) => (
+              <View style={[styles.row, r.isMe && styles.rowMe]}>
+                <Text style={styles.pos}>{r.tied ? `T${r.pos}` : r.pos}</Text>
+                <Avatar initials={r.initials} tint={TINT_A} size={28} fontSize={10} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
+                <Text style={styles.name} numberOfLines={1}>
+                  {r.isMe ? 'You' : r.name}
+                </Text>
+                <Text style={styles.col}>{r.today || ''}</Text>
+                <Text style={styles.total}>{r.total.toLocaleString()}</Text>
+              </View>
+            )}
+          />
         </View>
       )}
     </Card>

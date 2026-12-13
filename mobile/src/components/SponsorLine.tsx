@@ -126,71 +126,51 @@ function makeStyles(colors: Palette) {
   });
 }
 
-// The challenge page's version, at the top under its name: the sponsor
-// stands out, with a button to their site.
+// The challenge page's version, under its name: one slim line, the sponsor
+// once (picture first, Steve, Dec 2026: "WAY too many words"): their logo,
+// "Presented by <name>" and Visit, and their message under it in small type
+// when they have one ("if there's a special message, we can add it").
 export function SponsorBanner({ challengeId, sponsor }: { challengeId: string; sponsor: ChallengeSponsor }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeBannerStyles(colors), [colors]);
   const url = sponsor.url;
-  return (
+  const body = (
+    <View style={{ gap: 2 }}>
     <View style={styles.banner}>
-      <View style={styles.badge}>
-        {sponsor.logoUrl || sponsor.presented ? <SponsorLogo sponsor={sponsor} size={32} /> : <HandshakeIcon size={20} color={colors.accentActive} weight="fill" />}
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.label}>{sponsor.presented ? 'PRESENTED BY' : 'SPONSORED BY'}</Text>
+      {sponsor.logoUrl || sponsor.presented ? <SponsorLogo sponsor={sponsor} size={22} /> : <HandshakeIcon size={18} color={colors.accentActive} weight="fill" />}
+      <Text style={styles.label} numberOfLines={1}>
+        {sponsor.presented ? 'Presented by ' : 'Sponsored by '}
         <Text style={styles.name}>{sponsor.name}</Text>
-        {sponsor.message && <Text style={styles.message}>{sponsor.message}</Text>}
-      </View>
+      </Text>
       {url && (
-        <Pressable
-          onPress={() => openSponsor(challengeId, url, 'presented')}
-          style={styles.visit}
-          hitSlop={6}
-          accessibilityRole="link"
-          accessibilityLabel={`Visit ${sponsor.name}'s site`}
-        >
+        <View style={styles.visit}>
           <Text style={styles.visitText}>Visit</Text>
-          <ArrowSquareOutIcon size={13} color={colors.accentActive} />
-        </Pressable>
+          <ArrowSquareOutIcon size={12} color={colors.accentActive} />
+        </View>
       )}
     </View>
+    {!!sponsor.message && (
+      <Text style={styles.message} numberOfLines={2}>
+        {sponsor.message}
+      </Text>
+    )}
+    </View>
+  );
+  if (!url) return body;
+  return (
+    <Pressable onPress={() => openSponsor(challengeId, url, 'presented')} hitSlop={6} accessibilityRole="link" accessibilityLabel={`Presented by ${sponsor.name}. Visit their site.`}>
+      {body}
+    </Pressable>
   );
 }
 
 function makeBannerStyles(colors: Palette) {
   return StyleSheet.create({
-    banner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      padding: 14,
-      borderRadius: 16,
-      borderWidth: 1.5,
-      borderColor: withAlpha(colors.accent, 0.55),
-      backgroundColor: withAlpha(colors.accent, 0.12),
-    },
-    badge: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: withAlpha(colors.accent, 0.18),
-    },
-    label: { fontSize: 10.5, letterSpacing: 0.8, color: withAlpha(colors.text, 0.55) },
-    name: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
-    message: { fontSize: 13, color: withAlpha(colors.text, 0.75) },
-    visit: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: colors.accent,
-    },
-    visitText: { fontFamily: font.heading, fontSize: 13, color: colors.accentActive },
+    banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+    label: { flex: 1, fontSize: 13, color: withAlpha(colors.text, 0.6) },
+    name: { fontFamily: font.headingSemibold, color: colors.text },
+    visit: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+    visitText: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.accentActive },
+    message: { fontSize: 12, color: withAlpha(colors.text, 0.55), marginLeft: 30 },
   });
 }

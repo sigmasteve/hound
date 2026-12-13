@@ -17,9 +17,12 @@ import {
   RALLY_GAME_POINTS,
   RALLY_GAMES_TO_WIN,
   rallyWindowLabel,
+  rallyWindowNote,
 } from '../challenges/rally';
 import { armRallySmash, rallyTeamMembers, rallyTeamOf, type RallyGame, type RallyTeam } from '../challenges/rallyApi';
 import { SportBadge, SportBonusRow, useGameDayIds } from './SportBonusRow';
+import { RulesFold } from './picture/PictureFirst';
+import { useStepsWord } from '../challenges/stepsWord';
 
 // Whoever's on the court: the fields Participant and BoardEntry both
 // carry, so the detail screen and Home can each hand over what they have.
@@ -315,7 +318,8 @@ export function RallyCard({
   now: number;
   onChanged: () => Promise<void> | void;
 }) {
-  const { colors, text } = useTheme();
+  const { colors } = useTheme();
+  const { sw } = useStepsWord();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [arming, setArming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -325,7 +329,6 @@ export function RallyCard({
   if (!game) {
     return (
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Rally</Text>
         <Text style={styles.note}>This match never got set up. Delete it and start another.</Text>
       </Card>
     );
@@ -366,26 +369,21 @@ export function RallyCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={styles.header}>
-        <Text style={text.h4}>Rally · {game.doubles ? 'doubles' : 'singles'}</Text>
-        <Text style={styles.meta}>
-          to {RALLY_GAME_POINTS} · best of {RALLY_GAMES_TO_WIN * 2 - 1} · serve {formatSteps(game.serveSteps)} ·{' '}
-          {rallyWindowLabel(game.windowHours).toLowerCase()}
-        </Text>
-      </View>
+      <Text style={styles.meta}>
+        {game.doubles ? 'DOUBLES' : 'SINGLES'} · TO {RALLY_GAME_POINTS} · BEST OF {RALLY_GAMES_TO_WIN * 2 - 1}
+      </Text>
 
       <RallyCourt game={game} people={participants} userId={userId} now={now} gameDayIds={gameDayIds} />
       <RallyScore game={game} people={participants} userId={userId} />
 
       {game.status === 'waiting' && (
         <Text style={styles.note}>
-          Waiting for {waitingFor === 1 ? 'one more player' : `${waitingFor} more players`} to accept. Your team serves
-          first, so the shuttle lands on their side.
+          Waiting for {waitingFor === 1 ? 'one more player' : `${waitingFor} more players`} to accept.
         </Text>
       )}
 
       {game.status === 'active' && mySide && !begun && (
-        <Text style={styles.note}>The shuttle lands on your side when the challenge starts.</Text>
+        <Text style={styles.note}>Your return starts when the challenge does.</Text>
       )}
 
       {game.status === 'active' && mySide && begun && (
@@ -401,17 +399,11 @@ export function RallyCard({
             <View style={[styles.barFill, { width: `${Math.min(100, need > 0 ? (walked / need) * 100 : 0)}%` }]} />
           </View>
           <Text style={styles.note}>
-            {left === 0
-              ? 'Returned. Your next sync sends it back over the net.'
-              : `${formatSteps(left)} to go ${formatRallyDue(game.dueAt, new Date(now))}. Miss it and ${otherTeamName} take the point.`}
+            {left === 0 ? 'Returned! It goes back on your next sync.' : `${formatSteps(left, sw)} to go ${formatRallyDue(game.dueAt, new Date(now))}`}
           </Text>
-          {game.smashArmed ? (
-            <Text style={styles.note}>Land this double and {otherTeamName}&rsquo;s next return doubles too.</Text>
-          ) : smashesLeft > 0 && left > 0 ? (
+          {game.smashArmed ? null : smashesLeft > 0 && left > 0 ? (
             <View style={styles.smashRow}>
-              <Text style={[styles.note, { flex: 1 }]}>
-                Smash: walk {formatSteps(need * 2)} instead and their next return doubles too. One a game.
-              </Text>
+              <Text style={[styles.note, { flex: 1 }]}>Smash: {formatSteps(need * 2, sw)} instead</Text>
               <Button label="Smash" variant="ghost" small onPress={arm} disabled={arming} />
             </View>
           ) : null}
@@ -421,16 +413,15 @@ export function RallyCard({
 
       {game.status === 'active' && !mySide && myTeamHasIt && begun && (
         <Text style={styles.note}>
-          Your partner {nameOf(game.sideUserId)} has the return: {formatSteps(need)} {formatRallyDue(game.dueAt, new Date(now))}.
-          You&rsquo;re up next.
+          {nameOf(game.sideUserId)} has the return. You&rsquo;re up next.
         </Text>
       )}
 
       {game.status === 'active' && !myTeamHasIt && (
         <Text style={styles.note}>
-          Shuttle&rsquo;s on {otherTeamName}&rsquo;s side: {nameOf(game.sideUserId)} needs {formatSteps(need)}{' '}
-          {formatRallyDue(game.dueAt, new Date(now))}
-          {game.smashArmed ? ', smash armed' : ''}. {timeLeft ? `${timeLeft} left.` : ''}
+          {nameOf(game.sideUserId)} needs {formatSteps(need, sw)}
+          {timeLeft ? ` · ${timeLeft} left` : ''}
+          {game.smashArmed ? ' · smash armed' : ''}
         </Text>
       )}
 
@@ -443,6 +434,21 @@ export function RallyCard({
         </Text>
       )}
       {game.status === 'draw' && <Text style={styles.note}>Time ran out level — a draw.</Text>}
+      {(game.status === 'waiting' || game.status === 'active') && (
+        <RulesFold>
+          {[
+            `Returns take ${sw}; a serve is ${formatSteps(game.serveSteps, sw)}. ${rallyWindowLabel(game.windowHours)} to return it: ${rallyWindowNote(game.windowHours)}`,
+            `Miss a return and the other side takes the point. First to ${RALLY_GAME_POINTS} takes the game; best of ${RALLY_GAMES_TO_WIN * 2 - 1} takes the match.`,
+            game.status === 'waiting' ? 'Your team serves first, so the shuttle lands on their side.' : null,
+            `Smash: walk double instead and their next return doubles too. One a game.`,
+            game.smashArmed && myTeamHasIt ? `Smash armed: land this double and ${otherTeamName}’s next return doubles too.` : null,
+            !mySide && myTeamHasIt && begun ? `${nameOf(game.sideUserId)} needs ${formatSteps(need, sw)} ${formatRallyDue(game.dueAt, new Date(now))}.` : null,
+            !myTeamHasIt && game.status === 'active' ? `The shuttle’s on ${otherTeamName}’s side, due ${formatRallyDue(game.dueAt, new Date(now))}.` : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </RulesFold>
+      )}
     </Card>
   );
 }
@@ -457,8 +463,7 @@ const RUNOFF = '#4a5470';
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    header: { gap: 2 },
-    meta: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
+    meta: { fontSize: 11.5, letterSpacing: 0.8, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
     note: { fontSize: 12.5, color: withAlpha(colors.text, 0.7), lineHeight: 18 },
     error: { fontSize: 12.5, color: colors.amber },
     court: { borderRadius: 12, overflow: 'hidden', backgroundColor: HALL },

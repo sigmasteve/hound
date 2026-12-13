@@ -7,15 +7,16 @@ import { usePinnedAction } from './PinnedAction';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, withAlpha, type Palette } from '../theme/tokens';
 import { useStepsWord } from '../challenges/stepsWord';
-import { useCurrencyName } from '../organizations/useCurrencyName';
-import { getPuttBoard, holesReady, puttHasPrizes, toParText, type PuttBoard, type PuttCardHole, type PuttPrizes, type PuttState } from '../challenges/puttApi';
+import { getPuttBoard, holesReady, toParText, type PuttBoard, type PuttCardHole, type PuttPrizes, type PuttState } from '../challenges/puttApi';
 import { ordinal } from '../challenges/lanesApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
+import { AroundYou, GameHero, RulesFold, TodayPips, type Pip } from './picture/PictureFirst';
 
-// Putt-Putt on the challenge's page (0331): the hole you're on, today's
-// holes and what opens the next, to par and your place, the scorecard of
-// all 18, and the board (top, friends, your club). "Play hole N" is pinned
+// Putt-Putt on the challenge's page (0331), picture first (components/
+// picture/PictureFirst.tsx): your place big and your score to par, today's
+// holes as boxes and the hole you're on, the scorecard of all 18, the rules
+// folded, and the board around you (top, friends, your club). "Play hole N" is pinned
 // to the page. The course is 3D, so it needs a 1.3.0 build (HAS_3D):
 // before that the card shows the board and how to update (Steve, Dec 2026:
 // the incentive to upgrade), and nothing is pinned.
@@ -50,6 +51,23 @@ export function puttTodayLine(s: PuttState, sw: string): string {
   return `${played} · more tomorrow`;
 }
 
+// Today's holes as boxes: played (its strokes), ready (the one you're on
+// too), then locked. Holes go in order, so today's finished ones are the
+// last of those done.
+function puttPips(s: PuttState): Pip[] {
+  const inPlay = s.strokes > 0 && s.current != null;
+  const doneToday = Math.max(0, s.startedToday - (inPlay ? 1 : 0));
+  const n = s.unlimited ? Math.max(s.openToday + (s.nextHoleAt != null ? 1 : 0), s.startedToday, 1) : Math.max(3, s.openToday);
+  const left = 18 - s.holesDone + doneToday;
+  return Array.from({ length: Math.min(n, left) }, (_, i): Pip => {
+    if (i < doneToday) {
+      const c = s.card.find((x) => x.n === s.holesDone - doneToday + i + 1);
+      return { state: 'done', mark: c?.strokes != null ? `${c.strokes}${c.pickedUp ? '*' : ''}` : undefined };
+    }
+    return i < s.openToday ? { state: 'ready' } : { state: 'lock' };
+  });
+}
+
 export function PuttCard({
   challengeId,
   state,
@@ -64,7 +82,6 @@ export function PuttCard({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { sw } = useStepsWord();
-  const currency = useCurrencyName();
   const [tab, setTab] = useState<Tab>('top');
   const [board, setBoard] = useState<PuttBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,11 +107,10 @@ export function PuttCard({
 
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <Text style={styles.h}>Putt-Putt</Text>
       {needsUpdate && (
         <View style={styles.update}>
-          <Text style={styles.updateTitle}>Putt-Putt is in 3D: update Hound to 1.3.0 to play</Text>
-          <Text style={styles.updateNote}>18 holes of mini golf from the Backyard to the Kennel at night, opened by your {sw}. The update is free.</Text>
+          <Text style={styles.updateTitle}>It’s in 3D: update Hound to 1.3.0 to play</Text>
+          <Text style={styles.updateNote}>The update is free.</Text>
           <Pressable onPress={() => void openStoreForUpdate()} style={styles.play} accessibilityRole="button">
             <Text style={styles.playText}>Update Hound</Text>
           </Pressable>
@@ -102,21 +118,32 @@ export function PuttCard({
       )}
       {state && state.joined ? (
         <>
-          {HAS_3D && !state.over && state.holesDone < 18 && puttHoleLine(state) ? <Text style={styles.hole}>{puttHoleLine(state)}</Text> : null}
-          {HAS_3D && <Text style={styles.note}>{puttTodayLine(state, sw)}</Text>}
-          <Text style={styles.score}>
-            {state.holesDone > 0 ? `${toParText(state.toPar)} through ${state.holesDone}` : 'No holes yet'}
-            {state.rank ? ` · ${ordinal(state.rank)} of ${state.players}` : ''}
-            {state.aces > 0 ? ` · ${state.aces} ${state.aces === 1 ? 'hole in one' : 'holes in one'}` : ''}
-          </Text>
+          <GameHero
+            place={state.rank}
+            of={state.players}
+            score={state.holesDone > 0 ? toParText(state.toPar) : null}
+            unit={state.holesDone > 0 ? `thru ${state.holesDone}${state.aces > 0 ? ` · ${state.aces} ${state.aces === 1 ? 'ace' : 'aces'}` : ''}` : ''}
+            empty="No holes yet"
+            label={!HAS_3D || state.over || !state.started ? undefined : state.holesDone >= 18 ? 'ALL 18 PLAYED' : 'TODAY’S HOLES'}
+            right={HAS_3D && !state.over && state.holesDone < 18 ? puttHoleLine(state) : null}
+          >
+            {HAS_3D && !state.over && state.started && state.holesDone < 18 && (
+              <TodayPips
+                kind="boxes"
+                pips={puttPips(state)}
+                toGo={state.nextHoleAt != null ? `${Math.max(0, state.nextHoleAt - state.points).toLocaleString()} to go` : 'Tomorrow'}
+              />
+            )}
+          </GameHero>
           <Scorecard card={state.card} current={state.over ? null : state.current} styles={styles} />
-          <Text style={styles.note}>
-            The first hole each day is free; every {state.perHole.toLocaleString()} {sw} opens another
-            {state.unlimited ? '.' : ', up to 3 a day.'} 6 is the most on a hole.
-          </Text>
+          {!state.over && (
+            <RulesFold>
+              {`18 holes of mini golf, par 51, played in order. The first hole each day is free; every ${state.perHole.toLocaleString()} ${sw} opens another${state.unlimited ? '.' : ', up to 3 a day.'} 6 is the most on a hole. Lowest to par wins.`}
+            </RulesFold>
+          )}
         </>
       ) : state ? (
-        <Text style={styles.note}>Join to play: 18 holes of mini golf, par 51, opened by your {sw}. Lowest to par wins.</Text>
+        <Text style={styles.note}>Join to play 18 holes of mini golf.</Text>
       ) : (
         <ActivityIndicator color={colors.accent} />
       )}
@@ -141,9 +168,13 @@ export function PuttCard({
       ) : board.rows.length === 0 ? (
         <Text style={styles.note}>No holes played yet.</Text>
       ) : (
-        <View style={{ gap: 6 }}>
-          {[...board.rows, ...(board.me && !board.rows.some((r) => r.isMe) ? [board.me] : [])].map((r) => (
-            <View key={r.userId} style={[styles.row, r.isMe && styles.rowMe]}>
+        <AroundYou
+          rows={board.rows}
+          me={board.me}
+          isMe={(r) => r.isMe}
+          keyOf={(r) => r.userId}
+          render={(r) => (
+            <View style={[styles.row, r.isMe && styles.rowMe]}>
               <Text style={styles.pos}>{r.tied ? `T${r.pos}` : r.pos}</Text>
               <Avatar initials={r.initials} tint={TINT_A} size={28} fontSize={10} frameId={r.frameId} backgroundId={r.backgroundId} iconId={r.iconId} />
               <Text style={styles.name} numberOfLines={1}>
@@ -155,11 +186,8 @@ export function PuttCard({
               </Text>
               <Text style={styles.total}>{toParText(r.toPar)}</Text>
             </View>
-          ))}
-          <Text style={styles.note}>
-            {board.players} putting{board.acesTotal > 0 ? ` · ${board.acesTotal} ${board.acesTotal === 1 ? 'hole in one' : 'holes in one'}` : ''}{puttHasPrizes(state?.prizes) ? ` · prizes in ${currency} at the end` : ''}
-          </Text>
-        </View>
+          )}
+        />
       )}
     </Card>
   );

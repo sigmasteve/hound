@@ -10,6 +10,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import type { HuntLabels } from '../labels/types';
 import { fmtDist } from '../units/distance';
+import { RulesFold } from '../components/picture/PictureFirst';
 
 // Chase (kind 'hunt') on its scene (0182, the track or a trail): the
 // Foxes run ahead with their head start, the Chaser closes in on logged
@@ -44,7 +45,9 @@ export function plural(word: string): string {
 const fmt = (v: number, unit: 'mi' | 'steps') =>
   unit === 'mi' ? fmtDist(v) : `${Math.round(v).toLocaleString()} steps`;
 
-// Where the Chaser stands against each Fox, and how it's going.
+// Where the Chaser stands against each Fox, and how it's going. Picture
+// first (components/picture/PictureFirst.tsx): the Chaser, a bar for each
+// Fox with one short line, and the rules folded.
 export function HuntStatusCard({
   labels,
   day,
@@ -71,23 +74,14 @@ export function HuntStatusCard({
   const waiting = !!setsOffAt && setsOffAt.getTime() > now;
   return (
     <Card style={{ gap: 12 }} elevated={false}>
-      <View style={styles.rowBetween}>
-        <Text style={styles.kicker}>
-          DAY {day} OF {days}
-        </Text>
-        <Text style={styles.kicker}>
-          {left.length} {left.length === 1 ? labels.hunted : plural(labels.hunted)} left
-        </Text>
-      </View>
+      <Text style={styles.kicker}>
+        {left.length} {(left.length === 1 ? labels.hunted : plural(labels.hunted)).toUpperCase()} LEFT
+      </Text>
       <View style={styles.heroRow}>
         <HoundArt {...chaser.hound} neckId="bandana_red" mood="happy" size={84} animate />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={text.h2}>{chaser.me ? `You’re the ${labels.hunter}` : `${chaser.name} is the ${labels.hunter}`}</Text>
-          <Text style={styles.note}>
-            {waiting
-              ? `The ${plural(labels.hunted)} are taking their head start. ${chaser.me ? 'You set' : `The ${labels.hunter} sets`} off when it ends; reach a ${labels.hunted}’s total after that and they’re ${labels.zombie}.`
-              : `${fmt(chaser.total, unit)} since the head start ended. Reach a ${labels.hunted}’s total and they’re ${labels.zombie}.`}
-          </Text>
+          <Text style={styles.note}>{waiting ? `The ${plural(labels.hunted)} are on their head start.` : `${fmt(chaser.total, unit)} since the head start`}</Text>
         </View>
       </View>
       {waiting && setsOffAt && (
@@ -128,10 +122,10 @@ export function HuntStatusCard({
                   </View>
                   <Text style={styles.note}>
                     {waiting
-                      ? `${f.me ? 'Your' : 'Their'} head start so far, before the ${labels.hunter} sets off.`
+                      ? `${f.me ? 'Your' : 'Their'} head start so far`
                       : daysToCatch !== null
-                      ? `At this pace the ${labels.hunter} catches ${f.me ? 'you' : 'them'} in about ${daysToCatch} ${daysToCatch === 1 ? 'day' : 'days'}${daysToCatch > days - day ? ', after it ends' : ''}.`
-                      : `${f.me ? 'You’re' : 'They’re'} pulling away: ${fmt(f.pace, unit)} a day to the ${labels.hunter}’s ${fmt(chaser.pace, unit)}.`}
+                      ? `Caught in about ${daysToCatch} ${daysToCatch === 1 ? 'day' : 'days'}${daysToCatch > days - day ? ', after it ends' : ''}`
+                      : `Pulling away: ${fmt(f.pace, unit)} a day to ${fmt(chaser.pace, unit)}`}
                   </Text>
                 </>
               )}
@@ -139,6 +133,9 @@ export function HuntStatusCard({
           </View>
         );
       })}
+      <RulesFold>
+        {`The ${plural(labels.hunted)} start with a head start. The ${labels.hunter} sets off when it ends; reach a ${labels.hunted}’s total after that and they’re ${labels.zombie}. Under each ${labels.hunted}, how long the ${labels.hunter} would take to catch them at the last few days’ pace, or how fast they’re pulling away (theirs a day to the ${labels.hunter}’s).`}
+      </RulesFold>
     </Card>
   );
 }

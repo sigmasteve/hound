@@ -111,8 +111,8 @@ export function sponsorFromDraft(d: SponsorDraft, golf: boolean): ChallengeSpons
     holeBones: golf && d.holeOn ? Math.max(0, Math.min(100, Math.round(Number(d.holeBones.replace(/[^0-9]/g, '')) || 0))) : null,
     finishMessage: golf && d.finishOn ? d.finishMessage.trim() || null : null,
     finishLabel: golf && d.finishOn ? d.finishLabel.trim() || null : null,
-    prizes: d.prizes,
-    prizeNote: d.prizes ? d.prizeNote.trim() || null : null,
+    prizes: false,
+    prizeNote: null,
   };
 }
 
@@ -437,16 +437,8 @@ export function SponsorEditor({
           />
         </View>
       )}
-      {toggle('Prizes from', 'Names the sponsor on the prizes', value.prizes, (v) => set({ prizes: v }))}
-      {value.prizes && (
-        <TextField
-          label="Prize note (optional)"
-          value={value.prizeNote}
-          onChangeText={(t: string) => set({ prizeNote: t })}
-          placeholder="e.g. The winner gets a $50 gift card from Acme"
-          maxLength={120}
-        />
-      )}
+      {/* "Prizes from" is gone (Steve, Dec 2026, picture first: the
+          sponsor shows once, as "Presented by"). */}
       <Text style={styles.note}>
         Sponsors see counts only (views and taps), never who played. A real prize is sent by the sponsor, not Hound.
       </Text>
