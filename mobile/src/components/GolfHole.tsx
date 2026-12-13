@@ -37,9 +37,15 @@ export interface GolfFlight {
   carry: number;
   // Where it ended (the server's lie): how far it rolls in 3D (shotPath.ts).
   lie?: string;
+  // It went in: the ball runs to the middle of the cup and drops out of
+  // sight (Putt-Putt's drop) before onLanded.
+  holed?: boolean;
   // A new key starts the flight.
   key: number;
 }
+
+// Into the cup, after the flight: to the middle and down (ms).
+const SINK_MS = 650;
 
 // Extreme Golf's weather for a hole (0401): only the picture, the server
 // decides the shot. 2D here; golf3d/golfWorld.ts draws it in 3D.
@@ -169,20 +175,26 @@ export function GolfHole({
 
   // The flight: 0 → 1 over a second or so, then onLanded.
   const [t, setT] = useState<number | null>(null);
+  // 0 → 1 dropping into the cup after a holed shot's flight.
+  const [sink, setSink] = useState(0);
   const landed = useRef(onLanded);
   landed.current = onLanded;
   useEffect(() => {
     if (!flight) {
       setT(null);
+      setSink(0);
       return;
     }
     const ms = flight.putt ? 600 : 1100;
+    const extra = flight.holed ? SINK_MS : 0;
     const start = Date.now();
     let raf = 0;
+    setSink(0);
     const tick = () => {
-      const k = Math.min(1, (Date.now() - start) / ms);
-      setT(k);
-      if (k < 1) raf = requestAnimationFrame(tick);
+      const el = Date.now() - start;
+      setT(Math.min(1, el / ms));
+      if (extra) setSink(Math.max(0, Math.min(1, (el - ms) / extra)));
+      if (el < ms + extra) raf = requestAnimationFrame(tick);
       else landed.current?.();
     };
     raf = requestAnimationFrame(tick);
@@ -453,8 +465,16 @@ export function GolfHole({
     pos = { d: flight.from.d + (flight.to.d - flight.from.d) * t, lat: flight.from.lat + (flight.to.lat - flight.from.lat) * t };
     lift = Math.sin(Math.PI * t) * (30 + 120 * Math.min(1, flight.carry / 250)) * (1 - 0.45 * t);
   }
+  // In the hole: to the middle of the cup, then down out of sight.
+  let sunk = 0;
+  if (flight?.holed && sink > 0) {
+    const u = Math.min(1, sink / 0.35);
+    const e = 1 - (1 - u) * (1 - u);
+    pos = { d: flight.to.d + (hole.pin.d - flight.to.d) * e, lat: flight.to.lat + (hole.pin.lat - flight.to.lat) * e };
+    sunk = Math.max(0, Math.min(1, (sink - 0.25) / 0.5));
+  }
   const bq = P(pos.d, pos.lat);
-  const ballR = Math.max(2.2, 6 * bq.s + (lift > 0 ? 1.5 : 0));
+  const ballR = Math.max(2.2, 6 * bq.s + (lift > 0 ? 1.5 : 0)) * (1 - sunk);
 
   // The plan: a dotted line to where it should land.
   let preview = '';
@@ -634,7 +654,7 @@ export function GolfHole({
             <Path d={`M${f(pinQ.x)} ${f(pinQ.y - poleH)} l${f(9 * pinQ.s + 4)} ${f(3 * pinQ.s + 1.5)} l${f(-(9 * pinQ.s + 4))} ${f(3 * pinQ.s + 1.5)} Z`} fill="#e5484d" />
           </>
         ) : null}
-        {showBall ? <Ellipse cx={bq.x} cy={bq.y} rx={ballR * 0.9} ry={ballR * 0.35} fill="rgba(0,0,0,0.3)" /> : null}
+        {showBall && sunk === 0 ? <Ellipse cx={bq.x} cy={bq.y} rx={ballR * 0.9} ry={ballR * 0.35} fill="rgba(0,0,0,0.3)" /> : null}
       </Svg>
       {art.markers.filter((m) => !foggy || Math.abs(Number(m.text) - eye.d) <= FOG_HIDE_YD).map((m) => (
         <Text
@@ -698,7 +718,7 @@ export function GolfHole({
         {sky?.rain ? <Path d={sky.rain} stroke="#dbe4f0" strokeOpacity={0.6} strokeWidth={1.2} strokeLinecap="round" /> : null}
         {sky?.flakes ? <Path d={sky.flakes} fill="#ffffff" fillOpacity={0.88} /> : null}
         {sky?.gusts ? <Path d={sky.gusts} fill="none" stroke="#ffffff" strokeOpacity={0.6 + 0.3 * gust} strokeWidth={1.6} strokeLinecap="round" /> : null}
-        {showBall ? <Circle cx={bq.x} cy={bq.y - lift - ballR * 0.6} r={ballR} fill="#ffffff" stroke="rgba(0,0,0,0.35)" strokeWidth={0.8} /> : null}
+        {showBall && sunk < 1 ? <Circle cx={bq.x} cy={bq.y - lift - ballR * 0.6 * (1 - sunk) + ballR * sunk} r={ballR} fill={sunk > 0 ? '#d9d9d2' : '#ffffff'} stroke="rgba(0,0,0,0.35)" strokeWidth={0.8} /> : null}
       </Svg>
     </View>
   );
