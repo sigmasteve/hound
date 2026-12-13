@@ -2318,6 +2318,31 @@ place on Hound; opens counted for Admin → Overview → Status → Move rank,
 games shows them as icons with short names under Play your turns ("PPK ·
 Lanes", +N more) instead of a sentence.
 
+Sections open and close (0400; Steve, Dec 2026: "since it can be
+overwhelming, let's always show Your Day and make the other cards
+collapsible"; "start out collapsible and have users click the labels"; the
+"Today: Your day always open" row of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY):
+Your day always shows in full; Your hound, the Move board and Your games start
+closed, each a slim bar in its colour with its label, one line of what's inside
+("Alfie is hungry", "#6 of 39", "4 turns waiting" in orange) and a caret
+(`SectionHead` in `home/sections.tsx`). Tapping the label opens it and it stays
+open on this phone (`home/sectionOpen.ts`, Steve: "keep them remembered"), unless
+Customize Today's "Close them each morning" is on (`close_daily` in
+`today_prefs`; Steve: "reset options (start close) each day"): then a section
+opened on an earlier day starts closed again. The caret closes it. Open, the Move board's "#6 of 39 ›" opens its board and Your
+games' count ("8 ›") its list (unpin, hide, drag), since the label now opens
+and closes. The morning check-in (Collect) is never closed. A tour that points
+inside a closed section opens it while it shows (`forcedOpen` in HomeScreen:
+the first tour all three, a What's new tour the ones its steps are in). Their
+order is Customize Today's Order on Today (Your day first, arrows for the other
+three; `today_prefs.order`, kept by `set_today_prefs` when a save doesn't send
+it; `useSectionOrder` / `moveSection` in `home/todayExtras.ts`), which replaced
+0360's "Move board higher" (`board_high` still sets the order until one is
+saved). Opens and closes count in `note_today_tap` (`section_open_<kind>`,
+`section_close_<kind>`), and Admin → Customize Today shows who moved them and
+what they put first. Its What's new tour is `sections-2026-12`. A new section
+under Your day joins `CollapsibleSection`, the order and `SectionHead`.
+
 A colour for each kind of section (Steve, Dec 2026: "everything is simply a
 rounded rectangular card without any detail to differentiate"; option B of
 the "Today: a colour for each kind of section" row on
@@ -2438,8 +2463,9 @@ Inside the scroll, in order:
      "that's the whole engagement and it allows them hit collect and see a
      streak"); then today's board sits under the Kennel and Fetch Trail (or
      the hound strip at the top), above Your games (Steve, Dec 2026: "the Kennel / Fetch
-     Trail should still be above it"), or right under Your day with
-     Customize Today's "Move board higher" (0360, `board_high`). While it's
+     Trail should still be above it"), or wherever Customize Today's Order on
+     Today puts it (0400; 0360's "Move board higher", `board_high`, put it
+     right under Your day). While it's
      on, the Move rank extra's tile doesn't show (the same board twice;
      Steve, Dec 2026: "why 2 move cards").
    - The Kennel and Fetch Trail, two tiles side by side (0342's batch;

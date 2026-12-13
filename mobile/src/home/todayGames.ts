@@ -89,7 +89,7 @@ export const WHATS_NEW: WhatsNewTour[] = [
     steps: [
       { key: 'gamesRow', text: 'Your games show who you’re playing now. Swipe the row to see all of them.' },
       { key: 'gamesFirst', text: 'Hold any game to pin it, hide it from Today, quiet it, or play.' },
-      { key: 'gamesHead', text: 'Tap Your games to unpin, hide, or drag them into your own order.' },
+      { key: 'gamesHead', text: 'Tap the number by Your games to unpin, hide, or drag them into your own order.' },
     ],
   },
   {
@@ -103,6 +103,12 @@ export const WHATS_NEW: WhatsNewTour[] = [
     id: 'board-2026-12',
     steps: [{ key: 'board', text: 'New: your Move board. Each morning, collect Bones for yesterday’s place, then see who to pass today.' }],
   },
+  {
+    // 0400: the sections under Your day open and close by their label, in
+    // the order set in Customize Today.
+    id: 'sections-2026-12',
+    steps: [{ key: 'hound', text: 'Today is tidier: tap a label to open a section, tap it again to close it. Customize Today moves them up or down.' }],
+  },
 ];
 
 // The steps a new account's first tour adds for each tour (so it covers it).
@@ -110,6 +116,7 @@ export const WHATS_NEW: WhatsNewTour[] = [
 export const FIRST_TOUR_EXTRAS: { key: string; text: string; covers: string; after: 'day' | 'games' }[] = [
   { key: 'day', text: 'Hold any ring for shortcuts, like recording a walk or starting a fast.', covers: 'rings-2026-12', after: 'day' },
   { key: 'gamesFirst', text: 'Hold any game to pin it, hide it from Today, or quiet it.', covers: 'games-2026-12', after: 'games' },
+  { key: 'games', text: 'Tap a section’s label to open or close it. Customize Today moves them up or down.', covers: 'sections-2026-12', after: 'games' },
 ];
 
 // One tour per open (Steve, Dec 2026: "Space out to one per open"): once a

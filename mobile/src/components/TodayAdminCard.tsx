@@ -24,6 +24,10 @@ export interface TodayOverview {
   water: { big: number; slim: number };
   taps7d: Record<string, { people: number; taps: number }>;
   tappedEver: number;
+  // 0400: who moved Today's sections, and what they put first.
+  ordered: number;
+  closeDaily: number;
+  first: { hound: number; move: number; games: number };
 }
 
 export function todaySummary(d: TodayOverview): string {
@@ -51,6 +55,13 @@ const TAPS: { id: string; label: string }[] = [
   { id: 'recording_seen', label: 'Recording in the Move ring (days)' },
   { id: 'recording', label: 'Recording ring tapped' },
   { id: 'fetch_trail', label: 'Fetch Trail on the Hound card tapped' },
+  // 0400: a section opened or closed by its label.
+  { id: 'section_open_hound', label: 'Your hound opened' },
+  { id: 'section_close_hound', label: 'Your hound closed' },
+  { id: 'section_open_move', label: 'Move board opened' },
+  { id: 'section_close_move', label: 'Move board closed' },
+  { id: 'section_open_games', label: 'Your games opened' },
+  { id: 'section_close_games', label: 'Your games closed' },
 ];
 
 export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) => void }) {
@@ -84,6 +95,9 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
             Object.entries<any>(raw.taps_7d ?? {}).map(([k, v]) => [k, { people: Number(v.people), taps: Number(v.taps) }]),
           ),
           tappedEver: Number(raw.tapped_ever ?? 0),
+          ordered: Number(raw.ordered ?? 0),
+          closeDaily: Number(raw.close_daily ?? 0),
+          first: { hound: Number(raw.first?.hound ?? 0), move: Number(raw.first?.move ?? 0), games: Number(raw.first?.games ?? 0) },
         };
         setData(o);
         setError(null);
@@ -96,8 +110,8 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Customize Today</Text>
       <Text style={styles.footNote}>
-        Today opens on Your day, Needs you and your challenges. The extras are off for everyone until they turn one on (Customize Today at the
-        bottom of Today, or Settings → Today).
+        Today opens on Your day; Your hound, the Move board and Your games start closed, a line each, and open by their label. The extras are off for everyone until they turn one on (Customize Today at the
+        bottom of Today, or Settings → Today), which also sets the sections’ order.
       </Text>
       {error ? (
         <Text style={styles.loadError}>{error}</Text>
@@ -117,6 +131,16 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
               <Text style={styles.value}>{x.id === 'one_line' ? `${data.lineOn} turned it on` : `${data.extras[x.id]} on`}</Text>
             </View>
           ))}
+          <View style={styles.row}>
+            <Text style={styles.label}>Moved Today’s sections</Text>
+            <Text style={styles.value}>
+              {data.ordered} · first: {data.first.hound} Your hound · {data.first.move} Move board · {data.first.games} Your games
+            </Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Close them each morning</Text>
+            <Text style={styles.value}>{data.closeDaily} on</Text>
+          </View>
           <View style={styles.row}>
             <Text style={styles.label}>Water on Your day</Text>
             <Text style={styles.value}>

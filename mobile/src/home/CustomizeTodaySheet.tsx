@@ -5,7 +5,10 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { SheetLink } from './TodayTiles';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { TODAY_EXTRAS, setTodayExtra, useTodayExtras, type TodayExtra } from './todayExtras';
+import { TODAY_EXTRAS, moveSection, setTodayExtra, useSectionOrder, useTodayExtras, type TodayExtra } from './todayExtras';
+import { SectionLabel } from './sections';
+import { CaretDownIcon } from 'phosphor-react-native';
+import type { CollapsibleSection } from './sectionOpen';
 import { setGoalsTileStyle, useGoalsTileStyle, type GoalsTileStyle } from './todayPrefs';
 import { useWater } from '../water/WaterContext';
 import { getHolidayOffers, setHolidayOptIn, type HolidayOffer } from '../holiday/holidayApi';
@@ -64,6 +67,7 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
           <Text style={styles.detail}>{extras.water_big ? 'The glass, the drops and a big +.' : 'A bar like Breathless minutes, with a small +.'}</Text>
         </View>
       ) : null}
+      <SectionOrderCard />
       <Text style={styles.lead}>Today shows the basics. Turn on any extras you’d like to see too.</Text>
       <View style={styles.card}>
         {TODAY_EXTRAS.map((x, i) => (
@@ -149,6 +153,87 @@ function HolidayOffers() {
   );
 }
 
+// Order on Today (0400): Your day stays first; the arrows move the other
+// three sections up or down, for the account.
+const SECTION_NAME: Record<CollapsibleSection, { text: string; detail: string }> = {
+  hound: { text: 'Your hound', detail: 'The Kennel, Fetch Trail, Bone Pile' },
+  move: { text: 'Move board', detail: 'Your place today' },
+  games: { text: 'Your games', detail: 'Your turns and challenges' },
+};
+function SectionOrderCard() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const order = useSectionOrder();
+  const extras = useTodayExtras();
+  const [saving, setSaving] = useState(false);
+  const flipDaily = (on: boolean) => {
+    setSaving(true);
+    setTodayExtra('close_daily', on)
+      .catch((e) => Alert.alert('Customize Today', e instanceof Error ? e.message : 'Couldn’t save that.'))
+      .finally(() => setSaving(false));
+  };
+  const move = (k: CollapsibleSection, by: -1 | 1) =>
+    moveSection(k, by).catch((e) => Alert.alert('Customize Today', e instanceof Error ? e.message : 'Couldn’t save that.'));
+  const arrow = (k: CollapsibleSection, by: -1 | 1, on: boolean) => (
+    <Pressable
+      onPress={() => move(k, by)}
+      disabled={!on}
+      hitSlop={4}
+      style={[styles.arrow, !on && { opacity: 0.3 }]}
+      accessibilityRole="button"
+      accessibilityLabel={`Move ${SECTION_NAME[k].text} ${by < 0 ? 'up' : 'down'}`}
+    >
+      <CaretDownIcon size={16} color={colors.text} weight="bold" style={by < 0 ? { transform: [{ rotate: '180deg' }] } : undefined} />
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={styles.label}>Order on Today</Text>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <SectionLabel kind="day" text="Your day" />
+          </View>
+          <Text style={styles.detail}>Always first</Text>
+        </View>
+        {order.map((k, i) => (
+          <View key={k} style={[styles.row, styles.rowLine]}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <SectionLabel kind={k} text={SECTION_NAME[k].text} />
+              <Text style={[styles.detail, { paddingLeft: 27 }]}>{SECTION_NAME[k].detail}</Text>
+            </View>
+            {arrow(k, -1, i > 0)}
+            {arrow(k, 1, i < order.length - 1)}
+          </View>
+        ))}
+        <Pressable
+          onPress={() => flipDaily(!extras.close_daily)}
+          disabled={saving}
+          style={[styles.row, styles.rowLine]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: extras.close_daily }}
+          accessibilityLabel="Close them each morning. Every section starts closed each day."
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.label}>Close them each morning</Text>
+            <Text style={styles.detail}>
+              {extras.close_daily ? 'Every section starts closed each day.' : 'Off: a section you open stays open.'}
+            </Text>
+          </View>
+          <Switch
+            value={extras.close_daily}
+            onValueChange={flipDaily}
+            disabled={saving}
+            trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+            ios_backgroundColor={withAlpha(colors.text, 0.3)}
+          />
+        </Pressable>
+      </View>
+      <Text style={styles.detail}>Tap a section’s label on Today to open or close it.</Text>
+    </View>
+  );
+}
+
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     lead: { fontSize: 14, lineHeight: 20, color: withAlpha(colors.text, 0.75) },
@@ -157,5 +242,6 @@ function makeStyles(colors: Palette) {
     rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     label: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
     detail: { fontSize: 12.5, lineHeight: 17, color: withAlpha(colors.text, 0.6) },
+    arrow: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
   });
 }
