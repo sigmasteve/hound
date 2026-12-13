@@ -365,7 +365,7 @@ export function MoveRatesCard() {
               <Text style={[text.h4, { marginTop: 6 }]}>Workouts with no type, by heart rate</Text>
               <AdminNote
                 short="An “Other” workout from a watch, minute by minute: walking minutes earn nothing more, the rest by heart rate above resting."
-                more="iPhone only for now (Android needs a new build for heart rate). A minute with at least the steps below is walking: its steps already count. Any other minute earns the points of the highest level its heart rate reaches above the person's resting heart rate; under the first level, nothing. A minute with no heart rate earns “Anything else”'s rate. Changes apply to recent workouts when the phone next syncs."
+                more="iPhone only for now (Android needs a new build for heart rate). A minute with at least the steps below is walking: its steps already count. Any other minute earns the points of the highest level its heart rate reaches above the person's resting heart rate (a steady baseline: the lower of the last 14 days' and the last 3 days' middle reading, never the latest one); under the first level, nothing. A minute with no heart rate earns “Anything else”'s rate. Changes apply to recent workouts when the phone next syncs."
               />
               <TextField
                 label="Steps a minute that make a minute walking"

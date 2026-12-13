@@ -40,7 +40,7 @@ update public.workout_history
 select tests.sign_in(:'ann');
 set local role authenticated;
 select is((select i -> 'effort' from jsonb_array_elements(public.my_move(:'today') -> 'items') i where i ->> 'source_id' = 'hk-labor'),
-  '{"hr": 111, "walk": 70}'::jsonb, 'Move''s list says how it was scored');
+  '{"hr": 111, "walk": 70, "rest": 55}'::jsonb, 'Move''s list says how it was scored, and against what resting heart rate (0398)');
 select throws_ok($$select public.admin_set_move_config('{"hr_walk_spm": 70}')$$, 'Admins only.', 'Admin only');
 reset role;
 
