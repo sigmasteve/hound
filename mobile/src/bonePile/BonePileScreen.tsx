@@ -586,11 +586,17 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
 
           {st && (
             <View style={styles.card}>
-              <View style={styles.cardHead}>
+              {/* The title, then the score to beat on its own line (Steve's
+                  screenshot, Dec 2026: side by side it ran off the card). */}
+              <View style={{ gap: 2 }}>
                 <Text style={styles.cardTitle}>Your friends on today’s pile</Text>
                 {(() => {
                   const best = st.friends.find((f) => !f.me && f.score != null);
-                  return best ? <Text style={styles.beat}>Beat {best.name.split(' ')[0]}: {best.score?.toLocaleString()}</Text> : null;
+                  return best ? (
+                    <Text style={styles.beat} numberOfLines={1}>
+                      Beat {best.name.split(' ')[0]}: {best.score?.toLocaleString()}
+                    </Text>
+                  ) : null;
                 })()}
               </View>
               {st.friends.length === 0 ? (
@@ -599,7 +605,9 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
                 st.friends.slice(0, 6).map((f) => (
                   <View key={f.userId} style={styles.friendRow}>
                     <Face name={f.name} me={f.me} live={f.playing} />
-                    <Text style={styles.friendName}>{f.me ? 'You' : f.name}</Text>
+                    <Text style={styles.friendName} numberOfLines={1}>
+                      {f.me ? 'You' : f.name}
+                    </Text>
                     <Text style={styles.soft}>{f.playing ? 'playing now' : f.cleared ? 'cleared' : f.pairs != null ? `${f.pairs} pairs` : ''}</Text>
                     <Text style={styles.friendScore}>{f.score != null ? f.score.toLocaleString() : '–'}</Text>
                   </View>
@@ -608,20 +616,33 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
             </View>
           )}
 
-          {st?.packs.map((k) => (
-            <View key={k.clubId} style={styles.card}>
-              <View style={styles.cardHead}>
-                <Text style={styles.cardTitle}>{k.name}’s pack pile</Text>
-                <Text style={styles.soft}>
-                  {k.pairs.toLocaleString()} of {k.goal.toLocaleString()}
-                </Text>
-              </View>
-              <View style={styles.bar}>
-                <View style={[styles.barFill, { width: `${Math.min(100, Math.round((100 * k.pairs) / Math.max(1, k.goal)))}%` }]} />
-              </View>
-              <Text style={styles.soft}>Every pair anyone in the club matches this week counts{k.mine ? ` · yours: ${k.mine}` : ''}.</Text>
+          {/* Every club's pack pile in one card, a row each, the biggest
+              first (Steve's screenshot: a card a club, and long names pushed
+              the count off the screen). */}
+          {st && st.packs.length > 0 && (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>{st.packs.length === 1 ? 'Your club’s pack pile' : 'Your clubs’ pack piles'}</Text>
+              {[...st.packs]
+                .sort((a, b) => b.pairs / Math.max(1, b.goal) - a.pairs / Math.max(1, a.goal))
+                .map((k) => (
+                  <View key={k.clubId} style={{ gap: 5 }}>
+                    <View style={styles.packRow}>
+                      <Text style={styles.packName} numberOfLines={1}>
+                        {k.name}
+                      </Text>
+                      <Text style={styles.packCount}>
+                        {k.pairs.toLocaleString()} / {k.goal.toLocaleString()}
+                        {k.mine ? ` · you ${k.mine}` : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.bar}>
+                      <View style={[styles.barFill, { width: `${Math.min(100, Math.round((100 * k.pairs) / Math.max(1, k.goal)))}%` }]} />
+                    </View>
+                  </View>
+                ))}
+              <Text style={styles.soft}>Every pair anyone in the club matches this week counts.</Text>
             </View>
-          ))}
+          )}
 
           {st && (
             <View style={styles.card}>
@@ -721,11 +742,21 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
         </ScrollView>
       )}
 
+      {/* Pinned under the scroll on a solid bar, full width (Steve's
+          screenshot, Dec 2026: it floated over the last card). */}
       {!inGame && phase !== 'done' && (
         <View style={styles.pinned}>
-          <Button label={st?.myBest ? 'Play today’s pile again' : 'Play today’s pile'} variant="primary" disabled={!st?.canPlay} onPress={() => void start('today')} />
-          <Pressable onPress={() => void start('free')} disabled={!st?.canPlay} hitSlop={8}>
-            <Text style={[styles.link, { textAlign: 'center' }]}>Free play: any pile</Text>
+          <Pressable
+            onPress={() => void start('today')}
+            disabled={!st?.canPlay}
+            style={({ pressed }) => [styles.playBtn, !st?.canPlay && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !st?.canPlay }}
+          >
+            <Text style={styles.playText}>{st?.myBest ? 'Play today’s pile again' : 'Play today’s pile'}</Text>
+          </Pressable>
+          <Pressable onPress={() => void start('free')} disabled={!st?.canPlay} hitSlop={8} style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}>
+            <Text style={styles.link}>Free play: any pile</Text>
           </Pressable>
         </View>
       )}
@@ -874,7 +905,7 @@ function makeStyles() {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: FELT },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-    home: { padding: 16, gap: 12, paddingBottom: 140 },
+    home: { padding: 16, gap: 12, paddingBottom: 24 },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     h1: { color: INK, fontFamily: font.heading, fontSize: 26 },
     soft: { color: SOFT, fontSize: 13 },
@@ -891,7 +922,12 @@ function makeStyles() {
     friendScore: { color: INK, fontFamily: font.heading, fontSize: 14, minWidth: 50, textAlign: 'right' },
     bar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)' },
     barFill: { height: 6, borderRadius: 3, backgroundColor: '#3ddc84' },
-    pinned: { position: 'absolute', left: 16, right: 16, bottom: 18, gap: 10 },
+    pinned: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 6, backgroundColor: FELT, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.18)' },
+    playBtn: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f08a24' },
+    playText: { color: '#fff', fontFamily: font.heading, fontSize: 17 },
+    packRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+    packName: { flex: 1, color: INK, fontFamily: font.headingSemibold, fontSize: 14 },
+    packCount: { flexShrink: 0, color: SOFT, fontSize: 13 },
     gameTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 6 },
     roundBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
     hud: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 6 },
