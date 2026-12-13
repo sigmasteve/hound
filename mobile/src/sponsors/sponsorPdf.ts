@@ -1,4 +1,5 @@
 import { Platform, Share } from 'react-native';
+import type { PrizeGlobalRow } from './sponsorPrizes';
 import * as Sharing from 'expo-sharing';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import { kindName } from '../discover/discoverCatalog';
@@ -141,7 +142,15 @@ function gameExtras(g: SponsorFullReport['games'][number]): string[] {
         ]
   ).filter(Boolean);
 }
-const globalLines = (g: SponsorFullReport['globals'][number]) => (g.hole ? 1 : 0) + (g.prizeNote ? 1 : 0);
+const globalLines = (g: SponsorFullReport['globals'][number], prizes?: Map<string, PrizeGlobalRow>) =>
+  (g.hole ? 1 : 0) + (g.prizeNote ? 1 : 0) + (prizes?.has(g.id) ? 1 : 0);
+
+// A Global's prizes from the sponsor (0391), in one line: counts only.
+export function prizeLine(p: PrizeGlobalRow): string {
+  return p.given
+    ? `Their prizes (${p.titles}): ${num(p.won)} won, ${num(p.seen)} saw their code, ${num(p.copied)} copied it, ${num(p.visited)} opened their page.`
+    : `Their prizes (${p.titles}): given out when it ends.`;
+}
 
 function section(c: Ctx, s: string) {
   // With room for what follows it (a heading and its tiles, or a chart).
@@ -282,7 +291,8 @@ function valueSection(c: Ctx, v: SponsorValue) {
   para(c, 'Each price is set against everything that game or Global brought over its whole run, whatever dates the rest of this report covers.', 8.5);
 }
 
-export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue | null = null): Promise<Uint8Array> {
+export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue | null = null, prizeRows: PrizeGlobalRow[] | null = null): Promise<Uint8Array> {
+  const prizes = new Map((prizeRows ?? []).map((p) => [p.id, p]));
   const doc = await PDFDocument.create();
   doc.setTitle(safe(`${r.sponsor.name} sponsor report`));
   doc.setAuthor('Hound');
@@ -357,11 +367,11 @@ export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue 
   }
 
   if (r.globals.length) {
-    keepTogether(c, Object.keys(r.globals[0].byPlacement).length, globalLines(r.globals[0]), 40);
+    keepTogether(c, Object.keys(r.globals[0].byPlacement).length, globalLines(r.globals[0], prizes), 40);
     section(c, 'Global challenges');
   }
   for (const g of r.globals) {
-    keepTogether(c, Object.keys(g.byPlacement).length, globalLines(g));
+    keepTogether(c, Object.keys(g.byPlacement).length, globalLines(g, prizes));
     heading(
       c,
       g.name,
@@ -376,6 +386,8 @@ export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue 
     placements(c, Object.entries(g.byPlacement), false);
     if (g.hole) para(c, `Their hole, the ${g.hole.hole}: played ${num(g.hole.played)} times, ${num(g.hole.birdies)} birdies, ${num(g.hole.bones)} Bones paid.`, 10, INK);
     if (g.prizeNote) para(c, `Prize: ${g.prizeNote}`, 10, INK);
+    const pz = prizes.get(g.id);
+    if (pz) para(c, prizeLine(pz), 10, INK);
   }
 
   if (!r.games.length && !r.globals.length) para(c, 'Nothing of theirs ran in these dates.');
@@ -395,8 +407,8 @@ export async function buildSponsorPdf(r: SponsorFullReport, value: SponsorValue 
 }
 
 // Builds it and opens the share sheet (Mail, Messages, Save to Files...).
-export async function shareSponsorPdf(r: SponsorFullReport, value: SponsorValue | null = null): Promise<void> {
-  const bytes = await buildSponsorPdf(r, value);
+export async function shareSponsorPdf(r: SponsorFullReport, value: SponsorValue | null = null, prizes: PrizeGlobalRow[] | null = null): Promise<void> {
+  const bytes = await buildSponsorPdf(r, value, prizes);
   const name = `${safe(r.sponsor.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Sponsor'}-Hound-report-${r.to.slice(0, 10)}.pdf`;
   if (Platform.OS === 'web') {
     const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });

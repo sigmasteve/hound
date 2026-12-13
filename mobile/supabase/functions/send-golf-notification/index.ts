@@ -17,6 +17,8 @@
 //                 0314 'ramproll') and Putt-Putt's (0331, 'puttputt') and Breakaway's
 //                 (0334, 'breakaway') and Hound Pinball's (0353, 'pinball') and Hound Range's (0365, 'range') and Cricket Nets' (0375, 'nets') and the 3-Point Contest's (0382, 'threept') and Hound Dunk's (0384, 'dunk'): worded by the server, sent to anyone in
 //                 the challenge (they have no golf seat)
+//   - 'prize'     a Global's sponsor prize was given to you (0391,
+//                 sponsor_prize_award), worded by the server
 // Every push carries { type: 'golf', challengeId } so a tap opens the game.
 // A failure here never affects the game: the caller swallows it.
 //
@@ -29,10 +31,10 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // 'derby' (0211) and 'shootout' (0221): the Home Run Derby's and the Hound
 // Shootout's pushes, worded by the server.
-type Kind = 'birdie' | 'ace' | 'reminder' | 'skin' | 'final' | 'top10' | 'derby' | 'shootout' | 'bout' | 'roulette' | 'chess' | 'slots' | 'longshot' | 'bullseye' | 'football' | 'bowling' | 'ramproll' | 'puttputt' | 'breakaway' | 'pinball' | 'range' | 'nets' | 'threept' | 'dunk';
-const KINDS: Kind[] = ['birdie', 'ace', 'reminder', 'skin', 'final', 'top10', 'derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football', 'bowling', 'ramproll', 'puttputt', 'breakaway', 'pinball', 'range', 'nets', 'threept', 'dunk'];
+type Kind = 'birdie' | 'ace' | 'reminder' | 'skin' | 'final' | 'top10' | 'derby' | 'shootout' | 'bout' | 'roulette' | 'chess' | 'slots' | 'longshot' | 'bullseye' | 'football' | 'bowling' | 'ramproll' | 'puttputt' | 'breakaway' | 'pinball' | 'range' | 'nets' | 'threept' | 'dunk' | 'prize';
+const KINDS: Kind[] = ['birdie', 'ace', 'reminder', 'skin', 'final', 'top10', 'derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football', 'bowling', 'ramproll', 'puttputt', 'breakaway', 'pinball', 'range', 'nets', 'threept', 'dunk', 'prize'];
 // Kinds for games with no golf seat: anyone in the challenge gets them.
-const NOT_GOLF: Kind[] = ['derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football', 'bowling', 'ramproll', 'puttputt', 'breakaway', 'pinball', 'range', 'nets', 'threept', 'dunk'];
+const NOT_GOLF: Kind[] = ['derby', 'shootout', 'bout', 'roulette', 'chess', 'slots', 'longshot', 'bullseye', 'football', 'bowling', 'ramproll', 'puttputt', 'breakaway', 'pinball', 'range', 'nets', 'threept', 'dunk', 'prize'];
 
 interface RequestBody {
   kind: Kind;
@@ -116,6 +118,7 @@ function message(body: RequestBody, me: string, game: string): { title: string; 
     case 'nets':
     case 'threept':
     case 'dunk':
+    case 'prize':
       return { title: body.title ?? game, text: body.message ?? `Something happened in "${game}".` };
     case 'final': {
       const score = body.total != null && body.to_par != null ? ` You shot ${body.total} (${toPar(body.to_par)}).` : '';

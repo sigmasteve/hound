@@ -123,6 +123,7 @@ import { DEFAULT_DUNK_PRIZES, setupGlobalDunk } from '../challenges/dunkApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { AudiencePicker } from '../regional/AudiencePicker';
 import { SponsorEditor, emptySponsorDraft, saveDraftPrice, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
+import { saveDraftGifts } from '../components/SponsorPrizesEditor';
 import { GOLF_COURSES, GOLF_FORMAT_NAME, GOLF_FORMAT_NOTE, GOLF_HOLES_PER_DAY, golfDays, type GolfCourseId, type GolfFormat } from '../challenges/golf';
 import {
   autoHint,
@@ -1468,6 +1469,12 @@ export function CreateScreen({
             } catch (e) {
               Alert.alert('Published, but the price didn’t save', `${e instanceof Error ? e.message : ''} Set it on their report: Admin → Sponsor reports.`);
             }
+          }
+          // The sponsor's own prizes (0391).
+          if (saved && (sponsorDraft.gifts ?? []).length > 0) {
+            await saveDraftGifts(sponsorDraft.gifts, globalId, true).catch((e: Error) =>
+              Alert.alert('Published, but the sponsor’s prizes didn’t save', `${e.message} Add them from the Global’s sponsor button on Admin.`),
+            );
           }
         }
         onFinish();

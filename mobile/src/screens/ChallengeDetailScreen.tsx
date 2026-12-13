@@ -207,6 +207,7 @@ import { getChallengeSponsor, isGlobalChallenge, type ChallengeSponsor } from '.
 import { SponsorBanner } from '../components/SponsorLine';
 import { AroundYou } from '../components/picture/PictureFirst';
 import { ChallengePotCard } from '../components/ChallengePotCard';
+import { SponsorPrizesCard } from '../components/SponsorPrizesCard';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import type { WorkoutSample } from '../health/types';
 import { boardSortFor, distanceKindLabel, stepsWord, usesDeviceSteps, usesDistanceRanking, usesWorkoutDistance } from '../challenges/scoring';
@@ -2694,6 +2695,9 @@ export function ChallengeDetailScreen({
               </View>
             </Card>
           )}
+
+          {/* The sponsor's own prizes (0391): what's up for grabs, then your code once it ends. */}
+          {isGlobal && <SponsorPrizesCard challengeId={challengeId} sponsor={sponsor} />}
 
           <ChallengePotCard
             challengeId={challengeId}

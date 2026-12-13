@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getPrizesOverview, type PrizeGlobalRow } from '../sponsors/sponsorPrizes';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FilePdfIcon } from 'phosphor-react-native';
@@ -21,7 +22,7 @@ import {
   type PlacementCount,
   type SponsorFullReport,
 } from '../sponsors/sponsorReport';
-import { shareSponsorPdf } from '../sponsors/sponsorPdf';
+import { prizeLine, shareSponsorPdf } from '../sponsors/sponsorPdf';
 import { seenTime } from '../sponsors/sponsorApi';
 import { DEAL_STATUS_WORD, getSponsorValue, money, valueLines, type SponsorValue, type ValueItem } from '../sponsors/sponsorMoney';
 import { SponsorDealSheet, type DealTarget } from '../components/SponsorDealSheet';
@@ -68,6 +69,13 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
       .catch(() => setValue(null));
   }, [sponsorId]);
   useEffect(loadValue, [loadValue]);
+  // Their prizes on each Global (0391): counts only.
+  const [prizes, setPrizes] = useState<PrizeGlobalRow[]>([]);
+  useEffect(() => {
+    getPrizesOverview(sponsorId)
+      .then((o) => setPrizes(o?.globals ?? []))
+      .catch(() => {});
+  }, [sponsorId]);
 
   const load = useCallback(() => {
     setError(null);
@@ -83,7 +91,7 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
     if (!r || sharing) return;
     setSharing(true);
     try {
-      await shareSponsorPdf(r, withValue && value && value.booked > 0 ? value : null);
+      await shareSponsorPdf(r, withValue && value && value.booked > 0 ? value : null, prizes);
       noteSponsorReport(sponsorId, 'pdf', r.from, r.to);
     } catch (e) {
       Alert.alert('Couldn’t make the PDF', e instanceof Error ? e.message : 'Try again.');
@@ -328,6 +336,7 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
                   </Text>
                 )}
                 {g.prizeNote ? <Text style={styles.extra}>Prize: {g.prizeNote}</Text> : null}
+                {prizes.some((p) => p.id === g.id) && <Text style={styles.extra}>{prizeLine(prizes.find((p) => p.id === g.id)!)}</Text>}
               </View>
             ))}
 

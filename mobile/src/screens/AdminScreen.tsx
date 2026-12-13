@@ -136,6 +136,9 @@ import {
   usesPlacements,
   type SponsorDraft,
 } from '../components/SponsorEditor';
+import { draftGiftsFor, saveDraftGifts } from '../components/SponsorPrizesEditor';
+import { SponsorPrizesAdminCard } from '../components/SponsorPrizesAdminCard';
+import { getPrizesOverview, prizesDue, prizesSummary, type PrizesOverview } from '../sponsors/sponsorPrizes';
 import { getGolfOverview, golfSummary } from '../challenges/golfApi';
 import { getDerbyOverview, derbySummary } from '../challenges/derbyApi';
 import { DerbyAdminCard } from '../components/DerbyAdminCard';
@@ -409,6 +412,8 @@ export function AdminScreen({
   const openSponsorReport = (id: string) => navigation.navigate('SponsorReport', { sponsorId: id });
   // What sponsors owe (0371), for the fold's line and Needs you.
   const [sponsorMoney, setSponsorMoney] = useState<SponsorFinance | null>(null);
+  // A Global's prizes from its sponsor (0391), for the fold's line and Needs you.
+  const [sponsorPrizes, setSponsorPrizes] = useState<PrizesOverview | null>(null);
   // The Sports bonuses fold's line (0198).
   const [sportBonusLine, setSportBonusLine] = useState<string | null>(null);
   // The Logged workouts fold's line (0204).
@@ -615,6 +620,9 @@ export function AdminScreen({
       getSponsorFinance()
         .then(setSponsorMoney)
         .catch(() => {});
+      getPrizesOverview()
+        .then(setSponsorPrizes)
+        .catch(() => {});
       getStepStoryOverview()
         .then((o) => setStepStoryLine(stepStorySummary(o)))
         .catch(() => {});
@@ -819,6 +827,10 @@ export function AdminScreen({
     draftPriceFor(c.sponsor?.sponsorId, c.id).then((p) => {
       if (Object.keys(p).length) setSponsorDraft((d) => ({ ...d, ...p }));
     });
+    // The sponsor's own prizes (0391).
+    draftGiftsFor(c.id).then((gifts) => {
+      if (gifts.length) setSponsorDraft((d) => ({ ...d, gifts, giftsHad: true }));
+    });
   };
   const saveSponsor = (c: GlobalChallenge) => {
     const problem = sponsorDraftProblem(sponsorDraft);
@@ -842,6 +854,12 @@ export function AdminScreen({
           }
         } catch (e) {
           Alert.alert('The sponsor saved, the price didn’t', e instanceof Error ? e.message : 'Set it on their report.');
+        }
+        // The sponsor's own prizes (0391): saved as listed; none with no sponsor.
+        try {
+          if ((sponsorDraft.gifts ?? []).length > 0 || sponsorDraft.giftsHad) await saveDraftGifts(sponsorDraft.gifts, c.id, !!sponsor);
+        } catch (e) {
+          Alert.alert('The sponsor saved, the prizes didn’t', e instanceof Error ? e.message : 'Try again.');
         }
         setSponsorFor(null);
         loadGlobal();
@@ -1209,6 +1227,19 @@ export function AdminScreen({
       onPress: () => navigation.navigate('SponsorFinance'),
     });
   }
+  // A Global's sponsor prizes short of codes, once it ends or within 3 days (0391).
+  for (const g of prizesDue(sponsorPrizes)) {
+    needs.push({
+      text: g.given
+        ? `${g.name}: ${g.short} ${g.short === 1 ? 'winner is' : 'winners are'} waiting for a sponsor prize code`
+        : `${g.name} ends soon and needs ${g.short} more sponsor prize ${g.short === 1 ? 'code' : 'codes'}`,
+      action: 'Codes',
+      onPress: () => {
+        chooseTab('publish');
+        choosePublishTab('challenges');
+      },
+    });
+  }
   if (bannerLive && currentBanner) {
     needs.push({
       text: currentBanner.expiresAt
@@ -1492,6 +1523,9 @@ export function AdminScreen({
                         : 'Each sponsor’s games and Globals, with a PDF to send'
                     }>
                     <SponsorReportsCard onChanged={setSponsorIndex} />
+                  </AdminFold>
+                  <AdminFold title="Sponsor prizes" summary={prizesSummary(sponsorPrizes)}>
+                    <SponsorPrizesAdminCard onChanged={setSponsorPrizes} />
                   </AdminFold>
                   </>
                 )}

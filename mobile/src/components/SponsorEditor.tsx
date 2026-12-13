@@ -9,6 +9,7 @@ import { canAddPhoto, pickPhoto } from '../dogPhotos/dogPhotos';
 import { uploadSponsorLogo, type ChallengeSponsor } from '../challenges/globalChallenges';
 import { listSponsors, type Sponsor } from '../sponsors/sponsorApi';
 import { DEAL_STATUS_WORD, deleteSponsorDeal, getSponsorValue, saveSponsorDeal, type DealStatus } from '../sponsors/sponsorMoney';
+import { SponsorPrizesEditor, giftsProblem, type GiftDraft } from './SponsorPrizesEditor';
 
 // A Global challenge's sponsor, as an admin types it (0111, and 0203's
 // placements): the logo, name, link and message, then where they show.
@@ -43,6 +44,12 @@ export interface SponsorDraft {
   finishLabel: string;
   prizes: boolean;
   prizeNote: string;
+  // The sponsor's own prizes (0391): gift cards, codes. Saved after the
+  // Global (saveDraftGifts); only where the editor has withPrice.
+  gifts?: GiftDraft[];
+  // The Global had sponsor prizes when the editor opened, so an empty list
+  // saves (taking them off).
+  giftsHad?: boolean;
 }
 
 export const SPONSOR_COLORS = ['#f08a24', '#e5484d', '#3fb37f', '#3e8ed0', '#9184d9', '#1f9e9e'];
@@ -68,6 +75,7 @@ export function emptySponsorDraft(): SponsorDraft {
     finishLabel: '',
     prizes: false,
     prizeNote: '',
+    gifts: [],
   };
 }
 
@@ -125,6 +133,8 @@ export function usesPlacements(s: ChallengeSponsor): boolean {
 export function sponsorDraftProblem(d: SponsorDraft): string | null {
   const price = (d.priceText ?? '').replace(/[$,\s]/g, '');
   if (price && (!Number.isFinite(Number(price)) || Number(price) < 0)) return 'Write what they’re paying in dollars, like 500.';
+  const gifts = d.name.trim() || d.sponsorId ? giftsProblem(d.gifts) : null;
+  if (gifts) return gifts;
   if (d.sponsorId) return null;
   const name = d.name.trim();
   const anything = d.message.trim() || d.url.trim() || d.logoUrl.trim() || d.finishMessage.trim() || d.prizeNote.trim();
@@ -438,9 +448,11 @@ export function SponsorEditor({
         </View>
       )}
       {/* "Prizes from" is gone (Steve, Dec 2026, picture first: the
-          sponsor shows once, as "Presented by"). */}
+          sponsor shows once, as "Presented by"). Their own prizes are
+          codes now (0391). */}
+      {withPrice && <SponsorPrizesEditor value={value.gifts ?? []} onChange={(g) => set({ gifts: g })} />}
       <Text style={styles.note}>
-        Sponsors see counts only (views and taps), never who played. A real prize is sent by the sponsor, not Hound.
+        Sponsors see counts only (views, taps, prizes used), never who played.
       </Text>
       </>
       )}
