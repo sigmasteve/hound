@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import Svg, { G, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowCounterClockwiseIcon, BoneIcon, MagnifyingGlassIcon, ShuffleIcon, TennisBallIcon, TimerIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -31,6 +32,7 @@ import {
   shuffleBonePile,
   startBonePile,
   waveBonePile,
+  PILE_NAME,
   type Bag,
   type BoneBoardTab,
   type BoneConfig,
@@ -133,6 +135,10 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const [asked, setAsked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
+  // Today's three piles (0393): the one picked on the home screen (null: the
+  // next to play) and the one being played (null: free play).
+  const [pick, setPick] = useState<number | null>(null);
+  const [lvl, setLvl] = useState<number | null>(null);
   const [dareOpen, setDareOpen] = useState(false);
   const [view, setView] = useState({ w: 0, h: 0 });
   // The 3D world mounts with the game; the pile goes in once it has drawn.
@@ -175,7 +181,14 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
     return () => clearInterval(id);
   }, [phase]);
 
-  const friends = useMemo(() => (st?.friends ?? []).filter((f) => !f.me && f.trace.length > 0), [st]);
+  // Friends race on the pile being played: their best run on it.
+  const friends = useMemo(
+    () =>
+      (st?.friends ?? [])
+        .map((f) => (lvl ? { ...f, trace: f.levels?.[lvl]?.trace ?? [] } : f))
+        .filter((f) => !f.me && f.trace.length > 0),
+    [st, lvl],
+  );
 
   // Passing someone: their pairs at this second of their run, against yours.
   const checkPasses = () => {
@@ -195,11 +208,12 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   };
 
   // ── Starting ──
-  const start = async (mode: 'today' | 'free') => {
+  const start = async (mode: 'today' | 'free', level?: number) => {
     if (!HAS_3D) return void openStoreForUpdate();
     setPhase('starting');
     try {
-      const run = await startBonePile(mode);
+      const run = await startBonePile(mode, undefined, mode === 'today' ? level : undefined);
+      setLvl(mode === 'today' ? run.level : null);
       play.current = {
         run,
         faces: run.faces,
@@ -457,6 +471,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       )}
       {inGame && (
         <View style={styles.hud}>
+          {lvl != null && <Text style={styles.pileTag}>{`${lvl} · ${PILE_NAME[lvl]}`}</Text>}
           <Text style={styles.soft}>
             Time <Text style={styles.ink}>{clock(left)}</Text>
           </Text>
@@ -576,6 +591,43 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
           {error && <Text style={styles.soft}>{error}</Text>}
           {!st && !error && <ActivityIndicator color={INK} />}
 
+          {/* Today's three piles (0393): the same for everyone, harder each
+              time; each opens once the one before is played. Your day is the
+              three bests added up. */}
+          {st && st.piles.length > 0 && (
+            <View style={styles.card}>
+              <View style={styles.cardHead}>
+                <Text style={styles.cardTitle}>Today’s piles</Text>
+                <Text style={styles.soft}>{st.myBest ? `${st.myBest.score.toLocaleString()} today` : 'All three add up'}</Text>
+              </View>
+              <View style={styles.pileRow}>
+                {st.piles.map((x) => {
+                  const on = (pick ?? st.nextLevel) === x.level;
+                  return (
+                    <Pressable
+                      key={x.level}
+                      onPress={() => x.open && setPick(x.level)}
+                      disabled={!x.open}
+                      style={[styles.pileTile, on && x.open && styles.pileTileOn, !x.open && { opacity: 0.5 }]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on, disabled: !x.open }}
+                      accessibilityLabel={`Pile ${x.level}, ${PILE_NAME[x.level]}, ${x.tiles} tiles${x.best ? `, best ${x.best.score}` : ''}${x.open ? '' : ', locked'}`}
+                    >
+                      <PileStack level={x.level} />
+                      <Text style={styles.pileName}>{`${x.level} · ${PILE_NAME[x.level]}`}</Text>
+                      <Text style={styles.pileSub}>
+                        {x.tiles} tiles · {Math.round(x.timeS / 60)} min
+                      </Text>
+                      <Text style={[styles.pileBest, x.best?.cleared && { color: '#3ddc84' }]} numberOfLines={1}>
+                        {!x.open ? `After pile ${x.level - 1}` : x.best ? `${x.best.cleared ? '✓ ' : ''}${x.best.score.toLocaleString()}` : 'Not yet'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
           {askFrom && !st?.giftToday && (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>{askFrom.name.split(' ')[0]} is stuck</Text>
@@ -589,7 +641,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
               {/* The title, then the score to beat on its own line (Steve's
                   screenshot, Dec 2026: side by side it ran off the card). */}
               <View style={{ gap: 2 }}>
-                <Text style={styles.cardTitle}>Your friends on today’s pile</Text>
+                <Text style={styles.cardTitle}>Your friends on today’s piles</Text>
                 {(() => {
                   const best = st.friends.find((f) => !f.me && f.score != null);
                   return best ? (
@@ -673,13 +725,21 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
 
       {phase === 'done' && done && (
         <ScrollView contentContainerStyle={styles.home}>
-          <Text style={styles.h1}>{done.cleared ? 'Pile cleared!' : 'Pile over'}</Text>
+          <Text style={styles.h1}>
+            {done.level ? `Pile ${done.level} ${done.cleared ? 'cleared!' : 'over'}` : done.cleared ? 'Pile cleared!' : 'Pile over'}
+          </Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
             <Text style={styles.place}>{done.place ? ordinal(done.place) : '–'}</Text>
-            <Text style={[styles.soft, { paddingBottom: 8 }]}>
-              of {done.players} today · {done.score.toLocaleString()}
+            <Text style={[styles.soft, { paddingBottom: 8, flexShrink: 1 }]}>
+              of {done.players} today · {(done.dayScore ?? done.score).toLocaleString()}
+              {done.dayScore != null ? ` (${(st?.piles.filter((x) => x.best).length ?? 1)} of 3 piles)` : ''}
             </Text>
           </View>
+          {done.nextLevel != null && (
+            <Pressable onPress={() => void start('today', done.nextLevel ?? undefined)} style={styles.playBtn} accessibilityRole="button">
+              <Text style={styles.playText}>{`Next: pile ${done.nextLevel} · ${PILE_NAME[done.nextLevel]}`}</Text>
+            </Pressable>
+          )}
           {done.passed.length > 0 && (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>You passed today</Text>
@@ -702,7 +762,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
                   {done.ahead.score.toLocaleString()} · {(done.ahead.score - done.score).toLocaleString()} more
                 </Text>
               </View>
-              <Button label="Race again" small variant="primary" onPress={() => void start('today')} />
+              <Button label="Race again" small variant="primary" onPress={() => void start('today', done.level ?? undefined)} />
             </View>
           )}
           {done.pack.map((k) => (
@@ -746,15 +806,26 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
           screenshot, Dec 2026: it floated over the last card). */}
       {!inGame && phase !== 'done' && (
         <View style={styles.pinned}>
-          <Pressable
-            onPress={() => void start('today')}
-            disabled={!st?.canPlay}
-            style={({ pressed }) => [styles.playBtn, !st?.canPlay && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !st?.canPlay }}
-          >
-            <Text style={styles.playText}>{st?.myBest ? 'Play today’s pile again' : 'Play today’s pile'}</Text>
-          </Pressable>
+          {(() => {
+            const piles = st?.piles ?? [];
+            const chosen = piles.find((x) => x.level === (pick ?? st?.nextLevel)) ?? null;
+            const label = chosen
+              ? `${chosen.best ? 'Play again' : 'Play'}: pile ${chosen.level} · ${PILE_NAME[chosen.level]}`
+              : st?.myBest
+                ? 'Play today’s pile again'
+                : 'Play today’s pile';
+            return (
+              <Pressable
+                onPress={() => void start('today', chosen?.level)}
+                disabled={!st?.canPlay}
+                style={({ pressed }) => [styles.playBtn, !st?.canPlay && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !st?.canPlay }}
+              >
+                <Text style={styles.playText}>{label}</Text>
+              </Pressable>
+            );
+          })()}
           <Pressable onPress={() => void start('free')} disabled={!st?.canPlay} hitSlop={8} style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}>
             <Text style={styles.link}>Free play: any pile</Text>
           </Pressable>
@@ -768,6 +839,28 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
 }
 
 // ── Pieces ──
+
+// A pile's picture: one, two or three layers of tiles.
+function PileStack({ level }: { level: number }) {
+  const w = 54;
+  const h = 34;
+  const tiles: { x: number; y: number; l: number }[] = [];
+  const base = [0, 1, 2, 3];
+  for (let l = 0; l < level; l += 1) {
+    const n = base.length - l;
+    for (let i = 0; i < n; i += 1) tiles.push({ x: 2 + l * 6 + i * 12, y: 18 - l * 7, l });
+  }
+  return (
+    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+      {tiles.map((t, i) => (
+        <G key={i}>
+          <Rect x={t.x} y={t.y + 3} width={11} height={13} rx={2.5} fill="#b58a52" />
+          <Rect x={t.x} y={t.y} width={11} height={13} rx={2.5} fill={t.l === level - 1 ? '#fff6e4' : '#efe2c8'} stroke="rgba(0,0,0,0.18)" strokeWidth={0.6} />
+        </G>
+      ))}
+    </Svg>
+  );
+}
 
 const TINTS = ['#e0559a', '#1f7fb8', '#2fa36b', '#e0a92e', '#8a5a2b', '#5a4fb0', '#d1423a'];
 const tintOf = (name: string) => TINTS[Math.abs([...name].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % TINTS.length];
@@ -923,6 +1016,13 @@ function makeStyles() {
     bar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)' },
     barFill: { height: 6, borderRadius: 3, backgroundColor: '#3ddc84' },
     pinned: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 6, backgroundColor: FELT, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.18)' },
+    pileRow: { flexDirection: 'row', gap: 8 },
+    pileTile: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.04)' },
+    pileTileOn: { borderColor: '#f08a24', backgroundColor: 'rgba(240,138,36,0.12)' },
+    pileName: { color: INK, fontFamily: font.heading, fontSize: 14, marginTop: 4 },
+    pileSub: { color: SOFT, fontSize: 11.5 },
+    pileBest: { color: INK, fontFamily: font.headingSemibold, fontSize: 13, marginTop: 2 },
+    pileTag: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, fontFamily: font.headingSemibold, fontSize: 12, overflow: 'hidden' },
     playBtn: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f08a24' },
     playText: { color: '#fff', fontFamily: font.heading, fontSize: 17 },
     packRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },

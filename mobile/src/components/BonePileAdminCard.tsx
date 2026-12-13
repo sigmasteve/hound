@@ -16,7 +16,9 @@ import { getHowToStats, howToLine, type HowToStats } from './HowToPlay';
 
 // The numbers Admin can change, in bone_config's names.
 const FIELDS: { key: string; label: string }[] = [
-  { key: 'time_s', label: 'Seconds on the clock' },
+  { key: 'time_1_s', label: 'Pile 1 (Easy): seconds on the clock' },
+  { key: 'time_2_s', label: 'Pile 2 (Medium): seconds on the clock' },
+  { key: 'time_s', label: 'Pile 3 (Hard): seconds on the clock' },
   { key: 'combo_s', label: 'Combo window (s)' },
   { key: 'pair_pts', label: 'Points a pair' },
   { key: 'combo_cap', label: 'Top combo (×)' },
@@ -94,7 +96,9 @@ export function BonePileAdminCard({ onLoaded }: { onLoaded?: (d: BoneOverview) =
   if (data === undefined) return <ActivityIndicator color={colors.accent} />;
   if (!data) return <Text style={styles.note}>Bone Pile’s numbers aren’t on this server yet (run 0390).</Text>;
   const on = !!data.config?.enabled;
-  const stats = rowsOf(data.raw, new Set(['config']));
+  const stats = rowsOf(data.raw, new Set(['config', 'piles_today']));
+  // Today's three piles (0393): who played each, cleared it, the average best.
+  const piles: any[] = Array.isArray(data.raw.piles_today) ? data.raw.piles_today : [];
 
   return (
     <View style={{ gap: 12 }}>
@@ -114,6 +118,16 @@ export function BonePileAdminCard({ onLoaded }: { onLoaded?: (d: BoneOverview) =
         </View>
         {howTo && <Text style={styles.note}>How to play: {howToLine(howTo)}</Text>}
       </Card>
+      {piles.length > 0 && (
+        <Card style={{ gap: 4 }} elevated={false}>
+          <Text style={text.h4}>Today’s piles</Text>
+          {piles.map((x) => (
+            <Text key={x.level} style={styles.note}>
+              {`Pile ${x.level} (${String(x.shape).replace(':', ' ')}, ${x.tiles} tiles): ${x.players} played, ${x.cleared} cleared, average best ${Number(x.avg).toLocaleString()}`}
+            </Text>
+          ))}
+        </Card>
+      )}
       <Card style={{ gap: 6 }} elevated={false}>
         {stats.map(([k, v]) => (
           <View key={k} style={styles.stat}>

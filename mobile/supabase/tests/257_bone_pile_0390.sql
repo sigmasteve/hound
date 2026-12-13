@@ -18,7 +18,16 @@ update public.daily_reasons_config set push_from_hour = 0, push_to_hour = 24 whe
 insert into public.friendships (requester_id, recipient_id, status) values
   (:'ann', :'bob', 'accepted'), (:'ann', :'dan', 'accepted'), (:'bob', :'tess', 'accepted');
 select (now() at time zone 'utc')::date as today \gset
-select public.bone_shape_of(:'today') as shape, public.bone_day_seed(:'today') as seed \gset
+-- 0393: three piles a day. These checks play pile 3 (the full pile); piles 1
+-- and 2 are already played by everyone here, scoring nothing and cleared, so
+-- pile 3 is open and every day's total below is pile 3's (Ann, Bob and Tess
+-- play today's piles here; their runs on piles 1 and 2 aren't cleared, so
+-- Admin's count of cleared piles is pile 3's).
+select p ->> 'shape' as shape, (p ->> 'seed')::bigint as seed
+  from jsonb_array_elements(public.bone_day_piles(:'today')) p where (p ->> 'level')::int = 3 \gset
+insert into public.bone_runs (user_id, day, mode, level, shape, seed, faces, removed, base_s, time_s, finished_at, cleared, pairs, score, ended)
+  select u, :'today', 'today', lv, 'paw:1', 0, '{}', '{}', 180, 180, now() - interval '1 hour', false, 0, 0, 'quit'
+  from unnest(array[:'ann', :'bob', :'tess']::uuid[]) u, generate_series(1, 2) lv;
 
 -- Moves that play pairs [p_from, p_from + p_count) of the deal's solution,
 -- p_dt ms apart from p_t0.
