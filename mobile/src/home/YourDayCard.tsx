@@ -13,6 +13,7 @@ import { fmtPts } from '../move/move';
 import { HOLIDAY_CORNER, HolidayCorner } from '../holiday/HolidayDecor';
 import { useHoliday } from '../holiday/HolidayContext';
 import { useActiveRecording } from '../record/useActiveRecording';
+import { SectionLabel, sectionCard, sectionColor } from './sections';
 import { useRouteHound } from '../record/RecordingCard';
 import { movingMs } from '../record/recorder';
 import { clock, metersToMiles } from '../record/track';
@@ -94,7 +95,11 @@ export function YourDayCard({
   // Hold a ring for its shortcuts (0357).
   onHold?: (ring: RingKind) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  // Today's section colours (sections.tsx): the card is your day's green, and
+  // the Move ring is Move points' blue, as the Move board is.
+  const dayC = sectionColor('day', mode);
+  const moveC = sectionColor('move', mode);
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // Today's goals, as the old Goals tile counted them: daily ones when there
@@ -132,15 +137,14 @@ export function YourDayCard({
 
   const steps0 = steps ?? 0;
   const cols = 1 + (pillars.fasting ? 1 : 0) + (pillars.move || rec ? 1 : 0);
-  const blue = '#4f9fe0';
   const holiday = useHoliday();
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, sectionCard('day', colors, mode)]}>
       <HolidayCorner />
       {/* Room for the corner piece, so it doesn't sit on the streak (Steve, Dec 2026). */}
       <View style={[styles.head, holiday && { paddingRight: HOLIDAY_CORNER - 2 }]}>
-        <Text style={styles.title}>Your day</Text>
+        <SectionLabel kind="day" text="Your day" />
         <Text style={styles.headRight}>
           {needsSetup ? '' : counted.length > 0 ? `${done} of ${counted.length} ${counted.length === 1 ? 'goal' : 'goals'}` : ''}
           {streak && streak.streak > 1 ? `  ·  🔥 ${streak.streak}` : ''}
@@ -149,7 +153,7 @@ export function YourDayCard({
       <View style={styles.rings}>
         <Pillar
           label={pillars.move ? 'Steps' : 'Steps & workouts'}
-          ring={<Ring pct={stepPct ?? 0} color={stepPct !== null && stepPct >= 100 ? colors.green : blue} done={stepPct !== null && stepPct >= 100} colors={colors} />}
+          ring={<Ring pct={stepPct ?? 0} color={dayC} done={stepPct !== null && stepPct >= 100} colors={colors} />}
           big={steps === null ? '—' : steps0.toLocaleString()}
           sub={
             !pillars.move
@@ -171,7 +175,7 @@ export function YourDayCard({
             label="Fasting"
             ring={
               o ? (
-                <Ring pct={fastPct} color={fastDone ? colors.green : colors.amber} done={fastDone} colors={colors} />
+                <Ring pct={fastPct} color={fastDone ? dayC : colors.amber} done={fastDone} colors={colors} />
               ) : (
                 <Ring pct={0} color={colors.amber} icon={<ForkKnifeIcon size={18} color={colors.amber} weight="fill" />} colors={colors} />
               )
@@ -190,7 +194,7 @@ export function YourDayCard({
             ring={
               <Ring
                 pct={movePct}
-                color={colors.green}
+                color={moveC}
                 icon={houndMark ?? <View style={styles.recDotBig} />}
                 badge={<View style={[styles.recDot, rec.pausedAt != null && { backgroundColor: colors.amber }]} />}
                 colors={colors}
@@ -208,9 +212,9 @@ export function YourDayCard({
             label="Move"
             ring={
               moveTotal === null ? (
-                <Ring pct={0} color={colors.green} icon={<PlusIcon size={18} color={colors.green} weight="bold" />} colors={colors} />
+                <Ring pct={0} color={moveC} icon={<PlusIcon size={18} color={moveC} weight="bold" />} colors={colors} />
               ) : (
-                <Ring pct={movePct} color={colors.green} done={moveDone} colors={colors} />
+                <Ring pct={movePct} color={moveC} done={moveDone} colors={colors} />
               )
             }
             // The total, as the Move screen and a Move points challenge count
@@ -328,7 +332,7 @@ function Ring({
           />
         )}
       </Svg>
-      {icon ?? (done ? <CheckIcon size={20} color={colors.green} weight="bold" /> : null)}
+      {icon ?? (done ? <CheckIcon size={20} color={color} weight="bold" /> : null)}
       {badge ? <View style={{ position: 'absolute', top: 1, right: 1 }}>{badge}</View> : null}
     </View>
   );
@@ -337,7 +341,7 @@ function Ring({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     card: { borderRadius: 20, backgroundColor: colors.surface, padding: 14, gap: 10, overflow: 'hidden' },
-    head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     title: { fontSize: 17, fontFamily: font.headingSemibold, color: colors.text },
     headRight: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     rings: { flexDirection: 'row', gap: 6 },

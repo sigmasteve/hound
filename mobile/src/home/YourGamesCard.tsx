@@ -10,6 +10,7 @@ import type { PendingAction } from '../challenges/pendingActions';
 import { ACTION_VERB, isUrgent } from './needsYouActions';
 import { firstName } from './todayGames';
 import type { TourRect } from './TodayTour';
+import { SectionLabel, sectionCard } from './sections';
 
 // Your games (Steve, Dec 2026: Today was "overly crowded", the same games in
 // Up next and in Challenges; version i of the mock-up's "Your games" row,
@@ -82,6 +83,9 @@ export function YourGamesCard({
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // A games section (home/sections.tsx): purple; orange stays for Play.
+  const tint = sectionCard('games', colors, mode);
+  const ring = tint.backgroundColor as string;
   const urgent = !!next && isUrgent(next.kind);
   const ink = urgent ? '#1b1d29' : mode === 'light' ? '#a8560c' : '#f5a54a';
   const youColor = mode === 'light' ? '#9a5a0a' : '#f0b866';
@@ -111,10 +115,10 @@ export function YourGamesCard({
   };
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, tint]}>
       <View style={styles.head} onLayout={mark('gamesHead')}>
         <Pressable onPress={onAll} style={{ flex: 1 }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Your games, ${count}. Open`}>
-          <Text style={styles.label}>{count > 0 ? `Your games · ${count}` : 'Your games'}</Text>
+          <SectionLabel kind="games" text={count > 0 ? `Your games · ${count}` : 'Your games'} />
         </Pressable>
         {otherCount > 0 && (
           <Pressable onPress={onMore} style={styles.more} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${otherCount} more waiting. Open`}>
@@ -190,9 +194,9 @@ export function YourGamesCard({
               >
                 <View style={[styles.circle, g.pinned && { borderWidth: 2, borderColor: colors.accent }]}>
                   <Icon size={21} color={colors.text} weight="bold" />
-                  {g.waiting && <View style={[styles.dot, { borderColor: colors.surface }]} />}
+                  {g.waiting && <View style={[styles.dot, { borderColor: ring }]} />}
                   {g.vs && (
-                    <View style={[styles.face, { borderColor: colors.surface }]}>
+                    <View style={[styles.face, { borderColor: ring }]}>
                       <Text style={styles.faceText}>{(g.vs.initials || g.vs.name).slice(0, 1).toUpperCase()}</Text>
                     </View>
                   )}
@@ -214,7 +218,6 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     card: { borderRadius: 18, backgroundColor: colors.surface, padding: 14, gap: 12 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    label: { fontSize: 12, letterSpacing: 0.7, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.6), textTransform: 'uppercase' },
     more: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     moreText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
     mute: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.06) },

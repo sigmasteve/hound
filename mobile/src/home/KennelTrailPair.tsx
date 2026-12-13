@@ -12,6 +12,7 @@ import type { Kennel } from '../kennel/kennelApi';
 import type { HoundProfile } from '../growth/growth';
 import type { FetchState } from '../fetchTrail/fetchApi';
 import { daysOld } from './HoundStrip';
+import { SectionLabel, sectionCard } from './sections';
 
 // The Kennel and Fetch Trail, two tiles side by side right under Your day
 // (Steve, Dec 2026: "Fetch Trail should be it's own type of tile, ideally
@@ -65,7 +66,9 @@ export function KennelTrailPair({
   // Bone Pile's tile: its line ("2nd of 12 today") and where a tap goes.
   bone?: { line: string; onOpen: () => void } | null;
 }) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  // Your hound's gold (sections.tsx): every tile washed and edged in it.
+  const houndTint = sectionCard('hound', colors, mode);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const rank = rankForLevel(levelProgressForXp(kennel.xpTotal).level);
   const moon = useMyMoonLook();
@@ -77,7 +80,7 @@ export function KennelTrailPair({
   const three = !!bone;
   // Three across: each tile a third of the row (two gaps of 8).
   const tileW = three && rowW > 0 ? Math.floor((rowW - 16) / 3) : undefined;
-  const tileStyle = three ? [styles.tile, { flex: undefined, width: tileW ?? 110 }] : styles.tile;
+  const tileStyle = three ? [styles.tile, houndTint, { flex: undefined, width: tileW ?? 110 }] : [styles.tile, houndTint];
 
   const tiles = (
     <>
@@ -128,7 +131,7 @@ export function KennelTrailPair({
 
       <Pressable
         onPress={onTrail}
-        style={({ pressed }) => [tileStyle, styles.trail, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [tileStyle, pressed && { opacity: 0.85 }]}
         accessibilityRole="button"
         accessibilityLabel={`Fetch Trail. ${trailLine}. Take ${kennel.name} for a run`}
       >
@@ -159,8 +162,8 @@ export function KennelTrailPair({
           </Svg>
         </View>
         <View style={styles.body}>
-          <Text style={[styles.name, { color: '#f2f1f8' }]}>Fetch Trail</Text>
-          <Text style={[styles.line, { color: '#c8ecd3' }]} numberOfLines={1}>
+          <Text style={styles.name}>Fetch Trail</Text>
+          <Text style={styles.line} numberOfLines={1}>
             {trailLine}
           </Text>
         </View>
@@ -169,7 +172,7 @@ export function KennelTrailPair({
       {bone && (
         <Pressable
           onPress={bone.onOpen}
-          style={({ pressed }) => [tileStyle, styles.bone, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [tileStyle, pressed && { opacity: 0.85 }]}
           accessibilityRole="button"
           accessibilityLabel={`Bone Pile. ${bone.line}`}
         >
@@ -177,10 +180,10 @@ export function KennelTrailPair({
             <BonePileArt />
           </View>
           <View style={styles.body}>
-            <Text style={[styles.name, { color: '#f3f1e8' }]} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={1}>
               Bone Pile
             </Text>
-            <Text style={[styles.line, { color: '#a9c7bc' }]} numberOfLines={1}>
+            <Text style={styles.line} numberOfLines={1}>
               {bone.line}
             </Text>
           </View>
@@ -189,10 +192,16 @@ export function KennelTrailPair({
     </>
   );
 
-  if (!three) return <View style={styles.row}>{tiles}</View>;
+  if (!three)
+    return (
+      <View style={{ gap: 6 }}>
+        <SectionLabel kind="hound" text="Your hound" />
+        <View style={styles.row}>{tiles}</View>
+      </View>
+    );
   return (
     <View style={{ gap: 6 }} onLayout={(e) => setRowW(Math.floor(e.nativeEvent.layout.width))}>
-      <Text style={styles.kicker}>YOUR HOUND</Text>
+      <SectionLabel kind="hound" text="Your hound" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {tiles}
       </ScrollView>
@@ -228,9 +237,6 @@ function makeStyles(colors: Palette) {
     row: { flexDirection: 'row', gap: 10 },
     tile: { flex: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surface },
     party: { borderWidth: 1.5, borderColor: '#e0a94f' },
-    trail: { backgroundColor: '#1f3a2c', borderWidth: 1.5, borderColor: '#3f7a55' },
-    bone: { backgroundColor: '#0f2a24', borderWidth: 1.5, borderColor: '#2f6b54' },
-    kicker: { fontSize: 11, letterSpacing: 0.7, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
     pic: { height: 58, overflow: 'hidden' },
     hound: { position: 'absolute', left: 0, right: 0, top: 2, alignItems: 'center' },
     body: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 2 },
