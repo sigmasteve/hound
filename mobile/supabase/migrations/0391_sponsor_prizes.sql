@@ -234,6 +234,7 @@ begin
   return null;
 end;
 $$;
+revoke execute on function public.sponsor_prize_on_paid() from public, anon, authenticated;
 drop trigger if exists sponsor_prize_on_paid on public.challenges;
 create constraint trigger sponsor_prize_on_paid
   after update of places_paid_at on public.challenges
