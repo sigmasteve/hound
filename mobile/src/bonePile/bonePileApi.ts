@@ -57,6 +57,8 @@ export interface BonePileLevel {
   shape: string;
   tiles: number;
   timeS: number;
+  // How many tile types it's dealt from (0395: 9, 18, 36 by default).
+  types: number;
   best: { score: number; pairs: number; cleared: boolean } | null;
   open: boolean;
 }
@@ -124,6 +126,7 @@ function toPile(p: any): BonePileLevel {
     shape: String(p?.shape ?? 'doghouse'),
     tiles: num(p?.tiles),
     timeS: num(p?.time_s),
+    types: num(p?.types) || 9,
     best: p?.best ? { score: num(p.best.score), pairs: num(p.best.pairs), cleared: !!p.best.cleared } : null,
     open: !!p?.open,
   };
@@ -200,9 +203,12 @@ export interface BoneRun {
   bag: Bag;
   // Which of today's piles (0393); null for free play.
   level: number | null;
+  // How many tile types it was dealt from (0395).
+  types: number;
 }
 export async function startBonePile(mode: 'today' | 'free', shape?: string, level?: number, day = today()): Promise<BoneRun> {
-  const d = await rpc<any>('bone_start', { p_day: day, p_mode: mode, ...(shape ? { p_shape: shape } : {}), ...(level ? { p_level: level } : {}) });
+  // p_set 2: this app draws the 34-tile set (0395); an older one is asked to update.
+  const d = await rpc<any>('bone_start', { p_day: day, p_mode: mode, ...(shape ? { p_shape: shape } : {}), ...(level ? { p_level: level } : {}), p_set: 2 });
   return {
     level: numOrNull(d?.level),
     run: num(d?.run),
@@ -212,6 +218,7 @@ export async function startBonePile(mode: 'today' | 'free', shape?: string, leve
     faces: ((d?.faces ?? []) as unknown[]).map(num),
     timeS: num(d?.time_s),
     bag: toBag(d?.bag),
+    types: num(d?.types) || 9,
   };
 }
 

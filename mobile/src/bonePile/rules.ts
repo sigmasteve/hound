@@ -5,9 +5,34 @@
 // A pile is 144 cells [L, r, c] (layer, row, column) with a face each
 // (FACES' ids). A tile is free when nothing sits on it (no tile at
 // (L+1, r, c)) and its left or right neighbour on its own layer is gone.
+//
+// The 34-tile set (0395): three suits of 1-9 (Bones, Paws, Balls), four
+// doghouses (north, east, south, west) and three collars (red, green, gold),
+// four of each on the full pile, and eight bonus tiles one of a kind: four
+// seasons and four treats. Any season matches any season, any treat any
+// treat (matchGroup; the server's bone_group). Runs dealt before 0395 had
+// nine pictures, faces 0-8, which draw as Bones 1-9 and match the same.
 
-export const FACES = ['bone', 'paw', 'ball', 'house', 'bowl', 'heart', 'star', 'moon', 'stick'] as const;
-export type FaceName = (typeof FACES)[number];
+export type Suit = 'bones' | 'paws' | 'balls';
+export type FaceInfo =
+  | { kind: 'suit'; suit: Suit; n: number }
+  | { kind: 'house'; dir: 'N' | 'E' | 'S' | 'W' }
+  | { kind: 'collar'; color: 'red' | 'green' | 'gold' }
+  | { kind: 'season'; which: 'spring' | 'summer' | 'autumn' | 'winter' }
+  | { kind: 'treat'; which: 'biscuit' | 'cheese' | 'carrot' | 'apple' };
+
+export const FACE_COUNT = 42;
+export function faceInfo(f: number): FaceInfo {
+  if (f < 27) return { kind: 'suit', suit: (['bones', 'paws', 'balls'] as const)[Math.floor(f / 9)], n: (f % 9) + 1 };
+  if (f < 31) return { kind: 'house', dir: (['N', 'E', 'S', 'W'] as const)[f - 27] };
+  if (f < 34) return { kind: 'collar', color: (['red', 'green', 'gold'] as const)[f - 31] };
+  if (f < 38) return { kind: 'season', which: (['spring', 'summer', 'autumn', 'winter'] as const)[f - 34] };
+  return { kind: 'treat', which: (['biscuit', 'cheese', 'carrot', 'apple'] as const)[Math.min(3, f - 38)] };
+}
+// Which tiles match: the 34 each their own, the seasons one group, the
+// treats another.
+export const matchGroup = (f: number): number => (f < 34 ? f : f < 38 ? 34 : 35);
+export const sameGroup = (a: number, b: number) => matchGroup(a) === matchGroup(b);
 
 export type Cell = [number, number, number];
 // [t_ms, kind, a, b]: m a match, f a Fetch (the pair it cleared), u a Rewind
@@ -51,12 +76,12 @@ export function isFree(cells: Cell[], removed: boolean[], i: number): boolean {
   return !present(cells, removed, L, r, c - 1) || !present(cells, removed, L, r, c + 1);
 }
 
-// Every free pair with the same face, in cell order ([a, b], a < b).
+// Every free pair of one group, in cell order ([a, b], a < b).
 export function freePairs(cells: Cell[], faces: number[], removed: boolean[]): [number, number][] {
   const byFace = new Map<number, number[]>();
   for (let i = 0; i < cells.length; i++) {
     if (!isFree(cells, removed, i)) continue;
-    const f = faces[i];
+    const f = matchGroup(faces[i]);
     const list = byFace.get(f);
     if (list) list.push(i);
     else byFace.set(f, [i]);
@@ -96,7 +121,7 @@ export function canMatch(s: PileState, a: number, b: number): boolean {
     b >= 0 &&
     a < s.cells.length &&
     b < s.cells.length &&
-    s.faces[a] === s.faces[b] &&
+    sameGroup(s.faces[a], s.faces[b]) &&
     isFree(s.cells, s.removed, a) &&
     isFree(s.cells, s.removed, b)
   );

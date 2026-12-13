@@ -4,6 +4,14 @@
 -- racing on the same pile, and Admin's numbers.
 select plan(30);
 
+-- 0395: which groups a pile shape's deal uses ('x:1' pile 1, 'x:2' pile 2,
+-- the full shape pile 3 and free play).
+create or replace function tests.bp_types(p_shape text)
+returns int language sql security definer set search_path = public as $$
+  select public.bone_types_for(coalesce(nullif(split_part(p_shape, ':', 2), '')::int, 3));
+$$;
+
+
 select tests.new_user('Ada', true) as ada \gset
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -17,8 +25,8 @@ select (now() at time zone 'utc')::date as today \gset
 create or replace function tests.bp3_moves(p_shape text, p_seed bigint, p_dt int)
 returns jsonb language sql security definer set search_path = public as $$
   select jsonb_agg(jsonb_build_array(1000 + k * p_dt, 'm', s[2 * k + 1], s[2 * k + 2]) order by k)
-  from (select public.bone_solution(p_shape, p_seed) as s) x,
-       generate_series(0, array_length(public.bone_solution(p_shape, p_seed), 1) / 2 - 1) k;
+  from (select public.bone_solution(p_shape, p_seed, tests.bp_types(p_shape)) as s) x,
+       generate_series(0, array_length(public.bone_solution(p_shape, p_seed, tests.bp_types(p_shape)), 1) / 2 - 1) k;
 $$;
 
 -- ── The day's piles ──
@@ -50,12 +58,12 @@ select (p ->> 'shape') as s2, (p ->> 'seed')::bigint as d2 from jsonb_array_elem
 -- ── In order ──
 select tests.sign_in(:'ann');
 set local role authenticated;
-select throws_ok(format('select public.bone_start(%L, %L, null, 2)', :'today', 'today'), 'Play pile 1 first.', 'Pile 2 waits for pile 1');
+select throws_ok(format('select public.bone_start(%L, %L, null, 2, 2)', :'today', 'today'), 'Play pile 1 first.', 'Pile 2 waits for pile 1');
 select public.bone_state(:'today') as st0 \gset
 select is((:'st0'::jsonb -> 'today' ->> 'next_level')::int, 1, 'Pile 1 is next');
 select is((select array_agg((p ->> 'open')::boolean order by (p ->> 'level')::int) from jsonb_array_elements(:'st0'::jsonb -> 'today' -> 'piles') p),
   array[true, false, false], '... and only it is open');
-select public.bone_start(:'today', 'today') as a1 \gset
+select public.bone_start(:'today', 'today', p_set => 2) as a1 \gset
 select is((:'a1'::jsonb ->> 'level')::int, 1, 'No pile given: the next one');
 select is(:'a1'::jsonb ->> 'shape', :'s1', '... today''s pile 1');
 select is((:'a1'::jsonb ->> 'time_s')::int, 180, '... on its own clock');
@@ -66,7 +74,7 @@ set local role authenticated;
 select public.bone_finish((:'a1'::jsonb ->> 'run')::bigint, tests.bp3_moves(:'s1', :'d1', 1000), 'cleared') as fa1 \gset
 select is((:'fa1'::jsonb ->> 'next_level')::int, 2, 'Pile 1 done: pile 2 is next');
 select is((:'fa1'::jsonb ->> 'day_score')::int, (:'fa1'::jsonb ->> 'score')::int, '... and the day is pile 1 so far');
-select public.bone_start(:'today', 'today') as a2 \gset
+select public.bone_start(:'today', 'today', p_set => 2) as a2 \gset
 select is((:'a2'::jsonb ->> 'level')::int, 2, 'Then pile 2 opens');
 reset role;
 update public.bone_runs set started_at = now() - interval '250 seconds' where id = (:'a2'::jsonb ->> 'run')::bigint;
@@ -76,7 +84,7 @@ select public.bone_finish((:'a2'::jsonb ->> 'run')::bigint, tests.bp3_moves(:'s2
 select is((:'fa2'::jsonb ->> 'day_score')::int, (:'fa1'::jsonb ->> 'score')::int + (:'fa2'::jsonb ->> 'score')::int,
   'The day is the piles added up');
 -- Pile 1 again, worse: the day keeps the best of it.
-select public.bone_start(:'today', 'today', null, 1) as a3 \gset
+select public.bone_start(:'today', 'today', null, 1, 2) as a3 \gset
 select public.bone_finish((:'a3'::jsonb ->> 'run')::bigint, '[]'::jsonb, 'quit') as fa3 \gset
 select is((:'fa3'::jsonb ->> 'day_score')::int, (:'fa2'::jsonb ->> 'day_score')::int, 'Playing a pile again keeps its best');
 select public.bone_state(:'today') as st1 \gset
@@ -87,7 +95,7 @@ reset role;
 -- Bob clears pile 1 faster: he's ahead on pile 1, behind on the day.
 select tests.sign_in(:'bob');
 set local role authenticated;
-select public.bone_start(:'today', 'today') as b1 \gset
+select public.bone_start(:'today', 'today', p_set => 2) as b1 \gset
 reset role;
 update public.bone_runs set started_at = now() - interval '100 seconds' where id = (:'b1'::jsonb ->> 'run')::bigint;
 select tests.sign_in(:'bob');

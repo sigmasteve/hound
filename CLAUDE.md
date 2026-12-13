@@ -1094,9 +1094,21 @@ claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "build it as drawn"; `src/bonePile/`)
 is your hound's own tile game, like Fetch Trail: always open from the Kennel (a
 row under Fetch Trail's) on a 1.3.0 build (`HAS_3D`) while Admin's "Bone Pile is
 open" is on (`bone_config.enabled`, `useBonePileOpen`). 144 tiles in a hound
-shape (`bone_layout`: the doghouse, the bone, the paw, a new one each day), nine
-hound faces; tap two free tiles that match (free: nothing on it and one side
-open; `isFree` in `rules.ts`, the server's the same). Three piles a day (0393;
+shape (`bone_layout`: the doghouse, the bone, the paw, a new one each day); tap
+two free tiles that match (free: nothing on it and one side open; `isFree` in
+`rules.ts`, the server's the same). The tiles are a real set (0395; Steve's
+daughter, Dec 2026: nine pictures, sixteen of each, was "too easy. It's just
+matching"): 34 types, four of each on the full pile (Bones, Paws and Balls 1-9,
+the doghouses N E S W, the collars red, green and gold) and 8 bonus tiles, one
+of a kind (four seasons, four treats, in coloured frames): any season matches
+any season, any treat any treat (`matchGroup` in rules.ts, the server's
+`bone_group`: change them together). Pile 1 is dealt from 9 types (Bones 1-9),
+pile 2 from 18 (Bones and Paws), pile 3 and free play from all 36 groups
+(`bone_config.types_1` / `_2` / `_3`, Admin's). The faces are drawn in
+`bonePile/faces.ts` and painted into a 7 x 6 atlas (`ATLAS_COLS` /
+`ATLAS_ROWS` in boneWorld.ts). `bone_start` takes `p_set` (2): an app from
+before 0395 is asked to update, and `bone_runs.tile_set` keeps which set a run
+was dealt from. Three piles a day (0393;
 Steve, Dec 2026: "3 a day, with increasing difficulty ... the same 3 a day to
 standardize scoring and then randomized each day"): pile 1 Easy is one layer
 (60-72 tiles, 3 min), pile 2 Medium two (120-128, 5 min), pile 3 Hard the full

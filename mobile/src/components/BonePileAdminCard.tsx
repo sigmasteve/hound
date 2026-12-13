@@ -19,6 +19,11 @@ const FIELDS: { key: string; label: string }[] = [
   { key: 'time_1_s', label: 'Pile 1 (Easy): seconds on the clock' },
   { key: 'time_2_s', label: 'Pile 2 (Medium): seconds on the clock' },
   { key: 'time_s', label: 'Pile 3 (Hard): seconds on the clock' },
+  // 0395: how many tile types each pile is dealt from (9 to 36; 36 is the
+  // full set, the 34 and the seasons and treats).
+  { key: 'types_1', label: 'Pile 1 (Easy): tile types (9-36)' },
+  { key: 'types_2', label: 'Pile 2 (Medium): tile types (9-36)' },
+  { key: 'types_3', label: 'Pile 3 (Hard) and free play: tile types (9-36)' },
   { key: 'combo_s', label: 'Combo window (s)' },
   { key: 'pair_pts', label: 'Points a pair' },
   { key: 'combo_cap', label: 'Top combo (×)' },

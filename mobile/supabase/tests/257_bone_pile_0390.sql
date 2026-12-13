@@ -5,6 +5,14 @@
 -- pack piles, Admin.
 select plan(93);
 
+-- 0395: which groups a pile shape's deal uses ('x:1' pile 1, 'x:2' pile 2,
+-- the full shape pile 3 and free play).
+create or replace function tests.bp_types(p_shape text)
+returns int language sql security definer set search_path = public as $$
+  select public.bone_types_for(coalesce(nullif(split_part(p_shape, ':', 2), '')::int, 3));
+$$;
+
+
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
 select tests.new_user('Cat') as cat \gset
@@ -34,7 +42,7 @@ insert into public.bone_runs (user_id, day, mode, level, shape, seed, faces, rem
 create or replace function tests.bp_moves(p_shape text, p_seed bigint, p_from int, p_count int, p_t0 int, p_dt int)
 returns jsonb language sql security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_array(p_t0 + k * p_dt, 'm', s[2 * (p_from + k) + 1], s[2 * (p_from + k) + 2]) order by k), '[]'::jsonb)
-  from (select public.bone_solution(p_shape, p_seed) as s) x, generate_series(0, p_count - 1) k;
+  from (select public.bone_solution(p_shape, p_seed, tests.bp_types(p_shape)) as s) x, generate_series(0, p_count - 1) k;
 $$;
 
 -- An independent check that the solution clears the deal: each pair free
@@ -43,15 +51,15 @@ create or replace function tests.bone_solves(p_shape text, p_seed bigint)
 returns boolean language plpgsql as $$
 declare
   cells jsonb := public.bone_layout(p_shape);
-  faces int[] := public.bone_deal(p_shape, p_seed);
-  sol int[] := public.bone_solution(p_shape, p_seed);
+  faces int[] := public.bone_deal(p_shape, p_seed, tests.bp_types(p_shape));
+  sol int[] := public.bone_solution(p_shape, p_seed, tests.bp_types(p_shape));
   gone boolean[] := array_fill(false, array[144]);
   a int; b int;
 begin
   if array_length(sol, 1) <> 144 then return false; end if;
   for k in 0..71 loop
     a := sol[2 * k + 1]; b := sol[2 * k + 2];
-    if a = b or gone[a + 1] or gone[b + 1] or faces[a + 1] <> faces[b + 1] then return false; end if;
+    if a = b or gone[a + 1] or gone[b + 1] or public.bone_group(faces[a + 1]) <> public.bone_group(faces[b + 1]) then return false; end if;
     if exists (
       select 1 from (values (a), (b)) v(x)
       cross join lateral (select (cells -> v.x ->> 0)::int as l, (cells -> v.x ->> 1)::int as r, (cells -> v.x ->> 2)::int as c) me
@@ -106,10 +114,10 @@ select public.bone_state(:'today') as st \gset
 select is(:'st'::jsonb -> 'bag', '{"sniff": 5, "dig": 4, "rewind": 0, "fetch": 0, "zoomies": 0}'::jsonb, 'The bag from today''s Move points');
 select is(:'st'::jsonb -> 'next', '{"kind": "rewind", "need": 500}'::jsonb, 'The next special-up and the Move points to go (500 strength to a Rewind)');
 select is(:'st'::jsonb -> 'today' ->> 'shape', :'shape', 'Today''s shape');
-select public.bone_start(:'today', 'today') as s1 \gset
+select public.bone_start(:'today', 'today', p_set => 2) as s1 \gset
 reset role;
 select is(jsonb_array_length(:'s1'::jsonb -> 'cells'), 144, 'A pile of 144 cells');
-select is((select array_agg(e::int) from jsonb_array_elements_text(:'s1'::jsonb -> 'faces') e), public.bone_deal(:'shape', :'seed'),
+select is((select array_agg(e::int) from jsonb_array_elements_text(:'s1'::jsonb -> 'faces') e), public.bone_deal(:'shape', :'seed', tests.bp_types(:'shape')),
   'Today''s deal, from the day''s seed');
 select is((:'s1'::jsonb ->> 'time_s')::int, 360, '360 seconds on the clock');
 select (:'s1'::jsonb ->> 'run')::bigint as run1 \gset
@@ -129,14 +137,14 @@ select is((:'f1'::jsonb ->> 'cleared')::boolean, false, 'Not cleared');
 -- Illegal logs.
 select tests.sign_in(:'ann');
 set local role authenticated;
-select (public.bone_start(:'today', 'today') ->> 'run')::bigint as run2 \gset
+select (public.bone_start(:'today', 'today', p_set => 2) ->> 'run')::bigint as run2 \gset
 reset role;
 update public.bone_runs set started_at = now() - interval '60 seconds' where id = :'run2';
 with cells as (select (o - 1)::int as i, (e ->> 0)::int as l, (e ->> 1)::int as r, (e ->> 2)::int as c
                from jsonb_array_elements(public.bone_layout(:'shape')) with ordinality t(e, o)),
      covered as (select a.i from cells a where a.l = 0 and exists (select 1 from cells b where b.l = 1 and b.r = a.r and b.c = a.c) limit 1)
-select cv.i as covered, (select (o - 1)::int from unnest(public.bone_deal(:'shape', :'seed')) with ordinality u(f, o)
-                         where o - 1 <> cv.i and f = (public.bone_deal(:'shape', :'seed'))[cv.i + 1] limit 1) as partner
+select cv.i as covered, (select (o - 1)::int from unnest(public.bone_deal(:'shape', :'seed', tests.bp_types(:'shape'))) with ordinality u(f, o)
+                         where o - 1 <> cv.i and f = (public.bone_deal(:'shape', :'seed', tests.bp_types(:'shape')))[cv.i + 1] limit 1) as partner
   from covered cv \gset
 select tests.sign_in(:'ann');
 set local role authenticated;
@@ -157,7 +165,7 @@ reset role;
 -- A whole pile, 1 s a pair: combos up to 5, then 10 a second left.
 select tests.sign_in(:'ann');
 set local role authenticated;
-select (public.bone_start(:'today', 'today') ->> 'run')::bigint as run3 \gset
+select (public.bone_start(:'today', 'today', p_set => 2) ->> 'run')::bigint as run3 \gset
 reset role;
 select is((select ended from public.bone_runs where id = :'run2'), 'quit', 'Starting again ends the pile left open');
 update public.bone_runs set started_at = now() - interval '100 seconds' where id = :'run3';
@@ -182,7 +190,7 @@ reset role;
 select (public.bone_bag(:'ann', :'today') ->> 'rewind')::int as rw0, (public.bone_bag(:'ann', :'today') ->> 'dig')::int as dg0 \gset
 select tests.sign_in(:'ann');
 set local role authenticated;
-select (public.bone_start(:'today', 'today') ->> 'run')::bigint as run4 \gset
+select (public.bone_start(:'today', 'today', p_set => 2) ->> 'run')::bigint as run4 \gset
 reset role;
 update public.bone_runs set started_at = now() - interval '60 seconds' where id = :'run4';
 select tests.bp_moves(:'shape', :'seed', 0, 1, 1000, 0) || '[[2000, "u"], [2500, "h"]]'::jsonb as m4 \gset
@@ -191,9 +199,9 @@ set local role authenticated;
 select public.bone_shuffle(:'run4', :'m4', 'dig') as d1 \gset
 reset role;
 select ok(not (true = any (select (e::text)::boolean from jsonb_array_elements(:'d1'::jsonb -> 'removed') e)), 'Rewind put the pair back');
-select is((select array_agg(f order by f) from jsonb_array_elements_text(:'d1'::jsonb -> 'faces') f)::int[],
-  (select array_agg(f order by f) from unnest(public.bone_deal(:'shape', :'seed')) f), 'A Dig shuffles the faces, the same tiles');
-select ok((select faces from public.bone_runs where id = :'run4') <> public.bone_deal(:'shape', :'seed'), '... in a new order');
+select is((select array_agg(f::int order by f::int) from jsonb_array_elements_text(:'d1'::jsonb -> 'faces') f),
+  (select array_agg(f order by f) from unnest(public.bone_deal(:'shape', :'seed', tests.bp_types(:'shape'))) f), 'A Dig shuffles the faces, the same tiles');
+select ok((select faces from public.bone_runs where id = :'run4') <> public.bone_deal(:'shape', :'seed', tests.bp_types(:'shape')), '... in a new order');
 select ok(public.bone_free_pair(public.bone_keys(:'shape'), (select faces from public.bone_runs where id = :'run4'),
   (select removed from public.bone_runs where id = :'run4')) is not null, '... with a free pair to match');
 select is((:'d1'::jsonb -> 'bag' ->> 'dig')::int, :dg0 - 1, 'A Dig comes out of today''s bag');
@@ -234,7 +242,7 @@ select is((select time_s from public.bone_runs where id = :'run4'), 360 + 150, '
 -- Cat has no Move points: no Digs. Free play takes a shape.
 select tests.sign_in(:'cat');
 set local role authenticated;
-select public.bone_start(:'today', 'free', 'bone') as c1 \gset
+select public.bone_start(:'today', 'free', 'bone', p_set => 2) as c1 \gset
 select is(:'c1'::jsonb ->> 'shape', 'bone', 'Free play on the shape you pick');
 select throws_ok(format('select public.bone_shuffle(%s, %L, %L)', :'c1'::jsonb ->> 'run', '[]', 'dig'), 'No Digs left today.', 'No Digs without Move points');
 reset role;
@@ -244,7 +252,7 @@ reset role;
 -- Bob clears today's pile faster (0.5 s a pair: 38,240) and passes Ann.
 select tests.sign_in(:'bob');
 set local role authenticated;
-select public.bone_start(:'today', 'today') as b1 \gset
+select public.bone_start(:'today', 'today', p_set => 2) as b1 \gset
 reset role;
 select is(:'b1'::jsonb -> 'faces', :'s1'::jsonb -> 'faces', 'Everyone gets the same pile today');
 update public.bone_runs set started_at = now() - interval '100 seconds' where id = (:'b1'::jsonb ->> 'run')::bigint;
@@ -259,7 +267,7 @@ select is(:'fb1'::jsonb -> 'ahead', 'null', 'Nobody ahead of Bob');
 -- Tess (a test account) clears it too: on no board.
 select tests.sign_in(:'tess');
 set local role authenticated;
-select (public.bone_start(:'today', 'today') ->> 'run')::bigint as t1 \gset
+select (public.bone_start(:'today', 'today', p_set => 2) ->> 'run')::bigint as t1 \gset
 reset role;
 update public.bone_runs set started_at = now() - interval '100 seconds' where id = :'t1';
 select tests.sign_in(:'tess');
@@ -270,7 +278,7 @@ reset role;
 -- Ann's second clear is slower (4 s a pair, no combos): Bob is the one to race.
 select tests.sign_in(:'ann');
 set local role authenticated;
-select (public.bone_start(:'today', 'today') ->> 'run')::bigint as run5 \gset
+select (public.bone_start(:'today', 'today', p_set => 2) ->> 'run')::bigint as run5 \gset
 reset role;
 update public.bone_runs set started_at = now() - interval '300 seconds' where id = :'run5';
 select tests.sign_in(:'ann');
@@ -306,7 +314,7 @@ reset role;
 
 select tests.sign_in(:'bob');
 set local role authenticated;
-select (public.bone_start(:'today', 'free') ->> 'run')::bigint as brun \gset
+select (public.bone_start(:'today', 'free', p_set => 2) ->> 'run')::bigint as brun \gset
 select public.bone_ask(:'brun') as ask1 \gset
 select throws_ok(format('select public.bone_ask(%s)', :'brun'), 'You''ve asked your pack today.', 'One ask a day');
 reset role;
@@ -331,7 +339,7 @@ select throws_ok(format('select public.bone_shuffle(%s, %L, %L)', :'brun', '[]',
 reset role;
 select tests.sign_in(:'dan');
 set local role authenticated;
-select (public.bone_start(:'today', 'free') ->> 'run')::bigint as drun \gset
+select (public.bone_start(:'today', 'free', p_set => 2) ->> 'run')::bigint as drun \gset
 select public.bone_ask(:'drun') as ask2 \gset
 reset role;
 select tests.sign_in(:'ann');
