@@ -31,6 +31,8 @@ export interface BoneConfig {
   secPts: number;
   zoomiesS: number;
   goldenS: number;
+  // Free shuffles a pile when no pair is left (0397).
+  freeShuffles: number;
   goldenPrices: number[];
   packGoal: number;
   maxEach: number;
@@ -138,7 +140,8 @@ export const DEFAULT_BONE_CONFIG: BoneConfig = {
   comboCap: 5,
   secPts: 10,
   zoomiesS: 20,
-  goldenS: 30,
+  goldenS: 45,
+  freeShuffles: 1,
   goldenPrices: [100, 150, 250, 375, 500],
   packGoal: 1000,
   maxEach: 5,
@@ -153,6 +156,7 @@ function toConfig(c: any): BoneConfig {
     secPts: c?.sec_pts == null ? d.secPts : num(c.sec_pts),
     zoomiesS: num(c?.zoomies_s) || d.zoomiesS,
     goldenS: num(c?.golden_s) || d.goldenS,
+    freeShuffles: c?.free_shuffles == null ? d.freeShuffles : num(c.free_shuffles),
     goldenPrices: Array.isArray(c?.golden_prices) ? (c.golden_prices as unknown[]).map(num) : d.goldenPrices,
     packGoal: num(c?.pack_goal) || d.packGoal,
     maxEach: num(c?.max_each) || d.maxEach,
@@ -231,7 +235,7 @@ export interface BoneShuffle {
   golden: number;
   priceNext: number | null;
 }
-export async function shuffleBonePile(run: number, moves: Move[], kind: 'dig' | 'golden'): Promise<BoneShuffle> {
+export async function shuffleBonePile(run: number, moves: Move[], kind: 'dig' | 'golden' | 'free'): Promise<BoneShuffle> {
   const d = await rpc<any>('bone_shuffle', { p_run: run, p_moves: moves, p_kind: kind });
   return {
     faces: ((d?.faces ?? []) as unknown[]).map(num),

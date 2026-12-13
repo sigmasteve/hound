@@ -149,6 +149,8 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   // empty table). Whichever of the two finishes last puts the pile in.
   const ready = useRef(false);
   const play = useRef<Play | null>(null);
+  // Free shuffles used on this pile (0397).
+  const freeUsed = useRef(0);
   const passed = useRef<Set<string>>(new Set());
   const cfg: BoneConfig | null = st?.config ?? null;
 
@@ -221,6 +223,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
     setPhase('starting');
     try {
       const run = await startBonePile(mode, undefined, mode === 'today' ? level : undefined);
+      freeUsed.current = 0;
       setLvl(mode === 'today' ? run.level : null);
       play.current = {
         run,
@@ -280,6 +283,15 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       return;
     }
     if (freePairs(p.run.cells, p.faces, p.removed).length === 0) {
+      // No pair left (0397): a free shuffle first, Admin's number a pile, when
+      // a shuffle can help (two or more tiles free). Golden Bones are for time.
+      const loose = p.removed.filter((r, i) => !r && isFree(p.run.cells, p.removed, i)).length >= 2;
+      if (loose && freeUsed.current < (cfg?.freeShuffles ?? 0)) {
+        freeUsed.current += 1;
+        say('No pairs left: a free shuffle');
+        void reshuffle('free');
+        return;
+      }
       setStuck('pairs');
       setPhase('stuck');
     }
@@ -347,7 +359,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
     }
   };
 
-  const reshuffle = async (kind: 'dig' | 'golden') => {
+  const reshuffle = async (kind: 'dig' | 'golden' | 'free') => {
     const p = play.current;
     if (!p || busy) return;
     setBusy(true);
@@ -370,7 +382,12 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       setPhase('play');
       buzz('success');
     } catch (e) {
-      Alert.alert(kind === 'golden' ? 'No Golden Bone' : 'No Dig', e instanceof Error ? e.message : 'Try again.');
+      if (kind === 'free') {
+        // The server said no (no free shuffle left, or a pair it can see): the
+        // stuck card instead.
+        setStuck('pairs');
+        setPhase('stuck');
+      } else Alert.alert(kind === 'golden' ? 'No Golden Bone' : 'No Dig', e instanceof Error ? e.message : 'Try again.');
     } finally {
       setBusy(false);
     }

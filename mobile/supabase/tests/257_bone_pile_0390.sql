@@ -114,6 +114,9 @@ set local role authenticated;
 select throws_ok(format('select public.bone_start(%L, %L)', :'today', 'today'), 'Bone Pile is closed right now.', 'Off until Admin turns it on');
 reset role;
 update public.bone_config set enabled = true where id;
+-- 0396 made Hard 8 minutes and a Golden Bone +45 s: these checks keep the
+-- 6 minutes and 30 s they were written with.
+update public.bone_config set time_s = 360, golden_s = 30 where id;
 
 -- Ann has 9,000 steps today: 5 Sniffs (the cap), 4 Digs, no Zoomies.
 insert into public.daily_step_totals (user_id, day, steps) values (:'ann', :'today', 9000);
