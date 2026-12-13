@@ -604,9 +604,10 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
           {error && <Text style={styles.soft}>{error}</Text>}
           {!st && !error && <ActivityIndicator color={INK} />}
 
-          {/* Today's three piles (0393): the same for everyone, harder each
-              time; each opens once the one before is played. Your day is the
-              three bests added up. */}
+          {/* Today's three piles (0393): the same layouts for everyone, harder
+              each time (0395: a new layout each day, a fresh deal each start);
+              each opens once the one before is played. Your day is the three
+              bests added up. */}
           {st && st.piles.length > 0 && (
             <View style={styles.card}>
               <View style={styles.cardHead}>

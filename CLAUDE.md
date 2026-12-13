@@ -1110,15 +1110,19 @@ pile 2 from 18 (Bones and Paws), pile 3 and free play from all 36 groups
 before 0395 is asked to update, and `bone_runs.tile_set` keeps which set a run
 was dealt from. Three piles a day (0393;
 Steve, Dec 2026: "3 a day, with increasing difficulty ... the same 3 a day to
-standardize scoring and then randomized each day"): pile 1 Easy is one layer
-(60-72 tiles, 3 min), pile 2 Medium two (120-128, 5 min), pile 3 Hard the full
-144 (6 min) stacked up to 5 layers: piles 1 and 2 are the shapes capped
-(`'bone:1'`, `'paw:2'`, `bone_shape_map`), pile 3 and free play the tall shapes
-on the same footprints (`'doghouse+'`, `bone_tall_map`, 0395; Steve, Dec 2026:
-"I would Hard to have 4-5 layers, not only 3"; the old 3-layer full shapes
-only lay out runs dealt on them), each pile's shape and deal from the day's seed
-(`bone_day_piles`), the same for everyone, dealt by reverse play so they're
-always solvable. A pile opens once the one before has been played; any can be
+standardize scoring and then randomized each day"): pile 1 Easy is 1-2 layers
+(about 64-94 tiles, 3 min), pile 2 Medium 2-3 (122-136, 5 min), pile 3 Hard 4-5
+(138-144, 6 min). Each is a cap plus some of the next layer (0395; Steve, Dec
+2026: "Medium should be 2-3 layers, and Easy should be 1-2 layers. The
+randomness is what will entice users to come back"): `'bone:1~K'` is the bone
+capped at 1 with a tile on some of its higher spots, K a seed that picks which
+and how many (`bone_shape_map`); pile 3 is the tall shapes on the same
+footprints (`'doghouse+:4~K'`, `bone_tall_map`: up to 5 high; Steve: "I would
+Hard to have 4-5 layers, not only 3"), and free play the full tall shape. The
+day's seed picks each pile's shape and K (`bone_day_piles`), so the layouts are
+new every day and the same for everyone; every start deals the tiles fresh
+(Steve: "it reshuffles ... each time a new start occurs"), dealt by reverse
+play so every deal clears, and the best try on each pile counts. A pile opens once the one before has been played; any can be
 played again. Your day is your best on each pile added up (`bone_user_best`,
 `bone_day_bests`, the boards; All-time is each person's best day), friends race
 on the same pile (their best run on it, `levels`), and passing a friend is

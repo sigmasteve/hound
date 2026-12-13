@@ -16,6 +16,6 @@ export const BONE_HOW_TO: HowToGuide = {
     { icon: <TimerIcon size={20} color="#f08a24" weight="fill" />, text: 'Match fast for combos. Time left at the end adds to your score.' },
     { icon: <LightningIcon size={20} color="#2fa36b" weight="fill" />, text: 'Today’s Move points fill your bag: Sniff, Dig, Rewind, Fetch, Zoomies.' },
     { icon: <BoneIcon size={20} color="#e0a92e" weight="fill" />, text: 'Stuck? A Golden Bone shuffles and adds time, or ask your pack.' },
-    { icon: <TrophyIcon size={20} color="#e0a92e" weight="fill" />, text: 'Three piles a day, each harder, more kinds of tile. Friends race too.' },
+    { icon: <TrophyIcon size={20} color="#e0a92e" weight="fill" />, text: 'Three piles a day, each harder. Every try is a fresh deal.' },
   ],
 };

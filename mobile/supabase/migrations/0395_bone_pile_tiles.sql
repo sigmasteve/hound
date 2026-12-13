@@ -19,10 +19,17 @@
 --                free play all 36 groups, so the full pile has four of each
 --                type, two of each bonus group's pairs, like the real game.
 --                Still dealt by reverse play, so every pile can be cleared.
---   taller Hard  pile 3 and free play are the tall shapes ('doghouse+'):
---                the same footprints, 144 tiles, up to 5 layers (Steve: "I
---                would Hard to have 4-5 layers, not only 3"). Piles 1 and 2
---                stay on the old maps, capped at 1 and 2 layers.
+--   layers       Easy is 1-2 layers, Medium 2-3, Hard 4-5 (Steve: "Medium
+--                should be 2-3 layers, and Easy should be 1-2 layers. The
+--                randomness is what will entice users to come back"; "I would
+--                Hard to have 4-5 layers"): a cap and some of the next layer,
+--                'bone:1~K', K a seed picking which spots get the extra tile
+--                and how many. Hard is on new tall shapes ('doghouse+:4~K',
+--                the same footprints, up to 5 high); free play is the full
+--                tall shape. The day picks each pile's shape and K, so the
+--                layouts are new every day and the same for everyone.
+--   fresh deals  every start deals the tiles fresh (Steve: "it reshuffles
+--                ... each time a new start occurs"); the best try counts.
 --   the app      bone_start takes p_set (2, this set); an app from before
 --                draws nine pictures and matches only equal faces, so it's
 --                asked to update. bone_runs.tile_set keeps which set a run
@@ -101,6 +108,12 @@ declare
   row text;
   ch text;
   nr text;
+  k bigint;
+  pct int;
+  h int;
+  total int := 0;
+  lr int;
+  lc int;
 begin
   if tall then
     base := left(base, -1);
@@ -146,18 +159,44 @@ begin
   if cap_t = '' then
     return m;
   end if;
-  if cap_t !~ '^[1-5]$' then
+  -- 'N' caps every column at N. 'N~K' also stacks one more tile on some of
+  -- the spots that go higher (K a seed: which spots, and how many of them),
+  -- so the pile is N layers and some of the next: about 10-40% of the second
+  -- layer's spots on Easy (cap 1), 15-60% of the third's on Medium (cap 2),
+  -- 25-100% of the tall shapes' fifth on Hard (cap 4). An odd count gives
+  -- back the last extra tile, so it always deals.
+  if cap_t !~ '^[1-5](~[0-9]{1,9})?$' then
     return null;
   end if;
-  cap := cap_t::int;
-  foreach row in array m loop
+  cap := split_part(cap_t, '~', 1)::int;
+  if position('~' in cap_t) > 0 then
+    k := split_part(cap_t, '~', 2)::bigint;
+    pct := case cap when 1 then 10 + k % 31 when 2 then 15 + k % 46 else 25 + k % 76 end;
+  end if;
+  for r in 1 .. array_length(m, 1) loop
+    row := m[r];
     nr := '';
-    for i in 1 .. length(row) loop
-      ch := substr(row, i, 1);
-      nr := nr || case when ch ~ '^[0-9]$' and ch::int > cap then cap::text else ch end;
+    for c in 1 .. length(row) loop
+      ch := substr(row, c, 1);
+      if ch ~ '^[0-9]$' then
+        h := least(ch::int, cap);
+        if k is not null and ch::int > cap
+           and ((hashtext(k::text || ':' || r || ':' || c)::bigint % 100) + 100) % 100 < pct then
+          h := h + 1;
+          lr := r;
+          lc := c;
+        end if;
+        total := total + h;
+        nr := nr || h::text;
+      else
+        nr := nr || ch;
+      end if;
     end loop;
     out := out || nr;
   end loop;
+  if total % 2 = 1 and lr is not null then
+    out[lr] := overlay(out[lr] placing (substr(out[lr], lc, 1)::int - 1)::text from lc for 1);
+  end if;
   return out;
 end;
 $$;
@@ -515,6 +554,7 @@ declare
   t text;
   out jsonb := '[]'::jsonb;
   v_shape text;
+  v_lseed bigint;
 begin
   select * into c from public.bone_config where id;
   for i in reverse 3..2 loop
@@ -523,12 +563,16 @@ begin
     t := ord[i]; ord[i] := ord[j]; ord[j] := t;
   end loop;
   for lv in 1..3 loop
-    -- Pile 3 is the tall shape (0395: up to 5 layers).
-    v_shape := ord[lv] || case when lv < 3 then ':' || lv else '+' end;
+    -- Each pile's layout (0395): Easy one layer and some of a second, Medium
+    -- two and some of a third, Hard the tall shape's four and some of its
+    -- fifth. Which spots get the extra tile comes from the day, so the
+    -- layout is new every day and the same for everyone.
+    v_lseed := ((public.bone_day_seed(p_day) + lv * 1000003) % 1000000000 + 1000000000) % 1000000000;
+    v_shape := ord[lv] || case when lv < 3 then ':' || lv else '+:4' end || '~' || v_lseed;
     out := out || jsonb_build_array(jsonb_build_object(
       'level', lv,
       'shape', v_shape,
-      'seed', public.bone_day_seed(p_day) + lv * 1000003,
+      'seed', v_lseed,
       'time_s', case lv when 1 then c.time_1_s when 2 then c.time_2_s else c.time_s end,
       'types', public.bone_types_for(lv),
       'tiles', jsonb_array_length(public.bone_layout(v_shape))));
@@ -586,7 +630,9 @@ begin
     end if;
     select p into pile from jsonb_array_elements(public.bone_day_piles(p_day)) p where (p ->> 'level')::int = v_level;
     v_shape := pile ->> 'shape';
-    v_seed := (pile ->> 'seed')::bigint;
+    -- A fresh deal every start (0395; Steve: "it reshuffles ... each time a
+    -- new start occurs"): the day's layout, new tiles. Every deal clears.
+    v_seed := floor(random() * 2147483647)::bigint;
     v_time := (pile ->> 'time_s')::int;
     v_types := (pile ->> 'types')::int;
   else
