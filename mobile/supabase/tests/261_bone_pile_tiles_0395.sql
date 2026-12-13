@@ -1,7 +1,7 @@
 -- 0395: Bone Pile's 34-tile set: the faces and their groups, each pile's
 -- tile types, matching a season with a season, the app asked to update,
 -- Admin's numbers, and today's old runs started over.
-select plan(22);
+select plan(26);
 
 select tests.new_user('Boss', true) as boss \gset
 select tests.new_user('Ann') as ann \gset
@@ -31,6 +31,17 @@ select is(public.bone_deal('paw', 4242, 9), public.bone_deal('paw', 4242), 'Nine
 select ok((select bool_and(public.bone_group(f[s[2 * k + 1] + 1]) = public.bone_group(f[s[2 * k + 2] + 1]))
            from (select public.bone_deal(:'s3', :'d3', 36) as f, public.bone_solution(:'s3', :'d3', 36) as s) x, generate_series(0, 71) k),
   'Every pair in the solution is one group (a season with a season)');
+
+-- Pile 3 is tall: 144 tiles, up to 5 layers, on the same footprint as piles 1 and 2.
+select is(right(:'s3', 1), '+', 'Pile 3 is a tall shape');
+select is((select array_agg(jsonb_array_length(public.bone_layout(s)) order by s) from unnest(array['bone+', 'doghouse+', 'paw+']) s),
+  array[144, 144, 144], 'Each tall shape is 144 tiles');
+select is((select array_agg(distinct m) from (select s, max((e ->> 0)::int) + 1 as m from unnest(array['bone+', 'doghouse+', 'paw+']) s,
+             jsonb_array_elements(public.bone_layout(s)) e group by s) x), array[5], '... stacked 5 high');
+select is((select count(*)::int from unnest(array['bone', 'doghouse', 'paw']) s
+           where (select array_agg(distinct (e ->> 1) || ',' || (e ->> 2) order by (e ->> 1) || ',' || (e ->> 2)) from jsonb_array_elements(public.bone_layout(s || '+')) e)
+               = (select array_agg(distinct (e ->> 1) || ',' || (e ->> 2) order by (e ->> 1) || ',' || (e ->> 2)) from jsonb_array_elements(public.bone_layout(s || ':1')) e)),
+  3, '... on the same footprint as pile 1');
 
 -- A free pair of one group: two different seasons are one; a season and a treat aren't.
 select is(public.bone_free_pair(array[0, 5], array[34, 36], array[false, false]), array[1, 2], 'Two seasons are a free pair');

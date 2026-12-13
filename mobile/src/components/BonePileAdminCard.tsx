@@ -128,7 +128,7 @@ export function BonePileAdminCard({ onLoaded }: { onLoaded?: (d: BoneOverview) =
           <Text style={text.h4}>Today’s piles</Text>
           {piles.map((x) => (
             <Text key={x.level} style={styles.note}>
-              {`Pile ${x.level} (${String(x.shape).replace(':', ' ')}, ${x.tiles} tiles): ${x.players} played, ${x.cleared} cleared, average best ${Number(x.avg).toLocaleString()}`}
+              {`Pile ${x.level} (${String(x.shape).replace(':', ' ').replace('+', ' tall')}, ${x.tiles} tiles): ${x.players} played, ${x.cleared} cleared, average best ${Number(x.avg).toLocaleString()}`}
             </Text>
           ))}
         </Card>

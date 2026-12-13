@@ -19,6 +19,10 @@
 --                free play all 36 groups, so the full pile has four of each
 --                type, two of each bonus group's pairs, like the real game.
 --                Still dealt by reverse play, so every pile can be cleared.
+--   taller Hard  pile 3 and free play are the tall shapes ('doghouse+'):
+--                the same footprints, 144 tiles, up to 5 layers (Steve: "I
+--                would Hard to have 4-5 layers, not only 3"). Piles 1 and 2
+--                stay on the old maps, capped at 1 and 2 layers.
 --   the app      bone_start takes p_set (2, this set); an app from before
 --                draws nine pictures and matches only equal faces, so it's
 --                asked to update. bone_runs.tile_set keeps which set a run
@@ -33,6 +37,131 @@ alter table public.bone_runs add column if not exists tile_set int not null defa
 alter table public.bone_config add column if not exists types_1 int not null default 9 check (types_1 between 9 and 36);
 alter table public.bone_config add column if not exists types_2 int not null default 18 check (types_2 between 9 and 36);
 alter table public.bone_config add column if not exists types_3 int not null default 36 check (types_3 between 9 and 36);
+
+-- Pile 3's shapes, taller (Steve, Dec 2026: "I would Hard to have 4-5 layers,
+-- not only 3"): the same footprints as piles 1 and 2's (so those stay as they
+-- are), 144 tiles, stacked up to 5 high: the doghouse's roof and the middle of its
+-- wall, the bone's knuckles, the paw's toes and pad. Named with a '+'
+-- ('doghouse+'); the old full shapes still lay out the runs dealt on them.
+create or replace function public.bone_tall_map(p_base text)
+returns text[]
+language sql
+immutable
+as $$
+  select case p_base
+    when 'doghouse' then array[
+      '.....55.....',
+      '....4554....',
+      '...234432...',
+      '..12344321..',
+      '.1122222211.',
+      '.1123443211.',
+      '.1122222211.',
+      '.122....221.',
+      '.121....121.',
+      '.111....111.']
+    when 'bone' then array[
+      '.12......21.',
+      '2332....2332',
+      '2453....3542',
+      '.2111111112.',
+      '...111111...',
+      '...111111...',
+      '.2111111112.',
+      '2453....3542',
+      '2332....2332',
+      '.12......21.']
+    when 'paw' then array[
+      '..33....33..',
+      '.2552..2552.',
+      '..33....33..',
+      '............',
+      '12..1221..21',
+      '23.124421.32',
+      '12.135531.21',
+      '...124421...',
+      '...123321...',
+      '....1221....']
+  end;
+$$;
+revoke execute on function public.bone_tall_map(text) from public, anon, authenticated;
+
+create or replace function public.bone_shape_map(p_shape text)
+returns text[]
+language plpgsql
+immutable
+as $$
+declare
+  base text := split_part(coalesce(p_shape, ''), ':', 1);
+  tall boolean := right(base, 1) = '+';
+  cap_t text := split_part(coalesce(p_shape, ''), ':', 2);
+  cap int;
+  m text[];
+  out text[] := '{}';
+  row text;
+  ch text;
+  nr text;
+begin
+  if tall then
+    base := left(base, -1);
+  end if;
+  m := case when tall then public.bone_tall_map(base) else case base
+    when 'doghouse' then array[
+      '.....33.....',
+      '....3333....',
+      '...233332...',
+      '..23333332..',
+      '.1222222221.',
+      '.1223333221.',
+      '.1232222321.',
+      '.123....321.',
+      '.122....221.',
+      '.111....111.']
+    when 'bone' then array[
+      '.22......22.',
+      '2332....2332',
+      '2332....2332',
+      '.2111111112.',
+      '...222222...',
+      '...222222...',
+      '.2111111112.',
+      '2332....2332',
+      '2332....2332',
+      '.22......22.']
+    when 'paw' then array[
+      '..22....22..',
+      '.2332..2332.',
+      '..22....22..',
+      '............',
+      '22..2222..22',
+      '33.233332.33',
+      '22.233332.22',
+      '...233332...',
+      '...233332...',
+      '....2222....']
+  end end;
+  if m is null then
+    return null;
+  end if;
+  if cap_t = '' then
+    return m;
+  end if;
+  if cap_t !~ '^[1-5]$' then
+    return null;
+  end if;
+  cap := cap_t::int;
+  foreach row in array m loop
+    nr := '';
+    for i in 1 .. length(row) loop
+      ch := substr(row, i, 1);
+      nr := nr || case when ch ~ '^[0-9]$' and ch::int > cap then cap::text else ch end;
+    end loop;
+    out := out || nr;
+  end loop;
+  return out;
+end;
+$$;
+revoke execute on function public.bone_shape_map(text) from public, anon, authenticated;
 
 -- Which tiles match: the 34 types each their own group, the four seasons one
 -- group (34), the four treats another (35).
@@ -394,7 +523,8 @@ begin
     t := ord[i]; ord[i] := ord[j]; ord[j] := t;
   end loop;
   for lv in 1..3 loop
-    v_shape := ord[lv] || case when lv < 3 then ':' || lv else '' end;
+    -- Pile 3 is the tall shape (0395: up to 5 layers).
+    v_shape := ord[lv] || case when lv < 3 then ':' || lv else '+' end;
     out := out || jsonb_build_array(jsonb_build_object(
       'level', lv,
       'shape', v_shape,
@@ -465,6 +595,10 @@ begin
     end if;
     v_shape := coalesce(p_shape, (array['doghouse', 'bone', 'paw'])[1 + floor(random() * 3)::int]);
     v_seed := floor(random() * 2147483647)::bigint;
+    -- Free play's full shapes are the tall ones (0395).
+    if position(':' in v_shape) = 0 and right(v_shape, 1) <> '+' then
+      v_shape := v_shape || '+';
+    end if;
   end if;
   v_faces := public.bone_deal(v_shape, v_seed, v_types);
   insert into public.bone_runs (user_id, day, mode, shape, seed, faces, removed, base_s, time_s, rules, level, tile_set)

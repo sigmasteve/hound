@@ -243,7 +243,7 @@ select is((select time_s from public.bone_runs where id = :'run4'), 360 + 150, '
 select tests.sign_in(:'cat');
 set local role authenticated;
 select public.bone_start(:'today', 'free', 'bone', p_set => 2) as c1 \gset
-select is(:'c1'::jsonb ->> 'shape', 'bone', 'Free play on the shape you pick');
+select is(:'c1'::jsonb ->> 'shape', 'bone+', 'Free play on the shape you pick (its tall pile, 0395)');
 select throws_ok(format('select public.bone_shuffle(%s, %L, %L)', :'c1'::jsonb ->> 'run', '[]', 'dig'), 'No Digs left today.', 'No Digs without Move points');
 reset role;
 

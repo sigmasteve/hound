@@ -1112,8 +1112,11 @@ was dealt from. Three piles a day (0393;
 Steve, Dec 2026: "3 a day, with increasing difficulty ... the same 3 a day to
 standardize scoring and then randomized each day"): pile 1 Easy is one layer
 (60-72 tiles, 3 min), pile 2 Medium two (120-128, 5 min), pile 3 Hard the full
-144 (6 min): the same shapes capped (`'bone:1'`, `'paw:2'`; no cap is the full
-one, `bone_shape_map`), each pile's shape and deal from the day's seed
+144 (6 min) stacked up to 5 layers: piles 1 and 2 are the shapes capped
+(`'bone:1'`, `'paw:2'`, `bone_shape_map`), pile 3 and free play the tall shapes
+on the same footprints (`'doghouse+'`, `bone_tall_map`, 0395; Steve, Dec 2026:
+"I would Hard to have 4-5 layers, not only 3"; the old 3-layer full shapes
+only lay out runs dealt on them), each pile's shape and deal from the day's seed
 (`bone_day_piles`), the same for everyone, dealt by reverse play so they're
 always solvable. A pile opens once the one before has been played; any can be
 played again. Your day is your best on each pile added up (`bone_user_best`,
