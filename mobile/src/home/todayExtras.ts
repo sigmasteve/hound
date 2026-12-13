@@ -169,7 +169,14 @@ export type TodayTap =
   | 'ring_fasting'
   | 'ring_goals'
   | 'ring_rank'
-  | 'ring_stats';
+  | 'ring_stats'
+  // 0400: a section on Today opened or closed by its label.
+  | 'section_open_hound'
+  | 'section_open_move'
+  | 'section_open_games'
+  | 'section_close_hound'
+  | 'section_close_move'
+  | 'section_close_games';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

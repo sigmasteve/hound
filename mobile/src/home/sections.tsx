@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { HeartbeatIcon, LightningIcon, PawPrintIcon, TrophyIcon } from 'phosphor-react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { CaretDownIcon, HeartbeatIcon, LightningIcon, PawPrintIcon, TrophyIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -66,7 +66,63 @@ export function SectionLabel({ kind, text, style }: { kind: SectionKind; text: s
   );
 }
 
+// A section's label as the way to open and close it (sectionOpen.ts): the
+// label, then, when closed, one line of what's inside (`summary`), and a caret
+// that turns as it opens. `right` sits before the caret while open (the Move
+// board's place, Your games' count). A tap anywhere on the row toggles.
+export function SectionHead({
+  kind,
+  text,
+  open,
+  onToggle,
+  summary,
+  right,
+  summaryColor,
+}: {
+  kind: SectionKind;
+  text: string;
+  open: boolean;
+  onToggle: () => void;
+  summary?: string | null;
+  right?: React.ReactNode;
+  summaryColor?: string;
+}) {
+  const { colors, mode } = useTheme();
+  const c = sectionColor(kind, mode);
+  return (
+    <View style={s.head}>
+      <Pressable
+        onPress={onToggle}
+        hitSlop={8}
+        style={s.headTap}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${text}${!open && summary ? `. ${summary}` : ''}. ${open ? 'Close' : 'Open'}`}
+      >
+        <SectionLabel kind={kind} text={text} />
+        <View style={{ flex: 1 }} />
+        {!open && summary ? (
+          <Text style={[s.summary, { color: summaryColor ?? withAlpha(colors.text, 0.7) }]} numberOfLines={1}>
+            {summary}
+          </Text>
+        ) : null}
+        {open ? null : <CaretDownIcon size={14} color={c} weight="bold" />}
+      </Pressable>
+      {open && right}
+      {open && (
+        <Pressable onPress={onToggle} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Close ${text}`} style={s.caret}>
+          <CaretDownIcon size={14} color={c} weight="bold" style={{ transform: [{ rotate: '180deg' }] }} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
+  summary: { fontSize: 13, fontFamily: font.body, flexShrink: 1, maxWidth: '55%' },
+  caret: { paddingLeft: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
   chip: { width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   text: { fontSize: 12, letterSpacing: 0.8, fontFamily: font.heading, flexShrink: 1 },

@@ -79,6 +79,7 @@ import { flagOf, getMyMoveRankCountry, ordinal as ordinalOf } from '../regional/
 import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type GamesPart, type YourGame } from '../home/YourGamesCard';
+import { useTodaySections, type CollapsibleSection } from '../home/sectionOpen';
 import { FIRST_TOUR_EXTRAS, WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
 import { GameHoldMenu } from '../home/GameHoldMenu';
 import { ReorderRows } from '../home/ReorderRows';
@@ -3468,9 +3469,22 @@ export function HomeScreen({
   const trailState = useFetchTrailState();
   // Bone Pile (0390) joins them, three across, while it's open.
   const boneToday = useBonePileToday();
+  // Today's sections open and close by their label, closed to start (Steve,
+  // Dec 2026: "always show Your Day and make the other cards collapsible";
+  // home/sectionOpen.ts). A tour that points inside one opens it while it
+  // shows: the new account's tour opens all three, a What's new tour the ones
+  // its steps are in (Your games' row and icons, the Move board).
+  const sections = useTodaySections();
+  const wnCandidate = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id) && whatsNewTurn(t.id)) ?? null : null;
+  const forcedOpen = new Set<CollapsibleSection>(
+    tourOn ? ['hound', 'move', 'games'] : (wnCandidate?.steps ?? []).flatMap((st) => (st.key.startsWith('games') ? ['games' as const] : st.key === 'board' ? ['move' as const] : [])),
+  );
+  const isOpen = (k: CollapsibleSection) => forcedOpen.has(k) || sections.open(k);
   const kennelTrail =
     kennel && trailState.open && trailState.st ? (
       <KennelTrailPair
+        open={isOpen('hound')}
+        onToggle={() => sections.toggle('hound')}
         kennel={kennel}
         profile={houndProfile}
         st={trailState.st}
@@ -3567,7 +3581,7 @@ export function HomeScreen({
   const wnShown = useRef<string | null>(null);
   // One tour per open: the next waits for Hound to come back to the front.
   useWhatsNewOpen();
-  const wnTour = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id) && whatsNewTurn(t.id)) ?? null : null;
+  const wnTour = wnCandidate;
   const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => tourRects[st.key]) : [];
   const wnShowing =
     !!wnTour &&
@@ -3811,7 +3825,7 @@ export function HomeScreen({
   // engagement and it allows them hit collect and see a streak").
   const moveBoard = !checkin?.collected ? null : checkin.today ? (
     <View onLayout={tourMark('board', true)}>
-      <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+      <MoveBoardToday state={checkin} open={isOpen('move')} onToggle={() => sections.toggle('move')} onOpen={() => onOpenAction(['MoveRank', undefined])} />
     </View>
   ) : null;
 
@@ -4183,6 +4197,8 @@ export function HomeScreen({
         {/* Your games (Steve, Dec 2026, version i): Up next and Challenges in one card. */}
         <View onLayout={tourMark('games', true)}>
         <YourGamesCard
+          open={isOpen('games')}
+          onToggle={() => sections.toggle('games')}
           games={yourGames}
           running={Math.max(0, activeCount - hiddenIds.size)}
           turns={needsMuted ? 0 : turnGroups.length}
