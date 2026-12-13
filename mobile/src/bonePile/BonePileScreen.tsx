@@ -142,7 +142,12 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const [dareOpen, setDareOpen] = useState(false);
   const [view, setView] = useState({ w: 0, h: 0 });
   // The 3D world mounts with the game; the pile goes in once it has drawn.
-  const [ready, setReady] = useState(false);
+  // A ref, not state: start() reads it after its await, when a state value
+  // from the render it began in would be stale (Steve's mom, Dec 2026: the
+  // 3D world was ready before the deal came back, so start() read "not
+  // ready", skipped setPile, and onReady had already run with no pile: an
+  // empty table). Whichever of the two finishes last puts the pile in.
+  const ready = useRef(false);
   const play = useRef<Play | null>(null);
   const passed = useRef<Set<string>>(new Set());
   const cfg: BoneConfig | null = st?.config ?? null;
@@ -210,6 +215,9 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   // ── Starting ──
   const start = async (mode: 'today' | 'free', level?: number) => {
     if (!HAS_3D) return void openStoreForUpdate();
+    // The last pile's run is gone before the world (re)mounts, so its onReady
+    // can't draw the old pile.
+    play.current = null;
     setPhase('starting');
     try {
       const run = await startBonePile(mode, undefined, mode === 'today' ? level : undefined);
@@ -236,7 +244,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       setGoldenUsed(0);
       setGoldenNext(cfg?.goldenPrices[0] ?? 100);
       setAsked(null);
-      if (ready) world.current?.setPile(run.cells, run.faces, play.current.removed);
+      if (ready.current) world.current?.setPile(run.cells, run.faces, play.current.removed);
       setPhase('play');
     } catch (e) {
       setPhase('home');
@@ -430,6 +438,13 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const deadEnd = !!p && p.removed.filter((r, i) => !r && isFree(p.run.cells, p.removed, i)).length < 2;
   const askFrom = st?.asks.find((a) => a.id === askId) ?? st?.asks[0] ?? null;
 
+  const inGame = phase === 'play' || phase === 'stuck' || phase === 'ending' || phase === 'starting';
+  // The world unmounts with the game: the next one is a new world, not ready
+  // until it says so.
+  useEffect(() => {
+    if (!inGame) ready.current = false;
+  }, [inGame]);
+
   if (!HAS_3D) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -442,8 +457,6 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       </SafeAreaView>
     );
   }
-
-  const inGame = phase === 'play' || phase === 'stuck' || phase === 'ending' || phase === 'starting';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -491,7 +504,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
               h={view.h}
               insets={{ top: 8, bottom: 8, left: 6, right: 6 }}
               onReady={() => {
-                setReady(true);
+                ready.current = true;
                 const q = play.current;
                 if (q) world.current?.setPile(q.run.cells, q.faces, q.removed);
               }}
