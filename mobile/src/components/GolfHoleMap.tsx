@@ -13,6 +13,9 @@ import type { GolfHole as Hole, GolfSpot } from '../challenges/golfApi';
 // your ball, and where the shot you've lined up lands. Tap to make it big.
 
 const HAZ: Record<string, string> = { water: '#3f8fd6', bunker: '#ecd9a0', trees: '#2b5f34', waste: '#c9b07a' };
+// An edge on each, so water and sand tell apart even small (Steve, Dec 2026:
+// "it's hard to see if it's water or sand traps on the mini-map").
+const HAZ_EDGE: Record<string, string> = { water: '#16508e', bunker: '#a8863e', trees: '#183d20', waste: '#8a7240' };
 
 export function GolfHoleMap({
   hole,
@@ -80,7 +83,7 @@ export function GolfHoleMap({
         <Path d={g.fairway} fill="#6cb456" />
         {hole.hazards.map((z, i) => {
           const c = P(z.d, z.lat);
-          return <Ellipse key={i} cx={c.x} cy={c.y} rx={Math.max(1.5, z.rl * k)} ry={Math.max(1.5, z.rd * k)} fill={HAZ[z.type] ?? '#888'} />;
+          return <Ellipse key={i} cx={c.x} cy={c.y} rx={Math.max(2.5, z.rl * k)} ry={Math.max(2.5, z.rd * k)} fill={HAZ[z.type] ?? '#888'} stroke={HAZ_EDGE[z.type] ?? '#555'} strokeWidth={big ? 1.4 : 1} />;
         })}
         <Circle cx={green.x} cy={green.y} r={Math.max(3, hole.green.r * k)} fill="#8fd47a" stroke="#4f9a44" strokeWidth={0.8} />
         <Rect x={tee.x - 4} y={tee.y - 3} width={8} height={6} rx={1} fill="#9fd88c" />

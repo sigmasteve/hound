@@ -99,6 +99,10 @@ export interface GolfView {
   // The putt's line, to draw as dots (the slingshot's aim).
   puttLine: GolfSpot[] | null;
   holed: boolean;
+  // A finger is down lining up a full shot: the camera goes out over where
+  // it lands (Steve, Dec 2026: "make it like Hound Range where the camera
+  // follows the aiming ... it's hard to see if it's water or sand traps").
+  aiming?: boolean;
 }
 
 export interface GolfSponsor3D {
@@ -271,9 +275,13 @@ export class GolfWorld {
         color: '#ffe066',
         transparent: true,
         opacity: 0.9,
+        // Drawn over the water and sand it may land in, so you see it's in.
+        depthTest: false,
+        depthWrite: false,
       }),
     );
     this.landing.rotation.x = -Math.PI / 2;
+    this.landing.renderOrder = 10;
     // A beam of light over where it should land, so it shows from the tee.
     this.beam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.7, 0.7, 9, 16, 1, true),
@@ -897,6 +905,19 @@ export class GolfWorld {
       const ey = this.gy(eye);
       want.set(X(eye.lat - fl * back), ey + 1.6 + dist * 0.22, eye.d - fd * back);
       look.set(X(eye.lat + fl * dist * 0.7), this.ground(eye.d + fd * dist * 0.7, eye.lat + fl * dist * 0.7), eye.d + fd * dist * 0.7);
+    } else if (v.aiming && v.plan && !v.plan.putt) {
+      // Lining up a full shot (like Hound Range's aim): up and out over the
+      // spot it lands, looking down at it, so the bunker or the water there
+      // shows; back behind the ball once the finger lifts.
+      const to = v.plan.to;
+      const c = Math.max(1, Math.hypot(to.d - eye.d, to.lat - eye.lat));
+      const ud = (to.d - eye.d) / c;
+      const ul = (to.lat - eye.lat) / c;
+      const back = Math.min(70, Math.max(22, c * 0.42));
+      const cam = { d: to.d - ud * back, lat: to.lat - ul * back };
+      const gy = Math.max(this.gy(cam), this.gy(to), this.gy(eye));
+      want.set(X(cam.lat), gy + 9 + c * 0.1, cam.d);
+      look.set(X(to.lat + ul * 5), this.gy(to), to.d + ud * 5);
     } else {
       // High enough behind to see the fairway open out toward the pin.
       // Over the ground behind, and never under the land between.
