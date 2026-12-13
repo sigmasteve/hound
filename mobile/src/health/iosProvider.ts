@@ -629,6 +629,21 @@ export const iosHealthProvider: HealthProvider = {
     const s = await orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierRestingHeartRate', 'count/min'), undefined);
     return s ? Math.round(s.quantity) : null;
   },
+
+  async getRestingHeartRates(days: number): Promise<{ at: number; bpm: number }[]> {
+    const endDate = new Date();
+    const startDate = new Date(endDate.getTime() - days * 86400000);
+    const samples = await orDefault(
+      queryQuantitySamples('HKQuantityTypeIdentifierRestingHeartRate', {
+        limit: 0,
+        ascending: true,
+        unit: 'count/min',
+        filter: { date: { startDate, endDate } },
+      }),
+      [],
+    );
+    return samples.map((s) => ({ at: s.startDate.getTime(), bpm: s.quantity }));
+  },
 };
 
 function dateKey(d: Date): string {

@@ -506,6 +506,16 @@ export const androidHealthProvider: HealthProvider = {
     return last ? Math.round(last.beatsPerMinute) : null;
   },
 
+  async getRestingHeartRates(days: number): Promise<{ at: number; bpm: number }[]> {
+    if (!HAS_HEART_RATE || !(await ensureInitialized())) return [];
+    const end = new Date();
+    const start = new Date(end.getTime() - days * 86400000);
+    const { records } = await orEmpty(
+      readRecords('RestingHeartRate', { timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() } }),
+    );
+    return records.map((r) => ({ at: new Date(r.time).getTime(), bpm: r.beatsPerMinute })).sort((a, b) => a.at - b.at);
+  },
+
   // Sleep (#494): nothing asks yet. READ_SLEEP left the manifest for
   // 1.2.0's Play release, so this returns false until it's back in
   // app.json with the feature that uses it.

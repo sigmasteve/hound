@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import type { HealthProvider, WorkoutSample } from '../health/types';
 import { phoneStepsBetween } from './loggedWorkouts';
 import { wantsEffort, workoutEffort, type WorkoutEffort } from './workoutEffort';
+import { REST_LONG_DAYS, restingFor } from './restingBaseline';
 import { wantsSignals } from '../health/workoutSignals';
 import { noteWorkoutSync } from './workoutSyncLog';
 
@@ -78,12 +79,22 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   if (health) {
     const since = Date.now() - STEPS_DAYS * 86400000;
     const recent = workouts.filter((w) => w.when.getTime() >= since && !!w.durationMin);
-    const rest = recent.some(wantsEffort) && health.getRestingHeartRate ? await health.getRestingHeartRate().catch(() => null) : null;
-    const walkSpm = rest ? await walkStepsPerMinute(client) : 60;
+    // Each workout's resting heart rate is a steady baseline of the
+    // readings before it started (restingBaseline.ts), not the latest one,
+    // so a new reading from a WHOOP or a watch doesn't move its points.
+    const scoring = recent.some(wantsEffort);
+    const readings = scoring && health.getRestingHeartRates
+      ? await health.getRestingHeartRates(REST_LONG_DAYS + STEPS_DAYS + 1).catch(() => [])
+      : [];
+    const latest = scoring && readings.length === 0 && health.getRestingHeartRate
+      ? await health.getRestingHeartRate().catch(() => null)
+      : null;
+    const walkSpm = scoring && (readings.length > 0 || latest) ? await walkStepsPerMinute(client) : 60;
     for (const w of recent) {
       const e: Extra = {};
       const n = await phoneStepsBetween(health, w.when, new Date(w.when.getTime() + w.durationMin! * 60000));
       if (n !== null) e.steps_during = n;
+      const rest = wantsEffort(w) ? (readings.length > 0 ? restingFor(readings, w.when.getTime()) : latest) : null;
       if (rest && wantsEffort(w)) {
         const effort = await workoutEffort(health, w, rest, walkSpm).catch(() => null);
         if (effort) e.effort = effort;

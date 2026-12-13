@@ -130,6 +130,11 @@ export interface HealthProvider {
   saveWorkout?(w: WorkoutToSave): Promise<boolean>;
   // The latest resting heart rate Health has, or null.
   getRestingHeartRate?(): Promise<number | null>;
+  // Every resting heart rate reading from the last `days` days, oldest
+  // first, from every app that writes one (a WHOOP and a watch both do).
+  // Rides are scored against a steady baseline of these
+  // (workouts/restingBaseline.ts), not the latest one.
+  getRestingHeartRates?(days: number): Promise<{ at: number; bpm: number }[]>;
   // What Health knows about these workouts beyond name, miles and minutes
   // (0308, a diagnostic; see workoutSignals.ts), by workout id.
   getWorkoutSignals?(ids: string[]): Promise<Record<string, Record<string, unknown>>>;
