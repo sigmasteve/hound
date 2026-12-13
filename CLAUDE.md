@@ -1226,6 +1226,33 @@ challenge's own sponsor (0111/0203).
   and make the dunk for `dunk_config.car_pts`, 0 is off; with no sponsor the
   world draws a red HOUND car) and their message and link after a round
   (`finish`). The report counts car visits, jumps and dunks made over it.
+- A Global's prizes from its sponsor (0391; Steve, Dec 2026: "if a sponsor
+  wanted to reward a gift card to the winners ... or 15% off"): Bones prizes
+  stay Hound's; these are the sponsor's own, given as codes. Each prize
+  (`sponsor_prizes`, up to 12 a Global) is for places (1st, 2nd-3rd, Top 10
+  ...) or everyone who played, with what it is, how to use it, a link (the
+  sponsor's when blank), and a code each (`sponsor_prize_codes`, a pool Admin
+  pastes, one a line) or one code for all. Set under the sponsor in Create and
+  on the Global's sponsor button (`SponsorPrizesEditor` inside
+  `SponsorEditor`'s `withPrice`; `saveDraftGifts` after the Global and its
+  sponsor save). When the Global pays its places, a deferred trigger on
+  `challenges.places_paid_at` hands them out at commit
+  (`sponsor_prize_award`), so the game's places are written by then: the
+  places are `global_final_places` (the newer games' `<game>_players.place`,
+  Golf's `golf_positions`, the rest ranked as `pay_global_places` does; a new
+  game with its own pay and places joins its list), ties win every place
+  they're in, test accounts never. Each winner gets a push (`golf_notify`
+  kind 'prize'; `send-golf-notification` must be deployed with it). It runs
+  again on Admin's save, so a winner waiting for a code gets the next one
+  added, and an old Global's prizes go out when its winner first looks
+  (`my_sponsor_prizes`). The challenge page shows them before the end
+  (`SponsorPrizesCard`: a gift and a line a prize, under the sponsor line)
+  and, after, the winner's code to copy and "Use it" to the page
+  (`note_sponsor_prize`: seen, copy, visit). Admin → Overview → Games →
+  Sponsor prizes (`admin_sponsor_prizes_overview`: won, saw, copied, opened,
+  codes short) and Needs you when a Global ends within 3 days, or has ended,
+  short of codes; the sponsor's report and PDF get a line a Global (counts
+  only, never who won).
 - The report (0370, Steve, Dec 2026: "build the mechanisms to get to the
   reports easy for me, as well as make a shareable PDF"): one per sponsor,
   everything it's on together, every game's campaign and every Global
