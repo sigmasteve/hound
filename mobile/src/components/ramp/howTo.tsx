@@ -7,11 +7,11 @@ import type { HowToGuide } from '../HowToPlay';
 const C = '#7b6ee0';
 export const RAMP_HOW_TO: HowToGuide = {
   id: 'ramproll',
-  version: 1,
+  version: 2,
   title: 'How to play Ramp Roll',
   steps: [
-    { icon: <HandSwipeRightIcon size={20} color={C} weight="fill" />, text: 'Flick the ball up the lane. The yellow line shows your column.' },
-    { icon: <TargetIcon size={20} color="#e25d8f" weight="fill" />, text: 'Faster rolls land higher: 10 at the bottom, 50 at the top.' },
+    { icon: <HandSwipeRightIcon size={20} color={C} weight="fill" />, text: 'Flick the ball up the lane. The marker shows where it will land.' },
+    { icon: <TargetIcon size={20} color="#e25d8f" weight="fill" />, text: 'Swipe harder and it climbs; angle it to slide. Let go on your ring.' },
     { icon: <TrophyIcon size={20} color="#e0a92e" weight="fill" />, text: 'The corner pockets are worth 100. Off a side wall, it bounces in.' },
     { icon: <CalendarCheckIcon size={20} color={C} weight="fill" />, text: '9 balls a game. 1 game a day, +1 per 1,500 Move points, up to 3.' },
     { icon: <FireIcon size={20} color="#ff7a2f" weight="fill" />, text: 'Cardio Move points earn a hot ball (×2); strength a big ball.' },

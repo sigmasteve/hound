@@ -3,12 +3,12 @@ import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, StyleSheet
 import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeftIcon, ArrowUpIcon, CoinsIcon, LockSimpleIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, CoinsIcon, LockSimpleIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
 import { RAMP_HOW_TO } from '../components/ramp/howTo';
-import { FlickSurface } from '../components/FlickSurface';
+import { FlickSurface, type FlickTarget } from '../components/FlickSurface';
 import { R, RampArt, T, rampView } from '../components/ramp/RampArt';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -20,7 +20,8 @@ import { ordinal } from '../challenges/lanesApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { houndLookOf } from '../fetchTrail/houndLook';
-import { flick3DAngle, guide3D, ramp3DProjector, ramp3DTimes } from '../components/ramp/ramp3dGeom';
+import { aim3D, flick3DAngle, ramp3DProjector, ramp3DTimes } from '../components/ramp/ramp3dGeom';
+import { NOISE, RINGS, RING_VALUES, aimLabel, rampAim } from '../components/ramp/rampTarget';
 import type { Ramp3DProps } from '../components/ramp/Ramp3D';
 import type { RampView } from '../components/ramp/rampWorld';
 
@@ -256,18 +257,57 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
     const r = view3D ? flick3D(local) : flickToRoll(local, view ?? undefined);
     if (r) send(r.angle, r.speed, 'flick');
   };
-  const flickPath = (local: { x: number; y: number; t: number }[]) => {
+  // The live landing marker (Dec 2026; Steve: "the game mechanics doesn't
+  // match my angle"): while you drag, the ball's path up the lane, over the
+  // hop and onto the board, and a marker where it lands, from the server's
+  // own rule (rampAim, ramp_land before its wobble; the ellipse is the
+  // wobble). Swipe harder and it climbs the board; angle it and it slides
+  // across; let go when it's on the ring you want. Worked out once a move.
+  const aimRing = useRef<number | null>(null);
+  const aimMemo = useRef<{ key: string; v: { path: { x: number; y: number }[]; target: FlickTarget; ring: number } | null } | null>(null);
+  const aimOf = (local: { x: number; y: number; t: number }[]) => {
+    const last = local[local.length - 1];
+    const key = `${local.length}:${last?.t ?? 0}`;
+    if (aimMemo.current?.key === key) return aimMemo.current.v;
+    let v: { path: { x: number; y: number }[]; target: FlickTarget; ring: number } | null = null;
+    const big = perk === 'big';
+    const hot = perk === 'hot';
+    const colorOf = (ring: number, outcome: string) =>
+      outcome === 'short' || ring === 0 ? '#ff5a5a' : ring === 100 ? '#ffffff' : (RINGS[RING_VALUES.indexOf(ring)]?.color ?? '#ffd23f');
     if (view3D) {
       const r = flick3D(local);
-      return r ? guide3D(r.angle, view3D) : null;
+      const a = r ? aim3D(r.angle, r.speed, big, view3D) : null;
+      if (a) v = { path: a.path, target: { x: a.at.x, y: a.at.y, rx: a.rx, ry: a.ry, label: aimLabel(a, hot), color: colorOf(a.ring, a.outcome) }, ring: a.ring };
+    } else if (view) {
+      const r = flickToRoll(local, view);
+      if (r && r.hopX != null) {
+        const a = rampAim(r.angle, r.speed, big);
+        const xh = 0.5 + (r.angle / 100) * HOP_SPREAD;
+        const w = big ? 0.75 : 1;
+        const at = a.outcome === 'short' ? R(view, xh * 0.5 + 0.25, 0.5) : T(view, a.u, a.v);
+        const pu = T(view, a.u + NOISE.u * w, a.v);
+        const pv = T(view, a.u, a.v + NOISE.v * w);
+        const path = a.outcome === 'short' ? [R(view, 0.5, 0.95), at] : [R(view, 0.5, 0.95), R(view, xh, 0.02), at];
+        v = {
+          path,
+          target: {
+            x: at.x,
+            y: at.y,
+            rx: a.outcome === 'short' ? 14 : Math.max(10, Math.hypot(pu.x - at.x, pu.y - at.y)),
+            ry: a.outcome === 'short' ? 8 : Math.max(6, Math.hypot(pv.x - at.x, pv.y - at.y)),
+            label: aimLabel(a, hot),
+            color: colorOf(a.ring, a.outcome),
+          },
+          ring: a.ring,
+        };
+      }
     }
-    if (!view) return null;
-    const r = flickToRoll(local, view);
-    if (!r || r.hopX == null) return null;
-    const xh = 0.5 + (r.angle / 100) * HOP_SPREAD;
-    const u = (r.angle / 100) * 1.05;
-    return [R(view, 0.5, 0.95), R(view, xh, 0.02), T(view, u, 0.08), T(view, u, 0.98)];
+    aimMemo.current = { key, v };
+    aimRing.current = v ? v.ring : null;
+    return v;
   };
+  const flickPath = (local: { x: number; y: number; t: number }[]) => aimOf(local)?.path ?? null;
+  const flickTarget = (local: { x: number; y: number; t: number }[]) => aimOf(local)?.target ?? null;
 
   const pressMeters = () => {
     if (!canRoll) return;
@@ -308,6 +348,7 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
   const view3DNow = (): RampView => ({
     holding,
     perk,
+    aimRing: holding ? aimRing.current : null,
     play: playing && roll ? { roll, angle: rollAngle, speed: rollSpeed, perk: roll.perk, at: rollAt } : null,
     lit: phase === 'result' && roll && roll.ring > 0 ? roll.ring : null,
     score: shownScore,
@@ -376,10 +417,14 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
           enabled={ready}
           onFlick={onFlick}
           path={flickPath}
-          onDragging={setHolding}
+          target={flickTarget}
+          onDragging={(on) => {
+            if (!on) aimRing.current = null;
+            setHolding(on);
+          }}
           ballColor={perk === 'hot' ? '#ff7a2f' : '#c98a4a'}
           ballRadius={perk === 'big' ? 18 : 14}
-          hint={`Flick the ball up the lane · ball ${s.next.ball ?? 1} of 9`}
+          hint={`Flick it up: the marker shows where it lands · ball ${s.next.ball ?? 1} of 9`}
         />
         {banner && (
           <View style={styles.banner}>
@@ -390,35 +435,32 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
         {phase === 'ready' && howTo.open && <HowToPlayCard guide={RAMP_HOW_TO} onClose={howTo.close} />}
       </View>
 
+      {/* One row under the lane (Dec 2026; Steve: "it's really hard to see"):
+          Flick or Meters, the perks and the coins, so the lane gets the room. */}
       <View style={styles.controls}>
-        <View style={styles.row}>
-          <Text style={styles.small}>Roll with</Text>
+        <View style={[styles.row, { flexWrap: 'wrap', rowGap: 6 }]}>
           <View style={styles.seg}>
             {(['flick', 'meters'] as const).map((m) => (
-              <Pressable key={m} onPress={() => setMode(m)} style={[styles.segBtn, mode === m && styles.segOn]} accessibilityRole="button" accessibilityState={{ selected: mode === m }}>
+              <Pressable key={m} onPress={() => setMode(m)} style={[styles.segBtn, mode === m && styles.segOn]} accessibilityRole="button" accessibilityLabel={m === 'flick' ? 'Roll with a flick' : 'Roll with the meters'} accessibilityState={{ selected: mode === m }}>
                 <Text style={[styles.segText, mode === m && styles.segTextOn]}>{m === 'flick' ? 'Flick' : 'Meters'}</Text>
               </Pressable>
             ))}
           </View>
+          {s.perks.hot && canRoll && (
+            <Pressable onPress={() => setPerk(perk === 'hot' ? null : 'hot')} style={[styles.perk, perk === 'hot' && styles.perkHot]} accessibilityRole="button" accessibilityState={{ selected: perk === 'hot' }}>
+              <Text style={[styles.perkText, perk === 'hot' && { color: '#fff' }]}>Hot ball ×2{perk === 'hot' ? ' · on' : ''}</Text>
+            </Pressable>
+          )}
+          {s.perks.big && canRoll && (
+            <Pressable onPress={() => setPerk(perk === 'big' ? null : 'big')} style={[styles.perk, perk === 'big' && styles.perkBig]} accessibilityRole="button" accessibilityState={{ selected: perk === 'big' }}>
+              <Text style={[styles.perkText, perk === 'big' && { color: '#fff' }]}>Big ball{perk === 'big' ? ' · on' : ''}</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onOpenPrizes} style={styles.coins} accessibilityRole="button" accessibilityLabel={`${s.wallet} Paw Coins. Open the Prize Counter`}>
             <CoinsIcon size={16} color="#7a4d00" weight="fill" />
             <Text style={styles.coinsText}>{s.wallet.toLocaleString()}</Text>
           </Pressable>
         </View>
-        {(s.perks.hot || s.perks.big) && canRoll && (
-          <View style={styles.row}>
-            {s.perks.hot && (
-              <Pressable onPress={() => setPerk(perk === 'hot' ? null : 'hot')} style={[styles.perk, perk === 'hot' && styles.perkHot]} accessibilityRole="button" accessibilityState={{ selected: perk === 'hot' }}>
-                <Text style={[styles.perkText, perk === 'hot' && { color: '#fff' }]}>Hot ball ×2{perk === 'hot' ? ' · on' : ''}</Text>
-              </Pressable>
-            )}
-            {s.perks.big && (
-              <Pressable onPress={() => setPerk(perk === 'big' ? null : 'big')} style={[styles.perk, perk === 'big' && styles.perkBig]} accessibilityRole="button" accessibilityState={{ selected: perk === 'big' }}>
-                <Text style={[styles.perkText, perk === 'big' && { color: '#fff' }]}>Big ball{perk === 'big' ? ' · on' : ''}</Text>
-              </Pressable>
-            )}
-          </View>
-        )}
         <Text style={styles.note}>
           Game {Math.min(shownNo, 3)} · {s.gamesOpen} of 3 open
           {s.nextGameAt != null ? ` · ${Math.max(0, s.nextGameAt - s.points).toLocaleString()} more ${sw} opens the next` : ''}
@@ -431,17 +473,7 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
             {locked && <LockSimpleIcon size={22} color={withAlpha(colors.text, 0.5)} />}
             <Text style={styles.waitText}>{waitLine}</Text>
           </View>
-        ) : mode === 'flick' ? (
-          <View style={[styles.strip2, !ready && styles.padOff]} accessible accessibilityLabel={`Flick the ball up the lane, ball ${s.next.ball} of 9`}>
-            <View style={[styles.padBall, perk === 'hot' && { backgroundColor: '#ff7a2f' }]}>
-              <ArrowUpIcon size={20} color="#fff" weight="bold" />
-            </View>
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text style={styles.padTitle}>{phase === 'ready' ? `Flick the ball up the lane · ball ${s.next.ball} of 9` : 'Rolling…'}</Text>
-              <Text style={styles.small}>Grab it on the lane: direction aims, speed sets the power</Text>
-            </View>
-          </View>
-        ) : (
+        ) : mode === 'flick' ? null : (
           <View style={{ gap: 8 }}>
             <Meter label="Aim" value={phase === 'aim' ? aimAt(now - t0) : phase === 'ready' ? null : aim} min={-100} max={100} ticks={[-77, 0, 77]} styles={styles} colors={colors} />
             <Meter label="Power" value={phase === 'power' ? powerAt(now - t0) : null} min={0} max={100} green={[49, 61]} ticks={[83]} styles={styles} colors={colors} />
