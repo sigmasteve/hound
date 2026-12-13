@@ -20,6 +20,9 @@ update public.profiles set time_zone = 'UTC', alert_board_push_enabled = true wh
 update public.daily_reasons_config set push_from_hour = 0, push_to_hour = 24 where true;
 insert into public.friendships (requester_id, recipient_id, status) values (:'ann', :'bob', 'accepted');
 update public.bone_config set enabled = true where id;
+-- 0396 made Hard 8 minutes and a Golden Bone +45 s: these checks keep the
+-- 6 minutes and 30 s they were written with.
+update public.bone_config set time_s = 360, golden_s = 30 where id;
 select (now() at time zone 'utc')::date as today \gset
 
 -- Moves that clear a run's pile, p_dt ms apart (its own deal's solution:

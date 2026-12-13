@@ -1124,7 +1124,8 @@ was dealt from. Three piles a day (0393;
 Steve, Dec 2026: "3 a day, with increasing difficulty ... the same 3 a day to
 standardize scoring and then randomized each day"): pile 1 Easy is 1-2 layers
 (about 64-94 tiles, 3 min), pile 2 Medium 2-3 (122-136, 5 min), pile 3 Hard 4-5
-(138-144, 6 min). Each is a cap plus some of the next layer (0395; Steve, Dec
+(138-144, 8 min since 0397: Steve, Dec 2026, his mom and daughter couldn't
+get halfway through Hard without 3-4 Golden Bones). Each is a cap plus some of the next layer (0395; Steve, Dec
 2026: "Medium should be 2-3 layers, and Easy should be 1-2 layers. The
 randomness is what will entice users to come back"): `'bone:1~K'` is the bone
 capped at 1 with a tile on some of its higher spots, K a seed that picks which
@@ -1150,8 +1151,11 @@ when the pile's cleared (`scoreRun`, the server's rules). Special-ups from
 today's Move points, never for sale, 5 of each a day (Admin's rates): Sniff per
 1,000 (shows a pair), Dig per 2,000 (shuffles), Rewind per 500 strength (takes
 back a match), Fetch per 1,000 cardio (clears a pair), Zoomies at 10,000 (+20 s).
-Stuck or out of time: a Golden Bone (100, 150, 250, 375, 500 Bones, 5 a pile,
-shuffles and +30 s, the Bones packs one tap away) or Ask your pack (friends get a
+No pair left: a free shuffle first, automatically (0397, `bone_shuffle`
+'free', `bone_config.free_shuffles` a pile, 1, Admin's), so Golden Bones are
+for time. Stuck or out of time: a Golden Bone (100, 150, 250, 375, 500 Bones, 5 a pile,
+shuffles and +45 s since 0397, `golden_s`; each notes why it was bought, stuck or
+for the time, `golden_stuck` / `golden_time`, on Admin's card; the Bones packs one tap away) or Ask your pack (friends get a
 push; the first to tap gives you a Dig from their own bag, `bone_ask` /
 `bone_give`, once a day each way; a friend's Dig also adds the Golden Bone's
 seconds, `golden_s`, counted in `bone_limit_s` by `gift_used`, 0396; Steve,
