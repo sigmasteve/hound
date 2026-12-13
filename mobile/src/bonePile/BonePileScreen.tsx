@@ -411,6 +411,9 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   // ── Views ──
   const p = play.current;
   const left = phase === 'play' || phase === 'stuck' ? leftS() : 0;
+  // Fewer than two free tiles left (two stacked, say): no shuffle can help,
+  // so the pile can only end.
+  const deadEnd = !!p && p.removed.filter((r, i) => !r && isFree(p.run.cells, p.removed, i)).length < 2;
   const askFrom = st?.asks.find((a) => a.id === askId) ?? st?.asks[0] ?? null;
 
   if (!HAS_3D) {
@@ -525,7 +528,8 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
             const ahead = friends.find((f) => pairsAt(f.trace, elapsedMs()) > (p?.pairs ?? 0));
             return ahead ? <Text style={styles.stuckSub}>{ahead.name.split(' ')[0]} is {pairsAt(ahead.trace, elapsedMs()) - (p?.pairs ?? 0)} pairs ahead</Text> : null;
           })()}
-          {goldenNext != null && goldenUsed < (cfg?.goldenPrices.length ?? 5) ? (
+          {deadEnd && stuck === 'pairs' && <Text style={styles.stuckSub}>The last tiles are stacked: this pile ends here.</Text>}
+          {!(deadEnd && stuck === 'pairs') && goldenNext != null && goldenUsed < (cfg?.goldenPrices.length ?? 5) ? (
             <Pressable onPress={() => void reshuffle('golden')} disabled={busy} style={styles.golden} accessibilityRole="button">
               <BoneIcon size={20} color="#3a2a05" weight="fill" />
               <Text style={styles.goldenText}>
@@ -533,14 +537,14 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
               </Text>
             </Pressable>
           ) : null}
-          {!st?.askToday && asked == null && (
+          {!deadEnd && !st?.askToday && asked == null && (
             <Pressable onPress={() => void ask()} style={styles.askBtn} accessibilityRole="button">
               <Text style={styles.askText}>Ask your pack for a Dig</Text>
             </Pressable>
           )}
           {asked != null && <Text style={styles.stuckSub}>Asked your pack · waiting for a Dig…</Text>}
           <View style={{ flexDirection: 'row', gap: 16 }}>
-            {stuck === 'pairs' && (bag?.dig ?? 0) > 0 && (
+            {stuck === 'pairs' && !deadEnd && (bag?.dig ?? 0) > 0 && (
               <Pressable onPress={() => void reshuffle('dig')} hitSlop={8}>
                 <Text style={styles.link}>Use a Dig ({bag?.dig})</Text>
               </Pressable>
@@ -691,9 +695,18 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
             </View>
           ))}
           <View style={styles.card}>
-            <Line k={`${done.pairs} pairs`} v={(done.pairs * (cfg?.pairPts ?? 100)).toLocaleString()} />
-            <Line k={`Best combo ×${done.comboBest}`} v="" />
-            {done.cleared && <Line k={`Time left ${clock(done.timeLeftS)}`} v={(done.timeLeftS * (cfg?.secPts ?? 10)).toLocaleString()} />}
+            {(() => {
+              const base = done.pairs * (cfg?.pairPts ?? 100);
+              const time = done.cleared ? done.timeLeftS * (cfg?.secPts ?? 10) : 0;
+              const combo = Math.max(0, done.score - base - time);
+              return (
+                <>
+                  <Line k={`${done.pairs} pairs`} v={base.toLocaleString()} />
+                  {combo > 0 && <Line k={`Combos (best ×${done.comboBest})`} v={combo.toLocaleString()} />}
+                  {done.cleared && <Line k={`Time left ${clock(done.timeLeftS)}`} v={time.toLocaleString()} />}
+                </>
+              );
+            })()}
             <Line k="Score" v={done.score.toLocaleString()} strong />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
