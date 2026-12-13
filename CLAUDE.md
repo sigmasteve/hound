@@ -2323,7 +2323,12 @@ Inside the scroll, in order:
      name and one line ("Alfie is hungry", "5th of 8 today"). Right under
      Your day, above Up next, wherever Fetch Trail is open (a 1.3.0 build
      and Admin's switch, `useFetchTrailState`); the hound strip (6.) then
-     doesn't show. Taps count as `hound_strip` and `fetch_trail`.
+     doesn't show. Taps count as `hound_strip` and `fetch_trail`. With Bone
+     Pile open (0390, `useBonePileToday`) the row is "Your hound": the Kennel,
+     Fetch Trail and Bone Pile three across, each a third of the row so all
+     three show, in a row that scrolls for a game your hound gets later
+     (Steve, Dec 2026, option C of the "Today: the Kennel, Fetch Trail and
+     Bone Pile on one row" mock-up); Bone Pile's tap counts as `bone_pile`.
    - Your games (Steve, Dec 2026: Today was "overly crowded", the same
      games in Up next and in Challenges; version i of the mock-up's "Your
      games" row, claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY;

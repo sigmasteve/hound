@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
@@ -22,6 +22,12 @@ import { daysOld } from './HoundStrip';
 // badge; under it a name and one line. Only where Fetch Trail is open (a
 // 1.3.0 build and Admin's switch); otherwise Today keeps the hound strip
 // (HoundStrip) at the bottom, as before.
+//
+// With Bone Pile open (0390), the row is "Your hound": the Kennel, Fetch
+// Trail and Bone Pile three across, each a third of the row so all three show,
+// in a row that scrolls so a game your hound gets later has a place (Steve,
+// Dec 2026: "Build three across ... use option C, the 3 should still show up,
+// but scrolling will be possible").
 
 const MOOD: Record<Kennel['mood'], string> = {
   happy: 'is happy',
@@ -49,12 +55,15 @@ export function KennelTrailPair({
   st,
   onKennel,
   onTrail,
+  bone,
 }: {
   kennel: Kennel;
   profile: HoundProfile | null;
   st: FetchState;
   onKennel: () => void;
   onTrail: () => void;
+  // Bone Pile's tile: its line ("2nd of 12 today") and where a tap goes.
+  bone?: { line: string; onOpen: () => void } | null;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -64,21 +73,30 @@ export function KennelTrailPair({
   const birthday = !!profile?.isBirthday;
   const line = birthday ? 'It’s their birthday!' : age !== null && age < 3 ? `Meet ${kennel.name}` : `${kennel.name} ${MOOD[kennel.mood]}`;
   const trailLine = trailTileLine(st);
+  const [rowW, setRowW] = useState(0);
+  const three = !!bone;
+  // Three across: each tile a third of the row (two gaps of 8).
+  const tileW = three && rowW > 0 ? Math.floor((rowW - 16) / 3) : undefined;
+  const tileStyle = three ? [styles.tile, { flex: undefined, width: tileW ?? 110 }] : styles.tile;
 
-  return (
-    <View style={styles.row}>
+  const tiles = (
+    <>
       <Pressable
         onPress={onKennel}
-        style={({ pressed }) => [styles.tile, birthday && styles.party, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [tileStyle, birthday && styles.party, pressed && { opacity: 0.85 }]}
         accessibilityRole="button"
         accessibilityLabel={`Kennel. ${line}`}
       >
         <View style={[styles.pic, { backgroundColor: '#3b4a6b' }]} pointerEvents="none">
           <Svg width="100%" height="100%" viewBox="0 0 170 58" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
             <Rect y={42} width={170} height={16} fill="#4e7d45" />
-            <Polygon points="118,22 144,8 170,22" fill="#b5523b" />
-            <Rect x={121} y={22} width={46} height={24} fill="#d8b98a" />
-            <Rect x={138} y={30} width={12} height={16} rx={6} fill="#2b211c" />
+            {/* A third of the row shows only the middle ~110 of 170: the
+                doghouse moves in so it stays whole. */}
+            <G transform={three ? 'translate(-34 0)' : 'translate(0 0)'}>
+              <Polygon points="118,22 144,8 170,22" fill="#b5523b" />
+              <Rect x={121} y={22} width={46} height={24} fill="#d8b98a" />
+              <Rect x={138} y={30} width={12} height={16} rx={6} fill="#2b211c" />
+            </G>
           </Svg>
           <View style={styles.hound}>
             <HoundArt
@@ -110,7 +128,7 @@ export function KennelTrailPair({
 
       <Pressable
         onPress={onTrail}
-        style={({ pressed }) => [styles.tile, styles.trail, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [tileStyle, styles.trail, pressed && { opacity: 0.85 }]}
         accessibilityRole="button"
         accessibilityLabel={`Fetch Trail. ${trailLine}. Take ${kennel.name} for a run`}
       >
@@ -132,10 +150,12 @@ export function KennelTrailPair({
               <Circle cx={121} cy={31} r={2} />
               <Circle cx={121} cy={34} r={2} />
             </G>
-            <Rect x={128} y={6} width={36} height={16} rx={8} fill="#12261a" />
-            <SvgText x={146} y={17.5} fontSize={9.5} fontWeight="800" fill="#7fd39b" textAnchor="middle">
-              RUN
-            </SvgText>
+            <G transform={three ? 'translate(-30 0)' : 'translate(0 0)'}>
+              <Rect x={128} y={6} width={36} height={16} rx={8} fill="#12261a" />
+              <SvgText x={146} y={17.5} fontSize={9.5} fontWeight="800" fill="#7fd39b" textAnchor="middle">
+                RUN
+              </SvgText>
+            </G>
           </Svg>
         </View>
         <View style={styles.body}>
@@ -145,7 +165,61 @@ export function KennelTrailPair({
           </Text>
         </View>
       </Pressable>
+
+      {bone && (
+        <Pressable
+          onPress={bone.onOpen}
+          style={({ pressed }) => [tileStyle, styles.bone, pressed && { opacity: 0.85 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Bone Pile. ${bone.line}`}
+        >
+          <View style={styles.pic} pointerEvents="none">
+            <BonePileArt />
+          </View>
+          <View style={styles.body}>
+            <Text style={[styles.name, { color: '#f3f1e8' }]} numberOfLines={1}>
+              Bone Pile
+            </Text>
+            <Text style={[styles.line, { color: '#a9c7bc' }]} numberOfLines={1}>
+              {bone.line}
+            </Text>
+          </View>
+        </Pressable>
+      )}
+    </>
+  );
+
+  if (!three) return <View style={styles.row}>{tiles}</View>;
+  return (
+    <View style={{ gap: 6 }} onLayout={(e) => setRowW(Math.floor(e.nativeEvent.layout.width))}>
+      <Text style={styles.kicker}>YOUR HOUND</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {tiles}
+      </ScrollView>
     </View>
+  );
+}
+
+// Bone Pile's picture: a little stack of tiles on the felt.
+function BonePileArt() {
+  const tile = (x: number, y: number, face: string, k: number) => (
+    <G key={k}>
+      <Rect x={x + 1.5} y={y + 2} width={16} height={20} rx={3} fill="#b9893f" />
+      <Rect x={x} y={y} width={16} height={20} rx={3} fill="#fbf5e8" stroke="#d8c9a6" strokeWidth={0.6} />
+      <Circle cx={x + 8} cy={y + 10} r={4} fill={face} />
+    </G>
+  );
+  const faces = ['#c98a3a', '#6b5fd6', '#2fa36b', '#d1423a', '#e0559a', '#1f7fb8', '#e0a92e'];
+  const spots: [number, number][] = [
+    [46, 30], [63, 30], [80, 30], [97, 30], [114, 30],
+    [54, 14], [71, 14], [88, 14], [105, 14],
+    [66, 0], [83, 0],
+  ];
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 170 58" preserveAspectRatio="xMidYMid slice">
+      <Rect width={170} height={58} fill="#1d4d3d" />
+      {spots.map(([x, y], i) => tile(x - 6, y + 4, faces[i % faces.length], i))}
+    </Svg>
   );
 }
 
@@ -155,6 +229,8 @@ function makeStyles(colors: Palette) {
     tile: { flex: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surface },
     party: { borderWidth: 1.5, borderColor: '#e0a94f' },
     trail: { backgroundColor: '#1f3a2c', borderWidth: 1.5, borderColor: '#3f7a55' },
+    bone: { backgroundColor: '#0f2a24', borderWidth: 1.5, borderColor: '#2f6b54' },
+    kicker: { fontSize: 11, letterSpacing: 0.7, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
     pic: { height: 58, overflow: 'hidden' },
     hound: { position: 'absolute', left: 0, right: 0, top: 2, alignItems: 'center' },
     body: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 2 },
