@@ -13,6 +13,7 @@
 // ('wall': -1 or 1, 0345) is shown hitting that wall first.
 
 import type { RampLanding } from '../../challenges/rampApi';
+import { NOISE, rampAim, type AimOutcome } from './rampTarget';
 
 export const LANE_W = 1.5;
 export const LANE_LEN = 8;
@@ -38,15 +39,18 @@ export const boardPt = (u: number, v: number, lift = 0): V3 => [
   B0[2] + BX[2] * u * HW + BY[2] * v * BL + BN[2] * lift,
 ];
 export const onLaneAt = (x: number, z: number): V3 => [x, laneY(z) + BALL_R, z];
-export const READY: V3 = onLaneAt(0, 0.7);
+export const READY: V3 = onLaneAt(0, 4.9);
 // Where an angle crosses the hop (+x is the screen's left).
 export const hopX = (angle: number) => -(angle / 100) * HOP_SPREAD_3D * LANE_W;
 
 // ── The camera at the lane (rampWorld's resting camera) ──
 
-export const FOV_3D = 50;
-export const REST_POS: V3 = [0.55, 2.2, -2.0];
-export const REST_LOOK: V3 = [0.15, 1.65, 9.6];
+// Up and closer (Dec 2026; Steve: "it's really hard to see"): your target is
+// about half the view's width, not a quarter, and the ball waits a fifth of
+// the way up from the bottom, clear of the controls.
+export const FOV_3D = 36;
+export const REST_POS: V3 = [0, 3.0, 0.5];
+export const REST_LOOK: V3 = [0, 1.4, 9.4];
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -125,6 +129,56 @@ export function guide3D(angle: number, view: Ramp3DProjector): { x: number; y: n
   return out;
 }
 
+// The live landing marker (Dec 2026): the flick so far, up the lane, over
+// the hop and onto the board where it lands (rampAim: the server's rule
+// before its wobble), with the wobble's ellipse round that spot. A flick
+// too soft to reach the hop stops on the lane.
+export interface Aim3D {
+  path: { x: number; y: number }[];
+  at: { x: number; y: number };
+  rx: number;
+  ry: number;
+  ring: number;
+  outcome: AimOutcome;
+}
+export function aim3D(angle: number, speed: number, big: boolean, view: Ramp3DProjector): Aim3D | null {
+  const a = rampAim(angle, speed, big);
+  const path: { x: number; y: number }[] = [];
+  const xh = hopX(angle);
+  if (a.outcome === 'short') {
+    const zEnd = READY[2] + (HOP_Z - READY[2]) * Math.max(0.15, Math.min(0.85, speed / 22));
+    for (let i = 0; i <= 12; i++) {
+      const z = READY[2] + (zEnd - READY[2]) * (i / 12);
+      const p = view.toScreen([READY[0] + (xh - READY[0]) * ((z - READY[2]) / (HOP_Z - READY[2])), laneY(z) + 0.02, z]);
+      if (p) path.push(p);
+    }
+    const at = path[path.length - 1];
+    return at ? { path, at, rx: 14, ry: 8, ring: 0, outcome: 'short' } : null;
+  }
+  for (let i = 0; i <= 12; i++) {
+    const f = i / 12;
+    const z = READY[2] + (HOP_Z - READY[2]) * f;
+    const p = view.toScreen([READY[0] + (xh - READY[0]) * f, laneY(z) + 0.02, z]);
+    if (p) path.push(p);
+  }
+  const hop: V3 = [xh, laneY(HOP_Z) + 0.15, HOP_Z];
+  const land = boardPt(Math.max(-1, Math.min(1, a.u)), Math.max(0, Math.min(1, a.v)), 0.05);
+  for (let i = 1; i <= 10; i++) {
+    const k = i / 10;
+    const lift = Math.sin(Math.PI * k) * 0.45;
+    const p = view.toScreen([hop[0] + (land[0] - hop[0]) * k, hop[1] + (land[1] - hop[1]) * k + lift, hop[2] + (land[2] - hop[2]) * k]);
+    if (p) path.push(p);
+  }
+  const at = view.toScreen(land);
+  if (!at) return null;
+  const w = big ? 0.75 : 1;
+  const pu = view.toScreen(boardPt(Math.max(-1, Math.min(1, a.u)) + NOISE.u * w, Math.max(0, Math.min(1, a.v)), 0.05));
+  const pv = view.toScreen(boardPt(Math.max(-1, Math.min(1, a.u)), Math.max(0, Math.min(1, a.v)) + NOISE.v * w, 0.05));
+  const rx = pu ? Math.max(10, Math.hypot(pu.x - at.x, pu.y - at.y)) : 16;
+  const ry = pv ? Math.max(6, Math.hypot(pv.x - at.x, pv.y - at.y)) : 10;
+  return { path, at, rx, ry, ring: a.ring, outcome: a.outcome };
+}
+
 // ── The replay ──
 
 export interface Roll3D {
@@ -146,7 +200,9 @@ export function ramp3DTimes(r: Roll3D, angle: number, speed: number) {
   if (r.landing.outcome === 'short') return { up: SHORT, fly: 0, settle: 0, total: SHORT };
   const vel = 5 + speed * 0.1;
   const xh = hopX(angle);
-  const up = (Math.hypot(xh - READY[0], HOP_Z - READY[2]) / vel) * 1000;
+  // The run up the lane is shorter since the ball waits nearer the hop: a
+  // little slower over it, so it still reads as a roll.
+  const up = (Math.hypot(xh - READY[0], HOP_Z - READY[2]) / (vel * 0.55)) * 1000;
   const f = firstOf(r.landing);
   const fly = Math.max(420, (dist([xh, laneY(HOP_Z), HOP_Z], boardPt(f.u, f.v)) / (vel * 0.8)) * 1000);
   return { up, fly, settle: SETTLE, total: up + fly + SETTLE };

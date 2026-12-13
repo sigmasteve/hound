@@ -26,6 +26,8 @@ export interface RampView {
   play: { roll: Roll3D; angle: number; speed: number; perk: 'hot' | 'big' | null; at: number } | null;
   // The ring to light up (the result).
   lit: number | null;
+  // While you drag: the ring the live marker is on (0 off the rings).
+  aimRing?: number | null;
   // The LED line: this game's score and the next ball.
   score: number;
   ballNo: number | null;
@@ -125,7 +127,7 @@ export class RampWorld {
     R.add(edge);
     this.hound = makeHound3D(look);
     this.hound.g.scale.setScalar(0.62);
-    this.hound.g.position.set(1.12, 0.57, 2.2);
+    this.hound.g.position.set(1.08, 0.57, READY[2] + 0.9);
     this.hound.g.rotation.y = -0.45;
     R.add(this.hound.g);
 
@@ -175,7 +177,7 @@ export class RampWorld {
       for (const ax of [-0.35, 0, 0.35]) {
         const a = new THREE.Mesh(arrow, pink);
         a.rotation.x = -Math.PI / 2 + tilt;
-        a.position.set(ax, laneY(1.6) + 0.005, 1.6);
+        a.position.set(ax, laneY(5.9) + 0.005, 5.9);
         g.add(a);
       }
       const dotG = new THREE.CircleGeometry(0.035, 12);
@@ -183,7 +185,7 @@ export class RampWorld {
       for (const dx of [-0.45, -0.15, 0.15, 0.45]) {
         const d = new THREE.Mesh(dotG, cyan);
         d.rotation.x = -Math.PI / 2 + tilt;
-        d.position.set(dx, laneY(3.4) + 0.005, 3.4);
+        d.position.set(dx, laneY(6.9) + 0.005, 6.9);
         g.add(d);
       }
     }
@@ -239,7 +241,8 @@ export class RampWorld {
       const hole = new THREE.Path();
       hole.absellipse(0, cy, rx, ry, 0, Math.PI * 2, true, 0);
       sh.holes.push(hole);
-      const base = mine ? 0.22 : 0.4;
+      // The cabinets either side are dim, so yours is the target that reads.
+      const base = mine ? 0.3 : 0.06;
       const m = new THREE.MeshStandardMaterial({ color: r.color, emissive: new THREE.Color(r.color), emissiveIntensity: base, roughness: 0.3 });
       const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 40 }), m);
       rim.castShadow = true;
@@ -282,7 +285,7 @@ export class RampWorld {
     );
     net.position.set(0, laneY(HOP_Z) + 3.05, HOP_Z + 1.4);
     g.add(net);
-    g.add(this.sign('RAMP ROLL', railA, HW * 2 + 0.4, [0, laneY(HOP_Z) + 3.5, HOP_Z + 0.1], 0.62));
+    g.add(this.sign('RAMP ROLL', mine ? railA : '#4a3a70', HW * 2 + 0.4, [0, laneY(HOP_Z) + 3.5, HOP_Z + 0.1], 0.62));
     this.root.add(g);
   }
 
@@ -317,7 +320,11 @@ export class RampWorld {
     this.ball.scale.setScalar(perk === 'big' ? 1.25 : 1);
     // The ring that scored pulses; the wall flashes when it's hit.
     const pulse = 0.5 + 0.5 * Math.sin(now / 70);
-    this.rings.forEach((r) => (r.m.emissiveIntensity = view.lit != null && r.pts === view.lit ? 0.4 + 1.6 * pulse : r.base));
+    this.rings.forEach((r) => {
+      if (view.lit != null && r.pts === view.lit) r.m.emissiveIntensity = 0.4 + 1.6 * pulse;
+      else if (view.lit == null && view.aimRing != null && view.aimRing > 0 && r.pts === view.aimRing) r.m.emissiveIntensity = 1.6;
+      else r.m.emissiveIntensity = r.base;
+    });
     this.walls.forEach((x) => x.m.color.set(now < this.wallFlash ? '#ffffff' : x.color));
     // The camera.
     const c = camera3D(b, view.play?.roll.landing.u ?? 0, view.holding);

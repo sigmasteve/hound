@@ -676,7 +676,19 @@ your hound beside the lane, the rings and pockets the server's
 camera with the column it lands in drawn while you drag, and the replay
 rolling at the flick's speed from the start over the hop (`ramp3dGeom.ts`:
 `ramp3DProjector`, `ball3DAt`; rampWorld's resting camera is `REST_POS` /
-`REST_LOOK`, so change them together).
+`REST_LOOK`, so change them together). The live landing marker (Steve, Dec 2026, a
+recording: "it's really hard to see and the game mechanics doesn't match my
+angle"): while you drag, the ball's path runs up the lane, over the hop and
+onto the board, and a marker sits where it will land, labelled with the ring
+("40", "Too soft"), its ellipse the server's wobble, and that ring lights up
+in 3D (`RampView.aimRing`). It's the server's rule before its wobble
+(`rampAim` in `components/ramp/rampTarget.ts`, mirroring `ramp_land`: change
+them together; `aim3D` in ramp3dGeom.ts, FlickSurface's `target`), so swipe
+harder and it climbs, angle it and it slides, let go on your ring. The 3D
+camera is up and closer (your target about half the view, the ball a fifth
+of the way up, `READY` near the hop), the cabinets either side are dim, and
+under the lane is one row (Flick / Meters, the perks, the coins) with no
+repeated instruction.
 
 Putt-Putt (0330/0331, `PuttPuttScreen.tsx`, kind `puttputt`, Global-first;
 Steve, Dec 2026: "a Putt-putt global game for 7 days - 18 holes (3 holes a
