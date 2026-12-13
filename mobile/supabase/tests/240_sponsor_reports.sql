@@ -1,6 +1,6 @@
 -- 0370: one report per sponsor, its games and its Globals together, for
 -- any dates; the index for Admin's list, and a report due until it's sent.
-select plan(14);
+select plan(16);
 
 select tests.new_user('Ada', true) as ada \gset
 select tests.new_user('Ann') as ann \gset
@@ -65,5 +65,16 @@ select tests.sign_in(:'ann');
 set local role authenticated;
 select throws_ok(format($q$select public.admin_sponsor_full_report(%L)$q$, :'sp'), 'Only admins can do that.', 'Only admins see a report');
 reset role;
+
+-- 0392: a player a day ahead of UTC (India in the evening) dates their
+-- view tomorrow; the report counts it, and the day by day reaches it.
+insert into public.sponsor_views (challenge_id, user_id, placement, day, views) values
+  ('00000000-0000-0000-0000-0000000370a1', :'bob', 'presented', (now() at time zone 'utc')::date + 1, 1);
+select tests.sign_in(:'ada');
+set local role authenticated;
+select public.admin_sponsor_full_report(:'sp') as r3 \gset
+reset role;
+select is(((:'r3'::jsonb) -> 'totals' ->> 'views')::int, 8, 'A view dated a day ahead of UTC counts');
+select is(((:'r3'::jsonb) -> 'days' -> -1 ->> 'day')::date, (now() at time zone 'utc')::date + 1, '... and the day by day reaches it');
 
 select * from finish();
