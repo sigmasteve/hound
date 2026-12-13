@@ -79,6 +79,8 @@ import { flagOf, getMyMoveRankCountry, ordinal as ordinalOf } from '../regional/
 import { getMyDailyMoveRankChange, getMyMoveNeighbors, recordDailyStepTotal, type StepNeighborRow, type StepRankChange } from '../leaderboard/supabaseStepsRank';
 import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type GamesPart, type YourGame } from '../home/YourGamesCard';
+import { useTodaySections, type CollapsibleSection } from '../home/sectionOpen';
+import { useSectionOrder } from '../home/todayExtras';
 import { FIRST_TOUR_EXTRAS, WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
 import { GameHoldMenu } from '../home/GameHoldMenu';
 import { ReorderRows } from '../home/ReorderRows';
@@ -3468,9 +3470,23 @@ export function HomeScreen({
   const trailState = useFetchTrailState();
   // Bone Pile (0390) joins them, three across, while it's open.
   const boneToday = useBonePileToday();
+  // Today's sections open and close by their label, closed to start (Steve,
+  // Dec 2026: "always show Your Day and make the other cards collapsible";
+  // home/sectionOpen.ts). A tour that points inside one opens it while it
+  // shows: the new account's tour opens all three, a What's new tour the ones
+  // its steps are in (Your games' row and icons, the Move board).
+  const sections = useTodaySections(extras.close_daily);
+  const sectionOrder = useSectionOrder();
+  const wnCandidate = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id) && whatsNewTurn(t.id)) ?? null : null;
+  const forcedOpen = new Set<CollapsibleSection>(
+    tourOn ? ['hound', 'move', 'games'] : (wnCandidate?.steps ?? []).flatMap((st) => (st.key.startsWith('games') ? ['games' as const] : st.key === 'board' ? ['move' as const] : [])),
+  );
+  const isOpen = (k: CollapsibleSection) => forcedOpen.has(k) || sections.open(k);
   const kennelTrail =
     kennel && trailState.open && trailState.st ? (
       <KennelTrailPair
+        open={isOpen('hound')}
+        onToggle={() => sections.toggle('hound')}
         kennel={kennel}
         profile={houndProfile}
         st={trailState.st}
@@ -3567,7 +3583,7 @@ export function HomeScreen({
   const wnShown = useRef<string | null>(null);
   // One tour per open: the next waits for Hound to come back to the front.
   useWhatsNewOpen();
-  const wnTour = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id) && whatsNewTurn(t.id)) ?? null : null;
+  const wnTour = wnCandidate;
   const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => tourRects[st.key]) : [];
   const wnShowing =
     !!wnTour &&
@@ -3811,9 +3827,46 @@ export function HomeScreen({
   // engagement and it allows them hit collect and see a streak").
   const moveBoard = !checkin?.collected ? null : checkin.today ? (
     <View onLayout={tourMark('board', true)}>
-      <MoveBoardToday state={checkin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+      <MoveBoardToday state={checkin} open={isOpen('move')} onToggle={() => sections.toggle('move')} onOpen={() => onOpenAction(['MoveRank', undefined])} />
     </View>
   ) : null;
+
+  // Your games (Steve, Dec 2026, version i): Up next and Challenges in one card.
+  const gamesSection = (
+    <View onLayout={tourMark('games', true)}>
+    <YourGamesCard
+      open={isOpen('games')}
+      onToggle={() => sections.toggle('games')}
+      games={yourGames}
+      running={Math.max(0, activeCount - hiddenIds.size)}
+      turns={needsMuted ? 0 : turnGroups.length}
+      next={needsMuted ? null : upNext}
+      muted={needsMuted}
+      mutedLabel={needsMutedUntil ? untilLabel(needsMutedUntil) : null}
+      otherCount={otherLines.length}
+      onPlay={playTurns}
+      onAct={(a) => {
+        noteTodayTap('upnext');
+        onOpenAction(actionRoute(a));
+      }}
+      onGame={(g) => {
+        noteTodayTap('upnext');
+        const waiting = turnGroups.find((t) => t.challengeId === g.id);
+        if (waiting && !needsMuted) onOpenAction(actionRoute(waiting.actions[0]));
+        else onOpenChallenge(g.id);
+      }}
+      onAll={() => setOpenTile(activeCount > 0 ? 'challenges' : 'needs')}
+      onMore={() => setOpenTile('needs')}
+      onMute={muteNeeds}
+      onStart={() => onGoTab('challenges')}
+      onHold={(g) => {
+        noteTodayTap('games_hold');
+        setHoldGame(g);
+      }}
+      onMark={markGamesPart}
+    />
+    </View>
+  );
 
   // The small tiles, two to a row; an odd last one spans the row.
   const smallTiles: { key: string; render: (wide: boolean) => React.ReactNode }[] = [
@@ -4176,42 +4229,20 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
-        {extras.board_high && moveBoard}
-        {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
-        {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}
-        {!extras.board_high && moveBoard}
-        {/* Your games (Steve, Dec 2026, version i): Up next and Challenges in one card. */}
-        <View onLayout={tourMark('games', true)}>
-        <YourGamesCard
-          games={yourGames}
-          running={Math.max(0, activeCount - hiddenIds.size)}
-          turns={needsMuted ? 0 : turnGroups.length}
-          next={needsMuted ? null : upNext}
-          muted={needsMuted}
-          mutedLabel={needsMutedUntil ? untilLabel(needsMutedUntil) : null}
-          otherCount={otherLines.length}
-          onPlay={playTurns}
-          onAct={(a) => {
-            noteTodayTap('upnext');
-            onOpenAction(actionRoute(a));
-          }}
-          onGame={(g) => {
-            noteTodayTap('upnext');
-            const waiting = turnGroups.find((t) => t.challengeId === g.id);
-            if (waiting && !needsMuted) onOpenAction(actionRoute(waiting.actions[0]));
-            else onOpenChallenge(g.id);
-          }}
-          onAll={() => setOpenTile(activeCount > 0 ? 'challenges' : 'needs')}
-          onMore={() => setOpenTile('needs')}
-          onMute={muteNeeds}
-          onStart={() => onGoTab('challenges')}
-          onHold={(g) => {
-            noteTodayTap('games_hold');
-            setHoldGame(g);
-          }}
-          onMark={markGamesPart}
-        />
-        </View>
+        {/* Your hound, the Move board and Your games in the order chosen in
+            Customize Today (0400; Your day stays first). */}
+        {sectionOrder.map((k) =>
+          k === 'hound' ? (
+            <React.Fragment key="hound">
+              {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
+              {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}
+            </React.Fragment>
+          ) : k === 'move' ? (
+            <React.Fragment key="move">{moveBoard}</React.Fragment>
+          ) : (
+            <React.Fragment key="games">{gamesSection}</React.Fragment>
+          ),
+        )}
         {/* Two to a row, in rows of their own: a wrapping row let a tile
             with long text take the whole width on some phones. */}
         {smallTiles

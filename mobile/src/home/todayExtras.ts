@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
+import type { CollapsibleSection } from './sectionOpen';
 
 // Customize Today (0278, the streamlining, Steve Nov 2026): Today opens
 // on the basics, and the extras are switches here, off for everyone until
@@ -11,10 +12,12 @@ import { supabase } from '../lib/supabase';
 // water_big isn't a switch: it's Customize Today's "Water on Your day"
 // choice (0318, Steve, Dec 2026): the big panel with the glass instead of
 // the slim row. People who had a water goal before it got it on.
-export type TodayExtra = 'one_line' | 'week' | 'rank' | 'journey' | 'goals_card' | 'fasting_card' | 'holiday' | 'hound_top' | 'board_high' | 'water_big';
+export type TodayExtra = 'one_line' | 'week' | 'rank' | 'journey' | 'goals_card' | 'fasting_card' | 'holiday' | 'hound_top' | 'board_high' | 'water_big' | 'close_daily';
 export type TodayExtras = Record<TodayExtra, boolean>;
 
-export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big'>; label: string; detail: string }[] = [
+// close_daily isn't in the list either: it's Order on Today's "Close them each
+// morning" (0400), every section starting closed each day.
+export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big' | 'close_daily'>; label: string; detail: string }[] = [
   { id: 'one_line', label: 'Your day in one line', detail: 'The sentence at the top, with links.' },
   { id: 'week', label: 'Week in review', detail: 'Last week’s recap, Monday until Tuesday noon.' },
   { id: 'rank', label: 'Move rank', detail: 'Where today’s steps and Move points put you among your friends.' },
@@ -23,15 +26,36 @@ export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big'>; label: string
   { id: 'fasting_card', label: 'Fasting card', detail: 'Swipe Your day sideways to the full fasting card.' },
   { id: 'holiday', label: 'Holiday decorations', detail: 'The countdown, the trims and the falling snow.' },
   { id: 'hound_top', label: 'Your hound at the top', detail: 'Its strip above Up next instead of at the bottom.' },
-  // 0360: where the Move board sits (0359), when it shows.
-  { id: 'board_high', label: 'Move board higher', detail: 'Right under Your day’s rings, above the Kennel and Fetch Trail.' },
+  // 0360's "Move board higher" (board_high) is now Customize Today's Order on
+  // Today (0400); the key still sets the order until one is saved.
 ];
 
 // Before anything's saved: every extra off, the one line too (0342).
-export const NO_EXTRAS: TodayExtras = { one_line: false, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, board_high: false, water_big: false };
+export const NO_EXTRAS: TodayExtras = { one_line: false, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, board_high: false, water_big: false, close_daily: false };
 
 const KEY = 'today:extras';
 let cache: TodayExtras | null = null;
+
+// The order of Today's three sections under Your day (0400; Steve, Dec 2026:
+// "customize today - should allow us to move those 3 sections around (higher
+// or lower)"), saved with the extras for the account (today_prefs.order). Until
+// one is saved: the Move board first if 0360's "Move board higher" was on.
+export type SectionOrder = CollapsibleSection[];
+const SECTIONS: CollapsibleSection[] = ['hound', 'move', 'games'];
+let order: SectionOrder | null = null;
+const orderListeners = new Set<(o: SectionOrder | null) => void>();
+function cleanOrder(raw: unknown): SectionOrder | null {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).order : null;
+  if (!Array.isArray(o) || o.length !== 3) return null;
+  return SECTIONS.every((k) => o.includes(k)) ? (o as SectionOrder) : null;
+}
+function publishOrder(o: SectionOrder | null) {
+  order = o;
+  orderListeners.forEach((l) => l(o));
+}
+export function defaultSectionOrder(e: TodayExtras): SectionOrder {
+  return e.board_high ? ['move', 'hound', 'games'] : ['hound', 'move', 'games'];
+}
 let cacheUser: string | null = null;
 const listeners = new Set<(e: TodayExtras) => void>();
 
@@ -68,7 +92,9 @@ export async function loadTodayExtras(): Promise<TodayExtras> {
     const kept = await AsyncStorage.getItem(`${KEY}:${uid}`).catch(() => null);
     if (kept) {
       try {
-        publish(clean(JSON.parse(kept)));
+        const k = JSON.parse(kept);
+        publish(clean(k));
+        publishOrder(cleanOrder(k));
       } catch {
         // A bad copy: the server's answer replaces it.
       }
@@ -79,7 +105,8 @@ export async function loadTodayExtras(): Promise<TodayExtras> {
     if (!error) {
       const e = clean(data);
       publish(e);
-      AsyncStorage.setItem(`${KEY}:${uid}`, JSON.stringify(e)).catch(() => {});
+      publishOrder(cleanOrder(data));
+      AsyncStorage.setItem(`${KEY}:${uid}`, JSON.stringify({ ...e, order })).catch(() => {});
     }
   }
   return cache ?? NO_EXTRAS;
@@ -90,7 +117,7 @@ export async function setTodayExtra(id: TodayExtra, on: boolean): Promise<void> 
   const next = { ...before, [id]: on };
   publish(next);
   const uid = await userId();
-  if (uid) AsyncStorage.setItem(`${KEY}:${uid}`, JSON.stringify(next)).catch(() => {});
+  if (uid) AsyncStorage.setItem(`${KEY}:${uid}`, JSON.stringify({ ...next, order })).catch(() => {});
   if (!supabase) return;
   const { error } = await supabase.rpc('set_today_prefs', { p_prefs: next });
   if (error) {
@@ -98,6 +125,38 @@ export async function setTodayExtra(id: TodayExtra, on: boolean): Promise<void> 
     if (uid) AsyncStorage.setItem(`${KEY}:${uid}`, JSON.stringify(before)).catch(() => {});
     throw new Error('Couldn’t save that. Try again in a moment.');
   }
+}
+
+// Move one of the three sections up (-1) or down (+1); saved with the extras.
+export async function moveSection(k: CollapsibleSection, by: -1 | 1): Promise<void> {
+  const extras = cache ?? NO_EXTRAS;
+  const before = order;
+  const cur = [...(order ?? defaultSectionOrder(extras))];
+  const i = cur.indexOf(k);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= cur.length) return;
+  [cur[i], cur[j]] = [cur[j], cur[i]];
+  publishOrder(cur);
+  const uid = await userId();
+  if (uid) AsyncStorage.setItem(`${KEY}:${uid}`, JSON.stringify({ ...extras, order: cur })).catch(() => {});
+  if (!supabase) return;
+  const { error } = await supabase.rpc('set_today_prefs', { p_prefs: { ...extras, order: cur } });
+  if (error) {
+    publishOrder(before);
+    throw new Error('Couldn’t save that. Try again in a moment.');
+  }
+}
+
+export function useSectionOrder(): SectionOrder {
+  const extras = useTodayExtras();
+  const [o, setO] = useState<SectionOrder | null>(order);
+  useEffect(() => {
+    orderListeners.add(setO);
+    return () => {
+      orderListeners.delete(setO);
+    };
+  }, []);
+  return o ?? defaultSectionOrder(extras);
 }
 
 // All off until loaded, so nothing extra flashes in and then goes.
@@ -169,7 +228,14 @@ export type TodayTap =
   | 'ring_fasting'
   | 'ring_goals'
   | 'ring_rank'
-  | 'ring_stats';
+  | 'ring_stats'
+  // 0400: a section on Today opened or closed by its label.
+  | 'section_open_hound'
+  | 'section_open_move'
+  | 'section_open_games'
+  | 'section_close_hound'
+  | 'section_close_move'
+  | 'section_close_games';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

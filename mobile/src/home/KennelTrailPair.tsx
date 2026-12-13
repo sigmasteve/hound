@@ -12,7 +12,7 @@ import type { Kennel } from '../kennel/kennelApi';
 import type { HoundProfile } from '../growth/growth';
 import type { FetchState } from '../fetchTrail/fetchApi';
 import { daysOld } from './HoundStrip';
-import { SectionLabel, sectionCard } from './sections';
+import { SectionHead, SectionLabel, sectionCard } from './sections';
 
 // The Kennel and Fetch Trail, two tiles side by side right under Your day
 // (Steve, Dec 2026: "Fetch Trail should be it's own type of tile, ideally
@@ -57,6 +57,8 @@ export function KennelTrailPair({
   onKennel,
   onTrail,
   bone,
+  open = true,
+  onToggle,
 }: {
   kennel: Kennel;
   profile: HoundProfile | null;
@@ -65,6 +67,10 @@ export function KennelTrailPair({
   onTrail: () => void;
   // Bone Pile's tile: its line ("2nd of 12 today") and where a tap goes.
   bone?: { line: string; onOpen: () => void } | null;
+  // Opened and closed by its label on Today (sectionOpen.ts); without
+  // onToggle it's always open.
+  open?: boolean;
+  onToggle?: () => void;
 }) {
   const { colors, mode } = useTheme();
   // Your hound's gold (sections.tsx): every tile washed and edged in it.
@@ -192,16 +198,23 @@ export function KennelTrailPair({
     </>
   );
 
+  const label = onToggle ? (
+    <SectionHead kind="hound" text="Your hound" open={open} onToggle={onToggle} summary={line} />
+  ) : (
+    <SectionLabel kind="hound" text="Your hound" />
+  );
+  // Closed: the label and your hound's line, a slim bar in its gold.
+  if (onToggle && !open) return <View style={[styles.slim, houndTint]}>{label}</View>;
   if (!three)
     return (
       <View style={{ gap: 6 }}>
-        <SectionLabel kind="hound" text="Your hound" />
+        {label}
         <View style={styles.row}>{tiles}</View>
       </View>
     );
   return (
     <View style={{ gap: 6 }} onLayout={(e) => setRowW(Math.floor(e.nativeEvent.layout.width))}>
-      <SectionLabel kind="hound" text="Your hound" />
+      {label}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {tiles}
       </ScrollView>
@@ -236,6 +249,7 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     row: { flexDirection: 'row', gap: 10 },
     tile: { flex: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surface },
+    slim: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12 },
     party: { borderWidth: 1.5, borderColor: '#e0a94f' },
     pic: { height: 58, overflow: 'hidden' },
     hound: { position: 'absolute', left: 0, right: 0, top: 2, alignItems: 'center' },

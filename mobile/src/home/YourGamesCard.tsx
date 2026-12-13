@@ -10,7 +10,7 @@ import type { PendingAction } from '../challenges/pendingActions';
 import { ACTION_VERB, isUrgent } from './needsYouActions';
 import { firstName } from './todayGames';
 import type { TourRect } from './TodayTour';
-import { SectionLabel, sectionCard } from './sections';
+import { SectionHead, SectionLabel, sectionCard } from './sections';
 
 // Your games (Steve, Dec 2026: Today was "overly crowded", the same games in
 // Up next and in Challenges; version i of the mock-up's "Your games" row,
@@ -58,6 +58,8 @@ export function YourGamesCard({
   onStart,
   onHold,
   onMark,
+  open = true,
+  onToggle,
 }: {
   games: YourGame[];
   // How many challenges are running (the title's count).
@@ -80,6 +82,10 @@ export function YourGamesCard({
   onHold?: (g: YourGame) => void;
   // Where the parts What's new points at are, in the card's own numbers.
   onMark?: (part: GamesPart, r: TourRect) => void;
+  // Opened and closed by its label on Today (sectionOpen.ts); the count beside
+  // it opens the list (unpin, hide, drag).
+  open?: boolean;
+  onToggle?: () => void;
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -114,12 +120,41 @@ export function YourGamesCard({
     }
   };
 
+  // Closed: the label and what's waiting, a slim bar.
+  const waitingLine = !muted && turns > 0 ? `${turns} ${turns === 1 ? 'turn' : 'turns'} waiting` : count > 0 ? `${count} ${count === 1 ? 'game' : 'games'}` : null;
+  if (onToggle && !open)
+    return (
+      <View style={[styles.card, styles.slim, tint]} onLayout={mark('gamesHead')}>
+        <SectionHead
+          kind="games"
+          text="Your games"
+          open={false}
+          onToggle={onToggle}
+          summary={waitingLine}
+          summaryColor={!muted && turns > 0 ? (mode === 'light' ? '#a8560c' : '#f5a54a') : undefined}
+        />
+      </View>
+    );
+  const countLink =
+    count > 0 ? (
+      <Pressable onPress={onAll} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel={`All ${count} of your games: unpin, hide or reorder`}>
+        <Text style={styles.moreText}>{count}</Text>
+        <CaretRightIcon size={13} color={colors.accentActive} />
+      </Pressable>
+    ) : null;
+
   return (
     <View style={[styles.card, tint]}>
       <View style={styles.head} onLayout={mark('gamesHead')}>
-        <Pressable onPress={onAll} style={{ flex: 1 }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Your games, ${count}. Open`}>
-          <SectionLabel kind="games" text={count > 0 ? `Your games · ${count}` : 'Your games'} />
-        </Pressable>
+        {onToggle ? (
+          <View style={{ flex: 1 }}>
+            <SectionHead kind="games" text="Your games" open onToggle={onToggle} right={countLink} />
+          </View>
+        ) : (
+          <Pressable onPress={onAll} style={{ flex: 1 }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Your games, ${count}. Open`}>
+            <SectionLabel kind="games" text={count > 0 ? `Your games · ${count}` : 'Your games'} />
+          </Pressable>
+        )}
         {otherCount > 0 && (
           <Pressable onPress={onMore} style={styles.more} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${otherCount} more waiting. Open`}>
             <Text style={styles.moreText}>+{otherCount} more</Text>
@@ -217,6 +252,7 @@ export function YourGamesCard({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     card: { borderRadius: 18, backgroundColor: colors.surface, padding: 14, gap: 12 },
+    slim: { paddingVertical: 12 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     more: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     moreText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },

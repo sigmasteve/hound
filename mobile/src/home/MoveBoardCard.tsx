@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf } from '../regional/countries';
 import type { BoardRow, MoveCheckin } from '../rank/moveBoardApi';
-import { SectionLabel, sectionCard, sectionColor } from './sections';
+import { SectionHead, SectionLabel, sectionCard, sectionColor } from './sections';
 
 // The Move board on Today (0359; Steve, Dec 2026: "Build both", the mock-up
 // rows Daily1 and Daily2 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Two
@@ -17,7 +17,8 @@ import { SectionLabel, sectionCard, sectionColor } from './sections';
 //   * the rest of the day, under Your day: today's place, who passed you,
 //     the Move points to the next place (and how long a walk that is), and
 //     the people around you.
-// Friends show by name; anyone else by their hound's name with a paw.
+// Friends show by name; anyone else by their username, or their hound's name
+// with a paw when they have none (0399).
 
 const ORANGE = '#f08a24';
 // Orange text: deep on light, light on dark, so it reads on either.
@@ -116,22 +117,46 @@ function prevDay(key: string): string {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 }
 
-export function MoveBoardToday({ state, onOpen }: { state: MoveCheckin; onOpen: () => void }) {
+export function MoveBoardToday({
+  state,
+  onOpen,
+  open = true,
+  onToggle,
+}: {
+  state: MoveCheckin;
+  onOpen: () => void;
+  // Opened and closed by its label on Today (sectionOpen.ts).
+  open?: boolean;
+  onToggle?: () => void;
+}) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors, mode), [colors, mode]);
   const t = state.today;
   if (!t) return null;
+  const place = `#${t.place} of ${t.people.toLocaleString()}`;
+  // Closed: the label and your place, a slim bar.
+  if (onToggle && !open)
+    return (
+      <View style={[styles.card, styles.slim, sectionCard('move', colors, mode)]}>
+        <SectionHead kind="move" text="Move board" open={false} onToggle={onToggle} summary={t.passed ? `${place} · ${t.passed.name} passed you` : place} />
+      </View>
+    );
+  const toBoard = (
+    <Pressable onPress={onOpen} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel={`Open the Move board: ${ordinal(t.place)} of ${t.people}`}>
+      <Text style={styles.placeText}>{place}</Text>
+      <CaretRightIcon size={13} color={withAlpha(colors.text, 0.5)} />
+    </Pressable>
+  );
   return (
     <Pressable onPress={onOpen} style={[styles.card, sectionCard('move', colors, mode)]} accessibilityRole="button" accessibilityLabel={`Move board: ${ordinal(t.place)} of ${t.people} today`}>
-      <View style={styles.head}>
-        <SectionLabel kind="move" text="Move board · today" />
-        <View style={styles.more}>
-          <Text style={styles.placeText}>
-            #{t.place} of {t.people.toLocaleString()}
-          </Text>
-          <CaretRightIcon size={13} color={withAlpha(colors.text, 0.5)} />
+      {onToggle ? (
+        <SectionHead kind="move" text="Move board · today" open onToggle={onToggle} right={toBoard} />
+      ) : (
+        <View style={styles.head}>
+          <SectionLabel kind="move" text="Move board · today" />
+          {toBoard}
         </View>
-      </View>
+      )}
       {t.passed && (
         <View style={styles.passed}>
           <ArrowUpIcon size={16} color={deepOrange(mode)} weight="bold" />
@@ -203,6 +228,7 @@ function makeStyles(colors: Palette, mode: string) {
     meFaceText: { color: MOVE },
     meFace: { backgroundColor: withAlpha(MOVE, 0.25) },
     card: { borderRadius: 18, backgroundColor: colors.surface, padding: 14, gap: 12 },
+    slim: { paddingVertical: 12 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
     when: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     more: { flexDirection: 'row', alignItems: 'center', gap: 4 },
