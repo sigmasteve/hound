@@ -1022,6 +1022,13 @@ the corner (`components/GolfHoleMap.tsx`: the fairway along its bend,
 hazards, out of bounds, the green and pin, a tick every 100 yards, your ball
 and where the shot you've lined up lands; tap it to make it big). The 2D
 hole frames the whole hole itself, so it has none.
+While a finger is down lining up a full shot, the 3D camera rises and goes out
+over where it will land, looking down on it, and eases back behind the ball
+when the finger lifts (Steve, Dec 2026: "make it like Hound Range where the
+camera follows the aiming ... it's hard to see if it's water or sand traps on
+the mini-map"; `aiming` on `GolfView`, from GolfPlayScreen's `dragging`); the
+landing ring is drawn over water and sand (`depthTest` off), and the map's
+hazards have an edge in a darker shade so water and sand tell apart.
 Golf 3D's surfaces have texture too (texKit's tinted surfaces, in yards via
 `tileYd`): grass grain on the land (over its vertex colours) and a closer cut
 on the fairway bands, fine turf on the tee, green and fringe, raked sand in

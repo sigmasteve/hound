@@ -654,6 +654,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               trail={trail}
               cameraAt={phase === 'holed' ? holedFrom : null}
               holed={phase === 'holed'}
+              aiming={dragging && phase === 'aim'}
               look={look3D}
               golfer={golfer}
               wind={game.wind}

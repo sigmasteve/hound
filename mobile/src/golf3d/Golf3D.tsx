@@ -32,6 +32,8 @@ export interface Golf3DProps {
   puttLine?: GolfSpot[] | null;
   // Who swings: your hound or a person (GolferPicker).
   golfer?: GolferPref;
+  // A finger is down lining up a full shot: the camera goes out over the landing.
+  aiming?: boolean;
 }
 
 export function Golf3D(props: Golf3DProps) {
@@ -69,6 +71,7 @@ export function Golf3D(props: Golf3DProps) {
     cameraAt: props.cameraAt ?? null,
     puttLine: props.puttLine ?? null,
     holed: !!props.holed,
+    aiming: !!props.aiming,
   };
   return (
     <View style={{ height: h, backgroundColor: world.sky }} pointerEvents="none" onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))}>
