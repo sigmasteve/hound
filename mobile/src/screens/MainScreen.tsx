@@ -63,6 +63,7 @@ export function MainScreen({ route, navigation }: Props) {
     else if (dest === 'journey') navigation.navigate('Journey');
     else if (dest === 'settings') navigation.navigate('Settings');
     else if (dest === 'fetchTrail') navigation.navigate('FetchTrail');
+    else if (dest === 'bonePile') navigation.navigate('BonePile');
     else setTab(dest);
   };
 

@@ -109,6 +109,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   if (data.type === 'move_board') return () => ['Main', { tab: 'home' }];
   // Someone beat your ghost (0372): their run, ready to race back.
   if (data.type === 'fetch_trail') return () => ['FetchTrail', typeof data.ghost === 'string' ? { ghost: data.ghost } : undefined];
+  // Bone Pile (0390): passed, waved at, dared, given a Dig, or a friend's ask.
+  if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {
     if (typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
     return () => ['Main', { tab: 'home' }];
@@ -151,7 +153,7 @@ export function useNotificationTaps(
     if (response.actionIdentifier === 'rec_pause' || response.actionIdentifier === 'rec_resume') return;
     const data = response.notification.request.content.data as Record<string, unknown> | undefined;
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     const route = routeFor(data);

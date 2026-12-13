@@ -229,6 +229,7 @@ import { HoundStrip, houndStripOnTop } from '../home/HoundStrip';
 import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { KennelTrailPair } from '../home/KennelTrailPair';
+import { useBonePileToday } from '../bonePile/useBonePileOpen';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
 import { SlotsJoinSheet } from '../components/SlotsJoinSheet';
@@ -988,7 +989,7 @@ function takePopup(): boolean {
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
 // now opens from You.
-export type HomeDestination = MainTab | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail';
+export type HomeDestination = MainTab | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile';
 
 // The last day the Goals card was counted as showing (0287).
 let goalsCardSeenDay: string | null = null;
@@ -3465,6 +3466,8 @@ export function HomeScreen({
   // under Your day instead (Steve, Dec 2026: "it's pretty popular, so I want
   // to make it more prominent"; KennelTrailPair), and the strip goes.
   const trailState = useFetchTrailState();
+  // Bone Pile (0390) joins them, three across, while it's open.
+  const boneToday = useBonePileToday();
   const kennelTrail =
     kennel && trailState.open && trailState.st ? (
       <KennelTrailPair
@@ -3479,6 +3482,17 @@ export function HomeScreen({
           noteTodayTap('fetch_trail');
           onGoTab('fetchTrail');
         }}
+        bone={
+          boneToday
+            ? {
+                line: boneToday.line,
+                onOpen: () => {
+                  noteTodayTap('bone_pile');
+                  onGoTab('bonePile');
+                },
+              }
+            : null
+        }
       />
     ) : null;
 
