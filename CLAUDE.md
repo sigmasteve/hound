@@ -1921,6 +1921,67 @@ top of Move, which becomes "Your walk is recording" while one is going).
   (`admin_set_rep_config`); how many were shown live on the lock screen,
   and the taps on them).
 
+## Training for a race
+
+Race plans (0404; Steve, Dec 2026: "Let's workshop 'training for a race'
+functionality. I feel like we have the pieces in place"; the Rt1-Rt5 row of
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY; his answers: "keep the four and add
+your own", "read from Health with the nudge, and if they aren't using Health,
+allow for manual input", "Coaching in the ear, YES. Put it in the next build,
+but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
+
+- Pick the race (`TrainSetupScreen`, route `TrainSetup`, from Move's "Train
+  for a race" row): 5K, 10K, Half, Marathon or Your own distance, a race day
+  (or No race yet and 6-20 weeks), a name, where you are now (Health's last
+  28 days of on-foot workouts, `race_plan_history`; or typed in: runs a week,
+  longest lately, easy pace; and Just starting / Some running / Raced before),
+  the days you run with the long run's day, and Run / Run-walk / Walk it. The
+  plan is built on the phone as you go (`plan.ts`'s `buildPlan`, pure: base,
+  build, peak, taper; the long run from where you are to the distance's peak,
+  at most +1.5 mi a week, every 4th week easier; the other runs about half
+  the long run; one intervals or tempo run a week once there's a base, for
+  runners with 3 days; a strength day on a rest day; race week two short runs
+  and the race) and shown before Start my plan; `race_plan_create` keeps the
+  weeks it's sent. Easy runs have a heart rate cap when Health knows your
+  resting and max (`easyHr`: 70% of the way between them) and a pace.
+- The plan (`TrainPlanScreen`, route `Train`): the weeks coloured by phase,
+  this week's miles, the finish its runs point to (`predictFinish`), today's
+  workout with Start with Hound / I'll use my watch, the week's days (Done:
+  typed in without Health, `race_plan_mark`, at 4:00 a mile or slower), all
+  the weeks, Pause (a plan with no race day moves on by the weeks away) and
+  End plan; after the race, the finish card.
+- Ticked by itself: a trigger on `workout_history` (`race_on_workout` →
+  `race_tick_day`) ticks the week's run a walk, run or hike covers (80% of
+  its miles, 60% for intervals and tempo, 90% for the race; today's first,
+  one run a day, `race_on_foot` by name), and a strength workout the
+  strength day, so a watch, Strava through Health or Hound's Record all do
+  it. `race_plan_state` catches up as it's read: a missed long, intervals or
+  tempo run moves to a free day later that week, never beside another hard
+  day (`race_catch_up`); anything else missed is missed.
+- Rewards: a week with 3 runs in 4 done, `race_config.week_bones` (50); the
+  race, any day of race week (no race near you: run the distance in Hound or
+  on a watch), `finish_bones` (500), the Finisher medal (`race_finisher`) and
+  the Finisher Collar (`collar_race`). Admin's numbers.
+- Today: `TrainingToday` under Your day, only with a plan: the day's workout
+  and its target, Start with Hound or I'll use my watch, or the rest day and
+  what's next, and the week's miles.
+- Record coaches the workout (`RunCoach.tsx`): Start with Hound keeps it on
+  the phone (`setCoachWorkout`), Record's pick shows it, and while it records
+  the step you're on, what's left of it and the next, with a bark (fast
+  parts) or a yip and a buzz at each change and a howl at the end; steps go
+  by moving time or distance from where the last ended, kept with the
+  recording. Spoken steps are the 1.4.0 build's (expo-speech with the pace
+  pings).
+- Club race groups (Steve: "Definitely have clubs able to host race groups -
+  where folks can create a plan. Example a Hound 5K Club ... Folks in the
+  club can see each other's progress"): an organizer sets `clubs.race_group`
+  (a distance or Any, `set_club_race_group`) on the club's page
+  (`ClubRaceGroupCard`); members Start my plan with the club (TrainSetup with
+  the club and its distance, `race_plans.club_id`) or Add my plan, and see
+  everyone's week, miles and last run, and finish times (`club_race_group`).
+- Admin → Overview → Fitness → Training for a race (`admin_race_plans_overview`,
+  `admin_set_race_config`: the switch and the Bones).
+
 ## Test accounts
 
 Uploading an Android build to Google Play runs its pre-launch report: a

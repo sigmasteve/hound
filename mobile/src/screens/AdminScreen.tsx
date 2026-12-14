@@ -65,6 +65,7 @@ import { GoalsAdminCard } from '../components/GoalsAdminCard';
 import { WaterAdminCard } from '../components/WaterAdminCard';
 import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
 import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
+import { RaceAdminCard, raceSummary } from '../components/RaceAdminCard';
 import { getRecordRepsOverview, recordRepsSummary } from '../record/recordApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { breathlessSummary, getBreathlessOverview } from '../breathless/breathlessApi';
@@ -349,6 +350,7 @@ export function AdminScreen({
   const [waterSummary, setWaterSummary] = useState<string | null>(null);
   const [breathlessLine, setBreathlessLine] = useState<string | null>(null);
   const [recordLine, setRecordLine] = useState<string | null>(null);
+  const [raceLine, setRaceLine] = useState<string | null>(null);
   // The Walks fold's line: who walked this week (0161).
   const [walksSummary, setWalksSummary] = useState<string | null>(null);
   // The Garden fold's line: gardens growing (0162).
@@ -1548,6 +1550,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Record & reps" summary={recordLine ?? 'Walks, runs, hikes and rides, and counted reps'}>
                     <RecordRepsAdminCard onLoaded={(d) => setRecordLine(recordRepsSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Training for a race" summary={raceLine ?? 'Race plans, their runs, finishers and club race groups'}>
+                    <RaceAdminCard onLoaded={(d) => setRaceLine(raceSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Fasting" summary={fastingLine ?? 'Who fasts, how long, and together'}>
                     <FastingAdminCard onLoaded={(d) => setFastingLine(fastingSummary(d))} />

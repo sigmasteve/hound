@@ -223,6 +223,7 @@ import { useCurrencyName } from '../organizations/useCurrencyName';
 import { WeeklyRecapCard } from '../components/WeeklyRecapCard';
 import { TryThisCard } from '../home/TryThisCard';
 import { StarterCard } from '../home/StarterCard';
+import { TrainingToday } from '../train/TrainingToday';
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
 import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
@@ -4229,6 +4230,11 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
+        {/* Training for a race (0404): the day's workout, only with a plan. */}
+        <TrainingToday
+          onOpen={() => onOpenAction(['Train', undefined])}
+          onRecord={() => onOpenAction(['Record', undefined])}
+        />
         {/* Your hound, the Move board and Your games in the order chosen in
             Customize Today (0400; Your day stays first). */}
         {sectionOrder.map((k) =>
