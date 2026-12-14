@@ -12,7 +12,11 @@ import { CHALLENGE_TYPES } from '../data/sampleData';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   getClubStatus,
-  getMyClubs,
+  getClubsTab,
+  markClubsSeen,
+  noteClubsTab,
+  type ClubTabRow,
+  type ClubsTab,
   getHoundClubs,
   type HoundClub,
   getMyClubInvites,
@@ -33,6 +37,8 @@ import { ClubJoinCard } from '../clubs/ClubJoinCard';
 import { confirmCommunityAge } from '../challenges/communityApi';
 import { CLUB_USERNAME_WHY, useUsernameAsk } from '../profiles/UsernameAsk';
 import { PackActivitiesCard } from '../packFun/PackActivitiesCard';
+import { byNewThenName, isNew, pinnedOf, SHOW_ALL_UP_TO } from '../clubs/clubsTabView';
+import { ClubTabRowView, PinnedClubCard, useClubHold } from '../clubs/ClubsTabParts';
 import { currentPackFuns, myPackFuns, type MyPackFun } from '../packFun/packFunApi';
 
 // The Clubs tab (0185): your clubs and finding one, and community
@@ -45,6 +51,7 @@ export function ClubsScreen({
   onPublish,
   onOpenPackFun,
   onStartPackFun,
+  onSeeAll,
 }: {
   onOpenClub: (clubId: string) => void;
   onStartClub: () => void;
@@ -54,12 +61,18 @@ export function ClubsScreen({
   onPublish: () => void;
   onOpenPackFun: (packId: string) => void;
   onStartPackFun: () => void;
+  // Your clubs, all of them (0407).
+  onSeeAll: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [part, setPart] = useState<'clubs' | 'community'>('clubs');
   const [status, setStatus] = useState<ClubStatus | null>(null);
-  const [mine, setMine] = useState<Club[] | null>(null);
+  // Your clubs with what's going on in each, and the new public clubs (0407).
+  const [tab, setTab] = useState<ClubsTab | null>(null);
+  const mine = tab?.clubs ?? null;
+  // The new public clubs, kept for this visit once they're marked seen.
+  const [newClubs, setNewClubs] = useState<Club[]>([]);
   // 0187: clubs your friends invited you to.
   const [invites, setInvites] = useState<ClubInvite[]>([]);
   const [answering, setAnswering] = useState<string | null>(null);
@@ -93,11 +106,16 @@ export function ClubsScreen({
     myPackFuns()
       .then((l) => setPackActivities(currentPackFuns(l)))
       .catch(() => {});
-    Promise.all([getClubStatus(), getMyClubs()])
-      .then(([s, m]) => {
+    Promise.all([getClubStatus(), getClubsTab()])
+      .then(([s, t]) => {
         setStatus(s);
-        setMine(m);
+        setTab(t);
         setError(null);
+        // Seen: the tab's badge for them clears, and they stay here this visit.
+        if (t.newClubsCount > 0) {
+          setNewClubs(t.newClubs);
+          markClubsSeen().catch(() => {});
+        }
       })
       .catch((e) =>
         setError(e instanceof Error && /my_club_status|my_clubs/.test(e.message) ? 'Clubs aren’t switched on yet.' : e instanceof Error ? e.message : 'Could not load your clubs.'),
@@ -158,6 +176,7 @@ export function ClubsScreen({
       // In now: every list on this tab says Open for it straight away.
       setFound((f) => f?.map((x) => (x.id === c.id ? { ...x, role: 'member' } : x)) ?? f);
       setHoundClubs((h) => h.map((x) => (x.id === c.id ? { ...x, role: 'member' } : x)));
+      setNewClubs((h) => h.map((x) => (x.id === c.id ? { ...x, role: 'member' } : x)));
       onOpenClub(c.id);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Try again in a moment.';
@@ -303,44 +322,39 @@ export function ClubsScreen({
           ) : !mine ? (
             <ActivityIndicator color={colors.accent} />
           ) : (
-            <Card style={{ gap: 0 }} elevated={false}>
-              <View style={styles.head}>
-                <Text style={styles.kicker}>YOUR CLUBS</Text>
-                <Pressable onPress={startClub} hitSlop={8} accessibilityRole="button">
-                  <Text style={styles.link}>+ Start a club</Text>
+            <YourClubs
+              clubs={mine}
+              onOpen={onOpenClub}
+              onStartClub={startClub}
+              onSeeAll={() => onSeeAll()}
+              onChanged={load}
+            />
+          )}
+
+          {newClubs.length > 0 && (
+            <Card style={[{ gap: 0 }, styles.featured]} elevated={false}>
+              <Text style={[styles.kicker, { color: colors.accentActive }]}>NEW CLUBS ON HOUND</Text>
+              {newClubs.map((c) => (
+                <Pressable
+                  key={c.id}
+                  onPress={() => {
+                    noteClubsTab('open_new_club');
+                    onOpenClub(c.id);
+                  }}
+                  style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]}
+                  accessibilityRole="button"
+                >
+                  <ClubBadge sport={c.sport} color={c.color} size={40} games={c.games} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.rowName}>{c.name}</Text>
+                    <Text style={styles.rowMeta} numberOfLines={2}>
+                      {clubMeta(c)}
+                      {c.description ? ` · ${c.description}` : ''}
+                    </Text>
+                  </View>
+                  {joinButton(c.role ? 'Open' : 'Join', () => join(c), joiningId === c.id)}
                 </Pressable>
-              </View>
-              {mine.length === 0 ? (
-                <Text style={[styles.note, { paddingTop: 8 }]}>
-                  No clubs yet. Find one below, use a club&rsquo;s code, or start your own: a run club, a cycling group, the
-                  Saturday walkers.
-                </Text>
-              ) : (
-                mine.map((c) => (
-                  <Pressable key={c.id} onPress={() => onOpenClub(c.id)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]} accessibilityRole="button">
-                    <ClubBadge sport={c.sport} color={c.color} size={40} games={c.games} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={styles.rowName}>{c.name}</Text>
-                      <Text style={styles.rowMeta}>
-                        {clubMeta(c)}
-                        {c.role === 'owner' ? ' · owner' : c.role === 'organizer' ? ' · organizer' : ''}
-                      </Text>
-                      {(c.fresh > 0 || c.open > 0) && (
-                        <Text style={styles.news}>
-                          {c.fresh > 0 ? `${c.fresh} new ${c.fresh === 1 ? 'challenge' : 'challenges'}` : `${c.open} open ${c.open === 1 ? 'challenge' : 'challenges'}`}
-                        </Text>
-                      )}
-                    </View>
-                    {c.muted && <BellSlashIcon size={14} color={withAlpha(colors.text, 0.4)} />}
-                    {c.fresh > 0 && (
-                      <View style={styles.dot}>
-                        <Text style={styles.dotText}>{c.fresh}</Text>
-                      </View>
-                    )}
-                    <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
-                  </Pressable>
-                ))
-              )}
+              ))}
             </Card>
           )}
 
@@ -452,8 +466,117 @@ export function ClubsScreen({
   );
 }
 
+// Your clubs on the tab (0407; Steve, Dec 2026, option D): up to 3 pinned as
+// big cards, then Something new (highlighted, and always there, while
+// nothing's pinned), then "All N clubs", which opens Your clubs. With a few
+// clubs they're all listed here, pinned first.
+function YourClubs({
+  clubs,
+  onOpen,
+  onStartClub,
+  onSeeAll,
+  onChanged,
+}: {
+  clubs: ClubTabRow[];
+  onOpen: (clubId: string) => void;
+  onStartClub: () => void;
+  onSeeAll: () => void;
+  onChanged: () => void;
+}) {
+  const { colors, mode } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const openAs = (what: 'open_pinned' | 'open_new' | 'open_all') => (c: ClubTabRow) => {
+    noteClubsTab(what);
+    onOpen(c.id);
+  };
+  const { hold, menu } = useClubHold(onChanged, openAs('open_all'));
+  const pinned = pinnedOf(clubs);
+  const head = (
+    <View style={[styles.head, { paddingHorizontal: 4 }]}>
+      <Text style={styles.kicker}>YOUR CLUBS{clubs.length > 0 ? ` · ${clubs.length}` : ''}</Text>
+      <Pressable onPress={onStartClub} hitSlop={8} accessibilityRole="button">
+        <Text style={styles.link}>+ Start a club</Text>
+      </Pressable>
+    </View>
+  );
+
+  if (clubs.length === 0)
+    return (
+      <Card style={{ gap: 0 }} elevated={false}>
+        {head}
+        <Text style={[styles.note, { paddingTop: 8 }]}>
+          No clubs yet. Find one below, use a club&rsquo;s code, or start your own: a run club, a cycling group, the Saturday walkers.
+        </Text>
+      </Card>
+    );
+
+  // A few clubs: all of them, pinned first.
+  if (clubs.length <= SHOW_ALL_UP_TO) {
+    const list = [...pinned, ...clubs.filter((c) => !c.pinnedAt).sort(byNewThenName)];
+    return (
+      <Card style={{ gap: 0 }} elevated={false}>
+        {head}
+        {list.map((c, i) => (
+          <ClubTabRowView key={c.id} c={c} last={i === list.length - 1} onOpen={() => openAs(c.pinnedAt ? 'open_pinned' : isNew(c) ? 'open_new' : 'open_all')(c)} onHold={() => hold(c)} />
+        ))}
+        {menu}
+      </Card>
+    );
+  }
+
+  const fresh = clubs.filter((c) => !c.pinnedAt && isNew(c)).sort(byNewThenName);
+  const lead = pinned.length === 0;
+  const rest = clubs.filter((c) => !c.pinnedAt && !isNew(c));
+  return (
+    <View style={{ gap: 10 }}>
+      {head}
+      {pinned.length > 0 && (
+        <View style={{ gap: 6 }}>
+          <View style={[styles.head, { paddingHorizontal: 4 }]}>
+            <Text style={styles.kicker}>PINNED</Text>
+            <Text style={styles.hint}>Hold a club to pin or unpin</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {pinned.map((c) => (
+              <PinnedClubCard key={c.id} c={c} onOpen={() => openAs('open_pinned')(c)} onHold={() => hold(c)} />
+            ))}
+          </ScrollView>
+        </View>
+      )}
+      {(lead || fresh.length > 0) && (
+        <Card
+          style={[{ gap: 0 }, lead ? { borderWidth: 1.5, borderColor: colors.accent, backgroundColor: mode === 'light' ? withAlpha(colors.accent, 0.06) : withAlpha(colors.accent, 0.12) } : {}]}
+          elevated={false}
+        >
+          <Text style={[styles.kicker, lead && { color: colors.accentActive }]}>SOMETHING NEW</Text>
+          {fresh.length === 0 ? (
+            <Text style={[styles.note, { paddingVertical: 8 }]}>Nothing new in your clubs right now. Hold a club to pin it up here.</Text>
+          ) : (
+            fresh.map((c, i) => <ClubTabRowView key={c.id} c={c} last={i === fresh.length - 1} onOpen={() => openAs('open_new')(c)} onHold={() => hold(c)} />)
+          )}
+        </Card>
+      )}
+      <Pressable onPress={onSeeAll} style={({ pressed }) => [styles.allRow, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel={`All ${clubs.length} of your clubs`}>
+        <View style={{ flexDirection: 'row' }}>
+          {(rest.length > 0 ? rest : clubs).slice(0, 4).map((c, i) => (
+            <View key={c.id} style={[styles.stack, { marginLeft: i === 0 ? 0 : -8, zIndex: 10 - i }]}>
+              <ClubBadge sport={c.sport} color={c.color} size={28} games={c.games} />
+            </View>
+          ))}
+        </View>
+        <Text style={[styles.rowName, { flex: 1 }]}>All {clubs.length} clubs</Text>
+        <Text style={styles.link}>See all</Text>
+        <CaretRightIcon size={14} color={colors.accentActive} />
+      </Pressable>
+      {menu}
+    </View>
+  );
+}
+
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
+    allRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.surface },
+    stack: { borderWidth: 2, borderColor: colors.surface, borderRadius: 10 },
     container: { padding: 16, gap: 14, paddingBottom: 48 },
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     kicker: { fontFamily: font.headingSemibold, fontSize: 11.5, letterSpacing: 0.8, color: withAlpha(colors.text, 0.55) },

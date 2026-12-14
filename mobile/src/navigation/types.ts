@@ -157,6 +157,8 @@ export type RootStackParamList = {
   // kind 'titlebout': the Title Bout (0227), in the same ring.
   BoutRing: { challengeId: string; mode?: 'throw' | 'slip'; kind?: 'bout' | 'titlebout' };
   StartClub: { clubId?: string } | undefined;
+  // Your clubs, all of them (0407): the Clubs tab's "All N clubs".
+  YourClubs: undefined;
   // Clubs for games (0386): start a game for the club (Run it again fills it in).
   ClubGameStart: { clubId: string; kind?: ChallengeKind; name?: string; days?: number };
   // Opened from the You tab (they used to be tabs or the top bar).

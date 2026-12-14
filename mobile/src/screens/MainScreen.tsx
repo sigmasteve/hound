@@ -107,6 +107,7 @@ export function MainScreen({ route, navigation }: Props) {
             onPublish={() => navigation.navigate('Create', { community: true })}
             onOpenPackFun={(packId) => navigation.navigate('PackFun', { packId })}
             onStartPackFun={() => navigation.navigate('PackFunStart')}
+            onSeeAll={() => navigation.navigate('YourClubs')}
           />
         )}
         {tab === 'friends' && (

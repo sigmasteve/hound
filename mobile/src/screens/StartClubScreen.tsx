@@ -15,10 +15,16 @@ import { CLUB_COLORS, CLUB_SPORTS, ClubBadge } from '../clubs/clubLook';
 import { ClubGamesPicker } from '../clubs/ClubGamesPicker';
 import type { ChallengeKind } from '../challenges/types';
 import { localDayKey } from '../water/water';
+import { getClubRaceGroup, setClubRaceGroup, type RaceGroup } from '../train/trainApi';
+import { RACE_GROUP_CHOICES } from '../train/ClubRaceGroupCard';
 
 // Start a club (0185), or change one's details (clubId). Public or
 // private is picked once, when it's made. Since 0386 a club can be Sports and
-// pick its games (ClubGamesPicker), and the badge shows the first one.
+// pick its games (ClubGamesPicker), and the badge shows the first one. A race
+// group (0404) can be set here too (Steve, Dec 2026: "I don't see the option
+// to Host a race group"; it was only on the club's page once made).
+const RACE_SPORTS: ClubSport[] = ['running', 'mixed'];
+
 export function StartClubScreen({
   clubId,
   onBack,
@@ -37,6 +43,11 @@ export function StartClubScreen({
   const [color, setColor] = useState<ClubColor>('orange');
   const [isPublic, setIsPublic] = useState(true);
   const [games, setGames] = useState<ChallengeKind[]>([]);
+  const [raceGroup, setRaceGroup] = useState<RaceGroup | null>(null);
+  const [raceWas, setRaceWas] = useState<RaceGroup | null>(null);
+  // A race group is for running and mixed clubs (Steve, Dec 2026: "only ones
+  // that are designed for it ... Sports should NOT have it"), or one that has one.
+  const raceFits = RACE_SPORTS.includes(sport) || raceWas !== null;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +64,12 @@ export function StartClubScreen({
         setGames(c.games ?? []);
       })
       .catch(() => {});
+    getClubRaceGroup(clubId)
+      .then((g) => {
+        setRaceGroup(g?.race_group ?? null);
+        setRaceWas(g?.race_group ?? null);
+      })
+      .catch(() => {});
   }, [clubId]);
 
   const save = async () => {
@@ -61,9 +78,13 @@ export function StartClubScreen({
     try {
       if (clubId) {
         await updateClub(clubId, { name, sport, city, description, color, games });
+        if (raceGroup !== raceWas) await setClubRaceGroup(clubId, raceGroup);
         onDone(clubId);
       } else {
         const made = await createClub({ name, sport, city, description, color, isPublic, games });
+        // The club is made either way; a race group that didn't save can be
+        // set on its page.
+        if (raceGroup && raceFits) await setClubRaceGroup(made.id, raceGroup).catch(() => {});
         onDone(made.id);
       }
     } catch (e) {
@@ -122,6 +143,28 @@ export function StartClubScreen({
           </View>
         </Card>
 
+        {raceFits && (
+          <Card style={{ gap: 10 }} elevated={false}>
+            <View style={styles.headRow}>
+              <Text style={styles.label}>Race group</Text>
+              <Text style={styles.small}>Optional</Text>
+            </View>
+            <Text style={styles.note}>
+              Training for a race together: each member makes their own plan, and the club&rsquo;s page shows everyone&rsquo;s week.
+            </Text>
+            <View style={styles.chips}>
+              {RACE_GROUP_CHOICES.map((x) => {
+                const on = raceGroup === x.id;
+                return (
+                  <Pressable key={x.label} onPress={() => setRaceGroup(x.id)} style={[styles.chip, on && styles.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                    <Text style={[styles.chipText, on && { color: colors.accentActive }]}>{x.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        )}
+
         <Card style={{ gap: 10 }} elevated={false}>
           <ClubGamesPicker value={games} onChange={setGames} />
         </Card>
@@ -158,6 +201,7 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     container: { padding: 16, gap: 14, paddingBottom: 60 },
     hero: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+    headRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
     note: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
     small: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
     label: { fontSize: 14, color: colors.text },

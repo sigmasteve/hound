@@ -709,3 +709,85 @@ export async function acceptClubInvite(clubId: string): Promise<void> {
 export async function declineClubInvite(clubId: string): Promise<void> {
   await rpc('decline_club_invite', { p_club_id: clubId });
 }
+
+// ── The Clubs tab with many clubs (0407) ──
+
+export interface ClubTabRow extends Club {
+  // Pinned to the top of the tab (up to 3), and when.
+  pinnedAt: string | null;
+  raceGroup: string | null;
+  // People training for a race with the club (0404).
+  training: number;
+  fastingNow: number;
+  // The club's games you're playing now, newest first.
+  playing: { id: string; kind: ChallengeKind; name: string }[];
+}
+
+export interface ClubsTab {
+  clubs: ClubTabRow[];
+  // Public clubs made since you last opened the tab (up to 5), and how many.
+  newClubs: Club[];
+  newClubsCount: number;
+}
+
+export async function getClubsTab(): Promise<ClubsTab> {
+  const d = await rpc<any>('my_clubs_tab');
+  return {
+    clubs: ((d?.clubs ?? []) as any[]).map((r) => ({
+      ...toClub(r),
+      pinnedAt: r.pinned_at ?? null,
+      raceGroup: r.race_group ?? null,
+      training: Number(r.training ?? 0),
+      fastingNow: Number(r.fasting_now ?? 0),
+      playing: ((r.playing ?? []) as any[]).map((g) => ({ id: g.id, kind: g.kind, name: g.name })),
+    })),
+    newClubs: ((d?.new_clubs ?? []) as any[]).map(toClub),
+    newClubsCount: Number(d?.new_clubs_count ?? 0),
+  };
+}
+
+// Pin (up to 3) or unpin a club; returns how many are pinned.
+export async function pinClub(clubId: string, on: boolean): Promise<number> {
+  return Number((await rpc('pin_club', { p_club: clubId, p_on: on })) ?? 0);
+}
+
+// Opening the Clubs tab: the new public clubs are seen, and the tab's badge reads again.
+export async function markClubsSeen(): Promise<void> {
+  await rpc('mark_clubs_seen');
+  badgeListeners.forEach((fn) => fn());
+}
+
+export type ClubsTabEvent = 'see_all' | 'filter' | 'search' | 'pin' | 'unpin' | 'open_pinned' | 'open_new' | 'open_all' | 'open_new_club';
+export function noteClubsTab(what: ClubsTabEvent): void {
+  rpc('note_clubs_tab', { p_what: what }).catch(() => {});
+}
+
+export interface ClubsTabOverview {
+  pinners: number;
+  pins: number;
+  many: number;
+  top: { name: string; pins: number }[];
+  newPublic7d: number;
+  events: Partial<Record<ClubsTabEvent, { times: number; people: number }>>;
+}
+export async function getClubsTabOverview(): Promise<ClubsTabOverview | null> {
+  let d: any;
+  try {
+    d = await rpc<any>('admin_clubs_tab_overview');
+  } catch {
+    return null;
+  }
+  return {
+    pinners: Number(d?.pinners ?? 0),
+    pins: Number(d?.pins ?? 0),
+    many: Number(d?.many ?? 0),
+    top: (d?.top ?? []).map((t: any) => ({ name: t.name, pins: Number(t.pins ?? 0) })),
+    newPublic7d: Number(d?.new_public_7d ?? 0),
+    events: d?.events ?? {},
+  };
+}
+
+export function clubsTabSummary(o: ClubsTabOverview): string {
+  const seeAll = o.events.see_all?.people ?? 0;
+  return `${o.pinners} pinning clubs · ${seeAll} opened Your clubs (30 days)`;
+}
