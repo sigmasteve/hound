@@ -1,8 +1,8 @@
 -- 0209: H-O-R-S-E, call your shot. The window and its pieces (calls, the
 -- chair, steadiness, the floor), descriptions, set / match / rebuttal to
 -- the end, a missed set passing the turn, timeouts (a match is a letter, a
--- set passes), tries from steps (2,000), unlocks by best day and needed to
--- match, calls checked against the scene, highlights to Talk at 4-5 stars
+-- set passes), tries from steps (2,000), unlocks by best day (not needed to
+-- match, 0405), calls checked against the scene, highlights to Talk at 4-5 stars
 -- only, the stakes (once, Bones floored at 0, none on a tie), hands-off
 -- games as before, the view, and Admin.
 select plan(82);
@@ -131,14 +131,15 @@ reset role;
 select is((select string_agg(body, '|') from public.challenge_messages where challenge_id = '00000000-0000-0000-0000-00000000e901'),
   '🏀 Highlight in H-O-R-S-E: Parking lot, off the billboard, through the gym window. Nothing but net. ★★★★★', 'Posted to Talk, once (the 2-star make wasn''t)');
 
--- Bob hasn't had a 10K day: he can't even try it.
+-- Bob hasn't had a 10K day, but matching Ann's shot needs no unlock (0405):
+-- the lot is open to him for it; the roof, which nobody set, isn't.
 select tests.sign_in(:'bob');
 set local role authenticated;
 select public.horse_live('00000000-0000-0000-0000-00000000e901') as live \gset
-select ok(not (:'live'::jsonb ->> 'can_shoot')::boolean, 'Bob can''t shoot it');
-select is(:'live'::jsonb ->> 'reason', 'A 10K day unlocks the parking lot for the rest of the game.', 'The lot needs a 10K day');
-select throws_ok($$select public.horse_shoot('00000000-0000-0000-0000-00000000e901', null, null, 0)$$,
-  'P0001', 'A 10K day unlocks the parking lot for the rest of the game.', 'And the shot says so');
+select ok((:'live'::jsonb ->> 'can_shoot')::boolean, 'Bob can match it without a 10K day');
+select is(public.horse_preview('00000000-0000-0000-0000-00000000e901', '{"kind":"lot"}', '{}') ->> 'locked', null, 'The lot is open to him for the match');
+select is(public.horse_preview('00000000-0000-0000-0000-00000000e901', '{"kind":"roof"}', '{}') ->> 'locked',
+  'A 15K day unlocks the rooftop across the street for the rest of the game.', 'The roof still needs its day');
 reset role;
 
 -- A day goes by: a match not tried is a letter.

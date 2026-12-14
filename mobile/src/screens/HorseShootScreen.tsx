@@ -216,7 +216,9 @@ export function HorseShootScreen({ challengeId, onBack, replayOnOpen }: { challe
   const unlocks = live?.unlocks.length ? live.unlocks : HORSE_FAR.map((f) => ({ kind: f.kind, name: f.name, need: f.need, unlocked: Math.max(live?.bestDay ?? 0, live?.steps ?? 0) >= f.need, feet: f.feet }));
   const unlocked = (kind: string) => unlocks.find((u) => u.kind === kind)?.unlocked ?? false;
   const far = farOf(shot.spot.kind);
-  const spotLocked = !!far && !unlocked(far.kind);
+  // Matching a shot: its spot is open, whatever your own best day (0405;
+  // Steve, Dec 2026: the setter earned it, the matcher shouldn't need to).
+  const spotLocked = !!far && !unlocked(far.kind) && !matching;
   const fresh = preview && preview.key === key ? preview.p : null;
 
   // The server's window for the call (debounced), so the meter matches it.
