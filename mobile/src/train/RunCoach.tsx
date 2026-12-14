@@ -109,13 +109,11 @@ export function RunCoach({ startedAt, ms, distanceM }: { startedAt: number; ms: 
   const next = finished ? null : w.steps[place.idx + 1];
   const col = step ? KIND_COLOR[step.k] : '#4fbf7a';
   const share = step ? Math.min(1, step.by === 's' ? (ms - place.startMs) / 1000 / step.n : (distanceM - place.startM) / step.n) : 1;
-  const same = step ? w.steps.filter((x) => x.k === step.k) : [];
-  const nOf = step && same.length > 1 && (step.k === 'fast' || step.k === 'run') ? ` · ${same.indexOf(step) + 1} of ${same.length}` : '';
 
   return (
     <View style={[styles.card, { backgroundColor: withAlpha(col, 0.16), borderColor: withAlpha(col, 0.5) }]}>
       <View style={styles.row}>
-        <Text style={[styles.kicker, { color: colors.text }]}>{finished ? 'WORKOUT DONE' : `NOW${nOf}`}</Text>
+        <Text style={[styles.kicker, { color: colors.text }]}>{finished ? 'WORKOUT DONE' : `NOW · PART ${place.idx + 1} OF ${w.steps.length}`}</Text>
         <View style={{ flex: 1 }} />
         <Text style={[styles.small, { color: withAlpha(colors.text, 0.65) }]} numberOfLines={1}>{w.title}</Text>
         <Pressable
@@ -182,7 +180,7 @@ export function CoachPickBanner({ onKind }: { onKind?: (k: 'run' | 'walk') => vo
       </View>
       <Text style={[styles.big, { color: colors.text }]}>{w.title}</Text>
       <Text style={[styles.small, { color: withAlpha(colors.text, 0.7) }]}>
-        {w.steps.length > 2 ? `${w.steps.length} parts` : 'One steady part'}: your hound barks at each change and your phone buzzes.
+        {w.steps.length > 2 ? `${w.steps.length} parts: your hound barks at each change and your phone buzzes.` : 'A warm-up, then steady: your hound barks when it’s time to go and your phone buzzes.'}
       </Text>
     </View>
   );

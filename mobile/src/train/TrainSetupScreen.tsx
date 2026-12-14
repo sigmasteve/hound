@@ -318,7 +318,7 @@ export function TrainSetupScreen({
               <Text style={styles.bold}>
                 Your plan: {built.weeks} week{built.weeks === 1 ? '' : 's'}, {runsWeek} {style === 'walk' ? 'walks' : 'runs'} a week.
               </Text>{' '}
-              Build from {distText(built.startLongMi, unit)} to a {distText(built.peakLongMi, unit)} long {style === 'walk' ? 'walk' : 'run'}, then taper. Goal pace about{' '}
+              Build from {distText(built.startLongMi, unit)} to {/^(8|11|18)\b/.test(distText(built.peakLongMi, unit)) ? 'an' : 'a'} {distText(built.peakLongMi, unit)} long {style === 'walk' ? 'walk' : 'run'}, then taper. Goal pace about{' '}
               <Text style={styles.bold}>{paceClock(built.goalPaceS, unit)} /{unit}</Text> ({finishClock(built.finishS)} for {distText(raceMi, unit)}).
             </Text>
             {built.hrMax ? (
