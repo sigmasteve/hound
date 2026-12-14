@@ -387,3 +387,39 @@ export function buildPlan(inp: PlanInput): BuiltPlan {
 }
 
 export const phaseOf = (phases: Phase[], week: number): Phase['name'] => phases.find((p) => week >= p.from && week <= p.to)?.name ?? 'Build';
+
+// ── Ease this week (0410's Monday check-in) ──
+// After a light week: this week's runs not yet done get easier with the same
+// rules: the long run three quarters as long, but no more than 1.5 mi past
+// the longest run done last week; intervals and tempo become an easy run.
+// Nothing gets longer; the race is never touched.
+export interface EasedWorkout {
+  id: number;
+  kind: 'easy' | 'long';
+  title: string;
+  miles: number;
+  steps: Step[];
+  target: { pace_s?: number; hr_max?: number };
+}
+export function easeWeek(
+  week: { id: number; kind: WorkoutKind; miles: number; done: boolean; target: { pace_s?: number; hr_max?: number } }[],
+  p: { distance: RaceDistance; race_mi: number; style: RunStyle; level: RunLevel; easy_pace_s: number | null; goal_pace_s: number | null; unit: Unit; lastLongestDoneMi: number },
+): EasedWorkout[] {
+  const easy = p.easy_pace_s && p.easy_pace_s > 240 ? p.easy_pace_s : DEFAULT_EASY[p.level];
+  const sp = { style: p.style, level: p.level, easy, goal: p.goal_pace_s ?? easy, d: p.distance, unit: p.unit };
+  const walk = p.style === 'walk';
+  const hr = week.find((w) => w.target.hr_max)?.target.hr_max;
+  const out: EasedWorkout[] = [];
+  for (const w of week) {
+    if (w.done || w.kind === 'race' || w.kind === 'strength' || w.kind === 'easy') continue;
+    if (w.kind === 'long') {
+      const miles = Math.min(w.miles, half(Math.min(w.miles * 0.75, Math.max(1.5, p.lastLongestDoneMi) + 1.5)));
+      if (miles >= w.miles) continue;
+      out.push({ id: w.id, kind: 'long', title: `Long ${walk ? 'walk' : 'run'} ${distText(miles, p.unit)}`, miles, steps: runSteps('long', miles, sp), target: { pace_s: easy, ...(hr ? { hr_max: hr } : {}) } });
+    } else {
+      const miles = Math.min(w.miles, half(Math.max(1.5, w.miles * 0.8)));
+      out.push({ id: w.id, kind: 'easy', title: `Easy ${walk ? 'walk' : 'run'} ${distText(miles, p.unit)}`, miles, steps: runSteps('easy', miles, sp), target: { pace_s: easy, ...(hr ? { hr_max: hr } : {}) } });
+    }
+  }
+  return out;
+}
