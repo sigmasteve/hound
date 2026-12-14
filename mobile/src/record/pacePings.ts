@@ -21,8 +21,8 @@ function note(split: boolean, muted: boolean | null) {
 // chime and a buzz, the split and the average on Record, and on a build with
 // text to speech (HAS_SPEECH, the next build) Hound says them: "Mile 3. Last
 // mile, 9 42. Average, 9 55." Muted on Record's bell, kept on the phone. With
-// the phone locked, sound needs the build's background audio (app.json's
-// expo-audio plugin, the next build too); until then it plays while Hound is
+// the phone locked, sound needs the build's background audio mode (app.json's
+// ios.infoPlist, the next build too); until then it plays while Hound is
 // on the screen, and the buzz and the split on Record are there either way.
 
 const KEY = 'hound.record.pings';

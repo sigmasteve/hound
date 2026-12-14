@@ -16,7 +16,8 @@
       "infoPlist": {
         "NSHealthShareUsageDescription": "Hound reads your steps, distance, workouts, heart rate, weight, water and sleep to score challenges and goals with friends and look after your hound.",
         "NSHealthUpdateUsageDescription": "Hound saves the walks, runs, hikes and rides you record in Hound to Health, with their route and distance, and the workouts you time in Hound, so your other apps and rings count them.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["audio"]
       },
       "entitlements": {
         "com.apple.developer.healthkit": true,
@@ -99,7 +100,6 @@
         }
       ],
       "expo-background-task",
-      "expo-audio",
       [
         "expo-location",
         {

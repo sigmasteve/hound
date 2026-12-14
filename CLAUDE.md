@@ -1923,8 +1923,8 @@ top of Move, which becomes "Your walk is recording" while one is going).
   `record/pacePings.ts`, `newSplit` in `addFixes`, the count kept with the
   recording so it's said once). Record's bell mutes them, kept on the phone
   (`hound.record.pings`). Spoken pace ("Mile 3. Last mile, 9 42. Average, 9 55")
-  is the next build's (`HAS_SPEECH`, 1.4.0: expo-speech, and expo-audio's
-  background playback in app.json, so sound plays with the phone locked; until
+  is the next build's (`HAS_SPEECH`, 1.4.0: expo-speech, and iPhone's
+  background audio mode in app.json, so sound plays with the phone locked; until
   then sound plays while Hound is on the screen). `note_pace_ping` counts splits
   heard and mutes for Record & reps on Admin.
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
@@ -2197,7 +2197,7 @@ gate, never a top-level import):
 
 The next build is 1.4.0 (its version in app.json must say so: `HAS_SPEECH`
 reads it): expo-speech (spoken pace pings and, later, the race plans' coach)
-and expo-audio's plugin in app.json (`UIBackgroundModes` audio on iPhone, so
+and `UIBackgroundModes` audio in app.json's ios.infoPlist (so
 the pings sound with the phone locked).
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning

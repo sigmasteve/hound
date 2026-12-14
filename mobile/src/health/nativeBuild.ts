@@ -33,7 +33,7 @@ export const HAS_POSE = HAS_3D;
 export const HAS_HEALTH_WRITE = HAS_3D;
 
 // Whether this phone's build can speak (expo-speech) and play sound with the
-// phone locked (expo-audio's background playback in app.json): the next
+// phone locked (the audio background mode in app.json): the next
 // build, 1.4.0. A recorded run's pace pings say the pace out loud from it
 // (record/pacePings.ts, a lazy require), and the race plans' coach too.
 export const HAS_SPEECH = APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.0') >= 0;
