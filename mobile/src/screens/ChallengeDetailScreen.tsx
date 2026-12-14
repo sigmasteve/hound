@@ -948,7 +948,8 @@ export function ChallengeDetailScreen({
       // Best-effort, unawaited — see ChallengesScreen's own call site for
       // why this is safe to fire on every load regardless of whether this
       // challenge has actually concluded.
-      settleChallengeScore(challengeId).catch(() => {});
+      // Only once it's over: before then the server has nothing to settle.
+      if (Date.parse(c.endsAt) <= Date.now()) settleChallengeScore(challengeId).catch(() => {});
       const needsHeadStart = c.kind === 'hunt' && !!c.headStartDays;
       // The daily chase (0181) has no rounds to load.
       const needsTag = c.kind === 'tag' && c.tagMode !== 'chase';

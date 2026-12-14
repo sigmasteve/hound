@@ -2521,7 +2521,9 @@ export function HomeScreen({
       setPrimary(primaryResult ? { challenge: primaryResult.challenge, board: primaryResult.board } : null);
       // Best-effort, unawaited — same "safe to call on every load" shape
       // as ChallengesScreen/ChallengeDetailScreen's own call sites.
-      if (primaryResult) settleChallengeScore(primaryResult.challenge.id).catch(() => {});
+      // Only once it's over: before then the server has nothing to settle
+      // (0408's sweep of the busiest calls).
+      if (primaryResult && Date.parse(primaryResult.challenge.endsAt) <= Date.now()) settleChallengeScore(primaryResult.challenge.id).catch(() => {});
       // Whether Home's own hero card needs "you've been tagged" — only
       // ever relevant when the primary challenge itself is a Tag game,
       // so this stays null (and skips the extra fetch) for every other
