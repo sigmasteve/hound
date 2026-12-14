@@ -42,6 +42,7 @@ import { raceSceneFor } from '../components/RaceCourse';
 import { HuntReplayCard, HuntStatusCard, type HuntRunner } from '../hunt/HuntTrack';
 import { getChallengeHounds } from '../hunt/huntApi';
 import { blackoutActive, PoolTrailCard, StepStoryPanel } from '../components/StepStoryPanel';
+import { WorldCard } from '../world/WorldCard';
 import { MilesCard } from '../components/MilesCard';
 import { DEFAULT_STEP_OPTIONS, getStepOptions, type StepOptions } from '../challenges/stepStoryApi';
 import { houndFromCode } from '../tag/tagChaseApi';
@@ -503,6 +504,9 @@ export function ChallengeDetailScreen({
   const TAG_EXPLAINER_SEEN_KEY = 'tagExplainerSeen';
   // Chase (0182): each player's hound, to draw them on the scene.
   const [raceHounds, setRaceHounds] = useState<Map<string, string | null>>(new Map());
+  // Walk Around the World (0402): a miles pool that's a world tour shows the
+  // map and globe; any other pool (or before 0402) the trail.
+  const [noWorld, setNoWorld] = useState<string | null>(null);
   // 0233: Most steps and the Distance pool draw everyone's hound too, and
   // Most steps reads its creator's options (rival, bounties, Blackout).
   const [stepOptions, setStepOptions] = useState<StepOptions | null>(null);
@@ -3549,7 +3553,15 @@ export function ChallengeDetailScreen({
               finished={finished}
             />
           )}
-          {challenge.kind === 'distance' && !!distanceGoal && !challenge.courseId && board.length > 0 && (
+          {challenge.kind === 'distance' && !!distanceGoal && !challenge.courseId && challenge.distanceGoalUnit === 'miles' && !challenge.distancePerPerson && noWorld !== challenge.id && (
+            <WorldCard
+              challengeId={challenge.id}
+              hound={user?.id ? houndFromCode(raceHounds.get(user.id) ?? null) : null}
+              onNone={() => setNoWorld(challenge.id)}
+              refreshKey={board.map((r) => `${r.userId}:${r.totalDistanceMi}`).join(',')}
+            />
+          )}
+          {challenge.kind === 'distance' && !!distanceGoal && !challenge.courseId && board.length > 0 && (challenge.distanceGoalUnit !== 'miles' || !!challenge.distancePerPerson || noWorld === challenge.id) && (
             <PoolTrailCard
               challenge={challenge}
               board={board}

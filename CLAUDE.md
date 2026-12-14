@@ -1501,6 +1501,47 @@ Cross Training within it, with miles, on foot (a tread bootcamp counts);
 without a speed, or from another app, the name decides as before. The
 card says why ("a bike, top speed 27 mph").
 
+## Walk Around the World
+
+A world tour (0402; Steve, Dec 2026: "a visual that shows our total effort as
+an avatar going around the world ... hitting certain countries, especially the
+major ones and having an alert"; "Build both map and globe, push for big
+countries, add a city in Vietnam, China and a city in Ghana or Nigeria and
+South America"; the "Walk Around the World" row of
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY) is a Distance pool in miles whose
+`challenges.world_tour` is on: the Global template's 24,901-mile pool turns it
+on as it's made (`world_tour_default`), and `admin_set_world_tour` for any
+miles pool. Everyone's miles walk one pack along `world_stops`, the server's
+route: New York, Rio de Janeiro, Lagos, London, Paris, Rome, Cairo, Dubai,
+Mumbai, Singapore, Ho Chi Minh City, Beijing, Tokyo, Sydney, Los Angeles and
+home, each a share of the goal (the real great-circle miles, scaled to the
+loop). A trigger on `progress_snapshots` (`world_on_progress`) marks a stop
+reached as the pool's total passes it (`world_reached`: the day, whose walk
+took us over, the hounds from that country), and a big country's stop (Brazil,
+Nigeria, the UK, France, Egypt, India, China, Japan, Australia, the US at Los
+Angeles, "Back in the US!", and home) is a push
+to everyone in the challenge (`world_push_due`, pg_cron every 30 minutes, their
+9 AM to 8 PM, Settings' News and challenge invites, the latest big stop only,
+once each; `send-board-push`, data type 'world'). Laps (Steve: "keep an Around
+the world leaderboard ... As we grow in users, it should be faster to
+complete"): home isn't the end, the pack sets off again, and each lap round is
+kept (`world_laps`: how long, how many walked); `world_state`'s `records` is
+every lap of every tour, fastest first, in days for 24,901 miles, and the card
+sets this lap's pace against it.
+The challenge page (`world/WorldCard.tsx`, in place of the Distance pool's
+trail): a globe in 3D on 1.3.0 (`world/globeWorld.ts`, plain three.js behind
+`Globe3D.tsx`'s lazy require: the Earth painted on the phone from the outlines,
+drag to spin, back to the pack after 4 s) or the flat map (`world/WorldMap.tsx`,
+every phone, and Map on a 3D one, kept on the phone `hound.world.view`); the
+countries are `world/worldShapes.ts` (Natural Earth 1:110m, public domain,
+simplified; generated), the geometry `world/geo.ts`. Then the lap's miles and
+the next stop, the passport (a stamp a stop; Mine: the stamps your miles were
+in), what your miles did, miles by country and the record. A new stop shows
+once, over the page (the moment: the map zoomed on the country, who took us
+over, the hounds from there; Stamp the passport, Share; `note_world_moment`).
+Home is the Globetrotter badge for everyone who walked. Admin → Overview →
+Games → Walk Around the World (`admin_world_overview`).
+
 ## Clubs for games
 
 A club can be for a game (0386; Steve, Dec 2026: "I want to be able to create
