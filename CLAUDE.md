@@ -1988,7 +1988,13 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   the Finisher Collar (`collar_race`). Admin's numbers.
 - Today: `TrainingToday` under Your day, only with a plan: the day's workout
   and its target, Start with Hound or I'll use my watch, or the rest day and
-  what's next, and the week's miles.
+  what's next, and the week's miles. It opens and closes like Today's other
+  sections, closed by default (Steve, Dec 2026: "to keep with the overall
+  aesthetic"; `OpenKey` 'train' in `home/sectionOpen.ts`, not in the order):
+  closed, one line ("Today: Easy run 2 mi") and a red count on `SectionHead`'s
+  `badge` for today's workout not done and runs missed this week. Move's Train
+  for a race row says In training (or Paused, Finished) with the race's name
+  while a plan runs.
 - Record coaches the workout (`RunCoach.tsx`): Start with Hound keeps it on
   the phone (`setCoachWorkout`), Record's pick shows it, and while it records
   the step you're on, what's left of it and the next, with a bark (fast
