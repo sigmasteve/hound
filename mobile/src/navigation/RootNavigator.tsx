@@ -28,6 +28,7 @@ import { JoinCodeScreen } from '../screens/JoinCodeScreen';
 import { ClubScreen } from '../screens/ClubScreen';
 import { StartClubScreen } from '../screens/StartClubScreen';
 import { ClubGameStartScreen } from '../screens/ClubGameStartScreen';
+import { YourClubsScreen } from '../screens/YourClubsScreen';
 import { PackFunHubScreen } from '../packFun/PackFunHubScreen';
 import { PackFunStartScreen } from '../packFun/PackFunStartScreen';
 import { PackFunScreen } from '../packFun/PackFunScreen';
@@ -1141,6 +1142,9 @@ export function RootNavigator() {
                 />
                 </StepsWordProvider>
               )}
+            </Stack.Screen>
+            <Stack.Screen name="YourClubs" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => <YourClubsScreen onBack={() => navigation.goBack()} onOpenClub={(clubId) => navigation.navigate('Club', { clubId })} />}
             </Stack.Screen>
             <Stack.Screen name="StartClub" options={{ animation: 'slide_from_bottom' }}>
               {({ navigation, route }) => (

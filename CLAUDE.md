@@ -1588,6 +1588,30 @@ newer games too (`CLUB_KINDS`). Admin → Overview → Fitness → Clubs for gam
 `club_kind_ok` / `CLUB_KINDS`, and `club_quick_kind` / `CLUB_QUICK_KINDS`
 when it needs no options.
 
+## Your clubs on the Clubs tab
+
+With many clubs the tab leads with what matters (0407; Steve, Dec 2026: "make
+the club tab scrollable or collapsible ... maybe even by type"; he picked D of
+the "Clubs tab with many clubs" row on claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY):
+up to 3 pinned clubs as big cards (hold a club to pin or unpin, `pin_club`,
+`club_pins`, dropped on leaving), then Something new (clubs with challenges to
+join since you last opened them, club_row's `new`, with a red count; while
+nothing is pinned it's always there and highlighted: "Something new should
+always highlight if nothing is pinned"), then "All N clubs", which opens Your
+clubs (`YourClubsScreen`, route `YourClubs`: a search, a chip per type with
+Walking, Hiking and Cycling as one, "Walk, hike & ride", something new first
+then A to Z, a pin on each row). With 4 clubs or fewer they're all listed on
+the tab, pinned first. Every club's row says what's going on in it
+(`clubLine` in `clubs/clubsTabView.ts`: new challenges, a club game you're in,
+open ones, its race group, who's fasting now, else its members), from
+`my_clubs_tab`. New public clubs flag the Clubs tab (Steve: "the Clubs tabs
+stay flagged when there's a new public Club created"): `clubs_badge` counts
+public clubs made since you last opened the tab (`profiles.clubs_seen_at`,
+`mark_clubs_seen`; not yours, not a test account's), and they show as "New
+clubs on Hound" with Join that visit; a challenge started in or posted to one
+of your clubs already flags it. Admin → Overview → Fitness → Clubs tab
+(`admin_clubs_tab_overview`, `note_clubs_tab`).
+
 ## Community challenges on the Clubs tab
 
 Clubs → Community challenges lists the featured ones (Admin → Social →
