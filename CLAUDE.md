@@ -2258,6 +2258,16 @@ early, and keeps any exception block (a subtransaction a row) off the common
 path. Server functions that refresh by a no-op upsert (`move_refresh_day`,
 `hand_miles_refresh`) rely on the triggers running, so never skip an
 identical row on `progress_snapshots`.
+Admin → Overview → Status → Server speed (0409, `ServerSpeedAdminCard`,
+`admin_server_speed`) shows it: the app's busiest calls in groups
+(`server_speed_defs`: opening, step sync, workout sync, settling scores, the
+Clubs tab's badge, the daily bonus, a few screens), each one's average from
+pg_stat_statements since its last reset against the saved "before"
+(`server_speed_snaps`: Steve's Dec 14 export first; Reset and save as before,
+`admin_server_speed_reset`, saves the numbers and resets the counts), and the
+Move points check (recent Move points days' saved points against
+`move_points_day` now; any that differ are a workout change that didn't
+refresh its day). A call worth watching joins `server_speed_defs`.
 
 ## Welcome wizard: what you'll use Hound for
 

@@ -102,6 +102,8 @@ import { PackFunAdminCard } from '../components/PackFunAdminCard';
 import { getPackFunOverview, packFunSummary } from '../packFun/packFunApi';
 import { ClubsAdminCard, clubsSummary } from '../components/ClubsAdminCard';
 import { ClubGamesAdminCard } from '../components/ClubGamesAdminCard';
+import { ServerSpeedAdminCard } from '../components/ServerSpeedAdminCard';
+import { serverSpeedSummary } from '../admin/serverSpeedApi';
 import { ClubsTabAdminCard } from '../components/ClubsTabAdminCard';
 import { clubGamesSummary, clubsTabSummary } from '../clubs/clubsApi';
 import { getClubsOverview } from '../clubs/clubsApi';
@@ -437,6 +439,7 @@ export function AdminScreen({
   const [starterLine, setStarterLine] = useState<string | null>(null);
   const [houndClubsLine, setHoundClubsLine] = useState<string | null>(null);
   const [clubGamesLine, setClubGamesLine] = useState<string | null>(null);
+  const [serverSpeedLine, setServerSpeedLine] = useState<string | null>(null);
   const [clubsTabLine, setClubsTabLine] = useState<string | null>(null);
   const [moonLine, setMoonLine] = useState<string | null>(null);
   // The Not seeing steps fold's line (0205).
@@ -1343,6 +1346,9 @@ export function AdminScreen({
                     <AppVersionsCard />
                   </AdminFold>
                   </View>
+                  <AdminFold title="Server speed" summary={serverSpeedLine ?? 'How fast the app\u2019s busiest calls are, against before'}>
+                    <ServerSpeedAdminCard onChanged={(d) => setServerSpeedLine(serverSpeedSummary(d))} />
+                  </AdminFold>
                   {/* 1.3.0's new native modules: check each works on this phone. */}
                   <AdminFold title="1.3.0 checks" summary={HAS_3D ? '3D (expo-gl) and the camera’s frame processor' : 'Needs 1.3.0 on this phone'}>
                     {HAS_3D ? (
