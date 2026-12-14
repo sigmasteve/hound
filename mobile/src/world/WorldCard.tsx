@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
 import { GlobeHemisphereWestIcon, MapTrifoldIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
@@ -75,6 +76,10 @@ export function WorldCard({
   // A moment shows once a visit, whatever the page reloads.
   const shown = useRef(new Set<string>());
   const spun = useRef(false);
+  // While a finger is on the globe the iPhone's swipe back is off, or a
+  // spin to the right from near the left edge went back a screen (Steve,
+  // Dec 2026, a recording: "It goes to the previous screen a ton").
+  const navigation = useNavigation();
   const Globe = view === 'globe' ? globe3D() : null;
 
   useEffect(() => {
@@ -173,6 +178,7 @@ export function WorldCard({
               view={globeView}
               onDrag={(on) => {
                 onScrollLock?.(on);
+                navigation.setOptions({ gestureEnabled: !on });
                 if (on && !spun.current) {
                   spun.current = true;
                   noteWorld(challengeId, 'spin');
