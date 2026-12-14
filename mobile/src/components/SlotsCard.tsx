@@ -87,6 +87,18 @@ export function SlotsCard({
         ...places.slice(0, 3).map((b, i) => ({ place: ordinal(i + 1).toUpperCase(), bones: b })),
         ...(places.length > 3 ? [{ place: places.length > 4 ? `4TH–${ordinal(places.length).toUpperCase()}` : '4TH', bones: places[3] }] : []),
       ];
+  // A pack game's Bones: the team's prize split by each hound's share of
+  // the team's Paw Coins, at least the finishing minimum for spinning on
+  // enough days (slots_payout's rule). Bones and Paw Coins are separate:
+  // the coins go to the wallet whole, these Bones come on top.
+  const myShare =
+    team && myTeam && game.me.joined && game.me.spinDays > 0
+      ? Math.max(
+          game.me.spinDays >= Math.min(game.settings.finishDays, game.days) ? p.restMin : 0,
+          myTeam.total > 0 ? Math.floor((myTeam.bones * game.me.coins) / myTeam.total) : 0,
+        )
+      : null;
+  const arrives = arrivalText(game.endsAt);
   const note = team
     ? `Teams are ranked by Paw Coins per hound, so a small team can win. A team’s Bones are split by what each hound won. Anyone who spins on ${game.settings.finishDays} days gets at least ${p.restMin}.`
     : full
@@ -133,7 +145,11 @@ export function SlotsCard({
             <Text style={styles.walletHead}>
               {credit ? `${fmt(credit.amount)} Paw Coins went to your wallet` : `${fmt(game.me.coins)} Paw Coins go to your wallet`}
             </Text>
-            <Text style={styles.walletSub}>{credit ? `Wallet: ${fmt(wallet?.balance ?? 0)}.` : 'Within a day of the end.'}</Text>
+            <Text style={styles.walletSub}>
+              {credit
+                ? `Wallet: ${fmt(wallet?.balance ?? 0)}.`
+                : `${arrives}${myShare ? `, with your ${fmt(myShare)} Bones` : ''}.`}
+            </Text>
             <Pressable onPress={onOpenPrizes} style={styles.walletBtn} accessibilityRole="button">
               <Text style={styles.walletBtnText}>Open the Prize Counter</Text>
             </Pressable>
@@ -227,6 +243,12 @@ export function SlotsCard({
           {game.mates.length > 0 && (
             <View style={styles.mates}>
               <Text style={styles.matesHead}>Your pack: the {teamName(game.me.team)}</Text>
+              {myShare != null && myTeam && (
+                <Text style={styles.share}>
+                  {game.over ? 'Your share' : 'Your share now'}: <Text style={styles.shareBones}>{fmt(myShare)} Bones</Text>
+                  {myTeam.total > 0 ? ` (your ${fmt(game.me.coins)} of the pack’s ${fmt(myTeam.total)} Paw Coins)` : ''}
+                </Text>
+              )}
               {game.mates.slice(0, 8).map((m, i) => (
                 <View key={`${m.name}${i}`} style={{ flexDirection: 'row' }}>
                   <Text style={[styles.mate, m.me && { fontFamily: font.headingSemibold }]} numberOfLines={1}>
@@ -295,6 +317,8 @@ function makeStyles(colors: Palette) {
     dot: { width: 10, height: 10, borderRadius: 5 },
     mates: { borderRadius: 14, padding: 12, gap: 5, backgroundColor: withAlpha(colors.text, 0.04) },
     matesHead: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.text },
+    share: { fontSize: 12.5, lineHeight: 18, color: withAlpha(colors.text, 0.75), marginBottom: 4 },
+    shareBones: { fontFamily: font.headingSemibold, color: '#c99a1a' },
     mate: { flex: 1, fontSize: 12.5, color: colors.text },
     mateCoins: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
     tag: { borderRadius: 999, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2, fontSize: 10, fontFamily: font.headingSemibold },
@@ -305,4 +329,22 @@ function makeStyles(colors: Palette) {
     open: { borderRadius: 12, padding: 12, gap: 2, borderWidth: 1, borderColor: withAlpha(colors.text, 0.15), alignItems: 'center' },
     openText: { fontFamily: font.headingSemibold, fontSize: 14.5, color: colors.accentActive },
   });
+}
+
+// When a finished game's coins and Bones arrive: it's settled 24 hours after
+// the end (settle_challenge_score's grace, for late step syncs) by the job
+// at 7 past each hour (settle_due_challenges).
+export function arrivalText(endsAt: string, now = new Date()): string {
+  const end = new Date(endsAt).getTime();
+  if (!Number.isFinite(end)) return 'Within a day of the end';
+  const at = new Date(end + 24 * 3600 * 1000);
+  if (at.getMinutes() >= 7) at.setHours(at.getHours() + 1);
+  at.setMinutes(7, 0, 0);
+  if (at.getTime() <= now.getTime()) return 'Any time now';
+  const time = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime() - day.getTime()) / 86400000);
+  const when = days === 0 ? `today at ${time}` : days === 1 ? `tomorrow at ${time}` : `${at.toLocaleDateString('en-US', { weekday: 'long' })} at ${time}`;
+  return `Arrives ${when}`;
 }
