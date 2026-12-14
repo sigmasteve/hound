@@ -74,7 +74,7 @@ export function RaceAdminCard({ onLoaded }: { onLoaded?: (o: RaceAdmin) => void 
       </Text>
       <Text style={styles.small}>
         Coached in Record: {n('start_hound').people} people, {n('start_hound').times} runs ({n('coach_step').times} steps barked) · “I’ll use my watch” {n('watch').people} · Health read{' '}
-        {n('health_read').people}, typed in {n('manual_base').people}
+        {n('health_read').people}, typed in {n('manual_base').people} · days opened {n('detail').times} ({n('detail').people} people) · moved {n('move').times}
       </Text>
       <Text style={styles.small}>
         Club race groups: {o.groups} · plans in a group: {o.in_groups}

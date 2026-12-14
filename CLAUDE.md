@@ -1968,7 +1968,12 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   workout with Start with Hound / I'll use my watch, the week's days (Done:
   typed in without Health, `race_plan_mark`, at 4:00 a mile or slower), all
   the weeks, Pause (a plan with no race day moves on by the weeks away) and
-  End plan; after the race, the finish card.
+  End plan; after the race, the finish card. Every day opens (Steve, Dec 2026:
+  "I should be able to at least click the other days"): its target, its parts
+  (repeats folded, "Run 4 min ×6"), what ticks it, how it was done, and Move to
+  (0406, `race_plan_move`: a day of its own week, today on; onto a day with a
+  workout not done they swap; next to another hard day asks first); All weeks'
+  weeks open to their days the same way.
 - Ticked by itself: a trigger on `workout_history` (`race_on_workout` →
   `race_tick_day`) ticks the week's run a walk, run or hike covers (80% of
   its miles, 60% for intervals and tempo, 90% for the race; today's first,

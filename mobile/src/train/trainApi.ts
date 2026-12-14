@@ -148,9 +148,10 @@ export const pausePlan = async (on: boolean) => publish(clean(await rpc('race_pl
 export const endPlan = async () => publish(clean(await rpc('race_plan_end')));
 export const markDay = async (id: number, done: boolean, miles?: number, minutes?: number) =>
   publish(clean(await rpc('race_plan_mark', { p_id: id, p_done: done, p_miles: miles ?? null, p_minutes: minutes ?? null })));
+export const moveDay = async (id: number, day: string) => publish(clean(await rpc('race_plan_move', { p_id: id, p_day: day })));
 export const setPlanClub = async (clubId: string | null) => publish(clean(await rpc('race_plan_set_club', { p_club: clubId })));
 
-export type RaceNote = 'open' | 'start_hound' | 'watch' | 'coach_step' | 'health_read' | 'manual_base';
+export type RaceNote = 'open' | 'start_hound' | 'watch' | 'coach_step' | 'health_read' | 'manual_base' | 'detail';
 export function noteRacePlan(action: RaceNote): void {
   rpc('note_race_plan', { p_action: action }).catch(() => {});
 }
