@@ -2013,8 +2013,10 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   where folks can create a plan. Example a Hound 5K Club ... Folks in the
   club can see each other's progress"): an organizer sets `clubs.race_group`
   (a distance or Any, `set_club_race_group`) on the club's page
-  (`ClubRaceGroupCard`) or on Start a club / Edit the club, above the club's games
-  (Steve, Dec 2026: "I don't see the option to Host a race group";
+  (`ClubRaceGroupCard`, shown only once it's on or someone's training with
+  the club: Steve, Dec 2026, "Host a race group, should NOT appear on every
+  club") from Start a club / Edit the club, above the club's games, for Running
+  and Mixed clubs only (`RACE_SPORTS`: "Sports should NOT have it";
   `RACE_GROUP_CHOICES`); members Start my plan with the club (TrainSetup with
   the club and its distance, `race_plans.club_id`) or Add my plan, and see
   everyone's week, miles and last run, and finish times (`club_race_group`).

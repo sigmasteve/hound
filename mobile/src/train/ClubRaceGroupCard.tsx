@@ -34,7 +34,6 @@ function lastRun(day: string | null, today: string): string {
 
 export function ClubRaceGroupCard({
   clubId,
-  clubName,
   member,
   organizer,
   onStartPlan,
@@ -63,7 +62,10 @@ export function ClubRaceGroupCard({
 
   if (!member || !g) return null;
   const on = !!g.race_group || g.people.length > 0;
-  if (!on && !organizer) return null;
+  // Off and no one training with the club: nothing here (Steve, Dec 2026:
+  // "Host a race group, should NOT appear on every club"). Organizers turn it
+  // on in Start a club or Edit the club.
+  if (!on) return null;
   const groupName = g.race_group && g.race_group !== 'any' ? RACE_NAME[g.race_group as RaceDistance] : null;
 
   const setGroup = async (v: RaceGroup | null) => {
@@ -86,20 +88,6 @@ export function ClubRaceGroupCard({
       setBusy(false);
     }
   };
-
-  if (!on) {
-    return (
-      <Pressable onPress={() => setSettings((v) => !v)} style={styles.card} accessibilityRole="button">
-        <View style={styles.row}>
-          <FlagCheckeredIcon size={18} color={colors.accentActive} weight="bold" />
-          <Text style={[styles.title, { flex: 1 }]}>Host a race group</Text>
-          <Text style={styles.link}>{settings ? 'Close' : 'Set up ›'}</Text>
-        </View>
-        <Text style={styles.small}>Members make their own plan for a race and see each other’s weeks here, like a {clubName} 10K group.</Text>
-        {settings && <GroupChips styles={styles} value={g.race_group} onPick={setGroup} />}
-      </Pressable>
-    );
-  }
 
   return (
     <View style={styles.card}>

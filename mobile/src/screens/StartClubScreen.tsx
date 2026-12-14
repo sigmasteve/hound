@@ -23,6 +23,8 @@ import { RACE_GROUP_CHOICES } from '../train/ClubRaceGroupCard';
 // pick its games (ClubGamesPicker), and the badge shows the first one. A race
 // group (0404) can be set here too (Steve, Dec 2026: "I don't see the option
 // to Host a race group"; it was only on the club's page once made).
+const RACE_SPORTS: ClubSport[] = ['running', 'mixed'];
+
 export function StartClubScreen({
   clubId,
   onBack,
@@ -43,6 +45,9 @@ export function StartClubScreen({
   const [games, setGames] = useState<ChallengeKind[]>([]);
   const [raceGroup, setRaceGroup] = useState<RaceGroup | null>(null);
   const [raceWas, setRaceWas] = useState<RaceGroup | null>(null);
+  // A race group is for running and mixed clubs (Steve, Dec 2026: "only ones
+  // that are designed for it ... Sports should NOT have it"), or one that has one.
+  const raceFits = RACE_SPORTS.includes(sport) || raceWas !== null;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +84,7 @@ export function StartClubScreen({
         const made = await createClub({ name, sport, city, description, color, isPublic, games });
         // The club is made either way; a race group that didn't save can be
         // set on its page.
-        if (raceGroup) await setClubRaceGroup(made.id, raceGroup).catch(() => {});
+        if (raceGroup && raceFits) await setClubRaceGroup(made.id, raceGroup).catch(() => {});
         onDone(made.id);
       }
     } catch (e) {
@@ -138,25 +143,27 @@ export function StartClubScreen({
           </View>
         </Card>
 
-        <Card style={{ gap: 10 }} elevated={false}>
-          <View style={styles.headRow}>
-            <Text style={styles.label}>Race group</Text>
-            <Text style={styles.small}>Optional</Text>
-          </View>
-          <Text style={styles.note}>
-            Training for a race together: each member makes their own plan, and the club&rsquo;s page shows everyone&rsquo;s week.
-          </Text>
-          <View style={styles.chips}>
-            {RACE_GROUP_CHOICES.map((x) => {
-              const on = raceGroup === x.id;
-              return (
-                <Pressable key={x.label} onPress={() => setRaceGroup(x.id)} style={[styles.chip, on && styles.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
-                  <Text style={[styles.chipText, on && { color: colors.accentActive }]}>{x.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Card>
+        {raceFits && (
+          <Card style={{ gap: 10 }} elevated={false}>
+            <View style={styles.headRow}>
+              <Text style={styles.label}>Race group</Text>
+              <Text style={styles.small}>Optional</Text>
+            </View>
+            <Text style={styles.note}>
+              Training for a race together: each member makes their own plan, and the club&rsquo;s page shows everyone&rsquo;s week.
+            </Text>
+            <View style={styles.chips}>
+              {RACE_GROUP_CHOICES.map((x) => {
+                const on = raceGroup === x.id;
+                return (
+                  <Pressable key={x.label} onPress={() => setRaceGroup(x.id)} style={[styles.chip, on && styles.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                    <Text style={[styles.chipText, on && { color: colors.accentActive }]}>{x.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        )}
 
         <Card style={{ gap: 10 }} elevated={false}>
           <ClubGamesPicker value={games} onChange={setGames} />
