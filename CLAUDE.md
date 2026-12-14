@@ -123,6 +123,12 @@ Steve merges fast, often before the next message. So, every time:
   `origin/master` (`git merge-tree --write-tree origin/master <branch>`).
 - One PR per batch of work; a new batch starts from a fresh branch off
   `origin/master`, never on top of merged history.
+- Every migration has its own number. Check `origin/master` for the next
+  one just before opening the PR (another batch may have taken it): two
+  files with one number stop every staging deploy (`supabase db push` keys
+  them by number; Dec 2026, two 0390s held staging back two days). A second
+  one gets a longer number that sorts in place (`03901_...`), and
+  `tests/setup-db.sh` fails a PR that has a duplicate.
 - Keys and credentials never go in the repo or in chat. App Store
   Connect keys live in `ASC_ISSUER_ID`, `ASC_KEY_ID`, `ASC_PRIVATE_KEY`;
   the Play service account in `GPLAY_SERVICE_ACCOUNT_JSON`.

@@ -29,6 +29,16 @@ docker exec "$CONTAINER" psql -U supabase_admin -d postgres -q -v ON_ERROR_STOP=
     add column if not exists deleted_at timestamptz,
     add column if not exists is_sso_user boolean not null default false;"
 
+# Every migration needs its own number: staging's `supabase db push` keys
+# them by it, so two files with the same number stop every staging deploy
+# (Dec 2026: two 0390s held staging back two days). Give a second one a
+# longer number that still sorts in place, like 03901.
+dups=$(cd "$MIGRATIONS" && ls [0-9]*.sql | sed -n 's/^\([0-9]*\)_.*/\1/p' | sort | uniq -d)
+if [ -n "$dups" ]; then
+  echo "Two migrations share a number: $(cd "$MIGRATIONS" && for n in $dups; do ls ${n}_*.sql; done | tr '\n' ' ')"
+  exit 1
+fi
+
 # Each file runs as one transaction, the way `supabase db push` applies it.
 docker exec "$CONTAINER" mkdir -p /migrations
 docker cp "$MIGRATIONS/." "$CONTAINER:/migrations/" >/dev/null
