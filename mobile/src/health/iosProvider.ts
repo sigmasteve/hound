@@ -630,7 +630,7 @@ export const iosHealthProvider: HealthProvider = {
     return s ? Math.round(s.quantity) : null;
   },
 
-  async getRestingHeartRates(days: number): Promise<{ at: number; bpm: number }[]> {
+  async getRestingHeartRates(days: number): Promise<{ at: number; bpm: number; app?: string }[]> {
     const endDate = new Date();
     const startDate = new Date(endDate.getTime() - days * 86400000);
     const samples = await orDefault(
@@ -642,7 +642,7 @@ export const iosHealthProvider: HealthProvider = {
       }),
       [],
     );
-    return samples.map((s) => ({ at: s.startDate.getTime(), bpm: s.quantity }));
+    return samples.map((s) => ({ at: s.startDate.getTime(), bpm: s.quantity, app: appLabel(s.sourceRevision?.source?.name) }));
   },
 };
 
