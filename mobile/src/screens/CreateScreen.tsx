@@ -108,6 +108,7 @@ const HORSE_STAKES: { id: string | null; name: string }[] = [
   { id: 'birthday_cake', name: 'Birthday cake' },
 ];
 import { setGolfExtreme, setupGlobalGolf, setupGolf } from '../challenges/golfApi';
+import { setWorldTour } from '../world/worldApi';
 import { DEFAULT_DERBY_PRIZES, setupGlobalDerby } from '../challenges/derbyApi';
 import { DEFAULT_SHOOTOUT_PRIZES, setupGlobalShootout } from '../challenges/shootoutApi';
 import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, type FootballEvent } from '../challenges/footballApi';
@@ -409,6 +410,9 @@ export function CreateScreen({
   const course = courseById(courseId) ?? COURSES[0];
   // A miles pool: the course map to show the group's miles along, if any.
   const [poolCourseId, setPoolCourseId] = useState<string | null>(rematch?.kind === 'distance' ? (rematch.courseId ?? null) : null);
+  // Walk Around the World's map (0402): picked, or not, on "Show the miles
+  // on a map"; until then on for a Global of 24,901 miles together.
+  const [worldPick, setWorldPick] = useState<boolean | null>(null);
   // A miles challenge (0304): a goal for each person instead of the group's,
   // and miles by hand up to a cap a day (null: off). Friends' challenges.
   const [milesEach, setMilesEach] = useState<boolean>(rematch?.kind === 'distance' ? !!rematch.distancePerPerson : false);
@@ -1099,6 +1103,7 @@ export function CreateScreen({
   // A miles challenge: a goal each, and miles by hand (0304), for friends'
   // and community challenges (0305), not Globals.
   const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !global;
+  const worldTour = !!global && draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId === null && (worldPick ?? distanceGoalMi === 24901);
 
   const start = async (allowDuplicate = false) => {
     // The Hunt screen still reads static sample data unconditionally —
@@ -1243,6 +1248,11 @@ export function CreateScreen({
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
           }
+        }
+        // Walk Around the World (0402): on or off as picked (the server also
+        // turns it on for 24,901 miles together).
+        if (isDistance && distanceGoalUnit === 'miles') {
+          await setWorldTour(globalId, worldTour).catch(() => {});
         }
         // The Home Run Derby: its prizes and the sponsor's sign, right away.
         // Without it nobody could swing, so a failure takes it back down.
@@ -2559,7 +2569,25 @@ export function CreateScreen({
                 <View style={{ gap: 8 }}>
                   <Text style={styles.fieldLabel}>{km ? 'Show the distance on a map' : 'Show the miles on a map'}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    <RadioPill label="No map" selected={poolCourseId === null} onPress={() => setPoolCourseId(null)} />
+                    <RadioPill
+                      label="No map"
+                      selected={poolCourseId === null && !worldTour}
+                      onPress={() => {
+                        setPoolCourseId(null);
+                        setWorldPick(false);
+                      }}
+                    />
+                    {global && (
+                      <RadioPill
+                        label="🌍 Around the world"
+                        selected={worldTour}
+                        onPress={() => {
+                          setPoolCourseId(null);
+                          setWorldPick(true);
+                          if (distanceGoalMi < 1000) setDistanceGoalMi(24901);
+                        }}
+                      />
+                    )}
                     {COURSES.map((c) => (
                       <RadioPill
                         key={c.id}
@@ -2567,6 +2595,7 @@ export function CreateScreen({
                         selected={poolCourseId === c.id}
                         onPress={() => {
                           setPoolCourseId(c.id);
+                          setWorldPick(false);
                           // The course's length is the natural target.
                           setDistanceGoalMi(Math.max(1, Math.round(c.miles)));
                         }}
@@ -2576,6 +2605,11 @@ export function CreateScreen({
                   {poolCourseId && (
                     <Text style={styles.footNote}>
                       The group&rsquo;s miles move along the {courseById(poolCourseId)?.name ?? 'course'} together, from the first mile.
+                    </Text>
+                  )}
+                  {worldTour && (
+                    <Text style={styles.footNote}>
+                      Everyone&rsquo;s miles walk one pack round the world: New York, Rio, Lagos, London, Paris, Rome, Cairo, Dubai, Mumbai, Singapore, Ho Chi Minh City, Beijing, Tokyo, Sydney, Los Angeles and home, on a globe and a map. A push for each big country; laps and records if it gets round.
                     </Text>
                   )}
                 </View>
@@ -3709,6 +3743,7 @@ export function CreateScreen({
               if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${fmtDist(handCap, { whole: km })} a day`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)
                 rows.push(['Map', courseById(poolCourseId)?.name ?? poolCourseId]);
+              else if (worldTour) rows.push(['Map', 'Around the world']);
               if (draftType === 'bingo') rows.push(['Card', bingoCardLabel(bingoSize)]);
               if (draftType === 'journey') rows.push(['Course', `${course.name} · ${formatMiles(course.miles)} ${unitShort()}`]);
               if (draftType === 'checklist') rows.push(['List', `${checklistItems.length} item${checklistItems.length === 1 ? '' : 's'} a day`]);
