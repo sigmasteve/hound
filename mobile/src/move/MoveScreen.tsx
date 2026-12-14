@@ -32,7 +32,7 @@ import { onAppSynced, syncAllChallenges } from '../challenges/appSync';
 import { getWorkoutSyncLog, onWorkoutSync, type WorkoutSyncLog } from '../workouts/workoutSyncLog';
 import { RecordReps } from '../record/RecordReps';
 import { cachedRaceState, getRaceState, onRaceState, type RaceState } from '../train/trainApi';
-import { todayTraining } from '../train/trainView';
+import { raceTitle, todayTraining } from '../train/trainView';
 import { getMyRecordings, getPastRecordings, noteRecordingShare, type Recording } from '../record/recordApi';
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
 import { ShareSheet } from '../share/ShareSheet';
@@ -143,11 +143,15 @@ export function MoveScreen({
   // Whether there's any recording at all, for Your walks & rides.
   const [hasPast, setHasPast] = useState(false);
   // The race plan, if any (0404): its week on the Train row.
+  // With a plan, the row says so (Steve, Dec 2026: "highlight 'training in
+  // progress' or something similar"): the race's name, a badge and the week.
   const [trainLine, setTrainLine] = useState<string | null>(null);
+  const [training, setTraining] = useState<{ title: string; badge: string } | null>(null);
   useEffect(() => {
     const show = (st: RaceState) => {
       const t = todayTraining(st);
       setTrainLine(t ? (t.plan.status === 'done' ? 'Finished! ›' : `Week ${t.week} of ${t.plan.weeks} ›`) : null);
+      setTraining(t ? { title: raceTitle(t.plan), badge: t.plan.status === 'done' ? 'Finished' : t.plan.status === 'paused' ? 'Paused' : 'In training' } : null);
     };
     const c = cachedRaceState();
     if (c) show(c);
@@ -309,9 +313,21 @@ export function MoveScreen({
         )}
         <RecordReps onRecord={onRecord} onReps={onReps} />
         {onTrain && (
-          <Pressable onPress={onTrain} style={styles.pastRow} accessibilityRole="button" accessibilityLabel="Train for a race">
-            <FlagCheckeredIcon size={18} color={colors.accentActive} weight="bold" />
-            <Text style={[styles.strong, { flex: 1 }]}>Train for a race</Text>
+          <Pressable
+            onPress={onTrain}
+            style={[styles.pastRow, training && { borderWidth: 1.5, borderColor: colors.green, backgroundColor: withAlpha(colors.green, 0.1) }]}
+            accessibilityRole="button"
+            accessibilityLabel={training ? `${training.badge}: ${training.title}` : 'Train for a race'}
+          >
+            <FlagCheckeredIcon size={18} color={training ? colors.green : colors.accentActive} weight="bold" />
+            <View style={{ flex: 1, gap: 2, paddingVertical: training ? 8 : 0 }}>
+              {training && (
+                <View style={[styles.trainBadge, { backgroundColor: colors.green }]}>
+                  <Text style={styles.trainBadgeText}>{training.badge.toUpperCase()}</Text>
+                </View>
+              )}
+              <Text style={styles.strong} numberOfLines={1}>{training ? training.title : 'Train for a race'}</Text>
+            </View>
             <Text style={styles.small}>{trainLine ?? '5K to marathon ›'}</Text>
           </Pressable>
         )}
@@ -775,6 +791,8 @@ function makeStyles(colors: Palette) {
     body: { padding: 16, gap: 12, paddingBottom: 24 },
     healthWarn: { gap: 6, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: colors.amber, backgroundColor: withAlpha(colors.amber, 0.1), alignItems: 'flex-start' },
     card: { borderRadius: 16, backgroundColor: colors.surface, padding: 12, gap: 6 },
+    trainBadge: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+    trainBadgeText: { color: '#fff', fontSize: 10.5, letterSpacing: 0.6, fontFamily: font.headingSemibold },
     pastRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.surface },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     row: {

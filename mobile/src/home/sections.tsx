@@ -78,6 +78,7 @@ export function SectionHead({
   summary,
   right,
   summaryColor,
+  badge,
 }: {
   kind: SectionKind;
   text: string;
@@ -86,6 +87,9 @@ export function SectionHead({
   summary?: string | null;
   right?: React.ReactNode;
   summaryColor?: string;
+  // While closed, a red count for what's waiting inside (the Training card's
+  // workout today).
+  badge?: number;
 }) {
   const { colors, mode } = useTheme();
   const c = sectionColor(kind, mode);
@@ -106,6 +110,11 @@ export function SectionHead({
             {summary}
           </Text>
         ) : null}
+        {!open && badge ? (
+          <View style={s.badge} accessibilityLabel={`${badge} waiting`}>
+            <Text style={s.badgeText}>{badge}</Text>
+          </View>
+        ) : null}
         {open ? null : <CaretDownIcon size={14} color={c} weight="bold" />}
       </Pressable>
       {open && right}
@@ -123,6 +132,8 @@ const s = StyleSheet.create({
   headTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
   summary: { fontSize: 13, fontFamily: font.body, flexShrink: 1, maxWidth: '55%' },
   caret: { paddingLeft: 2 },
+  badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d' },
+  badgeText: { color: '#fff', fontSize: 12, fontFamily: font.heading },
   row: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
   chip: { width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   text: { fontSize: 12, letterSpacing: 0.8, fontFamily: font.heading, flexShrink: 1 },

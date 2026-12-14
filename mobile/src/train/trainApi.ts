@@ -148,9 +148,32 @@ export const pausePlan = async (on: boolean) => publish(clean(await rpc('race_pl
 export const endPlan = async () => publish(clean(await rpc('race_plan_end')));
 export const markDay = async (id: number, done: boolean, miles?: number, minutes?: number) =>
   publish(clean(await rpc('race_plan_mark', { p_id: id, p_done: done, p_miles: miles ?? null, p_minutes: minutes ?? null })));
+export interface LinkableRun {
+  sourceId: string;
+  name: string;
+  app: string | null;
+  occurredAt: string;
+  day: string;
+  miles: number;
+  minutes: number;
+}
+export async function getLinkable(id: number): Promise<LinkableRun[]> {
+  const d = await rpc<any[]>('race_plan_linkable', { p_id: id });
+  return (d ?? []).map((x) => ({
+    sourceId: String(x.source_id),
+    name: String(x.name ?? 'Workout'),
+    app: x.app ?? null,
+    occurredAt: String(x.occurred_at),
+    day: String(x.day),
+    miles: Number(x.miles) || 0,
+    minutes: Number(x.minutes) || 0,
+  }));
+}
+export const linkWorkout = async (id: number, sourceId: string) => publish(clean(await rpc('race_plan_link', { p_id: id, p_source: sourceId })));
+export const moveDay = async (id: number, day: string) => publish(clean(await rpc('race_plan_move', { p_id: id, p_day: day })));
 export const setPlanClub = async (clubId: string | null) => publish(clean(await rpc('race_plan_set_club', { p_club: clubId })));
 
-export type RaceNote = 'open' | 'start_hound' | 'watch' | 'coach_step' | 'health_read' | 'manual_base';
+export type RaceNote = 'open' | 'start_hound' | 'watch' | 'coach_step' | 'health_read' | 'manual_base' | 'detail';
 export function noteRacePlan(action: RaceNote): void {
   rpc('note_race_plan', { p_action: action }).catch(() => {});
 }

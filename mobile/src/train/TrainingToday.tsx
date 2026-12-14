@@ -7,10 +7,11 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { onAppSynced } from '../challenges/appSync';
 import { distanceUnit } from '../units/distance';
-import { sectionCard, sectionColor } from '../home/sections';
+import { SectionHead, sectionCard, sectionColor } from '../home/sections';
 import { distText, finishClock, paceClock } from './plan';
 import { cachedRaceState, getRaceState, noteRacePlan, onRaceState, setCoachWorkout, type RaceState } from './trainApi';
 import { raceTitle, shortDay, todayTraining } from './trainView';
+import { DoneWays } from './DoneWays';
 
 // Today's card while you're training for a race (0404; Rt3 of
 // claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY), under Your day: the day's
@@ -28,17 +29,23 @@ export function TrainingToday({
   onRecord,
   wantsRace = false,
   onSetup,
+  open = true,
+  onToggle,
 }: {
   onOpen: () => void;
   onRecord: () => void;
   wantsRace?: boolean;
   onSetup?: () => void;
+  // Opens and closes like Today's other sections (closed by default; Steve,
+  // Dec 2026: "If there's a workout for today or something missing, highlight
+  // it with a flag, red #1, or something indicating to open it up").
+  open?: boolean;
+  onToggle?: () => void;
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const unit = distanceUnit();
   const [s, setS] = useState<RaceState | null>(cachedRaceState());
-  const [watching, setWatching] = useState(false);
   const [askClosed, setAskClosed] = useState<boolean | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(ASK_CLOSED)
@@ -88,12 +95,37 @@ export function TrainingToday({
   const done = p.status === 'done';
   const w = t.today;
   const run = w && w.kind !== 'strength';
+  // Closed, one line and a red count: today's workout not done yet, and any
+  // run missed this week.
+  const missed = (s.workouts ?? []).filter((x) => x.week === t.week && x.missed && !x.done).length;
+  const waiting = !done && p.status === 'active' ? (w && !w.done ? 1 : 0) + missed : 0;
+  const summary = done
+    ? 'Finished!'
+    : p.status === 'paused'
+      ? 'Paused'
+      : w && w.done
+        ? `✓ ${w.title}`
+        : w
+          ? w.kind === 'race' ? 'Race day!' : `Today: ${w.title}`
+          : missed
+            ? `${missed} missed this week`
+            : t.next ? `Rest day · next ${shortDay(t.next.day, s.today!)}` : 'Rest day';
+
+  if (onToggle && !open) {
+    return (
+      <View style={[styles.card, sectionCard('day', colors, mode)]}>
+        <SectionHead kind="day" text="Training" open={false} onToggle={onToggle} summary={summary} badge={waiting} />
+      </View>
+    );
+  }
 
   return (
-    <Pressable onPress={onOpen} style={[styles.card, sectionCard('day', colors, mode)]} accessibilityRole="button" accessibilityLabel={`Training for ${raceTitle(p)}`}>
+    <View style={[styles.card, sectionCard('day', colors, mode)]}>
+    {onToggle ? <SectionHead kind="day" text="Training" open onToggle={onToggle} /> : null}
+    <Pressable onPress={onOpen} style={{ gap: 8 }} accessibilityRole="button" accessibilityLabel={`Training for ${raceTitle(p)}`}>
       <View style={styles.row}>
         <FlagCheckeredIcon size={16} color={c} weight="bold" />
-        <Text style={[styles.kicker, { color: c }]}>{done ? 'FINISHED' : p.status === 'paused' ? 'TRAINING · PAUSED' : `TRAINING · WEEK ${t.week}`}</Text>
+        <Text style={[styles.kicker, { color: c }]}>{done ? 'FINISHED' : p.status === 'paused' ? (onToggle ? 'PAUSED' : 'TRAINING · PAUSED') : onToggle ? `WEEK ${t.week}` : `TRAINING · WEEK ${t.week}`}</Text>
         <View style={{ flex: 1 }} />
         <Text style={styles.small} numberOfLines={1}>
           {raceTitle(p)}
@@ -124,35 +156,7 @@ export function TrainingToday({
           ) : (
             <Text style={styles.small}>A strength routine from Move, or your own at the gym.</Text>
           )}
-          {run ? (
-            watching ? (
-              <Text style={styles.small}>When it syncs from your watch, Hound ticks it by itself.</Text>
-            ) : (
-              <View style={styles.two}>
-                <Pressable
-                  onPress={async () => {
-                    noteRacePlan('start_hound');
-                    await setCoachWorkout(w);
-                    onRecord();
-                  }}
-                  style={[styles.primary, { flex: 1 }]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.primaryText}>▶ Start with Hound</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    noteRacePlan('watch');
-                    setWatching(true);
-                  }}
-                  style={[styles.secondary, { flex: 1 }]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.secondaryText}>I’ll use my watch</Text>
-                </Pressable>
-              </View>
-            )
-          ) : null}
+          <DoneWays w={w} today={s.today!} onRecord={onRecord} />
         </>
       ) : (
         <Text style={styles.title}>
@@ -171,6 +175,7 @@ export function TrainingToday({
         </View>
       )}
     </Pressable>
+    </View>
   );
 }
 

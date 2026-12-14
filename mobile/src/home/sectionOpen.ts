@@ -12,9 +12,13 @@ import { noteTodayTap } from './todayExtras';
 // an earlier day starts closed again.
 
 export type CollapsibleSection = 'hound' | 'move' | 'games';
+// Sections that open and close but aren't in Customize Today's order: the
+// Training card (0404, only with a race plan; Steve, Dec 2026: "Training Card
+// should also be closed by default to keep with the overall aesthetic").
+export type OpenKey = CollapsibleSection | 'train';
 
 const KEY = 'hound.today.sectionsOpen';
-type Saved = Partial<Record<CollapsibleSection, boolean>> & { day?: string };
+type Saved = Partial<Record<OpenKey, boolean>> & { day?: string };
 let state: Saved = {};
 const todayKey = () => {
   const d = new Date();
@@ -35,11 +39,11 @@ AsyncStorage.getItem(KEY)
     listeners.forEach((f) => f());
   });
 
-export function isSectionOpen(kind: CollapsibleSection, closeDaily = false): boolean {
+export function isSectionOpen(kind: OpenKey, closeDaily = false): boolean {
   return !!current(closeDaily)[kind];
 }
 
-export function toggleSection(kind: CollapsibleSection, closeDaily = false): void {
+export function toggleSection(kind: OpenKey, closeDaily = false): void {
   const now = current(closeDaily);
   const open = !now[kind];
   state = { ...now, [kind]: open, day: todayKey() };
@@ -49,7 +53,7 @@ export function toggleSection(kind: CollapsibleSection, closeDaily = false): voi
 }
 
 // Re-renders when a section opens or closes (or the saved state arrives).
-export function useTodaySections(closeDaily = false): { open: (k: CollapsibleSection) => boolean; toggle: (k: CollapsibleSection) => void; loaded: boolean } {
+export function useTodaySections(closeDaily = false): { open: (k: OpenKey) => boolean; toggle: (k: OpenKey) => void; loaded: boolean } {
   const [, setTick] = useState(0);
   useEffect(() => {
     const f = () => setTick((t) => t + 1);

@@ -1968,7 +1968,19 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   workout with Start with Hound / I'll use my watch, the week's days (Done:
   typed in without Health, `race_plan_mark`, at 4:00 a mile or slower), all
   the weeks, Pause (a plan with no race day moves on by the weeks away) and
-  End plan; after the race, the finish card.
+  End plan; after the race, the finish card. Every day opens (Steve, Dec 2026:
+  "I should be able to at least click the other days"): its target, its parts
+  (repeats folded, "Run 4 min ×6"), what ticks it, how it was done, and Move to
+  (0406, `race_plan_move`: a day of its own week, today on; onto a day with a
+  workout not done they swap; next to another hard day asks first); All weeks'
+  weeks open to their days the same way. A day gets done three ways
+  (`train/DoneWays.tsx`; Steve, Dec 2026: "Start with Hound, Link from
+  watch/wearable, Manually add"): Start with Hound (on the day), Link a workout
+  (a synced walk, run or hike of its week that didn't tick it by itself:
+  `race_plan_linkable` / `race_plan_link`, any distance, the race still 90%),
+  and Add by hand (the Add miles look: distance, −/+ and quick picks, minutes;
+  `race_plan_mark`). On Today's card, the plan's Today card and every open past
+  day.
 - Ticked by itself: a trigger on `workout_history` (`race_on_workout` →
   `race_tick_day`) ticks the week's run a walk, run or hike covers (80% of
   its miles, 60% for intervals and tempo, 90% for the race; today's first,
@@ -1983,7 +1995,13 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   the Finisher Collar (`collar_race`). Admin's numbers.
 - Today: `TrainingToday` under Your day, only with a plan: the day's workout
   and its target, Start with Hound or I'll use my watch, or the rest day and
-  what's next, and the week's miles.
+  what's next, and the week's miles. It opens and closes like Today's other
+  sections, closed by default (Steve, Dec 2026: "to keep with the overall
+  aesthetic"; `OpenKey` 'train' in `home/sectionOpen.ts`, not in the order):
+  closed, one line ("Today: Easy run 2 mi") and a red count on `SectionHead`'s
+  `badge` for today's workout not done and runs missed this week. Move's Train
+  for a race row says In training (or Paused, Finished) with the race's name
+  while a plan runs.
 - Record coaches the workout (`RunCoach.tsx`): Start with Hound keeps it on
   the phone (`setCoachWorkout`), Record's pick shows it, and while it records
   the step you're on, what's left of it and the next, with a bark (fast

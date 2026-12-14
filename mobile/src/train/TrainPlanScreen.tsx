@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowsClockwiseIcon, CheckIcon, HeartbeatIcon, MedalIcon, PersonSimpleRunIcon, UsersThreeIcon, WatchIcon } from 'phosphor-react-native';
+import { ArrowsClockwiseIcon, BarbellIcon, CaretDownIcon, CaretUpIcon, CheckIcon, HeartbeatIcon, MedalIcon, PersonSimpleRunIcon, UsersThreeIcon, WatchIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { BackRow } from '../components/HomeButton';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { distanceUnit } from '../units/distance';
-import { dayDiff, distText, finishClock, paceClock, predictFinish, type WorkoutKind } from './plan';
-import { endPlan, getRaceState, markDay, noteRacePlan, onRaceState, pausePlan, cachedRaceState, setCoachWorkout, type PlanDay, type RaceState } from './trainApi';
+import { addDays, dayDiff, distText, finishClock, paceClock, predictFinish, type Step, type WorkoutKind } from './plan';
+import { endPlan, getRaceState, moveDay, noteRacePlan, onRaceState, pausePlan, cachedRaceState, setCoachWorkout, type PlanDay, type RacePlan, type RaceState } from './trainApi';
 import { KIND_COLOR, isRun, phasesOf, raceTitle, shortDay, todayTraining } from './trainView';
+import { DoneWays } from './DoneWays';
 
 // The plan (0404; Rt2 and Rt5 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY):
 // where you are in the weeks, this week's runs, what the runs so far say
@@ -36,7 +37,15 @@ export function TrainPlanScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [marking, setMarking] = useState<number | null>(null);
+  // The day opened for its details (Steve, testing: "I should be able to at
+  // least click the other days"), and the week opened in All weeks.
+  const [openDay, setOpenDay] = useState<number | null>(null);
+  const [openWeek, setOpenWeek] = useState<number | null>(null);
+  const toggleDay = (id: number) =>
+    setOpenDay((cur) => {
+      if (cur !== id) noteRacePlan('detail');
+      return cur === id ? null : id;
+    });
 
   const load = useCallback(async () => {
     try {
@@ -192,27 +201,20 @@ export function TrainPlanScreen({
             <Text style={styles.tiny}>TODAY</Text>
             <Text style={styles.h2}>{todayW.title}</Text>
             <TargetLine w={todayW} unit={unit} styles={styles} colors={colors} />
-            <View style={styles.two}>
-              <Pressable onPress={() => startWith(todayW)} style={[styles.primary, { flex: 1 }]} accessibilityRole="button">
-                <Text style={styles.primaryText}>▶ Start with Hound</Text>
-              </Pressable>
-              <Pressable onPress={() => { noteRacePlan('watch'); Alert.alert('Run with your watch', 'When the run syncs to Health, Hound ticks today’s workout by itself.'); }} style={[styles.secondary, { flex: 1 }]} accessibilityRole="button">
-                <Text style={styles.secondaryText}>I’ll use my watch</Text>
-              </Pressable>
-            </View>
+            <DoneWays w={todayW} today={today} onRecord={onRecord} />
           </View>
         )}
 
         {!done && <Text style={styles.label}>{`WEEK ${t.week} · ${phase.toUpperCase()}`}</Text>}
         {(done ? [] : thisWeek).map((w) => (
-          <DayRow key={w.id} w={w} today={today} unit={unit} styles={styles} colors={colors} marking={marking === w.id}
-            onMark={() => setMarking(marking === w.id ? null : w.id)} onStart={() => startWith(w)} onSaved={() => setMarking(null)} />
+          <DayRow key={w.id} w={w} week={thisWeek} plan={p} today={today} unit={unit} styles={styles} colors={colors}
+            open={openDay === w.id} onToggle={() => toggleDay(w.id)} onStart={() => startWith(w)} />
         ))}
         {!done && (
           <View style={styles.note}>
             <ArrowsClockwiseIcon size={16} color={withAlpha(colors.text, 0.7)} />
             <Text style={[styles.small, { flex: 1 }]}>
-              Missed a run? The week moves it, never two hard days side by side. A week with 3 runs in 4 done: {s.week_bones} Bones. The race: {s.finish_bones} Bones, a medal and the Finisher Collar.
+              Tap a day to see it, move it, or link or add a run you did. Missed a run? The week moves it, never two hard days side by side. A week with 3 runs in 4 done: {s.week_bones} Bones. The race: {s.finish_bones} Bones, a medal and the Finisher Collar.
             </Text>
           </View>
         )}
@@ -223,19 +225,34 @@ export function TrainPlanScreen({
         </Pressable>
         {showAll &&
           Array.from({ length: p.weeks }, (_, i) => i + 1).map((w) => {
-            const wk = ws.filter((x) => x.week === w && isRun(x.kind));
+            const days = ws.filter((x) => x.week === w);
+            const wk = days.filter((x) => isRun(x.kind));
             const long = wk.find((x) => x.kind === 'long' || x.kind === 'race');
             const ph = phases.find((x) => w >= x.from && w <= x.to)?.name ?? '';
             const paid = s.weeks_paid?.includes(w);
+            const isOpen = openWeek === w;
             return (
-              <View key={w} style={[styles.weekRow, w === t.week && !done && { borderColor: colors.accent }]}>
-                <Text style={[styles.body, { width: 64 }]}>Week {w}</Text>
-                <Text style={[styles.small, { width: 54 }]}>{ph}</Text>
-                <Text style={[styles.small, { flex: 1 }]} numberOfLines={1}>
-                  {wk.length} {p.style === 'walk' ? 'walks' : 'runs'} · {long ? (long.kind === 'race' ? 'race' : `long ${distText(long.miles, unit)}`) : '—'}
-                </Text>
-                <Text style={styles.small}>{wk.filter((x) => x.done).length}/{wk.length}</Text>
-                {paid ? <CheckIcon size={14} color={colors.green} weight="bold" /> : null}
+              <View key={w} style={{ gap: 6 }}>
+                <Pressable
+                  onPress={() => setOpenWeek(isOpen ? null : w)}
+                  style={[styles.weekRow, w === t.week && !done && { borderColor: colors.accent }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isOpen }}
+                >
+                  <Text style={[styles.body, { width: 64 }]}>Week {w}</Text>
+                  <Text style={[styles.small, { width: 54 }]}>{ph}</Text>
+                  <Text style={[styles.small, { flex: 1 }]} numberOfLines={1}>
+                    {wk.length} {p.style === 'walk' ? 'walks' : 'runs'} · {long ? (long.kind === 'race' ? 'race' : `long ${distText(long.miles, unit)}`) : '—'}
+                  </Text>
+                  <Text style={styles.small}>{wk.filter((x) => x.done).length}/{wk.length}</Text>
+                  {paid ? <CheckIcon size={14} color={colors.green} weight="bold" /> : null}
+                  {isOpen ? <CaretUpIcon size={14} color={withAlpha(colors.text, 0.6)} /> : <CaretDownIcon size={14} color={withAlpha(colors.text, 0.6)} />}
+                </Pressable>
+                {isOpen &&
+                  days.map((d) => (
+                    <DayRow key={d.id} w={d} week={days} plan={p} today={today} unit={unit} styles={styles} colors={colors} showDate
+                      open={openDay === d.id} onToggle={() => toggleDay(d.id)} onStart={() => startWith(d)} />
+                  ))}
               </View>
             );
           })}
@@ -285,32 +302,57 @@ export function TargetLine({ w, unit, styles, colors }: { w: PlanDay; unit: 'mi'
   );
 }
 
+// A step's amount, as it's run: "5 min", "400 m", "1.5 mi".
+function stepAmount(st: Step, unit: 'mi' | 'km'): string {
+  if (st.by === 's') return st.n >= 120 ? `${Math.round(st.n / 60)} min` : st.n >= 60 ? '1 min' : `${st.n} s`;
+  return st.n < 1000 ? `${Math.round(st.n)} m` : distText(st.n / 1609.344, unit);
+}
+
+// The parts of a run, repeats folded: "Run 4 min ×6".
+function partsOf(steps: Step[], unit: 'mi' | 'km'): { k: Step['k']; text: string }[] {
+  const out: { k: Step['k']; base: string; amount: string; n: number }[] = [];
+  for (const st of steps) {
+    const base = st.label.replace(/\s*\(\d+ of \d+\)$/, '');
+    const hit = out.find((o) => o.base === base);
+    if (hit) hit.n += 1;
+    else out.push({ k: st.k, base, amount: stepAmount(st, unit), n: 1 });
+  }
+  return out.map((o) => ({ k: o.k, text: `${o.base}${/\d/.test(o.base) ? '' : ` · ${o.amount}`}${o.n > 1 ? ` ×${o.n}` : ''}` }));
+}
+
+const STEP_DOT: Record<Step['k'], string> = {
+  warm: '#4fbf7a', easy: '#4fbf7a', run: '#e8892b', walk: '#4f8fe0', fast: '#d6453d', recover: '#4f8fe0', tempo: '#8b6fd6', cool: '#4fbf7a', race: '#e0b84f',
+};
+const HARD: WorkoutKind[] = ['long', 'intervals', 'tempo', 'race'];
+
 function DayRow({
   w,
+  week,
+  plan,
   today,
   unit,
   styles,
   colors,
-  marking,
-  onMark,
+  open,
+  onToggle,
   onStart,
-  onSaved,
+  showDate = false,
 }: {
   w: PlanDay;
+  week: PlanDay[];
+  plan: RacePlan;
   today: string;
   unit: 'mi' | 'km';
   styles: Styles;
   colors: Palette;
-  marking: boolean;
-  onMark: () => void;
+  open: boolean;
+  onToggle: () => void;
   onStart: () => void;
-  onSaved: () => void;
+  showDate?: boolean;
 }) {
-  const [mi, setMi] = useState(String(unit === 'km' ? Math.round(w.miles * 1.609344 * 10) / 10 : w.miles));
-  const [min, setMin] = useState('');
-  const [busy, setBusy] = useState(false);
   const past = dayDiff(w.day, today) <= 0;
   const col = KIND_COLOR[w.kind];
+  const how = w.done_source === 'hand' ? 'typed in' : w.done_source?.startsWith('hound:') ? 'recorded in Hound' : w.done_source === 'strength' ? 'a strength workout' : 'from your watch';
   const status = w.done
     ? `✓ ${w.done_mi ? distText(w.done_mi, unit) : 'Done'}${w.done_source === 'hand' ? ' · typed in' : w.done_source?.startsWith('hound:') ? ' · Hound' : w.done_source && w.done_source !== 'strength' ? ' · watch' : ''}`
     : w.missed
@@ -318,62 +360,111 @@ function DayRow({
       : w.moved_from
         ? `Moved from ${shortDay(w.moved_from, today)}`
         : '';
-  const save = async () => {
-    setBusy(true);
-    try {
-      const m = parseFloat(mi);
-      const miles = Number.isFinite(m) ? (unit === 'km' ? m / 1.609344 : m) : undefined;
-      await markDay(w.id, true, w.kind === 'strength' ? undefined : miles, w.kind === 'strength' ? undefined : parseInt(min, 10) || undefined);
-      onSaved();
-    } catch (e) {
-      Alert.alert('Couldn’t mark it', e instanceof Error ? e.message : 'Try again.');
-    } finally {
-      setBusy(false);
-    }
+
+  // The days it can move to: its own week, today on, not one already done.
+  const monday = addDays(plan.start_date, (w.week - 1) * 7);
+  const targets = w.done
+    ? []
+    : [0, 1, 2, 3, 4, 5, 6]
+        .map((i) => addDays(monday, i))
+        .filter((d) => d !== w.day && dayDiff(d, today) >= 0)
+        .map((d) => ({ d, there: week.find((x) => x.day === d) ?? null }))
+        .filter((x) => !x.there?.done);
+  const hardNear = (d: string) =>
+    HARD.includes(w.kind) &&
+    week.some((x) => x.id !== w.id && HARD.includes(x.kind) && Math.abs(dayDiff(x.day, d)) === 1 && x.day !== w.day);
+
+  const move = (d: string) => {
+    const go = () =>
+      moveDay(w.id, d).catch((e) => Alert.alert('Couldn’t move it', e instanceof Error ? e.message : 'Try again.'));
+    if (hardNear(d))
+      Alert.alert('Two hard days side by side', 'Hard runs go best with an easy day between. Move it anyway?', [
+        { text: 'Pick another', style: 'cancel' },
+        { text: 'Move it', onPress: go },
+      ]);
+    else go();
   };
+
   return (
     <View style={[styles.dayRow, w.day === today && { borderColor: colors.accent }]}>
-      <View style={styles.row}>
+      <Pressable onPress={onToggle} style={styles.row} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${shortDay(w.day, today)}: ${w.title}`}>
         <View style={[styles.kindDot, { backgroundColor: w.done ? colors.green : withAlpha(col, w.missed ? 0.35 : 1) }]}>
-          {w.done ? <CheckIcon size={14} color="#fff" weight="bold" /> : w.kind === 'strength' ? null : <Text style={styles.kindDotText}>{KIND_WORD[w.kind][0]}</Text>}
+          {w.done ? <CheckIcon size={14} color="#fff" weight="bold" /> : w.kind === 'strength' ? <BarbellIcon size={14} color="#fff" weight="bold" /> : <Text style={styles.kindDotText}>{KIND_WORD[w.kind][0]}</Text>}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.tiny}>{shortDay(w.day, today).toUpperCase()}</Text>
+          <Text style={styles.tiny}>{(showDate ? fullDay(w.day, today) : shortDay(w.day, today)).toUpperCase()}</Text>
           <Text style={[styles.body, w.missed && { opacity: 0.5 }]}>{w.title}</Text>
           {status ? <Text style={[styles.small, w.done && { color: colors.green }]}>{status}</Text> : null}
         </View>
-        {!w.done && past && !w.missed && w.kind !== 'strength' && w.day === today && (
+        {!w.done && !w.missed && w.kind !== 'strength' && w.day === today && (
           <Pressable onPress={onStart} style={styles.miniBtn} accessibilityRole="button" accessibilityLabel={`Start ${w.title} with Hound`}>
             <Text style={styles.miniBtnText}>▶</Text>
           </Pressable>
         )}
-        {!w.done && past && (
-          <Pressable onPress={onMark} style={styles.miniGhost} accessibilityRole="button" accessibilityLabel="Mark it done">
-            <WatchIcon size={14} color={colors.text} />
-            <Text style={styles.miniGhostText}>Done</Text>
-          </Pressable>
-        )}
-      </View>
-      {marking && (
-        <View style={{ gap: 8, marginTop: 8 }}>
-          {w.kind !== 'strength' ? (
-            <>
-              <Text style={styles.small}>Not using Health? Type it in.</Text>
-              <View style={styles.two}>
-                <TextInput value={mi} onChangeText={setMi} keyboardType="decimal-pad" style={[styles.input, { flex: 1 }]} placeholder={unit} placeholderTextColor={withAlpha(colors.text, 0.4)} accessibilityLabel={`Distance in ${unit}`} />
-                <TextInput value={min} onChangeText={setMin} keyboardType="number-pad" style={[styles.input, { flex: 1 }]} placeholder="minutes" placeholderTextColor={withAlpha(colors.text, 0.4)} accessibilityLabel="Minutes" />
-              </View>
-            </>
+        {open ? <CaretUpIcon size={16} color={withAlpha(colors.text, 0.6)} /> : <CaretDownIcon size={16} color={withAlpha(colors.text, 0.6)} />}
+      </Pressable>
+
+      {open && (
+        <View style={styles.detail}>
+          {w.kind === 'strength' ? (
+            <Text style={styles.small}>A strength routine from Move, or your own at the gym. A watch’s strength workout ticks it, any day this week.</Text>
           ) : (
-            <Text style={styles.small}>Did your strength day without a watch? Mark it.</Text>
+            <>
+              <TargetLine w={w} unit={unit} styles={styles} colors={colors} />
+              <View style={{ gap: 4 }}>
+                {partsOf(w.steps, unit).map((pt, i) => (
+                  <View key={i} style={styles.row}>
+                    <View style={[styles.partDot, { backgroundColor: STEP_DOT[pt.k] }]} />
+                    <Text style={[styles.small, { flex: 1, color: colors.text }]}>{pt.text}</Text>
+                  </View>
+                ))}
+              </View>
+              {!w.done && (
+                <Text style={styles.small}>
+                  {w.kind === 'race'
+                    ? `Run ${distText(w.miles, unit)} any day this week, here or with your watch, and it counts as the race.`
+                    : `Any walk, run or hike of ${distText(w.miles * (w.kind === 'intervals' || w.kind === 'tempo' ? 0.6 : 0.8), unit)} or more ticks it.`}
+                </Text>
+              )}
+            </>
           )}
-          <Pressable onPress={save} disabled={busy} style={[styles.primary, { minHeight: 44 }, busy && { opacity: 0.5 }]} accessibilityRole="button">
-            <Text style={styles.primaryText}>{busy ? 'Saving…' : 'Mark it done'}</Text>
-          </Pressable>
+          {w.done && (
+            <Text style={[styles.small, { color: colors.green }]}>
+              Done {shortDay(w.done_on ?? w.day, today).toLowerCase()}
+              {w.done_mi ? ` · ${distText(w.done_mi, unit)}` : ''}
+              {w.done_s ? ` in ${finishClock(w.done_s)}` : ''}
+              {w.done_mi && w.done_s ? ` (${paceClock(w.done_s / w.done_mi, unit)} /${unit})` : ''} · {how}
+            </Text>
+          )}
+
+          {targets.length > 0 && (
+            <View style={{ gap: 6 }}>
+              <Text style={styles.tiny}>MOVE TO</Text>
+              <View style={styles.chips}>
+                {targets.map(({ d, there }) => (
+                  <Pressable key={d} onPress={() => move(d)} style={styles.moveChip} accessibilityRole="button"
+                    accessibilityLabel={there ? `Swap with ${there.title} on ${fullDay(d, today)}` : `Move to ${fullDay(d, today)}`}>
+                    <Text style={styles.moveChipText}>{shortDay(d, today)}</Text>
+                    {there ? <Text style={styles.moveChipSub}>⇄ {KIND_WORD[there.kind]}</Text> : null}
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {!w.done && past && <DoneWays w={w} today={today} onRecord={onStart} compact />}
         </View>
       )}
     </View>
   );
+}
+
+function fullDay(day: string, today: string): string {
+  const d = dayDiff(day, today);
+  if (d === 0) return 'Today';
+  if (d === 1) return 'Tomorrow';
+  const [y, m, dd] = day.split('-').map(Number);
+  return new Date(y, m - 1, dd).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 function makeStyles(colors: Palette) {
@@ -410,7 +501,12 @@ function makeStyles(colors: Palette) {
     kindDotText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 13 },
     miniBtn: { width: 40, height: 36, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
     miniBtnText: { color: '#fff', fontSize: 15 },
-    miniGhost: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 10, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.08) },
+    miniGhost: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: 12, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.08) },
+    detail: { gap: 10, marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.15) },
+    partDot: { width: 8, height: 8, borderRadius: 4 },
+    moveChip: { minHeight: 40, minWidth: 58, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.accent, 0.14) },
+    moveChipText: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.accentActive },
+    moveChipSub: { fontSize: 11, color: withAlpha(colors.text, 0.65) },
     miniGhostText: { fontSize: 13, color: colors.text },
     input: { minHeight: 44, borderRadius: 12, paddingHorizontal: 12, fontSize: 15, color: colors.text, backgroundColor: withAlpha(colors.text, 0.06) },
     primary: { minHeight: 52, borderRadius: 16, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
