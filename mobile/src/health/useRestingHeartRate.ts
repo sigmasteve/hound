@@ -7,7 +7,10 @@ import { REST_LONG_DAYS, restingFor } from '../workouts/restingBaseline';
 // (Steve, Dec 2026: "add the resting HR somewhere visible in the app").
 // null while it's read, or when Health has no resting readings (no watch,
 // the web, Android before heart rate).
-export type RestingNow = { bpm: number; latest: number; readings: number };
+// `apps` are the apps that sent the readings (most readings first) and
+// `latestApp` the one that sent the latest, as Health names them, so the
+// words say WHOOP, Apple Watch, Garmin... only when that's where they came from.
+export type RestingNow = { bpm: number; latest: number; readings: number; apps: string[]; latestApp?: string };
 
 export function useRestingHeartRate(): RestingNow | null {
   const health = useHealthProvider();
@@ -24,7 +27,10 @@ export function useRestingHeartRate(): RestingNow | null {
         if (!live) return;
         const bpm = restingFor(rs, Date.now());
         const last = rs.length ? rs[rs.length - 1] : null;
-        setRest(bpm && last ? { bpm, latest: Math.round(last.bpm), readings: rs.length } : null);
+        const counts = new Map<string, number>();
+        rs.forEach((r) => r.app && counts.set(r.app, (counts.get(r.app) ?? 0) + 1));
+        const apps = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([a]) => a);
+        setRest(bpm && last ? { bpm, latest: Math.round(last.bpm), readings: rs.length, apps, latestApp: last.app } : null);
       })
       .catch(() => live && setRest(null));
     return () => {
@@ -39,6 +45,14 @@ export function restingExplained(r: RestingNow): string {
   return (
     `Rides and workouts with no type earn Move points by how far your heart rate is above ${r.bpm} bpm.\n\n` +
     `It's the middle of your resting heart rate readings from the last 14 days, or the last 3 days when that's lower, ` +
-    `so one new reading from your watch or WHOOP doesn't move it. Your latest reading is ${r.latest}.`
+    `so one new reading doesn't move it.` +
+    (r.apps.length ? ` They come from ${listApps(r.apps)}.` : '') +
+    ` Your latest reading is ${r.latest}${r.latestApp && r.apps.length > 1 ? `, from ${r.latestApp}` : ''}.`
   );
+}
+
+// "WHOOP", "WHOOP and your Apple Watch", "WHOOP, your Apple Watch and Oura".
+function listApps(apps: string[]): string {
+  const a = apps.map((x) => (x === 'Apple Watch' || x === 'iPhone' ? `your ${x}` : x));
+  return a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
 }
