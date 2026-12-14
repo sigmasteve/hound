@@ -1518,7 +1518,8 @@ home, each a share of the goal (the real great-circle miles, scaled to the
 loop). A trigger on `progress_snapshots` (`world_on_progress`) marks a stop
 reached as the pool's total passes it (`world_reached`: the day, whose walk
 took us over, the hounds from that country), and a big country's stop (Brazil,
-Nigeria, the UK, France, Egypt, India, China, Japan, Australia, home) is a push
+Nigeria, the UK, France, Egypt, India, China, Japan, Australia, the US at Los
+Angeles, "Back in the US!", and home) is a push
 to everyone in the challenge (`world_push_due`, pg_cron every 30 minutes, their
 9 AM to 8 PM, Settings' News and challenge invites, the latest big stop only,
 once each; `send-board-push`, data type 'world'). Laps (Steve: "keep an Around

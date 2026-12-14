@@ -3,7 +3,7 @@
 -- hounds from that country), the moment once, the passport's own stamps,
 -- one push a person for the latest big country, home is Globetrotter, and
 -- Admin.
-select plan(28);
+select plan(29);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -27,6 +27,7 @@ insert into public.challenge_participants (challenge_id, user_id)
   select '00000000-0000-0000-0000-000000000402', u from unnest(array[:'ann', :'bob']::uuid[]) u;
 
 select ok((select world_tour from public.challenges where id = '00000000-0000-0000-0000-000000000401'), 'The 24,901-mile pool walks round the world');
+select is((select array_agg(city order by no) from public.world_stops where big), array['Rio de Janeiro', 'Lagos', 'London', 'Paris', 'Cairo', 'Mumbai', 'Beijing', 'Tokyo', 'Sydney', 'Los Angeles', 'New York'], 'The big countries'' stops push, the US at Los Angeles and home');
 select ok(not (select world_tour from public.challenges where id = '00000000-0000-0000-0000-000000000403'), 'A 100-mile pool doesn''t');
 
 select tests.sign_in(:'ada');

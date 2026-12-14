@@ -17,7 +17,8 @@
 -- As the pool's total passes a stop (a trigger on progress_snapshots), it's
 -- reached: the day, who took us over the line, and how many hounds from
 -- that country had walked (world_reached). A big country (Brazil, Nigeria,
--- the UK, France, Egypt, India, China, Japan, Australia, and home) is a push
+-- the UK, France, Egypt, India, China, Japan, Australia, the US again at Los
+-- Angeles, and home) is a push
 -- to everyone in it (Settings' News and challenge invites), in their waking hours (world_push_due, every 30
 -- minutes), once each; everyone sees the moment once on the challenge's page
 -- (world_state's `moment`, note_world_moment), and gets the passport's stamp
@@ -70,7 +71,7 @@ insert into public.world_stops (no, city, country, a3, country_name, lon, lat, l
   (11, 'Beijing', 'CN', 'CHN', 'China', 116.4, 39.9, 'the Great Wall', true, 0.57517),
   (12, 'Tokyo', 'JP', 'JPN', 'Japan', 139.7, 35.7, 'Mount Fuji', true, 0.60946),
   (13, 'Sydney', 'AU', 'AUS', 'Australia', 151.2, -33.9, 'the Opera House', true, 0.73773),
-  (14, 'Los Angeles', 'US', 'USA', 'the US', -118.2, 34.0, 'the Hollywood sign', false, 0.93554),
+  (14, 'Los Angeles', 'US', 'USA', 'the US', -118.2, 34.0, 'the Hollywood sign', true, 0.93554),
   (15, 'New York', 'US', 'USA', 'the US', -74.0, 40.7, 'home: round the world', true, 1)
 on conflict (no) do update set city = excluded.city, country = excluded.country, a3 = excluded.a3,
   country_name = excluded.country_name, lon = excluded.lon, lat = excluded.lat, landmark = excluded.landmark,
@@ -266,6 +267,7 @@ begin
   for x in
     with latest as (
       select distinct on (r.challenge_id) r.challenge_id, r.lap, r.stop_no, r.total_mi, ws.city, ws.country_name, ws.share, c.name as ch_name,
+             ws.country = (select w0.country from public.world_stops w0 where w0.no = 0) as back_home,
              c.distance_goal_mi as goal, (select w2.city from public.world_stops w2 where w2.no = ws.no + 1) as next_city
       from public.world_reached r
       join public.world_stops ws on ws.no = r.stop_no
@@ -295,7 +297,8 @@ begin
           'Content-Type', 'application/json'),
         body := jsonb_build_object('recipient_id', x.user_id,
           'title', case when x.share >= 1 then case when x.lap > 1 then 'Round the world again! 🌍 Lap ' || x.lap else 'Round the world! 🌍' end
-                        else case when x.lap > 1 then 'Lap ' || x.lap || ': ' else '' end || 'We walked to ' || x.country_name || '! 🌍' end,
+                        else case when x.lap > 1 then 'Lap ' || x.lap || ': ' else '' end
+                             || case when x.back_home then 'Back in ' || x.country_name || '! 🌍' else 'We walked to ' || x.country_name || '! 🌍' end end,
           'body', case when x.share >= 1
                        then 'The pack is home in New York: ' || to_char(x.goal, 'FM999,999') || ' miles round the world. You''re a Globetrotter. Off again!'
                        else x.city || ', ' || to_char(x.total_mi - (x.lap - 1) * x.goal, 'FM999,999') || ' of ' || to_char(x.goal, 'FM999,999') || ' miles round the world.'
