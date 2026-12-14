@@ -43,7 +43,8 @@ export function Globe3D({ w, h, look, view, onDrag }: Globe3DProps) {
     };
     const moved = (_: unknown, g: { dx: number; dy: number }) => Math.abs(g.dx) + Math.abs(g.dy) > 4;
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: moved,
       onMoveShouldSetPanResponderCapture: moved,
       onPanResponderGrant: () => {
@@ -63,7 +64,16 @@ export function Globe3D({ w, h, look, view, onDrag }: Globe3DProps) {
   }, [world]);
 
   return (
-    <View style={{ width: w, height: h, backgroundColor: world.sky }} {...pan.panHandlers}>
+    <View
+      style={{ width: w, height: h, backgroundColor: world.sky }}
+      {...pan.panHandlers}
+      // The page stops scrolling the moment a finger is on the globe, so a
+      // drag spins it and never the page (Steve, Dec 2026, a recording:
+      // "dragging needs to stay in box and not move the screen").
+      onTouchStart={() => onDragRef.current?.(true)}
+      onTouchEnd={() => onDragRef.current?.(false)}
+      onTouchCancel={() => onDragRef.current?.(false)}
+    >
       <View style={{ flex: 1 }} pointerEvents="none">
         <Canvas flat style={{ flex: 1 }} camera={{ fov: 34, near: 0.1, far: 200, position: [0, 0, 3.6] }}>
           <Scene world={world} view={viewRef} size={size} />

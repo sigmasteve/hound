@@ -42,19 +42,22 @@ const TEX_H = 512;
 // from the camera (radians of latitude on the turned globe).
 const PACK_ELEV = 0.32;
 const IDLE_S = 4;
-const SKY = '#070b1c';
+const SKY = '#0c1838';
 
 const ORANGE = '#f08a24';
 const GOLD = '#f0c24a';
 const LILAC = '#a991ff';
 
 // Fill colours, linear 0..255 sRGB.
-const LAND: RGB = [92, 109, 138];
-const LAND_GOLD: RGB = [226, 178, 66];
-const LAND_NEXT: RGB = [150, 134, 206];
-const OCEAN_MID: RGB = [22, 66, 132];
-const OCEAN_POLE: RGB = [8, 26, 64];
-const OCEAN_SHALLOW: RGB = [44, 102, 170];
+// Brighter than first built (Steve, Dec 2026, a recording: "it seems
+// dark"): a daytime sea and green land, so the gold and lilac still stand
+// out against both.
+const LAND: RGB = [126, 172, 112];
+const LAND_GOLD: RGB = [246, 192, 64];
+const LAND_NEXT: RGB = [176, 156, 240];
+const OCEAN_MID: RGB = [44, 124, 204];
+const OCEAN_POLE: RGB = [24, 76, 150];
+const OCEAN_SHALLOW: RGB = [92, 170, 226];
 
 type RGB = [number, number, number];
 
@@ -436,10 +439,10 @@ void main() {
 
     // Your hound, small, with a soft shadow under it.
     this.hound = makeHound3D(look);
-    this.hound.g.scale.setScalar(0.07);
+    this.hound.g.scale.setScalar(0.1);
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.07, 20),
-      new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false }),
+      new THREE.CircleGeometry(0.06, 20),
+      new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false }),
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.scale.set(0.8, 1.4, 1);
@@ -471,8 +474,8 @@ void main() {
     );
     this.root.add(this.stars);
 
-    const hemi = new THREE.HemisphereLight('#dfe8ff', '#1a2440', 1.1);
-    const sun = new THREE.DirectionalLight('#ffffff', 1.6);
+    const hemi = new THREE.HemisphereLight('#ffffff', '#5a6a90', 1.7);
+    const sun = new THREE.DirectionalLight('#ffffff', 1.9);
     sun.position.set(-3, 2.5, 4);
     this.root.add(hemi, sun);
   }

@@ -50,8 +50,11 @@ export function WorldCard({
   hound,
   onNone,
   refreshKey,
+  onScrollLock,
 }: {
   challengeId: string;
+  // The globe's held: the page stops scrolling till the finger lifts.
+  onScrollLock?: (locked: boolean) => void;
   hound: MapHound | null;
   // Not a world tour (or the server doesn't have it yet): the page shows
   // the Distance pool's trail instead.
@@ -69,6 +72,7 @@ export function WorldCard({
   const [records, setRecords] = useState(false);
   // A moment shows once a visit, whatever the page reloads.
   const shown = useRef(new Set<string>());
+  const spun = useRef(false);
   const Globe = view === 'globe' ? globe3D() : null;
 
   useEffect(() => {
@@ -160,7 +164,19 @@ export function WorldCard({
       {picW > 0 && (
         <View style={[styles.pic, { width: picW, height: picH }]}>
           {Globe ? (
-            <Globe w={picW} h={picH} look={look} view={globeView} onDrag={(on) => on && noteWorld(challengeId, 'spin')} />
+            <Globe
+              w={picW}
+              h={picH}
+              look={look}
+              view={globeView}
+              onDrag={(on) => {
+                onScrollLock?.(on);
+                if (on && !spun.current) {
+                  spun.current = true;
+                  noteWorld(challengeId, 'spin');
+                }
+              }}
+            />
           ) : (
             <WorldMap width={picW} stops={stops} total={total} reached={reached} next={nextA3} hound={hound} />
           )}

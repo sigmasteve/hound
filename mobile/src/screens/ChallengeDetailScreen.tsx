@@ -507,6 +507,8 @@ export function ChallengeDetailScreen({
   // Walk Around the World (0402): a miles pool that's a world tour shows the
   // map and globe; any other pool (or before 0402) the trail.
   const [noWorld, setNoWorld] = useState<string | null>(null);
+  // Held while a finger is on the world's globe, so the page doesn't scroll.
+  const [scrollLocked, setScrollLocked] = useState(false);
   // 0233: Most steps and the Distance pool draw everyone's hound too, and
   // Most steps reads its creator's options (rival, bounties, Blackout).
   const [stepOptions, setStepOptions] = useState<StepOptions | null>(null);
@@ -2568,6 +2570,7 @@ export function ChallengeDetailScreen({
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      scrollEnabled={!scrollLocked}
     >
       <BackRow label="Back" onBack={onBack} />
 
@@ -3558,6 +3561,7 @@ export function ChallengeDetailScreen({
               challengeId={challenge.id}
               hound={user?.id ? houndFromCode(raceHounds.get(user.id) ?? null) : null}
               onNone={() => setNoWorld(challenge.id)}
+              onScrollLock={setScrollLocked}
               refreshKey={board.map((r) => `${r.userId}:${r.totalDistanceMi}`).join(',')}
             />
           )}
