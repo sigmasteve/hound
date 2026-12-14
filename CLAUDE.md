@@ -2181,10 +2181,10 @@ days-a-week, can be asked much later"; "The onboarding wizard must get users
 to Today as FAST as possible"): Steps & workouts (saved as the four boxes it
 replaced, `STEPS_GROUP`: steps, workouts, activities, strength, so Your day's
 Move ring and Discover read them as before; `pickedFromUses` /
-`usesFromPicked` map them both ways), Intermittent fasting, Train for a race
+`usesFromPicked` map them both ways), Games with friends, Train for a race
 (0404: no page in the wizard, a small "Train for a race · Pick ›" card on Today
-until a plan's made or it's closed, `TrainingToday`'s `wantsRace`), Water and
-Games with friends. They save in `profiles.hound_uses` and "Set up" sets up
+until a plan's made or it's closed, `TrainingToday`'s `wantsRace`), Intermittent
+fasting and Water, in that order (Steve's). They save in `profiles.hound_uses` and "Set up" sets up
 only what needs no question: a step goal if missing, a water goal;
 Intermittent fasting puts the Fasting ring in Today's Your day (Fasting asks
 the age question on the first open), and Move's strength goal is asked on

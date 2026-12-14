@@ -21,10 +21,10 @@ export type UseId = Extract<HoundUse, 'steps' | 'fasting' | 'race' | 'water' | '
 
 export const USE_CHOICES: { id: UseId; name: string; detail: string; sets: string }[] = [
   { id: 'steps', name: 'Steps & workouts', detail: 'Steps, rides, the gym, strength and classes, from your watch or logged', sets: 'Step goal and Move points on Today' },
-  { id: 'fasting', name: 'Intermittent fasting', detail: 'A live clock, stages and streaks', sets: 'Fasting on Today' },
-  { id: 'race', name: 'Train for a race', detail: 'A 5K to a marathon: a plan of weeks from where you are', sets: 'Pick your race from Today' },
-  { id: 'water', name: 'Water', detail: 'A glass at a time toward a daily goal', sets: 'Water goal' },
   { id: 'friends', name: 'Games with friends', detail: 'Challenges, games, Pack Activities, clubs', sets: 'Challenges to join next' },
+  { id: 'race', name: 'Train for a race', detail: 'A 5K to a marathon: a plan of weeks from where you are', sets: 'Pick your race from Today' },
+  { id: 'fasting', name: 'Intermittent fasting', detail: 'A live clock, stages and streaks', sets: 'Fasting on Today' },
+  { id: 'water', name: 'Water', detail: 'A glass at a time toward a daily goal', sets: 'Water goal' },
 ];
 
 // What Steps & workouts saves, and what ticks it on (the boxes it replaced).
