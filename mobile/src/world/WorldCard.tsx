@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
 import { GlobeHemisphereWestIcon, MapTrifoldIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
@@ -27,6 +28,8 @@ import { getWorldState, noteWorld, noteWorldMoment, type WorldState, type WorldS
 // moment), with the push for a big country from the server.
 
 const VIEW_KEY = 'hound.world.view';
+// Long names, short ("United Sta..." didn't fit).
+const SHORT: Record<string, string> = { US: 'US', GB: 'UK', AE: 'UAE', KR: 'South Korea', CD: 'DR Congo', CZ: 'Czechia', RU: 'Russia' };
 const GOLD = '#f0c24a';
 const ORANGE = '#f08a24';
 const LILAC = '#a991ff';
@@ -73,6 +76,10 @@ export function WorldCard({
   // A moment shows once a visit, whatever the page reloads.
   const shown = useRef(new Set<string>());
   const spun = useRef(false);
+  // While a finger is on the globe the iPhone's swipe back is off, or a
+  // spin to the right from near the left edge went back a screen (Steve,
+  // Dec 2026, a recording: "It goes to the previous screen a ton").
+  const navigation = useNavigation();
   const Globe = view === 'globe' ? globe3D() : null;
 
   useEffect(() => {
@@ -171,6 +178,7 @@ export function WorldCard({
               view={globeView}
               onDrag={(on) => {
                 onScrollLock?.(on);
+                navigation.setOptions({ gestureEnabled: !on });
                 if (on && !spun.current) {
                   spun.current = true;
                   noteWorld(challengeId, 'spin');
@@ -192,7 +200,7 @@ export function WorldCard({
           <Text style={styles.line}>
             {flagOf(next.country)} Next: <Text style={styles.strong}>{next.city}</Text>, {fmtDist(toNext, { whole: true })}
           </Text>
-          {daysToNext != null && <Text style={styles.small}>{daysToNext <= 1 ? 'about a day' : `about ${daysToNext} days`}</Text>}
+          {daysToNext != null && daysToNext <= 60 && <Text style={styles.small}>{daysToNext <= 1 ? 'about a day' : `about ${daysToNext} days`}</Text>}
         </View>
       )}
 
@@ -233,7 +241,7 @@ export function WorldCard({
             <View key={c.code} style={styles.countryRow}>
               <Text style={{ width: 22 }}>{flagOf(c.code)}</Text>
               <Text style={styles.countryName} numberOfLines={1}>
-                {countryName(c.code)}
+                {SHORT[c.code] ?? countryName(c.code)}
               </Text>
               <View style={styles.cBar}>
                 <View style={[styles.cFill, { width: `${(c.miles / Math.max(1, s.countries[0].miles)) * 100}%`, backgroundColor: [ORANGE, LILAC, '#4f7be0', '#7fd39b'][i] }]} />

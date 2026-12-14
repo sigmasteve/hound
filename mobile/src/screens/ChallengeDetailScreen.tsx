@@ -2847,7 +2847,8 @@ export function ChallengeDetailScreen({
             <MilesCard challenge={challenge} board={board} userId={user?.id} onChanged={() => void load().catch(() => {})} />
           )}
 
-          {distanceGoal && (
+          {/* A world tour (0402) says the miles on its own card. */}
+          {distanceGoal && !(challenge.kind === 'distance' && challenge.distanceGoalUnit === 'miles' && !challenge.distancePerPerson && !challenge.courseId && noWorld !== challenge.id) && (
             <Card style={[{ gap: 10 }, goalMet ? styles.goalMetCard : {}]} elevated={false}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={text.h4}>Group progress</Text>

@@ -45,7 +45,9 @@ export interface WorldMapProps {
   colors?: { sea: string; land: string; border: string; reached: string; next: string; route: string };
 }
 
-const DARK = { sea: '#12141f', land: '#2b2f45', border: '#161826', reached: '#5a4a23', next: '#3a3f60', route: '#6b6f8f' };
+// The globe's daytime colours (globeWorld.ts; Steve, Dec 2026: "it seems
+// dark"): a blue sea, green land, the reached countries gold.
+const DARK = { sea: '#2c7ccc', land: '#7eac70', border: '#4f7a52', reached: '#f0c040', next: '#b09cf0', route: 'rgba(255,255,255,0.75)' };
 
 export function WorldMap({ width, stops, total, reached, next, hound, zoom, colors = DARK }: WorldMapProps) {
   const W = width;
@@ -134,11 +136,11 @@ export function WorldMap({ width, stops, total, reached, next, hound, zoom, colo
             if (isNext)
               return (
                 <G key={s.no}>
-                  <Circle cx={x} cy={y} r={8} fill="none" stroke={LILAC} strokeWidth={1.5} opacity={0.6} />
-                  <Circle cx={x} cy={y} r={4} fill={LILAC} stroke={colors.border} strokeWidth={1.5} />
+                  <Circle cx={x} cy={y} r={8} fill="none" stroke="#ffffff" strokeWidth={1.5} opacity={0.8} />
+                  <Circle cx={x} cy={y} r={4} fill={LILAC} stroke="#ffffff" strokeWidth={1.5} />
                 </G>
               );
-            return <Circle key={s.no} cx={x} cy={y} r={done ? 4 : 3} fill={done ? GOLD : '#4a4e68'} stroke={colors.border} strokeWidth={done ? 1.5 : 1} />;
+            return <Circle key={s.no} cx={x} cy={y} r={done ? 4 : 3} fill={done ? GOLD : '#ffffff'} stroke={done ? '#8a6410' : '#3c5a8a'} strokeWidth={done ? 1.5 : 1} />;
           })}
         </G>
         {!hound && <DrawnHound x={px} y={py - 6} s={size / 26} />}
