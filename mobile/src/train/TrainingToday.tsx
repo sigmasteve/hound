@@ -9,6 +9,7 @@ import { onAppSynced } from '../challenges/appSync';
 import { distanceUnit } from '../units/distance';
 import { SectionHead, sectionCard, sectionColor } from '../home/sections';
 import { distText, finishClock, paceClock } from './plan';
+import { checkinWaiting, useCheckin } from './PlanCheck';
 import { cachedRaceState, getRaceState, noteRacePlan, onRaceState, setCoachWorkout, type RaceState } from './trainApi';
 import { raceTitle, shortDay, todayTraining } from './trainView';
 import { DoneWays } from './DoneWays';
@@ -64,6 +65,9 @@ export function TrainingToday({
     };
   }, []);
 
+  // This week's Monday check-in (0410): one more on the red count until
+  // it's answered, and a line in the card that opens the plan.
+  const checkin = useCheckin(s);
   const t = todayTraining(s);
   if (s?.enabled && !s.plan && wantsRace && askClosed === false && onSetup) {
     const c0 = sectionColor('day', mode);
@@ -98,7 +102,8 @@ export function TrainingToday({
   // Closed, one line and a red count: today's workout not done yet, and any
   // run missed this week.
   const missed = (s.workouts ?? []).filter((x) => x.week === t.week && x.missed && !x.done).length;
-  const waiting = !done && p.status === 'active' ? (w && !w.done ? 1 : 0) + missed : 0;
+  const checkinOn = checkinWaiting(checkin) && !done && p.status === 'active';
+  const waiting = !done && p.status === 'active' ? (w && !w.done ? 1 : 0) + missed + (checkinOn ? 1 : 0) : 0;
   const summary = done
     ? 'Finished!'
     : p.status === 'paused'
@@ -164,6 +169,16 @@ export function TrainingToday({
           {t.next && p.status === 'active' ? ` · next: ${t.next.title}, ${shortDay(t.next.day, s.today!)}` : ''}
         </Text>
       )}
+      {checkinOn && checkin ? (
+        <View style={[styles.checkin, { borderColor: withAlpha(checkin.tone === 'light' ? colors.amber : colors.green, 0.6) }]}>
+          <Text style={{ fontSize: 16 }}>🐕</Text>
+          <Text style={[styles.small, { flex: 1, color: colors.text }]} numberOfLines={2}>
+            <Text style={{ fontFamily: font.headingSemibold }}>Monday check-in: </Text>
+            {checkin.result.title}
+          </Text>
+          <Text style={[styles.go, { color: c, fontSize: 14 }]}>›</Text>
+        </View>
+      ) : null}
       {!done && t.weekMi > 0 && (
         <View style={styles.row}>
           <View style={styles.track}>
@@ -191,6 +206,7 @@ function makeStyles(colors: Palette) {
     title: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
     track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: withAlpha(colors.text, 0.12) },
     fill: { height: 6, borderRadius: 3 },
+    checkin: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1.5, paddingHorizontal: 10, paddingVertical: 8 },
     primary: { minHeight: 44, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
     primaryText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 15 },
     secondary: { minHeight: 44, borderRadius: 14, backgroundColor: withAlpha(colors.accent, 0.16), alignItems: 'center', justifyContent: 'center' },

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CaretLeftIcon, CaretRightIcon, HeartbeatIcon } from 'phosphor-react-native';
@@ -28,6 +28,9 @@ import {
   type RunStyle,
 } from './plan';
 import { cachedRaceState, createPlan, getRunHistory, noteRacePlan, type RunHistory } from './trainApi';
+import { checkFacts, checkPlan, fixMenu, noteRaceCheck, SUGGESTED_WEEKS, type Fix, type PlanCheck } from './planCheck';
+import { PlanCheckCard } from './PlanCheck';
+import { useHoundProfile } from '../growth/useHoundProfile';
 
 // Pick the race (0404; Rt1 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY):
 // the distance (the four, or your own), race day or none yet, where you are
@@ -37,7 +40,6 @@ import { cachedRaceState, createPlan, getRunHistory, noteRacePlan, type RunHisto
 
 const DISTANCES: RaceDistance[] = ['5k', '10k', 'half', 'marathon', 'custom'];
 const SHORT: Record<RaceDistance, string> = { '5k': '5K', '10k': '10K', half: 'Half', marathon: 'Marathon', custom: 'Your own' };
-const SUGGESTED_WEEKS: Record<RaceDistance, number> = { '5k': 8, '10k': 10, half: 12, marathon: 18, custom: 10 };
 const DAY_LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAME = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const LEVELS: { id: RunLevel; label: string }[] = [
@@ -93,6 +95,12 @@ export function TrainSetupScreen({
   const [manPace, setManPace] = useState<number | null>(null);
   const [maxHr, setMaxHr] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // Your hound's check (0410): run on Start, for the plan as it is then.
+  const [check, setCheck] = useState<PlanCheck | null>(null);
+  const [checkedKey, setCheckedKey] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const houndName = useHoundProfile().profile?.name ?? null;
+  const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     noteRacePlan('open');
@@ -159,12 +167,74 @@ export function TrainSetupScreen({
   const built = useMemo(() => buildPlan(input), [JSON.stringify(input)]); // eslint-disable-line react-hooks/exhaustive-deps
   const raceMi = raceMiles(distance, input.customMi);
 
+  const now = {
+    source: (fromHealth ? 'health' : 'typed') as 'health' | 'typed',
+    runsAWeek: fromHealth ? history!.perWeek : manRuns,
+    longest: fromHealth ? history!.longestMi : manRuns === 0 ? 0 : manLong,
+    pace: fromHealth ? history!.paceS : manPace,
+    weekMi: fromHealth ? history!.weekMi : null,
+  };
+  const fixes = useMemo(() => fixMenu(input, built, now, (mi) => distText(mi, unit)), [JSON.stringify(input), built]); // eslint-disable-line react-hooks/exhaustive-deps
+  const planKey = JSON.stringify(input);
+  const stale = !!check && checkedKey !== planKey;
+
+  const runCheck = async (): Promise<PlanCheck | null> => {
+    setChecking(true);
+    setCheck(null);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    const res = await checkPlan(checkFacts(input, built, now), fixes);
+    setChecking(false);
+    setCheck(res);
+    setCheckedKey(planKey);
+    if (res) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+    return res;
+  };
+
+  // A fix changes the setup; the plan rebuilds with the same rules and is
+  // checked again.
+  const applyFix = (f: Fix) => {
+    noteRaceCheck(check?.id ?? null, `fix:${f.id}`);
+    const p = f.patch;
+    if (p.distance) {
+      setDistance(p.distance);
+      if (hasRace && dayDiff(raceDate, today) < MIN_WEEKS[p.distance] * 7) setRaceDate(addDays(mondayOf(today), (SUGGESTED_WEEKS[p.distance] - 1) * 7 + 6));
+    }
+    if (p.raceDate) setRaceDate(p.raceDate);
+    if (p.weeks) setWeeks(p.weeks);
+    if (p.style) setStyle(p.style);
+    if (p.runDays) setRunDays(p.runDays);
+    if (p.level) setLevel(p.level);
+    if (p.manual) {
+      setManual(true);
+      setManRuns(p.manual.runs);
+      setManLong(p.manual.long);
+      setManPace(p.manual.pace);
+    }
+    setRecheck((n) => n + 1);
+  };
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    if (recheck > 0) runCheck();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recheck]);
+
   const start = async () => {
+    // First tap (or the plan changed since): your hound checks it. Nothing
+    // waits on a check that's off or fails: the plan just starts.
+    let used = check && !stale ? check : null;
+    if (checkedKey !== planKey && !checking) {
+      const res = await runCheck();
+      if (res) return;
+      used = null;
+    }
+    const checkId = used?.id ?? null;
+    const red = !!used?.items.some((i) => i.level === 'red');
     const go = async () => {
       setBusy(true);
       try {
         if (!fromHealth) noteRacePlan('manual_base');
         await createPlan(input, built, { baseFrom: fromHealth ? 'health' : 'manual', baseRuns: fromHealth ? history!.perWeek : manRuns, clubId });
+        noteRaceCheck(checkId, red ? 'started_red' : 'started');
         onStarted();
       } catch (e) {
         Alert.alert('Couldn’t start it', e instanceof Error ? e.message : 'Try again.');
@@ -189,7 +259,7 @@ export function TrainSetupScreen({
       <View style={styles.pad}>
         <BackRow label="Back" onBack={onBack} />
       </View>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.h1}>Train for a race</Text>
         {clubName ? <Text style={styles.small}>With {clubName}: everyone in the club sees each other’s weeks.</Text> : null}
 
@@ -331,10 +401,13 @@ export function TrainSetupScreen({
             <Text style={styles.small}>Every run is Move points, as always. Bones each week you keep, and a medal at the finish.</Text>
           </View>
         </View>
+        <PlanCheckCard check={check} checking={checking} stale={stale} houndName={houndName} fixes={fixes} onFix={applyFix} />
       </ScrollView>
       <View style={styles.bottom}>
-        <Pressable onPress={start} disabled={busy || history === undefined} style={[styles.primary, (busy || history === undefined) && { opacity: 0.5 }]} accessibilityRole="button">
-          <Text style={styles.primaryText}>{busy ? 'Starting…' : 'Start my plan'}</Text>
+        <Pressable onPress={start} disabled={busy || checking || history === undefined} style={[styles.primary, (busy || checking || history === undefined) && { opacity: 0.5 }]} accessibilityRole="button">
+          <Text style={styles.primaryText}>
+            {busy ? 'Starting…' : checking ? 'Checking…' : check && !stale && check.verdict === 'flags' ? 'Start my plan anyway' : 'Start my plan'}
+          </Text>
         </Pressable>
       </View>
     </SafeAreaView>

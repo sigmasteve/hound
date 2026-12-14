@@ -8,6 +8,8 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { distanceUnit } from '../units/distance';
 import { addDays, dayDiff, distText, finishClock, paceClock, predictFinish, type Step, type WorkoutKind } from './plan';
+import { CheckinCard, useCheckin } from './PlanCheck';
+import { useHoundProfile } from '../growth/useHoundProfile';
 import { endPlan, getRaceState, moveDay, noteRacePlan, onRaceState, pausePlan, cachedRaceState, setCoachWorkout, type PlanDay, type RacePlan, type RaceState } from './trainApi';
 import { KIND_COLOR, isRun, phasesOf, raceTitle, shortDay, todayTraining } from './trainView';
 import { DoneWays } from './DoneWays';
@@ -46,6 +48,10 @@ export function TrainPlanScreen({
       if (cur !== id) noteRacePlan('detail');
       return cur === id ? null : id;
     });
+
+  // The Monday check-in (0410), asked once a week.
+  const checkin = useCheckin(s);
+  const houndName = useHoundProfile().profile?.name ?? null;
 
   const load = useCallback(async () => {
     try {
@@ -138,6 +144,7 @@ export function TrainPlanScreen({
             <Text style={styles.small}>{sub}</Text>
           </View>
         </View>
+        {checkin && !done && p.status === 'active' ? <CheckinCard checkin={checkin} state={s} houndName={houndName} /> : null}
 
         {done && (
           <View style={[styles.card, { backgroundColor: withAlpha('#e0b84f', 0.18), gap: 8 }]}>

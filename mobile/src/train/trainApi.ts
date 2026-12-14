@@ -62,6 +62,8 @@ export interface RaceState {
   weeks_paid?: number[];
   week_bones?: number;
   finish_bones?: number;
+  // This week's Monday check-in (0410): one kept, or { due: true } to ask.
+  checkin?: { due?: boolean; id?: number; week?: number; tone?: string; result?: any; acted?: string | null } | null;
 }
 
 function clean(d: any): RaceState {
@@ -82,6 +84,7 @@ function clean(d: any): RaceState {
     weeks_paid: d.weeks_paid ?? [],
     week_bones: d.week_bones ?? 50,
     finish_bones: d.finish_bones ?? 500,
+    checkin: d.checkin ?? null,
   };
 }
 
@@ -171,6 +174,8 @@ export async function getLinkable(id: number): Promise<LinkableRun[]> {
 }
 export const linkWorkout = async (id: number, sourceId: string) => publish(clean(await rpc('race_plan_link', { p_id: id, p_source: sourceId })));
 export const moveDay = async (id: number, day: string) => publish(clean(await rpc('race_plan_move', { p_id: id, p_day: day })));
+export const easeWeekOnServer = async (checkId: number, workouts: unknown[]) =>
+  publish(clean(await rpc('race_plan_ease_week', { p_check: checkId, p_workouts: workouts })));
 export const setPlanClub = async (clubId: string | null) => publish(clean(await rpc('race_plan_set_club', { p_club: clubId })));
 
 export type RaceNote = 'open' | 'start_hound' | 'watch' | 'coach_step' | 'health_read' | 'manual_base' | 'detail';

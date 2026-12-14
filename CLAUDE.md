@@ -2062,6 +2062,33 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   everyone's week, miles and last run, and finish times (`club_race_group`).
 - Admin → Overview → Fitness → Training for a race (`admin_race_plans_overview`,
   `admin_set_race_config`: the switch and the Bones).
+- Your hound checks the plan (0410; Steve, Dec 2026: "Build it with Haiku
+  (option to change models later), both checks, hound voice, as long as red
+  flag is highlighted, they can start anyway if they want"; AiPlan1-4 on
+  claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). The `race-check` Edge Function,
+  on the dog photos' `ANTHROPIC_API_KEY`, the model Admin's pick
+  (`race_check_config.model`, Haiku to start). Start my plan's first tap
+  sends the plan's numbers in the person's unit (`checkFacts` in
+  `train/planCheck.ts`, never a name) and the fixes the phone can make
+  (`fixMenu`: more weeks, a shorter race, run / walk, a run fewer, start
+  gentler, start lower); Claude answers red / amber / green flags with fixes
+  from that list only (structured output), and a fix changes the setup, so the
+  plan is rebuilt by `buildPlan`'s rules and checked again: the AI never
+  writes the plan. Red is highlighted, never a stop ("Start my plan anyway").
+  A check that's off, fails or takes over 10 s shows nothing and Start just
+  starts; 12 start checks a person a day (`per_day`). The Monday check-in
+  (`race_checkin_facts`, read on the server): after a light week (under 3
+  runs in 4) or a strong one (all, the miles or more), asked once a week when
+  Train or Today's Training opens (`race_plan_state`'s `checkin`, `useCheckin`
+  in `train/PlanCheck.tsx`), on the plan and as a line on Today's Training
+  (one more on its red count); an ordinary week calls nothing. Ease this week
+  is `easeWeek` in plan.ts (the long run shorter, intervals and tempo easy),
+  kept by `race_plan_ease_week`, which only shortens this week's runs. The
+  hound's voice and the rules are the function's prompts. The privacy policy
+  says so. Admin → Overview → Fitness → AI plan check
+  (`admin_race_check_overview`, `admin_set_race_check`: the switches, the
+  model, plans checked, flagged, fixes, started with a red, check-ins, eased,
+  the cost, what it flags). Deploy with `supabase functions deploy race-check`.
 
 ## Test accounts
 
