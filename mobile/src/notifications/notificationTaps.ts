@@ -7,6 +7,7 @@ import { openOverToday } from '../navigation/openOverToday';
 import { markBroadcastOpened } from '../admin/broadcastApi';
 import { noteRecordingLive } from '../record/recordApi';
 import { noteBoardPushOpen } from '../rank/moveBoardApi';
+import { noteWorldPushOpen } from '../world/worldApi';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -109,6 +110,9 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   if (data.type === 'move_board') return () => ['Main', { tab: 'home' }];
   // Someone beat your ghost (0372): their run, ready to race back.
   if (data.type === 'fetch_trail') return () => ['FetchTrail', typeof data.ghost === 'string' ? { ghost: data.ghost } : undefined];
+  // Walk Around the World (0402): the pack reached a big country; its page
+  // shows the moment.
+  if (data.type === 'world' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
   // Bone Pile (0390): passed, waved at, dared, given a Dig, or a friend's ask.
   if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {
@@ -155,6 +159,9 @@ export function useNotificationTaps(
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
+    }
+    if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {
+      noteWorldPushOpen(data.challengeId, typeof data.lap === 'number' ? data.lap : 1, data.stop);
     }
     const route = routeFor(data);
     try {

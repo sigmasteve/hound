@@ -20,6 +20,7 @@ import {
   UsersThreeIcon,
   WavesIcon,
   CloudLightningIcon,
+  GlobeHemisphereWestIcon,
 } from 'phosphor-react-native';
 
 // Badge glyph per achievement id (0072_achievements.sql's seeded rows).
@@ -49,6 +50,7 @@ export const ACHIEVEMENT_ICONS: Record<string, React.ComponentType<any>> = {
   water_30: WavesIcon,
   // 0401: finishing a round of Extreme Golf.
   storm_chaser: CloudLightningIcon,
+  globetrotter: GlobeHemisphereWestIcon,
 };
 
 export const DEFAULT_ACHIEVEMENT_ICON: React.ComponentType<any> = MedalIcon;

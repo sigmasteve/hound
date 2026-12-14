@@ -119,6 +119,7 @@ import { BaseballAdminCard } from '../components/BaseballAdminCard';
 import { HoopsAdminCard } from '../components/HoopsAdminCard';
 import { getHoopsOverview, hoopsSummary } from '../challenges/hoopsApi';
 import { GolfAdminCard } from '../components/GolfAdminCard';
+import { WorldAdminCard, worldSummary } from '../components/WorldAdminCard';
 import { SponsorReportsCard, sponsorReportsSummary } from '../components/SponsorReportsCard';
 import { dateWords, getSponsorIndex, type SponsorIndexRow } from '../sponsors/sponsorReport';
 import { deleteSponsorDeal, getSponsorFinance, money, type SponsorFinance } from '../sponsors/sponsorMoney';
@@ -384,6 +385,8 @@ export function AdminScreen({
   const [hoopsLine, setHoopsLine] = useState<string | null>(null);
   // The Golf fold's line (0200).
   const [golfLine, setGolfLine] = useState<string | null>(null);
+  // Walk Around the World (0402).
+  const [worldLine, setWorldLine] = useState<string | null>(null);
   const [derbyLine, setDerbyLine] = useState<string | null>(null);
   const [shootoutLine, setShootoutLine] = useState<string | null>(null);
   const [footballLine, setFootballLine] = useState<string | null>(null);
@@ -1504,6 +1507,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Hound Dunk" summary={dunkLine ?? 'Rounds, each dunk made, the dunk of the day and the sponsor’s car'}>
                     <DunkAdminCard onChanged={(o) => setDunkLine(dunkSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Walk Around the World" summary={worldLine ?? 'The pack round the globe, laps and records'}>
+                    <WorldAdminCard onChanged={(o) => setWorldLine(worldSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Miles challenges" summary={milesLine ?? 'A goal each, and miles added by hand'}>
                     <MilesAdminCard onChanged={(o) => setMilesLine(milesSummary(o))} />
