@@ -16,7 +16,8 @@ import { getClubRaceGroup, setClubRaceGroup, setPlanClub, type ClubRaceGroup, ty
 // Start my plan (set to the group's distance) or Add my plan. Organizers turn
 // it on with a distance, or Any.
 
-const GROUPS: { id: RaceGroup | null; label: string }[] = [
+// Also Start a club's and Edit the club's choices.
+export const RACE_GROUP_CHOICES: { id: RaceGroup | null; label: string }[] = [
   { id: null, label: 'Off' },
   { id: '5k', label: '5K' },
   { id: '10k', label: '10K' },
@@ -169,7 +170,7 @@ export function ClubRaceGroupCard({
 function GroupChips({ styles, value, onPick }: { styles: ReturnType<typeof makeStyles>; value: RaceGroup | null; onPick: (v: RaceGroup | null) => void }) {
   return (
     <View style={styles.chips}>
-      {GROUPS.map((x) => {
+      {RACE_GROUP_CHOICES.map((x) => {
         const on = (value ?? null) === x.id;
         return (
           <Pressable key={x.label} onPress={() => onPick(x.id)} style={[styles.chip, on && styles.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
