@@ -2243,6 +2243,22 @@ the sample provider on a phone. Screens that show steps listen with
 page). With Hound closed, `background/backgroundSync.ts` does the same
 when the phone allows.
 
+Writes on every open and sync stay cheap (0408, from Steve's Query
+Performance export, Dec 2026): an unchanged `profiles.time_zone` isn't
+checked, and a new one is checked with `now() at time zone` (never
+`pg_timezone_names`, read from disk: it held up every profile write); a step
+sync written straight from the phone (trigger depth 1) keeps the day's Move
+points (`move_snapshot`), which a workout's change refreshes through
+`move_refresh_day`; an unchanged workout resend writes nothing
+(`a_workout_history_unchanged`, a BEFORE trigger named to run first); the app
+settles a challenge's score only once it has ended. A new trigger on a table
+the phone writes all day (`progress_snapshots`, `workout_history`,
+`daily_step_totals`, `profiles`) does its cheapest check first and returns
+early, and keeps any exception block (a subtransaction a row) off the common
+path. Server functions that refresh by a no-op upsert (`move_refresh_day`,
+`hand_miles_refresh`) rely on the triggers running, so never skip an
+identical row on `progress_snapshots`.
+
 ## Welcome wizard: what you'll use Hound for
 
 The welcome wizard (`src/onboarding/SetupWizardScreen.tsx`) is Connect
