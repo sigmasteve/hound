@@ -1973,7 +1973,14 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   (repeats folded, "Run 4 min ×6"), what ticks it, how it was done, and Move to
   (0406, `race_plan_move`: a day of its own week, today on; onto a day with a
   workout not done they swap; next to another hard day asks first); All weeks'
-  weeks open to their days the same way.
+  weeks open to their days the same way. A day gets done three ways
+  (`train/DoneWays.tsx`; Steve, Dec 2026: "Start with Hound, Link from
+  watch/wearable, Manually add"): Start with Hound (on the day), Link a workout
+  (a synced walk, run or hike of its week that didn't tick it by itself:
+  `race_plan_linkable` / `race_plan_link`, any distance, the race still 90%),
+  and Add by hand (the Add miles look: distance, −/+ and quick picks, minutes;
+  `race_plan_mark`). On Today's card, the plan's Today card and every open past
+  day.
 - Ticked by itself: a trigger on `workout_history` (`race_on_workout` →
   `race_tick_day`) ticks the week's run a walk, run or hike covers (80% of
   its miles, 60% for intervals and tempo, 90% for the race; today's first,

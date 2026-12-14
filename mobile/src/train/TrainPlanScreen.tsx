@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowsClockwiseIcon, BarbellIcon, CaretDownIcon, CaretUpIcon, CheckIcon, HeartbeatIcon, MedalIcon, PersonSimpleRunIcon, UsersThreeIcon, WatchIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -8,8 +8,9 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { distanceUnit } from '../units/distance';
 import { addDays, dayDiff, distText, finishClock, paceClock, predictFinish, type Step, type WorkoutKind } from './plan';
-import { endPlan, getRaceState, markDay, moveDay, noteRacePlan, onRaceState, pausePlan, cachedRaceState, setCoachWorkout, type PlanDay, type RacePlan, type RaceState } from './trainApi';
+import { endPlan, getRaceState, moveDay, noteRacePlan, onRaceState, pausePlan, cachedRaceState, setCoachWorkout, type PlanDay, type RacePlan, type RaceState } from './trainApi';
 import { KIND_COLOR, isRun, phasesOf, raceTitle, shortDay, todayTraining } from './trainView';
+import { DoneWays } from './DoneWays';
 
 // The plan (0404; Rt2 and Rt5 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY):
 // where you are in the weeks, this week's runs, what the runs so far say
@@ -200,14 +201,7 @@ export function TrainPlanScreen({
             <Text style={styles.tiny}>TODAY</Text>
             <Text style={styles.h2}>{todayW.title}</Text>
             <TargetLine w={todayW} unit={unit} styles={styles} colors={colors} />
-            <View style={styles.two}>
-              <Pressable onPress={() => startWith(todayW)} style={[styles.primary, { flex: 1 }]} accessibilityRole="button">
-                <Text style={styles.primaryText}>▶ Start with Hound</Text>
-              </Pressable>
-              <Pressable onPress={() => { noteRacePlan('watch'); Alert.alert('Run with your watch', 'When the run syncs to Health, Hound ticks today’s workout by itself.'); }} style={[styles.secondary, { flex: 1 }]} accessibilityRole="button">
-                <Text style={styles.secondaryText}>I’ll use my watch</Text>
-              </Pressable>
-            </View>
+            <DoneWays w={todayW} today={today} onRecord={onRecord} />
           </View>
         )}
 
@@ -220,7 +214,7 @@ export function TrainPlanScreen({
           <View style={styles.note}>
             <ArrowsClockwiseIcon size={16} color={withAlpha(colors.text, 0.7)} />
             <Text style={[styles.small, { flex: 1 }]}>
-              Tap a day to see it or move it. Missed a run? The week moves it, never two hard days side by side. A week with 3 runs in 4 done: {s.week_bones} Bones. The race: {s.finish_bones} Bones, a medal and the Finisher Collar.
+              Tap a day to see it, move it, or link or add a run you did. Missed a run? The week moves it, never two hard days side by side. A week with 3 runs in 4 done: {s.week_bones} Bones. The race: {s.finish_bones} Bones, a medal and the Finisher Collar.
             </Text>
           </View>
         )}
@@ -356,10 +350,6 @@ function DayRow({
   onStart: () => void;
   showDate?: boolean;
 }) {
-  const [mi, setMi] = useState(String(unit === 'km' ? Math.round(w.miles * 1.609344 * 10) / 10 : w.miles));
-  const [min, setMin] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [marking, setMarking] = useState(false);
   const past = dayDiff(w.day, today) <= 0;
   const col = KIND_COLOR[w.kind];
   const how = w.done_source === 'hand' ? 'typed in' : w.done_source?.startsWith('hound:') ? 'recorded in Hound' : w.done_source === 'strength' ? 'a strength workout' : 'from your watch';
@@ -384,19 +374,6 @@ function DayRow({
     HARD.includes(w.kind) &&
     week.some((x) => x.id !== w.id && HARD.includes(x.kind) && Math.abs(dayDiff(x.day, d)) === 1 && x.day !== w.day);
 
-  const save = async () => {
-    setBusy(true);
-    try {
-      const m = parseFloat(mi);
-      const miles = Number.isFinite(m) ? (unit === 'km' ? m / 1.609344 : m) : undefined;
-      await markDay(w.id, true, w.kind === 'strength' ? undefined : miles, w.kind === 'strength' ? undefined : parseInt(min, 10) || undefined);
-      setMarking(false);
-    } catch (e) {
-      Alert.alert('Couldn’t mark it', e instanceof Error ? e.message : 'Try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
   const move = (d: string) => {
     const go = () =>
       moveDay(w.id, d).catch((e) => Alert.alert('Couldn’t move it', e instanceof Error ? e.message : 'Try again.'));
@@ -475,29 +452,7 @@ function DayRow({
             </View>
           )}
 
-          {!w.done && past && (
-            marking ? (
-              <View style={{ gap: 8 }}>
-                {w.kind !== 'strength' ? (
-                  <>
-                    <Text style={styles.small}>Not using Health? Type it in.</Text>
-                    <View style={styles.two}>
-                      <TextInput value={mi} onChangeText={setMi} keyboardType="decimal-pad" style={[styles.input, { flex: 1 }]} placeholder={unit} placeholderTextColor={withAlpha(colors.text, 0.4)} accessibilityLabel={`Distance in ${unit}`} />
-                      <TextInput value={min} onChangeText={setMin} keyboardType="number-pad" style={[styles.input, { flex: 1 }]} placeholder="minutes" placeholderTextColor={withAlpha(colors.text, 0.4)} accessibilityLabel="Minutes" />
-                    </View>
-                  </>
-                ) : null}
-                <Pressable onPress={save} disabled={busy} style={[styles.primary, { minHeight: 44 }, busy && { opacity: 0.5 }]} accessibilityRole="button">
-                  <Text style={styles.primaryText}>{busy ? 'Saving…' : 'Mark it done'}</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable onPress={() => setMarking(true)} style={styles.miniGhost} accessibilityRole="button">
-                <WatchIcon size={14} color={colors.text} />
-                <Text style={styles.miniGhostText}>Did it without a watch? Mark it done</Text>
-              </Pressable>
-            )
-          )}
+          {!w.done && past && <DoneWays w={w} today={today} onRecord={onStart} compact />}
         </View>
       )}
     </View>

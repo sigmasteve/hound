@@ -11,6 +11,7 @@ import { SectionHead, sectionCard, sectionColor } from '../home/sections';
 import { distText, finishClock, paceClock } from './plan';
 import { cachedRaceState, getRaceState, noteRacePlan, onRaceState, setCoachWorkout, type RaceState } from './trainApi';
 import { raceTitle, shortDay, todayTraining } from './trainView';
+import { DoneWays } from './DoneWays';
 
 // Today's card while you're training for a race (0404; Rt3 of
 // claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY), under Your day: the day's
@@ -45,7 +46,6 @@ export function TrainingToday({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const unit = distanceUnit();
   const [s, setS] = useState<RaceState | null>(cachedRaceState());
-  const [watching, setWatching] = useState(false);
   const [askClosed, setAskClosed] = useState<boolean | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(ASK_CLOSED)
@@ -156,35 +156,7 @@ export function TrainingToday({
           ) : (
             <Text style={styles.small}>A strength routine from Move, or your own at the gym.</Text>
           )}
-          {run ? (
-            watching ? (
-              <Text style={styles.small}>When it syncs from your watch, Hound ticks it by itself.</Text>
-            ) : (
-              <View style={styles.two}>
-                <Pressable
-                  onPress={async () => {
-                    noteRacePlan('start_hound');
-                    await setCoachWorkout(w);
-                    onRecord();
-                  }}
-                  style={[styles.primary, { flex: 1 }]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.primaryText}>▶ Start with Hound</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    noteRacePlan('watch');
-                    setWatching(true);
-                  }}
-                  style={[styles.secondary, { flex: 1 }]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.secondaryText}>I’ll use my watch</Text>
-                </Pressable>
-              </View>
-            )
-          ) : null}
+          <DoneWays w={w} today={s.today!} onRecord={onRecord} />
         </>
       ) : (
         <Text style={styles.title}>

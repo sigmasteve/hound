@@ -6,7 +6,8 @@
 -- week, so a week's runs (and its Bones) stay that week's; away longer,
 -- Pause. A missed one moved to a later day is back on.
 --
--- Also: the Training card's open and close taps join note_today_tap's list.
+-- Also: link a synced run to a day (race_plan_linkable / race_plan_link), and
+-- the Training card's open and close taps join note_today_tap's list.
 --
 -- Run once in the SQL Editor, after 0404.
 
@@ -52,11 +53,6 @@ $$;
 revoke execute on function public.race_plan_move(bigint, date) from public, anon;
 grant execute on function public.race_plan_move(bigint, date) to authenticated;
 
--- 'move' and 'detail' (a day opened) join the notes Admin counts.
-alter table public.race_plan_notes drop constraint if exists race_plan_notes_action_check;
-alter table public.race_plan_notes add constraint race_plan_notes_action_check
-  check (action in ('open', 'setup', 'start_hound', 'watch', 'coach_step', 'mark', 'pause', 'resume', 'end',
-                    'health_read', 'manual_base', 'move', 'detail'));
 
 -- Today's Training card opens and closes like the other sections (Steve, Dec
 -- 2026: "Training Card should also be closed by default"); its taps count.
@@ -99,3 +95,90 @@ end;
 $$;
 revoke execute on function public.note_today_tap(text) from public, anon;
 grant execute on function public.note_today_tap(text) to authenticated;
+
+-- ── Link a workout (Steve, Dec 2026: "do I have a way to link a workout or
+-- manually check off that I did it") ──
+-- A run that synced but didn't tick the day by itself (short of the miles,
+-- or another day that week) can be picked for it: the on-foot workouts of
+-- its week with some distance, not already ticking another day.
+create or replace function public.race_plan_linkable(p_id bigint)
+returns jsonb
+language plpgsql
+stable
+security definer set search_path = public
+as $$
+declare
+  me uuid := auth.uid();
+  w public.race_plan_workouts;
+  p public.race_plans;
+  tz text := public.workout_log_tz(auth.uid());
+begin
+  select r.* into w from public.race_plan_workouts r join public.race_plans pl on pl.id = r.plan_id
+    where r.id = p_id and pl.user_id = me and pl.status in ('active', 'paused');
+  if w.id is null then raise exception 'That isn''t in your plan.'; end if;
+  select * into p from public.race_plans where id = w.plan_id;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+        'source_id', x.source_id, 'name', x.name, 'app', x.app, 'occurred_at', x.occurred_at,
+        'day', (x.occurred_at at time zone tz)::date, 'miles', round(x.distance_mi::numeric, 2),
+        'minutes', x.duration_min) order by x.occurred_at desc)
+    from public.workout_history x
+    where x.user_id = me and coalesce(x.distance_mi, 0) >= 0.25 and public.race_on_foot(x.name)
+      and (x.occurred_at at time zone tz)::date between p.start_date + (w.week - 1) * 7 and p.start_date + w.week * 7 - 1
+      and not exists (select 1 from public.race_plan_workouts o where o.plan_id = p.id and o.done_source = x.source_id)
+  ), '[]');
+end;
+$$;
+revoke execute on function public.race_plan_linkable(bigint) from public, anon;
+grant execute on function public.race_plan_linkable(bigint) to authenticated;
+
+create or replace function public.race_plan_link(p_id bigint, p_source text)
+returns jsonb
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  me uuid := auth.uid();
+  w public.race_plan_workouts;
+  p public.race_plans;
+  x record;
+  d date;
+  tz text := public.workout_log_tz(auth.uid());
+begin
+  select r.* into w from public.race_plan_workouts r join public.race_plans pl on pl.id = r.plan_id
+    where r.id = p_id and pl.user_id = me and pl.status in ('active', 'paused');
+  if w.id is null then raise exception 'That isn''t in your plan.'; end if;
+  if w.done_at is not null then raise exception 'That one''s done already.'; end if;
+  select * into p from public.race_plans where id = w.plan_id;
+  select h.source_id, h.distance_mi::numeric as mi, greatest(coalesce(h.duration_min, 0), 1) * 60 as s, h.occurred_at, h.name
+    into x from public.workout_history h where h.user_id = me and h.source_id = p_source;
+  if x.source_id is null or not public.race_on_foot(x.name) or coalesce(x.mi, 0) < 0.25 then
+    raise exception 'Pick a walk, run or hike.';
+  end if;
+  d := (x.occurred_at at time zone tz)::date;
+  if (d - p.start_date) / 7 + 1 <> w.week then raise exception 'That run was in another week.'; end if;
+  if exists (select 1 from public.race_plan_workouts o where o.plan_id = p.id and o.done_source = p_source) then
+    raise exception 'That run already ticked another day.';
+  end if;
+  -- The race still needs its distance (its Bones and medal ride on it).
+  if w.kind = 'race' and x.mi < w.miles * public.race_share('race') then
+    raise exception 'The race needs %.', round(w.miles * public.race_share('race'), 1) || ' mi or more';
+  end if;
+  update public.race_plan_workouts
+    set done_at = now(), done_on = d, done_source = p_source, done_mi = x.mi, done_s = x.s, missed = false
+    where id = w.id;
+  insert into public.race_plan_notes (user_id, action, n) values (me, 'link', 1)
+    on conflict (user_id, action) do update set n = race_plan_notes.n + 1, last_at = now();
+  if w.kind = 'race' then perform public.race_finish(p.id, x.mi, x.s); end if;
+  perform public.race_pay_week(p.id, w.week);
+  return public.race_plan_state();
+end;
+$$;
+revoke execute on function public.race_plan_link(bigint, text) from public, anon;
+grant execute on function public.race_plan_link(bigint, text) to authenticated;
+
+-- 'move', 'detail' (a day opened) and 'link' join the notes Admin counts.
+alter table public.race_plan_notes drop constraint if exists race_plan_notes_action_check;
+alter table public.race_plan_notes add constraint race_plan_notes_action_check
+  check (action in ('open', 'setup', 'start_hound', 'watch', 'coach_step', 'mark', 'pause', 'resume', 'end',
+                    'health_read', 'manual_base', 'move', 'detail', 'link'));
