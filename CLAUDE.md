@@ -94,6 +94,13 @@ a PR's whole change counts. Each project's Settings → Git → Ignored Build St
 must be left on Automatic (or "Run my command" with the same line) for
 vercel.json's to apply.
 
+Only master deploys (Steve, Dec 2026: PR #966's preview hit Vercel's free
+limit of 100 deployments a day, counted across both projects and every
+branch push): `git.deploymentEnabled` in both `vercel.json` files is
+`{ "**": false, "master": true }`, so a push to a PR branch makes no
+deployment at all (an ignored build still makes one, and counts). No
+preview links on PRs; test on staging and the master build.
+
 ## Hound's social accounts
 
 Instagram https://www.instagram.com/movewithhound/ and Facebook
