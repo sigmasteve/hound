@@ -1,66 +1,62 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import {
-  BarbellIcon,
-  CheckSquareIcon,
-  ClockCountdownIcon,
-  DropIcon,
-  FootprintsIcon,
-  HeartbeatIcon,
-  PersonSimpleTaiChiIcon,
-  SquareIcon,
-  UsersThreeIcon,
-  WatchIcon,
-} from 'phosphor-react-native';
+import { CheckSquareIcon, ClockCountdownIcon, DropIcon, FlagCheckeredIcon, FootprintsIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, radius, withAlpha, type Palette } from '../theme/tokens';
 
 // The wizard's "What will you use Hound for?" page: one checkbox per part
-// of Hound, each saying what it sets up. Strength asks its days a week
-// right there (Move's goal, 1 to 5).
+// of Hound, each saying what it sets up. Five since Dec 2026 (Steve: "I want a
+// 5 choice list ... Strength can be added with Steps & workouts. The
+// days-a-week, can be asked much later"; "The onboarding wizard must get users
+// to Today as FAST as possible"): Steps & workouts stands for the four it
+// replaced (steps, workouts, activities, strength; `STEPS_GROUP`, saved
+// together so Your day's Move ring and Discover read them as before), and
+// Train for a race is new (0404: a small card on Today until a plan is set).
+// Breathless minutes left the list: Goals → Count breathless minutes.
 
 import type { HoundUse } from './welcomeApi';
 
-export type UseId = Extract<HoundUse, 'steps' | 'fasting' | 'workouts' | 'activities' | 'strength' | 'water' | 'breathless' | 'friends'>;
+export type UseId = Extract<HoundUse, 'steps' | 'fasting' | 'race' | 'water' | 'friends'>;
 
 export const USE_CHOICES: { id: UseId; name: string; detail: string; sets: string }[] = [
-  { id: 'steps', name: 'Steps', detail: 'A step goal, and races and chases', sets: 'Step goal on Today' },
+  { id: 'steps', name: 'Steps & workouts', detail: 'Steps, rides, the gym, strength and classes, from your watch or logged', sets: 'Step goal and Move points on Today' },
   { id: 'fasting', name: 'Intermittent fasting', detail: 'A live clock, stages and streaks', sets: 'Fasting on Today' },
-  // Ticking it puts Move in Your day (home/pillars.ts): a Peloton ride or a
-  // gym class from Health earns Move points (Steve, Nov 2026).
-  { id: 'workouts', name: 'Workouts and rides', detail: 'Cycling (Peloton), the gym or your watch: Move points', sets: 'Move points on Today · workout goal: 3 a week' },
-  { id: 'activities', name: 'Activities, no watch needed', detail: 'Log a class, yoga or a game: Move points', sets: 'Log it from Goals for Move points' },
-  { id: 'strength', name: 'Strength training', detail: 'Routines, a lifting log and your bests', sets: 'Weekly strength goal' },
+  { id: 'race', name: 'Train for a race', detail: 'A 5K to a marathon: a plan of weeks from where you are', sets: 'Pick your race from Today' },
   { id: 'water', name: 'Water', detail: 'A glass at a time toward a daily goal', sets: 'Water goal' },
-  // 0315: a heart-rate watch's hard minutes, 10 a day (needs heart rate).
-  { id: 'breathless', name: 'Breathless minutes', detail: 'Hard minutes from your watch’s heart rate', sets: 'Breathless minutes on Today: 10 a day' },
   { id: 'friends', name: 'Games with friends', detail: 'Challenges, games, Pack Activities, clubs', sets: 'Challenges to join next' },
 ];
+
+// What Steps & workouts saves, and what ticks it on (the boxes it replaced).
+export const STEPS_GROUP: HoundUse[] = ['steps', 'workouts', 'activities', 'strength'];
+
+// Saved uses → the boxes ticked.
+export function pickedFromUses(uses: HoundUse[]): UseId[] {
+  const out = USE_CHOICES.map((c) => c.id).filter((id) => (id === 'steps' ? uses.some((u) => STEPS_GROUP.includes(u)) : uses.includes(id)));
+  return out;
+}
+
+// The boxes ticked → what's saved, keeping anything not on the list
+// (breathless, and the answers from before 0272).
+export function usesFromPicked(picked: UseId[], before: HoundUse[]): HoundUse[] {
+  const keep = before.filter((u) => !STEPS_GROUP.includes(u) && !USE_CHOICES.some((c) => c.id === u));
+  const out: HoundUse[] = [...keep];
+  for (const id of picked) {
+    if (id === 'steps') out.push(...STEPS_GROUP);
+    else out.push(id);
+  }
+  return [...new Set(out)];
+}
 
 const ICONS: Record<UseId, React.ComponentType<any>> = {
   steps: FootprintsIcon,
   fasting: ClockCountdownIcon,
-  workouts: WatchIcon,
-  activities: PersonSimpleTaiChiIcon,
-  strength: BarbellIcon,
+  race: FlagCheckeredIcon,
   water: DropIcon,
-  breathless: HeartbeatIcon,
   friends: UsersThreeIcon,
 };
 
-export function UsesPicker({
-  picked,
-  onToggle,
-  strengthDays,
-  onStrengthDays,
-}: {
-  picked: UseId[];
-  onToggle: (id: UseId) => void;
-  // Left out (Settings): no days row; the goal's on Move.
-  strengthDays?: number;
-  onStrengthDays?: (n: number) => void;
-}) {
+export function UsesPicker({ picked, onToggle }: { picked: UseId[]; onToggle: (id: UseId) => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -91,23 +87,6 @@ export function UsesPicker({
                 <SquareIcon size={24} color={withAlpha(colors.text, 0.3)} />
               )}
             </Pressable>
-            {on && u.id === 'strength' && onStrengthDays && (
-              <View style={styles.days}>
-                <Text style={styles.daysLabel}>Days a week</Text>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Pressable
-                    key={n}
-                    onPress={() => onStrengthDays(n)}
-                    style={n === strengthDays ? [styles.day, styles.dayOn] : styles.day}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: n === strengthDays }}
-                    accessibilityLabel={`${n} a week`}
-                  >
-                    <Text style={n === strengthDays ? [styles.dayText, styles.dayTextOn] : styles.dayText}>{n}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
           </View>
         );
       })}

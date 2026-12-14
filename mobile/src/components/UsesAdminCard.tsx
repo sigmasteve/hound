@@ -94,6 +94,21 @@ export function UsesAdminCard({ onChanged }: { onChanged?: (d: UsesOverview) => 
               </View>
             );
           })}
+          {/* Before the five boxes (Dec 2026): Steps & workouts saves the
+              first three with steps, so these now count it too. */}
+          <View style={styles.row}>
+            <Text style={styles.label}>The older boxes</Text>
+            <Text style={styles.value}>
+              {[
+                ['workouts', 'Workouts'],
+                ['activities', 'Activities'],
+                ['strength', 'Strength'],
+                ['breathless', 'Breathless'],
+              ]
+                .map(([k, n]) => `${n} ${data.uses[k]?.ticked ?? 0}`)
+                .join(' · ')}
+            </Text>
+          </View>
           <View style={styles.row}>
             <Text style={styles.label}>Fasting in Your day, waiting on a first fast</Text>
             <Text style={styles.value}>{data.fastingTileWaiting}</Text>

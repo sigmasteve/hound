@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CheckIcon, FlagCheckeredIcon } from 'phosphor-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CheckIcon, FlagCheckeredIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -16,13 +17,34 @@ import { raceTitle, shortDay, todayTraining } from './trainView';
 // workout and its target, Start with Hound (Record, coached) or I'll use my
 // watch (the run ticks it when it syncs), or the rest day and what's next.
 // Only for someone with a plan; the race's finish shows here for 14 days.
+// Someone who ticked Train for a race in the welcome wizard (Steve, Dec 2026:
+// "it can be a small card added to Today, until they set one up") gets a
+// small card instead until they make a plan or close it (kept on the phone).
 
-export function TrainingToday({ onOpen, onRecord }: { onOpen: () => void; onRecord: () => void }) {
+const ASK_CLOSED = 'hound.train.ask.closed';
+
+export function TrainingToday({
+  onOpen,
+  onRecord,
+  wantsRace = false,
+  onSetup,
+}: {
+  onOpen: () => void;
+  onRecord: () => void;
+  wantsRace?: boolean;
+  onSetup?: () => void;
+}) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const unit = distanceUnit();
   const [s, setS] = useState<RaceState | null>(cachedRaceState());
   const [watching, setWatching] = useState(false);
+  const [askClosed, setAskClosed] = useState<boolean | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(ASK_CLOSED)
+      .then((v) => setAskClosed(v === '1'))
+      .catch(() => setAskClosed(false));
+  }, []);
 
   useEffect(() => {
     const load = () => getRaceState().catch(() => {});
@@ -36,6 +58,30 @@ export function TrainingToday({ onOpen, onRecord }: { onOpen: () => void; onReco
   }, []);
 
   const t = todayTraining(s);
+  if (s?.enabled && !s.plan && wantsRace && askClosed === false && onSetup) {
+    const c0 = sectionColor('day', mode);
+    return (
+      <Pressable onPress={onSetup} style={[styles.card, styles.ask, sectionCard('day', colors, mode)]} accessibilityRole="button" accessibilityLabel="Train for a race: pick your race">
+        <FlagCheckeredIcon size={22} color={c0} weight="bold" />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Train for a race</Text>
+          <Text style={styles.small}>Pick your race: Hound builds the weeks from where you are.</Text>
+        </View>
+        <Text style={[styles.go, { color: c0 }]}>Pick ›</Text>
+        <Pressable
+          onPress={() => {
+            setAskClosed(true);
+            AsyncStorage.setItem(ASK_CLOSED, '1').catch(() => {});
+          }}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Not now"
+        >
+          <XIcon size={16} color={withAlpha(colors.text, 0.5)} />
+        </Pressable>
+      </Pressable>
+    );
+  }
   if (!s?.plan || !t) return null;
   const p = s.plan;
   const c = sectionColor('day', mode);
@@ -131,6 +177,8 @@ export function TrainingToday({ onOpen, onRecord }: { onOpen: () => void; onReco
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     card: { borderRadius: 20, padding: 14, gap: 8 },
+    ask: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+    go: { fontFamily: font.headingSemibold, fontSize: 15 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     two: { flexDirection: 'row', gap: 8 },
     kicker: { fontFamily: font.headingSemibold, fontSize: 11.5, letterSpacing: 0.8 },

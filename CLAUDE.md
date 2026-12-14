@@ -2175,19 +2175,27 @@ Globals Today's first open would have joined (`auto_join_candidates`,
 (`welcome_join_globals`), and Today neither sweeps more in nor shows
 "You're in". "Not now" keeps none. Admin → Overview → Status → New users
 in Global challenges counts what was kept and unticked, and the tour. The
-checkboxes (`src/onboarding/UsesStep.tsx`: Steps, Intermittent fasting,
-Workouts and rides (Peloton, the gym or a watch; it's the one that puts
-Move points on Today for them), Activities with no watch, Strength training with its days a
-week, Water, Breathless minutes (0315: turns it on after asking for heart
-rate), Games with friends) save in `profiles.hound_uses` and set
-each part up on "Set up": a step goal if missing, a workout goal (3 a
-week), Move's strength goal, a water goal, Breathless minutes on; Intermittent fasting puts the
-Fasting ring in Today's Your day (Fasting asks the age question on the first open).
-Settings has the same checkboxes, and Discover ranks by them
-(`interestsFromUses` in `myUses.ts`; K-08's interests folded in). When a
-new part of Hound ships, add it here: a checkbox, what ticking it sets up,
-and its tried / now numbers in `admin_uses_overview` (Admin → Overview →
-Status → What people use Hound for).
+checkboxes (`src/onboarding/UsesStep.tsx`), five since Dec 2026 (Steve: "I
+want a 5 choice list ... Strength can be added with Steps & workouts. The
+days-a-week, can be asked much later"; "The onboarding wizard must get users
+to Today as FAST as possible"): Steps & workouts (saved as the four boxes it
+replaced, `STEPS_GROUP`: steps, workouts, activities, strength, so Your day's
+Move ring and Discover read them as before; `pickedFromUses` /
+`usesFromPicked` map them both ways), Intermittent fasting, Train for a race
+(0404: no page in the wizard, a small "Train for a race · Pick ›" card on Today
+until a plan's made or it's closed, `TrainingToday`'s `wantsRace`), Water and
+Games with friends. They save in `profiles.hound_uses` and "Set up" sets up
+only what needs no question: a step goal if missing, a water goal;
+Intermittent fasting puts the Fasting ring in Today's Your day (Fasting asks
+the age question on the first open), and Move's strength goal is asked on
+Move, later. Breathless minutes left the list (Goals → Count breathless
+minutes); a box not on the list stays saved. Settings has the same
+checkboxes, and Discover ranks by them (`interestsFromUses` in `myUses.ts`;
+K-08's interests folded in). When a new part of Hound ships, think hard
+before adding a box (the wizard gets people to Today fast): add it only if
+it's a reason people come to Hound, with what ticking it sets up, and its
+tried / now numbers in `admin_uses_overview` (Admin → Overview → Status →
+What people use Hound for).
 
 ## Widgets and the Watch
 

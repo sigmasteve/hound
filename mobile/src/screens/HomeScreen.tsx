@@ -4234,6 +4234,8 @@ export function HomeScreen({
         <TrainingToday
           onOpen={() => onOpenAction(['Train', undefined])}
           onRecord={() => onOpenAction(['Record', undefined])}
+          wantsRace={!!myUses?.includes('race')}
+          onSetup={() => onOpenAction(['TrainSetup', undefined])}
         />
         {/* Your hound, the Move board and Your games in the order chosen in
             Customize Today (0400; Your day stays first). */}

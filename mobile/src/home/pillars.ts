@@ -5,7 +5,7 @@ import type { HoundUse } from '../onboarding/welcomeApi';
 // Today's Your day and the You tab show Fasting and Move for the people
 // who use them, by the same rule (the streamlining, Steve Nov 2026).
 const MOVE_USES: HoundUse[] = ['activities', 'strength', 'workouts'];
-const NEW_USES: HoundUse[] = ['steps', 'fasting', 'water', 'friends', ...MOVE_USES];
+const NEW_USES: HoundUse[] = ['steps', 'fasting', 'water', 'friends', 'race', ...MOVE_USES];
 
 // Fasting: once you've started a fast (and said you're 16 or older), or
 // before a first fast if you ticked Intermittent fasting; never for

@@ -3,7 +3,7 @@
 -- covers (one a day), a strength workout the strength day; the race, any day
 -- of race week, finishes it with its Bones, the medal and the collar; a week
 -- kept pays; by hand without Health; pause; Admin.
-select plan(31);
+select plan(33);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -130,6 +130,13 @@ set local role authenticated;
 select is(public.club_race_group('00000000-0000-0000-0000-0000000004c1'), null, 'Not a member: nothing');
 reset role;
 
+-- The wizard's Train for a race box is saved, and Admin counts it.
+select tests.sign_in(:'bob');
+set local role authenticated;
+select public.save_hound_uses(array['steps', 'race']);
+reset role;
+select is((select hound_uses from public.profiles where id = :'bob'), array['race', 'steps'], 'Train for a race is saved');
+
 -- Admin.
 select tests.sign_in(:'bob');
 set local role authenticated;
@@ -139,6 +146,7 @@ select tests.sign_in(:'ada');
 set local role authenticated;
 select is((public.admin_race_plans_overview() ->> 'plans')::int, 2, 'Admin sees the plans');
 select is((public.admin_race_plans_overview() -> 'done_by' ->> 'hand')::int, 1, 'and how each day was done');
+select is(public.admin_uses_overview() -> 'uses' -> 'race', '{"now": 1, "tried": 1, "ticked": 1}'::jsonb, 'What people use Hound for: Bob ticked it and has a live plan');
 reset role;
 
 select * from finish();
