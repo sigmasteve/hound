@@ -129,6 +129,15 @@ Steve merges fast, often before the next message. So, every time:
   them by number; Dec 2026, two 0390s held staging back two days). A second
   one gets a longer number that sorts in place (`03901_...`), and
   `tests/setup-db.sh` fails a PR that has a duplicate.
+- Before opening a PR with a migration, run the whole database suite, not
+  only the new test: `01_security` fails any function a signed-out caller can
+  run, so every new function, trigger functions included, gets
+  `revoke execute ... from public, anon` (and `authenticated` for a trigger
+  or helper). Dec 2026: 0407's `club_pins_on_leave` failed CI that way.
+- After opening or pushing to a PR, watch its CI (subscribe to the PR's
+  activity) and fix a failure straight away, without waiting to be told
+  (Steve, Dec 2026: "you should be checking that, instead of always waiting
+  for me").
 - Keys and credentials never go in the repo or in chat. App Store
   Connect keys live in `ASC_ISSUER_ID`, `ASC_KEY_ID`, `ASC_PRIVATE_KEY`;
   the Play service account in `GPLAY_SERVICE_ACCOUNT_JSON`.

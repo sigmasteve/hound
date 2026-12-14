@@ -39,6 +39,7 @@ begin
   return old;
 end;
 $$;
+revoke execute on function public.club_pins_on_leave() from public, anon, authenticated;
 drop trigger if exists club_pins_on_leave on public.club_members;
 create trigger club_pins_on_leave after delete on public.club_members
   for each row execute function public.club_pins_on_leave();
