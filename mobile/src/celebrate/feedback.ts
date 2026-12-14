@@ -53,6 +53,12 @@ const SOURCES: Record<CelebrateSound, number> = {
 
 let audioModeSet = false;
 
+// Another sound changed the audio mode (a recorded run's pace ping plays
+// on silent and over music): the next celebration sets its own again.
+export function resetAudioMode(): void {
+  audioModeSet = false;
+}
+
 export async function playSound(sound: CelebrateSound): Promise<void> {
   try {
     if (!(await getCelebratePrefs()).sounds) return;

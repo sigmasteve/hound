@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BicycleIcon, CheckIcon, LightningIcon, MountainsIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon } from 'phosphor-react-native';
+import { BellIcon, BellSlashIcon, BicycleIcon, CheckIcon, LightningIcon, MountainsIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon } from 'phosphor-react-native';
+import { pingsOn, setPingsOn, splitLine } from './pacePings';
 import { Text } from '../components/Text';
 import { BackRow, HomeButton } from '../components/HomeButton';
 import { useTheme } from '../theme/ThemeContext';
@@ -192,6 +193,17 @@ function Recording({
   const [problem, setProblem] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Pace pings at each mile (or km), muted here (pacePings.ts).
+  const [pings, setPings] = useState(true);
+  useEffect(() => {
+    pingsOn().then(setPings).catch(() => {});
+  }, []);
+  const togglePings = () => {
+    setPings((v) => {
+      setPingsOn(!v).catch(() => {});
+      return !v;
+    });
+  };
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -264,10 +276,28 @@ function Recording({
             <Text style={styles.chipText}>{paused ? 'Paused' : DOING[r.kind]}</Text>
           </View>
           <View style={{ flex: 1 }} />
+          <Pressable
+            onPress={togglePings}
+            style={styles.chip}
+            accessibilityRole="button"
+            accessibilityLabel={pings ? 'Pace pings on: mute them' : 'Pace pings off: turn them on'}
+          >
+            {pings ? <BellIcon size={16} color="#1d1c2b" weight="bold" /> : <BellSlashIcon size={16} color="#1d1c2b" weight="bold" />}
+            <Text style={styles.chipText}>{pings ? 'Pace' : 'Muted'}</Text>
+          </Pressable>
           <HomeButton />
         </SafeAreaView>
       </View>
       <ScrollView contentContainerStyle={styles.liveBody}>
+        {r.lastSplit && (
+          <View style={styles.cardRow}>
+            {pings ? <BellIcon size={20} color={colors.accentActive} weight="bold" /> : <BellSlashIcon size={20} color={colors.accentActive} weight="bold" />}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.strong}>{splitLine(r.lastSplit)}</Text>
+              <Text style={styles.small}>Your last {r.lastSplit.unit === 'km' ? 'km' : 'mile'} and your average pace</Text>
+            </View>
+          </View>
+        )}
         <View style={{ alignItems: 'center' }}>
           <Text style={styles.small}>Time</Text>
           <Text style={styles.clock}>{clock(ms)}</Text>

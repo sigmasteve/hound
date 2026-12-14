@@ -99,6 +99,7 @@
         }
       ],
       "expo-background-task",
+      "expo-audio",
       [
         "expo-location",
         {

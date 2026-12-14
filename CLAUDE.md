@@ -1914,6 +1914,19 @@ top of Move, which becomes "Your walk is recording" while one is going).
   open Record. Both are driven from the recorder's `emit`
   (`syncLiveRecording`, `record/liveCard.ts`), so the background location
   task keeps them current; `note_recording_live` counts them and their taps.
+- Pace pings (0403; Steve, Dec 2026: "audible pings for pace in Hound recorded
+  runs in general ... their pace for the last mile, and their overall pace - with
+  the ability to mute"): at each mile (or km, the person's unit) a two-note chime
+  (`assets/sounds/pace_ping.m4a`, `scripts/sounds/make_pace_sounds.py`; played on
+  silent and over music, which ducks) and a buzz, and the split on Record and
+  Android's lock-screen notification ("Mile 3 · 9:42 · avg 9:55";
+  `record/pacePings.ts`, `newSplit` in `addFixes`, the count kept with the
+  recording so it's said once). Record's bell mutes them, kept on the phone
+  (`hound.record.pings`). Spoken pace ("Mile 3. Last mile, 9 42. Average, 9 55")
+  is the next build's (`HAS_SPEECH`, 1.4.0: expo-speech, and expo-audio's
+  background playback in app.json, so sound plays with the phone locked; until
+  then sound plays while Hound is on the screen). `note_pace_ping` counts splits
+  heard and mutes for Record & reps on Admin.
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),
@@ -2181,6 +2194,11 @@ gate, never a top-level import):
   motion and camera wording. Location already had iPhone background mode
   and Android's foreground service (Pack Activities). Health Connect's
   declaration in the Play Console needs the writes added.
+
+The next build is 1.4.0 (its version in app.json must say so: `HAS_SPEECH`
+reads it): expo-speech (spoken pace pings and, later, the race plans' coach)
+and expo-audio's plugin in app.json (`UIBackgroundModes` audio on iPhone, so
+the pings sound with the phone locked).
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).
