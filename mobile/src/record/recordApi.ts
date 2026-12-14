@@ -100,6 +100,8 @@ export function noteRepEvent(event: 'model_failed' | 'camera_denied' | 'no_pose'
 // ── Admin ──
 
 export interface RecordRepsOverview {
+  // Pace pings (0403): people who've heard a split, this week, splits, muted.
+  pings: { heard: number; heard7d: number; splits: number; muted: number } | null;
   record: {
     tried: number;
     people7d: number;
@@ -140,11 +142,14 @@ export interface RecordRepsOverview {
 export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null> {
   try {
     const d = await rpc<any>('admin_record_reps_overview');
+    // 0403's pace pings, when it has run.
+    const pings = await rpc<any>('admin_pace_pings_overview').catch(() => null);
     const r = d?.record ?? {};
     const p = d?.reps ?? {};
     const byKind: RecordRepsOverview['record']['byKind'] = {};
     for (const [k, v] of Object.entries<any>(r.by_kind ?? {})) byKind[k] = { count: num(v.count), people: num(v.people), miles: num(v.miles), minutes: num(v.minutes) };
     return {
+      pings: pings ? { heard: num(pings.heard), heard7d: num(pings.heard7d), splits: num(pings.splits), muted: num(pings.muted) } : null,
       record: {
         tried: num(r.tried),
         people7d: num(r.people_7d),

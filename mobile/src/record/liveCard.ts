@@ -1,5 +1,6 @@
 import { clock, metersToMiles, paceText, type RecordKind } from './track';
 import { distanceUnit, loadDistanceUnit, toUnit, unitLong } from '../units/distance';
+import { splitLine } from './pacePings';
 
 // The background task that keeps the card current may start before the
 // app has read the person's unit (0351).
@@ -29,6 +30,8 @@ export interface LiveCard {
   pace: string;
   paceUnit: string;
   url: string;
+  // The last mile's (or km's) pace ping (pacePings.ts): "Mile 3 · 9:42 · avg 9:55".
+  split?: string;
 }
 
 export function liveCard(r: ActiveRecording, url: string, now = Date.now()): LiveCard {
@@ -48,6 +51,7 @@ export function liveCard(r: ActiveRecording, url: string, now = Date.now()): Liv
     pace: p.value,
     paceUnit: p.unit === 'a mile' ? '/mi' : p.unit === 'a km' ? '/km' : p.unit,
     url,
+    split: r.lastSplit ? splitLine(r.lastSplit) : undefined,
   };
 }
 

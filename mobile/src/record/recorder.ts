@@ -6,6 +6,7 @@ import { HAS_HEALTH_WRITE } from '../health/nativeBuild';
 import { addPoint, emptyTrack, metersToFeet, metersToMiles, thin, type RecordKind, type Track } from './track';
 import { cancelRecording, finishRecording, startRecording, type RecordFinish } from './recordApi';
 import { syncLiveRecording } from './liveRecording';
+import { announceSplit, newSplit, type Split } from './pacePings';
 
 // A walk, run, hike or ride being recorded (0317). Kept on the phone so the
 // background location task (recordTask.ts) and the screen share it, and so
@@ -26,6 +27,10 @@ export interface ActiveRecording {
   // Saved to Health already (a retry after Hound's server failed mustn't save twice).
   healthSaved?: boolean;
   track: Track;
+  // Pace pings (pacePings.ts): the miles (or km) already announced, and the
+  // last one's split for Record to show.
+  splitsSaid?: number;
+  lastSplit?: Split | null;
 }
 
 let cache: ActiveRecording | null | undefined;
@@ -160,7 +165,8 @@ export async function beginRecording(kind: RecordKind, saveToHealth: boolean): P
 
 // From the location task (or the screen): new fixes.
 export function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> {
-  return update((r) => {
+  let said: Split | null = null;
+  const out = update((r) => {
     if (r.pausedAt != null) return r;
     let track = r.track;
     let gap = r.resumeGap;
@@ -169,7 +175,20 @@ export function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> 
       track = addPoint(track, p, r.kind, gap);
       if (track.points.length > before) gap = false;
     }
-    return { ...r, track, resumeGap: gap };
+    // A new mile (or km): its pace ping, once (the count is kept with the
+    // recording, so the screen and the background task can't both say it).
+    let s: Split | null = null;
+    try {
+      s = newSplit(track, r.splitsSaid ?? 0, movingMs(r));
+    } catch {
+      // A ping is never worth losing the recording over.
+    }
+    if (s) said = s;
+    return { ...r, track, resumeGap: gap, ...(s ? { splitsSaid: s.n, lastSplit: s } : {}) };
+  });
+  return out.then((r) => {
+    if (said) announceSplit(said).catch(() => {});
+    return r;
   });
 }
 
