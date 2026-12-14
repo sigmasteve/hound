@@ -1,4 +1,6 @@
--- 0390: a routine, strength log or Count reps session that crosses midnight
+-- 0390 (the file 03901: Bone Pile is 0390 too, and staging's `supabase db
+-- push` keys a migration by its number, so the second 0390 stopped every
+-- deploy; 03901 sorts after 0390 and before 0391): a routine, strength log or Count reps session that crosses midnight
 -- keeps its Move points.
 --
 -- move_session_finish (0373) saves the workout from when it started
