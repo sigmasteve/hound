@@ -27,6 +27,8 @@ import { getWorldState, noteWorld, noteWorldMoment, type WorldState, type WorldS
 // moment), with the push for a big country from the server.
 
 const VIEW_KEY = 'hound.world.view';
+// Long names, short ("United Sta..." didn't fit).
+const SHORT: Record<string, string> = { US: 'US', GB: 'UK', AE: 'UAE', KR: 'South Korea', CD: 'DR Congo', CZ: 'Czechia', RU: 'Russia' };
 const GOLD = '#f0c24a';
 const ORANGE = '#f08a24';
 const LILAC = '#a991ff';
@@ -192,7 +194,7 @@ export function WorldCard({
           <Text style={styles.line}>
             {flagOf(next.country)} Next: <Text style={styles.strong}>{next.city}</Text>, {fmtDist(toNext, { whole: true })}
           </Text>
-          {daysToNext != null && <Text style={styles.small}>{daysToNext <= 1 ? 'about a day' : `about ${daysToNext} days`}</Text>}
+          {daysToNext != null && daysToNext <= 60 && <Text style={styles.small}>{daysToNext <= 1 ? 'about a day' : `about ${daysToNext} days`}</Text>}
         </View>
       )}
 
@@ -233,7 +235,7 @@ export function WorldCard({
             <View key={c.code} style={styles.countryRow}>
               <Text style={{ width: 22 }}>{flagOf(c.code)}</Text>
               <Text style={styles.countryName} numberOfLines={1}>
-                {countryName(c.code)}
+                {SHORT[c.code] ?? countryName(c.code)}
               </Text>
               <View style={styles.cBar}>
                 <View style={[styles.cFill, { width: `${(c.miles / Math.max(1, s.countries[0].miles)) * 100}%`, backgroundColor: [ORANGE, LILAC, '#4f7be0', '#7fd39b'][i] }]} />
