@@ -38,14 +38,12 @@ import { markAskedForUsername, useUsernameForm, UsernameFields } from '../profil
 import { setMyName } from '../profiles/supabaseProfile';
 import { askForPush, dismissPushOffer, getPushPermission } from '../notifications/pushPermission';
 import { notePushAsk } from '../notifications/pushAsk';
-import { UsesPicker, USE_CHOICES, type UseId } from './UsesStep';
+import { UsesPicker, pickedFromUses, usesFromPicked, type UseId } from './UsesStep';
 import { saveMyUses } from './myUses';
-import { setStrengthTarget } from '../move/moveApi';
 import { useWater } from '../water/WaterContext';
 import { DEFAULT_WATER_GOAL } from '../water/water';
 import { DEFAULT_STEPS_GOAL } from '../goals/GoalsContext';
 import type { GoalDraft } from '../goals/goals';
-import { setBreathless } from '../breathless/breathlessApi';
 import { kindIcon } from '../data/challengeIcons';
 import { KIND_INFO } from '../discover/discoverCatalog';
 import {
@@ -474,14 +472,14 @@ function AboutStep({ styles, onNext }: { styles: Styles; onNext: () => void }) {
   );
 }
 
-// Page 3: "What will you use Hound for?" (0272). One checkbox per part of
-// Hound; "Set up" saves them (profiles.hound_uses) and sets each one up:
-// a step goal if there isn't one, a workout goal (3 a week), Move's
-// strength goal (the days picked here), a water goal. Fasting needs
-// nothing here: ticking it puts Fasting in Your day on Today (Start), and
-// Fasting asks the age question on the first open. Activities is where to
-// log them (Goals → Log a workout / activity); Games with friends puts
-// the challenges in Jump in, next.
+// Page 3: "What will you use Hound for?" (0272; five boxes since Dec 2026).
+// "Set up" saves them (profiles.hound_uses) and sets up only what needs no
+// question, so the wizard gets to Today fast (Steve, Dec 2026): a step goal
+// if there isn't one, a water goal. Fasting puts Fasting in Your day (Start);
+// Fasting asks the age question on the first open. Steps & workouts also puts
+// Move in Your day (Move's strength goal is asked there, later). Train for a
+// race is a card on Today until a plan's made. Games with friends puts the
+// challenges in Jump in, next.
 function UsesStep({
   styles,
   initialUses,
@@ -493,9 +491,7 @@ function UsesStep({
 }) {
   const { goals, addGoal } = useGoals();
   const water = useWater();
-  const health = useHealthProvider();
-  const [picked, setPicked] = useState<UseId[]>(initialUses.filter((u): u is UseId => USE_CHOICES.some((c) => c.id === u)));
-  const [days, setDays] = useState(2);
+  const [picked, setPicked] = useState<UseId[]>(pickedFromUses(initialUses));
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const toggle = (id: UseId) => setPicked((cur) => (cur.includes(id) ? cur.filter((u) => u !== id) : [...cur, id]));
@@ -504,30 +500,14 @@ function UsesStep({
     setSaving(true);
     setProblem(null);
     try {
-      // Anything from before 0272 (other, habits) stays.
-      const keep = initialUses.filter((u) => !USE_CHOICES.some((c) => c.id === u));
-      const uses: HoundUse[] = [...picked, ...keep];
+      // Anything not on the list (breathless, before 0272's) stays.
+      const uses: HoundUse[] = usesFromPicked(picked, initialUses);
       await saveMyUses(uses);
-      let room = MAX_GOALS - goals.length;
-      const want: GoalDraft[] = [];
-      if (picked.includes('steps') && !goals.some((g) => g.metric === 'steps' && g.period === 'day'))
-        want.push({ metric: 'steps', period: 'day', target: DEFAULT_STEPS_GOAL, activity: null, label: null });
-      if (picked.includes('workouts') && !goals.some((g) => g.metric === 'workouts' && g.period === 'week' && !g.activity))
-        want.push({ metric: 'workouts', period: 'week', target: 3, activity: null, label: 'Workouts a week' });
-      for (const draft of want) {
-        if (room <= 0) break;
-        room -= 1;
+      if (picked.includes('steps') && goals.length < MAX_GOALS && !goals.some((g) => g.metric === 'steps' && g.period === 'day')) {
+        const draft: GoalDraft = { metric: 'steps', period: 'day', target: DEFAULT_STEPS_GOAL, activity: null, label: null };
         addGoal(draft).catch(() => {});
       }
-      if (picked.includes('strength')) setStrengthTarget(days).catch(() => {});
       if (picked.includes('water') && !water.goal) water.setGoal(DEFAULT_WATER_GOAL).catch(() => {});
-      // Breathless minutes (0315): on, after asking for heart rate.
-      if (picked.includes('breathless') && !initialUses.includes('breathless')) {
-        Promise.resolve(health.requestHeartRateAccess?.())
-          .catch(() => {})
-          .then(() => setBreathless(true))
-          .catch(() => {});
-      }
       onNext(uses);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'Could not save that. Try again.');
@@ -554,7 +534,7 @@ function UsesStep({
         </>
       }
     >
-      <UsesPicker picked={picked} onToggle={toggle} strengthDays={days} onStrengthDays={setDays} />
+      <UsesPicker picked={picked} onToggle={toggle} />
     </StepPage>
   );
 }

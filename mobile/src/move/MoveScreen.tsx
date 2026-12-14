@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -31,6 +31,8 @@ import { onSynced } from '../offline/outbox';
 import { onAppSynced, syncAllChallenges } from '../challenges/appSync';
 import { getWorkoutSyncLog, onWorkoutSync, type WorkoutSyncLog } from '../workouts/workoutSyncLog';
 import { RecordReps } from '../record/RecordReps';
+import { cachedRaceState, getRaceState, onRaceState, type RaceState } from '../train/trainApi';
+import { todayTraining } from '../train/trainView';
 import { getMyRecordings, getPastRecordings, noteRecordingShare, type Recording } from '../record/recordApi';
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
 import { ShareSheet } from '../share/ShareSheet';
@@ -80,6 +82,7 @@ export function MoveScreen({
   onRecord,
   onReps,
   onPastRecordings,
+  onTrain,
   openLog = false,
 }: {
   onBack: () => void;
@@ -93,6 +96,8 @@ export function MoveScreen({
   onReps: () => void;
   // 0321: every walk, run, hike and ride before today's.
   onPastRecordings: () => void;
+  // 0404: training for a race.
+  onTrain?: () => void;
   // Opened from a widget's "Log activity" (1.3.0): the log sheet first.
   openLog?: boolean;
 }) {
@@ -137,6 +142,18 @@ export function MoveScreen({
   const [sharing, setSharing] = useState<{ content: ShareContent; id: string } | null>(null);
   // Whether there's any recording at all, for Your walks & rides.
   const [hasPast, setHasPast] = useState(false);
+  // The race plan, if any (0404): its week on the Train row.
+  const [trainLine, setTrainLine] = useState<string | null>(null);
+  useEffect(() => {
+    const show = (st: RaceState) => {
+      const t = todayTraining(st);
+      setTrainLine(t ? (t.plan.status === 'done' ? 'Finished! ›' : `Week ${t.week} of ${t.plan.weeks} ›`) : null);
+    };
+    const c = cachedRaceState();
+    if (c) show(c);
+    getRaceState().then(show).catch(() => {});
+    return onRaceState(show);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   // Offline, with no copy of today's numbers kept yet.
   const [noCopy, setNoCopy] = useState(false);
@@ -291,6 +308,13 @@ export function MoveScreen({
           </View>
         )}
         <RecordReps onRecord={onRecord} onReps={onReps} />
+        {onTrain && (
+          <Pressable onPress={onTrain} style={styles.pastRow} accessibilityRole="button" accessibilityLabel="Train for a race">
+            <FlagCheckeredIcon size={18} color={colors.accentActive} weight="bold" />
+            <Text style={[styles.strong, { flex: 1 }]}>Train for a race</Text>
+            <Text style={styles.small}>{trainLine ?? '5K to marathon ›'}</Text>
+          </Pressable>
+        )}
         {hasPast && (
           <Pressable onPress={onPastRecordings} style={styles.pastRow} accessibilityRole="button" accessibilityLabel="Your walks and rides, to see or share one">
             <MapTrifoldIcon size={18} color={colors.accentActive} weight="bold" />

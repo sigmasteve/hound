@@ -90,6 +90,10 @@ export type RootStackParamList = {
   Record: undefined;
   // 0321: every walk, run, hike and ride recorded in Hound.
   Recordings: undefined;
+  // 0404: training for a race: the plan, and picking the race (a club's
+  // race group passes its club and distance).
+  Train: undefined;
+  TrainSetup: { clubId?: string; clubName?: string; distance?: '5k' | '10k' | 'half' | 'marathon' | 'custom' } | undefined;
   // 0355: Move rank, from Today's Move rank tile.
   MoveRank: undefined;
   Reps: undefined;

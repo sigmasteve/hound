@@ -38,6 +38,9 @@ import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
 import { BonePileScreen } from '../bonePile/BonePileScreen';
 import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
+import { TrainPlanScreen } from '../train/TrainPlanScreen';
+import { TrainSetupScreen } from '../train/TrainSetupScreen';
+import { cachedRaceState } from '../train/trainApi';
 import { MoveRankScreen } from '../rank/MoveRankScreen';
 import { RepsScreen } from '../reps/RepsScreen';
 import { HAS_3D, HAS_POSE } from '../health/nativeBuild';
@@ -593,6 +596,8 @@ export function RootNavigator() {
                   onOpenPackFun={(packId) => navigation.navigate('PackFun', { packId })}
                   onOpenFasting={() => navigation.navigate('Fasting')}
                   onStartGame={(kind) => navigation.navigate('ClubGameStart', { clubId: route.params.clubId, kind })}
+                  onStartPlan={(clubName, distance) => navigation.navigate('TrainSetup', { clubId: route.params.clubId, clubName, distance: distance ?? undefined })}
+                  onOpenPlan={() => navigation.navigate('Train')}
                 />
               )}
             </Stack.Screen>
@@ -668,6 +673,27 @@ export function RootNavigator() {
                 />
               )}
             </Stack.Screen>
+            <Stack.Screen name="Train" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => (
+                <TrainPlanScreen
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onSetup={() => navigation.navigate('TrainSetup')}
+                  onRecord={() => navigation.navigate('Record')}
+                  onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="TrainSetup" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <TrainSetupScreen
+                  clubId={route.params?.clubId ?? null}
+                  clubName={route.params?.clubName ?? null}
+                  presetDistance={route.params?.distance ?? null}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onStarted={() => navigation.replace('Train')}
+                />
+              )}
+            </Stack.Screen>
             <Stack.Screen name="MoveRank" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => <MoveRankScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
             </Stack.Screen>
@@ -720,6 +746,7 @@ export function RootNavigator() {
                   onRecord={() => navigation.navigate('Record')}
                   onReps={() => navigation.navigate('Reps')}
                   onPastRecordings={() => navigation.navigate('Recordings')}
+                  onTrain={() => navigation.navigate(cachedRaceState()?.plan ? 'Train' : 'TrainSetup')}
                 />
               )}
             </Stack.Screen>

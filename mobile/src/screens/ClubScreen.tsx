@@ -35,6 +35,8 @@ import {
 } from '../clubs/clubsApi';
 import { CLUB_COLORS, ClubBadge, sportName } from '../clubs/clubLook';
 import { ClubGamesCard } from '../clubs/ClubGamesCard';
+import { ClubRaceGroupCard } from '../train/ClubRaceGroupCard';
+import type { RaceDistance } from '../train/plan';
 import type { ChallengeKind } from '../challenges/types';
 import { formatClubCode } from '../clubs/ClubJoinCard';
 import { ClubInviteFriends } from '../clubs/ClubInviteFriends';
@@ -67,6 +69,8 @@ export function ClubScreen({
   onOpenPackFun,
   onEdit,
   onStartGame,
+  onStartPlan,
+  onOpenPlan,
 }: {
   clubId: string;
   onBack: () => void;
@@ -79,6 +83,9 @@ export function ClubScreen({
   onEdit: () => void;
   // Clubs for games (0386): Start a game for the club, maybe one of its games.
   onStartGame?: (kind?: ChallengeKind) => void;
+  // A race group (0404): start a plan with the club, or open mine.
+  onStartPlan?: (clubName: string, distance: RaceDistance | null) => void;
+  onOpenPlan?: () => void;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -369,6 +376,18 @@ export function ClubScreen({
               onStart={onStartGame}
               onOpenChallenge={onOpenChallenge}
               onEdit={onEdit}
+            />
+          )}
+
+          {/* A race group (0404): members training for a race together. */}
+          {onStartPlan && onOpenPlan && (
+            <ClubRaceGroupCard
+              clubId={clubId}
+              clubName={club.name}
+              member={member}
+              organizer={club.role === 'owner' || club.role === 'organizer'}
+              onStartPlan={(d) => onStartPlan(club.name, d)}
+              onOpenPlan={onOpenPlan}
             />
           )}
 

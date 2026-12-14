@@ -17,7 +17,7 @@ import { TodaySettings } from '../home/TodaySettings';
 import { AdPrivacyCard } from '../ads/AdPrivacyCard';
 import { TextField } from '../components/TextField';
 import { saveMyUses, useMyUses } from '../onboarding/myUses';
-import { UsesPicker, USE_CHOICES, type UseId } from '../onboarding/UsesStep';
+import { UsesPicker, pickedFromUses, usesFromPicked, type UseId } from '../onboarding/UsesStep';
 import { useTheme } from '../theme/ThemeContext';
 import { TEXT_SIZES, useTextSize } from '../theme/textSize';
 import { color, font, withAlpha, type Palette } from '../theme/tokens';
@@ -37,8 +37,6 @@ import { getNewsPushEnabled, getSocialPushEnabled, setNewsPushEnabled, setSocial
 import { WatchSettings } from '../watch/WatchSettings';
 import { AvatarSheet } from '../dogPhotos/AvatarSheet';
 import { photoTokenFromIcon } from '../dogPhotos/dogPhotos';
-import { setBreathless } from '../breathless/breathlessApi';
-import { useHealthProvider } from '../health/HealthContext';
 import { distanceUnitChosen, regionName, setDistanceUnit, useDistanceUnit } from '../units/distance';
 import {
   askForPush,
@@ -98,18 +96,12 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
   // interests folded into. Null until read.
   const myUses = useMyUses();
   const [usesSaving, setUsesSaving] = useState(false);
-  const health = useHealthProvider();
   const toggleUse = async (id: UseId) => {
     if (!myUses) return;
     setUsesSaving(true);
     try {
-      const ticking = !myUses.includes(id);
-      await saveMyUses(ticking ? [...myUses, id] : myUses.filter((u) => u !== id));
-      // Breathless minutes (0315) goes on and off with its box.
-      if (id === 'breathless') {
-        if (ticking) await Promise.resolve(health.requestHeartRateAccess?.()).catch(() => {});
-        await setBreathless(ticking);
-      }
+      const picked = pickedFromUses(myUses);
+      await saveMyUses(usesFromPicked(picked.includes(id) ? picked.filter((u) => u !== id) : [...picked, id], myUses));
     } catch (e) {
       Alert.alert("Couldn't save that", e instanceof Error ? e.message : 'Try again.');
     } finally {
@@ -699,7 +691,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
             Only you see this. Hound suggests challenges to match, and Intermittent fasting puts Fasting in Your day on Today.
           </Text>
           <View pointerEvents={usesSaving ? 'none' : 'auto'}>
-            <UsesPicker picked={myUses.filter((u): u is UseId => USE_CHOICES.some((c) => c.id === u))} onToggle={toggleUse} />
+            <UsesPicker picked={pickedFromUses(myUses)} onToggle={toggleUse} />
           </View>
         </Card>
       )}

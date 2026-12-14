@@ -27,6 +27,8 @@ import {
   type FinishedRecording,
 } from './recorder';
 import { toUnit, unitLong, unitShort } from '../units/distance';
+import { CoachPickBanner, RunCoach } from '../train/RunCoach';
+import { getRaceState, setCoachWorkout } from '../train/trainApi';
 
 // Start a walk, run, hike or ride and record it with the GPS (0317; Steve's
 // mock-up claude.ai/artifact/We2rZ5xVdk5St2d8Yd7wSp): pick, then the live
@@ -132,6 +134,8 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.h1}>Record an activity</Text>
+        {/* A race plan's workout to coach (0404), from Start with Hound. */}
+        <CoachPickBanner onKind={setKind} />
         <View style={styles.grid}>
           {KINDS.map((k) => {
             const on = k.kind === kind;
@@ -230,7 +234,11 @@ function Recording({
     setSaving(true);
     setProblem(null);
     try {
-      onDone(await finishActiveRecording(health));
+      const fin = await finishActiveRecording(health);
+      // The plan's workout is done with; the plan ticks it from the saved run.
+      setCoachWorkout(null);
+      getRaceState().catch(() => {});
+      onDone(fin);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'Couldn’t save it. It’s kept on your phone: try again.');
     } finally {
@@ -307,6 +315,7 @@ function Recording({
           <Stat styles={styles} label="Climb" value={climbText(r.track.climbM).value} unit={climbText(r.track.climbM).unit} />
           <Stat styles={styles} label={pace.label} value={pace.value} unit={pace.unit} />
         </View>
+        <RunCoach startedAt={r.startedAt} ms={ms} distanceM={r.track.distanceM} />
         {steps != null && (
           <View style={styles.cardRow}>
             <LightningIcon size={22} color={colors.green} weight="bold" />
