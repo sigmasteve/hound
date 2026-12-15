@@ -784,8 +784,9 @@ export function RootNavigator() {
               )}
             </Stack.Screen>
             <Stack.Screen name="Fasting" options={{ animation: 'slide_from_right' }}>
-              {({ navigation }) => (
+              {({ navigation, route }) => (
                 <FastingScreen
+                  openLadder={!!route.params?.ladder}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onOpenPack={(packId) => navigation.navigate('FastingPack', { packId })}
                   onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}

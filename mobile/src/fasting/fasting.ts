@@ -195,6 +195,14 @@ export interface FastingConfig {
   streak14: number;
   streak30: number;
   streak100: number;
+  // 0415: more stops, every 30 days after 100, and the streak's multiplier on
+  // the day's fast Bones (percent). Missing before 0415 is run.
+  streak21?: number;
+  streak50?: number;
+  streak75?: number;
+  streakEvery?: number;
+  mult7?: number;
+  mult30?: number;
   packBonus: number;
   // Phase games (0269): Bones per game, and the switch.
   gameBones?: number;
@@ -226,7 +234,11 @@ export function bonesForHours(h: number, c: FastingConfig): number {
 }
 
 export const STREAK_STEPS = [3, 7, 14, 30, 100] as const;
+// The stops 0415 added: they show only once the server has them.
+const NEW_STEPS = [21, 50, 75] as const;
 
+// Mirrors fasting_streak_bones (0415): 3, 7, 14, 21, 30, 50, 75, 100, then
+// every 30 days after 100. Change them together.
 export function streakBones(s: number, c: FastingConfig): number {
   switch (s) {
     case 3:
@@ -235,19 +247,59 @@ export function streakBones(s: number, c: FastingConfig): number {
       return c.streak7;
     case 14:
       return c.streak14;
+    case 21:
+      return c.streak21 ?? 0;
     case 30:
       return c.streak30;
+    case 50:
+      return c.streak50 ?? 0;
+    case 75:
+      return c.streak75 ?? 0;
     case 100:
       return c.streak100;
     default:
-      return 0;
+      return s > 100 && (s - 100) % 30 === 0 ? c.streakEvery ?? 0 : 0;
   }
+}
+
+// Mirrors fasting_streak_mult: the day's fast Bones times this, in percent.
+export function streakMult(s: number, c: FastingConfig): number {
+  if (s >= 30) return c.mult30 ?? 100;
+  if (s >= 7) return c.mult7 ?? 100;
+  return 100;
+}
+
+// "x1.5", "x2".
+export function multText(pct: number): string {
+  return `×${Math.round(pct) / 100}`;
+}
+
+// A fast's Bones with the streak's multiplier, rounded as the server does.
+export function multiplied(bones: number, pct: number): number {
+  return Math.floor((bones * pct + 50) / 100);
+}
+
+export interface StreakStop {
+  day: number;
+  bones: number;
+  // Added by 0415 (21, 50, 75 and every 30 after 100).
+  isNew: boolean;
+}
+
+// Every stop that pays, up to a while past the streak (every 30 after 100).
+export function streakStops(c: FastingConfig, streak = 0): StreakStop[] {
+  const days: number[] = [...STREAK_STEPS, ...NEW_STEPS];
+  for (let d = 130; d <= Math.max(streak, 100) + 60; d += 30) days.push(d);
+  return days
+    .sort((a, b) => a - b)
+    .map((day) => ({ day, bones: streakBones(day, c), isNew: (NEW_STEPS as readonly number[]).includes(day) || day > 100 }))
+    .filter((x) => x.bones > 0);
 }
 
 // The next streak bonus after `streak`: days to go and what it pays.
 export function nextStreakBonus(streak: number, c: FastingConfig): { at: number; bones: number } | null {
-  const at = STREAK_STEPS.find((s) => s > streak);
-  return at ? { at, bones: streakBones(at, c) } : null;
+  const at = streakStops(c, streak).find((x) => x.day > streak);
+  return at ? { at: at.day, bones: at.bones } : null;
 }
 
 // Your usual start time, in this phone's time zone: the middle of your

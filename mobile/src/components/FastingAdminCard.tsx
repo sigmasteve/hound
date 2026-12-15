@@ -125,10 +125,17 @@ const FIELDS: [BonesKey, string][] = [
   ['streak3', '3 days fasted in a row'],
   ['streak7', '7 days in a row'],
   ['streak14', '14 days in a row'],
+  ['streak21', '21 days in a row'],
   ['streak30', '30 days in a row'],
+  ['streak50', '50 days in a row'],
+  ['streak75', '75 days in a row'],
   ['streak100', '100 days in a row'],
+  ['streakEvery', 'Every 30 days after 100 (130, 160, ...)'],
+  ['mult7', 'Streak multiplier from day 7 (%: 150 is ×1.5)'],
+  ['mult30', 'Streak multiplier from day 30 (%: 200 is ×2)'],
   ['packBonus', 'Pack fast, everyone made it (each)'],
 ];
+const MULT_KEYS: BonesKey[] = ['mult7', 'mult30'];
 
 // Admin → Bones → Fasting: what fasting pays.
 export function FastingBonesCard() {
@@ -146,7 +153,7 @@ export function FastingBonesCard() {
     useCallback(() => {
       getFastingConfig()
         .then((c) => {
-          setInput(Object.fromEntries(FIELDS.map(([k]) => [k, String(c[k])])));
+          setInput(Object.fromEntries(FIELDS.filter(([k]) => c[k] !== undefined).map(([k]) => [k, String(c[k])])));
           setGameBones(c.gameBones === undefined ? null : String(c.gameBones));
           setGamesOn(c.gamesOn !== false);
         })
@@ -160,8 +167,14 @@ export function FastingBonesCard() {
     if (!input) return;
     const c = {} as FastingConfig;
     for (const [k, label] of FIELDS) {
+      if (input[k] === undefined) continue;
       const n = Number(input[k]);
-      if (!Number.isInteger(n) || n < 0 || n > 100000) {
+      if (MULT_KEYS.includes(k)) {
+        if (!Number.isInteger(n) || n < 100 || n > 500) {
+          setError(`“${label}” is a whole percent from 100 (×1) to 500 (×5).`);
+          return;
+        }
+      } else if (!Number.isInteger(n) || n < 0 || n > 100000) {
         setError(`Enter a whole number of Bones for “${label}”.`);
         return;
       }
@@ -193,14 +206,14 @@ export function FastingBonesCard() {
       <Text style={text.h4}>Fasting</Text>
       <AdminNote
         short="What a fast pays, by the hours it reached, and the streak and pack bonuses."
-        more="Paid once a day, for the first fast that ends that day. Nothing more past 20 hours, on purpose: longer fasts aren’t proven better and carry more risk. A streak counts days fasted in a row: any fast of 12 h or more (the shortest plan) counts for every day it covers, on plan or not (0324; rest days and one missed day a week don’t break it). Changes apply to the next fast that ends. These Bones never count toward challenge unlocks."
+        more="Paid once a day, for the first fast that ends that day. Nothing more past 20 hours, on purpose: longer fasts aren’t proven better and carry more risk. A streak counts days fasted in a row: any fast of 12 h or more (the shortest plan) counts for every day it covers, on plan or not (0324; rest days and one missed day a week don’t break it). Since 0415 the streak also multiplies the day’s fast Bones (from day 7 and from day 30), and there are stops at 21, 50, 75 and every 30 days after 100. Changes apply to the next fast that ends. These Bones never count toward challenge unlocks."
       />
       {error && <Text style={styles.loadError}>{error}</Text>}
       {!input ? (
         !error && <ActivityIndicator color={colors.accent} />
       ) : (
         <>
-          {FIELDS.map(([k, label]) => (
+          {FIELDS.filter(([k]) => input[k] !== undefined).map(([k, label]) => (
             <TextField
               key={k}
               label={label}

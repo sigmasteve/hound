@@ -23,12 +23,10 @@ import {
   PLANS,
   STAGES,
   WEEKDAYS,
-  bonesForHours,
   clockText,
   isoWeekday,
   leftText,
   localDayKey,
-  nextStreakBonus,
   planLabel,
   stageAt,
   nextStage,
@@ -46,6 +44,8 @@ import {
   getFastingHistory,
   getFastingWaiting,
   getMyFasting,
+  getMyStreakExtra,
+  noteStreak,
   hoursSince,
   joinFastPack,
   saveFastingSettings,
@@ -58,6 +58,8 @@ import {
   type FastingCompare,
   type FriendFasting,
   type MyFasting,
+  type MyStreakExtra,
+  type StreakMoment,
   type PastFast,
 } from './fastingApi';
 import { FastTimePicker, atText, whenText } from './FastTimePicker';
@@ -65,6 +67,7 @@ import { FastDial, FastRing, LongestText, PersonAvatar, StageIcon } from './Fast
 import { FastingGamesStrip } from './FastingGamesStrip';
 import type { GameSlot } from './fastingGames';
 import { scheduleFastingReminders } from './fastingReminders';
+import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, shareStreakMoment } from './StreakLadder';
 import { getHoundClubs, type HoundClub } from '../clubs/clubsApi';
 import { ClubBadge } from '../clubs/clubLook';
 
@@ -74,7 +77,7 @@ import { ClubBadge } from '../clubs/clubLook';
 // result when you end, then your week, the friends board and settings.
 // The main action (Start fast / End fast) is pinned at the bottom.
 
-type Sheet = 'drinks' | 'stages' | 'together' | 'end' | 'start-when' | 'plan' | 'fix' | { compare: string } | null;
+type Sheet = 'ladder' | 'drinks' | 'stages' | 'together' | 'end' | 'start-when' | 'plan' | 'fix' | { compare: string } | null;
 
 // A fast whose times are being fixed (0286): the one you're on (start
 // only) or one that ended in the last 7 days.
@@ -109,8 +112,11 @@ export function FastingScreen({
   onOpenClub,
   onPlayGame,
   onOpenGamesBoard,
+  openLadder,
 }: {
   onBack: () => void;
+  // Opened from Today's streak pill (0415): the whole ladder.
+  openLadder?: boolean;
   onOpenPack: (packId: string) => void;
   // Phase games (0269).
   onPlayGame?: (fastId: string, slot: GameSlot) => void;
@@ -143,6 +149,10 @@ export function FastingScreen({
   // Your fasts that ended in the last 7 days, to fix their times (0286).
   const [recent, setRecent] = useState<PastFast[]>([]);
   const [fixing, setFixing] = useState<Fixing | null>(null);
+  // The streak's extras (0415): when each stop was reached, a free miss, a
+  // milestone to show.
+  const [extra, setExtra] = useState<MyStreakExtra | null>(null);
+  const [moment, setMoment] = useState<StreakMoment | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -151,6 +161,12 @@ export function FastingScreen({
       setError(null);
       scheduleFastingReminders(m);
       if (m.age === 'ok') {
+        getMyStreakExtra()
+          .then((e) => {
+            setExtra(e);
+            if (e?.moment) setMoment((cur) => cur ?? e.moment);
+          })
+          .catch(() => {});
         getFastingFriends()
           .then(setFriends)
           .catch(() => {});
@@ -182,6 +198,15 @@ export function FastingScreen({
       };
     }, [load]),
   );
+
+  useEffect(() => {
+    if (openLadder) setSheet('ladder');
+  }, [openLadder]);
+
+  const openLadderSheet = () => {
+    noteStreak('ladder_open');
+    setSheet('ladder');
+  };
 
   // A start or end saved offline just synced (0271): reload.
   useEffect(() => onSynced((ops) => ops.some((x) => x.startsWith('fasting')) && load()), [load]);
@@ -309,7 +334,7 @@ export function FastingScreen({
       </View>
       {games}
       <View style={styles.statRow}>
-        <Stat value={result.bones > 0 ? `+${result.bones}` : '0'} label="Bones" color={colors.amber} />
+        <Stat value={result.bones > 0 ? `+${result.bones}` : '0'} label={(result.mult ?? 100) > 100 && result.bones > 0 ? `Bones · ×${(result.mult ?? 100) / 100} streak` : 'Bones'} color={colors.amber} />
         <Stat value={`🔥 ${result.streak}`} label="Day streak" />
         <Stat value={<LongestText hours={result.longest} style={styles.statValue} />} label={result.newLongest ? 'New longest!' : 'Longest'} />
       </View>
@@ -380,6 +405,7 @@ export function FastingScreen({
   // ── Starting ──
   const startView = me && me.age === 'ok' && !open && !result && (
     <View style={{ gap: 12 }}>
+      {me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} />}
       {games}
       {invites.map((inv) => (
         <View key={inv.packId} style={[styles.card, { borderWidth: 1.5, borderColor: colors.accent }]}>
@@ -439,7 +465,7 @@ export function FastingScreen({
             : `${timeAgo(backMin)}, ${agoLabel(backMin)}`}
         </Text>
       </Pressable>
-      <StreakCard m={me} styles={styles} colors={colors} />
+      {!me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} />}
     </View>
   );
 
@@ -480,6 +506,8 @@ export function FastingScreen({
           </Text>
         </FastDial>
       </View>
+      <StreakLadderCard me={me} extra={extra} fasting onAll={openLadderSheet} />
+      <FastBonesLine me={me} goalHours={open.goalHours} />
       <Pressable
         style={[styles.card, styles.rowBetween]}
         onPress={() => openFix({ id: open.id, goalHours: open.goalHours, startedAt: open.startedAt, endedAt: null })}
@@ -560,10 +588,6 @@ export function FastingScreen({
           </View>
         </View>
       )}
-      <Text style={styles.small}>
-        Reaching {Math.min(Math.max(open.goalHours, 12), 20)} h pays {bonesForHours(Math.min(Math.max(open.goalHours, 12), 20), me.config)} Bones
-        {me.paidToday ? ' (already earned today)' : ''}.
-      </Text>
     </View>
   );
 
@@ -856,6 +880,25 @@ export function FastingScreen({
       </ScrollView>
       {pinned && <View style={styles.pinned}>{pinned}</View>}
 
+      {sheet === 'ladder' && me && me.age === 'ok' && (
+        <TileSheet title="Your fasting streak" onClose={() => setSheet(null)}>
+          <StreakLadderList me={me} extra={extra} />
+        </TileSheet>
+      )}
+      {moment && !sheet && (
+        <StreakMomentModal
+          moment={moment}
+          onClose={() => {
+            noteStreak('moment_seen', moment.id);
+            setMoment(null);
+          }}
+          onShare={() => {
+            noteStreak('moment_share', moment.id);
+            shareStreakMoment(moment);
+            setMoment(null);
+          }}
+        />
+      )}
       {sheet === 'drinks' && (
         <TileSheet title="What can I drink?" onClose={() => setSheet(null)}>
           <DrinkList title="Yes" color={colors.green} items={DRINKS.yes} styles={styles} />
@@ -1069,30 +1112,6 @@ export function FastingScreen({
         </TileSheet>
       )}
     </SafeAreaView>
-  );
-}
-
-function StreakCard({ m, styles, colors }: { m: MyFasting; styles: ReturnType<typeof makeStyles>; colors: Palette }) {
-  const next = nextStreakBonus(m.numbers.streak, m.config);
-  return (
-    <View style={styles.card}>
-      <View style={styles.rowBetween}>
-        <Text style={styles.strong}>{m.numbers.streak > 0 ? `Streak ${m.numbers.streak} ${m.numbers.streak === 1 ? 'day' : 'days'}` : 'Start a streak'}</Text>
-        <Text style={[styles.small, { color: colors.amber, fontFamily: font.headingSemibold }]}>
-          {m.paidToday ? 'Today’s Bones earned' : `+${bonesForHours(Math.min(Math.max(m.planHours, 12), 20), m.config)} Bones at ${m.planHours} h`}
-        </Text>
-      </View>
-      {next && (
-        <>
-          <View style={styles.track}>
-            <View style={[styles.trackFill, { width: `${Math.min(100, (m.numbers.streak / next.at) * 100)}%` }]} />
-          </View>
-          <Text style={styles.small}>
-            {next.at - m.numbers.streak} more {next.at - m.numbers.streak === 1 ? 'day' : 'days'} of fasting for the {next.at}-day bonus ({next.bones} Bones).
-          </Text>
-        </>
-      )}
-    </View>
   );
 }
 

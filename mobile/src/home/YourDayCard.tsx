@@ -9,6 +9,7 @@ import type { GoalProgress } from '../goals/goals';
 import type { GoalStreak } from '../goals/goalStreakApi';
 import { clockText, leftText, planLabel } from '../fasting/fasting';
 import { hoursSince, type MyFasting } from '../fasting/fastingApi';
+import { StreakPill, streakPillText } from '../fasting/StreakLadder';
 import { fmtPts } from '../move/move';
 import { HOLIDAY_CORNER, HolidayCorner } from '../holiday/HolidayDecor';
 import { useHoliday } from '../holiday/HolidayContext';
@@ -65,6 +66,7 @@ export function YourDayCard({
   breathless,
   onOpenSteps,
   onOpenFasting,
+  onOpenStreak,
   onOpenMove,
   onOpenRecording,
   onRecordingSeen,
@@ -87,6 +89,8 @@ export function YourDayCard({
   breathless?: React.ReactNode;
   onOpenSteps: () => void;
   onOpenFasting: () => void;
+  // Today's fasting streak pill (0415): the whole ladder.
+  onOpenStreak?: () => void;
   onOpenMove: () => void;
   // A recording going on (0322): open it, and note it showed.
   onOpenRecording: () => void;
@@ -123,6 +127,8 @@ export function YourDayCard({
   const h = o ? hoursSince(o.startedAt, now) : 0;
   const fastPct = o ? Math.min(100, (h / o.goalHours) * 100) : 0;
   const fastDone = !!o && h >= o.goalHours;
+  // "🔥 5 · 2 to +100" under the ring, from a 2-day streak (0415).
+  const pill = fasting && onOpenStreak ? streakPillText(fasting.numbers.streak, fasting.config) : null;
 
   const rec = useActiveRecording();
   const houndMark = useRouteHound(40, !!rec);
@@ -181,7 +187,8 @@ export function YourDayCard({
               )
             }
             big={o ? (fastDone ? 'Goal hit' : leftText(o.goalHours - h)) : 'Start'}
-            sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left · ${planLabel(o.goalHours)}`) : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
+            sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left · ${planLabel(o.goalHours)}`) : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 && !pill ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
+            extra={pill && onOpenStreak ? <StreakPill text={pill} onPress={onOpenStreak} /> : undefined}
             onPress={onOpenFasting}
             onLongPress={onHold ? () => onHold('fasting') : undefined}
             styles={styles}
@@ -245,6 +252,7 @@ function Pillar({
   big,
   sub,
   sub2,
+  extra,
   onPress,
   onLongPress,
   styles,
@@ -257,6 +265,8 @@ function Pillar({
   sub: string;
   // A third line (Move's workouts).
   sub2?: string;
+  // Under the lines (the fasting streak pill).
+  extra?: React.ReactNode;
   onPress: () => void;
   onLongPress?: () => void;
   styles: ReturnType<typeof makeStyles>;
@@ -289,6 +299,7 @@ function Pillar({
             {sub2}
           </Text>
         ) : null}
+        {extra}
       </View>
     </Pressable>
   );

@@ -8,6 +8,7 @@ import { markBroadcastOpened } from '../admin/broadcastApi';
 import { noteRecordingLive } from '../record/recordApi';
 import { noteBoardPushOpen } from '../rank/moveBoardApi';
 import { noteWorldPushOpen } from '../world/worldApi';
+import { noteStreak } from '../fasting/fastingApi';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -102,6 +103,11 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   }
   if (data.type === 'fasting') {
     if (typeof data.packId === 'string') return () => ['FastingPack', { packId: data.packId }];
+    // The night-before nudge (0415): the ladder, and counted.
+    if (data.streak === true) {
+      noteStreak('nudge_open');
+      return () => ['Fasting', { ladder: true }];
+    }
     return () => ['Fasting', undefined];
   }
   // The Move board's and Fetch Trail's pushes (0359): the Move board opens
