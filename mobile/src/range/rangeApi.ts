@@ -38,7 +38,7 @@ export const GAME_NAME: Record<RangeGame, string> = {
 export const GAME_LINE: Record<RangeGame, string> = {
   points: 'Any target scores: the farther, the more, ×3 in the bull.',
   around: '25, 50 … 200 in order: only the one you’re on scores. +50 a lap.',
-  lit: 'One target is lit: the closer to its middle, the more.',
+  lit: 'One target is lit, a new one every ball: the closer to its middle, the more.',
   long: 'Land in a target: its yards ÷ 4, twice that in a bull.',
 };
 // The rule in a few words, under the game's name (Steve, Dec 2026: "too
@@ -46,7 +46,7 @@ export const GAME_LINE: Record<RangeGame, string> = {
 export const GAME_SHORT: Record<RangeGame, string> = {
   points: 'farther scores more, bull ×3',
   around: 'in order, 25 to 200',
-  lit: 'closest to the lit one',
+  lit: 'closest to the lit one, new each ball',
   long: 'yards ÷ 4, bull ×2',
 };
 export const CLUB_NAME: Record<RangeClub, string> = { wedge: 'Wedge', iron: 'Iron', driver: 'Driver' };
@@ -241,6 +241,9 @@ export interface RangeHit {
   sponsor: boolean;
   target: number | null;
   ring: RangeRing | null;
+  // Closest to the Lit Target: the target that was lit for this ball (0412:
+  // a new one lights after every ball).
+  lit: number | null;
   flight: RangeFlight;
   state: RangeState;
 }
@@ -261,6 +264,7 @@ export async function rangeHit(challengeId: string, club: RangeClub, aim: number
     points: num(d?.points),
     coins: num(d?.coins),
     golden: !!d?.golden,
+    lit: numOrNull(d?.flight?.lit),
     sponsor: !!d?.sponsor,
     target: numOrNull(d?.target),
     ring: (d?.ring ?? null) as RangeRing | null,

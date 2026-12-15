@@ -160,7 +160,7 @@ export function RangeCard({
               <Text style={styles.small}>TODAY’S GAME</Text>
               <Text style={styles.game}>{GAME_NAME[state.game]}</Text>
               <Text style={styles.note}>
-                {state.game === 'lit' ? `Lit today: the ${state.lit}` : state.game === 'around' ? `You’re on the ${state.aroundNext}` : GAME_SHORT[state.game]}
+                {state.game === 'lit' ? `Lit now: the ${state.lit}` : state.game === 'around' ? `You’re on the ${state.aroundNext}` : GAME_SHORT[state.game]}
               </Text>
               {state.tomorrow && <Text style={styles.small}>Tomorrow: {GAME_NAME[state.tomorrow]}</Text>}
             </View>
