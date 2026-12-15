@@ -1279,6 +1279,17 @@ Pushes go through `board_push` (0359), kinds `bone_*`, data `{type:
 'bone_pile'}` (a friend's ask opens it with the ask to give). Admin → Overview
 → Hound → Bone Pile (`admin_bone_overview`, the switch and the numbers,
 `admin_set_bone_config`). How to play (`bonePile/howTo.tsx`).
+One pause a pile (Steve, Dec 2026: "a pause option on bones pile, which hides
+the screen so folks cannot cheat"; "Can we only allow one pause a run?"): the
+pause button by the X stops the clock and covers the pile with a solid card
+(`pausedAt` in BonePileScreen; resuming moves the run's start on by the pause,
+so the move log's times are play time, which `bone_check_times` allows).
+Leaving Hound mid-pile uses that pause; once it's used, leaving still covers
+the pile but the clock keeps running (`covered`). App only, no server change.
+No screenshots or screen recordings of a pile from 1.4.0
+(`expo-screen-capture`'s `preventScreenCaptureAsync('bone-pile')` while a pile
+is on screen, behind `HAS_SCREEN_GUARD`, a lazy require): iPhone from iOS 13,
+Android's secure flag.
 
 ## Daily play Bones
 
@@ -2531,9 +2542,10 @@ gate, never a top-level import):
   declaration in the Play Console needs the writes added.
 
 The next build is 1.4.0 (its version in app.json must say so: `HAS_SPEECH`
-reads it): expo-speech (spoken pace pings and, later, the race plans' coach)
-and `UIBackgroundModes` audio in app.json's ios.infoPlist (so
-the pings sound with the phone locked).
+reads it): expo-speech (spoken pace pings and, later, the race plans' coach),
+`UIBackgroundModes` audio in app.json's ios.infoPlist (so
+the pings sound with the phone locked), and expo-screen-capture (no
+screenshots of a Bone Pile pile, `HAS_SCREEN_GUARD`).
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).

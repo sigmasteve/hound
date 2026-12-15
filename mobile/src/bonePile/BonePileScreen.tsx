@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { dailyPlayChanged, useDailyPlayBones, waitingBones } from '../home/dailyPlayBones';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Modal, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { G, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowCounterClockwiseIcon, BoneIcon, MagnifyingGlassIcon, ShuffleIcon, TennisBallIcon, TimerIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
+import { ArrowCounterClockwiseIcon, BoneIcon, MagnifyingGlassIcon, PauseIcon, PlayIcon, ShuffleIcon, TennisBallIcon, TimerIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { BackRow } from '../components/HomeButton';
@@ -16,7 +16,7 @@ import { useCurrencyName } from '../organizations/useCurrencyName';
 import { BonesPacksCard } from '../bones/BonesPacksCard';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { buzz } from '../celebrate/feedback';
-import { HAS_3D } from '../health/nativeBuild';
+import { HAS_3D, HAS_SCREEN_GUARD } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
 import { ordinal } from '../challenges/lanesApi';
 import { BONE_HOW_TO } from './howTo';
@@ -138,6 +138,16 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const [goldenUsed, setGoldenUsed] = useState(0);
   const [asked, setAsked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // Paused (Steve, Dec 2026: "a pause option on bones pile, which hides the
+  // screen so folks cannot cheat"): when it started, the clock stopped and the
+  // pile covered. Resuming moves the run's start on by the pause, so the move
+  // log's times are play time (the server checks they never run ahead of real
+  // time, which a pause can't make them do).
+  const [pausedAt, setPausedAt] = useState<number | null>(null);
+  // One pause a pile (Steve: "Can we only allow one pause a run?"). After it,
+  // leaving Hound still covers the pile, but the clock keeps running.
+  const [pauseUsed, setPauseUsed] = useState(false);
+  const [covered, setCovered] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   // Today's three piles (0393): the one picked on the home screen (null: the
   // next to play) and the one being played (null: free play).
@@ -175,10 +185,10 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   };
 
   // ── The clock and the race ──
-  const elapsedMs = () => (play.current ? Date.now() - play.current.startedAt : 0);
+  const elapsedMs = () => (play.current ? (pausedAt ?? Date.now()) - play.current.startedAt : 0);
   const leftS = () => (play.current ? play.current.timeS - elapsedMs() / 1000 : 0);
   useEffect(() => {
-    if (phase !== 'play') return;
+    if (phase !== 'play' || pausedAt != null) return;
     const id = setInterval(() => {
       const p = play.current;
       if (!p) return;
@@ -190,7 +200,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
       setTick((n) => n + 1);
     }, 250);
     return () => clearInterval(id);
-  }, [phase]);
+  }, [phase, pausedAt]);
 
   // Friends race on the pile being played: their best run on it.
   const friends = useMemo(
@@ -310,7 +320,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
 
   const onTap = (e: GestureResponderEvent) => {
     const p = play.current;
-    if (phase !== 'play' || !p || !world.current) return;
+    if (phase !== 'play' || pausedAt != null || covered || !p || !world.current) return;
     const i = world.current.pick(e.nativeEvent.locationX, e.nativeEvent.locationY, view.w, view.h);
     if (i < 0 || p.removed[i]) return;
     if (!isFree(p.run.cells, p.removed, i)) {
@@ -458,6 +468,40 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
     }
   };
 
+  // ── Pausing ──
+  const pause = () => {
+    if (phase !== 'play' || pausedAt != null || pauseUsed) return;
+    setPauseUsed(true);
+    setPausedAt(Date.now());
+    buzz('light');
+  };
+  const resume = () => {
+    if (pausedAt == null) return;
+    if (play.current) play.current.startedAt += Date.now() - pausedAt;
+    setPausedAt(null);
+  };
+  // Leaving Hound mid-pile pauses it, so the pile isn't left running or on show.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' || phase !== 'play') return;
+      if (!pauseUsed) {
+        setPauseUsed(true);
+        setPausedAt((cur) => cur ?? Date.now());
+      } else {
+        setCovered(true);
+      }
+    });
+    return () => sub.remove();
+  }, [phase, pauseUsed]);
+  // A pile that ends while paused (End from the pause card) starts clean.
+  useEffect(() => {
+    if (phase !== 'play' && phase !== 'stuck') {
+      setPausedAt(null);
+      setCovered(false);
+    }
+    if (phase === 'starting') setPauseUsed(false);
+  }, [phase]);
+
   // ── Views ──
   const p = play.current;
   const left = phase === 'play' || phase === 'stuck' ? leftS() : 0;
@@ -467,6 +511,20 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const askFrom = st?.asks.find((a) => a.id === askId) ?? st?.asks[0] ?? null;
 
   const inGame = phase === 'play' || phase === 'stuck' || phase === 'ending' || phase === 'starting';
+  // No screenshots or screen recordings of a pile (1.4.0, expo-screen-capture).
+  useEffect(() => {
+    if (!inGame || !HAS_SCREEN_GUARD) return;
+    let SC: typeof import('expo-screen-capture') | null = null;
+    try {
+      SC = require('expo-screen-capture') as typeof import('expo-screen-capture');
+      SC.preventScreenCaptureAsync('bone-pile').catch(() => {});
+    } catch {
+      SC = null;
+    }
+    return () => {
+      SC?.allowScreenCaptureAsync('bone-pile').catch(() => {});
+    };
+  }, [inGame]);
   // The world unmounts with the game: the next one is a new world, not ready
   // until it says so.
   useEffect(() => {
@@ -505,6 +563,11 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
           >
             <XIcon size={18} color={INK} weight="bold" />
           </Pressable>
+          {phase === 'play' && !pauseUsed && (
+            <Pressable onPress={pause} hitSlop={10} style={styles.roundBtn} accessibilityRole="button" accessibilityLabel="Pause: the clock stops and the pile is hidden">
+              <PauseIcon size={18} color={INK} weight="fill" />
+            </Pressable>
+          )}
           <View style={{ flex: 1 }}>
             <Race friends={friends} ms={elapsedMs()} me={p?.pairs ?? 0} total={p ? p.run.cells.length / 2 : 72} />
           </View>
@@ -560,12 +623,34 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
             </View>
           )}
           {phase === 'starting' && <ActivityIndicator style={StyleSheet.absoluteFill} color={INK} />}
+          {pausedAt != null && (
+            <View style={styles.paused}>
+              <PauseIcon size={40} color={INK} weight="fill" />
+              <Text style={styles.pausedTitle}>Paused</Text>
+              <Text style={styles.pausedSub}>The clock has stopped and the pile is hidden until you come back. This is the pile's one pause.</Text>
+              <Pressable onPress={resume} style={styles.resumeBtn} accessibilityRole="button">
+                <PlayIcon size={18} color="#fff" weight="fill" />
+                <Text style={styles.playText}>Resume</Text>
+              </Pressable>
+            </View>
+          )}
+          {covered && pausedAt == null && (
+            <View style={styles.paused}>
+              <TimerIcon size={40} color={INK} weight="fill" />
+              <Text style={styles.pausedTitle}>Back to your pile</Text>
+              <Text style={styles.pausedSub}>The pile hides when you leave Hound. You&apos;ve used this pile&apos;s pause, so the clock kept running.</Text>
+              <Pressable onPress={() => setCovered(false)} style={styles.resumeBtn} accessibilityRole="button">
+                <PlayIcon size={18} color="#fff" weight="fill" />
+                <Text style={styles.playText}>Show the pile</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       )}
       {inGame && bag && (
         <View style={styles.specials}>
           {(['sniff', 'dig', 'rewind', 'fetch', 'zoomies'] as SpecialKind[]).map((k) => (
-            <Pressable key={k} onPress={() => void useSpecial(k)} disabled={bag[k] <= 0 || busy} style={[styles.special, bag[k] <= 0 && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={`${SPECIAL_NAME[k]}: ${bag[k]} left`}>
+            <Pressable key={k} onPress={() => void useSpecial(k)} disabled={bag[k] <= 0 || busy || pausedAt != null || covered} style={[styles.special, (bag[k] <= 0 || pausedAt != null || covered) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={`${SPECIAL_NAME[k]}: ${bag[k]} left`}>
               <View style={[styles.specialDot, { backgroundColor: SPECIAL_TINT[k] }]}>
                 {SPECIAL_ICON[k]('#fff')}
                 <Text style={styles.badge}>{bag[k]}</Text>
@@ -1075,6 +1160,11 @@ function makeStyles() {
     packCount: { flexShrink: 0, color: SOFT, fontSize: 13 },
     gameTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 6 },
     roundBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+    // Solid, so no tile shows through while paused.
+    paused: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: FELT, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 28 },
+    pausedTitle: { color: INK, fontFamily: font.heading, fontSize: 24 },
+    pausedSub: { color: SOFT, fontSize: 14, textAlign: 'center', lineHeight: 20 },
+    resumeBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingHorizontal: 32, borderRadius: 14, backgroundColor: '#f08a24', marginTop: 6 },
     hud: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 6 },
     combo: { color: '#fff', backgroundColor: '#f08a24', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, fontFamily: font.heading, fontSize: 12, overflow: 'hidden' },
     score: { marginLeft: 'auto', color: INK, fontFamily: font.heading, fontSize: 22 },

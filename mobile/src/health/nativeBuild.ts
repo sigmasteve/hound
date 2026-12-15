@@ -37,3 +37,9 @@ export const HAS_HEALTH_WRITE = HAS_3D;
 // build, 1.4.0. A recorded run's pace pings say the pace out loud from it
 // (record/pacePings.ts, a lazy require), and the race plans' coach too.
 export const HAS_SPEECH = APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.0') >= 0;
+
+// expo-screen-capture (1.4.0): screenshots and screen recordings blocked while
+// a pile is on Bone Pile's screen (Steve, Dec 2026: "Can we not allow a
+// screenshot of bones pile"), iPhone from iOS 13 and Android's secure flag.
+// A lazy require behind this, never a top-level import.
+export const HAS_SCREEN_GUARD = HAS_SPEECH;
