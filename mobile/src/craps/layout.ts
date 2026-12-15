@@ -88,9 +88,9 @@ export const SPOTS: Record<BetId, Spot> = {
   dont_odds: box(0.05, X1, ROWS.odds[0], ROWS.odds[1], "DON'T ODDS", { x: 2.35, z: 0.35 }),
   pass: box(X0, X1, ROWS.pass[0], ROWS.pass[1], 'PASS LINE', { x: -2.35, z: 1.05 }),
   dontpass: box(X0, X1, ROWS.dontpass[0], ROWS.dontpass[1], "DON'T PASS BAR", { x: 2.35, z: 1.8 }),
-  field: box(X0, X1, ROWS.field[0], ROWS.field[1], 'FIELD', { x: -2.45, z: 2.45 }),
+  field: box(X0, X1, ROWS.field[0], ROWS.field[1], 'FIELD', { x: -1.55, z: 2.42 }),
   come: box(X0, X1, ROWS.come[0], ROWS.come[1], 'COME', { x: -2.35, z: 4.0 }),
-  dontcome: box(DC_X[0], DC_X[1], ROWS.numbers[0], ROWS.numbers[1], "DON'T COME", { x: (DC_X[0] + DC_X[1]) / 2, z: 4.98 }),
+  dontcome: box(DC_X[0], DC_X[1], ROWS.numbers[0], ROWS.numbers[1], "DON'T COME", { x: (DC_X[0] + DC_X[1]) / 2, z: 4.84 }),
   place_4: place(4),
   place_5: place(5),
   place_6: place(6),
@@ -101,10 +101,10 @@ export const SPOTS: Record<BetId, Spot> = {
   aces: box(-PROP_HW, -PROP_HW + third, PR.one[0], PR.one[1], 'ACES', { x: -PROP_HW + third / 2 + 0.33, z: 7.4 }),
   yo: box(-PROP_HW + third, PROP_HW - third, PR.one[0], PR.one[1], 'YO 11', { x: 0.33, z: 7.4 }),
   boxcars: box(PROP_HW - third, PROP_HW, PR.one[0], PR.one[1], 'BOXCARS', { x: PROP_HW - third / 2 + 0.33, z: 7.4 }),
-  hard_6: box(-PROP_HW, 0, PR.hardA[0], PR.hardA[1], 'HARD 6', { x: -0.3, z: 7.9 }),
-  hard_8: box(0, PROP_HW, PR.hardA[0], PR.hardA[1], 'HARD 8', { x: 1.45, z: 7.9 }),
-  hard_4: box(-PROP_HW, 0, PR.hardB[0], PR.hardB[1], 'HARD 4', { x: -0.3, z: 8.42 }),
-  hard_10: box(0, PROP_HW, PR.hardB[0], PR.hardB[1], 'HARD 10', { x: 1.45, z: 8.42 }),
+  hard_6: box(-PROP_HW, 0, PR.hardA[0], PR.hardA[1], 'HARD 6', { x: -0.22, z: 7.9 }),
+  hard_8: box(0, PROP_HW, PR.hardA[0], PR.hardA[1], 'HARD 8', { x: 1.53, z: 7.9 }),
+  hard_4: box(-PROP_HW, 0, PR.hardB[0], PR.hardB[1], 'HARD 4', { x: -0.22, z: 8.42 }),
+  hard_10: box(0, PROP_HW, PR.hardB[0], PR.hardB[1], 'HARD 10', { x: 1.53, z: 8.42 }),
   any7: box(-PROP_HW, PROP_HW, PR.seven[0], PR.seven[1], 'ANY 7', { x: 1.3, z: 8.9 }),
 };
 
@@ -132,7 +132,7 @@ export function chipAt(id: SpotId): { x: number; z: number } {
 // The puck: OFF in the DON'T COME box, ON just past its number's box.
 export const PUCK = {
   r: 0.22,
-  off: { x: (DC_X[0] + DC_X[1]) / 2, z: 5.72 },
+  off: { x: (DC_X[0] + DC_X[1]) / 2, z: 5.9 },
   on: Object.fromEntries(POINT_NUMS.map((n) => [n, { x: numX(n), z: ROWS.puck }])) as Record<PointNum, { x: number; z: number }>,
 };
 
