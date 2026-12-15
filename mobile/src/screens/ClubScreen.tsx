@@ -70,6 +70,7 @@ export function ClubScreen({
   onEdit,
   onStartGame,
   onStartPlan,
+  onStartRivalry,
   onOpenPlan,
 }: {
   clubId: string;
@@ -85,6 +86,8 @@ export function ClubScreen({
   onStartGame?: (kind?: ChallengeKind) => void;
   // A race group (0404): start a plan with the club, or open mine.
   onStartPlan?: (clubName: string, distance: RaceDistance | null) => void;
+  // Rivalries (0411): an organizer pits the club against another.
+  onStartRivalry?: () => void;
   onOpenPlan?: () => void;
 }) {
   const { colors, text } = useTheme();
@@ -389,6 +392,17 @@ export function ClubScreen({
               onStartPlan={(d) => onStartPlan(club.name, d)}
               onOpenPlan={onOpenPlan}
             />
+          )}
+
+          {/* Rivalries (0411): the club against another, by average Move points. */}
+          {onStartRivalry && organizer && (
+            <Card style={styles.invite} elevated={false}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.kicker}>RIVALRY</Text>
+                <Text style={{ fontSize: 14, color: colors.text }}>Take on another club, school or company. Each side scores its average Move points a member.</Text>
+              </View>
+              <Button label="Start one" small onPress={onStartRivalry} />
+            </Card>
           )}
 
           {member && inviteOpen && club.code && (

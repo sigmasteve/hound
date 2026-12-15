@@ -224,6 +224,7 @@ import { WeeklyRecapCard } from '../components/WeeklyRecapCard';
 import { TryThisCard } from '../home/TryThisCard';
 import { StarterCard } from '../home/StarterCard';
 import { TrainingToday } from '../train/TrainingToday';
+import { RivalryToday } from '../rivalries/RivalryToday';
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
 import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
@@ -4232,6 +4233,12 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
+        {/* Rivalries (0411): your team against theirs, only while you're in one. */}
+        <RivalryToday
+          onOpen={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
+          open={sections.open('rivalry')}
+          onToggle={() => sections.toggle('rivalry')}
+        />
         {/* Training for a race (0404): the day's workout, only with a plan. */}
         <TrainingToday
           onOpen={() => onOpenAction(['Train', undefined])}

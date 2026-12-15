@@ -21,3 +21,9 @@ verify_jwt = false
 # signature inside the function instead (0114_rewarded_ads.sql).
 [functions.admob-reward]
 verify_jwt = false
+
+# rivalry-invite (0411): its 'signin' action is called by someone signed out
+# (the invite link opened the app), so there's no user JWT yet; 'send' checks
+# the caller's own session inside the function.
+[functions.rivalry-invite]
+verify_jwt = false

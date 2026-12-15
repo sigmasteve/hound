@@ -80,10 +80,10 @@ select is(
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.prokind = 'f'
        and has_function_privilege('anon', p.oid, 'EXECUTE')),
-  array['beta_download_links', 'club_code_public', 'community_code_public', 'friend_code_owner_name',
+  array['beta_download_links', 'club_code_public', 'community_code_public', 'friend_code_owner_name', 'rivalry_code_preview', 'rivalry_public',
         'watch_fasting_end', 'watch_fasting_start', 'watch_log_activity',
         'watch_log_water', 'watch_pair_start', 'watch_pair_status', 'watch_today', 'watch_undo_activity', 'watch_undo_water'],
-  'M1: signed-out callers can run only what the website (and, 0189 and 0274, the Apple Watch, with its secret) uses');
+  'M1: signed-out callers can run only what the website (and, 0189 and 0274, the Apple Watch, with its secret; 0411 a team code''s page) uses');
 
 -- The daily reward cap: a sixth paid result in 24 hours pays nothing.
 insert into public.activity_events (user_id, challenge_id, kind, score_points, xp_points, bones_points)

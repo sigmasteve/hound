@@ -4,11 +4,32 @@
     "details": [
       {
         "appID": "CL3XC87U77.app.hound.mobile",
-        "appIDs": ["CL3XC87U77.app.hound.mobile"],
-        "paths": ["/f/*", "/c/*"],
+        "appIDs": [
+          "CL3XC87U77.app.hound.mobile"
+        ],
+        "paths": [
+          "/f/*",
+          "/c/*",
+          "/j/*",
+          "/r/*"
+        ],
         "components": [
-          { "/": "/f/*", "comment": "A friend's invite: opens Hound to add them" },
-          { "/": "/c/*", "comment": "A community challenge: opens Hound on its Join card" }
+          {
+            "/": "/f/*",
+            "comment": "A friend's invite: opens Hound to add them"
+          },
+          {
+            "/": "/c/*",
+            "comment": "A community challenge: opens Hound on its Join card"
+          },
+          {
+            "/": "/j/*",
+            "comment": "A rivalry invite: opens Hound signed in, on the team"
+          },
+          {
+            "/": "/r/*",
+            "comment": "A rivalry team code: opens Hound on Join your team"
+          }
         ]
       }
     ]

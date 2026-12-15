@@ -4,6 +4,8 @@
   "rewrites": [
     { "source": "/f/:code", "destination": "/f.html" },
     { "source": "/c/:code", "destination": "/c.html" },
+    { "source": "/j/:token", "destination": "/j.html" },
+    { "source": "/r/:code", "destination": "/j.html" },
     { "source": "/get", "destination": "/download.html" },
     { "source": "/whats-new", "destination": "/whats-new.html" },
     { "source": "/guide", "destination": "/guide.html" },
