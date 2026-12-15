@@ -52,6 +52,7 @@ const GROUP_OF: Record<ChallengeKind, GlobalGroup> = {
   bingo: 'games',
   houndopoly: 'games',
   slots: 'games',
+  craps: 'games',
   roulette: 'games',
   chess: 'games',
   tictacgo: 'games',

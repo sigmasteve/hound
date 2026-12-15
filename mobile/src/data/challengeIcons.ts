@@ -1,5 +1,6 @@
 import type React from 'react';
 import {
+  DiceFiveIcon,
   FootballIcon,
   BowlingBallIcon,
   JoystickIcon, CirclesThreeIcon,
@@ -72,6 +73,7 @@ export const CHALLENGE_KIND_ICON: Record<ChallengeKind, React.ComponentType<any>
   nets: BaseballIcon,
   threept: BasketballIcon,
   dunk: BasketballIcon,
+  craps: DiceFiveIcon,
   bout: BoxingGloveIcon,
   titlebout: CrownIcon,
   roulette: SpinnerBallIcon,
@@ -131,6 +133,7 @@ export const CHALLENGE_KIND_SHORT: Partial<Record<ChallengeKind, string>> = {
   nets: 'Nets',
   threept: '3-Pt',
   dunk: 'Dunk',
+  craps: 'Craps',
   bout: 'Bout',
   titlebout: 'Title Bout',
   roulette: 'Roulette',

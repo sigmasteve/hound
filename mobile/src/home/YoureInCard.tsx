@@ -38,6 +38,7 @@ const DO_NOW: Partial<Record<string, string>> = {
   nets: 'Learn cricket an over a day: Move points open more overs',
   threept: 'A round round the arc a day: Move points open more rounds',
   dunk: 'Three dunks a round, five judges: Move points open more rounds',
+  craps: 'Chips each morning, Move points add more: bet the Pass Line',
   titlebout: 'A new opponent every day: 1 action per 1,500 steps',
 };
 

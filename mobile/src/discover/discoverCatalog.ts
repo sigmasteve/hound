@@ -142,6 +142,12 @@ export const KIND_INFO: KindInfo[] = [
     length: 'From a day', words: ['dunk', 'slam', 'basketball', 'windmill', 'tomahawk', '360', 'judges', '3d'], suits: ['sports'],
   },
   {
+    kind: 'craps', format: 'game', counts: ['steps', 'workouts'], players: ['solo', 'group'], level: 'medium', bots: false,
+    summary: 'Craps in 3D: chips from Move points, flick the dice, learn the table as you go.',
+    howToWin: 'Most chips won. Each new Craps game opens more of the table.', who: 'Just you, or everyone in a Global.',
+    length: 'From a day', words: ['craps', 'dice', 'casino', 'vegas', 'pass line', 'odds', 'table', 'chips', '3d'], suits: ['general'],
+  },
+  {
     kind: 'bingo', format: 'game', counts: ['steps', 'workouts'], players: ['solo', 'group'], level: 'medium', bots: true,
     summary: 'A bingo card of steps, workouts and goals.',
     howToWin: 'First to finish a row, column or diagonal; play goes on for the full card.', who: 'Anyone. Bots can play.',
@@ -193,7 +199,7 @@ export const NO_FILTERS: Filters = { query: '', format: [], counts: [], players:
 
 // The challenges you play in 3D on Hound 1.3.0 (HAS_3D): their own 3D
 // screens, a 3D switch kept on the phone (Putt-Putt is 3D only).
-export const THREE_D_KINDS: ReadonlySet<ChallengeKind> = new Set<ChallengeKind>(['golf', 'puttputt', 'ramproll', 'pinball', 'range', 'bowling', 'shootout', 'breakaway', 'derby', 'baseball', 'horse', 'chess', 'threept', 'dunk']);
+export const THREE_D_KINDS: ReadonlySet<ChallengeKind> = new Set<ChallengeKind>(['golf', 'puttputt', 'ramproll', 'pinball', 'range', 'bowling', 'shootout', 'breakaway', 'derby', 'baseball', 'horse', 'chess', 'threept', 'dunk', 'craps']);
 
 export function isFiltered(f: Filters): boolean {
   return !!f.query.trim() || f.threeD || f.format.length + f.counts.length + f.players.length + f.level.length > 0;
