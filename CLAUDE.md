@@ -2169,10 +2169,27 @@ the start to today, members with nothing counting 0 (`rivalry_scores`), so a
   Match to an invite (`rivalry_match`). Today has a Rivalry section under Your
   day (`RivalryToday`, closed by default, `OpenKey` 'rivalry'; "UGA leads by
   420").
+- Coming back each day (0413; Steve, Dec 2026: "Build the share card, live
+  scoreboard and pushes"): pushes from `rivalry_push_due` (pg_cron
+  `hound-rivalry-push`, at :07 and :37) through `send-board-push` and
+  `rivalry_push` (Settings → Notifications → Rivalries,
+  `profiles.alert_rivalry_push_enabled`; their waking hours; one of each kind a
+  person a day in `daily_push_log`): 'rivalry_lead' when the lead changes by
+  `rivalry_config.lead_margin` or more (the first leader isn't news;
+  `rivalry_push_state`), 'rivalry_day' the standing at each member's
+  `evening_hour` (6 PM), 'rivalry_final' the result once in the two days after
+  (`rivalry_final_sent`); a tap opens the rivalry (`{type: 'rivalry'}`). The
+  share card is ShareCard's 'rivalry' kind (the sides' bars, who leads, and the
+  side's team code in the QR, `rivalry_share`; the share button by the
+  rivalry's name, `note_rivalry_share`). The website's /r/ and /j/ pages show
+  the live scoreboard (`rivalry_public`'s `board`, averages only), refreshing
+  every minute while it's on, and the final score after.
 - Admin → Overview → Fitness → Rivalries (`admin_rivalries_overview`,
   `admin_set_rivalry_config`): the switch, invites sent / opened / joined, new
   accounts and hours to join, how people came in, the fast lane, each
-  rivalry's sides; Start a rivalry. The privacy policy says so.
+  rivalry's sides; Start a rivalry; the pushes sent and opened with a switch
+  each, lead changes and score cards shared (`admin_rivalry_engagement`,
+  `admin_set_rivalry_pushes`). The privacy policy says so.
 
 ## Test accounts
 

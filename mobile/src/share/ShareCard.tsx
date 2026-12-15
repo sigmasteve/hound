@@ -29,6 +29,11 @@ import { isWin, ordinal, shareMessage, type ResultOutcome } from '../challenges/
 import { CARD_HEIGHT, CARD_WIDTH } from './shareImage';
 import { achievementIcon } from '../achievements/achievementIcons';
 import { codeLink, formatCode } from '../challenges/communityApi';
+
+// A rivalry team's page on the website (0411's /r/<code>).
+export function rivalryLink(code: string): string {
+  return `https://houndchallenge.net/r/${code}`;
+}
 import { RouteMap } from '../record/RouteMap';
 
 // What can be shared as a picture (ShareSheet): last week, today's goals,
@@ -47,7 +52,19 @@ export type ShareContent =
   | { kind: 'invite'; name: string; code: string; line: string; description?: string | null }
   // A walk, run, hike or ride recorded in Hound (0320): the route with
   // your hound at the finish, and its numbers.
-  | { kind: 'route'; title: string; stats: { v: string; l: string }[]; line: string; points: { lat: number; lng: number }[] };
+  | { kind: 'route'; title: string; stats: { v: string; l: string }[]; line: string; points: { lat: number; lng: number }[] }
+  // A rivalry's scoreboard (0413): the sides' averages so far, yours
+  // marked, and the side's team code so the QR joins it.
+  | {
+      kind: 'rivalry';
+      name: string;
+      dayLine: string;
+      headline: string;
+      sides: { name: string; color: string; total: number; mine: boolean }[];
+      side: string | null;
+      code: string | null;
+      line: string;
+    };
 
 // A finished challenge's share (the card's 'challenge' kind).
 export type ChallengeShare = Extract<ShareContent, { kind: 'challenge' }>;
@@ -84,6 +101,7 @@ const EYEBROW: Record<ShareContent['kind'], string> = {
   badge: 'BADGE',
   invite: 'JOIN MY CHALLENGE',
   route: 'MY ROUTE',
+  rivalry: 'RIVALRY',
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -133,6 +151,10 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
       return shareMessage(content.line, inviteUrl);
     case 'route':
       return shareMessage(content.line, inviteUrl);
+    case 'rivalry':
+      return content.code
+        ? `${content.line} Join ${content.side ?? 'my team'} on Hound: ${rivalryLink(content.code)} (or tap "Got a team code?" and enter ${formatCode(content.code)})`
+        : shareMessage(content.line, inviteUrl);
     case 'invite':
       return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
     case 'badge':
@@ -168,8 +190,14 @@ export function ShareCard({
 }) {
   const celebrate =
     (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) || content.kind === 'badge';
-  // An invite carries its own link: the challenge, not your friend code.
-  const link = content.kind === 'invite' ? codeLink(content.code) : (inviteUrl ?? 'https://houndchallenge.net');
+  // An invite carries its own link: the challenge, not your friend code;
+  // a rivalry its team's page.
+  const link =
+    content.kind === 'invite'
+      ? codeLink(content.code)
+      : content.kind === 'rivalry' && content.code
+        ? rivalryLink(content.code)
+        : (inviteUrl ?? 'https://houndchallenge.net');
   return (
     <View ref={cardRef} collapsable={false} style={styles.card}>
       <Svg style={StyleSheet.absoluteFill} width={CARD_WIDTH} height={CARD_HEIGHT}>
@@ -202,6 +230,8 @@ export function ShareCard({
           <GameHero visual={content.visual} kennel={kennel} />
         ) : content.kind === 'route' ? (
           <RouteHero points={content.points} kennel={kennel} />
+        ) : content.kind === 'rivalry' ? (
+          <RivalryHero sides={content.sides} />
         ) : kennel ? (
           <HoundArt
             rank={rankForLevel(levelProgressForXp(kennel.xpTotal).level).id}
@@ -243,6 +273,17 @@ export function ShareCard({
             </View>
           </View>
         )}
+        {content.kind === 'rivalry' && (
+          <View style={{ gap: 6 }}>
+            <Text style={styles.kicker}>{content.dayLine}</Text>
+            <Text style={styles.headline} numberOfLines={2}>
+              {content.headline}
+            </Text>
+            <Text style={styles.line} numberOfLines={1}>
+              {content.name}
+            </Text>
+          </View>
+        )}
         {content.kind === 'badge' && <BadgeBody name={content.name} description={content.description} earnedAt={content.earnedAt} />}
         {content.kind === 'invite' && (
           <View style={{ gap: 8 }}>
@@ -266,9 +307,9 @@ export function ShareCard({
       {footer === 'stores' ? (
         <View style={styles.footer}>
           <View style={{ flex: 1, gap: 2 }}>
-            {content.kind === 'invite' ? (
+            {content.kind === 'invite' || (content.kind === 'rivalry' && content.code) ? (
               <>
-                <Text style={styles.footerHint}>CODE {formatCode(content.code)}</Text>
+                <Text style={styles.footerHint}>{content.kind === 'rivalry' ? 'TEAM CODE' : 'CODE'} {formatCode(content.code!)}</Text>
                 <Text style={styles.footerTitle}>Get {STORE_NAME}</Text>
               </>
             ) : (
@@ -314,6 +355,14 @@ export function ShareCard({
             <Text style={styles.footerHint}>CODE</Text>
             <Text style={styles.code}>{formatCode(content.code)}</Text>
             <Text style={styles.footerHint}>Scan, or enter it in Hound → Challenges</Text>
+          </View>
+        ) : content.kind === 'rivalry' && content.code ? (
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.footerTitle} numberOfLines={1}>
+              Join {content.side}
+            </Text>
+            <Text style={styles.code}>{formatCode(content.code)}</Text>
+            <Text style={styles.footerHint}>Scan, or tap “Got a team code?” in Hound</Text>
           </View>
         ) : (
           <View style={{ flex: 1, gap: 2 }}>
@@ -461,6 +510,29 @@ function GameHero({ visual, kennel }: { visual: React.ReactNode; kennel: Kennel 
 
 // A route: the line drawn (a picture can't capture the map), your hound
 // standing at the finish.
+// The scoreboard: a bar a side, the leader full, yours outlined.
+function RivalryHero({ sides }: { sides: { name: string; color: string; total: number; mine: boolean }[] }) {
+  const top = Math.max(1, ...sides.map((x) => x.total));
+  return (
+    <View style={{ alignSelf: 'stretch', gap: 12 }}>
+      {sides.slice(0, 4).map((x) => (
+        <View key={x.name} style={[styles.rivalSide, x.mine && { borderColor: x.color }]}>
+          <View style={styles.row}>
+            <Text style={styles.rivalName} numberOfLines={1}>
+              {x.name}
+            </Text>
+            <Text style={[styles.rivalNum, { color: x.color }]}>{Math.round(x.total).toLocaleString()}</Text>
+          </View>
+          <View style={styles.rivalTrack}>
+            <View style={[styles.rivalFill, { backgroundColor: x.color, width: `${Math.max(3, (x.total / top) * 100)}%` }]} />
+          </View>
+        </View>
+      ))}
+      <Text style={styles.rivalNote}>Average Move points a member</Text>
+    </View>
+  );
+}
+
 function RouteHero({ points, kennel }: { points: { lat: number; lng: number }[]; kennel: Kennel | null }) {
   return (
     <View style={styles.gameWrap}>
@@ -612,6 +684,12 @@ function Stat({ Icon, value, label }: { Icon: React.ComponentType<any>; value: s
 }
 
 const styles = StyleSheet.create({
+  rivalSide: { gap: 8, padding: 12, borderRadius: 16, borderWidth: 2, borderColor: withAlpha(C.text, 0.1), backgroundColor: withAlpha(C.text, 0.05) },
+  rivalName: { flex: 1, fontFamily: font.headingSemibold, fontSize: 20, color: C.text },
+  rivalNum: { fontFamily: font.headingSemibold, fontSize: 26 },
+  rivalTrack: { height: 10, borderRadius: 5, backgroundColor: withAlpha(C.text, 0.1), overflow: 'hidden' },
+  rivalFill: { height: 10, borderRadius: 5 },
+  rivalNote: { fontSize: 12, color: withAlpha(C.text, 0.55), textAlign: 'center' },
   card: {
     width: CARD_WIDTH,
     height: CARD_HEIGHT,

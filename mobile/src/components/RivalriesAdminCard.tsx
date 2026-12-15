@@ -5,7 +5,15 @@ import { Text } from './Text';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { adminRivalriesOverview, adminSetRivalries, rivalryHex, type RivalriesOverview } from '../rivalries/rivalriesApi';
+import {
+  adminRivalriesOverview,
+  adminRivalryEngagement,
+  adminSetRivalries,
+  adminSetRivalryPushes,
+  rivalryHex,
+  type RivalriesOverview,
+  type RivalryEngagement,
+} from '../rivalries/rivalriesApi';
 
 // Admin → Overview → Fitness → Rivalries (0411): the switch, how the invites
 // do (sent, opened, joined, new accounts, hours to join), how people came in
@@ -33,6 +41,7 @@ export function RivalriesAdminCard({
   const [o, setO] = useState<RivalriesOverview | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [e, setE] = useState<RivalryEngagement | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -42,6 +51,7 @@ export function RivalriesAdminCard({
           onLoaded?.(d);
         })
         .catch((e) => setErr(e instanceof Error ? e.message : 'Couldn’t load it.'));
+      adminRivalryEngagement().then(setE).catch(() => {});
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -89,6 +99,41 @@ export function RivalriesAdminCard({
       <Text style={styles.small}>
         Fast lane (Health + username, straight to the team): {o.fast_lane} started, {o.fast_done} finished
       </Text>
+
+      {e ? (
+        <View style={{ gap: 8 }}>
+          <Text style={[styles.body, { fontFamily: font.headingSemibold }]}>Pushes, last 30 days</Text>
+          {(
+            [
+              ['lead', 'rivalry_lead', 'The lead changed'],
+              ['evening', 'rivalry_day', `The evening's standing, ${e.config.evening_hour > 12 ? e.config.evening_hour - 12 + ' PM' : e.config.evening_hour + ' AM'}`],
+              ['final', 'rivalry_final', 'The result'],
+            ] as const
+          ).map(([key, kind, label]) => {
+            const n = e.pushes[kind];
+            const on = key === 'lead' ? e.config.push_lead : key === 'evening' ? e.config.push_evening : e.config.push_final;
+            return (
+              <View key={key} style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.body}>{label}</Text>
+                  <Text style={styles.small}>
+                    {n ? `${n.sent} sent · ${n.opened} opened (${pct(n.opened, n.sent)})` : 'None sent yet'}
+                  </Text>
+                </View>
+                <Switch
+                  trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+                  ios_backgroundColor={withAlpha(colors.text, 0.3)}
+                  value={on}
+                  onValueChange={(v) => adminSetRivalryPushes({ [key]: v }).then(setE).catch(() => {})}
+                />
+              </View>
+            );
+          })}
+          <Text style={styles.small}>
+            {e.lead_changes} lead changes · {e.shares} score cards shared by {e.sharers} · {e.push_off} turned rivalry pushes off
+          </Text>
+        </View>
+      ) : null}
 
       {o.list.map((r) => (
         <Pressable key={r.id} onPress={() => onOpen(r.id)} style={styles.item} accessibilityRole="button">
