@@ -58,6 +58,10 @@ export interface Split {
   ms: number;
   avgMs: number;
   at: number;
+  // Moving time and distance (in the unit) so far, for the notification
+  // (seen on an Apple Watch too). Splits saved before these were added lack them.
+  totalMs?: number;
+  dist?: number;
 }
 
 const stepM = (u: DistanceUnit) => (u === 'km' ? 1000 : 1609.344);
@@ -70,13 +74,22 @@ export function newSplit(track: Track, said: number, movingMs: number, unit = di
   const ms = splits[n - 1] ?? splits[splits.length - 1];
   if (!ms) return null;
   const avgMs = movingMs / (track.distanceM / stepM(unit));
-  return { n, unit, ms, avgMs, at: Date.now() };
+  return { n, unit, ms, avgMs, at: Date.now(), totalMs: movingMs, dist: track.distanceM / stepM(unit) };
 }
 
 // "9:42"
 export function paceClock(ms: number): string {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// "28:46", or "1:04:09" past an hour.
+export function timeClock(ms: number): string {
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
 }
 
 // "9 minutes 42" for the voice.
@@ -120,8 +133,17 @@ async function notifySplit(s: Split): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     identifier: SPLIT_ID,
     content: {
+      // The last mile up top; the run so far under it (Steve, Dec 2026: "add
+      // the time to the watch of the workout or the pace, etc": a locked
+      // iPhone hands this to the Apple Watch).
       title: `${u} ${s.n} · ${paceClock(s.ms)}${per}`,
-      body: `Average ${paceClock(s.avgMs)}${per}`,
+      body: [
+        s.totalMs != null ? `Time ${timeClock(s.totalMs)}` : null,
+        s.dist != null ? `${s.dist.toFixed(2)} ${s.unit === 'km' ? 'km' : 'mi'}` : null,
+        `Avg ${paceClock(s.avgMs)}${per}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       sound: 'default',
       color: '#7b6ee0',
       // Opens Record (no sessionId: a tap here isn't the live card's tap).

@@ -1993,7 +1993,8 @@ top of Move, which becomes "Your walk is recording" while one is going).
   background audio mode in app.json, so sound plays with the phone locked; until
   then sound plays while Hound is on the screen). Until that build, a split with
   Hound in the background or the phone locked is also a notification with the
-  phone's own sound ("Mile 3 · 9:42/mi", "Average 9:55/mi"; `notifySplit`, one
+  phone's own sound ("Mile 3 · 9:42/mi", "Time 28:46 · 3.00 mi · Avg 9:35/mi",
+  which a locked iPhone hands to the Apple Watch; `notifySplit`, one
   at a time, Android's own 'pace-pings' channel; Steve, Dec 2026: "I'm not
   hearing it when my phone is locked or app isn't open"); the bell mutes it too.
   `note_pace_ping` counts splits heard and mutes for Record & reps on Admin.
