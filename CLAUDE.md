@@ -1991,8 +1991,12 @@ top of Move, which becomes "Your walk is recording" while one is going).
   (`hound.record.pings`). Spoken pace ("Mile 3. Last mile, 9 42. Average, 9 55")
   is the next build's (`HAS_SPEECH`, 1.4.0: expo-speech, and iPhone's
   background audio mode in app.json, so sound plays with the phone locked; until
-  then sound plays while Hound is on the screen). `note_pace_ping` counts splits
-  heard and mutes for Record & reps on Admin.
+  then sound plays while Hound is on the screen). Until that build, a split with
+  Hound in the background or the phone locked is also a notification with the
+  phone's own sound ("Mile 3 · 9:42/mi", "Average 9:55/mi"; `notifySplit`, one
+  at a time, Android's own 'pace-pings' channel; Steve, Dec 2026: "I'm not
+  hearing it when my phone is locked or app isn't open"); the bell mutes it too.
+  `note_pace_ping` counts splits heard and mutes for Record & reps on Admin.
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),

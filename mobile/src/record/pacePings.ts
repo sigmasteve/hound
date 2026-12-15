@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import * as Notifications from 'expo-notifications';
+import { AppState, Platform } from 'react-native';
 import { buzz, resetAudioMode } from '../celebrate/feedback';
 import { HAS_SPEECH } from '../health/nativeBuild';
 import { distanceUnit, type DistanceUnit } from '../units/distance';
@@ -24,6 +26,10 @@ function note(split: boolean, muted: boolean | null) {
 // the phone locked, sound needs the build's background audio mode (app.json's
 // ios.infoPlist, the next build too); until then it plays while Hound is
 // on the screen, and the buzz and the split on Record are there either way.
+// So before that build, a split with Hound in the background or the phone
+// locked is also a notification with the phone's own sound (Steve, Dec 2026:
+// "I'm not hearing it when my phone is locked or app isn't open"; the GPS
+// task keeps running then, and a local notification sounds on every build).
 
 const KEY = 'hound.record.pings';
 let on: boolean | null = null;
@@ -88,11 +94,49 @@ export function splitLine(s: Split): string {
 
 let player: ReturnType<typeof createAudioPlayer> | null = null;
 
+const SPLIT_ID = 'hound-pace-split';
+const SPLIT_CHANNEL = 'pace-pings';
+let channelReady: Promise<unknown> | null = null;
+
+// The split as a notification that sounds: only while Hound isn't on the
+// screen, and only on a build without background audio (with it, the chime
+// and the voice are heard locked). One at a time: the next mile replaces it.
+async function notifySplit(s: Split): Promise<void> {
+  if (HAS_SPEECH || AppState.currentState === 'active') return;
+  if (Platform.OS === 'android') {
+    // Its own channel: the recording's live card is on a quiet one.
+    channelReady ??= Notifications.setNotificationChannelAsync(SPLIT_CHANNEL, {
+      name: 'Pace at each mile',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      sound: 'default',
+      enableVibrate: true,
+      vibrationPattern: [0, 200, 120, 200],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    }).catch(() => {});
+    await channelReady;
+  }
+  const u = s.unit === 'km' ? 'Km' : 'Mile';
+  const per = s.unit === 'km' ? '/km' : '/mi';
+  await Notifications.scheduleNotificationAsync({
+    identifier: SPLIT_ID,
+    content: {
+      title: `${u} ${s.n} · ${paceClock(s.ms)}${per}`,
+      body: `Average ${paceClock(s.avgMs)}${per}`,
+      sound: 'default',
+      color: '#7b6ee0',
+      // Opens Record (no sessionId: a tap here isn't the live card's tap).
+      data: { type: 'recording' },
+    },
+    trigger: Platform.OS === 'android' ? { channelId: SPLIT_CHANNEL } : null,
+  });
+}
+
 // The chime, the buzz and (with speech) the words.
 export async function announceSplit(s: Split): Promise<void> {
   if (!(await pingsOn())) return;
   note(true, null);
   buzz('success');
+  notifySplit(s).catch(() => {});
   try {
     // Heard with the phone on silent and over music, which dips for it.
     await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'duckOthers', shouldPlayInBackground: true });
