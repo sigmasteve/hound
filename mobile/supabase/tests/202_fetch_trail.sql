@@ -2,6 +2,9 @@
 -- each time, 5 a run), the distance check, the board, the Trail shop, Admin.
 select plan(24);
 
+-- The day's first-run Bones (0414) would change the balances counted here.
+update public.daily_play_config set enabled = false where id;
+
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
 select tests.new_user('Ada', true) as ada \gset

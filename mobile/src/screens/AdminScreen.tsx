@@ -176,6 +176,7 @@ import { getFetchOverview, fetchSummary, getGhostOverview, ghostSummary } from '
 import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { BonePileAdminCard } from '../components/BonePileAdminCard';
+import { DailyPlayAdminCard, dailyPlaySummary } from '../components/DailyPlayAdminCard';
 import { boneSummary, getBoneOverview } from '../bonePile/bonePileApi';
 import { MilesAdminCard } from '../components/MilesAdminCard';
 import { getMilesOverview, milesSummary } from '../challenges/handMilesApi';
@@ -411,6 +412,7 @@ export function AdminScreen({
   const [dunkLine, setDunkLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
   const [boneLine, setBoneLine] = useState<string | null>(null);
+  const [dailyPlayLine, setDailyPlayLine] = useState<string | null>(null);
   const [ghostLine, setGhostLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
@@ -1612,6 +1614,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Bone Pile" summary={boneLine ?? 'The tile game: players, piles cleared, friends, pack piles'}>
                     <BonePileAdminCard onLoaded={(o) => setBoneLine(boneSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Daily play Bones" summary={dailyPlayLine ?? 'Bones for the day’s first Fetch Trail run and Bone Pile pile'}>
+                    <DailyPlayAdminCard onLoaded={(o) => setDailyPlayLine(dailyPlaySummary(o))} />
                   </AdminFold>
                   <AdminFold title="Fetch Trail ghosts" summary={ghostLine ?? 'Races against a friend’s run or your own best'}>
                     <FetchGhostAdminCard onLoaded={(o) => setGhostLine(ghostSummary(o))} />

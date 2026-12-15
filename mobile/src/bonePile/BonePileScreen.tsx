@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { dailyPlayChanged, useDailyPlayBones, waitingBones } from '../home/dailyPlayBones';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { G, Rect } from 'react-native-svg';
@@ -129,6 +130,9 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const [sel, setSel] = useState(-1);
   const [, setTick] = useState(0);
   const [toast, setToast] = useState<{ text: string; friend?: BonePerson } | null>(null);
+  // 0414: today's first pile pays Bones (any pile, free play too).
+  const [daily, reloadDaily] = useDailyPlayBones();
+  const dailyBones = waitingBones(daily, 'bone');
   const [done, setDone] = useState<BoneFinish | null>(null);
   const [goldenNext, setGoldenNext] = useState<number | null>(null);
   const [goldenUsed, setGoldenUsed] = useState(0);
@@ -223,6 +227,13 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
     setPhase('starting');
     try {
       const run = await startBonePile(mode, undefined, mode === 'today' ? level : undefined);
+      if (dailyBones > 0) {
+        const text = `+${dailyBones} Bones for today's first pile`;
+        setToast({ text });
+        setTimeout(() => setToast((t) => (t && t.text === text ? null : t)), 2600);
+        reloadDaily();
+        dailyPlayChanged();
+      }
       freeUsed.current = 0;
       setLvl(mode === 'today' ? run.level : null);
       play.current = {
@@ -856,6 +867,7 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
                 accessibilityState={{ disabled: !st?.canPlay }}
               >
                 <Text style={styles.playText}>{label}</Text>
+                {dailyBones > 0 && <Text style={[styles.playText, { fontSize: 13, opacity: 0.9 }]}>+{dailyBones} Bones for today's first pile</Text>}
               </Pressable>
             );
           })()}

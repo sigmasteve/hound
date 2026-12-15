@@ -1280,6 +1280,23 @@ Pushes go through `board_push` (0359), kinds `bone_*`, data `{type:
 → Hound → Bone Pile (`admin_bone_overview`, the switch and the numbers,
 `admin_set_bone_config`). How to play (`bonePile/howTo.tsx`).
 
+## Daily play Bones
+
+25 Bones a day for playing Fetch Trail and Bone Pile (0414; Steve, Dec 2026:
+"add daily bones for playing fetch trail and bones pile. 25 bones the first
+time open each day"): the first run or pile someone starts each day pays, once
+a game a day (any Bone Pile pile, free play too). A trigger on each game's runs
+(`fetch_runs`, `bone_runs`) pays it (`daily_play_pay`, `daily_play_bones`), so
+any app that starts a run collects; a second payout of a game needs 18 hours
+since the last, so moving the phone's date can't collect early. The app only
+shows it (`home/dailyPlayBones.ts`, `my_daily_play_bones`): a gold "+25 Bones"
+on the Fetch Trail and Bone Pile tiles on Today until collected, "Tap Start ·
+today's first run pays 25 Bones" and a line on Bone Pile's Play button, and a
+note as it lands. Admin → Overview → Hound → Daily play Bones (the switch and
+each game's amount, `admin_set_daily_play`; who collects,
+`admin_daily_play_overview`). A test that counts Bones from these games turns it
+off first (`daily_play_config.enabled`).
+
 ## Sponsor campaigns
 
 One system for any game's sponsors (0363, Steve, Dec 2026: Fetch Trail
