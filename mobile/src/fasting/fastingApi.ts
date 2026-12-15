@@ -95,6 +95,17 @@ function config(d: any): FastingConfig {
     streak14: num(d.streak_14),
     streak30: num(d.streak_30),
     streak100: num(d.streak_100),
+    // 0415's stops and multipliers; missing before it's run.
+    ...(d.streak_21 !== undefined
+      ? {
+          streak21: num(d.streak_21),
+          streak50: num(d.streak_50),
+          streak75: num(d.streak_75),
+          streakEvery: num(d.streak_every),
+          mult7: num(d.mult_7),
+          mult30: num(d.mult_30),
+        }
+      : {}),
     packBonus: num(d.pack_bonus),
     // Phase games (0269); missing before it's run.
     ...(d.game_bones !== undefined ? { gameBones: num(d.game_bones), gamesOn: d.games_on !== false } : {}),
@@ -223,6 +234,11 @@ export interface FastResult {
   onPlan: boolean;
   bones: number;
   milestoneBones: number;
+  // 0415: the day's Bones before the streak's multiplier, the multiplier
+  // (percent), and the milestone it reached.
+  baseBones?: number;
+  mult?: number;
+  milestoneAt?: number | null;
   packBones: number;
   streak: number;
   bestStreak: number;
@@ -261,6 +277,9 @@ export async function endFast(endedAt: Date | null, now = new Date(), me: MyFast
     onPlan: !!d.on_plan,
     bones: num(d.bones),
     milestoneBones: num(d.milestone_bones),
+    baseBones: d.base_bones != null ? num(d.base_bones) : undefined,
+    mult: d.mult != null ? num(d.mult) : undefined,
+    milestoneAt: d.milestone_at != null ? num(d.milestone_at) : null,
     packBones: num(d.pack_bones),
     streak: num(d.streak),
     bestStreak: num(d.best_streak),
@@ -630,6 +649,16 @@ export async function setFastingConfig(c: FastingConfig): Promise<void> {
       streak_14: c.streak14,
       streak_30: c.streak30,
       streak_100: c.streak100,
+      ...(c.streak21 !== undefined
+        ? {
+            streak_21: c.streak21,
+            streak_50: c.streak50,
+            streak_75: c.streak75,
+            streak_every: c.streakEvery,
+            mult_7: c.mult7,
+            mult_30: c.mult30,
+          }
+        : {}),
       pack_bonus: c.packBonus,
       ...(c.gameBones !== undefined ? { game_bones: c.gameBones } : {}),
       ...(c.gamesOn !== undefined ? { games_on: c.gamesOn } : {}),
@@ -767,5 +796,101 @@ export async function getFastingGamesOverview(): Promise<FastingGamesOverview> {
     top: (d?.top ?? []).map((r: any) => ({ ...person(r), points: num(r.points), games: num(r.games) })),
     gamesOn: d?.games_on !== false,
     gameBones: num(d?.game_bones),
+  };
+}
+
+// ── Fasting streaks you can see coming (0415_fasting_streak_ladder.sql) ──
+
+export interface StreakMoment {
+  id: string;
+  streak: number;
+  bones: number;
+  // The multiplier from that day on, in percent.
+  mult: number;
+  next: { day: number; bones: number } | null;
+}
+
+export interface MyStreakExtra {
+  // When each stop was last reached, by day.
+  reached: Record<number, string>;
+  // A free miss holding the streak up lately (YYYY-MM-DD).
+  freezeDay: string | null;
+  // A milestone reached in the last 3 days, not yet shown.
+  moment: StreakMoment | null;
+}
+
+// Null before 0415 is run (the ladder then draws from the config alone).
+export async function getMyStreakExtra(now = new Date()): Promise<MyStreakExtra | null> {
+  try {
+    const d = await rpc<any>('my_fasting_streak', { p_local_date: localDayKey(now) });
+    if (!d) return null;
+    const reached: Record<number, string> = {};
+    for (const s of Array.isArray(d.ladder) ? d.ladder : []) if (s?.reached_at) reached[num(s.day)] = String(s.reached_at);
+    const m = d.moment;
+    return {
+      reached,
+      freezeDay: d.freeze_day ? String(d.freeze_day) : null,
+      moment: m
+        ? {
+            id: String(m.id),
+            streak: num(m.streak),
+            bones: num(m.bones),
+            mult: num(m.mult) || 100,
+            next: m.next ? { day: num(m.next.day), bones: num(m.next.bones) } : null,
+          }
+        : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export type StreakNote = 'ladder_open' | 'pill_tap' | 'nudge_set' | 'nudge_open' | 'moment_seen' | 'moment_share';
+
+// Counted for Admin; never in the way.
+export function noteStreak(kind: StreakNote, milestoneId?: string): void {
+  rpc('note_fasting_streak', { p_kind: kind, p_milestone: milestoneId ?? null }).catch(() => {});
+}
+
+export interface FastingStreakOverview {
+  onStreak: number;
+  streak7: number;
+  streak30: number;
+  bestStreak: number;
+  milestones30d: number;
+  milestonePeople30d: number;
+  milestoneBones30d: number;
+  byStep: { day: number; reached: number; people: number }[];
+  multBones7d: number;
+  multFasts7d: number;
+  momentsSeen30d: number;
+  momentsShared30d: number;
+  ladderOpens30d: number;
+  ladderPeople30d: number;
+  pillTaps30d: number;
+  nudgesSet30d: number;
+  nudgesOpened30d: number;
+}
+
+export async function getFastingStreakOverview(): Promise<FastingStreakOverview> {
+  const d = await rpc<any>('admin_fasting_streak_overview');
+  return {
+    onStreak: num(d?.on_streak),
+    streak7: num(d?.streak_7),
+    streak30: num(d?.streak_30),
+    bestStreak: num(d?.best_streak),
+    milestones30d: num(d?.milestones_30d),
+    milestonePeople30d: num(d?.milestone_people_30d),
+    milestoneBones30d: num(d?.milestone_bones_30d),
+    byStep: (Array.isArray(d?.by_step) ? d.by_step : []).map((x: any) => ({ day: num(x.day), reached: num(x.reached), people: num(x.people) })),
+    multBones7d: num(d?.mult_bones_7d),
+    multFasts7d: num(d?.mult_fasts_7d),
+    momentsSeen30d: num(d?.moments_seen_30d),
+    momentsShared30d: num(d?.moments_shared_30d),
+    ladderOpens30d: num(d?.ladder_opens_30d),
+    ladderPeople30d: num(d?.ladder_people_30d),
+    pillTaps30d: num(d?.pill_taps_30d),
+    nudgesSet30d: num(d?.nudges_set_30d),
+    nudgesOpened30d: num(d?.nudges_opened_30d),
   };
 }

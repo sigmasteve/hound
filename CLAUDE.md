@@ -1863,6 +1863,28 @@ from the fasts (`fasting_restreak`); the 3/7/14/30/100 bonuses pay for
 each milestone passed. "Days on plan" (the week's board, the 30 days)
 still means fasts that met their goal.
 
+Streak Bones you can see coming (0415; Steve, Dec 2026: "ways to collect
+bones For fasting based on streaks. I think we do but is it obvious"; the
+"Fasting streaks" row of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "Love the
+fasting mockup. Build it"). Stops at 3, 7, 14, 21, 30, 50, 75, 100 and every
+30 days after (`fasting_streak_bones`, mirrored by `streakBones` /
+`streakStops` in `fasting/fasting.ts`: change them together), and the streak
+multiplies the day's fast Bones, x1.5 from day 7 and x2 from day 30, by the
+streak the fast makes (`fasting_streak_mult`, `streakMult`; `mult_7`,
+`mult_30`, percents; `fasts.streak_extra` keeps what it added). All Admin's
+(Bones → Fasting). On screen (`fasting/StreakLadder.tsx`): the ladder card
+right under the clock while you fast and at the top between fasts (the stop
+passed, the next lit, what's left; a free miss that held it), "Today's fast:
+23 Bones at 16 h" under it, All › for every stop and the multiplier, and a
+milestone reached is a moment over Fasting once (`fasting_milestones`,
+`my_fasting_streak`'s `moment`, Share). Today: a pill under Your day's
+Fasting ring from a 2-day streak ("🔥 5 · 2 to +100", `streakPillText`),
+opening the ladder (`Fasting: { ladder: true }`). The night-before nudge is a
+phone notification with the fasting reminders (`fasting-streak`, 30 minutes
+before your usual start, only when the next fast reaches a stop that pays).
+`note_fasting_streak` counts the ladder, the pill, the nudge and the moment;
+Admin → Overview → Fitness → Fasting streaks (`admin_fasting_streak_overview`).
+
 ## Recording activities and counting reps
 
 Move → Record an activity / Count reps (0317, Steve, Dec 2026; "Record",

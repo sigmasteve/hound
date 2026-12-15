@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { STAGES, planLabel, timeOfDay, usualStartMinutes } from './fasting';
+import { STAGES, nextStreakBonus, planLabel, streakBones, timeOfDay, usualStartMinutes } from './fasting';
+import { noteStreak } from './fastingApi';
 import type { MyFasting } from './fastingApi';
 
 // Fasting's own local notifications (the phone's, not pushes):
@@ -10,6 +11,8 @@ import type { MyFasting } from './fastingApi';
 //                  aren't fasting (needs 3 starts to know your usual)
 //   fasting-stage-*  as each stage begins up to your goal (settling, fat
 //                  burning, ketosis), with what's happening and what's next
+//   fasting-streak the evening a fast would reach a streak milestone (0415):
+//                  30 minutes before your usual start, when you aren't fasting
 // Rescheduled from whatever the Fasting screen or Today last loaded.
 
 const STAGE_NOTES: Record<string, { title: string; body: string }> = {
@@ -17,20 +20,21 @@ const STAGE_NOTES: Record<string, { title: string; body: string }> = {
   fatburn: { title: '🔥 Fat burning', body: '12 hours in. More of your energy is coming from fat now. Ketosis is next. Burn Zone is open.' },
   ketosis: { title: '⚡ Into ketosis', body: '16 hours in. Your liver’s stored sugar is running low and ketones are rising. Clarity is open.' },
 };
-const IDS = ['fasting-goal', 'fasting-36', 'fasting-usual', ...Object.keys(STAGE_NOTES).map((k) => `fasting-stage-${k}`)];
+const IDS = ['fasting-goal', 'fasting-36', 'fasting-usual', 'fasting-streak', ...Object.keys(STAGE_NOTES).map((k) => `fasting-stage-${k}`)];
 const CHANNEL = 'reminders';
 
 async function cancelAll(): Promise<void> {
   await Promise.all(IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
 }
 
-async function at(id: string, date: Date, title: string, body: string): Promise<void> {
-  if (date.getTime() <= Date.now() + 30000) return;
+async function at(id: string, date: Date, title: string, body: string, extra: Record<string, unknown> = {}): Promise<boolean> {
+  if (date.getTime() <= Date.now() + 30000) return false;
   await Notifications.scheduleNotificationAsync({
     identifier: id,
-    content: { title, body, sound: 'default', data: { type: 'fasting' } },
+    content: { title, body, sound: 'default', data: { type: 'fasting', ...extra } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
   });
+  return true;
 }
 
 export async function scheduleFastingReminders(f: MyFasting | null): Promise<void> {
@@ -68,6 +72,26 @@ export async function scheduleFastingReminders(f: MyFasting | null): Promise<voi
     next.setHours(Math.floor(usual / 60), usual % 60, 0, 0);
     if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
     await at('fasting-usual', next, 'Start your fast?', `It’s about your usual time (${timeOfDay(usual)}). One tap and you’re going.`);
+    // One fast from a milestone (0415): a nudge 30 minutes before your usual
+    // start, on the evening it's still yours to make. Only while the streak
+    // is live (you fasted today or yesterday), and only for a stop that pays.
+    const streak = f.numbers.streak;
+    const nextDay = streak + 1;
+    const bones = streakBones(nextDay, f.config);
+    const lastDay = f.days.length ? f.days[f.days.length - 1].day : null;
+    const fresh = lastDay !== null && Date.now() - new Date(`${lastDay}T12:00:00`).getTime() < 2 * 86400000;
+    if (streak >= 2 && bones > 0 && fresh) {
+      const nudge = new Date(next.getTime() - 30 * 60000);
+      const after = nextStreakBonus(nextDay, f.config);
+      const set = await at(
+        'fasting-streak',
+        nudge,
+        `One fast from ${bones.toLocaleString()} Bones 🔥`,
+        `Your next fast makes day ${nextDay}. Start by ${timeOfDay(usual)} (your usual) for the ${nextDay}-day bonus${after ? `; ${after.at} days is next` : ''}.`,
+        { streak: true },
+      );
+      if (set) noteStreak('nudge_set');
+    }
   } catch {
     // Reminders are a nicety; never let them break the screen.
   }

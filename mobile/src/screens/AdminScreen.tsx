@@ -72,6 +72,7 @@ import { getRecordRepsOverview, recordRepsSummary } from '../record/recordApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { breathlessSummary, getBreathlessOverview } from '../breathless/breathlessApi';
 import { FastingAdminCard, FastingBonesCard, fastingSummary } from '../components/FastingAdminCard';
+import { FastingStreakAdminCard, fastingStreakSummary } from '../components/FastingStreakAdminCard';
 import { FastingGamesAdminCard, fastingGamesSummary } from '../components/FastingGamesAdminCard';
 import { MoveAdminCard, MoveRatesCard, moveSummary } from '../components/MoveAdminCard';
 import { OfflineAdminCard, offlineSummary } from '../components/OfflineAdminCard';
@@ -433,6 +434,7 @@ export function AdminScreen({
   // The Logged workouts fold's line (0204).
   const [workoutLogLine, setWorkoutLogLine] = useState<string | null>(null);
   const [fastingLine, setFastingLine] = useState<string | null>(null);
+  const [fastingStreakLine, setFastingStreakLine] = useState<string | null>(null);
   const [fastingGamesLine, setFastingGamesLine] = useState<string | null>(null);
   const [moveLine, setMoveLine] = useState<string | null>(null);
   const [offlineLine, setOfflineLine] = useState<string | null>(null);
@@ -1580,6 +1582,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Fasting" summary={fastingLine ?? 'Who fasts, how long, and together'}>
                     <FastingAdminCard onLoaded={(d) => setFastingLine(fastingSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Fasting streaks" summary={fastingStreakLine ?? 'Milestones, the multiplier and the nudge'}>
+                    <FastingStreakAdminCard onLoaded={(d) => setFastingStreakLine(fastingStreakSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Fasting games" summary={fastingGamesLine ?? 'The phase games and Fast Points'}>
                     <FastingGamesAdminCard onLoaded={(d) => setFastingGamesLine(fastingGamesSummary(d))} />

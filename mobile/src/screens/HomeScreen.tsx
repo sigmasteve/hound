@@ -296,7 +296,7 @@ import { currentPackFuns, isLive, myPackFuns, type MyPackFun } from '../packFun/
 import { declineMovePack, getMovePackWaiting, getMyMove, type MovePackInvite } from '../move/moveApi';
 import { refreshSnackNudges } from '../move/snackNudges';
 import { useMyUses } from '../onboarding/myUses';
-import { declineFastPack, endFast, getFastingWaiting, getMyFasting, startFast, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
+import { declineFastPack, endFast, getFastingWaiting, getMyFasting, noteStreak, startFast, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
 import { RingHoldMenu, type RingAction } from '../home/RingHoldMenu';
 import type { RingKind } from '../home/YourDayCard';
 import { useActiveRecording } from '../record/useActiveRecording';
@@ -4127,6 +4127,10 @@ export function HomeScreen({
                 onOpenFasting={() => {
                   noteTodayTap('fasting');
                   onOpenAction(['Fasting', undefined]);
+                }}
+                onOpenStreak={() => {
+                  noteStreak('pill_tap');
+                  onOpenAction(['Fasting', { ladder: true }]);
                 }}
                 onOpenMove={() => {
                   noteTodayTap('move');

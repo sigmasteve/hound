@@ -75,7 +75,8 @@ export type RootStackParamList = {
   PackFunStart: { clubId?: string } | undefined;
   PackFun: { packId: string };
   // Fasting (0261): your fasts, and a pack fast.
-  Fasting: undefined;
+  // ladder: open the whole streak ladder (Today's streak pill, 0415).
+  Fasting: { ladder?: boolean } | undefined;
   FastingPack: { packId: string };
   // Phase games (0269).
   FastingGame: { fastId: string; slot: 'settling' | 'fatburn' | 'ketosis' | 'goal' };
