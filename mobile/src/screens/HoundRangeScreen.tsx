@@ -81,7 +81,7 @@ function dayDetail(s: RangeState): string {
     case 'around':
       return `Start on the ${s.aroundNext}. Land in it to move on to the next one; a ball anywhere else scores 0.`;
     case 'lit':
-      return `Today's lit target is the ${s.lit}. Only it scores: the closer to its middle, the more.`;
+      return `One target is lit, the ${s.lit} first, and a new one lights after every ball. Only it scores: the closer to its middle, the more.`;
     case 'points':
       return 'Every target scores. The farther it is, the more it’s worth.';
     case 'long':
@@ -380,9 +380,11 @@ export function HoundRangeScreen({ challengeId, onBack }: { challengeId: string;
     ? { color: sponsor.color, sign: sponsor.sign, target: shows(sponsor, 'target') ? sponsor.target : null, wall: shows(sponsor, 'wall'), mult: s.sponsorMult }
     : null;
   const marks = s.balls.map((b) => ({ d: b.d, x: b.x }));
-  const lit = s.game === 'lit' ? s.lit : null;
+  // The ball in the air keeps the target it was hit at; the next one lights
+  // once it lands (0412).
+  const lit = s.game === 'lit' ? (playing && hit?.lit ? hit.lit : s.lit) : null;
   const next = s.game === 'around' ? s.aroundNext : null;
-  const flash = phase === 'result' && hit && hit.points > 0 ? hit.target ?? (s.game === 'lit' ? s.lit : null) : null;
+  const flash = phase === 'result' && hit && hit.points > 0 ? hit.target ?? (s.game === 'lit' ? lit : null) : null;
   const view3DNow = (): RangeView3D => ({
     aim: (phase === 'ready' || phase === 'meter') && plan ? { d: plan.d, x: plan.x } : null,
     play: playing && hit ? { flight: hit.flight, at: hitAt, golden: hit.golden } : null,

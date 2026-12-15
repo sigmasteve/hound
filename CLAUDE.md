@@ -922,7 +922,10 @@ hooked or pushed off the green, a seeded wobble per ball, more at a club's
 top, the day's wind `range_wind`, then a roll) and scores where it stops:
 bull ×3, middle ×2, outer ×1. A new game each day, the same for everyone
 (`range_games.rotation`): Target Points, Around the Range, Closest to the
-Lit Target, Long Bomb. 6 free balls a day, +2 per 1,500 Move points, up to
+Lit Target, Long Bomb. In Closest to the Lit Target a new target lights after every
+ball, never the same twice in a row, in the same order for everyone (0412,
+`range_lit_at`; Steve, Dec 2026: "this is not fun. the lit target doesnt
+move... 4 times in a row, 125"). 6 free balls a day, +2 per 1,500 Move points, up to
 18 (`range_config`, Admin's); strength Move points give Power (+10 yards up
 top), cardio Steady (less wobble). Today's bucket is every ball hit today,
 the board adds the days. One golden ball a day (×3). Bays: up to 4 friends
