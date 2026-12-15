@@ -101,6 +101,23 @@ branch push): `git.deploymentEnabled` in both `vercel.json` files is
 deployment at all (an ignored build still makes one, and counts). No
 preview links on PRs; test on staging and the master build.
 
+When the limit hits anyway (Dec 2026: #972's site deploy at 21:32 UTC, "Deployment
+rate limited — retry in 24 hours"; the 24 hours before it held about 21 hours of
+preview deployments on every PR push, in both projects, until #967 turned them
+off, plus 18 master merges × 2): the merge is in master but the site isn't. Before
+saying something is live, check the merge commit's statuses (`gh api
+repos/sigmasteve/hound/commits/<sha>/statuses`: "Vercel – hound" and "Vercel –
+hound-mobile") or fetch the live page (houndchallenge.net is on this
+environment's allowed hosts). A refused deploy isn't in Vercel's Deployments list,
+so there's nothing to Redeploy (that rebuilds an older commit): once the 24 hours
+are up, use the Deployments page's ⋯ → Create Deployment on `master`, or merge the
+next site change, which deploys all of master. Now each master merge is 2
+deployments (a skipped build is still one), so a heavy day of 18 merges is about
+36. Steve also changed the hound project's dashboard settings so pushes don't
+deploy (Dec 2026): read both `vercel.json` files before explaining what deploys,
+and if a merged site change isn't live, check that the dashboard isn't stopping
+master too.
+
 ## Hound's social accounts
 
 Instagram https://www.instagram.com/movewithhound/ and Facebook
