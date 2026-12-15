@@ -93,6 +93,12 @@ export type RootStackParamList = {
   // 0404: training for a race: the plan, and picking the race (a club's
   // race group passes its club and distance).
   Train: undefined;
+  // 0411: rivalries: a rivalry's page, starting one (from a club, or Admin),
+  // and joining a team with its code (also signed out, from the sign-in
+  // screen or a /r/ link).
+  Rivalry: { rivalryId: string };
+  RivalryCreate: { clubId?: string } | undefined;
+  TeamCode: { code?: string } | undefined;
   TrainSetup: { clubId?: string; clubName?: string; distance?: '5k' | '10k' | 'half' | 'marathon' | 'custom' } | undefined;
   // 0355: Move rank, from Today's Move rank tile.
   MoveRank: undefined;
@@ -168,5 +174,5 @@ export type RootStackParamList = {
   HealthData: undefined;
   // The setup wizard (src/onboarding/SetupWizardScreen.tsx). resume: from
   // Today's "Finish setting up", only the steps still left.
-  Setup: { resume?: boolean } | undefined;
+  Setup: { resume?: boolean; rivalryId?: string } | undefined;
 };

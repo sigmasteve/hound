@@ -1,7 +1,7 @@
 import { noteRoute, useTimeInApp } from '../usage/timeInApp';
 import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView } from '../components/LoadingView';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -95,6 +95,12 @@ import { useNotificationTaps } from '../notifications/notificationTaps';
 import { SetupWizardScreen } from '../onboarding/SetupWizardScreen';
 import { CONNECT_PROMPT_SEEN_KEY, getWelcome } from '../onboarding/welcomeApi';
 import { loadDistanceUnit } from '../units/distance';
+import { openOverToday } from './openOverToday';
+import { redeemPending } from '../rivalries/rivalriesApi';
+import { useRivalryLinks } from '../rivalries/rivalryLinks';
+import { RivalryScreen } from '../rivalries/RivalryScreen';
+import { RivalryCreateScreen } from '../rivalries/RivalryCreateScreen';
+import { TeamCodeScreen } from '../rivalries/TeamCodeScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 // A separate, untyped single-screen navigator just for the connect-gate
@@ -140,12 +146,23 @@ export function RootNavigator() {
   const { colors } = useTheme();
   const [connectGate, setConnectGate] = useState<ConnectGate>('checking');
   const [showSetup, setShowSetup] = useState(false);
+  // Rivalries (0411): the team a code or an invite link just put you on.
+  // With the welcome wizard still to do, it takes the fast lane to it;
+  // otherwise the team's page opens over Today.
+  const [teamLane, setTeamLane] = useState<string | null>(null);
+  const [openRivalry, setOpenRivalry] = useState<string | null>(null);
   // Lets a tapped push open a screen (src/notifications/notificationTaps.ts).
   // Only the main, signed-in container below carries the ref.
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navReady, setNavReady] = useState(false);
   useNotificationTaps(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady);
   useChallengeCodeLinks(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady);
+  useRivalryLinks(navigationRef, status === 'signedIn' && connectGate !== 'hide' ? 'waiting' : status, navReady);
+  useEffect(() => {
+    if (!openRivalry || status !== 'signedIn' || connectGate !== 'hide' || !navReady || !navigationRef.isReady()) return;
+    openOverToday(navigationRef, 'Rivalry', { rivalryId: openRivalry });
+    setOpenRivalry(null);
+  }, [openRivalry, status, connectGate, navReady, navigationRef]);
   // Time in Hound (0310): each visit, split by tab and screen.
   useTimeInApp(status === 'signedIn' ? user?.id : null);
   // Kilometres or miles (0351), ready before anything shows a distance.
@@ -160,6 +177,7 @@ export function RootNavigator() {
       // last landed on.
       setConnectGate('checking');
       setShowSetup(false);
+      setTeamLane(null);
       return;
     }
     let cancelled = false;
@@ -171,7 +189,15 @@ export function RootNavigator() {
         userId ? AsyncStorage.getItem(welcomeDoneKey(userId)).catch(() => null) : 'true',
       ]);
       const welcome = welcomeDone === 'true' ? null : await getWelcome();
+      // A team code typed before signing in, or the invite link that signed
+      // them in: used now.
+      const lane = await redeemPending().catch(() => null);
       if (cancelled) return;
+      if (lane?.error) Alert.alert('Couldn’t join the team', lane.error);
+      if (lane?.rivalryId) {
+        if (welcome?.show) setTeamLane(lane.rivalryId);
+        else setOpenRivalry(lane.rivalryId);
+      }
       if (userId && welcome && !welcome.show) AsyncStorage.setItem(welcomeDoneKey(userId), 'true').catch(() => {});
       if (welcome?.show) {
         setShowSetup(true);
@@ -278,6 +304,7 @@ export function RootNavigator() {
             <Stack.Screen name="Welcome">
               {({ navigation }) => (
                 <WelcomeScreen
+                  onTeamCode={() => navigation.navigate('TeamCode')}
                   onContinueWithEmail={() => navigation.navigate('Login')}
                   onCreateAccount={() => navigation.navigate('SignUp')}
                 />
@@ -291,6 +318,16 @@ export function RootNavigator() {
             <Stack.Screen name="SignUp" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (
                 <SignUpScreen onBack={() => navigation.goBack()} onLogIn={() => navigation.navigate('Login')} />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="TeamCode" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <TeamCodeScreen
+                  code={route.params?.code}
+                  signedIn={false}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Welcome'))}
+                  onJoined={() => {}}
+                />
               )}
             </Stack.Screen>
           </Stack.Group>
@@ -562,15 +599,25 @@ export function RootNavigator() {
                 </StackPage>
               )}
             </Stack.Screen>
-            <Stack.Screen name="Setup" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+            <Stack.Screen
+              name="Setup"
+              options={{ animation: 'slide_from_right', gestureEnabled: false }}
+              initialParams={teamLane ? { rivalryId: teamLane } : undefined}
+            >
               {({ navigation, route }) => (
                 <SetupWizardScreen
                   resume={route.params?.resume}
+                  rivalryId={route.params?.rivalryId}
                   onOpenGoals={() => navigation.navigate('Goals')}
                   onCreateChallenge={(kind) => navigation.navigate('Create', { kind, fromSetup: true })}
-                  onFinish={() => {
+                  onFinish={(joined) => {
                     if (user?.id) AsyncStorage.setItem(welcomeDoneKey(user.id), 'true').catch(() => {});
-                    navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+                    const rid = joined ?? route.params?.rivalryId;
+                    navigation.reset(
+                      rid
+                        ? { index: 1, routes: [{ name: 'Main' }, { name: 'Rivalry', params: { rivalryId: rid } }] }
+                        : { index: 0, routes: [{ name: 'Main' }] },
+                    );
                   }}
                 />
               )}
@@ -598,6 +645,7 @@ export function RootNavigator() {
                   onOpenFasting={() => navigation.navigate('Fasting')}
                   onStartGame={(kind) => navigation.navigate('ClubGameStart', { clubId: route.params.clubId, kind })}
                   onStartPlan={(clubName, distance) => navigation.navigate('TrainSetup', { clubId: route.params.clubId, clubName, distance: distance ?? undefined })}
+                  onStartRivalry={() => navigation.navigate('RivalryCreate', { clubId: route.params.clubId })}
                   onOpenPlan={() => navigation.navigate('Train')}
                 />
               )}
@@ -671,6 +719,35 @@ export function RootNavigator() {
                 <RecordingsScreen
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Move'))}
                   onRecord={() => navigation.navigate('Record')}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Rivalry" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <RivalryScreen
+                  rivalryId={route.params.rivalryId}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onRecord={() => navigation.navigate('Record')}
+                  onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="RivalryCreate" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <RivalryCreateScreen
+                  clubId={route.params?.clubId}
+                  onBack={() => navigation.goBack()}
+                  onCreated={(rivalryId) => navigation.replace('Rivalry', { rivalryId })}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="TeamCode" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <TeamCodeScreen
+                  code={route.params?.code}
+                  signedIn
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onJoined={(rivalryId) => navigation.replace('Rivalry', { rivalryId })}
                 />
               )}
             </Stack.Screen>

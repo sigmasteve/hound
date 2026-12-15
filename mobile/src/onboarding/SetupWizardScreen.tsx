@@ -40,6 +40,9 @@ import { askForPush, dismissPushOffer, getPushPermission } from '../notification
 import { notePushAsk } from '../notifications/pushAsk';
 import { UsesPicker, pickedFromUses, usesFromPicked, type UseId } from './UsesStep';
 import { saveMyUses } from './myUses';
+import { STEPS_GROUP } from './UsesStep';
+import { anyRivalryOpen, codePreview, joinWithCode, noteRivalry, normCode, prettyCode, rivalryHex, rivalryState, type CodePreview } from '../rivalries/rivalriesApi';
+import { TextInput } from 'react-native';
 import { useWater } from '../water/WaterContext';
 import { DEFAULT_WATER_GOAL } from '../water/water';
 import { DEFAULT_STEPS_GOAL } from '../goals/GoalsContext';
@@ -65,7 +68,13 @@ import {
 // in a few days.
 // "What will you use Hound for?" (0272) came after About you: one
 // checkbox per part of Hound, each set up as it's ticked.
-type StepId = 'health' | 'about' | 'uses' | 'jump' | 'push' | 'hound';
+// Rivalries (0411): someone a team code or a captain's invite brought in
+// takes the fast lane (Roster3-4 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY):
+// Health and a username only, then straight to their team; the rest is asked
+// later on Today. Someone who signed in with Apple's private email while a
+// rivalry is taking people is asked "Joining a team?" ('team'), since a
+// captain's invite went to their real address.
+type StepId = 'health' | 'about' | 'uses' | 'jump' | 'push' | 'hound' | 'team';
 
 // The welcome wizard (0109_welcome_wizard.sql): one thing at a time
 // instead of a Today full of setup cards. Right after sign-up, and once
@@ -73,14 +82,18 @@ type StepId = 'health' | 'about' | 'uses' | 'jump' | 'push' | 'hound';
 // setting up" (resume) it only shows the steps still left.
 export function SetupWizardScreen({
   resume = false,
+  rivalryId,
   onFinish,
 }: {
   resume?: boolean;
+  // The team a code or an invite put them on: the fast lane.
+  rivalryId?: string;
   // Unused since daily goals moved to Today; kept so callers needn't change.
   onOpenGoals?: () => void;
   // Unused since Jump in only offers challenges open to everyone.
   onCreateChallenge?: (kind: ChallengeKind) => void;
-  onFinish: () => void;
+  // rivalryId: a team joined in the wizard ('team'), to open after.
+  onFinish: (rivalryId?: string) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -93,10 +106,31 @@ export function SetupWizardScreen({
   const [openGlobals, setOpenGlobals] = useState<GlobalChallenge[]>([]);
   // A new account's 3 Globals, ticked (0349); null falls back to Jump in.
   const [picks, setPicks] = useState<{ picks: WelcomePick[]; more: number } | null>(null);
+  // The fast lane's team, for the strip over the steps.
+  const [team, setTeam] = useState<{ side: string; rivalry: string; color: string } | null>(null);
+  const [joinedTeam, setJoinedTeam] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (rivalryId) {
+        const [auth, welcome, st] = await Promise.all([
+          health.getAuthorizationStatus().catch(() => null),
+          getWelcome(),
+          rivalryState(rivalryId).catch(() => null),
+        ]);
+        if (cancelled) return;
+        const side = st?.sides.find((x) => x.id === st.my_side);
+        if (st && side) setTeam({ side: side.name, rivalry: st.name, color: side.color });
+        // Steps & workouts and Games with friends: what a team counts on.
+        if (!(welcome?.uses ?? []).length) saveMyUses([...STEPS_GROUP, 'friends']).catch(() => {});
+        noteRivalry(rivalryId, 'fast_lane');
+        const steps: StepId[] = [];
+        if (auth !== 'authorized') steps.push('health');
+        if (!user?.username || user?.needsName) steps.push('about');
+        setPlan(steps);
+        return;
+      }
       const [auth, status, welcome, globals, push, offered] = await Promise.all([
         health.getAuthorizationStatus().catch(() => null),
         getOnboardingStatus().catch(() => null),
@@ -125,6 +159,11 @@ export function SetupWizardScreen({
       // Notifications, while the phone hasn't been asked (not on web).
       if (push === 'undetermined') steps.push('push');
       if (!resume) steps.push('hound');
+      // Apple's private email: a captain's invite went to the real one.
+      if (!resume && /@privaterelay\.appleid\.com$/i.test(user?.email ?? '') && (await anyRivalryOpen())) {
+        steps.splice(steps.includes('about') ? steps.indexOf('about') + 1 : steps.includes('health') ? 1 : 0, 0, 'team');
+      }
+      if (cancelled) return;
       setPlan(steps);
     })();
     return () => {
@@ -147,8 +186,9 @@ export function SetupWizardScreen({
         }
       })
       .catch(() => {});
-    onFinish();
-  }, [onFinish]);
+    if (rivalryId) noteRivalry(rivalryId, 'fast_done');
+    onFinish(rivalryId ?? joinedTeam);
+  }, [onFinish, rivalryId, joinedTeam]);
 
   // Nothing left to set up (finishing setup with everything done).
   useEffect(() => {
@@ -199,7 +239,24 @@ export function SetupWizardScreen({
         )}
       </View>
 
+      {team ? (
+        <View style={[styles.teamStrip, { borderColor: rivalryHex(team.color) }]}>
+          <View style={[styles.teamDot, { backgroundColor: rivalryHex(team.color) }]} />
+          <Text style={styles.teamText} numberOfLines={1}>
+            You’re on <Text style={{ fontFamily: font.headingSemibold }}>{team.side}</Text> · {team.rivalry}
+          </Text>
+        </View>
+      ) : null}
       {step === 'health' && <HealthStep styles={styles} onNext={next} />}
+      {step === 'team' && (
+        <TeamStep
+          styles={styles}
+          onNext={(rid) => {
+            if (rid) setJoinedTeam(rid);
+            next();
+          }}
+        />
+      )}
       {step === 'about' && <AboutStep styles={styles} onNext={next} />}
       {step === 'uses' && (
         <UsesStep
@@ -256,6 +313,73 @@ function StepPage({
       </ScrollView>
       {footer && <View style={styles.footer}>{footer}</View>}
     </>
+  );
+}
+
+// "Joining a team?" (Code3 of the canvas): only for Apple's private email
+// while a rivalry is taking people. A code joins now; Skip goes on.
+function TeamStep({ styles, onNext }: { styles: Styles; onNext: (rivalryId?: string) => void }) {
+  const { colors } = useTheme();
+  const [code, setCode] = useState('');
+  const [preview, setPreview] = useState<CodePreview | null>(null);
+  const [joining, setJoining] = useState(false);
+  const c = normCode(code);
+  useEffect(() => {
+    if (c.length !== 6) {
+      setPreview(null);
+      return;
+    }
+    let live = true;
+    codePreview(c).then((p) => live && setPreview(p)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [c]);
+  return (
+    <StepPage
+      styles={styles}
+      title="Joining a team?"
+      body="You signed in with Apple’s private email, so we can’t match you to your captain’s invite. Enter the team code they shared, or skip."
+      footer={
+        <Button
+          label={joining ? 'Joining…' : preview ? `Join ${preview.side}` : 'No team, keep going'}
+          block
+          disabled={joining}
+          onPress={async () => {
+            if (!preview) return onNext();
+            setJoining(true);
+            try {
+              const r = await joinWithCode(c);
+              onNext(r.rivalry_id);
+            } catch (e) {
+              Alert.alert('Couldn’t join', e instanceof Error ? e.message : 'Try again.');
+            } finally {
+              setJoining(false);
+            }
+          }}
+        />
+      }
+    >
+      <TextInput
+        value={prettyCode(code)}
+        onChangeText={setCode}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={7}
+        placeholder="ABC-123"
+        placeholderTextColor={withAlpha(colors.text, 0.3)}
+        style={styles.teamCode}
+        accessibilityLabel="Team code"
+      />
+      {preview ? (
+        <View style={[styles.teamStrip, { borderColor: rivalryHex(preview.color), marginHorizontal: 0 }]}>
+          <View style={[styles.teamDot, { backgroundColor: rivalryHex(preview.color) }]} />
+          <Text style={styles.teamText}>
+            <Text style={{ fontFamily: font.headingSemibold }}>{preview.side}</Text> · {preview.rivalry} · {preview.teammates} in
+          </Text>
+        </View>
+      ) : null}
+    </StepPage>
   );
 }
 
@@ -947,6 +1071,10 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
     header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
+    teamStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginHorizontal: 20, marginTop: 8 },
+    teamDot: { width: 10, height: 10, borderRadius: 5 },
+    teamText: { flex: 1, fontSize: 13.5, color: colors.text },
+    teamCode: { fontSize: 26, letterSpacing: 4, fontFamily: font.heading, color: colors.text, borderWidth: 1, borderColor: withAlpha(colors.text, 0.18), borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, marginTop: 8 },
     stepCount: { fontSize: 12, letterSpacing: 0.4, color: withAlpha(colors.text, 0.55) },
     skip: { fontFamily: font.heading, fontSize: 15, color: colors.accentActive },
     page: { padding: 20, paddingTop: 28, gap: 16, alignItems: 'center' },

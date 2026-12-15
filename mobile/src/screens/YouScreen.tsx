@@ -1,4 +1,4 @@
-import React, { Fragment, useCallback, useMemo, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
@@ -22,7 +22,9 @@ import {
   FootprintsIcon,
   InstagramLogoIcon,
   FacebookLogoIcon,
+  FlagBannerIcon,
 } from 'phosphor-react-native';
+import { cachedRivalries, myRivalries, type RivalryRow } from '../rivalries/rivalriesApi';
 import { Avatar } from '../components/Avatar';
 import { Card } from '../components/Card';
 import { ProgressBar } from '../components/ProgressBar';
@@ -78,6 +80,8 @@ export function YouScreen({
   onOpenFastingBoard,
   onOpenSettings,
   onOpenHelp,
+  onOpenTeamCode,
+  onOpenRivalry,
 }: {
   onOpenGoals: () => void;
   onOpenStats: () => void;
@@ -96,6 +100,9 @@ export function YouScreen({
   onOpenFastingBoard: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
+  // Rivalries (0411): your team's page, or Got a team code?
+  onOpenTeamCode?: () => void;
+  onOpenRivalry?: (rivalryId: string) => void;
 }) {
   const { user } = useAuth();
   const health = useHealthProvider();
@@ -106,6 +113,11 @@ export function YouScreen({
 
   // Null until loaded (or if it fails): the numbers just don't show,
   // rather than a guessed 0.
+  const [rivalries, setRivalries] = useState<RivalryRow[] | null>(cachedRivalries());
+  useEffect(() => {
+    if (isSupabaseConfigured) myRivalries().then(setRivalries).catch(() => {});
+  }, []);
+  const rivalry = (rivalries ?? []).find((r) => r.my_side && r.phase !== 'over') ?? null;
   const [houndScore, setHoundScore] = useState<HoundScore | null>(null);
   const [equipped, setEquipped] = useState<EquippedCosmetics | null>(null);
   const [achievementCounts, setAchievementCounts] = useState<{ earned: number; total: number } | null>(null);
@@ -261,6 +273,18 @@ export function YouScreen({
           tone: packFunDetail?.endsWith('live now') ? 'good' : undefined,
           onPress: onOpenPackFun,
         },
+        ...(isSupabaseConfigured && onOpenTeamCode && onOpenRivalry
+          ? [
+              rivalry
+                ? {
+                    label: 'Your team',
+                    Icon: FlagBannerIcon,
+                    detail: `${rivalry.sides.find((x) => x.id === rivalry.my_side)?.name ?? ''} · ${rivalry.name}`,
+                    onPress: () => onOpenRivalry(rivalry.id),
+                  }
+                : { label: 'Join a team', Icon: FlagBannerIcon, detail: 'Got a team code? Your school, club or work', onPress: onOpenTeamCode },
+            ]
+          : []),
       ],
     },
     {

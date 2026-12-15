@@ -40,7 +40,9 @@
           "autoVerify": true,
           "data": [
             { "scheme": "https", "host": "houndchallenge.net", "pathPrefix": "/f/" },
-            { "scheme": "https", "host": "houndchallenge.net", "pathPrefix": "/c/" }
+            { "scheme": "https", "host": "houndchallenge.net", "pathPrefix": "/c/" },
+            { "scheme": "https", "host": "houndchallenge.net", "pathPrefix": "/j/" },
+            { "scheme": "https", "host": "houndchallenge.net", "pathPrefix": "/r/" }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
         }

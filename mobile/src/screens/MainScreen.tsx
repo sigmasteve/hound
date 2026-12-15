@@ -143,6 +143,8 @@ export function MainScreen({ route, navigation }: Props) {
             onOpenFastingBoard={() => navigation.navigate('FastingBoard')}
             onOpenSettings={() => navigation.navigate('Settings')}
             onOpenHelp={() => navigation.navigate('Help')}
+            onOpenTeamCode={() => navigation.navigate('TeamCode')}
+            onOpenRivalry={(rivalryId) => navigation.navigate('Rivalry', { rivalryId })}
           />
         )}
       </View>

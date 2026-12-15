@@ -67,6 +67,7 @@ import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
 import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
 import { RaceAdminCard, raceSummary } from '../components/RaceAdminCard';
 import { RaceCheckAdminCard, raceCheckSummary } from '../components/RaceCheckAdminCard';
+import { RivalriesAdminCard, rivalriesSummary } from '../components/RivalriesAdminCard';
 import { getRecordRepsOverview, recordRepsSummary } from '../record/recordApi';
 import { HAS_3D } from '../health/nativeBuild';
 import { breathlessSummary, getBreathlessOverview } from '../breathless/breathlessApi';
@@ -356,6 +357,7 @@ export function AdminScreen({
   const [recordLine, setRecordLine] = useState<string | null>(null);
   const [raceLine, setRaceLine] = useState<string | null>(null);
   const [raceCheckLine, setRaceCheckLine] = useState<string | null>(null);
+  const [rivalriesLine, setRivalriesLine] = useState<string | null>(null);
   // The Walks fold's line: who walked this week (0161).
   const [walksSummary, setWalksSummary] = useState<string | null>(null);
   // The Garden fold's line: gardens growing (0162).
@@ -1566,6 +1568,13 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="AI plan check" summary={raceCheckLine ?? 'Your hound checks race plans, and a Monday check-in'}>
                     <RaceCheckAdminCard onLoaded={(d) => setRaceCheckLine(raceCheckSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Rivalries" summary={rivalriesLine ?? 'Teams against teams: codes, email invites, the fast lane'}>
+                    <RivalriesAdminCard
+                      onLoaded={(d) => setRivalriesLine(rivalriesSummary(d))}
+                      onCreate={() => navigation.navigate('RivalryCreate')}
+                      onOpen={(rivalryId) => navigation.navigate('Rivalry', { rivalryId })}
+                    />
                   </AdminFold>
                   <AdminFold title="Fasting" summary={fastingLine ?? 'Who fasts, how long, and together'}>
                     <FastingAdminCard onLoaded={(d) => setFastingLine(fastingSummary(d))} />

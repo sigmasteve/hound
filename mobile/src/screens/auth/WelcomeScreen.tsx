@@ -1,13 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppleLogoIcon, EnvelopeSimpleIcon, FacebookLogoIcon, GoogleLogoIcon, PawPrintIcon } from 'phosphor-react-native';
+import { AppleLogoIcon, EnvelopeSimpleIcon, FacebookLogoIcon, GoogleLogoIcon, PawPrintIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { Button } from '../../components/Button';
 import { useTheme } from '../../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../../theme/tokens';
 import { useAuth } from '../../auth/AuthContext';
 import type { AuthProviderId } from '../../auth/types';
+import { getPendingTeam, onPendingTeam, rivalryHex, type PendingTeam } from '../../rivalries/rivalriesApi';
 
 type Busy = Exclude<AuthProviderId, 'email'> | null;
 
@@ -20,9 +21,12 @@ const FACEBOOK_LOGIN_ON = false;
 export function WelcomeScreen({
   onContinueWithEmail,
   onCreateAccount,
+  onTeamCode,
 }: {
   onContinueWithEmail: () => void;
   onCreateAccount: () => void;
+  // Rivalries (0411): "Got a team code?" (Code1 of the canvas).
+  onTeamCode?: () => void;
 }) {
   const { signInWithApple, signInWithGoogle, signInWithFacebook } = useAuth();
   const { colors, text } = useTheme();
@@ -32,6 +36,9 @@ export function WelcomeScreen({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  // A team code entered before signing in: it's used as soon as they're in.
+  const [team, setTeam] = useState<PendingTeam>(getPendingTeam());
+  useEffect(() => onPendingTeam(setTeam), []);
 
   const runProvider = async (provider: Busy, action: () => Promise<void>) => {
     setError(null);
@@ -57,6 +64,15 @@ export function WelcomeScreen({
         <Text style={styles.subtitle}>Fitness with Friends</Text>
         <Text style={styles.tagline}>Turn your step count into a friendly chase.</Text>
       </View>
+
+      {team ? (
+        <View style={[styles.team, { borderColor: rivalryHex(team.color) }]}>
+          <View style={[styles.teamDot, { backgroundColor: rivalryHex(team.color) }]} />
+          <Text style={styles.teamText}>
+            Sign in to join <Text style={{ fontFamily: font.headingSemibold }}>{team.side}</Text> for {team.rivalry}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.providers}>
         {/* iPhone only: Apple requires it there whenever Google or
@@ -108,6 +124,17 @@ export function WelcomeScreen({
       />
 
       {error && <Text style={styles.error}>{error}</Text>}
+
+      {onTeamCode && !team ? (
+        <Pressable onPress={onTeamCode} style={styles.codeCard} accessibilityRole="button" accessibilityLabel="Got a team code?">
+          <UsersThreeIcon size={20} color={colors.accent} weight="bold" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.codeTitle}>Got a team code?</Text>
+            <Text style={styles.codeLine}>Your school, club, church or work is on Hound.</Text>
+          </View>
+          <Text style={styles.codeGo}>›</Text>
+        </Pressable>
+      ) : null}
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>New to Hound? </Text>
@@ -168,6 +195,22 @@ function makeStyles(colors: Palette) {
     dividerLabel: { fontSize: 12, color: withAlpha(colors.text, 0.5) },
     error: { fontSize: 12.5, color: colors.amber, textAlign: 'center' },
     footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 'auto', paddingTop: 12 },
+    team: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 14, padding: 12 },
+    teamDot: { width: 12, height: 12, borderRadius: 6 },
+    teamText: { flex: 1, fontSize: 14, color: colors.text, fontFamily: font.body },
+    codeCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: withAlpha(colors.accent, 0.5),
+      padding: 14,
+      backgroundColor: withAlpha(colors.accent, 0.06),
+    },
+    codeTitle: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
+    codeLine: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
+    codeGo: { fontSize: 20, color: colors.accent },
     footerText: { fontSize: 13, color: withAlpha(colors.text, 0.6), fontFamily: font.body },
   });
 }

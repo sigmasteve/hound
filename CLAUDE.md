@@ -2090,6 +2090,70 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   model, plans checked, flagged, fixes, started with a red, check-ins, eased,
   the cost, what it flags). Deploy with `supabase functions deploy race-check`.
 
+## Rivalries: teams, codes and invites that sign you in
+
+Rivalries (0411; Steve, Dec 2026: "when a user is somehow pre-registered (think
+of inviting a team), then when they log in with email pre-registered, it
+short-circuits the onboarding wizard ... colleges against each other, clubs vs
+clubs (UGA club vs UAB club), school vs school, church vs school, company vs
+company"; "Build rivalries with team codes, average per member scoring";
+Roster1-6 and Code1-4 on claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY;
+`src/rivalries/`). 2 to 8 sides over 3 to 60 days; a side's score is its
+members' average Move points (`move_board_totals`, steps + Move points) from
+the start to today, members with nothing counting 0 (`rivalry_scores`), so a
+12-person church can beat a 40-person company. One side a rivalry.
+
+- Who makes one: an admin (sides can stand alone), or a club's owner or
+  organizer with sides that are clubs they run (`rivalry_create`; Start a
+  rivalry on the club's page, `RivalryCreateScreen`, and on Admin's card). The
+  maker captains every side and a club's organizers captain its side
+  (`rivalry_captains`); joining a club's side joins the club too.
+- Team codes: one a side, six characters (`rivalry_sides.code`), off / on or
+  a new one from the captain (`rivalry_set_code`). "Got a team code?" is on the
+  sign-in screen and You → Join a team (`TeamCodeScreen`): the team shows as
+  the code is typed (`rivalry_code_preview`, callable signed out); signed out,
+  Join keeps the code on the phone (`setPendingCode`) and it's used the moment
+  they're in (`redeemPending` in RootNavigator).
+- Invites by email: the captain pastes a list (`parsePeople`, "Name <email>"
+  a line) on the team's page; an email already on Hound joins at once, the rest
+  wait (`rivalry_invites`, a token each), and an account made with that email,
+  however it signs in, is put on the side as it's made (`rivalry_on_profile`,
+  a trigger on `profiles`). The `rivalry-invite` Edge Function (deploy with
+  `--no-verify-jwt`, Resend's key) emails them in batches (`send`; Nudge
+  re-sends to those not in, once a day) with a button to
+  houndchallenge.net/j/<token>; `signin` makes the account for the invited
+  email and returns a one-time sign-in the app redeems (`verifyOtp`), so a tap
+  signs them in with no password. The tokens never reach a phone
+  (`rivalry_invites_to_send` is service only and checks the caller captains the
+  side), and the link never signs in an account that was on Hound before the
+  invite or an admin's (`rivalry_invite_for_signin`, 'has_account': they sign
+  in as usual and the invite is used after). 30 days, 10 uses
+  (`rivalry_config`). Signed in, the link puts that account on the team
+  (`rivalry_claim_invite`), which covers Apple's private email; the wizard also
+  asks "Joining a team?" for a private-relay email while a rivalry is taking
+  people (the 'team' step).
+- The fast lane: someone a code or an invite brought in gets the welcome
+  wizard's Health and username only (`SetupWizardScreen`'s `rivalryId`; their
+  uses set to Steps & workouts and Games with friends when empty), then their
+  team's page over Today. The rest is asked later on Today.
+- Links: `useRivalryLinks` (`rivalries/rivalryLinks.ts`) handles hound://j/,
+  hound://r/ and houndchallenge.net/j/, /r/ signed in or out. The site's
+  `j.html` / `j.js` serve both (`rivalry_public`, signed out, nothing
+  personal; `vercel.json` rewrites; the AASA lists /j/* and /r/*); Android's
+  intent filters for them are in app.json for the next build.
+- The team's page (`RivalryScreen`): the sides big, today's average and who
+  moved, you for your side and Record a walk, your teammates (names and who's
+  moved today, never their numbers), and for a captain the code (copy, share,
+  on / off, new), Invite by email, Add everyone in the club, who's joined /
+  opened / waiting (Nudge, Remove), and anyone who joined with the code to
+  Match to an invite (`rivalry_match`). Today has a Rivalry section under Your
+  day (`RivalryToday`, closed by default, `OpenKey` 'rivalry'; "UGA leads by
+  420").
+- Admin → Overview → Fitness → Rivalries (`admin_rivalries_overview`,
+  `admin_set_rivalry_config`): the switch, invites sent / opened / joined, new
+  accounts and hours to join, how people came in, the fast lane, each
+  rivalry's sides; Start a rivalry. The privacy policy says so.
+
 ## Test accounts
 
 Uploading an Android build to Google Play runs its pre-launch report: a
