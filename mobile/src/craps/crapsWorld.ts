@@ -411,8 +411,8 @@ function feltTexture(): THREE.DataTexture {
 
 // ── Chips, dice, the puck, the lock and the highlight's frame ──
 
-const CHIP_R = 0.16;
-const CHIP_H = 0.045;
+const CHIP_R = 0.2;
+const CHIP_H = 0.05;
 const CHIP_TONES = [500, 100, 25, 5, 1] as const;
 const CHIP_BASE: Record<number, string> = { 500: '#6b3fb8', 100: '#1c1c22', 25: '#1f8a4c', 5: '#c8322f', 1: '#f1efe8' };
 const CHIP_MARK: Record<number, string> = { 500: '#f6d96b', 100: '#f4f1ea', 25: '#f4f1ea', 5: '#f4f1ea', 1: '#2a5bd7' };
@@ -527,15 +527,33 @@ function roundedBox(s: number, seg: number, r: number): THREE.BufferGeometry {
   const nor = g.attributes.normal as THREE.BufferAttribute;
   const half = 0.5 / n;
   const b = s / 2 - r;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
   const v = new THREE.Vector3();
+  // Each face's (u, v) runs along these axes (BoxGeometry's +x, -x, +y, -y,
+  // +z, -z faces, 36 vertices each here).
+  const AX: [number, number][] = [
+    [2, 1],
+    [2, 1],
+    [0, 2],
+    [0, 2],
+    [0, 1],
+    [0, 1],
+  ];
+  const per = pos.count / 6;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
+    const o = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    const [x, y, z] = o;
     v.set(x - Math.sign(x) * half, y - Math.sign(y) * half, z - Math.sign(z) * half).normalize();
-    pos.setXYZ(i, b * Math.sign(x) + v.x * r, b * Math.sign(y) + v.y * r, b * Math.sign(z) + v.z * r);
+    const nw = [b * Math.sign(x) + v.x * r, b * Math.sign(y) + v.y * r, b * Math.sign(z) + v.z * r];
+    pos.setXYZ(i, nw[0], nw[1], nw[2]);
     nor.setXYZ(i, v.x, v.y, v.z);
+    // The face's picture spread over the moved vertices (pushing them onto
+    // the corners squeezes the flat middle into a sliver of the texture).
+    const [au, av] = AX[Math.floor(i / per)];
+    const fix = (t: number, a: number) => (Math.abs(o[a]) < 1e-6 ? 0.5 : 0.5 + ((t - 0.5) * (nw[a] / s)) / o[a]);
+    uv.setXY(i, fix(uv.getX(i), au), fix(uv.getY(i), av));
   }
+  uv.needsUpdate = true;
   pos.needsUpdate = true;
   nor.needsUpdate = true;
   return g;
@@ -609,7 +627,7 @@ interface Fan {
 const PERSON_FLOOR = -2.6;
 // The camera's lens (degrees, up and down) and how steeply it looks down.
 const FOV = 42;
-const PITCH = 0.78;
+const PITCH = 1.05;
 
 export class CrapsWorld {
   readonly root = new THREE.Group();
@@ -911,11 +929,11 @@ export class CrapsWorld {
     // The stick, in its mouth, reaching over the table, with the hook.
     const stick = new THREE.Group();
     stick.position.set(0, -0.1, 0.42);
-    stick.rotation.x = 0.3;
+    stick.rotation.x = 0.2;
     const wood = this.std('#caa16a', 0.6);
-    const pole = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.022, 0.03, 3.3, 8).rotateX(Math.PI / 2).translate(0, 0, 1.65)), wood);
+    const pole = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.022, 0.03, 2.5, 8).rotateX(Math.PI / 2).translate(0, 0, 1.25)), wood);
     const hook = new THREE.Mesh(this.geo(new THREE.TorusGeometry(0.11, 0.022, 6, 14, Math.PI)), wood);
-    hook.position.set(0, -0.11, 3.3);
+    hook.position.set(0, -0.11, 2.5);
     hook.rotation.y = Math.PI / 2;
     pole.castShadow = hook.castShadow = true;
     stick.add(pole, hook);
@@ -926,8 +944,8 @@ export class CrapsWorld {
 
   private buildCrowd() {
     const rows: [number, number, number][] = [
-      [FL + 2.7, 0, 7],
-      [FL + 4.0, 0.7, 8],
+      [FL + 3.3, 0, 7],
+      [FL + 4.7, 0.8, 8],
     ];
     for (const [z, lift, n] of rows)
       for (let i = 0; i < n; i++) {
@@ -936,7 +954,6 @@ export class CrapsWorld {
         if (lift === 0 && Math.abs(x - wx(1.3)) < 1.0) continue;
         this.fans.push({ x, z: z + (hash(i * 3 + 1) - 0.5) * 0.5, y: lift, ph: hash(i * 31 + z) * 6.28 });
       }
-    for (const sx of [-1, 1]) this.fans.push({ x: sx * (FW / 2 + RAIL.w + 1.0), z: FL - 0.6, y: 0, ph: sx });
     const n = this.fans.length;
     const white = this.std('#ffffff', 0.85);
     this.bodies = new THREE.InstancedMesh(this.geo(new THREE.CapsuleGeometry(0.5, 1.5, 4, 10)), white, n);
@@ -1114,6 +1131,8 @@ export class CrapsWorld {
         this.stacks.set(r.to, st);
       }
     }
+    // The camera heads back now, to watch the chips.
+    if (this.thr?.landSent) this.landedAt = Math.min(this.landedAt, now - 0.35);
     this.payEnd = now + 2.05;
     this.chipsDirty = true;
   }
@@ -1360,7 +1379,7 @@ export class CrapsWorld {
     H.head.rotation.y = -yaw;
     H.head.rotation.x = 0.05 + Math.sin(this.t * 1.3) * 0.03 + k * 0.15;
     H.rig.rotation.x = k * 0.12;
-    this.stick.rotation.x = 0.3 + k * 0.12;
+    this.stick.rotation.x = 0.2 + k * 0.14;
   }
 
   private stepCrowd() {
@@ -1407,7 +1426,8 @@ export class CrapsWorld {
     cam.updateProjectionMatrix();
     const look = new THREE.Vector3(0, 0, FL * 0.5);
     const dir = new THREE.Vector3(0, Math.sin(PITCH), -Math.cos(PITCH));
-    const ox = FW / 2 + RAIL.w;
+    // The rail's outer edge may run off the sides a little.
+    const ox = FW / 2 + RAIL.w * 0.6;
     const pts = [
       new THREE.Vector3(ox, RAIL.top, -RAIL.w),
       new THREE.Vector3(-ox, RAIL.top, -RAIL.w),
@@ -1446,7 +1466,10 @@ export class CrapsWorld {
       else lo = mid;
     }
     const b = box(hi);
-    const wantY = (bottom - top) / h;
+    // The table's near rail on the band's bottom; room to spare goes to the
+    // top (the stickman, the crowd and the sign), not to the rail's wood.
+    const bandBottom = -1 + (2 * bottom) / h + 0.03;
+    const wantY = bandBottom + (b.y1 - b.y0) / 2;
     const cy = (b.y0 + b.y1) / 2;
     const cx = (b.x0 + b.x1) / 2;
     this.rest.pos.copy(cam.position);
@@ -1469,7 +1492,7 @@ export class CrapsWorld {
     if (th && this.camMode === 'follow') {
       const t = this.t - th.t0;
       if (!th.landSent) want = smooth(t / 0.35);
-      else want = 1 - smooth((this.t - this.landedAt - 0.6) / 0.9);
+      else want = 1 - smooth((this.t - this.landedAt - 0.35) / 0.8);
     }
     this.follow = want;
     let px = this.rest.pos.x;
@@ -1484,10 +1507,10 @@ export class CrapsWorld {
       const mx = (a.x + b.x) / 2;
       const mz = (a.z + b.z) / 2;
       this.fLook.lerp(this.v.set(mx * 0.7, 0.15, mz + 0.4), 1 - Math.exp(-10 * (1 / 60)));
-      const fz = Math.min(FL - 4.6, this.fLook.z - 4.4);
+      const fz = Math.min(FL - 6.2, this.fLook.z - 5.6);
       const k = want;
       px = mix(px, this.fLook.x * 0.5, k);
-      py = mix(py, 3.4, k);
+      py = mix(py, 4.6, k);
       pz = mix(pz, fz, k);
       lx = mix(lx, this.fLook.x, k);
       ly = mix(ly, this.fLook.y, k);

@@ -35,7 +35,7 @@ export interface Spot {
 
 // The felt inside the rail, and the rail round it.
 export const FELT = { w: 6.4, l: 10.6 } as const;
-export const RAIL = { w: 0.62, top: 0.78 } as const;
+export const RAIL = { w: 0.62, top: 0.6 } as const;
 
 // Box edges across the felt.
 const X0 = -3.0;
