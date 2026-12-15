@@ -3,6 +3,9 @@
 -- Admin's numbers, and today's old runs started over.
 select plan(31);
 
+-- The day's first-run Bones (0414) would change the balances counted here.
+update public.daily_play_config set enabled = false where id;
+
 select tests.new_user('Boss', true) as boss \gset
 select tests.new_user('Ann') as ann \gset
 update public.profiles set time_zone = 'UTC' where id = :'ann';

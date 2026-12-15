@@ -30,6 +30,7 @@ import { CAUGHT_TREATS, ROOM_SECONDS, SKIP_METERS, type DoorsUsed } from './trai
 import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 import { getTrailTarget, type TrailTarget } from '../rank/moveBoardApi';
 import { localDayKey } from '../challenges/challengeDays';
+import { dailyPlayChanged, useDailyPlayBones, waitingBones } from '../home/dailyPlayBones';
 import {
   countSponsor,
   flushSponsorCounts,
@@ -104,6 +105,12 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
   };
   const [active, setActive] = useState<Partial<Record<GearKey, boolean>>>({});
   const [message, setMessage] = useState({ text: 'Tap Start · run as often as you like', good: false });
+  // 0414: today's first run pays Bones; said before it and as it starts.
+  const [daily, reloadDaily] = useDailyPlayBones();
+  const dailyBones = waitingBones(daily, 'fetch');
+  useEffect(() => {
+    if (dailyBones > 0) setMessage((m) => (m.text.startsWith('Tap Start') ? { text: `Tap Start · today's first run pays ${dailyBones} Bones`, good: false } : m));
+  }, [dailyBones]);
   const [packs, setPacks] = useState(false);
   // Today's runs in a sheet, from the Board button.
   const [boardOpen, setBoardOpen] = useState(false);
@@ -364,7 +371,12 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
       trailRef.current?.start(st.speed, ghost?.seed);
       setPhase('running');
       live.current.phase = 'running';
-      say(ghost ? `Racing ${ghostOf(ghost)}!` : `${kennel?.name ?? 'Your hound'} is off!`, true);
+      const off = ghost ? `Racing ${ghostOf(ghost)}!` : `${kennel?.name ?? 'Your hound'} is off!`;
+      say(dailyBones > 0 ? `+${dailyBones} Bones for today's first run · ${off}` : off, true);
+      if (dailyBones > 0) {
+        reloadDaily();
+        dailyPlayChanged();
+      }
     } catch (e) {
       say(e instanceof Error ? e.message : 'Couldn’t start a run.');
     } finally {

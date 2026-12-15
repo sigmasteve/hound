@@ -13,6 +13,7 @@ import type { HoundProfile } from '../growth/growth';
 import type { FetchState } from '../fetchTrail/fetchApi';
 import { daysOld } from './HoundStrip';
 import { SectionHead, SectionLabel, sectionCard } from './sections';
+import { useDailyPlayBones, waitingBones } from './dailyPlayBones';
 
 // The Kennel and Fetch Trail, two tiles side by side right under Your day
 // (Steve, Dec 2026: "Fetch Trail should be it's own type of tile, ideally
@@ -50,6 +51,19 @@ export function trailTileLine(st: FetchState): string {
   return 'Be the first today';
 }
 
+// "+25" on a game's picture while the day's Bones for playing it wait.
+function BonesWaiting({ bones }: { bones: number }) {
+  return (
+    <View style={pill.wrap}>
+      <Text style={pill.text}>+{bones} Bones</Text>
+    </View>
+  );
+}
+const pill = StyleSheet.create({
+  wrap: { position: 'absolute', left: 6, top: 6, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: '#e0b84f' },
+  text: { fontSize: 11, fontFamily: font.heading, color: '#1b1d29' },
+});
+
 export function KennelTrailPair({
   kennel,
   profile,
@@ -78,6 +92,10 @@ export function KennelTrailPair({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const rank = rankForLevel(levelProgressForXp(kennel.xpTotal).level);
   const moon = useMyMoonLook();
+  // 0414: the day's Bones for a first run or pile, until collected.
+  const [daily] = useDailyPlayBones();
+  const trailBones = waitingBones(daily, 'fetch');
+  const pileBones = waitingBones(daily, 'bone');
   const age = daysOld(profile?.bornOn ?? null);
   const birthday = !!profile?.isBirthday;
   const line = birthday ? 'It’s their birthday!' : age !== null && age < 3 ? `Meet ${kennel.name}` : `${kennel.name} ${MOOD[kennel.mood]}`;
@@ -139,7 +157,7 @@ export function KennelTrailPair({
         onPress={onTrail}
         style={({ pressed }) => [tileStyle, pressed && { opacity: 0.85 }]}
         accessibilityRole="button"
-        accessibilityLabel={`Fetch Trail. ${trailLine}. Take ${kennel.name} for a run`}
+        accessibilityLabel={`Fetch Trail. ${trailLine}.${trailBones > 0 ? ` ${trailBones} Bones for today's first run.` : ''} Take ${kennel.name} for a run`}
       >
         <View style={styles.pic} pointerEvents="none">
           <Svg width="100%" height="100%" viewBox="0 0 170 58" preserveAspectRatio="xMidYMid slice">
@@ -166,6 +184,7 @@ export function KennelTrailPair({
               </SvgText>
             </G>
           </Svg>
+          {trailBones > 0 && <BonesWaiting bones={trailBones} />}
         </View>
         <View style={styles.body}>
           <Text style={styles.name}>Fetch Trail</Text>
@@ -180,10 +199,11 @@ export function KennelTrailPair({
           onPress={bone.onOpen}
           style={({ pressed }) => [tileStyle, pressed && { opacity: 0.85 }]}
           accessibilityRole="button"
-          accessibilityLabel={`Bone Pile. ${bone.line}`}
+          accessibilityLabel={`Bone Pile. ${bone.line}${pileBones > 0 ? `. ${pileBones} Bones for today's first pile` : ''}`}
         >
           <View style={styles.pic} pointerEvents="none">
             <BonePileArt />
+            {pileBones > 0 && <BonesWaiting bones={pileBones} />}
           </View>
           <View style={styles.body}>
             <Text style={styles.name} numberOfLines={1}>
