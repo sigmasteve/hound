@@ -46,6 +46,7 @@ import {
   type PushPermission,
 } from '../notifications/pushPermission';
 import { getBoardPushEnabled, setBoardPushEnabled } from '../rank/moveBoardApi';
+import { getRivalryPushEnabled, setRivalryPushEnabled } from '../rivalries/rivalriesApi';
 
 
 const PROVIDER_LABEL: Record<AuthProviderId, string> = {
@@ -430,6 +431,27 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       getBoardPushEnabled(user.id).then(setBoardPushEnabledState);
     }, [user?.id]),
   );
+  // Rivalries (0413): the lead changing, the evening's standing, the result.
+  const [rivalryPushEnabled, setRivalryPushEnabledState] = useState<boolean | null>(null);
+  const [savingRivalryPush, setSavingRivalryPush] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSupabaseConfigured || !user?.id) return;
+      getRivalryPushEnabled(user.id).then(setRivalryPushEnabledState);
+    }, [user?.id]),
+  );
+  const toggleRivalryPush = async (next: boolean) => {
+    if (!user?.id) return;
+    setSavingRivalryPush(true);
+    try {
+      await setRivalryPushEnabled(user.id, next);
+      setRivalryPushEnabledState(next);
+    } catch (err) {
+      Alert.alert('Rivalries', err instanceof Error ? err.message : 'Something went wrong.');
+    } finally {
+      setSavingRivalryPush(false);
+    }
+  };
   const toggleBoardPush = async (next: boolean) => {
     if (!user?.id) return;
     setSavingBoardPush(true);
@@ -546,7 +568,8 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
     dailyStandingsPushEnabled === true &&
     socialPushEnabled !== false &&
     newsPushEnabled !== false &&
-    boardPushEnabled !== false;
+    boardPushEnabled !== false &&
+    rivalryPushEnabled !== false;
   const allEmailEnabled =
     emailEnabled === true && staleDataEmailEnabled === true && dailyStandingsEmailEnabled === true;
 
@@ -559,6 +582,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       socialPushEnabled !== null ? toggleSocialPush(next) : Promise.resolve(),
       newsPushEnabled !== null ? toggleNewsPush(next) : Promise.resolve(),
       boardPushEnabled !== null ? toggleBoardPush(next) : Promise.resolve(),
+      rivalryPushEnabled !== null ? toggleRivalryPush(next) : Promise.resolve(),
     ]);
     setMasterToggling(null);
   };
@@ -924,6 +948,17 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
                           title: 'Move board & Fetch Trail',
                           sub: 'When someone passes you, and yesterday’s place at 10 AM: at most one of each a day',
                           push: { on: boardPushEnabled, saving: savingBoardPush, toggle: toggleBoardPush },
+                          email: null,
+                        },
+                      ]
+                    : []),
+                  ...(rivalryPushEnabled !== null
+                    ? [
+                        {
+                          key: 'rivalry',
+                          title: 'Rivalries',
+                          sub: 'When the lead changes, your team’s standing in the evening, and the result',
+                          push: { on: rivalryPushEnabled, saving: savingRivalryPush, toggle: toggleRivalryPush },
                           email: null,
                         },
                       ]

@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { CheckIcon, CopyIcon, EnvelopeSimpleIcon, PersonSimpleWalkIcon, ShareNetworkIcon, TrophyIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { CheckIcon, CopyIcon, EnvelopeSimpleIcon, ExportIcon, PersonSimpleWalkIcon, ShareNetworkIcon, TrophyIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { BackRow } from '../components/HomeButton';
@@ -15,6 +17,9 @@ import {
   leaveRivalry,
   matchInvite,
   noteRivalry,
+  noteRivalryShare,
+  rivalryHeadline,
+  rivalryShareCode,
   parsePeople,
   prettyCode,
   removeFromSide,
@@ -49,6 +54,7 @@ export function RivalryScreen({
   const [s, setS] = useState<RivalryState | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [share, setShare] = useState<ShareContent | null>(null);
 
   const load = useCallback(() => {
     return rivalryState(rivalryId)
@@ -84,17 +90,44 @@ export function RivalryScreen({
   const dayLine =
     s.phase === 'upcoming' ? `Starts ${shortDate(s.starts_on)} · ${s.days} days` : ended ? `Finished · ${s.days} days` : `Day ${s.day} of ${s.days}`;
 
+  // The scoreboard as a picture (0413): the sides, who leads, and your
+  // side's code so the QR joins it.
+  const openShare = async () => {
+    const mineCode = await rivalryShareCode(s.id).catch(() => null);
+    const headline = rivalryHeadline(s);
+    setShare({
+      kind: 'rivalry',
+      name: s.name,
+      dayLine: dayLine,
+      headline,
+      sides: [...s.sides]
+        .sort((a, b) => b.total - a.total)
+        .map((x) => ({ name: x.name, color: rivalryHex(x.color), total: x.total, mine: x.id === s.my_side })),
+      side: mineCode?.side ?? mine?.name ?? null,
+      code: mineCode?.code ?? null,
+      line: `${s.name}, ${dayLine.toLowerCase()}: ${headline}.`,
+    });
+  };
+
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
+      {share ? <ShareSheet content={share} onClose={() => setShare(null)} onShared={() => noteRivalryShare(s.id)} /> : null}
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load().finally(() => setRefreshing(false)); }} />}
       >
         <BackRow label="Back" onBack={onBack} />
-        <View style={{ gap: 2 }}>
-          <Text style={styles.kicker}>{dayLine.toUpperCase()}</Text>
-          <Text style={text.h2}>{s.name}</Text>
+        <View style={styles.rowC}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.kicker}>{dayLine.toUpperCase()}</Text>
+            <Text style={text.h2}>{s.name}</Text>
+          </View>
+          {s.phase !== 'cancelled' ? (
+            <Pressable onPress={() => void openShare()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Share the score" hitSlop={6}>
+              <ExportIcon size={18} color={colors.text} />
+            </Pressable>
+          ) : null}
         </View>
         <View style={styles.dayBar}>
           {Array.from({ length: Math.min(s.days, 60) }).map((_, i) => (

@@ -127,6 +127,27 @@ export const rivalryState = (id: string) => rpc<RivalryState>('rivalry_state', {
 export const codePreview = (code: string) => rpc<CodePreview | null>('rivalry_code_preview', { p_code: normCode(code) });
 export const myOrganizedClubs = () =>
   rpc<{ id: string; name: string; color: string; members: number }[]>('rivalry_my_clubs');
+// The share card's code: a member's side and its code while it's on (0413).
+export const rivalryShareCode = (id: string) =>
+  rpc<{ side_id: string; side: string; code: string | null } | null>('rivalry_share', { p_rivalry: id });
+export function noteRivalryShare(id: string): void {
+  if (!supabase) return;
+  Promise.resolve(supabase.rpc('note_rivalry_share', { p_rivalry: id })).catch(() => {});
+}
+
+// The card's words: who leads and by how much, from the viewer's side.
+export function rivalryHeadline(s: { phase: Phase; sides: SideScore[]; my_side: string | null }): string {
+  const sorted = [...s.sides].sort((a, b) => b.total - a.total);
+  const [a, b] = sorted;
+  if (!a || a.total === 0) return s.phase === 'upcoming' ? 'Game on' : 'All square';
+  const gap = Math.round(a.total - (b?.total ?? 0));
+  if (gap === 0) return s.phase === 'over' ? 'A tie!' : 'Dead level';
+  if (s.phase === 'over') return `${a.name} won!`;
+  const mine = s.sides.find((x) => x.id === s.my_side);
+  if (mine && mine.id !== a.id) return `${mine.name} is ${(a.total - mine.total).toLocaleString()} behind`;
+  return `${a.name} leads by ${gap.toLocaleString()}`;
+}
+
 export const anyRivalryOpen = () => rpc<boolean>('rivalry_any_open').catch(() => false);
 
 // ── Joining ──
@@ -290,5 +311,34 @@ export type RivalriesOverview = {
   left: number;
   list: { id: string; name: string; starts_on: string; days: number; phase: Phase; sides: { name: string; color: RivalryColor; members: number; total: number; invited: number; joined: number }[] }[];
 };
+export type RivalryEngagement = {
+  config: { push_lead: boolean; push_evening: boolean; push_final: boolean; evening_hour: number; lead_margin: number };
+  pushes: Record<string, { sent: number; opened: number }>;
+  lead_changes: number;
+  shares: number;
+  sharers: number;
+  push_off: number;
+};
+export const adminRivalryEngagement = () => rpc<RivalryEngagement>('admin_rivalry_engagement');
+export const adminSetRivalryPushes = (p: { lead?: boolean; evening?: boolean; final?: boolean; hour?: number }) =>
+  rpc<RivalryEngagement>('admin_set_rivalry_pushes', {
+    p_lead: p.lead ?? null,
+    p_evening: p.evening ?? null,
+    p_final: p.final ?? null,
+    p_evening_hour: p.hour ?? null,
+  });
+
+// Settings → Notifications → Rivalries (0413).
+export async function getRivalryPushEnabled(userId: string): Promise<boolean | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('profiles').select('alert_rivalry_push_enabled').eq('id', userId).single<{ alert_rivalry_push_enabled: boolean }>();
+  if (error || !data) return null;
+  return data.alert_rivalry_push_enabled;
+}
+export async function setRivalryPushEnabled(userId: string, enabled: boolean): Promise<void> {
+  const { error } = await client().from('profiles').update({ alert_rivalry_push_enabled: enabled }).eq('id', userId);
+  if (error) throw new Error(error.message);
+}
+
 export const adminRivalriesOverview = () => rpc<RivalriesOverview>('admin_rivalries_overview');
 export const adminSetRivalries = (enabled: boolean) => rpc<RivalriesOverview>('admin_set_rivalry_config', { p_enabled: enabled });
