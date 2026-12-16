@@ -130,4 +130,24 @@ export function explain(d1: number, d2: number, pointBefore: number | null, poin
   return `${t} doesn’t settle the Pass Line: you still need a ${pointBefore} before a 7.${pointAfter == null ? '' : ' Place bets and Come bets on that number pay.'}`;
 }
 
+// A bet's name, a come bet on its number too ("Come 6").
+export function spotName(id: string): string {
+  const m = /^(come|dontcome)_(\d+)$/.exec(id);
+  if (m) return `${m[1] === 'come' ? 'Come' : 'Don’t Come'} ${m[2]}`;
+  return (BET_BY_ID as Record<string, BetInfo | undefined>)[id]?.name ?? id;
+}
+
+// What a roll did to each bet, in a few words: "Pass Line +25", "Field −10",
+// "Come moves to 6".
+export function resultWords(results: { bet: string; stake: number; outcome: string; profit: number; to: string | null }[]): string[] {
+  return results.map((r) => {
+    const n = spotName(r.bet);
+    if (r.outcome === 'win') return `${n} +${r.profit}`;
+    if (r.outcome === 'lose') return `${n} −${r.stake}`;
+    if (r.outcome === 'push') return `${n} back`;
+    const to = r.to ? /_(\d+)$/.exec(r.to)?.[1] : null;
+    return to ? `${n} moves to ${to}` : `${n} stays up`;
+  });
+}
+
 export const CHIP_VALUES = [5, 25, 100, 500] as const;

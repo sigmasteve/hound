@@ -17,7 +17,7 @@ import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { ordinal } from '../challenges/lanesApi';
 import { betCraps, getCrapsState, passCrapsDice, rebuyCraps, rollCraps, type CrapsRoll, type CrapsState } from '../challenges/crapsApi';
-import { BETS, BET_BY_ID, CHIP_VALUES, LEVELS, callFor, canPlace, explain, levelName, oddsPays, type BetId } from '../craps/rules';
+import { BETS, BET_BY_ID, CHIP_VALUES, LEVELS, callFor, canPlace, explain, levelName, oddsPays, resultWords, type BetId } from '../craps/rules';
 import { CRAPS_HOW_TO } from '../craps/howTo';
 import type { Craps3DProps, CrapsHandle } from '../craps/Craps3D';
 import type { SpotId } from '../craps/layout';
@@ -82,6 +82,14 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
   const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (safety.current) clearTimeout(safety.current); }, []);
   const [banner, setBanner] = useState<{ text: string; tone: 'win' | 'lose' | 'plain' } | null>(null);
+  // The roll's result, big on the table for a moment (Steve, Dec 2026: "I
+  // rolled a 11 ... didn't tell me I won"): WIN +25, LOSE −25, PUSH.
+  const [flash, setFlash] = useState<{ big: string; call: string; tone: 'win' | 'lose' | 'plain'; key: number } | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash((f) => (f && f.key === flash.key ? null : f)), 2200);
+    return () => clearTimeout(t);
+  }, [flash]);
   const [lesson, setLesson] = useState<string | null>(null);
   const [boardOpen, setBoardOpen] = useState(false);
   const [levelsOpen, setLevelsOpen] = useState(false);
@@ -193,6 +201,20 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
     if (!ready || rolling) return;
     world.current?.setStakes(shown as Partial<Record<SpotId, number>>);
   }, [ready, shown, rolling]);
+  // The bet to make next glows: the Pass Line on a come-out with nothing
+  // down, then Odds behind it once there's a point.
+  const guide: SpotId | null =
+    !s || !s.canPlay || rolling
+      ? null
+      : s.point == null && !shown.pass && !shown.dontpass
+        ? 'pass'
+        : s.point != null && (shown.pass ?? 0) > 0 && !shown.pass_odds && s.unlocked.includes('pass_odds')
+          ? 'pass_odds'
+          : null;
+  useEffect(() => {
+    if (!ready) return;
+    world.current?.highlight(guide);
+  }, [ready, guide]);
 
   const placeOn = (bet: BetId, amount = chip) => {
     if (!s) return;
@@ -250,6 +272,12 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
   const say = (text: string, tone: 'win' | 'lose' | 'plain') => {
     setBanner({ text, tone });
   };
+  // A message fades on its own (a roll's result stays a little longer).
+  useEffect(() => {
+    if (!banner) return;
+    const t = setTimeout(() => setBanner((b) => (b === banner ? null : b)), banner.tone === 'plain' ? 3000 : 4500);
+    return () => clearTimeout(t);
+  }, [banner]);
 
   const roll = async (flick: { power: number; angle: number } | null) => {
     if (!s || rolling || !ready) return;
@@ -299,9 +327,21 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
       const lost = r.results.filter((x) => x.outcome === 'lose').reduce((a, x) => a + x.stake, 0);
       const call = (rollBy.current ? `${rollBy.current}: ` : '') + callFor(r.d1, r.d2, r.pointBefore);
       const passed = r.dicePassed && r.shooterName ? ` · the dice go to ${r.shooterName.split(' ')[0]}` : '';
+      const each = resultWords(r.results);
+      const pushed = r.results.some((x) => x.outcome === 'push');
+      const net = won - lost;
+      const tone = net > 0 ? 'win' : net < 0 ? 'lose' : 'plain';
+      setFlash({
+        big: net > 0 ? `WIN +${net}` : net < 0 ? `LOSE −${-net}` : won > 0 ? 'EVEN' : pushed || r.secondWindUsed ? 'PUSH' : r.results.length ? 'NO DECISION' : `${r.total}`,
+        call,
+        tone,
+        key: Date.now(),
+      });
       say(
-        (won > 0 ? `${call} · +${won}` : lost > 0 && !r.secondWindUsed ? `${call} · −${lost}` : r.secondWindUsed ? `${call} · Second wind saved your Pass Line` : call) + passed,
-        won > lost ? 'win' : lost > 0 ? 'lose' : 'plain',
+        (each.length ? `${call} · ${each.slice(0, 3).join(' · ')}${each.length > 3 ? ` · +${each.length - 3} more` : ''}` : call) +
+          (r.secondWindUsed ? ' · Second wind saved your Pass Line' : '') +
+          passed,
+        tone,
       );
       if (won > 0) {
         buzz('success');
@@ -528,17 +568,30 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
           ))}
           {!howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ marginLeft: 6 }} />}
         </View>
-        {banner && (
-          <Pressable onPress={() => setBanner(null)} style={[styles.banner, banner.tone === 'win' ? styles.bannerWin : banner.tone === 'lose' ? styles.bannerLose : null]}>
-            <Text style={styles.bannerText}>{banner.text}</Text>
-          </Pressable>
+        {flash && (
+          <View style={styles.flashWrap} pointerEvents="none">
+            <View style={[styles.flash, flash.tone === 'win' ? styles.flashWin : flash.tone === 'lose' ? styles.flashLose : null]}>
+              <Text style={styles.flashBig}>{flash.big}</Text>
+              <Text style={styles.flashCall} numberOfLines={1}>
+                {flash.call}
+              </Text>
+            </View>
+          </View>
         )}
         {!ready && <ActivityIndicator style={StyleSheet.absoluteFill} color="#fff" />}
         {howTo.open && <HowToPlayCard guide={CRAPS_HOW_TO} onClose={howTo.close} />}
       </View>
 
       <View style={styles.under}>
-        {s.options.training && (
+        {/* Messages sit under the table, never over the felt (Steve, Dec 2026:
+            the box covered the Pass Line and didn't go away). */}
+        {banner ? (
+          <Pressable onPress={() => setBanner(null)} style={[styles.banner, banner.tone === 'win' ? styles.bannerWin : banner.tone === 'lose' ? styles.bannerLose : null]}>
+            <Text style={styles.bannerText} numberOfLines={2}>
+              {banner.text}
+            </Text>
+          </Pressable>
+        ) : s.options.training && (
           <Text style={styles.lesson} numberOfLines={3}>
             {lesson ??
               (!myRoll && point == null
@@ -609,7 +662,11 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
             </Pressable>
           )}
         </View>
-        {pendingTotal === 0 && onTableAfter === 0 && !rolling && <Text style={styles.small}>Tap a chip, then a spot on the felt. Hold a spot to take a bet down.</Text>}
+        {pendingTotal === 0 && onTableAfter === 0 && !rolling && (
+          <Text style={styles.small}>
+            {guide === 'pass' ? 'Tap a chip, then the glowing Pass Line. Locked spots open in your next Craps games.' : 'Tap a chip, then a spot on the felt. Hold a spot to take a bet down.'}
+          </Text>
+        )}
       </View>
 
       <View style={styles.pinned}>
@@ -726,10 +783,16 @@ function makeStyles(colors: Palette) {
     pillText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 12.5 },
     rollChip: { minWidth: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(18,20,32,0.85)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
     rollText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 12 },
-    banner: { position: 'absolute', left: 16, right: 16, bottom: 14, alignSelf: 'center', alignItems: 'center', backgroundColor: 'rgba(18,20,32,0.9)', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)' },
+    banner: { alignItems: 'center', backgroundColor: 'rgba(18,20,32,0.92)', borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)' },
     bannerWin: { borderColor: '#7fd39b' },
+    flashWrap: { position: 'absolute', left: 0, right: 0, top: '22%', alignItems: 'center' },
+    flash: { alignItems: 'center', paddingHorizontal: 22, paddingVertical: 10, borderRadius: 18, backgroundColor: 'rgba(18,20,32,0.88)', borderWidth: 2.5, borderColor: 'rgba(255,255,255,0.35)' },
+    flashWin: { backgroundColor: 'rgba(28,120,70,0.92)', borderColor: '#7fd39b' },
+    flashLose: { backgroundColor: 'rgba(150,40,40,0.92)', borderColor: '#f08a8a' },
+    flashBig: { color: '#fff', fontFamily: font.heading, fontSize: 34, letterSpacing: 1 },
+    flashCall: { color: 'rgba(255,255,255,0.9)', fontFamily: font.headingSemibold, fontSize: 14 },
     bannerLose: { borderColor: '#e06c6c' },
-    bannerText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 16, textAlign: 'center' },
+    bannerText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 14.5, textAlign: 'center' },
     under: { paddingHorizontal: 14, paddingTop: 8, gap: 7 },
     lesson: { fontSize: 13, lineHeight: 18, color: colors.text, backgroundColor: withAlpha(colors.green, 0.12), borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
     perks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
