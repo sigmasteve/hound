@@ -344,18 +344,48 @@ a.new-item:hover { background: rgba(22, 24, 38, 0.8); }
   gap: 12px;
 }
 .cat {
-  display: block;
+  /* Each card is a link down to its section (Steve, Dec 2026: "make these more
+     obvious that they are links to click"): its colour round the edge and in a
+     faint wash, an arrow in the corner, "See ... ↓" at the foot, a press. */
+  --c: #9184d9;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   padding: 16px;
   border-radius: 18px;
   background: var(--surface);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 65%), var(--surface);
   color: var(--text);
   text-decoration: none;
-  box-shadow: inset 0 0 0 1px rgba(233, 233, 237, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(233, 233, 237, 0.12);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 45%, transparent);
+  transition: transform 0.12s ease, background-color 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.cat:hover { background: #2a2c3b; }
-.cat-dot { display: block; width: 12px; height: 12px; border-radius: 50%; margin-bottom: 10px; }
-.cat h3 { margin: 0 0 4px; font-size: 17px; font-weight: 800; }
+.cat:hover { background-color: #2a2c3b; box-shadow: inset 0 0 0 1.5px var(--c); }
+.cat:active { transform: scale(0.97); }
+.cat-dot { display: block; width: 12px; height: 12px; border-radius: 50%; margin-bottom: 10px; background: var(--c); }
+.cat-go {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  padding-bottom: 2px;
+  box-sizing: border-box;
+  color: var(--c);
+  background: rgba(233, 233, 237, 0.08);
+  background: color-mix(in srgb, var(--c) 20%, transparent);
+}
+.cat h3 { margin: 0 0 4px; padding-right: 30px; font-size: 17px; font-weight: 800; }
 .cat p { margin: 0; font-size: 13.5px; line-height: 1.4; color: rgba(233, 233, 237, 0.65); }
+.cat-more { margin-top: auto; padding-top: 10px; font-size: 13.5px; font-weight: 800; color: var(--c); }
 
 .cat-section { padding-top: 56px; scroll-margin-top: 8px; }
 .cat-section + .cat-section { border-top: 1px solid rgba(233, 233, 237, 0.07); }
