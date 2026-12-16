@@ -11,7 +11,10 @@ select is((select time_zone from public.profiles where id = :'ann'), null, 'A zo
 update public.profiles set time_zone = 'Europe/London' where id = :'ann';
 select is((select time_zone from public.profiles where id = :'ann'), 'Europe/London', 'A changed zone is kept');
 
--- A Move points challenge and a day with a workout.
+-- A Move points challenge and a day with a workout. The workouts are an hour
+-- back, so in the first hours after London's midnight they'd fall on
+-- yesterday: then the day is Tokyo's (mid-morning), never just past midnight.
+update public.profiles set time_zone = case when extract(hour from now() at time zone 'Europe/London') < 2 then 'Asia/Tokyo' else 'Europe/London' end where id = :'ann';
 insert into public.challenges (id, name, kind, created_by, starts_at, ends_at, duration_days, counts)
   values ('00000000-0000-0000-0000-0000000f0408', 'Move race', 'steps', :'ann', now() - interval '3 days', now() + interval '4 days', 7, 'move');
 insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000f0408', :'ann');
