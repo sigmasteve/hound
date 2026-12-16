@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { HoundMark } from '../../brand/HoundMark';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppleLogoIcon, EnvelopeSimpleIcon, FacebookLogoIcon, GoogleLogoIcon, PawPrintIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { AppleLogoIcon, EnvelopeSimpleIcon, FacebookLogoIcon, GoogleLogoIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { Button } from '../../components/Button';
 import { useTheme } from '../../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../../theme/tokens';
@@ -58,7 +59,7 @@ export function WelcomeScreen({
     <View style={[styles.container, { paddingBottom: 24 + insets.bottom }]}>
       <View style={styles.hero}>
         <View style={styles.badge}>
-          <PawPrintIcon size={30} color={colors.accent} weight="fill" />
+          <HoundMark size={34} />
         </View>
         <Text style={[text.h2, styles.title]}>Hound</Text>
         <Text style={styles.subtitle}>Fitness with Friends</Text>

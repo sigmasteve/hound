@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { HoundMark } from '../brand/HoundMark';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
-import { AndroidLogoIcon, AppleLogoIcon, ArrowsClockwiseIcon, PawPrintIcon } from 'phosphor-react-native';
+import { AndroidLogoIcon, AppleLogoIcon, ArrowsClockwiseIcon } from 'phosphor-react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataSourcesCard } from '../components/DataSourcesCard';
@@ -105,7 +106,7 @@ export function ConnectScreen({
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.badge}>
-        <PawPrintIcon size={26} color={colors.accent} weight="fill" />
+        <HoundMark size={30} />
       </View>
       <Text style={[text.h2, styles.title]}>{title}</Text>
       <Text style={styles.body}>
