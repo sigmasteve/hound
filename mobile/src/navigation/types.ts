@@ -152,6 +152,8 @@ export type RootStackParamList = {
   // The 3-Point Contest (0382): a round round the arc.
   ThreePt: { challengeId: string };
   Dunk: { challengeId: string };
+  // Hound Craps' table (0417).
+  Craps: { challengeId: string };
   // Hound Pinball's table, in 3D (0353).
   Pinball: { challengeId: string };
   // Hound Range's bay (0365).

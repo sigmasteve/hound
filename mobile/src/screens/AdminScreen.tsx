@@ -173,6 +173,8 @@ import { ThreePtAdminCard } from '../components/ThreePtAdminCard';
 import { getThreePtOverview, threePtSummary } from '../challenges/threeptApi';
 import { DunkAdminCard } from '../components/DunkAdminCard';
 import { dunkSummary, getDunkOverview } from '../challenges/dunkApi';
+import { CrapsAdminCard } from '../components/CrapsAdminCard';
+import { crapsSummary, getCrapsOverview } from '../challenges/crapsApi';
 import { getFetchOverview, fetchSummary, getGhostOverview, ghostSummary } from '../fetchTrail/fetchApi';
 import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
@@ -411,6 +413,7 @@ export function AdminScreen({
   const [netsLine, setNetsLine] = useState<string | null>(null);
   const [threePtLine, setThreePtLine] = useState<string | null>(null);
   const [dunkLine, setDunkLine] = useState<string | null>(null);
+  const [crapsLine, setCrapsLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
   const [boneLine, setBoneLine] = useState<string | null>(null);
   const [dailyPlayLine, setDailyPlayLine] = useState<string | null>(null);
@@ -610,6 +613,9 @@ export function AdminScreen({
         .catch(() => {});
       getDunkOverview()
         .then((o) => o && setDunkLine(dunkSummary(o)))
+        .catch(() => {});
+      getCrapsOverview()
+        .then((o) => o && setCrapsLine(crapsSummary(o)))
         .catch(() => {});
       getFetchOverview()
         .then((o) => o && setFetchLine(fetchSummary(o)))
@@ -1525,6 +1531,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Hound Dunk" summary={dunkLine ?? 'Rounds, each dunk made, the dunk of the day and the sponsor’s car'}>
                     <DunkAdminCard onChanged={(o) => setDunkLine(dunkSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Craps" summary={crapsLine ?? 'Rolls, every bet won and lost, levels and where the chips came from'}>
+                    <CrapsAdminCard onChanged={(o) => setCrapsLine(crapsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Walk Around the World" summary={worldLine ?? 'The pack round the globe, laps and records'}>
                     <WorldAdminCard onChanged={(o) => setWorldLine(worldSummary(o))} />

@@ -534,6 +534,46 @@ hood), and their message after a round. Admin → Overview → Games → Hound D
 (`admin_dunk_overview`: each game, rounds, each dunk tried / made / average,
 take-offs, the dunk of the day, the perks, the car; the numbers to change).
 
+Hound Craps (0416/0417, `CrapsScreen.tsx`, kind `craps`; Steve, Dec 2026: "I
+just learned how to play the game of Craps in Las Vegas last week ... With Paw
+Coins as the currency and move points give you tokens"; "Solo/Global first to
+test, friends' a fast follow ... Option to have chips reset or continue all
+week ... Each new instance of a Craps game should unlock ... a switch for any
+bet ... Just 3D only"; "Bones and paw coins for top 10 in global ... Give an
+option for morning top-up"; mock-up Cr1-Cr7 on
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY) is a real craps table in 3D only, on
+a 1.3.0 build (`HAS_3D`; older builds see the board and Update Hound), a Global
+or Just me (Create → Play it yourself); the friends' table, a shared shooter,
+is the next batch. The chips are the game's own, like Roulette and Slots:
+`start_chips` (500) to start, +50 per 1,000 of today's Move points up to 500 a
+day, and out of chips a rebuy of 100 per 1,000 Move points today; nothing takes
+Bones, money or wallet Paw Coins in, and a Global pays out only by place
+(Bones 500/300/200 and 100 for 4th-10th, Paw Coins 1000/600/400 and 200 for
+4th-10th, to the Prize Counter's wallet). The board is chips won: chips in
+hand and on the table less every chip given. Create's options
+(`craps_set_options`, locked after the first roll but Training): Chips Fresh
+each day (yesterday's net banked) or Carry all week (one bankroll), with a
+Morning top-up to 200 for Carry all week; Bets Unlock as you play or Any bet;
+Training (the call and each roll explained under the table). Levels
+(`craps/rules.ts`'s `LEVELS`, the server's the same): your level in a game is
+how many Craps games you've joined, this one counted, up to 5, so each new
+game opens more of the table whether the last one was finished or not: Rookie
+Pass Line and Odds, Regular Field and Place 6 & 8, Pro Come, Don't Pass and
+Don't Come, High roller Hardways and the other Place bets, Pit boss the
+one-roll bets. The bet ids, payouts and timing are shared (`rules.ts`'s
+`BETS`, `craps_roll`: change them together); the server rolls fair random dice
+and resolves every bet, and the phone only shows it. Move-point perks: 1,500
+cardio is Second wind (the day's first seven-out keeps your Pass Line), 1,500
+strength High roller (Odds to 5×, 200 a spot). All `craps_config`, Admin's. On
+the table (`craps/crapsWorld.ts` behind `Craps3D.tsx`'s lazy require; the
+spots in `craps/layout.ts`): tap a chip then a spot to bet, hold a spot to
+take a Place, Hardway or Odds bet down, flick up the felt (or Roll) to throw;
+the dice bounce off the back wall, the chips slide to and from the bank, and
+the puck says the point. Up next shows a game with chips and no roll yet today.
+Admin → Overview → Games → Hound Craps (`admin_craps_overview`: each game, rolls,
+every bet placed, won and lost, levels, where the chips came from, rebuys,
+top-ups, the perks, what was paid; the numbers to change).
+
 Hound Roulette's wheel (0236, `RouletteScreen.tsx`) is a flat wheel, not
 a field: the server picks the slot (`roulette_segment`, seeded) and the
 wheel only turns to it, so the slots' order in `challenges/roulette.ts`
@@ -800,7 +840,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess, the 3-Point Contest and Hound Dunk) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess, the 3-Point Contest, Hound Dunk and Hound Craps) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -1473,7 +1513,7 @@ challenge's own sponsor (0111/0203).
 ## The leaderboard from inside a game
 
 The newer games (Kennel Lanes, Hound Pinball, Hound Range, Putt-Putt, Ramp
-Roll, Breakaway, Cricket Nets, the 3-Point Contest, Hound Dunk) open their board over the game (Steve, Dec 2026: "How do I
+Roll, Breakaway, Cricket Nets, the 3-Point Contest, Hound Dunk, Hound Craps) open their board over the game (Steve, Dec 2026: "How do I
 see the leaderboard from these screens ... unless you go in through
 challenges"): the place on the game's strip ("3rd of 30") is a button with
 "Board ›" (`BoardButton` in `components/GameBoard.tsx`), opening
@@ -1508,7 +1548,7 @@ Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
 have one, and Hound Chess (`chess3d/howTo.tsx`, in a game) and the 3-Point Contest
 (`threept/howTo.tsx`, over the court before a round), and Hound Dunk (`dunk/howTo.tsx`,
-over the court while ready). Steve: every new interactive game gets one.
+over the court while ready), and Hound Craps (`craps/howTo.tsx`, over the table). Steve: every new interactive game gets one.
 
 ## Miles challenges
 
