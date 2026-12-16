@@ -257,7 +257,11 @@ build (`HAS_3D`) by default, a 3D switch in the header kept on the phone
 gym's half court in feet (`geom.ts`: x = u × 25, z = v × 47 from the
 baseline, the rim 10 ft up over `BASKET_V`), the wood floor and its lines,
 the painted lane, the basket with its glass, rim and a net a swish shakes,
-the stand behind the basket full of fans, the scoreboard hung over the
+the stand behind the basket full of fans (people, not eggs: Steve, Dec 2026,
+after the craps crowd; `three/crowd.ts`'s `Crowd`, the craps figure built
+low-poly, seated or on their feet with arms up for a cheer, instanced a part at a
+time so a stand is ten draws; the 3-Point Contest and Hound Dunk's side stand use
+it too), the scoreboard hung over the
 baseline with both players' letters in dots, the bench, the day's chair,
 the rafters' catwalk; the lot and the roof are a street scene of their own
 (`EXT`: the gym's brick wall and lit window with a hoop inside, the HOUND

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Crowd, type Seat } from '../three/crowd';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { drawSign } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
@@ -82,6 +83,9 @@ const HORSE_BANNERS: [string, string][] = [
   ['H-O-R-S-E', '#c8102e'],
 ];
 
+// A fan's height, feet.
+export const FAN_FT = 5.6;
+
 export class HorseWorld {
   readonly root = new THREE.Group();
   readonly sky = '#1b2236';
@@ -101,8 +105,8 @@ export class HorseWorld {
   protected ghostKey = '';
   protected boardPlanes: THREE.Mesh[] = [];
   protected boardKey = '';
-  protected fans!: THREE.InstancedMesh;
-  protected fanBase: { x: number; y: number; z: number; k: number }[] = [];
+  // The people in the stand behind the basket (three/crowd.ts).
+  protected crowd!: Crowd;
   protected cheer = 0;
   protected flightKey = '';
   protected landed = false;
@@ -383,28 +387,17 @@ export class HorseWorld {
       b.receiveShadow = true;
       this.root.add(b);
     }
-    const cols = ['#e5484d', '#ffd24a', '#7fe8ff', '#f2f1f8', '#8fe36b', '#b98cff', '#f08a24', '#6b4ad6'];
-    const n = 12 * 30;
-    this.fans = new THREE.InstancedMesh(new THREE.SphereGeometry(0.7, 8, 6), std('#ffffff', 0.7), n);
-    let i = 0;
+    // People, a seat each, a little back on the step so their feet hang over.
+    const seats: Seat[] = [];
     for (let r = 0; r < 12; r++)
-      for (let c = 0; c < 30; c++) {
-        this.fanBase.push({ x: -37 + c * 2.5 + (r % 2) * 1.2, y: 1.9 * (r + 1) + 1.2, z: -10 - r * 3, k: ((c * 7 + r * 13) % 17) / 2.7 });
-        this.fans.setColorAt(i++, new THREE.Color(cols[(c * 7 + r * 3) % cols.length]));
-      }
-    this.root.add(this.fans);
-    this.placeFans(0);
+      for (let c = 0; c < 30; c++) seats.push({ x: -37 + c * 2.5 + (r % 2) * 1.2, y: 1.9 * (r + 1), z: -10 - r * 3 - 0.6, yaw: 0 });
+    this.crowd = new Crowd(seats, FAN_FT);
+    this.root.add(this.crowd.group);
   }
 
+  // On their feet with their arms up while jump > 0.
   protected placeFans(jump: number) {
-    this.fanBase.forEach((f, i) => {
-      const y = f.y + (jump > 0 ? Math.abs(Math.sin(this.t * 11 + f.k)) * 1.2 : Math.abs(Math.sin(this.t * 1.5 + f.k)) * 0.1);
-      this.dummy.position.set(f.x, y, f.z);
-      this.dummy.scale.set(1, 1.4, 1);
-      this.dummy.updateMatrix();
-      this.fans.setMatrixAt(i, this.dummy.matrix);
-    });
-    this.fans.instanceMatrix.needsUpdate = true;
+    this.crowd.update(this.t, jump > 0 ? () => true : null);
   }
 
   // The street (Steve, Dec 2026: "more texture, lanes on parking lot,

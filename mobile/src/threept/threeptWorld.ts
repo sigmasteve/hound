@@ -446,15 +446,7 @@ export class ThreePtWorld extends HorseWorld {
   }
 
   private fansCheer() {
-    this.fanBase.forEach((f, i) => {
-      const up = this.cheerT > 0 && hash(i) < this.cheerFrac;
-      const y = f.y + (up ? Math.abs(Math.sin(this.t * 11 + f.k)) * 1.3 : Math.abs(Math.sin(this.t * 1.5 + f.k)) * 0.1);
-      this.dummy.position.set(f.x, y, f.z);
-      this.dummy.scale.set(1, 1.4, 1);
-      this.dummy.updateMatrix();
-      this.fans.setMatrixAt(i, this.dummy.matrix);
-    });
-    this.fans.instanceMatrix.needsUpdate = true;
+    this.crowd.update(this.t, this.cheerT > 0 ? (i) => hash(i) < this.cheerFrac : null);
   }
 
   step(dt: number, camera: THREE.PerspectiveCamera, view: ThreePtView | HorseView3D, w: number, h: number) {
