@@ -93,6 +93,7 @@ export type ChallengeKind =
   | 'nets'
   | 'threept'
   | 'dunk'
+  | 'craps'
   | 'bout'
   | 'titlebout'
   | 'roulette'
@@ -379,6 +380,14 @@ export const CHALLENGE_TYPES: {
     tint: '#3a1d5c',
     iconColor: '#e2c8ff',
   },
+  // A Global or just you (0417_hound_craps.sql): craps in 3D.
+  {
+    id: 'craps',
+    name: 'Hound Craps',
+    desc: 'Craps in 3D on Hound 1.3.0. A stack of chips to start and Move points add more: bet the Pass Line, back it with Odds, flick the dice down the table. Your first game is Pass and Odds, and each new Craps game opens more of the table, or turn on Any bet. Chips fresh each day or one bankroll all week. Chips only: nothing here takes Bones or money.',
+    tint: '#123b2a',
+    iconColor: '#bff0d2',
+  },
   // Global only (0227_titlebout.sql): a Global Hound Bout for the belt.
   {
     id: 'titlebout',
@@ -456,7 +465,7 @@ export const CHALLENGE_GROUPS: {
   sub: string;
   sections: { title?: string; kinds: ChallengeKind[] }[];
 }[] = [
-  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'range', 'dunk', 'ramproll', 'pinball', 'hoops', 'baseball', 'horse'] }] },
+  { id: 'play', label: 'Play it yourself', chip: 'Play it yourself', sub: 'Your steps earn the shots. You aim, time it and let it go.', sections: [{ kinds: ['golf', 'puttputt', 'range', 'dunk', 'craps', 'ramproll', 'pinball', 'hoops', 'baseball', 'horse'] }] },
   { id: 'one', label: 'One on one', chip: '1 on 1', sub: 'You against one friend, turn by turn.', sections: [{ kinds: ['chess', 'tictacgo', 'rally', 'bout', 'pinball'] }] },
   {
     id: 'group',

@@ -239,6 +239,10 @@ export function toChallengeCard(
     // The rounds live in threept_rounds, on the detail screen.
     stat = '25';
     statLabel = 'balls in 60 s · best round a day counts';
+  } else if (challenge.kind === 'craps') {
+    // The table lives in craps_players, on the detail screen.
+    stat = '500';
+    statLabel = 'chips to start · Move points add more';
   } else if (challenge.kind === 'dunk') {
     // The rounds live in dunk_rounds, on the detail screen.
     stat = '3';

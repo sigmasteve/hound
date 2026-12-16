@@ -172,6 +172,7 @@ import { getNetsBoard, getNetsState, oversReady as netsOversReady } from '../cha
 import { NetsPreview, netsHeadline, type PrimaryNets } from '../home/NetsPreview';
 import { ThreePtPreview, threePtHeadline, type PrimaryThreePt } from '../home/ThreePtPreview';
 import { getDunkBoard, getDunkState, roundsReady as dunkRoundsReady } from '../challenges/dunkApi';
+import { getCrapsState } from '../challenges/crapsApi';
 import { DunkPreview, dunkHeadline, type PrimaryDunk } from '../home/DunkPreview';
 import { BreakawayPreview, breakawayHeadline, type PrimaryBreakaway } from '../home/BreakawayPreview';
 import { HAS_3D } from '../health/nativeBuild';
@@ -2974,6 +2975,17 @@ export function HomeScreen({
                 .catch(() => 0),
             ]),
         );
+        // Hound Craps (0417): chips in hand and no roll yet today (3D only).
+        const crapsEntriesP = Promise.all(
+          activeResults
+            .filter((r) => HAS_3D && r.challenge.kind === 'craps')
+            .map(async (r): Promise<readonly [string, number]> => [
+              r.challenge.id,
+              await getCrapsState(r.challenge.id)
+                .then((s) => (s.canPlay && s.rollsToday === 0 ? s.chips : 0))
+                .catch(() => 0),
+            ]),
+        );
         // Bullseye (0249): arrows ready to shoot.
         const bullseyeEntriesP = Promise.all(
           activeResults
@@ -3130,6 +3142,7 @@ export function HomeScreen({
         const netsMap = new Map((await netsEntriesP).filter(([, n]) => n > 0));
         const threeptMap = new Map((await threeptEntriesP).filter(([, n]) => n > 0));
         const dunkMap = new Map((await dunkEntriesP).filter(([, n]) => n > 0));
+        const crapsMap = new Map((await crapsEntriesP).filter(([, n]) => n > 0));
         const pinballMap = new Map((await pinballEntriesP).filter(([, n]) => n > 0));
         const rangeMap = new Map((await rangeEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
@@ -3177,6 +3190,7 @@ export function HomeScreen({
             netsReady: netsMap,
             threeptReady: threeptMap,
             dunkReady: dunkMap,
+            crapsReady: crapsMap,
             pinballReady: pinballMap,
             rangeReady: rangeMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),

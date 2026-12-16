@@ -173,6 +173,8 @@ import { getThreePtState, type ThreePtPrizes, type ThreePtState } from '../chall
 import { ThreePtCard, threePtPrizeRows } from '../components/ThreePtCard';
 import { getDunkState, type DunkPrizes, type DunkState } from '../challenges/dunkApi';
 import { DunkCard, dunkPrizeRows } from '../components/DunkCard';
+import { getCrapsState, type CrapsPrizes, type CrapsState } from '../challenges/crapsApi';
+import { CrapsCard, crapsPrizeRows } from '../components/CrapsCard';
 import { ClubGameStrip } from '../clubs/ClubGameStrip';
 import type { ChallengeKind } from '../challenges/types';
 import { getDerbyLive, type DerbyLive, type DerbyBoard as DerbyBoardData } from '../challenges/derbyApi';
@@ -344,6 +346,7 @@ export function ChallengeDetailScreen({
   onPlayNets,
   onPlayThreePt,
   onPlayDunk,
+  onPlayCraps,
   onBoutRing,
 }: {
   challengeId: string;
@@ -394,6 +397,7 @@ export function ChallengeDetailScreen({
   onPlayNets?: () => void;
   onPlayThreePt?: () => void;
   onPlayDunk?: () => void;
+  onPlayCraps?: () => void;
   // Hound Bout (0225): opens the ring, on Throw or on Incoming.
   // The Title Bout (0227) opens the same ring with kind 'titlebout'.
   onBoutRing?: (mode: 'throw' | 'slip', kind?: 'bout' | 'titlebout') => void;
@@ -699,6 +703,8 @@ export function ChallengeDetailScreen({
   const [threePtPrizes, setThreePtPrizes] = useState<ThreePtPrizes | null>(null);
   const [dunkState, setDunkState] = useState<DunkState | null>(null);
   const [dunkPrizes, setDunkPrizes] = useState<DunkPrizes | null>(null);
+  const [crapsState, setCrapsState] = useState<CrapsState | null>(null);
+  const [crapsPrizes, setCrapsPrizes] = useState<CrapsPrizes | null>(null);
   const [boutLive, setBoutLive] = useState<BoutLive | null>(null);
   const [titleBout, setTitleBout] = useState<TitleBout | null>(null);
   const [shootoutPrizes, setShootoutPrizes] = useState<ShootoutPrizes | null>(null);
@@ -1164,6 +1170,8 @@ export function ChallengeDetailScreen({
       setThreePtState(await getThreePtState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'dunk') {
       setDunkState(await getDunkState(challengeId).catch(() => null));
+    } else if (challenge?.kind === 'craps') {
+      setCrapsState(await getCrapsState(challengeId).catch(() => null));
     } else if (challenge?.kind === 'bout') {
       setBoutLive(await getBoutLive(challengeId).catch(() => null));
     } else if (challenge?.kind === 'titlebout') {
@@ -1244,7 +1252,7 @@ export function ChallengeDetailScreen({
   );
   useFocusEffect(
     useCallback(() => {
-      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'football' || challenge?.kind === 'bowling' || challenge?.kind === 'ramproll' || challenge?.kind === 'puttputt' || challenge?.kind === 'pinball' || challenge?.kind === 'range' || challenge?.kind === 'breakaway' || challenge?.kind === 'nets' || challenge?.kind === 'threept' || challenge?.kind === 'dunk' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
+      if (challenge?.kind === 'golf' || challenge?.kind === 'hoops' || challenge?.kind === 'horse' || challenge?.kind === 'derby' || challenge?.kind === 'shootout' || challenge?.kind === 'football' || challenge?.kind === 'bowling' || challenge?.kind === 'ramproll' || challenge?.kind === 'puttputt' || challenge?.kind === 'pinball' || challenge?.kind === 'range' || challenge?.kind === 'breakaway' || challenge?.kind === 'nets' || challenge?.kind === 'threept' || challenge?.kind === 'dunk' || challenge?.kind === 'craps' || challenge?.kind === 'bout' || challenge?.kind === 'titlebout') loadHoops();
       if (challenge?.kind === 'baseball') loadBaseball();
     }, [challenge?.kind, loadHoops, loadBaseball]),
   );
@@ -2013,6 +2021,7 @@ export function ChallengeDetailScreen({
     challenge.kind === 'nets' ||
     challenge.kind === 'threept' ||
     challenge.kind === 'dunk' ||
+    challenge.kind === 'craps' ||
     challenge.kind === 'bout' ||
     challenge.kind === 'titlebout' ||
     challenge.kind === 'roulette' ||
@@ -2739,6 +2748,8 @@ export function ChallengeDetailScreen({
                   ? threePtPrizeRows(threePtPrizes, currencyName)
                   : challenge.kind === 'dunk' && dunkPrizes && (dunkPrizes.places.some((n) => n > 0) || dunkPrizes.top10 > 0)
                   ? dunkPrizeRows(dunkPrizes, currencyName)
+                  : challenge.kind === 'craps' && crapsPrizes && (crapsPrizes.places.some((n) => n > 0) || crapsPrizes.top10 > 0)
+                  ? crapsPrizeRows(crapsPrizes, currencyName)
                   : challenge.kind === 'titlebout' && titleBout
                     ? titlePrizeRows(titleBout.prizes, titleBout.pickBones, currencyName)
                     : null
@@ -2766,6 +2777,8 @@ export function ChallengeDetailScreen({
                   ? 'Each day counts your best round and the most over the days wins; ties go to the best round, then share the places they cover. Paid by Hound when it ends.'
                   : challenge.kind === 'dunk'
                   ? 'Each day counts your best round (its best two dunks) and the most over the days wins; ties go to the best round, then share the places they cover. Paid by Hound when it ends.'
+                  : challenge.kind === 'craps'
+                  ? 'The most chips won over the game wins; ties share the places they cover. The top 10 also get Paw Coins for the Prize Counter. Paid by Hound when it ends.'
                   : challenge.kind === 'titlebout'
                     ? 'The title fight decides 1st and 2nd; then the ladder, for everyone who fought. Paid by Hound the day after the Title Bout ends.'
                     : undefined
@@ -3068,6 +3081,7 @@ export function ChallengeDetailScreen({
             <ThreePtCard challengeId={challengeId} state={threePtState} onPlay={() => onPlayThreePt?.()} onPrizes={setThreePtPrizes} />
           )}
           {challenge.kind === 'dunk' && <DunkCard challengeId={challengeId} state={dunkState} onPlay={() => onPlayDunk?.()} onPrizes={setDunkPrizes} />}
+          {challenge.kind === 'craps' && <CrapsCard challengeId={challengeId} state={crapsState} onPlay={() => onPlayCraps?.()} onPrizes={setCrapsPrizes} />}
           {challenge.kind === 'breakaway' && (
             <BreakawayCard challengeId={challengeId} state={bkState} onPlay={() => onPlayBreakaway?.()} onPrizes={setBkPrizes} />
           )}
@@ -3578,7 +3592,7 @@ export function ChallengeDetailScreen({
             />
           )}
 
-          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'puttputt' && challenge.kind !== 'pinball' && challenge.kind !== 'range' && challenge.kind !== 'dunk' && challenge.kind !== 'breakaway' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
+          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'puttputt' && challenge.kind !== 'pinball' && challenge.kind !== 'range' && challenge.kind !== 'dunk' && challenge.kind !== 'craps' && challenge.kind !== 'breakaway' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
             <Card style={{ gap: 12 }} elevated={false}>
               <View style={styles.leaderboardHeader}>
                 <TrophyIcon size={16} color={colors.accent} />

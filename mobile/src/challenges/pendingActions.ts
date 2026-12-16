@@ -35,6 +35,7 @@ export type PendingActionKind =
   | 'netsOver'
   | 'threeptRound'
   | 'dunkRound'
+  | 'crapsRoll'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -86,6 +87,7 @@ export function needsManualEntry(challenge: Challenge): boolean {
     challenge.kind !== 'nets' &&
     challenge.kind !== 'threept' &&
     challenge.kind !== 'dunk' &&
+    challenge.kind !== 'craps' &&
     challenge.kind !== 'bout' &&
     challenge.kind !== 'titlebout' &&
     challenge.kind !== 'roulette' &&
@@ -175,6 +177,8 @@ export interface PendingActionsInput {
   threeptReady?: Map<string, number>;
   // Hound Dunk (0384): rounds left today.
   dunkReady?: Map<string, number>;
+  // Hound Craps (0417): chips to bet and no roll yet today (3D only).
+  crapsReady?: Map<string, number>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -229,6 +233,7 @@ export function computePendingActions({
   netsReady = new Map(),
   threeptReady = new Map(),
   dunkReady = new Map(),
+  crapsReady = new Map(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -522,6 +527,16 @@ export function computePendingActions({
           challengeName: c.name,
           kind: 'dunkRound',
           label: `${ready} ${ready === 1 ? 'round' : 'rounds'} left today in ${c.name}`,
+        });
+      }
+    } else if (c.kind === 'craps') {
+      const chips = crapsReady.get(c.id) ?? 0;
+      if (chips > 0) {
+        actions.push({
+          challengeId: c.id,
+          challengeName: c.name,
+          kind: 'crapsRoll',
+          label: `${chips.toLocaleString()} chips to play today in ${c.name}`,
         });
       }
     } else if (c.kind === 'football') {

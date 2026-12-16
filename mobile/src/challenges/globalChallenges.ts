@@ -11,7 +11,7 @@ import { ASK_COPY, offerPushAsk } from '../notifications/pushAsk';
 // The kinds that work with an open-ended crowd — the same list
 // publish_global_challenge enforces server-side. Chase, Tag, and
 // Tic-Tac-Go all depend on a small, known group.
-export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'threept', 'dunk', 'titlebout', 'slots', 'longshot', 'bullseye'];
+export const GLOBAL_KINDS: ChallengeKind[] = ['steps', 'streak', 'distance', 'bingo', 'seventyfive', 'journey', 'checklist', 'houndopoly', 'doors', 'packs', 'golf', 'derby', 'shootout', 'football', 'bowling', 'ramproll', 'puttputt', 'pinball', 'range', 'breakaway', 'nets', 'threept', 'dunk', 'craps', 'titlebout', 'slots', 'longshot', 'bullseye'];
 
 // How long after the start people can still join. 'start' closes
 // joining the moment it begins (only offered for a future start); 'end'
@@ -229,6 +229,14 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     kind: 'dunk',
     durationDays: 7,
     blurb: 'A week-long dunk contest for everyone: swipe on the beat for tomahawks, windmills and 360s while five judges hold up their cards. Three dunks a round, the best two count. One round a day is free and Move points open more; your best round each day adds up.',
+    joinWindow: '3',
+  },
+  {
+    id: 'hound-craps',
+    name: 'Hound Craps',
+    kind: 'craps',
+    durationDays: 7,
+    blurb: 'A week at the craps table for everyone, in 3D: a fresh stack of chips each morning and Move points add more. Bet the Pass Line, back it with Odds, and flick the dice. The most chips won over the week wins Bones and Paw Coins, top 10.',
     joinWindow: '3',
   },
   {

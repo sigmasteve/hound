@@ -77,6 +77,7 @@ import { BreakawayScreen } from '../screens/BreakawayScreen';
 import { NetsScreen } from '../screens/NetsScreen';
 import { ThreePtScreen } from '../screens/ThreePtScreen';
 import { DunkScreen } from '../screens/DunkScreen';
+import { CrapsScreen } from '../screens/CrapsScreen';
 import { BoutRingScreen } from '../screens/BoutRingScreen';
 import { GlobalInviteScreen } from '../screens/GlobalInviteScreen';
 import { useChallengeCodeLinks } from '../challenges/codeLinks';
@@ -409,6 +410,7 @@ export function RootNavigator() {
                   onPlayNets={() => navigation.navigate('Nets', { challengeId: route.params.challengeId })}
                   onPlayThreePt={() => navigation.navigate('ThreePt', { challengeId: route.params.challengeId })}
                   onPlayDunk={() => navigation.navigate('Dunk', { challengeId: route.params.challengeId })}
+                  onPlayCraps={() => navigation.navigate('Craps', { challengeId: route.params.challengeId })}
                   onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
                   onRunClubGame={(clubId, kind, name, days) => navigation.navigate('ClubGameStart', { clubId, kind, name, days })}
                   onBoutRing={(mode, kind) => navigation.navigate('BoutRing', { challengeId: route.params.challengeId, mode, kind })}
@@ -1196,6 +1198,20 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <StepsWordProvider challengeId={route.params.challengeId}>
                   <DunkScreen
+                    key={route.params.challengeId}
+                    challengeId={route.params.challengeId}
+                    onBack={() =>
+                      navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChallengeDetail', { challengeId: route.params.challengeId })
+                    }
+                  />
+                </StepsWordProvider>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Craps" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {/* Hound Craps (0417), from the game's card or Up next. */}
+              {({ navigation, route }) => (
+                <StepsWordProvider challengeId={route.params.challengeId}>
+                  <CrapsScreen
                     key={route.params.challengeId}
                     challengeId={route.params.challengeId}
                     onBack={() =>

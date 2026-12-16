@@ -46,7 +46,9 @@ export type ChallengeKind =
   // The 3-Point Contest (0381/0382): Global, a round a day round the arc.
   | 'threept'
   // Hound Dunk (0383/0384): a Global or anyone's game, three dunks a round.
-  | 'dunk';
+  | 'dunk'
+  // Hound Craps (0416/0417): a Global or just you, chips from Move points.
+  | 'craps';
 
 // A hunt has exactly one Hunter and one or more Hunted — never set for
 // any other challenge kind. 'zombie' is a one-way transition a Hunted

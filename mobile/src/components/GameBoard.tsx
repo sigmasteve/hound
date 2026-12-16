@@ -14,6 +14,7 @@ import { getBkBoard } from '../challenges/breakawayApi';
 import { getNetsBoard } from '../challenges/netsApi';
 import { getThreePtBoard } from '../challenges/threeptApi';
 import { getDunkBoard } from '../challenges/dunkApi';
+import { getCrapsBoard } from '../challenges/crapsApi';
 import { getRangeBoard } from '../range/rangeApi';
 
 // The leaderboard from inside a game (Steve, Dec 2026: "How do I see the
@@ -24,7 +25,7 @@ import { getRangeBoard } from '../range/rangeApi';
 // game's card on the challenge page (its own read: Top, Friends, Your club,
 // or Hound Range's Bays), so you never leave the game to see it.
 
-export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway' | 'nets' | 'threept' | 'dunk';
+export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway' | 'nets' | 'threept' | 'dunk' | 'craps';
 
 interface Row {
   key: string;
@@ -147,6 +148,13 @@ async function load(kind: GameBoardKind, challengeId: string, tab: string): Prom
         note: playing(b.players, 'dunking'),
         empty: 'No dunks yet.',
       };
+    }
+    case 'craps': {
+      const b = await getCrapsBoard(challengeId, t);
+      const won = (v: number) => `${v >= 0 ? '+' : '−'}${n(Math.abs(v))}`;
+      const rows = b.rows.map((r) => ({ key: r.userId, pos: r.pos || null, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, country: r.country, sub: `${n(r.rolls)} rolls`, total: won(r.net), isMe: r.isMe }));
+      if (b.me && !rows.some((r) => r.isMe)) rows.push({ key: 'me', pos: b.me.pos || null, tied: b.me.tied, name: 'You', initials: '', iconId: null, country: null, sub: `${n(b.me.rolls)} rolls`, total: won(b.me.net), isMe: true });
+      return { rows, note: playing(b.players, 'rolling'), empty: 'No rolls yet.' };
     }
   }
 }

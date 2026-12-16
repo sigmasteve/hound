@@ -121,6 +121,7 @@ import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakaway
 import { DEFAULT_NETS_PRIZES, setupGlobalNets } from '../challenges/netsApi';
 import { DEFAULT_THREEPT_PRIZES, setupGlobalThreePt } from '../challenges/threeptApi';
 import { DEFAULT_DUNK_PRIZES, setupGlobalDunk } from '../challenges/dunkApi';
+import { DEFAULT_CRAPS_OPTIONS, DEFAULT_CRAPS_PRIZES, setCrapsOptions, setupGlobalCraps, type CrapsOptions } from '../challenges/crapsApi';
 import { DEFAULT_TITLE_PRIZES, setupTitleBoutGlobal } from '../challenges/titleBoutApi';
 import { AudiencePicker } from '../regional/AudiencePicker';
 import { SponsorEditor, emptySponsorDraft, saveDraftPrice, sponsorDraftProblem, sponsorFromDraft, usesPlacements } from '../components/SponsorEditor';
@@ -251,6 +252,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   nets: 'Learn cricket an over a day: a lesson, then 6 balls to face. Best over a day counts.',
   threept: 'Five racks round the arc in 60 seconds, money balls worth 2. Best round a day counts.',
   dunk: 'A dunk contest in 3D: swipe on the beat, five judges score it. Best two of three dunks a round.',
+  craps: 'Craps in 3D: chips from Move points, flick the dice, learn the table as you go.',
   bout: 'Boxing, one on one: punch, slip, set your guard. A round a day.',
   titlebout: 'Hound Bout for everyone: a ladder, then the top two fight for the belt.',
   roulette: 'Spin for today’s task. Bank it, ride it, or raid a friend.',
@@ -617,6 +619,10 @@ export function CreateScreen({
   const [threePtTop10Text, setThreePtTop10Text] = useState(String(DEFAULT_THREEPT_PRIZES.top10));
   // Hound Dunk (0384): Bones past the top three, for a Global.
   const [dunkTop10Text, setDunkTop10Text] = useState(String(DEFAULT_DUNK_PRIZES.top10));
+  // Hound Craps (0417): chips fresh each day or all week (with a morning
+  // top-up), bets unlocked by level or Any bet, Training; 4th-10th's Bones.
+  const [crapsOpts, setCrapsOpts] = useState<CrapsOptions>(DEFAULT_CRAPS_OPTIONS);
+  const [crapsTop10Text, setCrapsTop10Text] = useState(String(DEFAULT_CRAPS_PRIZES.top10));
   // The Title Bout (0227): most KOs, five days fought, and a right pick
   // (the champion, runner-up and 3rd-10th go in the top 3's boxes).
   const [tbKosText, setTbKosText] = useState(String(DEFAULT_TITLE_PRIZES.mostKos));
@@ -627,6 +633,73 @@ export function CreateScreen({
   // Paw Slots has its own pool.
   // Putt-Putt under 6 days can only be Unlimited (18 holes at 3 a day take 6).
   const puttShort = draftType === 'puttputt' && Number(length) < 6;
+  // Hound Craps' options (0417), for a Global and for just you.
+  const crapsOptionsBlock = () => (
+    <View style={styles.huntBlock}>
+      <Text style={styles.huntBlockLabel}>Chips</Text>
+      <SegmentedControl
+        options={[
+          { value: 'day' as const, label: 'Fresh each day' },
+          { value: 'week' as const, label: 'Carry all week' },
+        ]}
+        value={crapsOpts.chipsMode}
+        onChange={(v) => setCrapsOpts((o) => ({ ...o, chipsMode: v }))}
+      />
+      <Text style={styles.footNote}>
+        {crapsOpts.chipsMode === 'day'
+          ? 'A new stack each morning, and the board adds up each day’s winnings.'
+          : 'One bankroll for the whole game: what you win or lose carries over. Best for regulars.'}
+      </Text>
+      {crapsOpts.chipsMode === 'week' && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.huntBlockLabel}>Morning top-up</Text>
+            <Text style={styles.footNote}>
+              {crapsOpts.topUp > 0 ? `Each morning anyone under ${crapsOpts.topUp} chips is topped back up to ${crapsOpts.topUp}, so one bad night doesn’t end the week.` : 'Off: one bankroll, win or lose.'}
+            </Text>
+          </View>
+          <Switch
+            value={crapsOpts.topUp > 0}
+            onValueChange={(on) => setCrapsOpts((o) => ({ ...o, topUp: on ? 200 : 0 }))}
+            trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+            ios_backgroundColor={withAlpha(colors.text, 0.3)}
+            accessibilityLabel="Morning top-up"
+          />
+        </View>
+      )}
+      <Text style={[styles.huntBlockLabel, { marginTop: 6 }]}>Bets</Text>
+      <SegmentedControl
+        options={[
+          { value: 'unlock' as const, label: 'Unlock as you play' },
+          { value: 'any' as const, label: 'Any bet' },
+        ]}
+        value={crapsOpts.bets}
+        onChange={(v) => setCrapsOpts((o) => ({ ...o, bets: v }))}
+      />
+      <Text style={styles.footNote}>
+        {crapsOpts.bets === 'unlock'
+          ? 'Your first Craps game is the Pass Line and Odds; each new Craps game someone joins opens more of the table for them.'
+          : 'The whole table open to everyone in this game, from the first roll.'}
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.huntBlockLabel}>Training</Text>
+          <Text style={styles.footNote}>{crapsOpts.training ? 'On: every roll explained in plain words under the table.' : 'Off: the table alone.'}</Text>
+        </View>
+        <Switch
+          value={crapsOpts.training}
+          onValueChange={(v) => setCrapsOpts((o) => ({ ...o, training: v }))}
+          trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+          ios_backgroundColor={withAlpha(colors.text, 0.3)}
+          accessibilityLabel="Training"
+        />
+      </View>
+      {global && (
+        <TextField label={`${currencyName} for 4th to 10th`} value={crapsTop10Text} onChangeText={setCrapsTop10Text} keyboardType="number-pad" maxLength={3} />
+      )}
+      {global && <Text style={styles.footNote}>The top 10 also get Paw Coins for the Prize Counter (Admin’s numbers). Chips never come from Bones or money.</Text>}
+    </View>
+  );
   const canHavePrizes = global && draftType !== 'seventyfive' && draftType !== 'checklist' && draftType !== 'slots' && draftType !== 'longshot' && draftType !== 'bullseye';
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -776,7 +849,7 @@ export function CreateScreen({
       setPrizeText(['500', '250', '100']);
     }
     // The Home Run Derby: a week, joining closes 3 days in, 500 / 300 / 200.
-    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway' || draftType === 'nets' || draftType === 'threept' || draftType === 'dunk') {
+    if (draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway' || draftType === 'nets' || draftType === 'threept' || draftType === 'dunk' || draftType === 'craps') {
       setLength('7');
       setJoinWindow('3');
       setPrizeText(['500', '300', '200']);
@@ -956,7 +1029,7 @@ export function CreateScreen({
       setGolfHoles(t.durationDays >= 7 ? 18 : 9);
       setPrizeText(['500', '250', '100']);
     }
-    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football' || t.kind === 'bowling' || t.kind === 'ramproll' || t.kind === 'puttputt' || t.kind === 'pinball' || t.kind === 'range' || t.kind === 'breakaway' || t.kind === 'nets' || t.kind === 'threept' || t.kind === 'dunk') setPrizeText(['500', '300', '200']);
+    if (t.kind === 'derby' || t.kind === 'shootout' || t.kind === 'football' || t.kind === 'bowling' || t.kind === 'ramproll' || t.kind === 'puttputt' || t.kind === 'pinball' || t.kind === 'range' || t.kind === 'breakaway' || t.kind === 'nets' || t.kind === 'threept' || t.kind === 'dunk' || t.kind === 'craps') setPrizeText(['500', '300', '200']);
     if (t.kind === 'titlebout') setPrizeText([String(DEFAULT_TITLE_PRIZES.champion), String(DEFAULT_TITLE_PRIZES.runnerUp), String(DEFAULT_TITLE_PRIZES.top10)]);
     setPoolCourseId(t.kind === 'distance' ? (t.courseId ?? null) : null);
     setNameError(null);
@@ -1393,6 +1466,16 @@ export function CreateScreen({
             throw e;
           }
         }
+        // Hound Craps: its prizes and options, right away.
+        if (draftType === 'craps') {
+          try {
+            await setupGlobalCraps(globalId, { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(crapsTop10Text, 500) });
+            await setCrapsOptions(globalId, crapsOpts);
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
         // Hound Dunk: its prizes, right away.
         if (draftType === 'dunk') {
           try {
@@ -1717,6 +1800,15 @@ export function CreateScreen({
       if (draftType === 'puttputt') {
         try {
           await setupPutt(created.id, puttUnlimited || puttShort);
+        } catch (e) {
+          await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
+          throw e;
+        }
+      }
+      // Hound Craps (0417): the creator's options, before anyone rolls.
+      if (draftType === 'craps') {
+        try {
+          await setCrapsOptions(created.id, crapsOpts);
         } catch (e) {
           await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
           throw e;
@@ -3806,6 +3898,12 @@ export function CreateScreen({
                 rows.push(['Round', '5 racks × 5 balls in 60 s; money balls 2, a money rack of your pick']);
                 rows.push(['Also', `4th–10th ${bonesOf(threePtTop10Text, 500)}`]);
               }
+              if (draftType === 'craps') {
+                rows.push(['Chips', crapsOpts.chipsMode === 'day' ? '500 fresh each day, +50 per 1,000 Move points' : `One bankroll all week${crapsOpts.topUp > 0 ? `, topped up to ${crapsOpts.topUp} each morning` : ''}`]);
+                rows.push(['Bets', crapsOpts.bets === 'any' ? 'Any bet, the whole table' : 'Unlock as you play: each new Craps game opens more']);
+                rows.push(['Training', crapsOpts.training ? 'On: every roll explained' : 'Off']);
+                if (global) rows.push(['Also', `4th–10th ${bonesOf(crapsTop10Text, 500)} · the top 10 get Paw Coins too`]);
+              }
               if (draftType === 'dunk') {
                 rows.push(['Rounds', '1 a day, then 1 per 1,500 Move points, up to 3; the best a day counts']);
                 rows.push(['Round', '3 dunks swiped on the beat, five judges; the best two count']);
@@ -4172,6 +4270,7 @@ export function CreateScreen({
               )}
             </View>
           )}
+          {global && draftType === 'craps' && crapsOptionsBlock()}
           {global && draftType === 'nets' && (
             <View style={styles.huntBlock}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -4229,6 +4328,15 @@ export function CreateScreen({
                 ? 'Pick the teams'
                 : 'Bring friends'}
           </Text>
+          {draftType === 'craps' ? (
+            <>
+              <Text style={styles.footNote}>
+                Just you at the table for now: the friends&rsquo; table, where you shoot for each other, is coming next.
+              </Text>
+              {crapsOptionsBlock()}
+            </>
+          ) : (
+          <>
           {/* 0185: club members see it and join, alongside anyone invited.
               At the top, so a challenge started from a club shows it's going there. */}
           <ShareWithClubs kind={draftType} value={clubIds} onChange={setClubIds} fromClubId={clubId} />
@@ -4459,6 +4567,8 @@ export function CreateScreen({
                 <Text style={styles.footNote}>Add friends from the Friends tab, then invite them here.</Text>
               )}
             </>
+          )}
+          </>
           )}
           <Text style={styles.footNote}>
             Friends on iPhone connect Apple Health, friends on Android connect Health Connect.

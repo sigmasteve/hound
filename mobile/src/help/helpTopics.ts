@@ -598,6 +598,21 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       ],
     },
     {
+      id: 'craps',
+      section: 'challenges',
+      title: 'Hound Craps',
+      summary: 'Craps in 3D with chips from Move points. Learn the table as you go: each new Craps game opens more bets.',
+      steps: [
+        'A Global Hound Challenge, or one you play yourself (Create → Play it yourself). It plays in 3D, on Hound 1.3.0 or later.',
+        'Chips are the game’s own: a stack to start, and every 1,000 Move points today adds 50 more. Nothing here takes Bones or money, and your Paw Coins are never bet.',
+        'Tap a chip, then a spot on the felt, and flick the dice up the table (or tap Roll). On the come-out roll, the Pass Line wins on 7 or 11 and loses on 2, 3 or 12; any other number is the point. Roll the point again before a 7 to win, and a 7 first is a seven-out.',
+        'Once there’s a point, back your Pass Line with Odds: it pays true odds (2 to 1 on 4 and 10, 3 to 2 on 5 and 9, 6 to 5 on 6 and 8), the best bet on the table.',
+        'Your first Craps game is the Pass Line and Odds. Each new Craps game you join opens the next part of the table: Field and Place 6 & 8, then Come and Don’t Pass, then Hardways and the other Place bets, then the one-roll bets. A game made with Any bet opens everything.',
+        'Out of chips? Every 1,000 Move points today buys 100 more. 1,500 cardio Move points give you Second wind (one seven-out a day doesn’t cost your Pass Line), and 1,500 strength High roller (Odds up to 5× and a bigger table limit).',
+        'The board ranks the chips you’ve won. Chips can start fresh each day or carry all week (with an optional morning top-up). A Global pays the top 10 Bones and Paw Coins for the Prize Counter.',
+      ],
+    },
+    {
       id: 'dunk',
       section: 'challenges',
       title: 'Hound Dunk',
