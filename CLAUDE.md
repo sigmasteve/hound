@@ -135,6 +135,23 @@ Maintenance schedules the window (0190), and when he asks for
 then another setting it back to `{"maintenance": false}` afterwards. See
 `site/README.md`.
 
+## Hound's look
+
+The marks are Steve's daughter's (she has a branding degree; Dec 2026, the
+Brand1-6 row of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY): the paw H (an H
+in a paw's pad), the wordmark (chunky "Hound" with a small paw in the H) and
+the lockup (the paw H with "ound", its d curling like a tail). In Hound's
+lavender (a gradient, #b3a9f3 to #8371d1) on navy (#161826), navy on light.
+The paw H is the app icon (Steve: "Paw H in lavender"): `assets/icon.png`,
+the Android adaptive foreground and monochrome, the splash, the favicon, the
+Watch's AppIcon and the website's `site/media/hound-icon.png`. The home
+screen icon and the opening screen change with a new build (1.4.0); the share
+cards (`ShareCard`'s logo is `icon.png`) and the website change sooner. The
+three marks are in `assets/brand/` as SVG, traced from a screenshot of her
+mock-ups: when her own vector files come, they replace these and the icons
+are made again from them. Under about 24 px high the wordmark's little paw
+fills in, so tiny places take the paw H.
+
 ## Pull requests
 
 Steve merges fast, often before the next message. So, every time:
