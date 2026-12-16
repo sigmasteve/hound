@@ -542,9 +542,8 @@ week ... Each new instance of a Craps game should unlock ... a switch for any
 bet ... Just 3D only"; "Bones and paw coins for top 10 in global ... Give an
 option for morning top-up"; mock-up Cr1-Cr7 on
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY) is a real craps table in 3D only, on
-a 1.3.0 build (`HAS_3D`; older builds see the board and Update Hound), a Global
-or Just me (Create → Play it yourself); the friends' table, a shared shooter,
-is the next batch. The chips are the game's own, like Roulette and Slots:
+a 1.3.0 build (`HAS_3D`; older builds see the board and Update Hound), a Global,
+a friends' table or Just me (Create → Play it yourself). The chips are the game's own, like Roulette and Slots:
 `start_chips` (500) to start, +50 per 1,000 of today's Move points up to 500 a
 day, and out of chips a rebuy of 100 per 1,000 Move points today; nothing takes
 Bones, money or wallet Paw Coins in, and a Global pays out only by place
@@ -573,6 +572,33 @@ the puck says the point. Up next shows a game with chips and no roll yet today.
 Admin → Overview → Games → Hound Craps (`admin_craps_overview`: each game, rolls,
 every bet placed, won and lost, levels, where the chips came from, rebuys,
 top-ups, the perks, what was paid; the numbers to change).
+The friends' table (0418; Steve, Dec 2026: "Build the friends' table for
+Craps"; mock-up Cr7): every game that isn't a Global is one shared table (Just
+me is a table of one and plays as before; a Global keeps everyone at their own
+table, `craps_roll_own`). One shooter and one point (`craps_games.shooter`,
+`point`, `streak`): only the shooter rolls (`craps_roll` routes through
+`craps_roll_dice` to `craps_roll_table`), everyone else puts chips down
+between rolls (`craps_bet`, checked against the table's point; what went down
+is written onto their next roll's row, `placed_since`), riding with the shooter
+(Pass, Come) or against (the Don'ts), and the shooter's roll settles every
+seat's bets with the same dice, each with their own Second wind. The dice pass
+round the seats in the order people sat down (`craps_seats`,
+`craps_next_shooter`) on a seven-out (the shooter's Second wind keeps them),
+when the shooter passes them (`craps_pass_dice`), after
+`craps_config.shooter_wait_min` (120) with no roll, and when the shooter
+leaves (`craps_table_tick`, run as the game is read and every 10 minutes by
+`hound-craps-tables`); each pass is a push to the new shooter and a heater
+(`heater_rolls`, 8 rolls without a 7) a push to the rest, once a hand
+(`craps_notify`); `craps_passes` keeps every pass. 6 seats (`table_seats`;
+Create allows 5 friends). `craps_state`'s `friends_table` has the shooter,
+the seats with their chips with and against, when the dice pass, and the
+table's last roll with what it did to your bets; the screen reads it every 4 s
+and plays a friend's roll on your table (`CrapsScreen`: the seats row, Put N
+down for a non-shooter, Pass the dice for the shooter), the card says who has
+the dice, and Up next has the shooter's roll on the live clock (`crapsShoot`).
+Admin counts a table roll once (the shooter's row; every seat's bets still
+count) and shows the tables (`admin_craps_tables_json`: seats, rolls, bets on
+a friend's roll, how the dice passed, heaters).
 
 Hound Roulette's wheel (0236, `RouletteScreen.tsx`) is a flat wheel, not
 a field: the server picks the slot (`roulette_segment`, seeded) and the

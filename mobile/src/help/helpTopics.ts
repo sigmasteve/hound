@@ -603,7 +603,8 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Hound Craps',
       summary: 'Craps in 3D with chips from Move points. Learn the table as you go: each new Craps game opens more bets.',
       steps: [
-        'A Global Hound Challenge, or one you play yourself (Create → Play it yourself). It plays in 3D, on Hound 1.3.0 or later.',
+        'A Global Hound Challenge, a table with up to 5 friends, or one you play yourself. It plays in 3D, on Hound 1.3.0 or later.',
+        'At a friends’ table one of you shoots at a time. Everyone else puts chips down between rolls: Pass Line rides with the shooter, Don’t Pass bets against. One roll settles everyone’s bets. The dice pass round the table on a seven-out, when the shooter passes them, or if the shooter doesn’t roll for 2 hours, and Hound tells you when they’re yours.',
         'Chips are the game’s own: a stack to start, and every 1,000 Move points today adds 50 more. Nothing here takes Bones or money, and your Paw Coins are never bet.',
         'Tap a chip, then a spot on the felt, and flick the dice up the table (or tap Roll). On the come-out roll, the Pass Line wins on 7 or 11 and loses on 2, 3 or 12; any other number is the point. Roll the point again before a 7 to win, and a 7 first is a seven-out.',
         'Once there’s a point, back your Pass Line with Odds: it pays true odds (2 to 1 on 4 and 10, 3 to 2 on 5 and 9, 6 to 5 on 6 and 8), the best bet on the table.',

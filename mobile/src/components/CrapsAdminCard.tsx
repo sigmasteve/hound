@@ -81,7 +81,7 @@ export function CrapsAdminCard({ onChanged }: { onChanged?: (o: CrapsOverview) =
                     {g.live ? ' · live' : ''}
                   </Text>
                   <Text style={styles.label}>
-                    {g.global ? 'Global' : 'Solo'} · {g.played} of {g.players} rolled · {g.rolls.toLocaleString()} rolls · {g.chipsMode === 'week' ? 'carry all week' : 'fresh each day'} · {g.bets === 'any' ? 'any bet' : 'unlock'}
+                    {g.global ? 'Global' : 'Friends or solo'} · {g.played} of {g.players} rolled · {g.rolls.toLocaleString()} rolls · {g.chipsMode === 'week' ? 'carry all week' : 'fresh each day'} · {g.bets === 'any' ? 'any bet' : 'unlock'}
                   </Text>
                 </View>
               ))}
@@ -99,6 +99,24 @@ export function CrapsAdminCard({ onChanged }: { onChanged?: (o: CrapsOverview) =
             {stat('today', data.rollsToday.toLocaleString())}
             {stat('seven-outs', data.sevenOuts7d.toLocaleString())}
           </View>
+          {data.tables && data.tables.tables > 0 && (
+            <>
+              <Text style={styles.sub}>Friends’ tables</Text>
+              <View style={styles.grid}>
+                {stat('tables', String(data.tables.tables))}
+                {stat('with friends', String(data.tables.withFriends))}
+                {stat('seats, average', data.tables.avgSeats != null ? String(data.tables.avgSeats) : '–')}
+              </View>
+              <View style={styles.grid}>
+                {stat('rolls this week', data.tables.tableRolls7d.toLocaleString())}
+                {stat('bets on a friend’s roll', data.tables.rideBets7d.toLocaleString())}
+                {stat('riding along', String(data.tables.riders7d))}
+              </View>
+              <Text style={styles.note}>
+                Dice passed: {data.tables.passes.sevenOut} on a seven-out · {data.tables.passes.pass} handed on · {data.tables.passes.time} after the wait · {data.tables.passes.left} when the shooter left · {data.tables.heaters} heaters
+              </Text>
+            </>
+          )}
           <Text style={styles.sub}>Levels people are on</Text>
           <Text style={styles.note}>{LEVELS.map((l, i) => `${l.name} ${data.levels[String(i + 1)] ?? 0}`).join(' · ')}</Text>
           {data.byBet.length > 0 && (

@@ -39,6 +39,7 @@ export const ACTION_VERB: Record<PendingActionKind, string> = {
   threeptRound: 'Shoot',
   dunkRound: 'Dunk',
   crapsRoll: 'Roll',
+  crapsShoot: 'Roll',
   boutIncoming: 'Slip',
   boutPunches: 'Punch',
   horseSetShot: 'Set',
@@ -53,7 +54,7 @@ export const ACTION_VERB: Record<PendingActionKind, string> = {
 // turn, a Rally shot, a Roulette duel, Tic-Tac-Go, punches to slip before
 // tonight), then what goes away tonight, then the rest; the pinned
 // challenge first among equals.
-const LIVE_CLOCK: PendingActionKind[] = ['chessMove', 'horseTurn', 'rallyYourShot', 'rouletteDuel', 'tictacgoYourMove', 'boutIncoming'];
+const LIVE_CLOCK: PendingActionKind[] = ['chessMove', 'horseTurn', 'rallyYourShot', 'rouletteDuel', 'tictacgoYourMove', 'boutIncoming', 'crapsShoot'];
 
 export function isLiveClock(kind: PendingActionKind): boolean {
   return LIVE_CLOCK.includes(kind);
@@ -66,6 +67,7 @@ const URGENCY: Partial<Record<PendingActionKind, number>> = {
   rouletteDuel: 0,
   tictacgoYourMove: 0,
   boutIncoming: 0,
+  crapsShoot: 0,
   // A day without a spin loses the ride.
   rouletteSpin: 1,
   tagPickTarget: 1,
@@ -173,6 +175,7 @@ export function actionRoute(a: PendingAction): ActionRoute {
     case 'dunkRound':
       return ['Dunk', { challengeId: c }];
     case 'crapsRoll':
+    case 'crapsShoot':
       return ['Craps', { challengeId: c }];
     case 'horseTurn':
       return ['HorseShoot', { challengeId: c }];
