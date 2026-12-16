@@ -558,7 +558,7 @@ Training (the call and each roll explained under the table). Levels
 how many Craps games you've joined, this one counted, up to 5, so each new
 game opens more of the table whether the last one was finished or not: Rookie
 Pass Line, Odds and Place 6 & 8 (0419; Steve, Dec 2026: "open Place 6 & 8
-from the first game"), Regular the Field, Pro Come, Don't Pass and
+from the first game"), Regular the Field and Come (0420), Pro Don't Pass and
 Don't Come, High roller Hardways and the other Place bets, Pit boss the
 one-roll bets. The bet ids, payouts and timing are shared (`rules.ts`'s
 `BETS`, `craps_roll`: change them together); the server rolls fair random dice
