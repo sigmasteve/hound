@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { HoundLook } from '../fetchTrail/trailLooks';
-import { drawSign, textWidth } from '../components/lanes/ledBoard';
+import { drawGlyph, drawSign, SMOOTH_PX, textWidth, type Pixels } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { boxUV, feltTint, padTint, tintTex, woodTint } from '../three/texKit';
 import {
@@ -96,6 +96,16 @@ const rgb = (hex: string): RGB => {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 };
 
+// Each letter of the smooth font drawn once a session (drawGlyph: the 5 x 7
+// cell a dot in from its canvas's top left), for Paint.text to sample.
+const glyphs = new Map<string, Pixels | null>();
+function glyphOf(ch: string): Pixels | null {
+  if (glyphs.has(ch)) return glyphs.get(ch)!;
+  const g = ch === ' ' ? null : drawGlyph(ch, 'none', '#ffffff', true);
+  glyphs.set(ch, g);
+  return g;
+}
+
 // RGBA, x from the left and y from the top in texels; stored with the first
 // row at the bottom, as a texture reads it.
 class Paint {
@@ -150,12 +160,29 @@ class Paint {
     const hw = w / 2;
     const hh = h / 2;
     const pad = t / 2 + 1;
-    this.shade(cx - hw - pad, cy - hh - pad, cx + hw + pad, cy + hh + pad, rgb(hex), (x, y) => {
+    const f = (x: number, y: number) => {
       const qx = Math.abs(x - cx) - (hw - r);
       const qy = Math.abs(y - cy) - (hh - r);
       const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
       return (t > 0 ? t / 2 + 0.5 - Math.abs(d) : 0.5 - d) * a;
-    });
+    };
+    const c = rgb(hex);
+    const x0 = cx - hw - pad;
+    const x1 = cx + hw + pad;
+    const y0 = cy - hh - pad;
+    const y1 = cy + hh + pad;
+    // A line touches only the bands along its edges (and the corners in them).
+    const band = Math.ceil(Math.max(r, t) + pad + 1);
+    if (t <= 0 || band * 2 >= Math.min(x1 - x0, y1 - y0)) {
+      this.shade(x0, y0, x1, y1, c, f);
+      return;
+    }
+    const ty = Math.floor(y0 + band);
+    const by = Math.ceil(y1 - band);
+    this.shade(x0, y0, x1, ty, c, f);
+    this.shade(x0, by, x1, y1, c, f);
+    this.shade(x0, ty, Math.ceil(x0 + band), by, c, f);
+    this.shade(Math.floor(x1 - band), ty, x1, by, c, f);
   }
 
   ellipse(cx: number, cy: number, rx: number, ry: number, hex: string, t = 0, a = 1) {
@@ -171,14 +198,14 @@ class Paint {
   // to maxW when given.
   text(s: string, cx: number, cy: number, h: number, hex: string, maxW = Infinity, a = 1) {
     const shown = s.toUpperCase().slice(0, 24);
-    const sign = drawSign(shown, 'none', '#ffffff', true);
-    const k = sign.k ?? 6;
-    const wd = sign.w / k;
+    const gl = Array.from(shown, glyphOf);
+    // In dots: the letters' cells 6 apart, each 5 x 7, with the strokes'
+    // soft edges round them.
     const tw = textWidth(shown);
-    const sx0 = (Math.round(wd / 2 - tw / 2) - 0.45) * k;
-    const sw = (tw + 0.9) * k;
-    const sy0 = 1.55 * k;
-    const sh = 7.9 * k;
+    const u0 = -0.45;
+    const sw = tw + 0.9;
+    const v0 = -0.45;
+    const sh = 7.9;
     let H = h;
     let W = (H * sw) / sh;
     if (W > maxW) {
@@ -187,30 +214,36 @@ class Paint {
     }
     const left = cx - W / 2;
     const top = cy - H / 2;
-    const step = sh / H;
-    const n = Math.max(1, Math.min(3, Math.ceil(step)));
-    const src = sign.data;
-    const SW = sign.w;
-    const SH = sign.h;
-    const alphaAt = (u: number, v: number) => {
-      // u, v in source texels from the top left; bilinear on the alpha.
-      const x = u - 0.5;
-      const y = v - 0.5;
+    // Texels of the font (SMOOTH_PX a dot) under one texel here.
+    const n = Math.max(1, Math.min(3, Math.ceil((sh * SMOOTH_PX) / H)));
+    // One letter's alpha at (ud, vd), dots from its cell's top left (its
+    // canvas starts a dot up and left of the cell).
+    const one = (j: number, ud: number, vd: number) => {
+      const g = gl[j];
+      if (!g) return 0;
+      const x = (ud + 1) * SMOOTH_PX - 0.5;
+      const y = (vd + 1) * SMOOTH_PX - 0.5;
       const x0 = Math.floor(x);
       const y0 = Math.floor(y);
       const fx = x - x0;
       const fy = y - y0;
-      const at = (xx: number, yy: number) => (xx < 0 || yy < 0 || xx >= SW || yy >= SH ? 0 : src[((SH - 1 - yy) * SW + xx) * 4 + 3]);
+      const at = (xx: number, yy: number) => (xx < 0 || yy < 0 || xx >= g.w || yy >= g.h ? 0 : g.data[((g.h - 1 - yy) * g.w + xx) * 4 + 3]);
       const t0 = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
       const t1 = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
       return (t0 * (1 - fy) + t1 * fy) / 255;
+    };
+    const alphaAt = (u: number, v: number) => {
+      const i = Math.floor(u / 6);
+      const ai = i >= 0 && i < gl.length ? one(i, u - i * 6, v) : 0;
+      const bi = i + 1 < gl.length && u - (i + 1) * 6 > -1 ? one(i + 1, u - (i + 1) * 6, v) : 0;
+      return ai > bi ? ai : bi;
     };
     this.shade(left, top, left + W, top + H, rgb(hex), (x, y) => {
       let sum = 0;
       for (let j = 0; j < n; j++)
         for (let i = 0; i < n; i++) {
-          const u = sx0 + ((x - 0.5 + (i + 0.5) / n - left) / W) * sw;
-          const v = sy0 + ((y - 0.5 + (j + 0.5) / n - top) / H) * sh;
+          const u = u0 + ((x - 0.5 + (i + 0.5) / n - left) / W) * sw;
+          const v = v0 + ((y - 0.5 + (j + 0.5) / n - top) / H) * sh;
           sum += alphaAt(u, v);
         }
       return (sum / (n * n)) * a;
@@ -289,11 +322,13 @@ function feltTexture(): THREE.DataTexture {
   // The cloth: green with a faint, cheap grain (texKit's felt adds the
   // bumps).
   const [br, bg, bb] = rgb(FELT_BG);
+  let seed = 12345;
   for (let y = 0; y < H; y++) {
     // A little lighter under the lamps in the middle of the table.
     const lz = 1 - Math.abs(y / H - 0.5) * 0.25;
     for (let x = 0; x < W; x++) {
-      const n = (hash(x * 7919 + y * 104729) - 0.5) * 10;
+      seed = (seed * 16807) % 2147483647;
+      const n = (seed / 2147483647 - 0.5) * 10;
       const i = ((H - 1 - y) * W + x) * 4;
       p.data[i] = Math.max(0, Math.min(255, br * lz + n));
       p.data[i + 1] = Math.max(0, Math.min(255, bg * lz + n));
@@ -411,8 +446,8 @@ function feltTexture(): THREE.DataTexture {
 
 // ── Chips, dice, the puck, the lock and the highlight's frame ──
 
-const CHIP_R = 0.2;
-const CHIP_H = 0.05;
+const CHIP_R = 0.22;
+const CHIP_H = 0.055;
 const CHIP_TONES = [500, 100, 25, 5, 1] as const;
 const CHIP_BASE: Record<number, string> = { 500: '#6b3fb8', 100: '#1c1c22', 25: '#1f8a4c', 5: '#c8322f', 1: '#f1efe8' };
 const CHIP_MARK: Record<number, string> = { 500: '#f6d96b', 100: '#f4f1ea', 25: '#f4f1ea', 5: '#f4f1ea', 1: '#2a5bd7' };
@@ -871,7 +906,9 @@ export class CrapsWorld {
       const k = Math.min(0.36, Math.min(s.w, s.d) * 0.62);
       const ic = new THREE.Mesh(flat, lock);
       ic.scale.set(k, 1, k);
-      ic.position.set(wx(s.x), 0.006, s.z);
+      // On the spot's empty corner, where its chips go, off the words.
+      const c = chipAt(id);
+      ic.position.set(wx(c.x), 0.006, c.z);
       ic.visible = false;
       ic.renderOrder = 2;
       this.lockDim.set(id, d);
@@ -1109,7 +1146,8 @@ export class CrapsWorld {
       } else if (r.outcome === 'win') {
         const amt = r.amount ?? st?.amount ?? 0;
         if (amt <= 0) continue;
-        const beside = { x: at.x + 0.34, y: 0, z: at.z };
+        // The winnings stack beside it, toward the middle of the table.
+        const beside = { x: at.x + (at.x > 0 ? -0.48 : 0.48), y: 0, z: at.z };
         const pay: Stack = { amount: amt, values: chipsFor(amt, 12), at: { ...BANK }, shown: false, moves: [], scale: 1, seed: hash(amt + now * 1000) * 1e6 };
         pay.moves.push({ from: { ...BANK }, to: beside, t0: now + 0.45, dur: 0.6, arc: 0.6 });
         pay.moves.push({ from: null, to: toPlayer(at.x), t0: now + 1.45, dur: 0.5, arc: 0.3, remove: true });
@@ -1195,6 +1233,8 @@ export class CrapsWorld {
     const th = this.thr;
     if (!th) return;
     const t = this.t - th.t0;
+    // At rest a moment after landing: nothing more to move.
+    if (th.landSent && t > T_END + 0.6) return;
     th.dice.forEach((f, i) => this.placeDie(this.dice[i], f, t - f.lag));
     if (!th.wallSent && t >= T_W) {
       th.wallSent = true;
@@ -1507,10 +1547,10 @@ export class CrapsWorld {
       const mx = (a.x + b.x) / 2;
       const mz = (a.z + b.z) / 2;
       this.fLook.lerp(this.v.set(mx * 0.7, 0.15, mz + 0.4), 1 - Math.exp(-10 * (1 / 60)));
-      const fz = Math.min(FL - 6.2, this.fLook.z - 5.6);
+      const fz = Math.min(FL - 7.4, this.fLook.z - 6.8);
       const k = want;
       px = mix(px, this.fLook.x * 0.5, k);
-      py = mix(py, 4.6, k);
+      py = mix(py, 6.4, k);
       pz = mix(pz, fz, k);
       lx = mix(lx, this.fLook.x, k);
       ly = mix(ly, this.fLook.y, k);

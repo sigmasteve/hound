@@ -75,7 +75,7 @@ export const NUM_WORD: Record<PointNum, string> = { 4: '4', 5: '5', 6: 'SIX', 8:
 
 const place = (n: PointNum): Spot => {
   const x = numX(n);
-  return box(x - NUM_W / 2 + 0.02, x + NUM_W / 2 - 0.02, ROWS.numbers[0], ROWS.numbers[1], `PLACE ${n}`, { x: x + 0.2, z: 5.22 });
+  return box(x - NUM_W / 2 + 0.02, x + NUM_W / 2 - 0.02, ROWS.numbers[0], ROWS.numbers[1], `PLACE ${n}`, { x: x + 0.15, z: 5.22 });
 };
 
 // The proposition box: x within ±PROP_HW, rows near to far.
