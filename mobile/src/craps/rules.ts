@@ -52,8 +52,8 @@ export const BETS: BetInfo[] = [
   { id: 'pass', name: 'Pass Line', level: 1, when: 'comeout', pays: '1 to 1', how: '7 or 11 wins now, 2, 3 or 12 loses. Any other number is the point: roll it again before a 7.' },
   { id: 'pass_odds', name: 'Odds', level: 1, when: 'point', pays: '4/10 2:1 · 5/9 3:2 · 6/8 6:5', how: 'Backs your Pass Line once there’s a point, at true odds: the best bet on the table.', takeDown: true, needs: 'pass' },
   { id: 'field', name: 'Field', level: 2, when: 'any', pays: '1 to 1 · 2 pays 2:1 · 12 pays 3:1', how: 'One roll: 2, 3, 4, 9, 10, 11 or 12 wins. 5, 6, 7 or 8 loses.', oneRoll: true },
-  { id: 'place_6', name: 'Place 6', level: 2, when: 'point', pays: '7 to 6', how: 'A 6 before a 7 wins, and it stays up for the next one.', takeDown: true },
-  { id: 'place_8', name: 'Place 8', level: 2, when: 'point', pays: '7 to 6', how: 'An 8 before a 7 wins, and it stays up for the next one.', takeDown: true },
+  { id: 'place_6', name: 'Place 6', level: 1, when: 'point', pays: '7 to 6', how: 'A 6 before a 7 wins, and it stays up for the next one.', takeDown: true },
+  { id: 'place_8', name: 'Place 8', level: 1, when: 'point', pays: '7 to 6', how: 'An 8 before a 7 wins, and it stays up for the next one.', takeDown: true },
   { id: 'dontpass', name: 'Don’t Pass', level: 3, when: 'comeout', pays: '1 to 1', how: 'Against the shooter: 2 or 3 wins now, 12 pushes, 7 or 11 loses. Then a 7 before the point wins.' },
   { id: 'dont_odds', name: 'Don’t Odds', level: 3, when: 'point', pays: '4/10 1:2 · 5/9 2:3 · 6/8 5:6', how: 'Backs your Don’t Pass: a 7 before the point wins.', takeDown: true, needs: 'dontpass' },
   { id: 'come', name: 'Come', level: 3, when: 'point', pays: '1 to 1', how: 'Like a Pass Line bet started mid-game: 7 or 11 wins, 2, 3 or 12 loses, else it moves to that number.' },
@@ -76,8 +76,8 @@ export const BETS: BetInfo[] = [
 export const BET_BY_ID: Record<BetId, BetInfo> = Object.fromEntries(BETS.map((b) => [b.id, b])) as Record<BetId, BetInfo>;
 
 export const LEVELS: { level: number; name: string; adds: string }[] = [
-  { level: 1, name: 'Rookie', adds: 'Pass Line and Odds. The whole game, and the best bets.' },
-  { level: 2, name: 'Regular', adds: 'Field (one roll) and Place 6 & 8' },
+  { level: 1, name: 'Rookie', adds: 'Pass Line, Odds and Place 6 & 8: the whole game, the best bets, and the numbers.' },
+  { level: 2, name: 'Regular', adds: 'The Field (one roll)' },
   { level: 3, name: 'Pro', adds: 'Come, Don’t Pass and Don’t Come' },
   { level: 4, name: 'High roller', adds: 'Hardways and Place 4, 5, 9, 10' },
   { level: 5, name: 'Pit boss', adds: 'The one-roll bets: Any 7, Any Craps, Yo, Aces, Boxcars' },

@@ -141,7 +141,7 @@ select public.craps_state(:'g') as st \gset
 select is(array[(:'st'::jsonb) ->> 'joined', (:'st'::jsonb) ->> 'can_play', (:'st'::jsonb) ->> 'level', (:'st'::jsonb) ->> 'level_name',
                 (:'st'::jsonb) ->> 'chips', (:'st'::jsonb) ->> 'on_table', (:'st'::jsonb) ->> 'point', (:'st'::jsonb) ->> 'training'],
   array['true', 'true', '1', 'Rookie', '500', '0', null, 'true'], 'The state: level 1, 500 chips, no point');
-select is((:'st'::jsonb) -> 'unlocked', '["pass","pass_odds"]'::jsonb, 'A Rookie bets the Pass Line and its odds');
+select is((:'st'::jsonb) -> 'unlocked', '["pass","pass_odds","place_6","place_8"]'::jsonb, 'A Rookie bets the Pass Line, its odds and Place 6 & 8 (0419)');
 select is((:'st'::jsonb) -> 'limits', '{"table_min":5,"table_max":100,"odds_mult":3}'::jsonb, 'The limits');
 select is(((:'st'::jsonb) -> 'config' ->> 'start_chips')::int, 500, '... and the numbers');
 select ok(has_function_privilege('authenticated', 'public.craps_roll_dice(int, int, uuid, uuid, jsonb, jsonb, jsonb)', 'execute') is false,

@@ -681,7 +681,7 @@ export function CreateScreen({
       />
       <Text style={styles.footNote}>
         {crapsOpts.bets === 'unlock'
-          ? 'Your first Craps game is the Pass Line and Odds; each new Craps game someone joins opens more of the table for them.'
+          ? 'Your first Craps game is the Pass Line, Odds and Place 6 & 8; each new Craps game someone joins opens more of the table for them.'
           : 'The whole table open to everyone in this game, from the first roll.'}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
