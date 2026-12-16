@@ -84,7 +84,7 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
   const [banner, setBanner] = useState<{ text: string; tone: 'win' | 'lose' | 'plain' } | null>(null);
   // The roll's result, big on the table for a moment (Steve, Dec 2026: "I
   // rolled a 11 ... didn't tell me I won"): WIN +25, LOSE −25, PUSH.
-  const [flash, setFlash] = useState<{ big: string; call: string; tone: 'win' | 'lose' | 'plain'; key: number } | null>(null);
+  const [flash, setFlash] = useState<{ big: string; call: string; tone: 'win' | 'lose' | 'plain' | 'point'; key: number } | null>(null);
   useEffect(() => {
     if (!flash) return;
     const t = setTimeout(() => setFlash((f) => (f && f.key === flash.key ? null : f)), 2200);
@@ -332,9 +332,24 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
       const net = won - lost;
       const tone = net > 0 ? 'win' : net < 0 ? 'lose' : 'plain';
       setFlash({
-        big: net > 0 ? `WIN +${net}` : net < 0 ? `LOSE −${-net}` : won > 0 ? 'EVEN' : pushed || r.secondWindUsed ? 'PUSH' : r.results.length ? 'NO DECISION' : `${r.total}`,
+        // A come-out that sets the point says so (Steve, Dec 2026: "make the
+        // app say POINT 6"), unless it also won or lost something.
+        big:
+          net > 0
+            ? `WIN +${net}`
+            : net < 0
+              ? `LOSE −${-net}`
+              : r.pointBefore == null && r.point != null
+                ? `POINT ${r.point}`
+                : won > 0
+                  ? 'EVEN'
+                  : pushed || r.secondWindUsed
+                    ? 'PUSH'
+                    : r.results.length
+                      ? 'NO DECISION'
+                      : `${r.total}`,
         call,
-        tone,
+        tone: net === 0 && r.pointBefore == null && r.point != null ? 'point' : tone,
         key: Date.now(),
       });
       say(
@@ -570,7 +585,7 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
         </View>
         {flash && (
           <View style={styles.flashWrap} pointerEvents="none">
-            <View style={[styles.flash, flash.tone === 'win' ? styles.flashWin : flash.tone === 'lose' ? styles.flashLose : null]}>
+            <View style={[styles.flash, flash.tone === 'win' ? styles.flashWin : flash.tone === 'lose' ? styles.flashLose : flash.tone === 'point' ? styles.flashPoint : null]}>
               <Text style={styles.flashBig}>{flash.big}</Text>
               <Text style={styles.flashCall} numberOfLines={1}>
                 {flash.call}
@@ -788,6 +803,8 @@ function makeStyles(colors: Palette) {
     flashWrap: { position: 'absolute', left: 0, right: 0, top: '22%', alignItems: 'center' },
     flash: { alignItems: 'center', paddingHorizontal: 22, paddingVertical: 10, borderRadius: 18, backgroundColor: 'rgba(18,20,32,0.88)', borderWidth: 2.5, borderColor: 'rgba(255,255,255,0.35)' },
     flashWin: { backgroundColor: 'rgba(28,120,70,0.92)', borderColor: '#7fd39b' },
+    // The puck's colours: the point is set, nothing won or lost yet.
+    flashPoint: { backgroundColor: 'rgba(18,20,32,0.92)', borderColor: '#f3b33d' },
     flashLose: { backgroundColor: 'rgba(150,40,40,0.92)', borderColor: '#f08a8a' },
     flashBig: { color: '#fff', fontFamily: font.heading, fontSize: 34, letterSpacing: 1 },
     flashCall: { color: 'rgba(255,255,255,0.9)', fontFamily: font.headingSemibold, fontSize: 14 },
