@@ -662,7 +662,7 @@ interface Fan {
 const PERSON_FLOOR = -2.6;
 // The camera's lens (degrees, up and down) and how steeply it looks down.
 const FOV = 42;
-const PITCH = 1.05;
+const PITCH = 0.88;
 
 export class CrapsWorld {
   readonly root = new THREE.Group();
@@ -1466,16 +1466,14 @@ export class CrapsWorld {
     cam.updateProjectionMatrix();
     const look = new THREE.Vector3(0, 0, FL * 0.5);
     const dir = new THREE.Vector3(0, Math.sin(PITCH), -Math.cos(PITCH));
-    // The rail's outer edge may run off the sides a little.
-    const ox = FW / 2 + RAIL.w * 0.6;
-    const pts = [
-      new THREE.Vector3(ox, RAIL.top, -RAIL.w),
-      new THREE.Vector3(-ox, RAIL.top, -RAIL.w),
-      new THREE.Vector3(ox, RAIL.top, FL + RAIL.w),
-      new THREE.Vector3(-ox, RAIL.top, FL + RAIL.w),
-      // The stickman's head.
-      new THREE.Vector3(wx(1.3), 2.3, FL + 0.4),
-    ];
+    // The felt fills the view (Steve, Dec 2026: "is there a way to zoom in or
+    // take away the excess brown. seems like a waste of space"): its edges and
+    // a sliver of the rail's inner edge, the rail's wood running off the sides
+    // and the stickman and the crowd past the far end cropped as they fall.
+    const ox = FW / 2 + 0.12;
+    const pts: THREE.Vector3[] = [];
+    for (const y of [0, RAIL.top])
+      for (const z of [-0.12, FL + 0.12]) pts.push(new THREE.Vector3(ox, y, z), new THREE.Vector3(-ox, y, z));
     const availW = 2 * 0.96;
     const top = Math.min(this.insets.top, h * 0.4);
     const bottom = Math.min(this.insets.bottom, h * 0.4);
