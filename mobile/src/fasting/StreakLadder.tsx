@@ -105,8 +105,15 @@ export function StreakLadderCard({
                   <Text style={[styles.dotText, { color: isNext ? '#8a5a00' : withAlpha(colors.text, 0.5) }]}>{isNext ? '🦴' : s.day}</Text>
                 )}
                 {s.isNew && !done && (
-                  <View style={[styles.newTag, { backgroundColor: colors.green }]}>
-                    <Text style={styles.newText}>NEW</Text>
+                  // Over the dot's top edge, centred and on one line, so it never
+                  // covers the number (Steve's screenshot, Dec 2026: with large
+                  // text it wrapped to "NE / W" over the 50 and the 75).
+                  <View style={styles.newWrap} pointerEvents="none">
+                    <View style={[styles.newTag, { backgroundColor: colors.green }]}>
+                      <Text style={styles.newText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                        NEW
+                      </Text>
+                    </View>
                   </View>
                 )}
               </View>
@@ -350,14 +357,15 @@ function makeStyles(colors: Palette) {
     small: { fontSize: 12.5, lineHeight: 17, color: withAlpha(colors.text, 0.62), fontFamily: font.body },
     label: { fontSize: 11.5, letterSpacing: 0.8, color: withAlpha(colors.text, 0.55), fontFamily: font.headingSemibold, marginBottom: 4 },
     link: { fontSize: 13, color: colors.accentActive, fontFamily: font.headingSemibold },
-    ladder: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 6 },
+    ladder: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 10 },
     stop: { flex: 1, alignItems: 'center', gap: 3 },
     // From the edge of one dot to the edge of the next.
     line: { position: 'absolute', top: 16, left: '50%', right: '-50%', marginLeft: 17, marginRight: 17, height: 3, overflow: 'hidden' },
     dot: { width: 30, height: 30, marginTop: 2, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
     dotNext: { width: 34, height: 34, marginTop: 0, borderRadius: 17 },
     dotText: { fontSize: 12, fontFamily: font.headingSemibold },
-    newTag: { position: 'absolute', top: -8, right: -10, borderRadius: 5, paddingHorizontal: 3, paddingVertical: 1 },
+    newWrap: { position: 'absolute', top: -10, left: -14, right: -14, alignItems: 'center' },
+    newTag: { borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
     newText: { fontSize: 8, color: '#fff', fontFamily: font.headingSemibold, letterSpacing: 0.3 },
     stopDay: { fontSize: 11.5, color: withAlpha(colors.text, 0.7), fontFamily: font.headingSemibold },
     stopBones: { fontSize: 11, fontFamily: font.body },
