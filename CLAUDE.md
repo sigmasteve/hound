@@ -1368,6 +1368,33 @@ No screenshots or screen recordings of a pile from 1.4.0
 is on screen, behind `HAS_SCREEN_GUARD`, a lazy require): iPhone from iOS 13,
 Android's secure flag.
 
+## Starting games opens by level
+
+Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
+"instead of gating them by bones, can we gate by Levels within Hound? ...
+everyone can still join a global challenge or a friends challenge or a club
+challenge. They just cannot start them"; the Lv1-Lv5 row of
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Each game's level is
+`game_levels` (Admin's): 0 Most steps, Streak, Distance, Tic-Tac-Go; 2
+Journey, Checklist, Chess; 4 the sports games; 5 board & casino and team
+games (Tracker); 7 75 Day, the Title Bout, Daily Doors. `challenge_unlock_guard`
+checks it as a game is made as the caller: friends' games, community
+challenges and a club's Start a game alike; Globals, server jobs, admins and
+test accounts never, and joining never. Bones unlocks already earned are
+kept (`game_unlocks_kept`). Admin's switch (`game_level_config.enabled`) puts
+the old Bones gates back. The app reads `my_game_levels` (`challenges/gameLevels.ts`,
+`useGameLevels`, `lockOf`): Create and Discover's Start your own hide what
+you can't start yet, with the next level's games in a card under the list
+(`NextGamesCard`: How to level up, See what's coming); a club's games show
+"Start · Lv 4"; a locked tap opens `LockedGameSheet`; the level-up card says
+what you can start now with Start one; the ladder lists each level's games.
+A level that opens games is noted (`game_level_reached`, a trigger on
+`profiles.xp_total`) and pushed (`board_push` 'level_games', pg_cron
+`hound-game-levels-push`; a tap opens New challenge). Admin → Overview → Games
+→ Game levels (`admin_game_levels_overview`, `admin_set_game_level`, Set all by
+kind). A new game gets a row in `game_levels` (and `DEFAULT_GAME_LEVELS`).
+Tests run with levels off (`_helpers.sql`); 282 turns them on.
+
 ## Daily play Bones
 
 25 Bones a day for playing Fetch Trail and Bone Pile (0414; Steve, Dec 2026:

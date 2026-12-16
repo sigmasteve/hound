@@ -9,6 +9,9 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { RANKS, rankForLevel } from '../challenges/ranks';
 import { stepLabel, stepsAfter } from '../challenges/ladder';
 import { KENNEL_UNLOCKS } from '../kennel/unlocks';
+import { gamesOpened, noteGameLevel, useGameLevels } from '../challenges/gameLevels';
+import { CHALLENGE_TYPES } from '../data/sampleData';
+import { kindIcon } from '../data/challengeIcons';
 
 // Shown on Today the first time it opens after you've gone up a level:
 // your avatar pops in with its new level badge, and a new rank gets its
@@ -20,12 +23,15 @@ export function LevelUpModal({
   avatar,
   unlockedNames,
   onClose,
+  onStartGame,
 }: {
   fromLevel: number;
   toLevel: number;
   avatar: TrailAvatar;
   unlockedNames: string[];
   onClose: () => void;
+  // Opens New challenge, for the games this level opened (0421).
+  onStartGame?: () => void;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -35,6 +41,15 @@ export function LevelUpModal({
   const nextStep = stepsAfter(toLevel, 1)[0] ?? null;
   // What opened in the Kennel on the way here (kennel/unlocks.ts).
   const kennelNew = Object.values(KENNEL_UNLOCKS).filter((u) => u.level > fromLevel && u.level <= toLevel);
+  // The games you can start now that you couldn't before (0421).
+  const { levels } = useGameLevels();
+  const games = gamesOpened(
+    levels,
+    CHALLENGE_TYPES.map((t) => t.id),
+    fromLevel,
+    toLevel,
+  );
+  const gameNames = games.map((k) => CHALLENGE_TYPES.find((t) => t.id === k)?.name ?? k);
   const pop = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -87,6 +102,30 @@ export function LevelUpModal({
             </Text>
           )}
 
+          {games.length > 0 && (
+            <View style={styles.games}>
+              <Text style={styles.gamesTitle}>
+                {games.length === 1 ? `${gameNames[0]}: a new game to start` : `${games.length} new games to start`}
+              </Text>
+              <View style={styles.gameIcons}>
+                {games.slice(0, 12).map((k) => {
+                  const Icon = kindIcon(k);
+                  return (
+                    <View key={k} style={styles.gameIcon}>
+                      <Icon size={20} color={colors.accentActive} weight="fill" />
+                    </View>
+                  );
+                })}
+              </View>
+              {games.length > 1 && (
+                <Text style={styles.unlocksList}>
+                  {gameNames.slice(0, 5).join(', ')}
+                  {games.length > 5 ? ` and ${games.length - 5} more` : ''}. Anyone could already join them; now you can start one.
+                </Text>
+              )}
+            </View>
+          )}
+
           {kennelNew.length > 0 && (
             <View style={styles.unlocks}>
               <Text style={styles.unlocksTitle}>New in the Kennel: {kennelNew.map((u) => u.name).join(' · ')}</Text>
@@ -106,7 +145,22 @@ export function LevelUpModal({
           )}
 
           <View style={styles.buttons}>
-            <Button label="Nice!" variant="primary" onPress={onClose} />
+            {games.length > 0 && onStartGame ? (
+              <>
+                <Button label="Later" variant="ghost" onPress={onClose} />
+                <Button
+                  label="Start one"
+                  variant="primary"
+                  onPress={() => {
+                    noteGameLevel('levelup_start');
+                    onClose();
+                    onStartGame();
+                  }}
+                />
+              </>
+            ) : (
+              <Button label="Nice!" variant="primary" onPress={onClose} />
+            )}
           </View>
         </View>
       </View>
@@ -142,6 +196,25 @@ function makeStyles(colors: Palette) {
     sub: { fontSize: 14, color: withAlpha(colors.text, 0.7), textAlign: 'center' },
     rankChip: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
     rankText: { fontFamily: font.headingSemibold, fontSize: 15 },
+    games: {
+      alignSelf: 'stretch',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 4,
+      padding: 12,
+      borderRadius: 12,
+      backgroundColor: withAlpha(colors.accentActive, 0.1),
+    },
+    gamesTitle: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text, textAlign: 'center' },
+    gameIcons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+    gameIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: withAlpha(colors.accentActive, 0.14),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     unlocks: {
       alignSelf: 'stretch',
       gap: 4,

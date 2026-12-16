@@ -9,6 +9,7 @@ import { noteRecordingLive } from '../record/recordApi';
 import { noteBoardPushOpen } from '../rank/moveBoardApi';
 import { noteWorldPushOpen } from '../world/worldApi';
 import { noteStreak } from '../fasting/fastingApi';
+import { noteGameLevel } from '../challenges/gameLevels';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -28,6 +29,7 @@ import { noteStreak } from '../fasting/fastingApi';
 //   club_invite          → the Clubs tab, where the invite waits (0187)
 //   pack_fun             → that Pack Activity (0192)
 //   hoops / horse        → that game's challenge (0195, 0196)
+//   game_levels          → New challenge, after a level that opened games (0421)
 //   broadcast            → a push from Hound (0228): the Global challenge
 //                          it invites to (with Join), or Today; the tap is
 //                          counted for Admin
@@ -122,6 +124,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // Bone Pile (0390): passed, waved at, dared, given a Dig, or a friend's ask.
   // Rivalries (0413): the lead changing, the evening's standing, the result.
   if (data.type === 'rivalry' && typeof data.rivalryId === 'string') return () => ['Rivalry', { rivalryId: data.rivalryId }];
+  // A level that opened games (0421): New challenge, where they now show.
+  if (data.type === 'game_levels') return () => ['Create', {}];
   if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {
     if (typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
@@ -165,7 +169,8 @@ export function useNotificationTaps(
     if (response.actionIdentifier === 'rec_pause' || response.actionIdentifier === 'rec_resume') return;
     const data = response.notification.request.content.data as Record<string, unknown> | undefined;
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if (data?.type === 'game_levels') noteGameLevel('push_open');
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {

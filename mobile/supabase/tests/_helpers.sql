@@ -49,3 +49,12 @@ $$;
 
 grant usage on schema tests to authenticated, anon;
 grant execute on all functions in schema tests to authenticated, anon;
+
+-- Starting a game opens by level (0421). Most tests start games as a new
+-- (Level 0) user, so levels are off for them unless a test turns them on
+-- (282_game_levels_0421).
+do $$
+begin
+  update public.game_level_config set enabled = false, push = false where id;
+exception when undefined_table then null;
+end $$;

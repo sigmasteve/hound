@@ -8,7 +8,10 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { levelProgressForXp } from '../challenges/leveling';
 import { rankForLevel } from '../challenges/ranks';
-import { houndLadder, RANK_GAINS, XP_SOURCES } from '../challenges/ladder';
+import { houndLadder, RANK_GAINS, XP_SOURCES, type LadderStep } from '../challenges/ladder';
+import { xpForLevel } from '../challenges/leveling';
+import { gamesByLevel, useGameLevels } from '../challenges/gameLevels';
+import { CHALLENGE_TYPES } from '../data/sampleData';
 import { HoundArt } from './HoundArt';
 import { getKennel, type Kennel } from './kennelApi';
 
@@ -47,7 +50,26 @@ export function HoundLadderSheet({
   }, [given]);
 
   const kennel = given ?? fetched;
-  const ladder = useMemo(houndLadder, []);
+  // The ladder, with the games each level lets you start (0421).
+  const { levels: gameLevels } = useGameLevels();
+  const ladder = useMemo(() => {
+    const base = houndLadder();
+    const games = new Map<number, string[]>();
+    if (!gameLevels || gameLevels.on) {
+      for (const g of gamesByLevel(
+        gameLevels,
+        CHALLENGE_TYPES.map((t) => t.id),
+      )) {
+        if (g.level > 0) games.set(g.level, g.kinds.map((k) => CHALLENGE_TYPES.find((t) => t.id === k)?.name ?? k));
+      }
+    }
+    const steps = new Map<number, LadderStep & { games: string[] }>();
+    for (const st of base) steps.set(st.level, { ...st, games: games.get(st.level) ?? [] });
+    for (const [level, names] of games) {
+      if (!steps.has(level)) steps.set(level, { level, xp: xpForLevel(level), rank: null, unlocks: [], games: names });
+    }
+    return [...steps.values()].sort((a, b) => a.level - b.level);
+  }, [gameLevels]);
   const progress = kennel ? levelProgressForXp(kennel.xpTotal) : null;
   const rank = progress ? rankForLevel(progress.level) : null;
   const next = progress ? ladder.find((s) => s.level > progress.level) ?? null : null;
@@ -124,6 +146,12 @@ export function HoundLadderSheet({
                             </View>
                           )}
                         </View>
+                        {step.games.length > 0 && (
+                          <Text style={styles.games}>
+                            Start {step.games.length === 1 ? 'a game' : `${step.games.length} games`}: {step.games.slice(0, 6).join(', ')}
+                            {step.games.length > 6 ? '…' : ''}
+                          </Text>
+                        )}
                         <Text style={styles.unlocks}>
                           {[step.rank ? `Your hound ${RANK_GAINS[step.rank.id]}` : null, ...step.unlocks]
                             .filter(Boolean)
@@ -198,6 +226,7 @@ function makeStyles(colors: Palette) {
     rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     level: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
     reached: { color: withAlpha(colors.text, 0.55) },
+    games: { fontSize: 12.5, color: colors.accentActive, fontFamily: font.headingSemibold },
     rankChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
     rankText: { fontFamily: font.headingSemibold, fontSize: 11.5 },
     unlocks: { fontSize: 12.5, color: withAlpha(colors.text, 0.7) },

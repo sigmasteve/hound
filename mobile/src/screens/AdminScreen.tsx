@@ -117,6 +117,8 @@ import { getTagOverview } from '../tag/tagChaseApi';
 import { getChallengesOverview } from '../admin/challengesOverview';
 import { challengeUnlocksSummary, getChallengeUnlocksOverview } from '../admin/challengeUnlocksOverview';
 import { ChallengeUnlocksAdminCard } from '../components/ChallengeUnlocksAdminCard';
+import { GameLevelsAdminCard } from '../components/GameLevelsAdminCard';
+import { gameLevelsSummary } from '../challenges/gameLevels';
 import { RoomAdminCard } from '../components/RoomAdminCard';
 import { TogetherAdminCard } from '../components/TogetherAdminCard';
 import { getTogetherOverview } from '../together/together';
@@ -373,6 +375,7 @@ export function AdminScreen({
   // The Challenges fold's line: running now and made this week (0180).
   const [challengesSummary, setChallengesSummary] = useState<string | null>(null);
   const [gameUnlocksLine, setGameUnlocksLine] = useState<string | null>(null);
+  const [gameLevelsLine, setGameLevelsLine] = useState<string | null>(null);
   // The Holiday themes fold's line (0184).
   const [holidaySummaryLine, setHolidaySummaryLine] = useState<string | null>(null);
   // The Apple Watch fold's line (0189).
@@ -1472,7 +1475,10 @@ export function AdminScreen({
                   <AdminFold title="Step challenges" summary={stepStoryLine ?? 'The race, rivals, bounties and the finish'}>
                     <StepStoryAdminCard onChanged={(o) => setStepStoryLine(stepStorySummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Game unlocks" summary={gameUnlocksLine ?? 'Who has earned each locked game'}>
+                  <AdminFold title="Game levels" summary={gameLevelsLine ?? 'Who can start each game, by Hound level'}>
+                    <GameLevelsAdminCard onChanged={(o) => setGameLevelsLine(gameLevelsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Game unlocks (Bones)" summary={gameUnlocksLine ?? 'Who has earned each locked game, for when levels are off'}>
                     <ChallengeUnlocksAdminCard />
                   </AdminFold>
                   <AdminFold title="Pack Wars" summary={packsSummary ?? 'Packs, votes and the map'}>

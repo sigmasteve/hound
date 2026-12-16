@@ -171,3 +171,9 @@ export function pickMatches(kind: ChallengeKind, f: PickFilter, text: string[]):
   const hay = norm([...text, WORDS[kind] ?? '', INFO_WORDS.get(kind) ?? '', THREE_D_KINDS.has(kind) ? '3d' : ''].join(' '));
   return words.every((w) => hay.includes(w));
 }
+
+// A game's kind (Races, Sports, Board & casino, Habits), for Admin's Game
+// levels "Set all".
+export function whatOf(kind: ChallengeKind): Exclude<PickWhat, '3d'> | null {
+  return WHAT[kind] ?? null;
+}

@@ -6,33 +6,45 @@ import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { color, font, withAlpha, type Palette } from '../theme/tokens';
 import { earnedGreen, unlockShare } from '../challenges/unlockProgress';
+import { daysToXp, lockDistance, shareToLevel, type GameLevels, type GameLock } from '../challenges/gameLevels';
 
 // Tapping a locked game in "Pick the game": how close you are, the ways
-// to earn, and that a friend who has it open can invite you.
+// to get there, and that a friend can still invite you (joining is never
+// locked). By Hound level (0421), or Bones earned while levels are off.
 export function LockedGameSheet({
   name,
   tagline,
-  bones,
-  earned,
+  lock,
+  levels,
   currencyName,
   onClose,
 }: {
   name: string;
   tagline: string;
-  bones: number;
-  earned: number;
+  lock: GameLock;
+  levels: GameLevels | null;
   currencyName: string;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const share = unlockShare(earned, bones);
-  const ways: { icon: React.ReactNode; text: string }[] = [
-    { icon: <TargetIcon size={20} color={earnedGreen(colors)} />, text: 'Finish your daily goals' },
-    { icon: <FlagIcon size={20} color={earnedGreen(colors)} />, text: 'Play and finish challenges' },
-    { icon: <ArrowUpIcon size={20} color={earnedGreen(colors)} />, text: 'Level up' },
-    { icon: <ShovelIcon size={20} color={earnedGreen(colors)} />, text: 'Dig on Bone Dig' },
-  ];
+  const byLevel = 'level' in lock;
+  const earned = levels?.earned ?? 0;
+  const xp = levels?.xp ?? 0;
+  const share = byLevel ? shareToLevel(xp, lock.level) : unlockShare(earned, lock.bones);
+  const toGo = lockDistance(levels, lock);
+  const ways: { icon: React.ReactNode; text: string }[] = byLevel
+    ? [
+        { icon: <TargetIcon size={20} color={earnedGreen(colors)} />, text: 'Hit your daily goal: +10 XP a day, +25 a week' },
+        { icon: <FlagIcon size={20} color={earnedGreen(colors)} />, text: 'Join and finish challenges: about +25 each' },
+        { icon: <ArrowUpIcon size={20} color={earnedGreen(colors)} />, text: 'Open Hound each day: +5' },
+      ]
+    : [
+        { icon: <TargetIcon size={20} color={earnedGreen(colors)} />, text: 'Finish your daily goals' },
+        { icon: <FlagIcon size={20} color={earnedGreen(colors)} />, text: 'Play and finish challenges' },
+        { icon: <ArrowUpIcon size={20} color={earnedGreen(colors)} />, text: 'Level up' },
+        { icon: <ShovelIcon size={20} color={earnedGreen(colors)} />, text: 'Dig on Bone Dig' },
+      ];
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>
@@ -55,19 +67,31 @@ export function LockedGameSheet({
           <View style={styles.progress}>
             <View style={styles.progressTop}>
               <Text style={styles.progressText}>
-                Opens at <Text style={styles.bold}>{bones.toLocaleString()}</Text> {currencyName} earned
+                {byLevel ? (
+                  <>
+                    Start it at <Text style={styles.bold}>Level {lock.level}</Text>
+                  </>
+                ) : (
+                  <>
+                    Opens at <Text style={styles.bold}>{lock.bones.toLocaleString()}</Text> {currencyName} earned
+                  </>
+                )}
               </Text>
-              <Text style={styles.toGo}>{Math.max(0, bones - earned).toLocaleString()} to go</Text>
+              <Text style={styles.toGo}>
+                {toGo.toLocaleString()} {byLevel ? 'XP ' : ''}to go
+              </Text>
             </View>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${Math.round(share * 100)}%` }]} />
             </View>
             <Text style={styles.progressNote}>
-              You&rsquo;ve earned {earned.toLocaleString()} by playing. Bought {currencyName} don&rsquo;t count.
+              {byLevel
+                ? `You're Level ${levels?.level ?? 0}. At your daily goals, that's ${daysToXp(toGo)}.`
+                : `You've earned ${earned.toLocaleString()} by playing. Bought ${currencyName} don't count.`}
             </Text>
           </View>
 
-          <Text style={styles.heading}>Ways to earn</Text>
+          <Text style={styles.heading}>{byLevel ? 'Ways to level up' : 'Ways to earn'}</Text>
           {ways.map((w, i) => (
             <View key={w.text} style={[styles.way, i > 0 && styles.wayLine]}>
               {w.icon}
@@ -75,7 +99,9 @@ export function LockedGameSheet({
             </View>
           ))}
 
-          <Text style={styles.note}>Want to play now? A friend who has {name} open can invite you.</Text>
+          <Text style={styles.note}>
+            Want to play now? You can join any {name} game: a friend&rsquo;s, your club&rsquo;s or a Global.
+          </Text>
           <Button label="Got it" variant="primary" block onPress={onClose} />
         </View>
       </View>
