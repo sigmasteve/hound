@@ -130,6 +130,8 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
   const [sel, setSel] = useState(-1);
   const [, setTick] = useState(0);
   const [toast, setToast] = useState<{ text: string; friend?: BonePerson } | null>(null);
+  // A match's points pop beside the score, not over the pile.
+  const [gain, setGain] = useState<{ pts: number; key: number } | null>(null);
   // 0414: today's first pile pays Bones (any pile, free play too).
   const [daily, reloadDaily] = useDailyPlayBones();
   const dailyBones = waitingBones(daily, 'bone');
@@ -297,7 +299,11 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
     world.current?.clear(a, b);
     setSel(-1);
     buzz('light');
-    if (combo > 1) say(`+${pts} · ×${combo}`);
+    if (combo > 1) {
+      const key = now;
+      setGain({ pts, key });
+      setTimeout(() => setGain((g) => (g && g.key === key ? null : g)), 1400);
+    }
     checkPasses();
     if (p.removed.every(Boolean)) {
       void end('cleared');
@@ -569,7 +575,28 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
             </Pressable>
           )}
           <View style={{ flex: 1 }}>
-            <Race friends={friends} ms={elapsedMs()} me={p?.pairs ?? 0} total={p ? p.run.cells.length / 2 : 72} />
+            {toast ? (
+              <View style={styles.toast}>
+                <Text style={styles.toastText} numberOfLines={1}>
+                  {toast.text}
+                </Text>
+                {toast.friend && (
+                  <Pressable
+                    onPress={() => {
+                      const f = toast.friend!;
+                      waveBonePile(f.userId).catch(() => {});
+                      setToast(null);
+                    }}
+                    style={styles.wave}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.waveText}>Wave</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : (
+              <Race friends={friends} ms={elapsedMs()} me={p?.pairs ?? 0} total={p ? p.run.cells.length / 2 : 72} />
+            )}
           </View>
         </View>
       )}
@@ -580,7 +607,8 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
             Time <Text style={styles.ink}>{clock(left)}</Text>
           </Text>
           {(p?.combo ?? 0) > 1 && <Text style={styles.combo}>Combo ×{p?.combo}</Text>}
-          <Text style={styles.score}>{(p?.score ?? 0).toLocaleString()}</Text>
+          {gain && <Text style={styles.gain}>+{gain.pts.toLocaleString()}</Text>}
+          <Text style={[styles.score, gain && { marginLeft: 0 }]}>{(p?.score ?? 0).toLocaleString()}</Text>
           <Text style={styles.soft}>pts</Text>
         </View>
       )}
@@ -604,24 +632,6 @@ export function BonePileScreen({ onBack, askId }: { onBack: () => void; askId?: 
           <Pressable style={StyleSheet.absoluteFill} onPress={onTap} accessibilityLabel="The pile: tap two free tiles that match" />
           {phase === 'play' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={styles.howBtn} />}
           {howTo.open && <HowToPlayCard guide={BONE_HOW_TO} onClose={howTo.close} />}
-          {toast && (
-            <View style={styles.toast} pointerEvents="box-none">
-              <Text style={styles.toastText}>{toast.text}</Text>
-              {toast.friend && (
-                <Pressable
-                  onPress={() => {
-                    const f = toast.friend!;
-                    waveBonePile(f.userId).catch(() => {});
-                    setToast(null);
-                  }}
-                  style={styles.wave}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.waveText}>Wave</Text>
-                </Pressable>
-              )}
-            </View>
-          )}
           {phase === 'starting' && <ActivityIndicator style={StyleSheet.absoluteFill} color={INK} />}
           {pausedAt != null && (
             <View style={styles.paused}>
@@ -1170,8 +1180,9 @@ function makeStyles() {
     score: { marginLeft: 'auto', color: INK, fontFamily: font.heading, fontSize: 22 },
     pile: { flex: 1, marginHorizontal: 6 },
     howBtn: { position: 'absolute', right: 10, top: 10 },
-    toast: { position: 'absolute', left: 12, right: 12, top: 10, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 16, backgroundColor: '#f08a24' },
-    toastText: { flex: 1, color: '#fff', fontFamily: font.heading, fontSize: 15 },
+    toast: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 18, backgroundColor: '#f08a24' },
+    gain: { marginLeft: 'auto', color: '#f0b45a', fontFamily: font.heading, fontSize: 16 },
+    toastText: { flex: 1, color: '#fff', fontFamily: font.heading, fontSize: 14 },
     wave: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
     waveText: { color: '#e0559a', fontFamily: font.heading, fontSize: 13 },
     specials: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 8 },
