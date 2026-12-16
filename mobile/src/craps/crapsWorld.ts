@@ -657,9 +657,14 @@ interface Fan {
   z: number;
   y: number;
   ph: number;
+  // Which way they face: 0 down the table toward the shooter, ±π/2 across it.
+  yaw: number;
 }
 
 const PERSON_FLOOR = -2.6;
+// The side fans: how far out past the rail, and how much lower they stand.
+const SIDE_FAN_GAP = 0.9;
+const SIDE_FAN_LIFT = 0;
 // The camera's lens (degrees, up and down) and how steeply it looks down.
 const FOV = 42;
 const PITCH = 0.88;
@@ -989,8 +994,14 @@ export class CrapsWorld {
         const x = (i - (n - 1) / 2) * 1.45 + (hash(i * 13 + z * 7) - 0.5) * 0.4;
         // Leave the stickman clear.
         if (lift === 0 && Math.abs(x - wx(1.3)) < 1.0) continue;
-        this.fans.push({ x, z: z + (hash(i * 3 + 1) - 0.5) * 0.5, y: lift, ph: hash(i * 31 + z) * 6.28 });
+        this.fans.push({ x, z: z + (hash(i * 3 + 1) - 0.5) * 0.5, y: lift, ph: hash(i * 31 + z) * 6.28, yaw: 0 });
       }
+    // Two along each side near the far end, facing across the table (Steve,
+    // Dec 2026: "put 2 crowd members on each side of the felt near the top of
+    // the table - there seems to be empty space").
+    for (const side of [-1, 1])
+      for (const [k, z] of [FL * 0.62, FL * 0.86].entries())
+        this.fans.push({ x: side * (FW / 2 + RAIL.w + SIDE_FAN_GAP), z, y: SIDE_FAN_LIFT, ph: hash(k * 7 + side * 11 + 40) * 6.28, yaw: -side * Math.PI / 2 });
     const n = this.fans.length;
     const white = this.std('#ffffff', 0.85);
     this.bodies = new THREE.InstancedMesh(this.geo(new THREE.CapsuleGeometry(0.5, 1.5, 4, 10)), white, n);
@@ -1432,7 +1443,7 @@ export class CrapsWorld {
       const hop = fade * Math.abs(Math.sin(c * 7 + f.ph)) * 0.45;
       const base = PERSON_FLOOR + f.y + hop;
       // The crowd faces the table.
-      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.rotation.set(0, f.yaw, 0);
       this.dummy.scale.setScalar(1);
       this.dummy.position.set(f.x, base + 3.8, f.z);
       this.dummy.updateMatrix();
@@ -1442,8 +1453,8 @@ export class CrapsWorld {
       this.heads.setMatrixAt(i, this.dummy.matrix);
       for (const sx of [-1, 1]) {
         const up = fade * (Math.PI - 0.35 + Math.sin(c * 9 + f.ph + sx) * 0.15);
-        this.dummy.position.set(f.x + sx * 0.6, base + 4.55, f.z);
-        this.dummy.rotation.set(0, 0, sx * (0.12 + up));
+        this.dummy.position.set(f.x + Math.cos(f.yaw) * sx * 0.6, base + 4.55, f.z - Math.sin(f.yaw) * sx * 0.6);
+        this.dummy.rotation.set(0, f.yaw, sx * (0.12 + up));
         this.dummy.updateMatrix();
         this.arms.setMatrixAt(i * 2 + (sx < 0 ? 0 : 1), this.dummy.matrix);
       }
