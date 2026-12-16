@@ -56,7 +56,7 @@ export const BETS: BetInfo[] = [
   { id: 'place_8', name: 'Place 8', level: 1, when: 'point', pays: '7 to 6', how: 'An 8 before a 7 wins, and it stays up for the next one.', takeDown: true },
   { id: 'dontpass', name: 'Don’t Pass', level: 3, when: 'comeout', pays: '1 to 1', how: 'Against the shooter: 2 or 3 wins now, 12 pushes, 7 or 11 loses. Then a 7 before the point wins.' },
   { id: 'dont_odds', name: 'Don’t Odds', level: 3, when: 'point', pays: '4/10 1:2 · 5/9 2:3 · 6/8 5:6', how: 'Backs your Don’t Pass: a 7 before the point wins.', takeDown: true, needs: 'dontpass' },
-  { id: 'come', name: 'Come', level: 3, when: 'point', pays: '1 to 1', how: 'Like a Pass Line bet started mid-game: 7 or 11 wins, 2, 3 or 12 loses, else it moves to that number.' },
+  { id: 'come', name: 'Come', level: 2, when: 'point', pays: '1 to 1', how: 'Like a Pass Line bet started mid-game: 7 or 11 wins, 2, 3 or 12 loses, else it moves to that number.' },
   { id: 'dontcome', name: 'Don’t Come', level: 3, when: 'point', pays: '1 to 1', how: 'Like Don’t Pass mid-game: 2 or 3 wins, 12 pushes, 7 or 11 loses, else it moves to that number.' },
   { id: 'place_4', name: 'Place 4', level: 4, when: 'point', pays: '9 to 5', how: 'A 4 before a 7 wins, and it stays up.', takeDown: true },
   { id: 'place_5', name: 'Place 5', level: 4, when: 'point', pays: '7 to 5', how: 'A 5 before a 7 wins, and it stays up.', takeDown: true },
@@ -77,8 +77,8 @@ export const BET_BY_ID: Record<BetId, BetInfo> = Object.fromEntries(BETS.map((b)
 
 export const LEVELS: { level: number; name: string; adds: string }[] = [
   { level: 1, name: 'Rookie', adds: 'Pass Line, Odds and Place 6 & 8: the whole game, the best bets, and the numbers.' },
-  { level: 2, name: 'Regular', adds: 'The Field (one roll)' },
-  { level: 3, name: 'Pro', adds: 'Come, Don’t Pass and Don’t Come' },
+  { level: 2, name: 'Regular', adds: 'The Field (one roll) and Come' },
+  { level: 3, name: 'Pro', adds: 'Don’t Pass and Don’t Come: betting against the shooter' },
   { level: 4, name: 'High roller', adds: 'Hardways and Place 4, 5, 9, 10' },
   { level: 5, name: 'Pit boss', adds: 'The one-roll bets: Any 7, Any Craps, Yo, Aces, Boxcars' },
 ];
