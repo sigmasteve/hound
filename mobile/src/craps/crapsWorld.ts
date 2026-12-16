@@ -3,6 +3,8 @@ import type { HoundLook } from '../fetchTrail/trailLooks';
 import { drawGlyph, drawSign, SMOOTH_PX, textWidth, type Pixels } from '../components/lanes/ledBoard';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { boxUV, feltTint, padTint, tintTex, woodTint } from '../three/texKit';
+import { dunkerStand, makeDunker, type Dunker } from '../three/golfer3d';
+import type { GolferTone } from '../three/golferPref';
 import {
   ALL_SPOTS,
   BET_SPOTS,
@@ -652,17 +654,40 @@ const T_R = 1.45;
 const T_END = 1.6;
 
 // ── The crowd ──
+// People round the table (Steve, Dec 2026: "these figures look weird ... use
+// man/woman figures from our golf and basketball games ... with a drink on the
+// table or interacting with the table"): golfer3d.ts's posable figure (every
+// limb two fixed-length bones by IK) dressed for a night out, leaning on the
+// rail or holding a drink, arms up when the table wins.
 interface Fan {
-  x: number;
-  z: number;
-  y: number;
+  d: Dunker;
+  // At the rail (hands on it, looking down at the felt) or standing back.
+  rail: boolean;
+  // The hand with a drink in it, if any, and the drink.
+  drinkHand: 'L' | 'R' | null;
+  drink: THREE.Group | null;
   ph: number;
+  // The person at rest merged into a mesh a material (a few draws, not ~40),
+  // shown while they stand still; the posable figure only moves for a cheer
+  // or a groan.
+  baked: THREE.Group;
+  // Which way they face, and which way they turn away on a seven-out.
+  yaw: number;
+  away: number;
 }
 
 const PERSON_FLOOR = -2.6;
+// A person's height (the figure is built one unit tall), and how far the
+// ones along the sides stand out from the rail's outer edge.
+const PERSON_H = 5.4;
+const SIDE_GAP = 0.4;
+// How long the crowd stays down after a seven-out.
+const GROAN_S = 2.8;
+// Skin tones round the table, in turn.
+const TONES: GolferTone[] = [2, 4, 1, 5, 3, 1, 3, 2, 5, 4];
 // The camera's lens (degrees, up and down) and how steeply it looks down.
 const FOV = 42;
-const PITCH = 1.05;
+const PITCH = 0.88;
 
 export class CrapsWorld {
   readonly root = new THREE.Group();
@@ -702,10 +727,11 @@ export class CrapsWorld {
   private landedAt = -10;
   // Crowd.
   private fans: Fan[] = [];
-  private bodies!: THREE.InstancedMesh;
-  private heads!: THREE.InstancedMesh;
-  private arms!: THREE.InstancedMesh;
+  private tmpV = new THREE.Vector3();
+  private tmpUp = new THREE.Vector3();
+  private tmpSad = new THREE.Vector3();
   private cheerAt = -10;
+  private groanAt = -10;
   private crowdDirty = true;
   // Camera.
   private camMode: CrapsCamera = 'follow';
@@ -980,38 +1006,117 @@ export class CrapsWorld {
   }
 
   private buildCrowd() {
-    const rows: [number, number, number][] = [
-      [FL + 3.3, 0, 7],
-      [FL + 4.7, 0.8, 8],
-    ];
-    for (const [z, lift, n] of rows)
-      for (let i = 0; i < n; i++) {
-        const x = (i - (n - 1) / 2) * 1.45 + (hash(i * 13 + z * 7) - 0.5) * 0.4;
-        // Leave the stickman clear.
-        if (lift === 0 && Math.abs(x - wx(1.3)) < 1.0) continue;
-        this.fans.push({ x, z: z + (hash(i * 3 + 1) - 0.5) * 0.5, y: lift, ph: hash(i * 31 + z) * 6.28 });
-      }
-    const n = this.fans.length;
-    const white = this.std('#ffffff', 0.85);
-    this.bodies = new THREE.InstancedMesh(this.geo(new THREE.CapsuleGeometry(0.5, 1.5, 4, 10)), white, n);
-    this.heads = new THREE.InstancedMesh(this.geo(new THREE.SphereGeometry(0.38, 12, 10)), white, n);
-    this.arms = new THREE.InstancedMesh(this.geo(new THREE.CapsuleGeometry(0.13, 1.25, 3, 6).translate(0, -0.72, 0)), white, n * 2);
-    const shirts = ['#3d5a9e', '#9e3d4a', '#d9a441', '#3f8f6b', '#7a4fa8', '#c9653a', '#e4e0d6', '#2f3b4c'];
-    const skins = ['#f1c9a5', '#d9a77e', '#b97f55', '#8d5a3b', '#5e3b26'];
-    const c = new THREE.Color();
-    this.fans.forEach((f, i) => {
-      const shirt = shirts[Math.floor(hash(i * 17 + 3) * shirts.length)];
-      c.set(shirt);
-      this.bodies.setColorAt(i, c);
-      this.arms.setColorAt(i * 2, c);
-      this.arms.setColorAt(i * 2 + 1, c);
-      c.set(skins[Math.floor(hash(i * 29 + 5) * skins.length)]);
-      this.heads.setColorAt(i, c);
-    });
-    for (const m of [this.bodies, this.heads, this.arms]) {
-      m.frustumCulled = false;
-      this.root.add(m);
+    const shirts = ['#3d5a9e', '#9e3d4a', '#d9a441', '#3f8f6b', '#7a4fa8', '#c9653a', '#e4e0d6', '#2f3b4c', '#1d1d24', '#b8475f'];
+    const trousers = ['#2c3440', '#3b3226', '#1f2a44', '#4a4f57', '#5b4636', '#22252b'];
+    let k = 0;
+    const add = (x: number, z: number, yaw: number, rail: boolean, drink: boolean) => {
+      const i = k++;
+      const woman = hash(i * 41 + 7) < 0.45;
+      const d = makeDunker(TONES[i % TONES.length], woman ? 'woman' : 'man', {
+        shirt: shirts[Math.floor(hash(i * 17 + 3) * shirts.length)],
+        trousers: trousers[Math.floor(hash(i * 23 + 9) * trousers.length)],
+        number: false,
+        cap: hash(i * 37 + 1) < 0.25,
+        shadows: false,
+      });
+      d.g.scale.setScalar(PERSON_H);
+      d.g.position.set(x, PERSON_FLOOR, z);
+      d.g.rotation.y = yaw;
+      this.root.add(d.g);
+      const drinkHand = drink ? (hash(i * 53 + 2) < 0.5 ? 'L' : 'R') : null;
+      const glass = drink ? this.makeDrink(i) : null;
+      if (glass) this.root.add(glass);
+      this.fans.push({ d, rail, drinkHand, drink: glass, ph: hash(i * 31 + 4) * 6.28, baked: new THREE.Group(), yaw, away: hash(i * 71 + 6) < 0.5 ? 1 : -1 });
+    };
+    // Behind the stickman, facing the shooter.
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * 1.45 + (hash(i * 13 + 3) - 0.5) * 0.3;
+      if (Math.abs(x - wx(1.3)) < 1.0) continue;
+      add(x, FL + 3.1 + (hash(i * 3 + 1) - 0.5) * 0.5, Math.PI, false, hash(i * 7 + 2) < 0.6);
     }
+    // Two along each side near the far end, at the rail, facing across the
+    // table (Steve, Dec 2026: "put 2 crowd members on each side of the felt
+    // near the top of the table - there seems to be empty space"); a drink in
+    // one hand or set on the rail beside them.
+    for (const side of [-1, 1])
+      for (const [j, z] of [FL * 0.62, FL * 0.86].entries()) {
+        const holds = (j + (side > 0 ? 1 : 0)) % 2 === 0;
+        add(side * (FW / 2 + RAIL.w + SIDE_GAP), z, -side * Math.PI / 2, true, holds);
+        if (!holds) {
+          const g = this.makeDrink(k + 50);
+          g.position.set(side * (FW / 2 + RAIL.w * 0.5), RAIL.top + 0.18, z + (j === 0 ? 0.55 : -0.55));
+          this.root.add(g);
+        }
+      }
+    this.stepCrowd(true);
+    this.root.updateMatrixWorld(true);
+    for (const f of this.fans) {
+      f.baked = this.bake(f.d.g);
+      this.root.add(f.baked);
+      f.d.g.visible = false;
+    }
+  }
+
+  // A figure as it stands now, merged into one mesh a material, in the
+  // root's frame.
+  private bake(src: THREE.Object3D): THREE.Group {
+    const inv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
+    const parts = new Map<THREE.Material, { pos: number[]; nor: number[]; idx: number[] }>();
+    const m = new THREE.Matrix4();
+    const nm = new THREE.Matrix3();
+    const v = new THREE.Vector3();
+    src.traverseVisible((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      const geo = mesh.geometry;
+      const P = geo.getAttribute('position');
+      const N = geo.getAttribute('normal');
+      if (!P || !N) return;
+      m.multiplyMatrices(inv, mesh.matrixWorld);
+      nm.getNormalMatrix(m);
+      let part = parts.get(mesh.material);
+      if (!part) parts.set(mesh.material, (part = { pos: [], nor: [], idx: [] }));
+      const base = part.pos.length / 3;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m);
+        part.pos.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+        part.nor.push(v.x, v.y, v.z);
+      }
+      const I = geo.getIndex();
+      if (I) for (let i = 0; i < I.count; i++) part.idx.push(base + I.getX(i));
+      else for (let i = 0; i < P.count; i++) part.idx.push(base + i);
+    });
+    const g = new THREE.Group();
+    for (const [mat, part] of parts) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(part.pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(part.nor, 3));
+      geo.setIndex(part.idx);
+      g.add(new THREE.Mesh(this.geo(geo), mat));
+    }
+    return g;
+  }
+
+  // A glass with a drink in it: the glass see-through, the drink inside.
+  private makeDrinkParts: { glass: THREE.BufferGeometry; liquid: THREE.BufferGeometry; glassM: THREE.Material; liquidM: THREE.Material[] } | null = null;
+  private makeDrink(i: number): THREE.Group {
+    if (!this.makeDrinkParts)
+      this.makeDrinkParts = {
+        glass: this.geo(new THREE.CylinderGeometry(0.085, 0.07, 0.22, 14, 1, true)),
+        liquid: this.geo(new THREE.CylinderGeometry(0.074, 0.063, 0.14, 14)),
+        glassM: this.std('#dfe8ef', 0.1, { transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
+        liquidM: ['#c9852e', '#b8323f', '#e9d36a', '#7a3b1f'].map((c) => this.std(c, 0.3)),
+      };
+    const P = this.makeDrinkParts;
+    const g = new THREE.Group();
+    g.scale.setScalar(1.6);
+    const liquid = new THREE.Mesh(P.liquid, P.liquidM[Math.floor(hash(i * 61 + 3) * P.liquidM.length)]);
+    liquid.position.y = -0.035;
+    const glass = new THREE.Mesh(P.glass, P.glassM);
+    g.add(liquid, glass);
+    return g;
   }
 
   // ── The screen's calls ──
@@ -1178,6 +1283,15 @@ export class CrapsWorld {
   // The crowd jumps with their arms up.
   cheer() {
     this.cheerAt = this.t;
+    this.groanAt = -10;
+  }
+
+  // The crowd groans (a seven-out, craps on the come-out): heads drop, hands
+  // go to heads, some turn away from the table (Steve, Dec 2026: "when we crap
+  // out, have them sad or looking a different way").
+  groan() {
+    this.groanAt = this.t;
+    this.cheerAt = -10;
   }
 
   // 'follow': the camera dips after the dice on a throw (the default);
@@ -1422,35 +1536,60 @@ export class CrapsWorld {
     this.stick.rotation.x = 0.2 + k * 0.14;
   }
 
-  private stepCrowd() {
+  private stepCrowd(force = false) {
     const c = this.t - this.cheerAt;
     const cheering = c >= 0 && c < 1.8;
-    if (!cheering && !this.crowdDirty) return;
-    this.crowdDirty = cheering;
+    const gr = this.t - this.groanAt;
+    const groaning = gr >= 0 && gr < GROAN_S;
+    if (!cheering && !groaning && !this.crowdDirty && !force) return;
+    this.crowdDirty = cheering || groaning;
+    // Moving: the posable figures; still: the merged ones (the rest pose).
+    for (const f of this.fans) {
+      f.d.g.visible = this.crowdDirty || force;
+      f.baked.visible = !f.d.g.visible;
+    }
     const fade = cheering ? Math.min(1, c / 0.2) * Math.min(1, (1.8 - c) / 0.3) : 0;
-    this.fans.forEach((f, i) => {
-      const hop = fade * Math.abs(Math.sin(c * 7 + f.ph)) * 0.45;
-      const base = PERSON_FLOOR + f.y + hop;
-      // The crowd faces the table.
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.setScalar(1);
-      this.dummy.position.set(f.x, base + 3.8, f.z);
-      this.dummy.updateMatrix();
-      this.bodies.setMatrixAt(i, this.dummy.matrix);
-      this.dummy.position.set(f.x, base + 5.2, f.z);
-      this.dummy.updateMatrix();
-      this.heads.setMatrixAt(i, this.dummy.matrix);
-      for (const sx of [-1, 1]) {
-        const up = fade * (Math.PI - 0.35 + Math.sin(c * 9 + f.ph + sx) * 0.15);
-        this.dummy.position.set(f.x + sx * 0.6, base + 4.55, f.z);
-        this.dummy.rotation.set(0, 0, sx * (0.12 + up));
-        this.dummy.updateMatrix();
-        this.arms.setMatrixAt(i * 2 + (sx < 0 ? 0 : 1), this.dummy.matrix);
+    const sad = groaning ? Math.min(1, gr / 0.35) * Math.min(1, (GROAN_S - gr) / 0.6) : 0;
+    // The rail in a side person's own frame (one unit tall, facing +z).
+    const railY = (RAIL.top + 0.03 - PERSON_FLOOR) / PERSON_H;
+    const railZ = (SIDE_GAP + RAIL.w * 0.5) / PERSON_H;
+    const v = this.tmpV;
+    for (const f of this.fans) {
+      const p = dunkerStand();
+      const hop = fade * Math.abs(Math.sin(c * 7 + f.ph)) * 0.05;
+      p.pelvis.y += hop;
+      p.footL.y += hop;
+      p.footR.y += hop;
+      // Standing: leaning on the rail and looking down at the felt, or upright.
+      p.lean = (f.rail ? 0.24 : 0.04) * (1 - fade) - 0.06 * fade;
+      p.look = (f.rail ? 0.3 : 0.12) * (1 - fade) - 0.25 * fade;
+      for (const s of ['L', 'R'] as const) {
+        const sx = s === 'L' ? 1 : -1;
+        const h = s === 'L' ? p.handL : p.handR;
+        if (f.drinkHand === s) h.set(sx * 0.07, 0.73, 0.12);
+        else if (f.rail) h.set(sx * 0.15, railY, railZ);
+        // Arms up when the table wins, waving a little (the drink too).
+        const up = this.tmpUp.set(sx * 0.2, 1.07 + Math.sin(c * 9 + f.ph + sx) * 0.02, 0.04);
+        h.lerp(up, fade);
+        // Sad: half put their hands on their heads, the rest hands on hips.
+        const head = f.away > 0;
+        const sadAt = this.tmpSad.set(sx * (head ? 0.075 : 0.13), head ? 0.95 : 0.52, head ? 0.035 : -0.01);
+        if (f.drinkHand === s && !head) sadAt.set(sx * 0.12, 0.6, 0.07);
+        h.lerp(sadAt, sad);
       }
-    });
-    this.bodies.instanceMatrix.needsUpdate = true;
-    this.heads.instanceMatrix.needsUpdate = true;
-    this.arms.instanceMatrix.needsUpdate = true;
+      p.lean += sad * (0.28 - p.lean);
+      p.look += sad * (0.65 - p.look);
+      p.bend += sad * f.away * 0.08;
+      p.pelvis.y -= sad * 0.012;
+      // And the ones not holding their heads turn away from the table.
+      f.d.g.rotation.y = f.yaw + (f.away < 0 ? sad * 0.9 * (hash(f.ph * 100) < 0.5 ? 1 : -1) : sad * 0.2);
+      f.d.pose(p);
+      if (f.drink && f.drinkHand) {
+        f.d.hand(f.drinkHand, v);
+        f.d.g.localToWorld(v);
+        f.drink.position.set(v.x, v.y + 0.07, v.z);
+      }
+    }
   }
 
   // ── The camera ──
@@ -1466,16 +1605,14 @@ export class CrapsWorld {
     cam.updateProjectionMatrix();
     const look = new THREE.Vector3(0, 0, FL * 0.5);
     const dir = new THREE.Vector3(0, Math.sin(PITCH), -Math.cos(PITCH));
-    // The rail's outer edge may run off the sides a little.
-    const ox = FW / 2 + RAIL.w * 0.6;
-    const pts = [
-      new THREE.Vector3(ox, RAIL.top, -RAIL.w),
-      new THREE.Vector3(-ox, RAIL.top, -RAIL.w),
-      new THREE.Vector3(ox, RAIL.top, FL + RAIL.w),
-      new THREE.Vector3(-ox, RAIL.top, FL + RAIL.w),
-      // The stickman's head.
-      new THREE.Vector3(wx(1.3), 2.3, FL + 0.4),
-    ];
+    // The felt fills the view (Steve, Dec 2026: "is there a way to zoom in or
+    // take away the excess brown. seems like a waste of space"): its edges and
+    // a sliver of the rail's inner edge, the rail's wood running off the sides
+    // and the stickman and the crowd past the far end cropped as they fall.
+    const ox = FW / 2 + 0.12;
+    const pts: THREE.Vector3[] = [];
+    for (const y of [0, RAIL.top])
+      for (const z of [-0.12, FL + 0.12]) pts.push(new THREE.Vector3(ox, y, z), new THREE.Vector3(-ox, y, z));
     const availW = 2 * 0.96;
     const top = Math.min(this.insets.top, h * 0.4);
     const bottom = Math.min(this.insets.bottom, h * 0.4);
@@ -1572,7 +1709,7 @@ export class CrapsWorld {
   dispose() {
     disposeTree(this.hound.g);
     for (const m of this.chipMeshes.values()) m.dispose();
-    for (const m of [this.bodies, this.heads, this.arms]) m.dispose();
+    for (const f of this.fans) disposeTree(f.d.g);
     for (const g of this.geos) g.dispose();
     for (const m of this.mats) m.dispose();
     // The painted textures are kept for the session (made once); the clones

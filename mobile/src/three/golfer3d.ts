@@ -422,16 +422,30 @@ export function dunkerStand(): DunkerPose {
   };
 }
 
-export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Dunker {
+// Dressed for somewhere else than the court (Hound Craps' crowd): a shirt
+// colour, long trousers, no number, a cap or not.
+export interface DunkerDress {
+  shirt?: string;
+  trousers?: string;
+  number?: boolean;
+  cap?: boolean;
+  // Cast shadows (off for a crowd, to keep the draws down).
+  shadows?: boolean;
+}
+
+export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man', dress: DunkerDress = {}): Dunker {
   const woman = style === 'woman';
   const g = new THREE.Group();
   const skin = std(SKIN[tone] ?? SKIN[3], 0.6);
-  const jersey = std(woman ? '#e86a5a' : '#2f80d1', 0.7);
-  const trim = std('#ffffff', 0.6);
-  const shorts = std(woman ? '#2c3a55' : '#1f2a44', 0.75);
-  const sock = std('#ffffff', 0.7);
-  const shoeM = std(woman ? '#ffffff' : '#f4f4f4', 0.4);
-  const sole = std('#c8102e', 0.6);
+  const jersey = std(dress.shirt ?? (woman ? '#e86a5a' : '#2f80d1'), 0.7);
+  // Dressed: the trim is the shirt's own colour (no jersey piping).
+  const trim = dress.shirt ? jersey : std('#ffffff', 0.6);
+  const shorts = std(dress.trousers ?? (woman ? '#2c3a55' : '#1f2a44'), 0.75);
+  // Long trousers: the legs and the socks in them.
+  const legM = dress.trousers ? shorts : skin;
+  const sock = dress.trousers ? shorts : std('#ffffff', 0.7);
+  const shoeM = std(dress.trousers ? '#2a2420' : woman ? '#ffffff' : '#f4f4f4', 0.4);
+  const sole = std(dress.trousers ? '#1a1512' : '#c8102e', 0.6);
   const cap = std(woman ? '#ffffff' : '#20262f', 0.6);
   const hair = std('#2b211b', 0.9);
   const D = DUNKER;
@@ -483,6 +497,7 @@ export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Du
   back.position.set(0, 0.17, -(woman ? 0.092 : 0.1) * 0.68 - 0.002);
   back.rotation.y = Math.PI;
   chest.add(back);
+  if (dress.number === false) front.visible = back.visible = false;
 
   // The head, as the golfer's.
   const head = new THREE.Group();
@@ -498,10 +513,12 @@ export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Du
   const crown = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), cap);
   crown.position.y = 0.02;
   head.add(crown);
+  if (dress.cap === false) crown.visible = false;
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.008, 14, 1, false, -Math.PI / 2, Math.PI), cap);
   brim.position.set(0, 0.03, 0.05);
   brim.scale.z = 1.3;
   head.add(brim);
+  if (dress.cap === false) brim.visible = false;
   if (woman) {
     const tie = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), hair);
     tie.position.set(0, 0.03, -0.065);
@@ -534,17 +551,18 @@ export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Du
     return mesh;
   };
   const arm = () => ({
-    upper: seg(D.upperArm, 0.028, 0.024, skin),
+    // Dressed: short sleeves over the upper arm.
+    upper: seg(D.upperArm, dress.shirt ? 0.034 : 0.028, dress.shirt ? 0.03 : 0.024, dress.shirt ? jersey : skin),
     elbow: ball(0.024, skin),
     fore: seg(D.foreArm - 0.02, 0.023, 0.019, skin),
     band: seg(0.03, 0.025, 0.025, trim),
     hand: ball(0.027, skin),
   });
   const leg = () => ({
-    thigh: seg(D.thigh, 0.05, 0.036, skin),
+    thigh: seg(D.thigh, 0.05, 0.036, legM),
     short: seg(D.thigh * 0.55, 0.058, 0.05, shorts),
-    knee: ball(0.037, skin),
-    shin: seg(D.shin, 0.034, 0.027, skin),
+    knee: ball(0.037, legM),
+    shin: seg(D.shin, 0.034, 0.027, legM),
     sock: seg(0.07, 0.031, 0.029, sock),
     shoe: (() => {
       const s = new THREE.Group();
@@ -558,6 +576,8 @@ export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Du
     })(),
   });
   const arms = { L: arm(), R: arm() };
+  // Dressed: no sweatbands.
+  if (dress.shirt) arms.L.band.visible = arms.R.band.visible = false;
   const legs = { L: leg(), R: leg() };
 
   const up = new THREE.Vector3(0, 1, 0);
@@ -657,7 +677,7 @@ export function makeDunker(tone: GolferTone, style: 'man' | 'woman' = 'man'): Du
   };
 
   g.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
+    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = dress.shadows !== false;
   });
   front.castShadow = back.castShadow = false;
   pose(dunkerStand());

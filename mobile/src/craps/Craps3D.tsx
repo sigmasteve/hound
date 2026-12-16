@@ -36,6 +36,7 @@ export interface CrapsHandle {
   // The roll's bets settle on the felt (about 2 s), then onEvent 'paid'.
   payout(results: PayResult[]): void;
   cheer(): void;
+  groan(): void;
   setCamera(mode: CrapsCamera): void;
   // Dice in the air or chips still moving.
   busy(): boolean;
@@ -91,6 +92,7 @@ export const Craps3D = forwardRef<CrapsHandle, Craps3DProps>(function Craps3D({ 
       throwDice: (t) => world.throwDice(t),
       payout: (r) => world.payout(r),
       cheer: () => world.cheer(),
+      groan: () => world.groan(),
       setCamera: (m) => world.setCamera(m),
       busy: () => world.busy(),
     }),

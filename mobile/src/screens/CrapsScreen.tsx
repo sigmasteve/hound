@@ -358,10 +358,15 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
           passed,
         tone,
       );
-      if (won > 0) {
-        buzz('success');
-        if (won >= 50 || (r.pointBefore != null && r.total === r.pointBefore)) world.current?.cheer();
-      } else if (lost > 0) buzz('warning');
+      // The crowd rides with the shooter: a cheer for the point made (or a
+      // natural, or a big win of yours), a groan for a seven-out or craps.
+      const madePoint = r.pointBefore != null && r.total === r.pointBefore;
+      const natural = r.pointBefore == null && (r.total === 7 || r.total === 11);
+      const crappedOut = r.pointBefore != null ? r.total === 7 : r.total === 2 || r.total === 3 || r.total === 12;
+      if (madePoint || natural || won >= 50) world.current?.cheer();
+      else if (crappedOut) world.current?.groan();
+      if (won > 0) buzz('success');
+      else if (lost > 0) buzz('warning');
       setLesson(explain(r.d1, r.d2, r.pointBefore, r.point));
       setS((cur) =>
         cur && {

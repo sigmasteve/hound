@@ -569,7 +569,13 @@ the table (`craps/crapsWorld.ts` behind `Craps3D.tsx`'s lazy require; the
 spots in `craps/layout.ts`): tap a chip then a spot to bet, hold a spot to
 take a Place, Hardway or Odds bet down, flick up the felt (or Roll) to throw;
 the dice bounce off the back wall, the chips slide to and from the bank, and
-the puck says the point. Up next shows a game with chips and no roll yet today.
+the puck says the point. The crowd is people (Steve, Dec 2026: "use man/woman
+figures from our golf and basketball games ... with a drink"): golfer3d.ts's
+`makeDunker` with a `DunkerDress` (a shirt, trousers, no number), two at the rail
+on each side of the far half and a row behind the stickman, drinks in hand or on
+the rail; each is merged into a mesh a material while still (`bake`) and posed
+only to cheer (the point made, a natural, a big win) or groan (a seven-out or
+craps on the come-out: hands on heads, some turning away; `groan()`). Up next shows a game with chips and no roll yet today.
 Admin → Overview → Games → Hound Craps (`admin_craps_overview`: each game, rolls,
 every bet placed, won and lost, levels, where the chips came from, rebuys,
 top-ups, the perks, what was paid; the numbers to change).
