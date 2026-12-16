@@ -2722,8 +2722,8 @@ with Skip and Next, once per person (`today_whats_new`,
 `WHATS_NEW` in `home/todayGames.ts` with a new id (never reuse one): up to
 three steps, each a key of a part of Today that reports where it is
 (`tourMark`, or a card's own `onMark` like Your games') and one short line.
-A new account's first tour carries the same news in `FIRST_TOUR_EXTRAS` and
-marks those tours covered, so nobody sees it twice. It never shows over the
+A new account never sees What's new (it's for people who knew Today
+before): its first tour covers every tour there is. It never shows over the
 first tour, You're in, a sheet or a menu, and only one per open (Steve,
 Dec 2026: "Space out to one per open"): after one shows, the next waits
 until Hound comes back to the front or starts again (`whatsNewTurn`,
@@ -2970,7 +2970,15 @@ Inside the scroll, in order:
   wizard (`my_today_tour`), the hound shows Your day, Your games and
   itself (the Kennel and Fetch Trail, or its strip), one at a time with
   the rest dimmed, each with Skip and Next (Got it on the last;
-  `note_today_tour`). The parts report where they are in the scroll
+  `note_today_tour`). Three steps, never more.
+  The first open is quiet (Steve, Dec 2026, watching someone set up: "it
+  showed all the guided flows at the same time. It took forever to get to
+  the Today screen ... First experience matters and has to be a LOT
+  faster"; `onboarding/freshStart.ts`, set as the wizard finishes or when
+  the first tour is still to show, until Hound next comes to the front):
+  Today and the tour only, pop-ups become toasts (`takePopup`), and no Try
+  this, Move board check-in, notifications card or What's new. A new card,
+  pop-up or tour on Today checks `isFreshStart()` too. The parts report where they are in the scroll
   (`tourMark`); Today still scrolls while it shows (the dimming and tip scroll with it), and it scrolls to the part again whenever the part moves (a card loading above it pushed Your day's tip under the tabs, and Today was stuck: Dec 2026).
 1. For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
    challenges it was put in (up to 3, once, on the first open after the

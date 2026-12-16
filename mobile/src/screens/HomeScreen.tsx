@@ -44,6 +44,7 @@ import { JourneyTile } from '../journeys/JourneyTile';
 import { HolidayProvider } from '../holiday/HolidayContext';
 import { TodayTour, type TourRect, type TourStep } from '../home/TodayTour';
 import { getTodayTour, noteTodayTour } from '../onboarding/welcomeApi';
+import { isFreshStart, markFreshStart } from '../onboarding/freshStart';
 import { HolidayHeader, HolidayParticles } from '../holiday/HolidayDecor';
 import { StopReachedModal } from '../journeys/StopReachedModal';
 import { courseById, type Course, type CourseStop } from '../journeys/courses';
@@ -81,7 +82,7 @@ import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type GamesPart, type YourGame } from '../home/YourGamesCard';
 import { useTodaySections, type CollapsibleSection } from '../home/sectionOpen';
 import { useSectionOrder } from '../home/todayExtras';
-import { FIRST_TOUR_EXTRAS, WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
+import { WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
 import { GameHoldMenu } from '../home/GameHoldMenu';
 import { ReorderRows } from '../home/ReorderRows';
 import {
@@ -987,7 +988,8 @@ function clubGameSub(w: ClubWaiting): string {
   return `${kind} · ${days} ${days === 1 ? 'day' : 'days'} · ${w.players} in · join by ${by}`;
 }
 function takePopup(): boolean {
-  if (popupUsedThisOpen) return false;
+  // A new account's first open (freshStart.ts): toasts only.
+  if (popupUsedThisOpen || isFreshStart()) return false;
   popupUsedThisOpen = true;
   return true;
 }
@@ -2255,7 +2257,10 @@ export function HomeScreen({
   const tourShown = useRef(false);
   useEffect(() => {
     getTodayTour()
-      .then(setTourOn)
+      .then((on) => {
+        if (on) markFreshStart();
+        setTourOn(on);
+      })
       .catch(() => {})
       .finally(() => setTourChecked(true));
   }, []);
@@ -3422,7 +3427,10 @@ export function HomeScreen({
   const tryCandidates = [...upcomingGlobals, ...joinableGlobals];
   const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs));
   const tryList = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
+  // A new account's first open: the wizard just picked their Globals.
+  const freshStart = isFreshStart();
   const showTryThis =
+    !freshStart &&
     tryList.length > 0 &&
     !(youreIn?.show && youreIn.challenges.length > 0) &&
     !(tryThis?.hiddenUntil && new Date(tryThis.hiddenUntil).getTime() > nowMs) &&
@@ -3558,9 +3566,7 @@ export function HomeScreen({
   // account would otherwise see later ride along after Your games (0356).
   const tourSteps: TourStep[] = [
     { key: 'day', text: 'This is your day. Steps and anything you do fill these rings.' },
-    ...FIRST_TOUR_EXTRAS.filter((x) => x.after === 'day').map((x) => ({ key: x.key, text: x.text })),
     { key: 'games', text: 'Your games live here. The orange dot means it’s your turn.' },
-    ...((challengeCounts?.active ?? 0) > 0 ? FIRST_TOUR_EXTRAS.filter((x) => x.after === 'games').map((x) => ({ key: x.key, text: x.text })) : []),
     {
       key: 'hound',
       text: `${kennel?.name ? `I’m ${kennel.name}!` : 'That’s me!'} ${kennelTrail ? 'Visit me, and take me on Fetch Trail.' : 'Tap here to visit me.'}`,
@@ -3568,9 +3574,11 @@ export function HomeScreen({
   ].filter((st) => tourRects[st.key]);
   const tourShowing = tourOn && !youreIn?.show && !setupOpen && !!tourBox.day && !!tourBox.games && tourAt < tourSteps.length && scrollSize.h > 0;
   const tourRect = tourShowing ? tourRects[tourSteps[tourAt].key] : null;
-  // The What's new tours its steps covered need not show again.
+  // What's new is for people who knew Today before: a new account's tour
+  // covers every one there is now (Steve, Dec 2026: the first open "showed
+  // all the guided flows at the same time ... Had to keep clicking next").
   const coverWhatsNew = () => {
-    const covered = FIRST_TOUR_EXTRAS.filter((x) => tourSteps.some((st) => st.key === x.key)).map((x) => x.covers);
+    const covered = WHATS_NEW.map((t) => t.id);
     for (const id of covered) noteWhatsNew(id, 'covered');
     setWhatsNew((w) => w.filter((id) => !covered.includes(id)));
   };
@@ -3614,6 +3622,7 @@ export function HomeScreen({
   const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => tourRects[st.key]) : [];
   const wnShowing =
     !!wnTour &&
+    !freshStart &&
     !tourShowing &&
     !youreIn?.show &&
     !setupOpen &&
@@ -4023,7 +4032,7 @@ export function HomeScreen({
           across the top. Decoration only; nothing moves. */}
       <HolidayHeader />
       {/* The Move board's morning check-in (0359): first, until collected. */}
-      {checkin && !checkin.collected && (
+      {checkin && !checkin.collected && !freshStart && (
         <View onLayout={tourMark('board', false)}>
           <MoveBoardMorning state={checkin} collecting={collecting} onCollect={collectCheckin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
         </View>
@@ -4307,7 +4316,7 @@ export function HomeScreen({
         {extras.journey && journey && <JourneyTile journey={journey} onOpen={() => onGoTab('journey')} />}
       </View>
 
-      {offerPush && user?.id && onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && (
+      {offerPush && !freshStart && user?.id && onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && (
         <PushAskCard userId={user.id} onDone={() => setOfferPush(false)} />
       )}
 

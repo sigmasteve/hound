@@ -1,4 +1,5 @@
 import { noteRoute, useTimeInApp } from '../usage/timeInApp';
+import { markFreshStart } from '../onboarding/freshStart';
 import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -613,6 +614,7 @@ export function RootNavigator() {
                   onOpenGoals={() => navigation.navigate('Goals')}
                   onCreateChallenge={(kind) => navigation.navigate('Create', { kind, fromSetup: true })}
                   onFinish={(joined) => {
+                    markFreshStart();
                     if (user?.id) AsyncStorage.setItem(welcomeDoneKey(user.id), 'true').catch(() => {});
                     const rid = joined ?? route.params?.rivalryId;
                     navigation.reset(
