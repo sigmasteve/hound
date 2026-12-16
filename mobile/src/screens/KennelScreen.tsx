@@ -839,6 +839,12 @@ export function KennelScreen({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
+        {/* The header and the game rows are one child, so the tabs stay the
+            ScrollView's third child (stickyHeaderIndices={[2]}). As separate
+            children, Fetch Trail's and Bone Pile's rows pushed the tabs down
+            and the Bone Pile row stuck to the top instead, the page scrolling
+            through it (Steve, Dec 2026). */}
+        <View>
         <View style={styles.topRow}>
           <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
             <ArrowLeftIcon size={20} color={colors.accentActive} />
@@ -911,6 +917,7 @@ export function KennelScreen({
             <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
           </Pressable>
         )}
+        </View>
 
         <View style={styles.sceneWrap}>
           {yard ? (
