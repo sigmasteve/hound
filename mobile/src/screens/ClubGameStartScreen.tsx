@@ -15,6 +15,9 @@ import { localDayKey } from '../water/water';
 import { CLUB_KINDS, CLUB_QUICK_KINDS, getClubPage, startClubGame } from '../clubs/clubsApi';
 import { clubGameName } from '../clubs/ClubGamesPicker';
 import type { ChallengeKind } from '../challenges/types';
+import { lockOf, noteGameLevel, useGameLevels } from '../challenges/gameLevels';
+import { LockedGameSheet } from '../components/LockedGameSheet';
+import { useCurrencyName } from '../organizations/useCurrencyName';
 
 // Start a game for the club (0386; mock-up Club3): the club's games, or every
 // game a club can host, the ten that were Global only among them. A game with
@@ -85,7 +88,12 @@ export function ClubGameStartScreen({
     if (!typed && kind && club) setName(`${club.name} ${clubGameName(kind)}`.slice(0, 60));
   }, [kind, club, typed]);
 
-  const list = !club ? [] : tab === 'ours' ? club.games : CLUB_KINDS;
+  // Starting a game opens by Hound level (0421): Every game lists only the
+  // ones you can start; the club's own games show a lock on the rest.
+  const { levels: gameLevels } = useGameLevels();
+  const [locked, setLocked] = useState<ChallengeKind | null>(null);
+  const currencyName = useCurrencyName();
+  const list = !club ? [] : tab === 'ours' ? club.games : CLUB_KINDS.filter((k) => !lockOf(gameLevels, k));
   const quick = !!kind && CLUB_QUICK_KINDS.includes(kind);
   const needs3D = !!kind && THREE_D_KINDS.has(kind) && !HAS_3D;
 
@@ -126,8 +134,16 @@ export function ClubGameStartScreen({
               {list.map((k) => {
                 const Icon = kindIcon(k);
                 const on = k === kind;
+                const lock = lockOf(gameLevels, k);
                 return (
-                  <Pressable key={k} onPress={() => setKind(k)} style={[styles.row, on && styles.rowOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                  <Pressable
+                    key={k}
+                    onPress={() => {
+                      if (lock) {
+                        noteGameLevel('locked_tap', k);
+                        setLocked(k);
+                      } else setKind(k);
+                    }} style={[styles.row, on && styles.rowOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
                     <View style={[styles.icon, { backgroundColor: on ? colors.accent : withAlpha(colors.text, 0.12) }]}>
                       <Icon size={18} color={on ? '#fff' : colors.text} weight="fill" />
                     </View>
@@ -137,7 +153,12 @@ export function ClubGameStartScreen({
                         {firstLine(k)}
                       </Text>
                     </View>
-                    {WAS_GLOBAL.includes(k) && (
+                    {lock && (
+                      <View style={styles.tag}>
+                        <Text style={styles.tagText}>{'level' in lock ? `Lv ${lock.level}` : 'Locked'}</Text>
+                      </View>
+                    )}
+                    {!lock && WAS_GLOBAL.includes(k) && (
                       <View style={styles.tag}>
                         <Text style={styles.tagText}>Was Global only</Text>
                       </View>
@@ -199,7 +220,17 @@ export function ClubGameStartScreen({
           </>
         )}
       </ScrollView>
-      {club && kind && (
+      {locked && lockOf(gameLevels, locked) && (
+        <LockedGameSheet
+          name={clubGameName(locked)}
+          tagline="Anyone in the club can join one. Starting one opens with your level."
+          lock={lockOf(gameLevels, locked)!}
+          levels={gameLevels}
+          currencyName={currencyName}
+          onClose={() => setLocked(null)}
+        />
+      )}
+      {club && kind && !lockOf(gameLevels, kind) && (
         <View style={styles.bottom}>
           {quick ? (
             <Button

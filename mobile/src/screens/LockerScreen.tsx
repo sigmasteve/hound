@@ -35,6 +35,7 @@ import {
 import { getMyHoundScore, type HoundScore } from '../challenges/scoreApi';
 import { listChallengeUnlockGates, type ChallengeUnlockGates } from '../challenges/unlockGatesApi';
 import { earnedGreen, nextUnlock, unlockShare } from '../challenges/unlockProgress';
+import { useGameLevels } from '../challenges/gameLevels';
 import { CHALLENGE_TYPES } from '../data/sampleData';
 import { getBoneDig } from '../goals/boneDigApi';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -170,7 +171,11 @@ export function LockerScreen({ onBack, onOpenGames }: { onBack: () => void; onOp
   const xpTotal = houndScore?.xpTotal ?? null;
   const bonesBalance = houndScore?.bonesBalance ?? null;
   const bonesEarned = houndScore?.bonesEarnedTotal ?? null;
-  const nextGame = bonesEarned !== null ? nextUnlock(unlockGates, bonesEarned) : null;
+  // Games open by Hound level now (0421); Bones earned only while Admin
+  // has levels off.
+  const { levels: gameLevels } = useGameLevels();
+  const byLevel = gameLevels?.on ?? true;
+  const nextGame = bonesEarned !== null && !byLevel ? nextUnlock(unlockGates, bonesEarned) : null;
   const nextGameName = nextGame ? CHALLENGE_TYPES.find((t) => t.id === nextGame.kind)?.name ?? null : null;
 
   const renderItem = (item: FrameStyle | BackgroundStyle | IconStyle, slot: CosmeticSlot) => {
@@ -359,11 +364,13 @@ export function LockerScreen({ onBack, onOpenGames }: { onBack: () => void; onOp
             </View>
           )}
           <Text style={styles.footNote}>
-            Bought {currencyName} are for spending. Only {currencyName} earned by playing open games.
+            {byLevel
+              ? `${currencyName} are for spending. New games to start open with your level.`
+              : `Bought ${currencyName} are for spending. Only ${currencyName} earned by playing open games.`}
           </Text>
-          {onOpenGames && Object.keys(unlockGates).length > 0 && (
+          {onOpenGames && (byLevel || Object.keys(unlockGates).length > 0) && (
             <Pressable onPress={onOpenGames} accessibilityRole="link" hitSlop={6}>
-              <Text style={styles.gamesLink}>See the games you can open ›</Text>
+              <Text style={styles.gamesLink}>{byLevel ? 'See the games you can start ›' : 'See the games you can open ›'}</Text>
             </Pressable>
           )}
         </Card>

@@ -8,8 +8,31 @@
 # Then run the tests:  PSQL="docker exec -i hounddb psql -U postgres" mobile/supabase/tests/run.sh
 set -euo pipefail
 CONTAINER=${CONTAINER:-hounddb}
-IMAGE=${IMAGE:-supabase/postgres:17.11.0.002}
+TAG=17.11.0.002
 MIGRATIONS="$(cd "$(dirname "$0")/../migrations" && pwd)"
+
+# The image, from Amazon's public registry first, then Docker Hub, each
+# tried three times. Docker Hub limits anonymous pulls per address, and
+# GitHub's runners share addresses, so a pull from there alone failed CI
+# at random (Dec 2026: "429 Too Many Requests" and "authentication
+# required" on two PRs at once, before any migration ran).
+if [ -z "${IMAGE:-}" ]; then
+  for candidate in "public.ecr.aws/supabase/postgres:$TAG" "supabase/postgres:$TAG"; do
+    for n in 1 2 3; do
+      if docker image inspect "$candidate" >/dev/null 2>&1 || docker pull -q "$candidate" >/dev/null 2>&1; then
+        IMAGE=$candidate
+        break 2
+      fi
+      echo "Pulling $candidate failed (try $n); waiting." >&2
+      sleep $((n * 10))
+    done
+  done
+  if [ -z "${IMAGE:-}" ]; then
+    echo "Could not pull supabase/postgres:$TAG from either registry." >&2
+    exit 1
+  fi
+fi
+echo "Using $IMAGE" >&2
 
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=postgres "$IMAGE" >/dev/null

@@ -147,9 +147,18 @@ import type { DistanceGoalUnit, DistanceSource, HuntRole, ScoringMethod } from '
 import { setMilesOnFoot } from '../challenges/handMilesApi';
 import type { RematchDraft } from '../challenges/rematch';
 import { useAuth } from '../auth/AuthContext';
-import { getMyHoundScore } from '../challenges/scoreApi';
-import { listChallengeUnlockGates, type ChallengeUnlockGates } from '../challenges/unlockGatesApi';
-import { earnedGreen, unlockShare } from '../challenges/unlockProgress';
+import {
+  lockDistance,
+  lockOf,
+  lockText,
+  nextLevelGames,
+  noteGameLevel,
+  shareToLevel,
+  useGameLevels,
+  type GameLock,
+} from '../challenges/gameLevels';
+import { NextGamesCard } from '../components/NextGamesCard';
+import { HoundLadderSheet } from '../kennel/HoundLadderSheet';
 import { LockedGameSheet } from '../components/LockedGameSheet';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCurrencyName } from '../organizations/useCurrencyName';
@@ -526,19 +535,10 @@ export function CreateScreen({
     rematch?.organizationId && rematch.organizationId === myOrgId ? 'org' : 'global',
   );
   const [myOrg, setMyOrg] = useState<Organization | null>(null);
-  // null = real fetch hasn't resolved (or never will, unconfigured) — the
-  // Bones-gated kinds below stay locked until this is a real number,
-  // same fail-closed convention LockerScreen's own xpTotal/bonesBalance
-  // already use for its unlock/afford checks.
-  const [bonesEarnedTotal, setBonesEarnedTotal] = useState<number | null>(null);
-  // Which kinds are gated and at what threshold — admin-configurable
-  // (challenge_unlock_gates, 0067_challenge_unlock_gates.sql), fetched
-  // once on mount rather than hardcoded. Starts empty (nothing gated)
-  // rather than null: unlike bonesEarnedTotal above, briefly rendering a
-  // kind as unlocked before this resolves is the acceptable failure mode
-  // here — there's no static fallback list of "which kinds are gated" to
-  // fail closed against anymore.
-  const [unlockGates, setUnlockGates] = useState<ChallengeUnlockGates>({});
+  // Which games you can start: by Hound level (0421), or the Bones gates
+  // while Admin has levels off. Joining is never gated.
+  const { levels: gameLevels } = useGameLevels();
+  const [ladderOpen, setLadderOpen] = useState(false);
   const currencyName = useCurrencyName();
   // The draft's own words — org-scoped once "org" is picked (live, as
   // the toggle changes), global otherwise. Same per-challenge (here,
@@ -745,16 +745,6 @@ export function CreateScreen({
   }, [myOrgId]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !user?.id) return;
-    getMyHoundScore(user.id)
-      .then((s) => setBonesEarnedTotal(s.bonesEarnedTotal))
-      .catch(() => {
-        // Stay locked on failure — same reasoning as this file's other
-        // real-data fetches above.
-      });
-  }, [user?.id]);
-
-  useEffect(() => {
     if (!isSupabaseConfigured) return;
     getChecklistMaxItems()
       .then(setChecklistMax)
@@ -769,31 +759,19 @@ export function CreateScreen({
   const [lockedSheet, setLockedSheet] = useState<ChallengeKind | null>(null);
   const [newlyOpen, setNewlyOpen] = useState<Set<ChallengeKind>>(new Set());
   useEffect(() => {
-    if (global || bonesEarnedTotal === null || Object.keys(unlockGates).length === 0) return;
-    const lockedNow = (Object.entries(unlockGates) as [ChallengeKind, number][])
-      .filter(([, bones]) => bonesEarnedTotal < bones)
-      .map(([kind]) => kind);
+    if (global || !gameLevels) return;
+    const lockedNow = CHALLENGE_TYPES.map((t) => t.id).filter((k) => lockOf(gameLevels, k) !== null);
     AsyncStorage.getItem(LOCKED_GAMES_KEY)
       .then((raw) => {
         const before: ChallengeKind[] = raw ? JSON.parse(raw) : [];
-        const opened = before.filter((k) => unlockGates[k] !== undefined && !lockedNow.includes(k));
+        const opened = before.filter((k) => !lockedNow.includes(k));
         if (opened.length > 0) setNewlyOpen(new Set(opened));
       })
       .catch(() => {})
       .finally(() => {
         AsyncStorage.setItem(LOCKED_GAMES_KEY, JSON.stringify(lockedNow)).catch(() => {});
       });
-  }, [global, bonesEarnedTotal, unlockGates]);
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    listChallengeUnlockGates()
-      .then(setUnlockGates)
-      .catch(() => {
-        // Stay on whatever's already showing — same convention as this
-        // file's other real-data fetches.
-      });
-  }, []);
+  }, [global, gameLevels]);
 
   // A friend invited (or picked as Hunter) under one scope can stop being
   // eligible the moment the scope flips — see friendEligible below. Drop
@@ -935,13 +913,11 @@ export function CreateScreen({
   // here (a global or community challenge offers fewer games), the jump
   // chips that pin to the top, and Play again.
   // Above the list below, which reads it as it's worked out.
-  const lockedAt = (kind: ChallengeKind): number | null => {
-    // Unlock gates are about a player's own progress — they don't apply
-    // to an admin publishing for everyone.
+  const lockedAt = (kind: ChallengeKind): GameLock | null => {
+    // Levels are about a player's own progress — they don't apply to an
+    // admin publishing for everyone.
     if (global) return null;
-    const unlockBones = unlockGates[kind];
-    if (unlockBones === undefined) return null;
-    return bonesEarnedTotal === null || bonesEarnedTotal < unlockBones ? unlockBones : null;
+    return lockOf(gameLevels, kind);
   };
 
   // Find a game (Steve, Dec 2026, option A of
@@ -1585,9 +1561,14 @@ export function CreateScreen({
       }
       return;
     }
-    const lockedAtBones = lockedAt(draftType);
-    if (lockedAtBones !== null) {
-      setSaveError(`This game opens at ${lockedAtBones} ${currencyName} earned by playing. Pick another one.`);
+    const lockNow = lockedAt(draftType);
+    if (lockNow !== null) {
+      noteGameLevel('start_refused', draftType);
+      setSaveError(
+        'level' in lockNow
+          ? `You can start this game at Level ${lockNow.level}. You can still join one. Pick another one.`
+          : `This game opens at ${lockText(lockNow, currencyName)} by playing. Pick another one.`,
+      );
       setStep(1);
       return;
     }
@@ -2016,8 +1997,16 @@ export function CreateScreen({
   const lockedMatching = readyOnly
     ? CHALLENGE_GROUPS.flatMap((g) => g.sections.flatMap((sec) => sec.kinds))
         .filter((k, i, all) => all.indexOf(k) === i && kindMatching(k) && lockedAt(k) !== null)
-        .sort((a, b) => (lockedAt(a) ?? 0) - (lockedAt(b) ?? 0))
+        .sort((a, b) => lockDistance(gameLevels, lockedAt(a)!) - lockDistance(gameLevels, lockedAt(b)!))
     : [];
+  // The next level's games, from what this kind of challenge offers.
+  const nextGames = global
+    ? null
+    : nextLevelGames(
+        gameLevels,
+        CHALLENGE_GROUPS.flatMap((g) => g.sections.flatMap((sec) => sec.kinds)).filter((k, i, all) => all.indexOf(k) === i && kindOffered(k)),
+      );
+  const anyLocked = !global && CHALLENGE_TYPES.some((t) => kindOffered(t.id) && lockedAt(t.id) !== null);
   const shownCount = visibleGroups.reduce((n, g) => n + g.sections.reduce((m, sec) => m + sec.kinds.length, 0), 0);
 
   return (
@@ -2135,18 +2124,6 @@ export function CreateScreen({
             </View>
           )}
           <Text style={text.h2}>{global ? 'Or pick the game' : 'Pick the game'}</Text>
-          {!global && bonesEarnedTotal !== null && Object.keys(unlockGates).length > 0 && (
-            <View style={styles.earnedStrip}>
-              <TrophyIcon size={22} color={earnedGreen(colors)} weight="fill" />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.earnedStripTitle}>
-                  <Text style={{ color: earnedGreen(colors) }}>{bonesEarnedTotal.toLocaleString()}</Text> {currencyName} earned by
-                  playing
-                </Text>
-                <Text style={styles.earnedStripSub}>More games open as you earn. Bought {currencyName} don&rsquo;t count.</Text>
-              </View>
-            </View>
-          )}
           {playAgain.length > 0 && !filtering && (
             <View style={{ gap: 8 }}>
               <Text style={styles.groupLabel}>Play again</Text>
@@ -2197,16 +2174,10 @@ export function CreateScreen({
             <PickChips label="What kind" options={WHAT_NAMES} value={pick.what} onChange={(what) => setPick((f) => ({ ...f, what }))} styles={styles} />
             <View style={styles.pickCountRow}>
               <Text style={styles.pickCount}>{shownCount === 1 ? '1 game' : `${shownCount} games`}</Text>
-              {!global && Object.keys(unlockGates).length > 0 && (
-                <View style={styles.pickReady}>
-                  <Text style={styles.typeDesc}>Ready to start only</Text>
-                  <Switch
-                    value={readyOnly}
-                    onValueChange={setReadyOnly}
-                    trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)}
-                    accessibilityLabel="Ready to start only"
-                  />
-                </View>
+              {anyLocked && !readyOnly && (
+                <Pressable onPress={() => setReadyOnly(true)} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.pickClear}>Hide what&rsquo;s coming</Text>
+                </Pressable>
               )}
             </View>
           </View>
@@ -2225,8 +2196,8 @@ export function CreateScreen({
                   .map((kindId) => {
                   const t = CHALLENGE_TYPES.find((ct) => ct.id === kindId);
                   if (!t) return null;
-                  const unlockBones = unlockGates[t.id];
-                  const locked = lockedAt(t.id) !== null;
+                  const lock = lockedAt(t.id);
+                  const locked = lock !== null;
                   const picked = draftType === t.id;
                   const TypeIcon = CHALLENGE_KIND_ICON[t.id];
                   return (
@@ -2234,6 +2205,7 @@ export function CreateScreen({
                       key={t.id}
                       onPress={() => {
                         if (locked) {
+                          noteGameLevel('locked_tap', t.id);
                           setLockedSheet(t.id);
                           return;
                         }
@@ -2243,7 +2215,7 @@ export function CreateScreen({
                       }}
                       style={[styles.typeRow, picked && styles.typeRowOn]}
                       accessibilityRole="button"
-                      accessibilityLabel={locked ? `${t.name}, locked: opens at ${unlockBones} ${currencyName} earned` : t.name}
+                      accessibilityLabel={lock ? `${t.name}, locked: start it at ${lockText(lock, currencyName)}` : t.name}
                     >
                       <View style={[styles.typeIcon, { backgroundColor: t.tint }, locked && styles.typeIconLocked]}>
                         <TypeIcon size={19} color={t.iconColor} weight={t.id === 'hunt' ? 'fill' : 'regular'} />
@@ -2258,24 +2230,28 @@ export function CreateScreen({
                               <Text style={styles.threeDTagText}>3D</Text>
                             </View>
                           )}
-                          {locked && unlockBones !== undefined && bonesEarnedTotal !== null && (
-                            <Text style={[styles.toGo, { color: earnedGreen(colors) }]}>
-                              {Math.max(0, unlockBones - bonesEarnedTotal).toLocaleString()} to go
-                            </Text>
-                          )}
+                          {lock && 'level' in lock && <Text style={styles.lvTag}>Lv {lock.level}</Text>}
                         </View>
-                        {locked && unlockBones !== undefined ? (
+                        {lock ? (
                           <View style={{ gap: 5, marginTop: 2 }}>
                             <View style={styles.lockTrack}>
                               <View
                                 style={[
                                   styles.lockFill,
-                                  { width: `${Math.round(unlockShare(bonesEarnedTotal ?? 0, unlockBones) * 100)}%` },
+                                  {
+                                    width: `${Math.round(
+                                      ('level' in lock
+                                        ? shareToLevel(gameLevels?.xp ?? 0, lock.level)
+                                        : Math.min(1, (gameLevels?.earned ?? 0) / Math.max(1, lock.bones))) * 100,
+                                    )}%`,
+                                  },
                                 ]}
                               />
                             </View>
                             <Text style={styles.typeDesc}>
-                              {(bonesEarnedTotal ?? 0).toLocaleString()} of {unlockBones.toLocaleString()} {currencyName} earned
+                              {'level' in lock
+                                ? `Start it at Level ${lock.level} · ${lockDistance(gameLevels, lock).toLocaleString()} XP to go`
+                                : `${(gameLevels?.earned ?? 0).toLocaleString()} of ${lockText(lock, currencyName)}`}
                             </Text>
                           </View>
                         ) : (
@@ -2313,19 +2289,34 @@ export function CreateScreen({
               </Pressable>
             </View>
           )}
-          {lockedMatching.length > 0 && bonesEarnedTotal !== null && (
-            // The next game to open, and a way to see the locked ones.
-            <Pressable onPress={() => setReadyOnly(false)} accessibilityRole="button" style={styles.pickLocked}>
-              <LockSimpleIcon size={16} color={withAlpha(colors.text, 0.5)} />
-              <Text style={[styles.typeDesc, { flex: 1 }]}>
-                {CHALLENGE_TYPES.find((ct) => ct.id === lockedMatching[0])?.name ?? lockedMatching[0]} opens at {(lockedAt(lockedMatching[0]) ?? 0).toLocaleString()}{' '}
-                {currencyName} earned ({Math.max(0, (lockedAt(lockedMatching[0]) ?? 0) - bonesEarnedTotal).toLocaleString()} to go)
-                {lockedMatching.length > 1 ? ` · ${lockedMatching.length - 1} more locked` : ''} · Show ›
-              </Text>
-            </Pressable>
+          {nextGames && gameLevels ? (
+            <NextGamesCard
+              levels={gameLevels}
+              next={nextGames}
+              nameOf={(k) => CHALLENGE_TYPES.find((ct) => ct.id === k)?.name ?? k}
+              showing={!readyOnly}
+              onHowTo={() => setLadderOpen(true)}
+              onSeeComing={() => {
+                if (readyOnly) noteGameLevel('see_coming');
+                setReadyOnly((r) => !r);
+              }}
+            />
+          ) : (
+            lockedMatching.length > 0 &&
+            lockedAt(lockedMatching[0]) && (
+              // The next game to open, and a way to see the locked ones.
+              <Pressable onPress={() => setReadyOnly(false)} accessibilityRole="button" style={styles.pickLocked}>
+                <LockSimpleIcon size={16} color={withAlpha(colors.text, 0.5)} />
+                <Text style={[styles.typeDesc, { flex: 1 }]}>
+                  {CHALLENGE_TYPES.find((ct) => ct.id === lockedMatching[0])?.name ?? lockedMatching[0]} opens at{' '}
+                  {lockText(lockedAt(lockedMatching[0])!, currencyName)}
+                  {lockedMatching.length > 1 ? ` · ${lockedMatching.length - 1} more locked` : ''} · Show ›
+                </Text>
+              </Pressable>
+            )
           )}
-          {!global && Object.keys(unlockGates).length > 0 && (
-            <Text style={styles.typeDesc}>Invited to a locked game? You can always join it.</Text>
+          {anyLocked && (
+            <Text style={styles.typeDesc}>Invited to a game you can&rsquo;t start yet? You can always join it.</Text>
           )}
         </View>
       )}
@@ -4752,16 +4743,17 @@ export function CreateScreen({
         />
       </View>
     </View>
-    {lockedSheet && unlockGates[lockedSheet] !== undefined && (
+    {lockedSheet && lockedAt(lockedSheet) && (
       <LockedGameSheet
         name={CHALLENGE_TYPES.find((ct) => ct.id === lockedSheet)?.name ?? 'This game'}
         tagline={TAGLINES[lockedSheet] ?? ''}
-        bones={unlockGates[lockedSheet]!}
-        earned={bonesEarnedTotal ?? 0}
+        lock={lockedAt(lockedSheet)!}
+        levels={gameLevels}
         currencyName={currencyName}
         onClose={() => setLockedSheet(null)}
       />
     )}
+    {ladderOpen && <HoundLadderSheet onClose={() => setLadderOpen(false)} />}
     </View>
     </SafeAreaView>
   );
@@ -4816,6 +4808,17 @@ function makeStyles(colors: Palette) {
       overflow: 'hidden',
     },
     toGo: { marginLeft: 'auto', fontSize: 12.5, fontFamily: font.headingSemibold },
+    lvTag: {
+      marginLeft: 'auto',
+      overflow: 'hidden',
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 999,
+      backgroundColor: withAlpha(colors.accentActive, 0.14),
+      color: colors.accentActive,
+      fontSize: 11.5,
+      fontFamily: font.headingSemibold,
+    },
     lockTrack: { height: 6, borderRadius: 3, backgroundColor: withAlpha(colors.text, 0.08), overflow: 'hidden' },
     lockFill: { height: 6, borderRadius: 3, backgroundColor: colors.green },
     earnedStrip: {

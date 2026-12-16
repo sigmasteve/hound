@@ -4,7 +4,7 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-nat
 import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, CubeIcon, MagnifyingGlassIcon, RobotIcon, SlidersHorizontalIcon, SparkleIcon, XIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, CubeIcon, LockSimpleIcon, MagnifyingGlassIcon, RobotIcon, SlidersHorizontalIcon, SparkleIcon, XIcon } from 'phosphor-react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { TextField } from '../components/TextField';
@@ -17,6 +17,11 @@ import { CHALLENGE_TYPES, type ChallengeKind } from '../data/sampleData';
 import { CHALLENGE_KIND_ICON } from '../data/challengeIcons';
 import { canJoin, globalTimingLine, joinGlobalChallenge, listGlobalChallenges, type GlobalChallenge } from '../challenges/globalChallenges';
 import { SlotsJoinSheet } from '../components/SlotsJoinSheet';
+import { lockOf, nextLevelGames, noteGameLevel, useGameLevels, type GameLock } from '../challenges/gameLevels';
+import { NextGamesCard } from '../components/NextGamesCard';
+import { LockedGameSheet } from '../components/LockedGameSheet';
+import { HoundLadderSheet } from '../kennel/HoundLadderSheet';
+import { useCurrencyName } from '../organizations/useCurrencyName';
 import { type Interest } from '../onboarding/interests';
 import { interestsFromUses, loadMyUses } from '../onboarding/myUses';
 import {
@@ -28,6 +33,7 @@ import {
   THREE_D_KINDS,
   globalMatches,
   isFiltered,
+  kindInfo,
   kindName,
   rankKinds,
   suitScore,
@@ -140,7 +146,19 @@ export function DiscoverContent({
   const openGlobals = globals.filter((c) => globalMatches(c, filters));
   const myCountry = useMyCountry();
   const forHere = openGlobals.filter((c) => !!c.audienceCountries?.length);
-  const kinds = rankKinds(filters, interests);
+  // Only the games you can start (0421: by Hound level); the next level's
+  // games in a card under them, and "See what's coming" for the rest.
+  const { levels: gameLevels } = useGameLevels();
+  const [showComing, setShowComing] = useState(false);
+  const [lockedKind, setLockedKind] = useState<ChallengeKind | null>(null);
+  const [ladderOpen, setLadderOpen] = useState(false);
+  const currencyName = useCurrencyName();
+  const allKinds = rankKinds(filters, interests);
+  const kinds = showComing ? allKinds : allKinds.filter((info) => !lockOf(gameLevels, info.kind));
+  const nextGames = nextLevelGames(
+    gameLevels,
+    allKinds.map((i) => i.kind),
+  );
   const filtered = isFiltered(filters);
   const chipCount = filters.format.length + filters.counts.length + filters.players.length + filters.level.length;
 
@@ -277,13 +295,51 @@ export function DiscoverContent({
               <Button label="Clear search and filters" variant="ghost" small onPress={() => setFilters(NO_FILTERS)} />
             </Card>
           ) : (
-            kinds.map((info) => (
-              <KindRow key={info.kind} info={info} forYou={suitScore(info, interests) > 0} onPress={() => setDetail(info)} />
-            ))
+            kinds.map((info) => {
+              const lock = lockOf(gameLevels, info.kind);
+              return (
+                <KindRow
+                  key={info.kind}
+                  info={info}
+                  forYou={suitScore(info, interests) > 0}
+                  lock={lock}
+                  onPress={() => {
+                    if (lock) {
+                      noteGameLevel('locked_tap', info.kind);
+                      setLockedKind(info.kind);
+                    } else setDetail(info);
+                  }}
+                />
+              );
+            })
+          )}
+          {nextGames && gameLevels && (
+            <NextGamesCard
+              levels={gameLevels}
+              next={nextGames}
+              nameOf={kindName}
+              showing={showComing}
+              onHowTo={() => setLadderOpen(true)}
+              onSeeComing={() => {
+                if (!showComing) noteGameLevel('see_coming');
+                setShowComing((v) => !v);
+              }}
+            />
           )}
         </View>
       </ScrollView>
 
+      {lockedKind && lockOf(gameLevels, lockedKind) && (
+        <LockedGameSheet
+          name={kindName(lockedKind)}
+          tagline={kindInfo(lockedKind)?.summary ?? ''}
+          lock={lockOf(gameLevels, lockedKind)!}
+          levels={gameLevels}
+          currencyName={currencyName}
+          onClose={() => setLockedKind(null)}
+        />
+      )}
+      {ladderOpen && <HoundLadderSheet onClose={() => setLadderOpen(false)} />}
       {detail && (
         <KindSheet
           info={detail}
@@ -316,13 +372,13 @@ function KindIcon({ kind, size = 44 }: { kind: ChallengeKind; size?: number }) {
   );
 }
 
-function KindRow({ info, forYou, onPress }: { info: KindInfo; forYou: boolean; onPress: () => void }) {
+function KindRow({ info, forYou, lock, onPress }: { info: KindInfo; forYou: boolean; lock?: GameLock | null; onPress: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${kindName(info.kind)}. ${info.summary}`}>
       {({ pressed }) => (
-        <Card elevated={false} style={pressed ? [styles.kindRow, { opacity: 0.75 }] : styles.kindRow}>
+        <Card elevated={false} style={pressed || lock ? [styles.kindRow, { opacity: lock ? 0.6 : 0.75 }] : styles.kindRow}>
           <KindIcon kind={info.kind} />
           <View style={{ flex: 1, gap: 3 }}>
             <View style={styles.nameRow}>
@@ -333,7 +389,13 @@ function KindRow({ info, forYou, onPress }: { info: KindInfo; forYou: boolean; o
                   <Text style={styles.threeDTagText}>3D</Text>
                 </View>
               )}
-              {forYou && (
+              {lock && (
+                <View style={styles.threeDTag}>
+                  <LockSimpleIcon size={11} color={colors.accentActive} weight="bold" />
+                  <Text style={styles.threeDTagText}>{'level' in lock ? `Lv ${lock.level}` : 'Locked'}</Text>
+                </View>
+              )}
+              {forYou && !lock && (
                 <View style={styles.forYou}>
                   <SparkleIcon size={11} color={colors.amber} weight="fill" />
                   <Text style={styles.forYouText}>For you</Text>

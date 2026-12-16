@@ -10,6 +10,9 @@ import { kindIcon } from '../data/challengeIcons';
 import { getClubGames, joinClubChallenge, type ClubGames } from './clubsApi';
 import { clubGameName } from './ClubGamesPicker';
 import type { ChallengeKind } from '../challenges/types';
+import { lockOf, noteGameLevel, useGameLevels } from '../challenges/gameLevels';
+import { LockedGameSheet } from '../components/LockedGameSheet';
+import { useCurrencyName } from '../organizations/useCurrencyName';
 
 // "Our games" on a club's page (0386; mock-up Club2): each of the club's
 // games, with the club game of it running now (Play, or Join while it's
@@ -35,6 +38,10 @@ export function ClubGamesCard({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [g, setG] = useState<ClubGames | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Anyone joins; starting one opens by Hound level (0421).
+  const { levels: gameLevels } = useGameLevels();
+  const [locked, setLocked] = useState<ChallengeKind | null>(null);
+  const currencyName = useCurrencyName();
   const load = useCallback(() => {
     getClubGames(clubId)
       .then(setG)
@@ -76,7 +83,18 @@ export function ClubGamesCard({
             const Icon = kindIcon(k);
             const live = !!run;
             // A game that's closed to joining can't be opened by someone not in it.
-            const label = !run ? 'Start one' : run.joined ? 'Play' : run.open ? 'Join' : 'Closed';
+            const lock = !run ? lockOf(gameLevels, k) : null;
+            const label = !run
+              ? lock
+                ? 'level' in lock
+                  ? `Start · Lv ${lock.level}`
+                  : 'Start · locked'
+                : 'Start one'
+              : run.joined
+                ? 'Play'
+                : run.open
+                  ? 'Join'
+                  : 'Closed';
             const line = run
               ? `${run.name} · ${run.players} in · ends ${new Date(run.endsAt).toLocaleDateString(undefined, { weekday: 'short' })}`
               : 'None running';
@@ -93,7 +111,14 @@ export function ClubGamesCard({
                 </Text>
                 {member && (
                   <Pressable
-                    onPress={() => (!run ? onStart(k) : run.joined ? onOpenChallenge(run.id) : run.open ? join(run.id) : undefined)}
+                    onPress={() => {
+                      if (!run && lock) {
+                        noteGameLevel('locked_tap', k);
+                        setLocked(k);
+                      } else if (!run) onStart(k);
+                      else if (run.joined) onOpenChallenge(run.id);
+                      else if (run.open) void join(run.id);
+                    }}
                     disabled={(!!run && !run.joined && !run.open) || (!!run && busy === run.id)}
                     style={[styles.btn, live ? { backgroundColor: '#f08a24' } : { backgroundColor: withAlpha(colors.accent, 0.16) }]}
                     accessibilityRole="button"
@@ -114,6 +139,16 @@ export function ClubGamesCard({
         <Text style={styles.note}>No games picked yet. Start any game for the club, or pick the club&rsquo;s games so they show here.</Text>
       )}
       {member && <Button label="Start a game for the club" variant="primary" small onPress={() => onStart()} />}
+      {locked && lockOf(gameLevels, locked) && (
+        <LockedGameSheet
+          name={clubGameName(locked)}
+          tagline="Anyone in the club can join one. Starting one opens with your level."
+          lock={lockOf(gameLevels, locked)!}
+          levels={gameLevels}
+          currencyName={currencyName}
+          onClose={() => setLocked(null)}
+        />
+      )}
     </Card>
   );
 }

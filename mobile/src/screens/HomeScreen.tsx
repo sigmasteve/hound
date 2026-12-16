@@ -5174,6 +5174,7 @@ export function HomeScreen({
           setLevelUp(null);
           notifyBonesChanged();
         }}
+        onStartGame={() => onOpenAction(['Create', {}])}
       />
     )}
     {stopMoment && !dailyBonus && unlocked.length === 0 && !levelUp && (
