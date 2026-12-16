@@ -4,7 +4,8 @@ import { drawGlyph, drawSign, SMOOTH_PX, type Pixels } from '../components/lanes
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { DUNKER, dunkerStand, makeDunker, type Dunker } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
-import { HorseWorld, type HorseView3D } from '../horse3d/horseWorld';
+import { FAN_FT, HorseWorld, type HorseView3D } from '../horse3d/horseWorld';
+import { Crowd, type Seat } from '../three/crowd';
 import { RIM, fovFor, type V3 } from '../horse3d/geom';
 import { CAR_Z, DEFAULT_DUNK_RULES, RUN_FROM_Z, RUN_MS, SLAM_MS, apexFt, dunkDef, hangMs, leadMs, madeDunk, takeZ, type DunkDef, type DunkId } from './rules';
 import type { DunkView } from './geom';
@@ -215,8 +216,7 @@ export class DunkWorld extends HorseWorld {
   private cardKey = '';
   private cardsAt = 0;
   // The sideline stand behind the judges.
-  private side!: THREE.InstancedMesh;
-  private sideBase: { x: number; y: number; z: number; k: number }[] = [];
+  private side!: Crowd;
   // The sponsor's court and rafters.
   private sponsorKey = '';
   private sponsorGroup = new THREE.Group();
@@ -561,32 +561,18 @@ export class DunkWorld extends HorseWorld {
       b.receiveShadow = true;
       this.root.add(b);
     }
-    const cols = ['#e5484d', '#ffd24a', '#7fe8ff', '#f2f1f8', '#8fe36b', '#b98cff', '#f08a24', '#6b4ad6'];
-    const n = 6 * 17;
-    this.side = new THREE.InstancedMesh(new THREE.SphereGeometry(0.7, 8, 6), std('#ffffff', 0.7), n);
-    let i = 0;
+    // People, facing the court across the sideline.
+    const seats: Seat[] = [];
     for (let r = 0; r < 6; r++)
-      for (let c = 0; c < 17; c++) {
-        this.sideBase.push({ x: -33.5 - r * 2.6, y: 1.6 * (r + 1) + 1.2, z: 1 + c * 2.6 + (r % 2) * 1.2, k: ((c * 5 + r * 11) % 17) / 2.7 });
-        this.side.setColorAt(i++, new THREE.Color(cols[(c * 5 + r * 3) % cols.length]));
-      }
-    this.root.add(this.side);
+      for (let c = 0; c < 17; c++) seats.push({ x: -33.5 - r * 2.6 - 0.6, y: 1.6 * (r + 1), z: 1 + c * 2.6 + (r % 2) * 1.2, yaw: Math.PI / 2 });
+    this.side = new Crowd(seats, FAN_FT, 7);
+    this.root.add(this.side.group);
   }
 
   private fansCheer() {
-    const place = (mesh: THREE.InstancedMesh, base: { x: number; y: number; z: number; k: number }[], off: number) => {
-      base.forEach((f, i) => {
-        const up = this.cheerT > 0 && hash(i + off) < this.cheerFrac;
-        const y = f.y + (up ? Math.abs(Math.sin(this.t * 11 + f.k)) * 1.3 : Math.abs(Math.sin(this.t * 1.5 + f.k)) * 0.1);
-        this.dummy.position.set(f.x, y, f.z);
-        this.dummy.scale.set(1, 1.4, 1);
-        this.dummy.updateMatrix();
-        mesh.setMatrixAt(i, this.dummy.matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    };
-    place(this.fans, this.fanBase, 0);
-    place(this.side, this.sideBase, 500);
+    const on = this.cheerT > 0;
+    this.crowd.update(this.t, on ? (i) => hash(i) < this.cheerFrac : null);
+    this.side.update(this.t, on ? (i) => hash(i + 500) < this.cheerFrac : null);
   }
 
   // ── The sponsor: their name at centre court, banners from the rafters ──
