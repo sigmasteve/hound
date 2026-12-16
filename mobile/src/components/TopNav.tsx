@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HoundMark } from '../brand/HoundMark';
 import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BoneIcon, BuildingsIcon, PawPrintIcon, ShieldCheckIcon } from 'phosphor-react-native';
+import { BoneIcon, BuildingsIcon, ShieldCheckIcon } from 'phosphor-react-native';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuth } from '../auth/AuthContext';
@@ -112,7 +113,7 @@ export function TopNav({
           accessibilityLabel="Hound, go to Today"
         >
           <View style={styles.brandMark}>
-            <PawPrintIcon size={16} color={colors.accent} weight="fill" />
+            <HoundMark size={19} />
           </View>
           {!canManageOrgs && !user?.isAdmin && <Text style={styles.brandName}>Hound</Text>}
         </Pressable>
