@@ -193,6 +193,20 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
     if (!ready || rolling) return;
     world.current?.setStakes(shown as Partial<Record<SpotId, number>>);
   }, [ready, shown, rolling]);
+  // The bet to make next glows: the Pass Line on a come-out with nothing
+  // down, then Odds behind it once there's a point.
+  const guide: SpotId | null =
+    !s || !s.canPlay || rolling
+      ? null
+      : s.point == null && !shown.pass && !shown.dontpass
+        ? 'pass'
+        : s.point != null && (shown.pass ?? 0) > 0 && !shown.pass_odds && s.unlocked.includes('pass_odds')
+          ? 'pass_odds'
+          : null;
+  useEffect(() => {
+    if (!ready) return;
+    world.current?.highlight(guide);
+  }, [ready, guide]);
 
   const placeOn = (bet: BetId, amount = chip) => {
     if (!s) return;
@@ -250,6 +264,12 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
   const say = (text: string, tone: 'win' | 'lose' | 'plain') => {
     setBanner({ text, tone });
   };
+  // A message fades on its own (a roll's result stays a little longer).
+  useEffect(() => {
+    if (!banner) return;
+    const t = setTimeout(() => setBanner((b) => (b === banner ? null : b)), banner.tone === 'plain' ? 3000 : 4500);
+    return () => clearTimeout(t);
+  }, [banner]);
 
   const roll = async (flick: { power: number; angle: number } | null) => {
     if (!s || rolling || !ready) return;
@@ -528,17 +548,20 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
           ))}
           {!howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ marginLeft: 6 }} />}
         </View>
-        {banner && (
-          <Pressable onPress={() => setBanner(null)} style={[styles.banner, banner.tone === 'win' ? styles.bannerWin : banner.tone === 'lose' ? styles.bannerLose : null]}>
-            <Text style={styles.bannerText}>{banner.text}</Text>
-          </Pressable>
-        )}
         {!ready && <ActivityIndicator style={StyleSheet.absoluteFill} color="#fff" />}
         {howTo.open && <HowToPlayCard guide={CRAPS_HOW_TO} onClose={howTo.close} />}
       </View>
 
       <View style={styles.under}>
-        {s.options.training && (
+        {/* Messages sit under the table, never over the felt (Steve, Dec 2026:
+            the box covered the Pass Line and didn't go away). */}
+        {banner ? (
+          <Pressable onPress={() => setBanner(null)} style={[styles.banner, banner.tone === 'win' ? styles.bannerWin : banner.tone === 'lose' ? styles.bannerLose : null]}>
+            <Text style={styles.bannerText} numberOfLines={2}>
+              {banner.text}
+            </Text>
+          </Pressable>
+        ) : s.options.training && (
           <Text style={styles.lesson} numberOfLines={3}>
             {lesson ??
               (!myRoll && point == null
@@ -609,7 +632,11 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
             </Pressable>
           )}
         </View>
-        {pendingTotal === 0 && onTableAfter === 0 && !rolling && <Text style={styles.small}>Tap a chip, then a spot on the felt. Hold a spot to take a bet down.</Text>}
+        {pendingTotal === 0 && onTableAfter === 0 && !rolling && (
+          <Text style={styles.small}>
+            {guide === 'pass' ? 'Tap a chip, then the glowing Pass Line. Locked spots open in your next Craps games.' : 'Tap a chip, then a spot on the felt. Hold a spot to take a bet down.'}
+          </Text>
+        )}
       </View>
 
       <View style={styles.pinned}>
@@ -726,10 +753,10 @@ function makeStyles(colors: Palette) {
     pillText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 12.5 },
     rollChip: { minWidth: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(18,20,32,0.85)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
     rollText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 12 },
-    banner: { position: 'absolute', left: 16, right: 16, bottom: 14, alignSelf: 'center', alignItems: 'center', backgroundColor: 'rgba(18,20,32,0.9)', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)' },
+    banner: { alignItems: 'center', backgroundColor: 'rgba(18,20,32,0.92)', borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)' },
     bannerWin: { borderColor: '#7fd39b' },
     bannerLose: { borderColor: '#e06c6c' },
-    bannerText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 16, textAlign: 'center' },
+    bannerText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 14.5, textAlign: 'center' },
     under: { paddingHorizontal: 14, paddingTop: 8, gap: 7 },
     lesson: { fontSize: 13, lineHeight: 18, color: colors.text, backgroundColor: withAlpha(colors.green, 0.12), borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
     perks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
