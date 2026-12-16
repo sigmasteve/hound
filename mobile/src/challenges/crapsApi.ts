@@ -56,6 +56,46 @@ export interface CrapsBoardRow {
   isMe: boolean;
 }
 
+// A friends' table (0418): one shooter and one point; everyone bets between
+// rolls, with or against the shooter. Null at a Global (your own table).
+export interface CrapsSeat {
+  userId: string;
+  name: string;
+  initials: string;
+  iconId: string | null;
+  isMe: boolean;
+  isShooter: boolean;
+  with: number; // chips riding with the shooter (Pass, Come and their odds)
+  against: number; // and against (the Don'ts)
+  onTable: number;
+  net: number;
+}
+
+export interface CrapsTableRoll {
+  n: number;
+  d1: number;
+  d2: number;
+  total: number;
+  pointBefore: number | null;
+  pointAfter: number | null;
+  shooterId: string;
+  shooterName: string;
+  // What it did to your bets (null when you had nothing down).
+  mine: { results: CrapsResult[]; won: number; lost: number; netChange: number } | null;
+}
+
+export interface CrapsFriendsTable {
+  shooter: { userId: string; name: string; initials: string; iconId: string | null } | null;
+  isShooter: boolean;
+  passAt: number | null; // when the dice pass if the shooter doesn't roll (ms)
+  waitMin: number;
+  seatsMax: number;
+  tableRolls: number;
+  heaterRolls: number;
+  seats: CrapsSeat[];
+  lastRoll: CrapsTableRoll | null;
+}
+
 export interface CrapsState {
   canPlay: boolean;
   // Why not, when it can't ("Hound Craps hasn't started yet.").
@@ -100,7 +140,62 @@ export interface CrapsState {
   prizes: CrapsPrizes | null;
   paw: { places: number[]; top10: number } | null;
   isGlobal: boolean;
+  friendsTable: CrapsFriendsTable | null;
   raw: any;
+}
+
+function toResult(r: any): CrapsResult {
+  return {
+    bet: String(r?.bet ?? ''),
+    stake: num(r?.stake),
+    outcome: (r?.outcome ?? 'lose') as CrapsResult['outcome'],
+    profit: num(r?.profit),
+    to: r?.to ?? null,
+  };
+}
+
+function toFriendsTable(t: any): CrapsFriendsTable | null {
+  if (!t || typeof t !== 'object') return null;
+  const lr = t.last_roll;
+  const at = t.pass_at ? Date.parse(String(t.pass_at)) : NaN;
+  return {
+    shooter: t.shooter
+      ? { userId: String(t.shooter.user_id), name: String(t.shooter.name ?? ''), initials: String(t.shooter.initials ?? ''), iconId: t.shooter.icon_id ?? null }
+      : null,
+    isShooter: !!t.is_shooter,
+    passAt: Number.isFinite(at) ? at : null,
+    waitMin: num(t.wait_min ?? 120),
+    seatsMax: num(t.seats_max ?? 6),
+    tableRolls: num(t.table_rolls),
+    heaterRolls: num(t.heater_rolls ?? 8),
+    seats: ((t.seats ?? []) as any[]).map((x) => ({
+      userId: String(x.user_id),
+      name: String(x.name ?? ''),
+      initials: String(x.initials ?? ''),
+      iconId: x.icon_id ?? null,
+      isMe: !!x.is_me,
+      isShooter: !!x.is_shooter,
+      with: num(x.with),
+      against: num(x.against),
+      onTable: num(x.on_table),
+      net: num(x.net),
+    })),
+    lastRoll: lr
+      ? {
+          n: num(lr.n),
+          d1: num(lr.d1),
+          d2: num(lr.d2),
+          total: num(lr.total),
+          pointBefore: numOrNull(lr.point_before),
+          pointAfter: numOrNull(lr.point_after),
+          shooterId: String(lr.shooter ?? ''),
+          shooterName: String(lr.shooter_name ?? ''),
+          mine: lr.mine
+            ? { results: ((lr.mine.results ?? []) as any[]).map(toResult), won: num(lr.mine.won), lost: num(lr.mine.lost), netChange: num(lr.mine.net_change) }
+            : null,
+        }
+      : null,
+  };
 }
 
 function toRow(r: any): CrapsBoardRow {
@@ -183,6 +278,7 @@ export function toCrapsState(d: any): CrapsState {
     prizes: pz ? { places: ((pz.places ?? []) as unknown[]).map(num), top10: num(pz.top10) } : null,
     paw: pz && (pz.paw_places || pz.paw_top10 != null) ? { places: ((pz.paw_places ?? []) as unknown[]).map(num), top10: num(pz.paw_top10) } : null,
     isGlobal: !!d?.is_global,
+    friendsTable: toFriendsTable(d?.friends_table),
     raw: d,
   };
 }
@@ -213,6 +309,12 @@ export interface CrapsRoll {
   sevenOut: boolean;
   secondWindUsed: boolean;
   streak: number;
+  // At a friends' table: the table's roll number, each seat's win and loss,
+  // and who has the dice now.
+  tableRoll: number | null;
+  seats: { userId: string; name: string; won: number; lost: number; netChange: number }[];
+  shooterName: string | null;
+  dicePassed: boolean;
 }
 
 export async function rollCraps(
@@ -228,13 +330,7 @@ export async function rollCraps(
     total: num(d?.total ?? num(d?.d1) + num(d?.d2)),
     pointBefore: numOrNull(d?.point_before),
     point: numOrNull(d?.point),
-    results: ((d?.results ?? []) as any[]).map((r) => ({
-      bet: String(r.bet),
-      stake: num(r.stake),
-      outcome: (r.outcome ?? 'lose') as CrapsResult['outcome'],
-      profit: num(r.profit),
-      to: r.to ?? null,
-    })),
+    results: ((d?.results ?? []) as any[]).map(toResult),
     chips: num(d?.chips),
     onTable: num(d?.on_table),
     table: toTable(d?.table),
@@ -242,7 +338,27 @@ export async function rollCraps(
     sevenOut: !!d?.seven_out,
     secondWindUsed: !!d?.second_wind_used,
     streak: num(d?.streak),
+    tableRoll: numOrNull(d?.table_roll),
+    seats: ((d?.seats ?? []) as any[]).map((x) => ({ userId: String(x.user_id), name: String(x.name ?? ''), won: num(x.won), lost: num(x.lost), netChange: num(x.net_change) })),
+    shooterName: d?.shooter_name ?? null,
+    dicePassed: !!d?.dice_passed,
   };
+}
+
+// A friends' table: chips down (or bets taken down) between rolls.
+export async function betCraps(
+  challengeId: string,
+  bets: { bet: string; amount: number }[],
+  take: string[],
+): Promise<{ chips: number; onTable: number; table: Partial<Record<string, number>>; point: number | null }> {
+  const d = await rpc<any>('craps_bet', { p_challenge: challengeId, p_bets: bets, p_take: take });
+  return { chips: num(d?.chips), onTable: num(d?.on_table), table: toTable(d?.table), point: numOrNull(d?.point) };
+}
+
+// The shooter hands the dice on.
+export async function passCrapsDice(challengeId: string): Promise<string> {
+  const d = await rpc<any>('craps_pass_dice', { p_challenge: challengeId });
+  return String(d?.name ?? '');
 }
 
 export async function rebuyCraps(challengeId: string): Promise<{ chips: number; added: number; rebuysLeft: number }> {
@@ -318,6 +434,9 @@ export const CRAPS_CONFIG_KEYS: [string, string, number][] = [
   ['roll_gap_ms', 'Fastest between rolls (ms)', 1200],
   ['bone_top10', 'Bones, 4th to 10th', 100],
   ['paw_top10', 'Paw Coins, 4th to 10th', 200],
+  ['shooter_wait_min', 'Friends’ table: minutes to roll before the dice pass', 120],
+  ['table_seats', 'Friends’ table: seats', 6],
+  ['heater_rolls', 'Friends’ table: rolls without a 7 for a heater', 8],
 ];
 
 export interface CrapsOverview {
@@ -341,6 +460,18 @@ export interface CrapsOverview {
   bonesPaid: number;
   coinsPaid: number;
   config: Record<string, any>;
+  tables: {
+    tables: number;
+    withFriends: number;
+    seated: number;
+    avgSeats: number | null;
+    tableRolls7d: number;
+    rideBets7d: number;
+    riders7d: number;
+    passes: { sevenOut: number; pass: number; time: number; left: number };
+    heaters: number;
+    list: { id: string; name: string; seats: number; rolls: number; shooter: string | null; passes: number }[];
+  } | null;
 }
 
 export async function getCrapsOverview(): Promise<CrapsOverview | null> {
@@ -388,6 +519,32 @@ export async function getCrapsOverview(): Promise<CrapsOverview | null> {
     bonesPaid: num(d.bones_paid),
     coinsPaid: num(d.coins_paid),
     config: (d.config ?? {}) as Record<string, any>,
+    tables: d.tables
+      ? {
+          tables: num(d.tables.tables),
+          withFriends: num(d.tables.with_friends),
+          seated: num(d.tables.seated),
+          avgSeats: d.tables.avg_seats == null ? null : Number(d.tables.avg_seats),
+          tableRolls7d: num(d.tables.table_rolls_7d),
+          rideBets7d: num(d.tables.ride_bets_7d),
+          riders7d: num(d.tables.riders_7d),
+          passes: {
+            sevenOut: num(d.tables.passes?.seven_out),
+            pass: num(d.tables.passes?.pass),
+            time: num(d.tables.passes?.time),
+            left: num(d.tables.passes?.left),
+          },
+          heaters: num(d.tables.heaters),
+          list: ((d.tables.list ?? []) as any[]).map((x) => ({
+            id: String(x.id),
+            name: String(x.name ?? ''),
+            seats: num(x.seats),
+            rolls: num(x.rolls),
+            shooter: x.shooter ?? null,
+            passes: num(x.passes),
+          })),
+        }
+      : null,
   };
 }
 

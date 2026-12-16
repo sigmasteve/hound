@@ -2975,14 +2975,20 @@ export function HomeScreen({
                 .catch(() => 0),
             ]),
         );
-        // Hound Craps (0417): chips in hand and no roll yet today (3D only).
+        // Hound Craps (0417): chips in hand and no roll yet today (3D only);
+        // at a friends' table (0418) only the shooter's roll waits (-1).
         const crapsEntriesP = Promise.all(
           activeResults
             .filter((r) => HAS_3D && r.challenge.kind === 'craps')
             .map(async (r): Promise<readonly [string, number]> => [
               r.challenge.id,
               await getCrapsState(r.challenge.id)
-                .then((s) => (s.canPlay && s.rollsToday === 0 ? s.chips : 0))
+                .then((s) => {
+                  if (!s.canPlay) return 0;
+                  const ft = s.friendsTable;
+                  if (ft && ft.seats.length > 1) return ft.isShooter ? -1 : 0;
+                  return s.rollsToday === 0 ? s.chips : 0;
+                })
                 .catch(() => 0),
             ]),
         );
@@ -3142,7 +3148,9 @@ export function HomeScreen({
         const netsMap = new Map((await netsEntriesP).filter(([, n]) => n > 0));
         const threeptMap = new Map((await threeptEntriesP).filter(([, n]) => n > 0));
         const dunkMap = new Map((await dunkEntriesP).filter(([, n]) => n > 0));
-        const crapsMap = new Map((await crapsEntriesP).filter(([, n]) => n > 0));
+        const crapsAll = await crapsEntriesP;
+        const crapsMap = new Map(crapsAll.filter(([, n]) => n > 0));
+        const crapsShooting = new Set(crapsAll.filter(([, n]) => n < 0).map(([id]) => id));
         const pinballMap = new Map((await pinballEntriesP).filter(([, n]) => n > 0));
         const rangeMap = new Map((await rangeEntriesP).filter(([, n]) => n > 0));
         const longshotMap = new Map((await longshotEntriesP).filter((e): e is readonly [string, LongShotGame] => e[1] !== null));
@@ -3191,6 +3199,7 @@ export function HomeScreen({
             threeptReady: threeptMap,
             dunkReady: dunkMap,
             crapsReady: crapsMap,
+            crapsShooting,
             pinballReady: pinballMap,
             rangeReady: rangeMap,
             longshotReady: new Map([...longshotMap].map(([id, g]) => [id, longshotWaiting(g)] as const)),

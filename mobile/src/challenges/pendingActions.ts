@@ -36,6 +36,7 @@ export type PendingActionKind =
   | 'threeptRound'
   | 'dunkRound'
   | 'crapsRoll'
+  | 'crapsShoot'
   | 'boutIncoming'
   | 'boutPunches'
   | 'horseSetShot'
@@ -179,6 +180,8 @@ export interface PendingActionsInput {
   dunkReady?: Map<string, number>;
   // Hound Craps (0417): chips to bet and no roll yet today (3D only).
   crapsReady?: Map<string, number>;
+  // A friends' Craps table where you hold the dice (0418).
+  crapsShooting?: Set<string>;
   // Hound Bout (0225): punches waiting to be slipped, and actions left.
   boutReady?: Map<string, { incoming: number; actions: number }>;
   horseToSet?: Set<string>;
@@ -234,6 +237,7 @@ export function computePendingActions({
   threeptReady = new Map(),
   dunkReady = new Map(),
   crapsReady = new Map(),
+  crapsShooting = new Set(),
   boutReady = new Map(),
   horseToSet = new Set(),
   horseTurns = new Map(),
@@ -531,7 +535,9 @@ export function computePendingActions({
       }
     } else if (c.kind === 'craps') {
       const chips = crapsReady.get(c.id) ?? 0;
-      if (chips > 0) {
+      if (crapsShooting.has(c.id)) {
+        actions.push({ challengeId: c.id, challengeName: c.name, kind: 'crapsShoot', label: `Your roll: the table's waiting in ${c.name}` });
+      } else if (chips > 0) {
         actions.push({
           challengeId: c.id,
           challengeName: c.name,

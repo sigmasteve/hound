@@ -51,7 +51,10 @@ export function CrapsCard({ challengeId, state, onPlay, onPrizes }: { challengeI
   }, [state?.prizes, onPrizes]);
 
   const canPlay = !!state?.joined && !!state?.canPlay;
-  const action = canPlay ? (HAS_3D ? { label: 'Play Craps 🎲', onPress: onPlay } : { label: 'Update Hound to play', onPress: () => void openStoreForUpdate() }) : null;
+  // A friends' table (0418): the shooter's roll, or a seat to bet from.
+  const ft = state?.friendsTable && state.friendsTable.seats.length > 1 ? state.friendsTable : null;
+  const playLabel = ft ? (ft.isShooter ? 'Your roll 🎲' : 'Go to the table 🎲') : 'Play Craps 🎲';
+  const action = canPlay ? (HAS_3D ? { label: playLabel, onPress: onPlay } : { label: 'Update Hound to play', onPress: () => void openStoreForUpdate() }) : null;
   const pinned = usePinnedAction(action);
   const final = board?.status === 'final' || !!state?.over;
   const podium = final && board ? board.podium.slice(0, 3) : [];
@@ -89,6 +92,19 @@ export function CrapsCard({ challengeId, state, onPlay, onPrizes }: { challengeI
               {state.options.bets === 'any' ? 'Any bet: the whole table' : `Level ${state.level} · ${levelName(state.level)}`} · {state.chips.toLocaleString()} chips
             </Text>
           </GameHero>
+          {ft && !state.over && (
+            <View style={styles.tableRow}>
+              {ft.seats.map((x) => (
+                <View key={x.userId}>
+                  <Avatar initials={x.initials} tint={x.isMe ? TINT_A : TINT_N} size={26} fontSize={10} iconId={x.iconId} />
+                  {x.isShooter && <Text style={styles.dice}>🎲</Text>}
+                </View>
+              ))}
+              <Text style={styles.line} numberOfLines={2}>
+                {ft.isShooter ? 'You have the dice' : `${ft.shooter?.name.split(' ')[0] ?? 'The shooter'} has the dice`} · {ft.seats.length} at the table
+              </Text>
+            </View>
+          )}
           {state.over && board?.myPrizes && (board.myPrizes.bones > 0 || board.myPrizes.coins > 0) && (
             <Text style={[styles.pill, styles.pillGood]}>
               {[board.myPrizes.bones > 0 ? `+${board.myPrizes.bones.toLocaleString()} ${currency}` : '', board.myPrizes.coins > 0 ? `+${board.myPrizes.coins.toLocaleString()} Paw Coins` : '']
@@ -135,7 +151,9 @@ export function CrapsCard({ challengeId, state, onPlay, onPrizes }: { challengeI
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     note: { fontSize: 13.5, color: withAlpha(colors.text, 0.75) },
-    line: { fontSize: 13, color: withAlpha(colors.text, 0.75) },
+    line: { fontSize: 13, color: withAlpha(colors.text, 0.75), flexShrink: 1 },
+    tableRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    dice: { position: 'absolute', right: -6, top: -6, fontSize: 12 },
     pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', fontSize: 13, fontFamily: font.headingSemibold },
     pillGood: { backgroundColor: withAlpha(colors.green, 0.18), color: colors.text },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 8 },

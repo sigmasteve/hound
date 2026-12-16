@@ -219,6 +219,9 @@ const LOCKED_GAMES_KEY = 'hound.create.lockedGames';
 // One short line per game in "Pick the game"; the full description shows
 // only for the one you've picked. The list ran well past one screen with
 // every description open.
+// A friends' Craps table seats 6 (craps_config.table_seats): you and 5.
+const CRAPS_FRIENDS = 5;
+
 const TAGLINES: Record<ChallengeKind, string> = {
   hunt: 'Catch the runner before time runs out.',
   tictacgo: 'Claim squares; three in a row wins.',
@@ -252,7 +255,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   nets: 'Learn cricket an over a day: a lesson, then 6 balls to face. Best over a day counts.',
   threept: 'Five racks round the arc in 60 seconds, money balls worth 2. Best round a day counts.',
   dunk: 'A dunk contest in 3D: swipe on the beat, five judges score it. Best two of three dunks a round.',
-  craps: 'Craps in 3D: chips from Move points, flick the dice, learn the table as you go.',
+  craps: 'Craps in 3D with friends: chips from Move points, ride with the shooter or bet against.',
   bout: 'Boxing, one on one: punch, slip, set your guard. A round a day.',
   titlebout: 'Hound Bout for everyone: a ladder, then the top two fight for the belt.',
   roulette: 'Spin for today’s task. Bank it, ride it, or raid a friend.',
@@ -1590,6 +1593,10 @@ export function CreateScreen({
     }
     if ((draftType === 'tictacgo' || draftType === 'horse' || draftType === 'bout' || (draftType === 'chess' && chessOpp === 'friend') || (draftType === 'golf' && golfFormat === 'match') || (draftType === 'rally' && !rallyDoubles) || (draftType === 'pinball' && pinballDuel && !global && !community)) && invited.length !== 1) {
       setSaveError(draftType === 'golf' ? 'Match play is one on one: pick one friend.' : draftType === 'pinball' ? 'One on one: pick one friend to play against.' : draftType === 'bout' ? 'A Hound Bout is one on one: pick one friend to fight.' : draftType === 'chess' ? 'Hound Chess is one on one: pick one friend, or play the Hound bot.' : 'Pick one friend to play against.');
+      return;
+    }
+    if (draftType === 'craps' && !global && invited.length > CRAPS_FRIENDS) {
+      setSaveError(`A Craps table seats 6: pick up to ${CRAPS_FRIENDS} friends.`);
       return;
     }
     if (draftType === 'rally' && rallyDoubles && (!rallyPartnerId || invited.length !== 3)) {
@@ -4328,15 +4335,15 @@ export function CreateScreen({
                 ? 'Pick the teams'
                 : 'Bring friends'}
           </Text>
-          {draftType === 'craps' ? (
+          <>
+          {draftType === 'craps' && (
             <>
               <Text style={styles.footNote}>
-                Just you at the table for now: the friends&rsquo; table, where you shoot for each other, is coming next.
+                A friends&rsquo; table: up to {CRAPS_FRIENDS} friends. One of you shoots at a time and everyone bets with the shooter or against them; the dice pass on a seven-out. Or play it alone.
               </Text>
               {crapsOptionsBlock()}
             </>
-          ) : (
-          <>
+          )}
           {/* 0185: club members see it and join, alongside anyone invited.
               At the top, so a challenge started from a club shows it's going there. */}
           <ShareWithClubs kind={draftType} value={clubIds} onChange={setClubIds} fromClubId={clubId} />
@@ -4569,7 +4576,6 @@ export function CreateScreen({
             </>
           )}
           </>
-          )}
           <Text style={styles.footNote}>
             Friends on iPhone connect Apple Health, friends on Android connect Health Connect.
           </Text>

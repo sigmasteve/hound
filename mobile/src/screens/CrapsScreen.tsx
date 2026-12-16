@@ -3,11 +3,12 @@ import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Vie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeftIcon, LightningIcon, LockIcon, TrendUpIcon, WindIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
+import { Avatar } from '../components/Avatar';
 import { HomeButton } from '../components/HomeButton';
 import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
 import { useTheme } from '../theme/ThemeContext';
-import { font, withAlpha, type Palette } from '../theme/tokens';
+import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
 import { HAS_3D } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
@@ -15,7 +16,7 @@ import { buzz } from '../celebrate/feedback';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { ordinal } from '../challenges/lanesApi';
-import { getCrapsState, rebuyCraps, rollCraps, type CrapsRoll, type CrapsState } from '../challenges/crapsApi';
+import { betCraps, getCrapsState, passCrapsDice, rebuyCraps, rollCraps, type CrapsRoll, type CrapsState } from '../challenges/crapsApi';
 import { BETS, BET_BY_ID, CHIP_VALUES, LEVELS, callFor, canPlace, explain, levelName, oddsPays, type BetId } from '../craps/rules';
 import { CRAPS_HOW_TO } from '../craps/howTo';
 import type { Craps3DProps, CrapsHandle } from '../craps/Craps3D';
@@ -27,6 +28,11 @@ import type { SpotId } from '../craps/layout';
 // (craps_roll); the table only shows it. Chips come from the day's stack and
 // Move points, never Bones or money. Each new Craps game you join opens more
 // of the table (your level), unless the game is Any bet.
+//
+// A friends' table (0418) has one shooter: everyone else puts bets down
+// between rolls (craps_bet), riding with the shooter or against, and the
+// screen looks for a new roll every few seconds and plays it on your table
+// with what it did to your bets. The shooter can pass the dice on.
 //
 // 3D only (HAS_3D, 1.3.0), like Hound Dunk: older builds see how to get it.
 
@@ -46,6 +52,16 @@ const CHIP_COLOR: Record<number, string> = { 5: '#d8433a', 25: '#2f9e62', 100: '
 const TAKE_DOWN = new Set(['pass_odds', 'dont_odds', 'place_4', 'place_5', 'place_6', 'place_8', 'place_9', 'place_10', 'hard_4', 'hard_6', 'hard_8', 'hard_10']);
 
 type Pending = Partial<Record<BetId, number>>;
+
+const POLL_MS = 4000;
+
+// "1 h 20 min", "12 min", "a moment".
+function untilWords(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 1) return 'a moment';
+  const h = Math.floor(m / 60);
+  return h > 0 ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+}
 
 export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBack: () => void }) {
   const { colors } = useTheme();
@@ -71,6 +87,11 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
   const [levelsOpen, setLevelsOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const lastRoll = useRef<CrapsRoll | null>(null);
+  // The friends' table's last roll this screen has shown (null: not yet read).
+  const seenRoll = useRef<number | null>(null);
+  // Whose roll is being played: a friend's name, or null for your own.
+  const rollBy = useRef<string | null>(null);
+  const [sending, setSending] = useState(false);
   const touch = useRef<{ x: number; y: number; t: number; held: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
 
   const load = useCallback(async () => {
@@ -80,6 +101,7 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
         .then((x) => x.stepsToday)
         .catch(() => null);
       const st = await getCrapsState(challengeId, steps);
+      if (seenRoll.current == null) seenRoll.current = st.friendsTable?.lastRoll?.n ?? 0;
       setS(st);
       setError(null);
     } catch (e) {
@@ -92,6 +114,61 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
       .then(setKennel)
       .catch(() => {});
   }, [load]);
+
+  // A friends' table: look for a friend's roll, and play it on your table.
+  const ft = s?.friendsTable ?? null;
+  const shared = !!ft && ft.seats.length > 1;
+  const busy = useRef(false);
+  busy.current = rolling;
+  useEffect(() => {
+    if (!shared) return;
+    const id = setInterval(async () => {
+      if (busy.current || !ready) return;
+      try {
+        const st = await getCrapsState(challengeId);
+        const lr = st.friendsTable?.lastRoll;
+        if (lr && seenRoll.current != null && lr.n > seenRoll.current && !busy.current) {
+          seenRoll.current = lr.n;
+          const mine = lr.mine;
+          lastRoll.current = {
+            d1: lr.d1,
+            d2: lr.d2,
+            total: lr.total,
+            pointBefore: lr.pointBefore,
+            point: lr.pointAfter,
+            results: mine?.results ?? [],
+            chips: st.chips,
+            onTable: st.onTable,
+            table: st.table,
+            net: st.net,
+            sevenOut: lr.pointBefore != null && lr.total === 7,
+            secondWindUsed: false,
+            streak: st.streak,
+            tableRoll: lr.n,
+            seats: [],
+            shooterName: st.friendsTable?.shooter?.name ?? null,
+            dicePassed: false,
+          };
+          rollBy.current = lr.shooterId === st.friendsTable?.seats.find((x) => x.isMe)?.userId ? null : lr.shooterName.split(' ')[0] || 'The shooter';
+          setRolling(true);
+          setBanner(null);
+          world.current?.throwDice({ d1: lr.d1, d2: lr.d2, power: 0.6, angle: 0 });
+          if (safety.current) clearTimeout(safety.current);
+          safety.current = setTimeout(() => {
+            setRolling(false);
+            setS(st);
+          }, 8000);
+          // Keep what's in hand and on the table until the chips have moved.
+          setS((cur) => (cur ? { ...st, chips: cur.chips, table: cur.table, onTable: cur.onTable } : st));
+        } else {
+          setS((cur) => (busy.current ? cur : st));
+        }
+      } catch {
+        // The next look tries again.
+      }
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [shared, ready, challengeId]);
 
   // The table as it'll be rolled: the server's, with this roll's chips on
   // and anything being taken down off.
@@ -187,6 +264,8 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
       const bets = (Object.entries(pending) as [BetId, number][]).filter(([, v]) => v > 0).map(([bet, amount]) => ({ bet, amount }));
       const r = await rollCraps(challengeId, bets, take, flick);
       lastRoll.current = r;
+      rollBy.current = null;
+      if (r.tableRoll != null) seenRoll.current = r.tableRoll;
       setPending({});
       setTake([]);
       world.current?.throwDice({ d1: r.d1, d2: r.d2, power: flick?.power ?? 0.6, angle: flick?.angle ?? 0 });
@@ -218,8 +297,12 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
       world.current?.setPoint(r.point);
       const won = r.results.filter((x) => x.outcome === 'win').reduce((a, x) => a + x.profit, 0);
       const lost = r.results.filter((x) => x.outcome === 'lose').reduce((a, x) => a + x.stake, 0);
-      const call = callFor(r.d1, r.d2, r.pointBefore);
-      say(won > 0 ? `${call} · +${won}` : lost > 0 && !r.secondWindUsed ? `${call} · −${lost}` : r.secondWindUsed ? `${call} · Second wind saved your Pass Line` : call, won > lost ? 'win' : lost > 0 ? 'lose' : 'plain');
+      const call = (rollBy.current ? `${rollBy.current}: ` : '') + callFor(r.d1, r.d2, r.pointBefore);
+      const passed = r.dicePassed && r.shooterName ? ` · the dice go to ${r.shooterName.split(' ')[0]}` : '';
+      say(
+        (won > 0 ? `${call} · +${won}` : lost > 0 && !r.secondWindUsed ? `${call} · −${lost}` : r.secondWindUsed ? `${call} · Second wind saved your Pass Line` : call) + passed,
+        won > lost ? 'win' : lost > 0 ? 'lose' : 'plain',
+      );
       if (won > 0) {
         buzz('success');
         if (won >= 50 || (r.pointBefore != null && r.total === r.pointBefore)) world.current?.cheer();
@@ -278,6 +361,10 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
     const dy = y - t.y;
     const ms = Math.max(1, Date.now() - t.t);
     if (dy < -60 && Math.abs(dy) > Math.abs(dx)) {
+      if (s?.friendsTable && !s.friendsTable.isShooter) {
+        say(`${s.friendsTable.shooter?.name.split(' ')[0] ?? 'The shooter'} has the dice`, 'plain');
+        return;
+      }
       const speed = Math.abs(dy) / ms; // points a ms
       void roll({ power: Math.max(0.2, Math.min(1, speed / 2)), angle: Math.max(-1, Math.min(1, dx / Math.abs(dy))) });
       return;
@@ -286,6 +373,45 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
       const spot = world.current?.pick(x, y, size.w, size.h);
       if (spot) placeOn(spot);
     }
+  };
+
+  // Not the shooter: chips go down now, and ride on the shooter's next roll.
+  const putDown = async () => {
+    if (!s || sending) return;
+    const bets = (Object.entries(pending) as [BetId, number][]).filter(([, v]) => v > 0).map(([bet, amount]) => ({ bet, amount }));
+    if (bets.length === 0 && take.length === 0) return;
+    setSending(true);
+    try {
+      const r = await betCraps(challengeId, bets, take);
+      setPending({});
+      setTake([]);
+      setS((cur) => cur && { ...cur, chips: r.chips, onTable: r.onTable, table: r.table, point: r.point });
+      buzz('success');
+      say(bets.length ? 'Your chips are down: they ride on the next roll' : 'Taken down', 'plain');
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Couldn’t put those down.', 'plain');
+      load();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const passDice = () => {
+    Alert.alert('Pass the dice?', 'The next player shoots. Your bets stay on the table.', [
+      { text: 'Keep them', style: 'cancel' },
+      {
+        text: 'Pass',
+        onPress: async () => {
+          try {
+            const name = await passCrapsDice(challengeId);
+            say(`The dice go to ${name.split(' ')[0]}`, 'plain');
+            load();
+          } catch (e) {
+            say(e instanceof Error ? e.message : 'Couldn’t pass the dice.', 'plain');
+          }
+        },
+      },
+    ]);
   };
 
   const rebuy = async () => {
@@ -326,6 +452,9 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
   const oddsOn = shown.pass_odds ?? 0;
   const oddsRoom = point != null && passStake > 0 && s.unlocked.includes('pass_odds') ? passStake * s.limits.oddsMult - oddsOn : 0;
   const canRoll = s.canPlay && onTableAfter > 0 && !rolling;
+  const shooterFirst = ft?.shooter?.name.split(' ')[0] ?? 'The shooter';
+  const myRoll = !ft || ft.isShooter;
+  const passIn = ft?.passAt != null ? untilWords(ft.passAt - Date.now()) : null;
   const outOfChips = s.chips < (s.limits.min || 5) && (s.onTable ?? 0) === 0 && pendingTotal === 0;
 
   return (
@@ -351,6 +480,31 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
         </BoardButton>
         <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="craps" challengeId={challengeId} title="Hound Craps" refreshKey={s.net} />
       </View>
+      {shared && ft && (
+        <View style={styles.seats}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 6 }}>
+            {ft.seats.map((x) => (
+              <View key={x.userId} style={styles.seat}>
+                <View>
+                  <Avatar initials={x.initials} tint={x.isMe ? TINT_A : TINT_N} size={30} fontSize={11} iconId={x.iconId} />
+                  {x.isShooter && <Text style={styles.dice}>🎲</Text>}
+                </View>
+                <Text style={styles.seatName} numberOfLines={1}>
+                  {x.isMe ? 'You' : x.name.split(' ')[0]}
+                </Text>
+                <Text style={[styles.seatBet, x.against > 0 && x.with === 0 && { color: colors.amber }]} numberOfLines={1}>
+                  {x.with > 0 && x.against > 0 ? `${x.with} · ${x.against}` : x.with > 0 ? `With ${x.with}` : x.against > 0 ? `Against ${x.against}` : x.onTable > 0 ? `${x.onTable} down` : '—'}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+          <Text style={styles.small} numberOfLines={2}>
+            {ft.isShooter
+              ? `Your roll${passIn ? ` · the dice pass in ${passIn}` : ''}`
+              : `${shooterFirst} has the dice${passIn ? ` · passes in ${passIn}` : ''}. Ride with them (Pass) or against (Don’t Pass).`}
+          </Text>
+        </View>
+      )}
 
       <View
         style={styles.table}
@@ -387,7 +541,9 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
         {s.options.training && (
           <Text style={styles.lesson} numberOfLines={3}>
             {lesson ??
-              (point == null
+              (!myRoll && point == null
+                ? `${shooterFirst} is on the come-out. Pass Line rides with them (7 or 11 wins); Don’t Pass bets against (2 or 3 wins).`
+                : point == null
                 ? 'Come-out roll: put chips on the Pass Line. 7 or 11 wins, 2, 3 or 12 loses; any other number becomes the point.'
                 : `The point is ${point}: roll it again before a 7. Back your Pass Line with Odds (${oddsPays(point)}).`)}
           </Text>
@@ -469,12 +625,33 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
           ) : (
             <Text style={styles.note}>Out of chips: every 1,000 Move points today buys {s.rebuyChips} more.</Text>
           )
+        ) : !myRoll ? (
+          <Pressable
+            onPress={() => void putDown()}
+            disabled={sending || rolling || (pendingTotal === 0 && take.length === 0)}
+            style={[styles.button, (sending || rolling || (pendingTotal === 0 && take.length === 0)) && { opacity: 0.45 }]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.buttonText}>
+              {rolling ? `${shooterFirst} is rolling…` : pendingTotal > 0 ? `Put ${pendingTotal} down` : take.length > 0 ? 'Take it down' : `${shooterFirst}’s roll`}
+            </Text>
+          </Pressable>
         ) : (
           <Pressable onPress={() => void roll(null)} disabled={!canRoll} style={[styles.button, !canRoll && { opacity: 0.45 }]} accessibilityRole="button">
             <Text style={styles.buttonText}>{rolling ? 'Rolling…' : pendingTotal > 0 ? `Roll 🎲 · ${pendingTotal} down` : 'Roll 🎲'}</Text>
           </Pressable>
         )}
-        {s.canPlay && !outOfChips && <Text style={styles.hint}>or flick the dice up the table</Text>}
+        {s.canPlay && !outOfChips && myRoll && (
+          <View style={styles.hintRow}>
+            <Text style={styles.hint}>or flick the dice up the table</Text>
+            {shared && !rolling && (
+              <Pressable onPress={passDice} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.link}>Pass the dice</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+        {s.canPlay && !outOfChips && !myRoll && <Text style={styles.hint}>Your chips ride on {shooterFirst}’s next roll</Text>}
       </View>
 
       <Modal visible={levelsOpen} transparent animationType="fade" onRequestClose={() => setLevelsOpen(false)}>
@@ -537,6 +714,12 @@ function makeStyles(colors: Palette) {
     link: { fontSize: 12.5, color: colors.accentActive, fontFamily: font.headingSemibold },
     note: { fontSize: 13.5, color: withAlpha(colors.text, 0.8), textAlign: 'center' },
     hint: { fontSize: 11.5, color: withAlpha(colors.text, 0.5), textAlign: 'center' },
+    hintRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14 },
+    seats: { marginHorizontal: 12, marginTop: 6, gap: 4 },
+    seat: { alignItems: 'center', width: 56, gap: 1 },
+    dice: { position: 'absolute', right: -8, top: -6, fontSize: 14 },
+    seatName: { fontSize: 11.5, fontFamily: font.headingSemibold, color: colors.text },
+    seatBet: { fontSize: 10.5, color: colors.green },
     table: { flex: 1, marginTop: 8, overflow: 'hidden', backgroundColor: '#140f1c' },
     topRow: { position: 'absolute', top: 8, left: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
     pill: { backgroundColor: 'rgba(18,20,32,0.85)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
