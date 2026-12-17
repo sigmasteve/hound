@@ -397,9 +397,9 @@ final class WorkoutRecorder: NSObject, ObservableObject {
 
   private func say(_ line: String) {
     guard sounds else { return }
-    let audio = AVAudioSession.sharedInstance()
-    try? audio.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers])
-    try? audio.setActive(true)
+    // The synthesizer runs its own audio session (it ducks what's playing),
+    // so the watch needs no session of its own for a short line.
+    speech.usesApplicationAudioSession = false
     if speech.isSpeaking { speech.stopSpeaking(at: .word) }
     speech.speak(AVSpeechUtterance(string: line))
   }

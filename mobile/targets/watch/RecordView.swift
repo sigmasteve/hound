@@ -108,7 +108,11 @@ struct RecordLiveView: View {
         }
         HStack(spacing: 6) {
           Button {
-            rec.state == .paused ? rec.resume() : rec.pause()
+            if rec.state == .paused {
+              rec.resume()
+            } else {
+              rec.pause()
+            }
           } label: {
             Image(systemName: rec.state == .paused ? "play.fill" : "pause.fill")
           }
