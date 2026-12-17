@@ -50,6 +50,7 @@ import { useAuth } from '../auth/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CreateScreen } from './CreateScreen';
 import { InvitedCard, useJoinable } from '../games/JoinRows';
+import { JoinTab } from '../games/JoinTab';
 import { loadJoinable } from '../games/joinable';
 
 // A minimal, fetch-free stand-in for a challenge whose schedule has
@@ -126,7 +127,14 @@ export function ChallengesScreen({
   onOpenChallenge,
   onStart,
   onPickGame,
+  onOpenClub,
+  onOpenPack,
+  onTeamCode,
 }: {
+  // Games → Join (0429): a club, a Pack Activity, a team code.
+  onOpenClub: (clubId: string) => void;
+  onOpenPack: (packId: string) => void;
+  onTeamCode: () => void;
   onOpenChallenge: (challengeId: string) => void;
   // New challenge is the Start tab now (Dec 2026); kept for callers.
   onCreate?: () => void;
@@ -612,14 +620,31 @@ export function ChallengesScreen({
       )}
 
       {tab === 'join' && (
-        <DiscoverContent
+        // Everything you could join (0429, Join1-Join2 on the design canvas):
+        // games, clubs, community challenges, Pack Activities and codes; its
+        // Games chip is Discover's join-only list.
+        <JoinTab
           onOpenChallenge={onOpenChallenge}
-          onStart={onStart}
-          // Only what's open to join: starting one is the Start tab's.
-          joinOnly
+          onOpenClub={onOpenClub}
+          onOpenPack={onOpenPack}
+          onTeamCode={onTeamCode}
           onGoStart={() => setTab('start')}
-          onOpenCount={setOpenToJoin}
-          top={codesOn ? <CodeJoinCard onJoined={onOpenChallenge} /> : null}
+          gamesView={(chips) => (
+            <DiscoverContent
+              onOpenChallenge={onOpenChallenge}
+              onStart={onStart}
+              // Only what's open to join: starting one is the Start tab's.
+              joinOnly
+              onGoStart={() => setTab('start')}
+              onOpenCount={setOpenToJoin}
+              top={
+                <>
+                  {chips}
+                  {codesOn ? <CodeJoinCard onJoined={onOpenChallenge} /> : null}
+                </>
+              }
+            />
+          )}
         />
       )}
 

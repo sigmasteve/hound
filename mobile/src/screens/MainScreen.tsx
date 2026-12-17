@@ -136,6 +136,9 @@ export function MainScreen({ route, navigation }: Props) {
             onStart={(kind) => navigation.navigate('Create', { kind })}
             // Games → Start: the game's picked, so Create opens at Set the rules.
             onPickGame={(kind, o) => navigation.navigate('Create', { kind, startAtRules: true, pinballDuel: o.pinballDuel })}
+            onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
+            onOpenPack={(packId) => navigation.navigate('PackFun', { packId })}
+            onTeamCode={() => navigation.navigate('TeamCode')}
           />
         )}
         {tab === 'together' && <TogetherTab nav={navigation} part={together} onPart={setTogether} />}

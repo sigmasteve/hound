@@ -850,3 +850,17 @@ export function clubsTabSummary(o: ClubsTabOverview): string {
   const seeAll = o.events.see_all?.people ?? 0;
   return `${o.pinners} pinning clubs · ${seeAll} opened Your clubs (30 days)`;
 }
+
+// Games → Join's clubs (0429): public clubs you're not in, your friends' first,
+// then new ones, then ones with people near you.
+export type ClubSuggestion = Club & { friends: string[]; friendCount: number; local: number; isNew: boolean };
+
+export async function getClubSuggestions(): Promise<ClubSuggestion[]> {
+  return ((await rpc<any[]>('join_clubs_suggest')) ?? []).map((d) => ({
+    ...toClub(d),
+    friends: ((d.friends ?? []) as string[]).filter(Boolean),
+    friendCount: Number(d.friend_count ?? 0),
+    local: Number(d.local ?? 0),
+    isNew: !!d.is_new,
+  }));
+}
