@@ -18,13 +18,14 @@ insert into public.club_members (club_id, user_id, role, muted) values
 
 -- Ann's: a Bullseye starting tomorrow (posted to both clubs), a Steps
 -- challenge in the muted club only, a Distance one she also invited Bob
--- to, and one whose joining has closed.
+-- to, and one whose joining Ann closed (0422: a club challenge is open until
+-- it ends unless its creator closes it).
 insert into public.challenges (id, name, kind, created_by, duration_days, starts_at, ends_at) values
   ('00000000-0000-0000-0000-000000025201', 'Archers', 'bullseye', :'ann', 7, now() + interval '1 day', now() + interval '8 days'),
   ('00000000-0000-0000-0000-000000025202', 'Owl Steps', 'steps', :'ann', 7, now() + interval '1 day', now() + interval '8 days'),
   ('00000000-0000-0000-0000-000000025203', 'Long Road', 'distance', :'ann', 7, now() + interval '1 day', now() + interval '8 days'),
   ('00000000-0000-0000-0000-000000025204', 'Old Steps', 'steps', :'ann', 7, now() - interval '3 days', now() + interval '4 days');
-update public.challenges set created_at = now() - interval '4 days' where id = '00000000-0000-0000-0000-000000025204';
+update public.challenges set created_at = now() - interval '4 days', club_join_closed_at = now() - interval '1 day' where id = '00000000-0000-0000-0000-000000025204';
 insert into public.challenge_participants (challenge_id, user_id)
   select id, :'ann' from public.challenges where id::text like '00000000-0000-0000-0000-0000000252%';
 insert into public.club_posts (club_id, challenge_id, posted_by) values

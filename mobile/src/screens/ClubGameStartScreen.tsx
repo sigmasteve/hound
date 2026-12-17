@@ -22,7 +22,7 @@ import { useCurrencyName } from '../organizations/useCurrencyName';
 // Start a game for the club (0386; mock-up Club3): the club's games, or every
 // game a club can host, the ten that were Global only among them. A game with
 // nothing to pick but its length starts here (club_start_game): a friends'
-// game for the club, no Bones prizes, joining open until day 3, posted to the
+// game for the club, no Bones prizes, joining open until it ends (0422), posted to the
 // club with a push. The others open New challenge with the club set. "Run it
 // again" opens this with the last one's game, name and length.
 
@@ -204,7 +204,7 @@ export function ClubGameStartScreen({
                   </View>
                 </View>
                 <Text style={styles.note}>
-                  All {club.members} {club.members === 1 ? 'member gets' : 'members get'} a push and can join until day 3. Places go on the club&rsquo;s board: no Bones prizes,
+                  All {club.members} {club.members === 1 ? 'member gets' : 'members get'} a push and can join any day until it ends. Places go on the club&rsquo;s board: no Bones prizes,
                   like any game with friends. Move points open more turns.
                 </Text>
                 {needs3D && <Text style={styles.warn}>{clubGameName(kind)} is in 3D: you&rsquo;ll need Hound 1.3.0 to play it.</Text>}
