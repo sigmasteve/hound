@@ -203,6 +203,9 @@ import { claimDailyBonus, type DailyBonusResult } from '../bones/dailyBonusApi';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { DailyBonusModal } from '../components/DailyBonusModal';
 import { MoveBoardMorning, MoveBoardToday } from '../home/MoveBoardCard';
+import { NeedsYouCard, useNeedsNotNow, type NeedsRow } from '../home/NeedsYouCard';
+import { GameIconBox, clubRowText, inviteRowText } from '../games/JoinRows';
+import { loadJoinable, noteJoin, shareJoinable } from '../games/joinable';
 import { collectMoveCheckin, getMoveCheckin, type MoveCheckin } from '../rank/moveBoardApi';
 import { AchievementUnlockedModal } from '../components/AchievementUnlockedModal';
 import { LevelUpModal } from '../components/LevelUpModal';
@@ -3288,8 +3291,9 @@ export function HomeScreen({
   // needs its board fetched and the counts/primary card recomputed),
   // Decline only needs the invite list itself refreshed.
   // A club game in Needs you (0252): Join (then straight to it) or Not now.
-  const respondToClubGame = async (w: ClubWaiting, join: boolean) => {
+  const respondToClubGame = async (w: ClubWaiting, join: boolean, fromCard = false) => {
     setRespondingClubId(w.challengeId);
+    if (fromCard) noteJoin('today', join ? 'join' : 'decline');
     try {
       if (join) {
         await joinClubChallenge(w.clubId, w.challengeId, 'needs_you');
@@ -3300,6 +3304,7 @@ export function HomeScreen({
         setClubWaiting((l) => l.filter((x) => x.challengeId !== w.challengeId));
         await dismissClubWaiting(w.challengeId);
       }
+      loadJoinable({ fresh: true }).catch(() => {});
     } catch (e) {
       Alert.alert(join ? 'Couldn’t join' : 'Couldn’t hide it', e instanceof Error ? e.message : 'Try again.');
       loadClubWaiting();
@@ -3308,19 +3313,25 @@ export function HomeScreen({
     }
   };
 
-  const respondToInvite = async (invite: ChallengeInvite, accept: boolean) => {
+  const respondToInvite = async (invite: ChallengeInvite, accept: boolean, fromCard = false) => {
     setRespondingId(invite.id);
     try {
       if (accept) {
         await supabaseChallengesProvider.acceptChallengeInvite(invite.id);
         setRefreshKey((k) => k + 1);
+        if (fromCard) {
+          noteJoin('today', 'join');
+          onOpenChallenge(invite.challengeId);
+        }
       } else {
+        if (fromCard) noteJoin('today', 'decline');
         await supabaseChallengesProvider.declineChallengeInvite(invite.id);
         // Declined here, so it doesn't come back as a club game in Needs you.
         dismissClubWaiting(invite.challengeId).catch(() => {});
       }
       await loadInvites();
       loadClubWaiting();
+      loadJoinable({ fresh: true }).catch(() => {});
     } catch {
       // No error UI for this yet — same as ChallengesScreen's own
       // respondToInvite: a stale invite silently stops responding
@@ -3414,6 +3425,93 @@ export function HomeScreen({
     ...moveInvites.map((move) => ({ key: `move-${move.packId}`, type: 'move' as const, move })),
   ];
   const shownNeedsYou = needsYouExpanded ? needsYou : needsYou.slice(0, NEEDS_YOU_LIMIT);
+  // The Games tab's count reads the same lists (games/joinable.ts).
+  useEffect(() => {
+    shareJoinable(liveInvites, clubWaiting);
+  }, [liveInvites, clubWaiting]);
+  // Needs you as its own card on Today (Dec 2026, Inv1): one row each, its
+  // one button; hold for the other answer. Not now hides it till tomorrow.
+  const needsNotNow = useNeedsNotNow(user?.id);
+  const needsCardOn = needsNotNow.hidden === false && needsYou.length > 0;
+  const holdAsk = (title: string, no: string, onNo: () => void) =>
+    Alert.alert(title, undefined, [
+      { text: 'Keep it', style: 'cancel' },
+      { text: no, style: 'destructive', onPress: onNo },
+    ]);
+  const needsRows: NeedsRow[] = needsYou.map((item): NeedsRow => {
+    if (item.type === 'invite') {
+      const t = inviteRowText(item.invite);
+      return {
+        key: item.key,
+        icon: <GameIconBox kind={item.invite.challengeKind} />,
+        ...t,
+        label: 'Join',
+        busy: respondingId === item.invite.id,
+        onPress: () => void respondToInvite(item.invite, true, true),
+        onHold: () => holdAsk(item.invite.challengeName, 'Decline', () => void respondToInvite(item.invite, false, true)),
+      };
+    }
+    if (item.type === 'club') {
+      const t = clubRowText(item.club);
+      return {
+        key: item.key,
+        icon: <ClubBadge sport={item.club.clubSport} color={item.club.clubColor} size={40} games={[item.club.kind]} />,
+        ...t,
+        label: 'Join',
+        busy: respondingClubId === item.club.challengeId,
+        onPress: () => void respondToClubGame(item.club, true, true),
+        onHold: () => holdAsk(item.club.challengeName, 'Not for me', () => void respondToClubGame(item.club, false, true)),
+      };
+    }
+    if (item.type === 'fast') {
+      return {
+        key: item.key,
+        icon: <NeedsIcon Icon={HourglassMediumIcon} />,
+        title: `${item.fast.from.name} asked you to fast together`,
+        sub: `${item.fast.joined} in · join until ${new Date(item.fast.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
+        label: 'See it',
+        busy: respondingFastId === item.fast.packId,
+        onPress: () => onOpenAction(['FastingPack', { packId: item.fast.packId }]),
+        onHold: () =>
+          holdAsk('Fast together', 'Not now', () => {
+            setRespondingFastId(item.fast.packId);
+            declineFastPack(item.fast.packId)
+              .then(loadFasting)
+              .catch(() => {})
+              .finally(() => setRespondingFastId(null));
+          }),
+      };
+    }
+    if (item.type === 'move') {
+      return {
+        key: item.key,
+        icon: <NeedsIcon Icon={UsersThreeIcon} />,
+        title: `${item.move.from.name}: the ${item.move.routineName}, together?`,
+        sub: `${item.move.joined} in · join until ${new Date(item.move.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
+        label: 'See it',
+        busy: respondingFastId === item.move.packId,
+        onPress: () => onOpenAction(['MoveTogether', { packId: item.move.packId }]),
+        onHold: () =>
+          holdAsk('Move together', 'Not now', () => {
+            setRespondingFastId(item.move.packId);
+            declineMovePack(item.move.packId)
+              .then(loadMoveInvites)
+              .catch(() => {})
+              .finally(() => setRespondingFastId(null));
+          }),
+      };
+    }
+    return {
+      key: item.key,
+      icon: <NeedsIcon Icon={UserPlusIcon} />,
+      title: `${item.friend.name} wants to be friends`,
+      label: 'Accept',
+      quiet: true,
+      busy: respondingFriendId === item.friend.friendshipId,
+      onPress: () => void respondToFriendRequest(item.friend.friendshipId, true),
+      onHold: () => holdAsk(item.friend.name, 'Decline', () => void respondToFriendRequest(item.friend.friendshipId, false)),
+    };
+  });
   // Global challenges, split for the Your challenges card: ones you've
   // joined are already among your challenges (marked with the globe);
   // running ones you could still join get a Join row; ones that haven't
@@ -3690,7 +3788,8 @@ export function HomeScreen({
     );
   const needsLines = [
     ...packLines,
-    ...needsYou.map((item) =>
+    // On their own card while it shows (Inv1), so not counted twice.
+    ...(needsCardOn ? [] : needsYou).map((item) =>
       item.type === 'invite'
         ? `${item.invite.inviterName} invited you`
         : item.type === 'club'
@@ -4112,6 +4211,9 @@ export function HomeScreen({
           onClose={() => setSlotsPreview(null)}
         />
       )}
+
+      {/* Needs you (Dec 2026, Inv1): above Your day while something waits. */}
+      {needsCardOn && <NeedsYouCard rows={needsRows} onNotNow={needsNotNow.notNow} />}
 
       {setupOpen && (
         <GoalSetupCard
@@ -6505,3 +6607,13 @@ function makeStyles(colors: Palette) {
 }
 
 type HomeStyles = ReturnType<typeof makeStyles>;
+
+// A round-cornered square with a Phosphor icon, the size of a game's (Needs you's rows).
+function NeedsIcon({ Icon }: { Icon: React.ComponentType<any> }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) }}>
+      <Icon size={20} color={colors.text} weight="fill" />
+    </View>
+  );
+}

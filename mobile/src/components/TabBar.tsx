@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { GameControllerIcon, HouseIcon, PawPrintIcon, SneakerMoveIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { getClubsBadge, onClubsBadgeChanged } from '../clubs/clubsApi';
+import { joinableCount, loadJoinable, noteJoin, onJoinableChanged, peekJoinable } from '../games/joinable';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { tabColor } from '../tabs/tabColors';
@@ -27,7 +28,8 @@ const TABS: { id: MainTab; label: string; Icon: React.ComponentType<any> }[] = [
 // Clubs, Community, Pack) and Hound. Each in the colour of what it's for
 // (tabs/tabColors.ts), its icon filled and a dot under it when it's the one
 // showing. Together carries the clubs badge (0185, 0306, 0407): new club
-// challenges, community challenges and public clubs.
+// challenges, community challenges and public clubs. Games carries what you
+// could join (Dec 2026): invites and games in your clubs.
 export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: MainTab) => void }) {
   const { user } = useAuth();
   const { colors, mode } = useTheme();
@@ -48,14 +50,31 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
   useEffect(() => {
     refreshClubs();
   }, [active, refreshClubs]);
+
+  // The Games count (Dec 2026, Inv2): invites and new games in your clubs you
+  // could join, until each is joined or declined (games/joinable.ts). Read
+  // with the clubs badge; any screen that answers one updates it at once.
+  const [joinable, setJoinable] = useState(joinableCount(peekJoinable()));
+  useEffect(() => onJoinableChanged((j) => setJoinable(joinableCount(j))), []);
+  const refreshJoinable = useCallback(() => {
+    if (!isSupabaseConfigured || !user?.id) return;
+    loadJoinable().catch(() => {});
+  }, [user?.id]);
+  useFocusEffect(refreshJoinable);
+  useEffect(() => {
+    refreshJoinable();
+  }, [active, refreshJoinable]);
   // Opening Community challenges clears its new ones (0306).
   useEffect(() => onClubsBadgeChanged(refreshClubs), [refreshClubs]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') refreshClubs();
+      if (st === 'active') {
+        refreshClubs();
+        refreshJoinable();
+      }
     });
     return () => sub.remove();
-  }, [refreshClubs]);
+  }, [refreshClubs, refreshJoinable]);
 
   // Where each tab is in the window, for the five tabs' What's new tour.
   const refs = useRef<Partial<Record<MainTab, View | null>>>({});
@@ -82,17 +101,22 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
                 refs.current[id] = el as unknown as View | null;
               }}
               onLayout={() => measure(id)}
-              onPress={() => onSelect(id)}
+              onPress={() => {
+                if (id === 'games' && joinable > 0 && active !== 'games') noteJoin('games', 'badge');
+                onSelect(id);
+              }}
               style={styles.item}
               accessibilityRole="tab"
-              accessibilityLabel={id === 'together' && clubsNew > 0 ? `${label}, ${clubsNew} new` : label}
+              accessibilityLabel={
+                id === 'together' && clubsNew > 0 ? `${label}, ${clubsNew} new` : id === 'games' && joinable > 0 ? `${label}, ${joinable} to join` : label
+              }
               accessibilityState={{ selected: on }}
             >
               <View>
                 <Icon size={23} color={on ? c : withAlpha(c, 0.75)} weight={on ? 'fill' : 'regular'} />
-                {id === 'together' && clubsNew > 0 && (
+                {((id === 'together' && clubsNew > 0) || (id === 'games' && joinable > 0)) && (
                   <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{clubsNew > 9 ? '9+' : clubsNew}</Text>
+                    <Text style={styles.badgeText}>{badgeText(id === 'games' ? joinable : clubsNew)}</Text>
                   </View>
                 )}
               </View>
@@ -107,6 +131,8 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
     </SafeAreaView>
   );
 }
+
+const badgeText = (n: number) => (n > 9 ? '9+' : String(n));
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({

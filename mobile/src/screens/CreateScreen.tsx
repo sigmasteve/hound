@@ -291,7 +291,17 @@ export function CreateScreen({
   clubId,
   onOpenChallenge,
   startCommunity = false,
+  picker,
+  startAtRules = false,
+  startPinballDuel = false,
 }: {
+  // Games → Start (Dec 2026, Inv2 on the design canvas): only "Pick the
+  // game", inside the tab (no Cancel, steps or Continue); tapping a game
+  // you can start hands it on, and Create opens at Set the rules.
+  picker?: { onPicked: (kind: ChallengeKind, opts: { pinballDuel: boolean }) => void };
+  // Opened from Games → Start with the game already picked.
+  startAtRules?: boolean;
+  startPinballDuel?: boolean;
   // Opened from Clubs → Community challenges → Publish your own: starts on
   // "Anyone with the code" (Steve, Dec 2026), once the account may publish.
   startCommunity?: boolean;
@@ -327,7 +337,7 @@ export function CreateScreen({
   const { colors, text } = useTheme();
   const { labelsForOrg } = useLabels();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [step, setStep] = useState<1 | 2 | 3>(rematch ? 2 : 1);
+  const [step, setStep] = useState<1 | 2 | 3>(rematch || (startAtRules && kind) ? 2 : 1);
   // A Step Race to start with: four fields, the simplest kind, so a
   // first challenge doesn't open on the chase's six controls.
   const [draftType, setDraftType] = useState<ChallengeKind>(rematch?.kind ?? kind ?? 'steps');
@@ -609,7 +619,7 @@ export function CreateScreen({
   // Hound Pinball (0353): a day's best ball or all its balls, and 4th-10th's Bones.
   const [pinballDayScore, setPinballDayScore] = useState<DayScore>('best');
   // Hound Pinball one on one (Steve, Dec 2026: "can pinball also be a 1 on 1 game"): one friend, head to head.
-  const [pinballDuel, setPinballDuel] = useState(false);
+  const [pinballDuel, setPinballDuel] = useState(startPinballDuel);
   const [pinballTop10Text, setPinballTop10Text] = useState(String(DEFAULT_PINBALL_PRIZES.top10));
   // Hound Range (0365): the games, in turn, day by day; 4th-10th for a Global.
   const [rangeGames, setRangeGames] = useState<RangeGame[]>([...RANGE_GAMES]);
@@ -2050,7 +2060,7 @@ export function CreateScreen({
   const shownCount = visibleGroups.reduce((n, g) => n + g.sections.reduce((m, sec) => m + sec.kinds.length, 0), 0);
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+    <SafeAreaView edges={picker ? [] : ['top']} style={{ flex: 1 }}>
     <View style={{ flex: 1 }}>
     <ScrollView
       ref={scrollRef}
@@ -2061,18 +2071,21 @@ export function CreateScreen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <BackRow label="Cancel" onBack={onCancel} icon="close" />
-
-      <View style={styles.stepsBar}>
-        {[1, 2, 3].map((n) => (
-          <View key={n} style={[styles.stepDot, n <= step && styles.stepDotOn]} />
-        ))}
-      </View>
-      <Text style={text.eyebrow}>STEP {step} OF 3</Text>
+      {!picker && (
+        <>
+          <BackRow label="Cancel" onBack={onCancel} icon="close" />
+          <View style={styles.stepsBar}>
+            {[1, 2, 3].map((n) => (
+              <View key={n} style={[styles.stepDot, n <= step && styles.stepDotOn]} />
+            ))}
+          </View>
+          <Text style={text.eyebrow}>STEP {step} OF 3</Text>
+        </>
+      )}
 
       {step === 1 && (
         <View style={{ gap: 20 }}>
-          {!global && !rematch && communityStatus?.enabled && (
+          {!global && !rematch && !picker && communityStatus?.enabled && (
             // Two clear choices (Steve, Dec 2026: "make that more prominent,
             // the difference between invite with friends and anyone with a
             // code"), not a small switch.
@@ -2163,7 +2176,7 @@ export function CreateScreen({
               })}
             </View>
           )}
-          <Text style={text.h2}>{global ? 'Or pick the game' : 'Pick the game'}</Text>
+          {!picker && <Text style={text.h2}>{global ? 'Or pick the game' : 'Pick the game'}</Text>}
           {playAgain.length > 0 && !filtering && (
             <View style={{ gap: 8 }}>
               <Text style={styles.groupLabel}>Play again</Text>
@@ -2172,11 +2185,11 @@ export function CreateScreen({
                   const t = CHALLENGE_TYPES.find((ct) => ct.id === r.kind);
                   if (!t) return null;
                   const TypeIcon = CHALLENGE_KIND_ICON[t.id];
-                  const picked = draftType === t.id;
+                  const picked = !picker && draftType === t.id;
                   return (
                     <Pressable
                       key={r.kind}
-                      onPress={() => setDraftType(t.id)}
+                      onPress={() => (picker ? picker.onPicked(t.id, { pinballDuel: false }) : setDraftType(t.id))}
                       style={[styles.againCard, picked && styles.typeRowOn]}
                       accessibilityRole="button"
                       accessibilityLabel={`${t.name}, last: ${r.lastName}`}
@@ -2238,7 +2251,7 @@ export function CreateScreen({
                   if (!t) return null;
                   const lock = lockedAt(t.id);
                   const locked = lock !== null;
-                  const picked = draftType === t.id;
+                  const picked = !picker && draftType === t.id;
                   const TypeIcon = CHALLENGE_KIND_ICON[t.id];
                   return (
                     <Pressable
@@ -2250,6 +2263,10 @@ export function CreateScreen({
                           return;
                         }
                         // Hound Pinball from One on one starts as 1 on 1.
+                        if (picker) {
+                          picker.onPicked(t.id, { pinballDuel: t.id === 'pinball' && group.id === 'one' });
+                          return;
+                        }
                         if (t.id === 'pinball') setPinballDuel(group.id === 'one');
                         setDraftType(t.id);
                       }}
@@ -2309,6 +2326,8 @@ export function CreateScreen({
                       </View>
                       {locked ? (
                         <LockSimpleIcon size={16} color={withAlpha(colors.text, 0.4)} />
+                      ) : picker ? (
+                        <CaretRightIcon size={16} color={withAlpha(colors.text, 0.4)} />
                       ) : picked ? (
                         <CheckCircleIcon size={18} color={colors.accent} weight="fill" />
                       ) : (
@@ -4805,6 +4824,7 @@ export function CreateScreen({
     </ScrollView>
     {/* Pinned under the form (Steve, Dec 2026: "the Continue button is way at the bottom"): Back and
         Continue / Start are always in view, whatever the step's length. */}
+    {!picker && (
     <View style={[styles.pinnedBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       {saveError && <Text style={styles.saveError}>{saveError}</Text>}
       <View style={styles.footer}>
@@ -4849,6 +4869,7 @@ export function CreateScreen({
         />
       </View>
     </View>
+    )}
     {lockedSheet && lockedAt(lockedSheet) && (
       <LockedGameSheet
         name={CHALLENGE_TYPES.find((ct) => ct.id === lockedSheet)?.name ?? 'This game'}

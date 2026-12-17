@@ -40,6 +40,7 @@ import { PackActivitiesCard } from '../packFun/PackActivitiesCard';
 import { byNewThenName, isNew, pinnedOf, SHOW_ALL_UP_TO } from '../clubs/clubsTabView';
 import { ClubTabRowView, PinnedClubCard, useClubHold } from '../clubs/ClubsTabParts';
 import { currentPackFuns, myPackFuns, type MyPackFun } from '../packFun/packFunApi';
+import { InvitedCard, useJoinable } from '../games/JoinRows';
 
 // The Clubs tab (0185): your clubs and finding one, and community
 // challenges (0152), which had no home of their own before.
@@ -71,6 +72,8 @@ export function ClubsScreen({
   part?: 'clubs' | 'community';
   onCommunityNew?: (n: number) => void;
 }) {
+  // Games in your clubs you could join (games/joinable.ts).
+  const { j: joinable } = useJoinable();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [ownPart, setPart] = useState<'clubs' | 'community'>('clubs');
@@ -285,6 +288,8 @@ export function ClubsScreen({
 
       {part === 'clubs' && (
         <>
+          {/* Games to join in your clubs (Dec 2026, Inv3): Join right here. */}
+          <InvitedCard place="club_card" j={joinable} only="club" title="New in your clubs" onOpen={onOpenChallenge} />
           {invites.length > 0 && (
             <Card style={[{ gap: 0 }, styles.featured]} elevated={false}>
               <Text style={[styles.kicker, { color: colors.accentActive }]}>CLUB INVITES</Text>

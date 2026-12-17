@@ -30,7 +30,7 @@ export type RootStackParamList = {
   // inviteUserIds: friends already picked on step 3 (a friend's page's
   // "Start a challenge").
   Create:
-    | { rematch?: RematchDraft; global?: boolean; kind?: ChallengeKind; fromSetup?: boolean; inviteUserIds?: string[]; clubId?: string; community?: boolean }
+    | { rematch?: RematchDraft; global?: boolean; kind?: ChallengeKind; fromSetup?: boolean; inviteUserIds?: string[]; clubId?: string; community?: boolean; startAtRules?: boolean; pinballDuel?: boolean }
     | undefined;
   // tab: which part of the challenge to open on (Board by default).
   ChallengeDetail: { challengeId: string; tab?: ChallengeTab };
