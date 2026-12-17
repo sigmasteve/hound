@@ -28,8 +28,11 @@ export interface CoachPrefs {
   sounds: boolean;
   // A tap you can feel on each rep.
   buzz: boolean;
+  // Your hound says its lines out loud (1.4.0's text to speech, HAS_SPEECH;
+  // Steve, Dec 2026: the spoken reps coach in the 1.4.0 build).
+  voice: boolean;
 }
-const DEFAULTS: CoachPrefs = { coach: 'hype', sounds: true, buzz: true };
+const DEFAULTS: CoachPrefs = { coach: 'hype', sounds: true, buzz: true, voice: true };
 const KEY = 'hound.reps.coach';
 let cache: CoachPrefs | null = null;
 const listeners = new Set<(p: CoachPrefs) => void>();

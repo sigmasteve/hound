@@ -43,3 +43,9 @@ export const HAS_SPEECH = APP_VERSION !== 'unknown' && compareVersions(APP_VERSI
 // screenshot of bones pile"), iPhone from iOS 13 and Android's secure flag.
 // A lazy require behind this, never a top-level import.
 export const HAS_SCREEN_GUARD = HAS_SPEECH;
+
+// Health Connect's WRITE_ACTIVE_CALORIES_BURNED (1.4.0): a walk, run, hike or
+// ride recorded in Hound is saved to Health Connect with its estimated active
+// calories (record/calories.ts), as on iPhone. Asking for a permission the
+// manifest doesn't declare fails, so 1.3.0 never asks.
+export const HAS_CALORIES_WRITE = HAS_SPEECH;

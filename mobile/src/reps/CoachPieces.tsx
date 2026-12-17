@@ -10,6 +10,8 @@ import { useMyMoonLook } from '../kennel/moonApi';
 import { levelProgressForXp } from '../challenges/leveling';
 import { rankForLevel } from '../challenges/ranks';
 import { playSound, type CelebrateSound } from '../celebrate/feedback';
+import { getCelebratePrefs } from '../celebrate/prefs';
+import { HAS_SPEECH } from '../health/nativeBuild';
 import { coachOf, coachSays, type Coach, type CoachMoment, type CoachPrefs, type CoachSay } from './coach';
 import type { Exercise } from './repCount';
 
@@ -178,6 +180,27 @@ export function PawRow({ marks, target, size = 15 }: { marks: ('rep' | 'shallow'
 
 const SOUND: Record<NonNullable<CoachSay['sound']>, CelebrateSound> = { yip: 'repsYip', bark: 'repsBark', whine: 'repsWhine', howl: 'repsHowl' };
 
+// Say a line out loud (1.4.0): a big one (a form tip, the last reps, the
+// goal) cuts in; a chatty one waits its turn, and is dropped while the last
+// is still being said, so the voice never falls behind the reps. Hound's
+// sound setting turns it off with every other sound.
+let spokeUntil = 0;
+function speakLine(text: string, big: boolean) {
+  if (!HAS_SPEECH) return;
+  const now = Date.now();
+  if (!big && now < spokeUntil) return;
+  getCelebratePrefs()
+    .then((c) => {
+      if (!c.sounds) return;
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const Speech = require('expo-speech') as typeof import('expo-speech');
+      if (big) Speech.stop();
+      spokeUntil = Date.now() + 400 + text.length * 70;
+      Speech.speak(text.replace(/[^\p{L}\p{N}\s.,!?'’-]/gu, ''), { rate: 1.05, pitch: 1.1 });
+    })
+    .catch(() => {});
+}
+
 // The coach's voice: tell it what happened and it picks the line, shows
 // it for a few seconds, plays its sound and buzzes. A line that must be
 // seen (a form tip, the last reps) isn't covered by a chatty one for 1.5 s.
@@ -203,6 +226,7 @@ export function useCoachVoice({ prefs, coach, ex, name }: { prefs: CoachPrefs; c
       if (busy && !line.big) return;
       shownAt.current = { t: now, big: line.big };
       setSay({ text: line.text, id: now });
+      if (p.voice) speakLine(line.text, line.big);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setSay(null), line.big ? 3200 : 2400);
     },

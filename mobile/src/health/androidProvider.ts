@@ -24,7 +24,8 @@ import type {
 import { appLabel, pickSessions } from './dedupeWorkouts';
 import { cleanValue, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
-import { HAS_HEALTH_1_1, HAS_HEALTH_WRITE, HAS_HEART_RATE } from './nativeBuild';
+import { HAS_CALORIES_WRITE, HAS_HEALTH_1_1, HAS_HEALTH_WRITE, HAS_HEART_RATE } from './nativeBuild';
+import { activeKcal } from '../record/calories';
 import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSourceSummary } from './dataSources';
 
 // Real Health Connect integration. Requires a custom dev client or a
@@ -420,6 +421,7 @@ export const androidHealthProvider: HealthProvider = {
         { accessType: 'write', recordType: 'ExerciseSession' },
         { accessType: 'write', recordType: 'ExerciseRoute' },
         { accessType: 'write', recordType: 'Distance' },
+        ...(HAS_CALORIES_WRITE ? [{ accessType: 'write' as const, recordType: 'ActiveCaloriesBurned' as const }] : []),
       ]);
       const may = (t: string) => granted.some((g) => 'recordType' in g && g.recordType === t && g.accessType === 'write');
       if (!may('ExerciseSession')) return false;
@@ -458,6 +460,16 @@ export const androidHealthProvider: HealthProvider = {
       ];
       if (w.kind === 'ride' && (w.distanceM ?? 0) > 0 && may('Distance')) {
         records.push({ recordType: 'Distance', startTime: w.start.toISOString(), endTime: w.end.toISOString(), distance: { value: w.distanceM, unit: 'meters' } });
+      }
+      // Its estimated active calories (1.4.0), with your latest weight from
+      // Health Connect when Hound may read it, else 75 kg (record/calories.ts).
+      if (HAS_CALORIES_WRITE && may('ActiveCaloriesBurned')) {
+        const weight = await orEmpty(readRecords('Weight', { timeRangeFilter: { operator: 'before', endTime: new Date().toISOString() } }));
+        const movingMin = w.movingMin ?? (w.end.getTime() - w.start.getTime()) / 60000;
+        const kcal = activeKcal({ kind: w.kind, movingMin, distanceM: w.distanceM ?? 0, climbM: w.climbM, weightKg: weight.records.at(-1)?.weight.inKilograms });
+        if (kcal > 0) {
+          records.push({ recordType: 'ActiveCaloriesBurned', startTime: w.start.toISOString(), endTime: w.end.toISOString(), energy: { value: kcal, unit: 'kilocalories' } });
+        }
       }
       await insertRecords(records);
       return true;
