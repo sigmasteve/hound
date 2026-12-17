@@ -1773,6 +1773,24 @@ newer games too (`CLUB_KINDS`). Admin → Overview → Fitness → Clubs for gam
 `club_kind_ok` / `CLUB_KINDS`, and `club_quick_kind` / `CLUB_QUICK_KINDS`
 when it needs no options.
 
+Club challenges stay open (0422; Steve, Dec 2026: "As the creator of challenges
+in Clubs, I want to be able to modify them if they close after a few days for
+people. Club challenges should be open, especially for new users who join a
+club"): a challenge in a club, started for it (`club_id`) or posted to it
+(`club_posts`), takes new players until it ends (`club_challenge_open`,
+`challenge_in_club`; it closed on day 3, or a day after it started, before), so
+someone who joins the club next week still sees it in Our games and Up next. A
+Global or a community challenge posted to a club keeps its own window, and a
+Chase with a head start its roles'. Whoever made it, or the club's owner or
+organizers, can close it to new members and open it again: "Open to new
+members" under the club strip on its page (`ClubGameStrip`,
+`club_challenge_set_open`, `challenges.club_join_closed_at`). A creator can
+post a challenge to a club any time before it ends. The strip shows for a
+challenge posted to a club too ("In Hoop Hounds", `challenge_club`'s
+`started_here`). Admin's Clubs for games card counts the late joins
+(`admin_club_joining_overview`: after when they'd have closed before, and how
+many by people new to the club) and the closes and reopens.
+
 ## Your clubs on the Clubs tab
 
 With many clubs the tab leads with what matters (0407; Steve, Dec 2026: "make

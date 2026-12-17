@@ -300,15 +300,74 @@ export interface ChallengeClub {
   color: ClubColor;
   games: ChallengeKind[];
   member: boolean;
+  // 0422: started for the club (a club game) or posted to it; whether it
+  // takes new players, and whether you can open or close that (its creator,
+  // or the club's owner or organizers). Before 0422: a club game, open.
+  startedHere: boolean;
+  open: boolean;
+  ended: boolean;
+  canEdit: boolean;
 }
 
-// The club a challenge was started for, or null (and null on a server
-// before 0386).
+function toChallengeClub(d: any): ChallengeClub | null {
+  if (!d) return null;
+  return {
+    id: String(d.id),
+    name: String(d.name ?? ''),
+    sport: d.sport,
+    color: d.color ?? 'orange',
+    games: d.games ?? [],
+    member: !!d.member,
+    startedHere: d.started_here !== false,
+    open: d.open !== false,
+    ended: !!d.ended,
+    canEdit: !!d.can_edit,
+  };
+}
+
+// The club a challenge is in (started for it, or since 0422 posted to it), or
+// null (and null on a server before 0386).
 export async function getChallengeClub(challengeId: string): Promise<ChallengeClub | null> {
   try {
-    const d = await rpc<any>('challenge_club', { p_challenge: challengeId });
+    return toChallengeClub(await rpc<any>('challenge_club', { p_challenge: challengeId }));
+  } catch {
+    return null;
+  }
+}
+
+// Open or close a club challenge to new players (0422). Throws the server's
+// words.
+export async function setClubChallengeOpen(challengeId: string, open: boolean): Promise<ChallengeClub | null> {
+  return toChallengeClub(await rpc<any>('club_challenge_set_open', { p_challenge: challengeId, p_open: open }));
+}
+
+export interface ClubJoiningOverview {
+  openNow: number;
+  closedNow: number;
+  closes: number;
+  reopens: number;
+  late7d: number;
+  lateEver: number;
+  lateNewMembers: number;
+  latePeople: number;
+}
+
+// Admin (0422): club challenges joined after they'd have closed before.
+export async function getClubJoiningOverview(): Promise<ClubJoiningOverview | null> {
+  try {
+    const d = await rpc<any>('admin_club_joining_overview');
     if (!d) return null;
-    return { id: String(d.id), name: String(d.name ?? ''), sport: d.sport, color: d.color ?? 'orange', games: d.games ?? [], member: !!d.member };
+    const n = (k: string) => Number(d[k] ?? 0);
+    return {
+      openNow: n('open_now'),
+      closedNow: n('closed_now'),
+      closes: n('closes'),
+      reopens: n('reopens'),
+      late7d: n('late_7d'),
+      lateEver: n('late_ever'),
+      lateNewMembers: n('late_new_members'),
+      latePeople: n('late_people'),
+    };
   } catch {
     return null;
   }
