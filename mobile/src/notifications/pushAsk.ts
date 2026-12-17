@@ -1,3 +1,4 @@
+import { isFreshStart } from '../onboarding/freshStart';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { currentRoute } from '../usage/timeInApp';
@@ -84,6 +85,8 @@ export async function offerPushAsk(place: PushAskPlace, copy: PushAskCopy, delay
   try {
     if (showing || listeners.size === 0) return;
     if (currentRoute() === 'Setup') return;
+    // A new account's first day stays quiet (freshStart.ts); the wizard asked.
+    if (isFreshStart()) return;
     if ((await getPushPermission()) !== 'undetermined') return;
     const m = await read();
     if (!mayAsk(m, place, Date.now(), await lastPushOfferDismissedAt())) return;

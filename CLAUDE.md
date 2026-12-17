@@ -2960,11 +2960,14 @@ collapsible"; "start out collapsible and have users click the labels"; the
 Your day always shows in full; Your hound, the Move board and Your games start
 closed, each a slim bar in its colour with its label, one line of what's inside
 ("Alfie is hungry", "#6 of 39", "4 turns waiting" in orange) and a caret
-(`SectionHead` in `home/sections.tsx`). Tapping the label opens it and it stays
-open on this phone (`home/sectionOpen.ts`, Steve: "keep them remembered"), unless
-Customize Today's "Close them each morning" is on (`close_daily` in
-`today_prefs`; Steve: "reset options (start close) each day"): then a section
-opened on an earlier day starts closed again. The caret closes it. Open, the Move board's "#6 of 39 ›" opens its board and Your
+(`SectionHead` in `home/sections.tsx`). Tapping the label opens it, and a section
+opened on an earlier day starts closed again each morning (0424; Steve, Dec 2026:
+"I want the Today sections to be close each morning. The Customize today can be
+reversed to ask to keep them open. Default closed is a better view"), unless
+Customize Today's "Keep them open" is on (`keep_open` in `today_prefs`, off for
+everyone to start): then it stays open on this phone (`home/sectionOpen.ts`).
+0400's "Close them each morning" (`close_daily`, the old way round) is no longer
+read. The caret closes it. Open, the Move board's "#6 of 39 ›" opens its board and Your
 games' count ("8 ›") its list (unpin, hide, drag), since the label now opens
 and closes. The morning check-in (Collect) is never closed. A tour that points
 inside a closed section opens it while it shows (`forcedOpen` in HomeScreen:
@@ -3044,9 +3047,14 @@ Inside the scroll, in order:
   showed all the guided flows at the same time. It took forever to get to
   the Today screen ... First experience matters and has to be a LOT
   faster"; `onboarding/freshStart.ts`, set as the wizard finishes or when
-  the first tour is still to show, until Hound next comes to the front):
-  Today and the tour only, pop-ups become toasts (`takePopup`), and no Try
-  this, Move board check-in, notifications card or What's new. A new card,
+  the first tour is still to show): for the account's first 24 hours on
+  this phone (kept per account, so locking the phone, leaving Hound or
+  starting it again doesn't end it; Steve, Dec 2026, his phone locked on a
+  new account and the Move board check-in was waiting: "We have to wait
+  longer before showing NEW SHIT to new users"), Today and the tour only,
+  pop-ups become toasts (`takePopup`), and no Try this, Move board
+  check-in, notifications card or ask (`offerPushAsk`) or What's new
+  (`useFreshStart` on Today). A new card,
   pop-up or tour on Today checks `isFreshStart()` too. The parts report where they are in the scroll
   (`tourMark`); Today still scrolls while it shows (the dimming and tip scroll with it), and it scrolls to the part again whenever the part moves (a card loading above it pushed Your day's tip under the tabs, and Today was stuck: Dec 2026).
 1. For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global

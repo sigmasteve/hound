@@ -614,7 +614,7 @@ export function RootNavigator() {
                   onOpenGoals={() => navigation.navigate('Goals')}
                   onCreateChallenge={(kind) => navigation.navigate('Create', { kind, fromSetup: true })}
                   onFinish={(joined) => {
-                    markFreshStart();
+                    markFreshStart(user?.id);
                     if (user?.id) AsyncStorage.setItem(welcomeDoneKey(user.id), 'true').catch(() => {});
                     const rid = joined ?? route.params?.rivalryId;
                     navigation.reset(

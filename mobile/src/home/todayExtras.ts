@@ -12,12 +12,13 @@ import type { CollapsibleSection } from './sectionOpen';
 // water_big isn't a switch: it's Customize Today's "Water on Your day"
 // choice (0318, Steve, Dec 2026): the big panel with the glass instead of
 // the slim row. People who had a water goal before it got it on.
-export type TodayExtra = 'one_line' | 'week' | 'rank' | 'journey' | 'goals_card' | 'fasting_card' | 'holiday' | 'hound_top' | 'board_high' | 'water_big' | 'close_daily';
+export type TodayExtra = 'one_line' | 'week' | 'rank' | 'journey' | 'goals_card' | 'fasting_card' | 'holiday' | 'hound_top' | 'board_high' | 'water_big' | 'close_daily' | 'keep_open';
 export type TodayExtras = Record<TodayExtra, boolean>;
 
-// close_daily isn't in the list either: it's Order on Today's "Close them each
-// morning" (0400), every section starting closed each day.
-export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big' | 'close_daily'>; label: string; detail: string }[] = [
+// keep_open isn't in the list either: it's Order on Today's "Keep them open"
+// (0424; off by default, so every section starts closed each morning; 0400's
+// close_daily, the old way round, is no longer read).
+export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big' | 'close_daily' | 'keep_open'>; label: string; detail: string }[] = [
   { id: 'one_line', label: 'Your day in one line', detail: 'The sentence at the top, with links.' },
   { id: 'week', label: 'Week in review', detail: 'Last week’s recap, Monday until Tuesday noon.' },
   { id: 'rank', label: 'Move rank', detail: 'Where today’s steps and Move points put you among your friends.' },
@@ -31,7 +32,7 @@ export const TODAY_EXTRAS: { id: Exclude<TodayExtra, 'water_big' | 'close_daily'
 ];
 
 // Before anything's saved: every extra off, the one line too (0342).
-export const NO_EXTRAS: TodayExtras = { one_line: false, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, board_high: false, water_big: false, close_daily: false };
+export const NO_EXTRAS: TodayExtras = { one_line: false, week: false, rank: false, journey: false, goals_card: false, fasting_card: false, holiday: false, hound_top: false, board_high: false, water_big: false, close_daily: false, keep_open: false };
 
 const KEY = 'today:extras';
 let cache: TodayExtras | null = null;

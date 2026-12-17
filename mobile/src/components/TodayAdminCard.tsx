@@ -27,6 +27,8 @@ export interface TodayOverview {
   // 0400: who moved Today's sections, and what they put first.
   ordered: number;
   closeDaily: number;
+  // 0424: who keeps Today's sections open (closed each morning is the default).
+  keepOpen: number;
   first: { hound: number; move: number; games: number };
 }
 
@@ -97,6 +99,7 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
           tappedEver: Number(raw.tapped_ever ?? 0),
           ordered: Number(raw.ordered ?? 0),
           closeDaily: Number(raw.close_daily ?? 0),
+          keepOpen: Number(raw.keep_open ?? 0),
           first: { hound: Number(raw.first?.hound ?? 0), move: Number(raw.first?.move ?? 0), games: Number(raw.first?.games ?? 0) },
         };
         setData(o);
@@ -138,8 +141,8 @@ export function TodayAdminCard({ onChanged }: { onChanged?: (d: TodayOverview) =
             </Text>
           </View>
           <View style={styles.row}>
-            <Text style={styles.label}>Close them each morning</Text>
-            <Text style={styles.value}>{data.closeDaily} on</Text>
+            <Text style={styles.label}>Keep them open (closed each morning by default)</Text>
+            <Text style={styles.value}>{data.keepOpen} on</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Water on Your day</Text>

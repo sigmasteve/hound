@@ -44,7 +44,7 @@ import { JourneyTile } from '../journeys/JourneyTile';
 import { HolidayProvider } from '../holiday/HolidayContext';
 import { TodayTour, type TourRect, type TourStep } from '../home/TodayTour';
 import { getTodayTour, noteTodayTour } from '../onboarding/welcomeApi';
-import { isFreshStart, markFreshStart } from '../onboarding/freshStart';
+import { isFreshStart, markFreshStart, useFreshStart } from '../onboarding/freshStart';
 import { HolidayHeader, HolidayParticles } from '../holiday/HolidayDecor';
 import { StopReachedModal } from '../journeys/StopReachedModal';
 import { courseById, type Course, type CourseStop } from '../journeys/courses';
@@ -988,7 +988,7 @@ function clubGameSub(w: ClubWaiting): string {
   return `${kind} · ${days} ${days === 1 ? 'day' : 'days'} · ${w.players} in · join by ${by}`;
 }
 function takePopup(): boolean {
-  // A new account's first open (freshStart.ts): toasts only.
+  // A new account's first day (freshStart.ts): toasts only.
   if (popupUsedThisOpen || isFreshStart()) return false;
   popupUsedThisOpen = true;
   return true;
@@ -1016,6 +1016,7 @@ export function HomeScreen({
   onOpenAction: (route: ActionRoute) => void;
 }) {
   const { user } = useAuth();
+  const quietDay = useFreshStart(user?.id);
   const health = useHealthProvider();
   // Breathless minutes (0315): the row under Your day's rings once it's on.
   const breathless = useBreathless(health);
@@ -2258,7 +2259,7 @@ export function HomeScreen({
   useEffect(() => {
     getTodayTour()
       .then((on) => {
-        if (on) markFreshStart();
+        if (on) markFreshStart(user?.id);
         setTourOn(on);
       })
       .catch(() => {})
@@ -3427,8 +3428,9 @@ export function HomeScreen({
   const tryCandidates = [...upcomingGlobals, ...joinableGlobals];
   const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs));
   const tryList = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
-  // A new account's first open: the wizard just picked their Globals.
-  const freshStart = isFreshStart();
+  // A new account's first day (freshStart.ts): the wizard just picked their
+  // Globals, and nothing new comes in yet.
+  const freshStart = quietDay;
   const showTryThis =
     !freshStart &&
     tryList.length > 0 &&
@@ -3510,7 +3512,8 @@ export function HomeScreen({
   // home/sectionOpen.ts). A tour that points inside one opens it while it
   // shows: the new account's tour opens all three, a What's new tour the ones
   // its steps are in (Your games' row and icons, the Move board).
-  const sections = useTodaySections(extras.close_daily);
+  // Closed each morning unless Keep them open (0424).
+  const sections = useTodaySections(!extras.keep_open);
   const sectionOrder = useSectionOrder();
   const wnCandidate = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id) && whatsNewTurn(t.id)) ?? null : null;
   const forcedOpen = new Set<CollapsibleSection>(
