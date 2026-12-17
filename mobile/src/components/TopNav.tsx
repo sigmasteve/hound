@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HoundMark } from '../brand/HoundMark';
+import { HoundLockup } from '../brand/HoundLockup';
 import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { useFocusEffect } from '@react-navigation/native';
@@ -112,10 +112,7 @@ export function TopNav({
           accessibilityRole="link"
           accessibilityLabel="Hound, go to Today"
         >
-          <View style={styles.brandMark}>
-            <HoundMark size={19} />
-          </View>
-          {!canManageOrgs && !user?.isAdmin && <Text style={styles.brandName}>Hound</Text>}
+          <HoundLockup height={32} />
         </Pressable>
         <View style={styles.pushRight} />
         {((level !== null && rank) || bones !== null) && (
@@ -185,16 +182,6 @@ function makeStyles(colors: Palette) {
     },
     // The mark and name together, as one tap target, gapped like the row.
     brandLink: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-    brandMark: {
-      width: 28,
-      height: 28,
-      borderRadius: 9,
-      borderWidth: 1,
-      borderColor: colors.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    brandName: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text, letterSpacing: 0.2 },
     pushRight: { flex: 1 },
     chip: {
       flexDirection: 'row',
