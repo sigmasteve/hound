@@ -356,6 +356,9 @@ export function RootNavigator() {
                   // A global challenge is published from Admin, so it
                   // returns there instead.
                   kind={route.params?.kind}
+                  // Games → Start: the game's picked, so it opens on Set the rules.
+                  startAtRules={route.params?.startAtRules}
+                  startPinballDuel={route.params?.pinballDuel}
                   onOpenChallenge={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
                   onCancel={() =>
                     route.params?.global || route.params?.fromSetup

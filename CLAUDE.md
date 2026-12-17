@@ -2894,6 +2894,14 @@ the fold, How to play for the controls.
 
 ## The Games tab says who you're playing
 
+Games is Playing | Join | Start (Dec 2026, Inv2 on the design canvas; it was
+Active | Join | Finished with a New challenge button): Start is Create's "Pick
+the game" in the tab (`CreateScreen`'s `picker`: no Cancel, steps or Continue),
+and a game you can start opens Create at Set the rules (`startAtRules`). Your
+medals are a chip by the title (gold, silver, bronze), and Finished opens from it
+(Inv5); each finished challenge's place is kept on the phone
+(`hound.games.finishedStats.<user>`), so only ones not seen before are fetched.
+
 The Active list is split by who's in each challenge, not Global /
 Personal (Steve, Dec 2026: "My daughter can't tell the difference"; "even
 regional"; `groupLabel` / `GroupMark` in ChallengesScreen): Everyone on
@@ -2903,6 +2911,40 @@ organization, Clubs (a club's game, `clubId`), Community (`community`),
 With friends, and Just you (nobody else in it). Headings show only when
 there's more than one group. A new kind of challenge files under the one
 that says who plays it.
+
+## Invites you can't miss
+
+Being invited, or a game starting in one of your clubs, shows in four places
+(0428; Steve, Dec 2026: "When inviting to a challenge, where should the user see
+the option to join. It should be something on the Today/Home screen, the Games
+tab should also highlight with a flag that something is now joinable and if it's
+in a club, the club should have a flag"; "'Needs you' get embedded or hidden
+under 'Your games' ... folks may not open that up"; Inv1-Inv5 on the design
+canvas). What you could join is one list on the phone (`games/joinable.ts`:
+`challenge_invites` and 0252's `club_waiting`, invited directly winning over the
+same game posted in a club), shared by every place so they agree:
+
+- Today: Needs you, its own card above Your day (`home/NeedsYouCard.tsx`),
+  always open, only while something waits: invites, club games, friend
+  requests, a pack fast or Move together, a row each with its one button
+  (`ActRow` in `games/JoinRows.tsx`; Join opens the game) and hold for the other
+  answer (Decline, Not for me). Not now hides the card till tomorrow on this
+  phone. In the games' purple (Steve: "Needs you for Games, should follow the
+  color scheme for games"), the buttons orange. While it shows, Your games'
+  "+N more" leaves those out.
+- Games: a red count on the tab (`TabBar`): invites plus club games, until each
+  is joined or declined (Today's Not now doesn't clear it); Invited is first on
+  Playing (`InvitedCard`, hold to decline).
+- Together → Clubs: "New in your clubs" at the top with Join; a club's row
+  says "N new games to join" and the Clubs side keeps its count.
+- A club's page: a new game you could join first in Our games, NEW until you
+  join or a week has passed.
+`note_invite_flag(place, action)` counts what each place showed and what was
+done there; Admin → Overview → Status → Invites and joining
+(`admin_invite_flags_overview`: invites waiting and unanswered after 2 days,
+people with a club game to join, the Games count tapped, each place's seen /
+joins / declines / Not now). A new way to be asked into something joins the
+list and Needs you. Its What's new tour is `invites-2026-12` (on the tabs).
 
 ## Switches show when they're off
 
@@ -2938,7 +2980,9 @@ Together's sides, and You is Hound.
   Fasting screen with `embedded` (only the open fast's plan above it); no Fast
   side for anyone who told Fasting they're under 16. The Move and Fasting
   routes still open over the tabs from Today, pushes and widgets.
-- Games: the Challenges screen, titled Games.
+- Games: the Challenges screen, titled Games: Playing | Join | Start, the
+  medal chip opening Finished, and a red count for what you could join
+  ("Invites you can't miss").
 - Together (`tabs/TogetherTab.tsx`): Friends | Clubs | Community | Pack (kept
   on the phone). Clubs and Community are ClubsScreen with its `part` set (its
   own switch and Pack Activities card hidden); Pack is PackFunHubScreen with
@@ -3160,7 +3204,10 @@ Inside the scroll, in order:
   (`useFreshStart` on Today). A new card,
   pop-up or tour on Today checks `isFreshStart()` too. The parts report where they are in the scroll
   (`tourMark`); Today still scrolls while it shows (the dimming and tip scroll with it), and it scrolls to the part again whenever the part moves (a card loading above it pushed Your day's tip under the tabs, and Today was stuck: Dec 2026).
-1. For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
+1. Needs you (Dec 2026, "Invites you can't miss"): its own card above Your
+   day, only while something waits on you, never closed; Not now hides it
+   till tomorrow. **Fixed: above the tiles.**
+   For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
    challenges it was put in (up to 3, once, on the first open after the
    welcome wizard), each with what to do now and Leave / Undo, until
    Got it. After that, in the same spot, Try this (`home/TryThisCard.tsx`,

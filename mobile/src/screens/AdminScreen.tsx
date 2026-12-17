@@ -200,6 +200,7 @@ import { WhereAdminCard } from '../components/WhereAdminCard';
 import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
 import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
 import { PushAskAdminCard } from '../components/PushAskAdminCard';
+import { InviteFlagsAdminCard, inviteFlagsSummary } from '../components/InviteFlagsAdminCard';
 import { DailyReasonsAdminCard } from '../components/DailyReasonsAdminCard';
 import { SponsorsCard } from '../components/SponsorsCard';
 import { dailyReasonsSummary } from '../rank/moveBoardApi';
@@ -466,6 +467,7 @@ export function AdminScreen({
   const [moveRankLine, setMoveRankLine] = useState<string | null>(null);
   const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
   const [pushAskLine, setPushAskLine] = useState<string | null>(null);
+  const [inviteFlagsLine, setInviteFlagsLine] = useState<string | null>(null);
   const [dailyReasonsLine, setDailyReasonsLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
@@ -1419,6 +1421,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Asking for notifications" summary={pushAskLine ?? 'Who pushes reach, and each place Hound asks'}>
                     <PushAskAdminCard onChanged={(o) => setPushAskLine(pushAskSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Invites and joining" summary={inviteFlagsLine ?? 'Needs you on Today, the Games count, club flags'}>
+                    <InviteFlagsAdminCard onChanged={(o) => setInviteFlagsLine(inviteFlagsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Push reach" summary="Who pushes can reach">
                     <PushReachCard />

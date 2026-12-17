@@ -131,6 +131,35 @@ export const WHATS_NEW: WhatsNewTour[] = [
     ],
   },
   {
+    // Invites you can't miss (Dec 2026, Inv1-Inv5 on the design canvas): the
+    // Games tab's count, Playing | Join | Start and the medal chip, and the
+    // club games on Together. Today's Needs you card shows itself.
+    id: 'invites-2026-12',
+    onTabs: true,
+    steps: [
+      {
+        key: 'tab:games',
+        title: 'A red count when you’re invited',
+        text: 'Games counts what you could join: invites and new games in your clubs, first on Playing with Join. Start has every game; your medals sit by the title.',
+        chips: [
+          { label: 'Playing', kind: 'games' },
+          { label: 'Join', kind: 'games' },
+          { label: 'Start', kind: 'games' },
+          { label: '🏅 Medals', kind: 'games' },
+        ],
+      },
+      {
+        key: 'tab:together',
+        title: 'Your clubs’ new games',
+        text: 'A game started in one of your clubs shows at the top of Clubs with Join, and NEW on the club’s page.',
+        chips: [
+          { label: 'Clubs', kind: 'together' },
+          { label: 'NEW', kind: 'together' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'games-2026-12',
     needsGames: true,
     steps: [
