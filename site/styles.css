@@ -66,6 +66,8 @@ header.top {
   flex-shrink: 0;
 }
 .brand-mark img { width: 32px; height: 32px; display: block; }
+.brand-wordmark { display: flex; align-items: center; }
+.brand-wordmark .wordmark { height: 26px; width: auto; display: block; }
 .brand-name {
   font-family: var(--font-heading);
   font-weight: 600;
