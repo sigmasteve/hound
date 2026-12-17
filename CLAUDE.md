@@ -2897,8 +2897,9 @@ Together's sides, and You is Hound.
   on the phone). Clubs and Community are ClubsScreen with its `part` set (its
   own switch and Pack Activities card hidden); Pack is PackFunHubScreen with
   `embedded`.
-- Hound (`tabs/HoundTab.tsx`, layout E): your hound in its yard (tap: the
-  Kennel), its name, Bones (BonesSheet), level and XP (the ladder) and Hound
+- Hound (`tabs/HoundTab.tsx`, layout E): your hound in its yard, the Kennel's
+  own `YardScene` (its house, what's in the yard, the hound in its look; Steve,
+  Dec 2026: "the Hound is too blank"; Tap <name> opens the Kennel), its name, Bones (BonesSheet), level and XP (the ladder) and Hound
   Score; What feeds <name> today: Goals (today's goals as Today scored them,
   `houndProgressNow` in `goals/hound.ts`), Move (today's Move points),
   Fasting (by Your day's rule, `fastingPillar`) and the Kennel (its mood),
