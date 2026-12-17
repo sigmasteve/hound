@@ -30,6 +30,7 @@ import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { Button } from '../components/Button';
 import { RadioPill } from '../components/Selectable';
+import { extendedSetup, extendedSpan, type ExtendedLength } from '../challenges/extendedApi';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/ThemeContext';
@@ -433,6 +434,14 @@ export function CreateScreen({
   const [handCap, setHandCap] = useState<number | null>(rematch?.kind === 'distance' ? (rematch.handMilesCap ?? null) : null);
   // 0307: which workouts' miles count, walks, runs and hikes (the default) or rides too.
   const [milesOnFoot, setMilesOnFootDraft] = useState<boolean>(rematch?.milesOnFoot !== false);
+  // Extended distance (0423; Steve, Dec 2026: "choose any mileage as well as
+  // time, with defaults to end of year, 365 days"): a miles challenge with
+  // goals each that runs up to a year. In November and December the default
+  // is all of next year, with next year's number as the goal (2,027 in 2027).
+  const [extOn, setExtOn] = useState(false);
+  const [extLength, setExtLength] = useState<ExtendedLength>(() => (new Date().getMonth() >= 10 ? 'next_year' : 'year_end'));
+  const [extPickDays, setExtPickDays] = useState(180);
+  const [extGoalText, setExtGoalText] = useState(() => String(new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : 1000));
   const [length, setLength] = useState(rematch ? String(rematch.durationDays) : '7');
   // Bingo (0179): the card's size, picked or (until it's picked) by
   // length, and the creator's own card, dealt by the server to look at
@@ -1155,6 +1164,19 @@ export function CreateScreen({
   // A miles challenge: a goal each, and miles by hand (0304), for friends'
   // and community challenges (0305), not Globals.
   const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !global;
+  // Extended distance (0423): made at Create's usual length (a community one
+  // up to 31 days, a friends' one 45), then extendedSetup stretches it.
+  const extActive = milesOnly && extOn;
+  const extSpan = extendedSpan(extLength, crowd ? globalStartsAt : startsAtFor(startOption), extPickDays);
+  const extGoalUnit = Math.max(0, Math.min(99999, Number(extGoalText) || 0));
+  const extGoalMi = km ? kmGoal(extGoalUnit) : extGoalUnit;
+  const extYear = new Date().getFullYear() + (extLength === 'next_year' ? 1 : 0);
+  useEffect(() => {
+    if (!extActive) return;
+    setMilesEach(true);
+    setLength(String(Math.min(extSpan.days, community ? 31 : 45)));
+    setDistanceGoalMi(Math.max(10, Math.min(1000, extGoalMi || 10)));
+  }, [extActive, extSpan.days, community, extGoalMi]);
   const worldTour = !!global && draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId === null && (worldPick ?? distanceGoalMi === 24901);
 
   const start = async (allowDuplicate = false) => {
@@ -1204,6 +1226,15 @@ export function CreateScreen({
           distancePerPerson: milesOnly ? milesEach : undefined,
           handMilesCap: milesOnly ? handCap : undefined,
         });
+        // Extended distance (0423): its real length, goal and first day.
+        if (extActive) {
+          try {
+            await extendedSetup(published.id, extSpan.days, extGoalMi, extSpan.startDay);
+          } catch (e) {
+            await supabaseChallengesProvider.deleteChallenge(published.id).catch(() => {});
+            throw e;
+          }
+        }
         // Hound Pinball (0353): all the balls a day, when that's the pick.
         if (draftType === 'pinball' && pinballDayScore === 'total') {
           await pinballSetup(published.id, 'total').catch((e: Error) => Alert.alert('Published, but “every ball adds up” didn’t save', e.message));
@@ -1761,6 +1792,15 @@ export function CreateScreen({
         startsAt: startsAtFor(startOption).toISOString(),
         organizationId: challengeScope === 'org' && myOrgId ? myOrgId : undefined,
       });
+      // Extended distance (0423): its real length, goal and first day.
+      if (extActive) {
+        try {
+          await extendedSetup(created.id, extSpan.days, extGoalMi, extSpan.startDay);
+        } catch (e) {
+          await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
+          throw e;
+        }
+      }
       if (canHavePot && potChoice !== 'none') {
         await setChallengePot(created.id, Number(potChoice)).catch((e: Error) =>
           Alert.alert('Created, but the pot didn’t save', e.message),
@@ -2437,7 +2477,7 @@ export function CreateScreen({
                 </Text>
               </View>
             </>
-          ) : (
+          ) : extActive && extLength === 'next_year' ? null : (
           <View style={{ gap: 5 }}>
             <Text style={styles.fieldLabel}>Starts</Text>
             <SegmentedControl
@@ -2462,7 +2502,7 @@ export function CreateScreen({
           )}
 
           {/* Hoops, H-O-R-S-E and Golf set their length in their own block below. */}
-          {draftType !== 'hoops' && draftType !== 'horse' && draftType !== 'golf' && draftType !== 'bout' && draftType !== 'titlebout' && draftType !== 'chess' && (
+          {draftType !== 'hoops' && draftType !== 'horse' && draftType !== 'golf' && draftType !== 'bout' && draftType !== 'titlebout' && draftType !== 'chess' && !extActive && (
           <View style={{ gap: 5 }}>
             <View style={styles.huntBlockHeader}>
               <Text style={styles.fieldLabel}>Runs for</Text>
@@ -2583,7 +2623,7 @@ export function CreateScreen({
               <View style={styles.huntBlockHeader}>
                 <Text style={styles.huntBlockLabel}>{milesOnly && milesEach ? 'Each person’s goal' : 'Group target'}</Text>
                 <Text style={styles.huntBlockValue}>
-                  {distanceGoalUnit === 'miles' ? fmtDist(distanceGoalMi, { whole: true }) : `${distanceGoalSteps.toLocaleString()} steps`}
+                  {extActive ? fmtDist(extGoalMi, { whole: true }) : distanceGoalUnit === 'miles' ? fmtDist(distanceGoalMi, { whole: true }) : `${distanceGoalSteps.toLocaleString()} steps`}
                 </Text>
               </View>
               <SegmentedControl
@@ -2595,6 +2635,7 @@ export function CreateScreen({
                 onChange={setDistanceGoalUnit}
               />
               {distanceGoalUnit === 'miles' ? (
+                extActive ? null : (
                 <Slider
                   // A global pool is the whole app walking together, so
                   // its target can be far bigger than a friend group's.
@@ -2607,6 +2648,7 @@ export function CreateScreen({
                   maximumTrackTintColor={colors.neutral700}
                   thumbTintColor={colors.accent}
                 />
+                )
               ) : (
                 <Slider
                   minimumValue={global ? 1_000_000 : 50_000}
@@ -2620,6 +2662,69 @@ export function CreateScreen({
                 />
               )}
               {milesOnly && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.fieldLabel}>Extended distance</Text>
+                    <Text style={styles.footNote}>Up to a year, a goal each: a pace line, a bar a month, a finish badge.</Text>
+                  </View>
+                  <Switch
+                    value={extOn}
+                    onValueChange={setExtOn}
+                    trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+                    ios_backgroundColor={withAlpha(colors.text, 0.3)}
+                    accessibilityLabel="Extended distance"
+                  />
+                </View>
+              )}
+              {extActive && (
+                <View style={{ gap: 8 }}>
+                  <Text style={styles.fieldLabel}>How long</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {(['next_year', 'year_end', 'd365', 'pick'] as ExtendedLength[]).map((k) => (
+                      <RadioPill
+                        key={k}
+                        label={k === 'next_year' ? `All of ${new Date().getFullYear() + 1}` : k === 'year_end' ? 'To Dec 31' : k === 'd365' ? '365 days' : 'Pick days'}
+                        selected={extLength === k}
+                        onPress={() => setExtLength(k)}
+                      />
+                    ))}
+                  </View>
+                  {extLength === 'pick' && (
+                    <Slider
+                      minimumValue={7}
+                      maximumValue={366}
+                      step={1}
+                      value={extPickDays}
+                      onValueChange={(v) => setExtPickDays(Math.round(v))}
+                      minimumTrackTintColor={colors.accent}
+                      maximumTrackTintColor={colors.neutral700}
+                      thumbTintColor={colors.accent}
+                    />
+                  )}
+                  <Text style={styles.footNote}>
+                    {extSpan.label} · {extSpan.days} days. Anyone can join until the last day.
+                  </Text>
+                  <Text style={[styles.fieldLabel, { marginTop: 4 }]}>{km ? 'Each person’s goal (km)' : 'Each person’s goal (miles)'}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {Array.from(new Set([365, 500, 1000, extYear])).map((g) => (
+                      <RadioPill key={g} label={g.toLocaleString()} selected={extGoalUnit === g} onPress={() => setExtGoalText(String(g))} />
+                    ))}
+                  </View>
+                  <TextField
+                    label="Or type your own"
+                    value={extGoalText}
+                    onChangeText={(t) => setExtGoalText(t.replace(/[^0-9]/g, ''))}
+                    keyboardType="number-pad"
+                    maxLength={5}
+                  />
+                  <Text style={styles.footNote}>
+                    {extGoalUnit > 0
+                      ? `${fmtDist(extGoalMi / extSpan.days)} a day, ${fmtDist((extGoalMi * 7) / extSpan.days, { whole: true })} a week. Someone who joins later gets the share left in the time left, or can take on all of it.`
+                      : 'Type a goal.'}
+                  </Text>
+                </View>
+              )}
+              {milesOnly && !extActive && (
                 <View style={{ gap: 5 }}>
                   <Text style={styles.fieldLabel}>Goal</Text>
                   <SegmentedControl
@@ -3831,6 +3936,7 @@ export function CreateScreen({
               if (draftType === 'distance' && distanceGoalUnit === 'miles')
                 rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : milesOnFoot ? 'Walks, runs and hikes' : 'Workouts, rides too']);
               if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${fmtDist(handCap, { whole: km })} a day`]);
+              if (extActive) rows.push(['Extended distance', `${extSpan.label}, ${fmtDist(extGoalMi, { whole: true })} each`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)
                 rows.push(['Map', courseById(poolCourseId)?.name ?? poolCourseId]);
               else if (worldTour) rows.push(['Map', 'Around the world']);

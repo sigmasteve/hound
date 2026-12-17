@@ -192,6 +192,11 @@ function rowToChallenge(row: ChallengeRow): Challenge {
     distanceSource: (row.distance_source as Challenge['distanceSource'] | undefined) ?? null,
     distancePerPerson: !!row.distance_per_person,
     handMilesCap: row.hand_miles_cap == null ? null : Number(row.hand_miles_cap),
+    // Extended distance (0423): not read as a column (a server before 0423
+    // hasn't one); a regular Distance challenge runs 45 days at most, so a
+    // longer one with goals each is Extended. ExtendedDistanceCard asks the
+    // server itself.
+    extended: !!row.distance_per_person && Number(row.duration_days) > 45,
     milesOnFoot: row.miles_on_foot !== false,
     courseId: row.course_id ?? null,
     organizationId: row.organization_id,

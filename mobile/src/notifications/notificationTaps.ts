@@ -121,6 +121,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // Walk Around the World (0402): the pack reached a big country; its page
   // shows the moment.
   if (data.type === 'world' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
+  // Extended distance (0423): the month's push and the finish open the challenge.
+  if (data.type === 'extended' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
   // Bone Pile (0390): passed, waved at, dared, given a Dig, or a friend's ask.
   // Rivalries (0413): the lead changing, the evening's standing, the result.
   if (data.type === 'rivalry' && typeof data.rivalryId === 'string') return () => ['Rivalry', { rivalryId: data.rivalryId }];

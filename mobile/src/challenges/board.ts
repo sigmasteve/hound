@@ -166,6 +166,8 @@ const INVITE_WINDOW_HOURS = 24;
 // it's created; createdAt always means 24 real hours from creation.
 export function inviteWindowClosed(challenge: Challenge): boolean {
   if (challenge.kind === 'hunt' && challenge.headStartDays) return hasHeadStartElapsed(challenge);
+  // Extended distance (0423) takes people all the way to its last day.
+  if (challenge.extended) return Date.now() >= new Date(challenge.endsAt).getTime();
   return Date.now() >= new Date(challenge.createdAt).getTime() + INVITE_WINDOW_HOURS * 3_600_000;
 }
 
