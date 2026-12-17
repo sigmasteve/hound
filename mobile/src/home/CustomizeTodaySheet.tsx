@@ -166,9 +166,10 @@ function SectionOrderCard() {
   const order = useSectionOrder();
   const extras = useTodayExtras();
   const [saving, setSaving] = useState(false);
-  const flipDaily = (on: boolean) => {
+  // Keep them open (0424): off, every section starts closed each morning.
+  const flipKeep = (on: boolean) => {
     setSaving(true);
-    setTodayExtra('close_daily', on)
+    setTodayExtra('keep_open', on)
       .catch((e) => Alert.alert('Customize Today', e instanceof Error ? e.message : 'Couldn’t save that.'))
       .finally(() => setSaving(false));
   };
@@ -207,22 +208,22 @@ function SectionOrderCard() {
           </View>
         ))}
         <Pressable
-          onPress={() => flipDaily(!extras.close_daily)}
+          onPress={() => flipKeep(!extras.keep_open)}
           disabled={saving}
           style={[styles.row, styles.rowLine]}
           accessibilityRole="switch"
-          accessibilityState={{ checked: extras.close_daily }}
-          accessibilityLabel="Close them each morning. Every section starts closed each day."
+          accessibilityState={{ checked: extras.keep_open }}
+          accessibilityLabel="Keep them open. A section you open stays open."
         >
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.label}>Close them each morning</Text>
+            <Text style={styles.label}>Keep them open</Text>
             <Text style={styles.detail}>
-              {extras.close_daily ? 'Every section starts closed each day.' : 'Off: a section you open stays open.'}
+              {extras.keep_open ? 'A section you open stays open.' : 'Off: every section starts closed each morning.'}
             </Text>
           </View>
           <Switch
-            value={extras.close_daily}
-            onValueChange={flipDaily}
+            value={extras.keep_open}
+            onValueChange={flipKeep}
             disabled={saving}
             trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
             ios_backgroundColor={withAlpha(colors.text, 0.3)}

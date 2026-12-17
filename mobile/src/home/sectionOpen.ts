@@ -6,10 +6,11 @@ import { noteTodayTap } from './todayExtras';
 // can be overwhelming, let's always show Your Day and make the other cards
 // collapsible"; "start out collapsible and have users click the labels").
 // Your day always shows; Your hound, the Move board and Your games start
-// closed, and each remembers on this phone whether you opened it, unless
-// Customize Today's "Close them each morning" is on (close_daily, 0400; Steve,
-// Dec 2026: "reset options (start close) each day"): then a section opened on
-// an earlier day starts closed again.
+// closed, and a section opened on an earlier day starts closed again each
+// morning (0424; Steve, Dec 2026: "I want the Today sections to be close each
+// morning ... Default closed is a better view"), unless Customize Today's
+// "Keep them open" is on: then each remembers on this phone whether you
+// opened it.
 
 export type CollapsibleSection = 'hound' | 'move' | 'games';
 // Sections that open and close but aren't in Customize Today's order: the

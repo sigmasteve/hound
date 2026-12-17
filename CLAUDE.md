@@ -2960,11 +2960,14 @@ collapsible"; "start out collapsible and have users click the labels"; the
 Your day always shows in full; Your hound, the Move board and Your games start
 closed, each a slim bar in its colour with its label, one line of what's inside
 ("Alfie is hungry", "#6 of 39", "4 turns waiting" in orange) and a caret
-(`SectionHead` in `home/sections.tsx`). Tapping the label opens it and it stays
-open on this phone (`home/sectionOpen.ts`, Steve: "keep them remembered"), unless
-Customize Today's "Close them each morning" is on (`close_daily` in
-`today_prefs`; Steve: "reset options (start close) each day"): then a section
-opened on an earlier day starts closed again. The caret closes it. Open, the Move board's "#6 of 39 ›" opens its board and Your
+(`SectionHead` in `home/sections.tsx`). Tapping the label opens it, and a section
+opened on an earlier day starts closed again each morning (0424; Steve, Dec 2026:
+"I want the Today sections to be close each morning. The Customize today can be
+reversed to ask to keep them open. Default closed is a better view"), unless
+Customize Today's "Keep them open" is on (`keep_open` in `today_prefs`, off for
+everyone to start): then it stays open on this phone (`home/sectionOpen.ts`).
+0400's "Close them each morning" (`close_daily`, the old way round) is no longer
+read. The caret closes it. Open, the Move board's "#6 of 39 ›" opens its board and Your
 games' count ("8 ›") its list (unpin, hide, drag), since the label now opens
 and closes. The morning check-in (Collect) is never closed. A tour that points
 inside a closed section opens it while it shows (`forcedOpen` in HomeScreen:

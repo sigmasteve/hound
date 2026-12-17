@@ -3512,7 +3512,8 @@ export function HomeScreen({
   // home/sectionOpen.ts). A tour that points inside one opens it while it
   // shows: the new account's tour opens all three, a What's new tour the ones
   // its steps are in (Your games' row and icons, the Move board).
-  const sections = useTodaySections(extras.close_daily);
+  // Closed each morning unless Keep them open (0424).
+  const sections = useTodaySections(!extras.keep_open);
   const sectionOrder = useSectionOrder();
   const wnCandidate = tourChecked && !tourOn ? WHATS_NEW.find((t) => whatsNew.includes(t.id) && whatsNewTurn(t.id)) ?? null : null;
   const forcedOpen = new Set<CollapsibleSection>(
