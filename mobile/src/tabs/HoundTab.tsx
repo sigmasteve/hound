@@ -23,8 +23,8 @@ import { Text } from '../components/Text';
 import { ProgressBar } from '../components/ProgressBar';
 import { BonesSheet } from '../components/BonesSheet';
 import { AvatarSheet } from '../dogPhotos/AvatarSheet';
-import { HoundArt } from '../kennel/HoundArt';
-import { useMyMoonLook } from '../kennel/moonApi';
+import { YardScene } from '../kennel/YardArt';
+import { getYard, type Yard } from '../kennel/yardApi';
 import { getKennel, moodLine, type Kennel } from '../kennel/kennelApi';
 import { getMyHoundScore, type HoundScore } from '../challenges/scoreApi';
 import { levelProgressForXp } from '../challenges/leveling';
@@ -76,7 +76,6 @@ export function HoundTab({
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currencyName = useCurrencyName();
-  const moon = useMyMoonLook();
   const { goals } = useGoals();
   const uses = useMyUses();
   const trailOpen = useFetchTrailState().open;
@@ -91,6 +90,13 @@ export function HoundTab({
   const [bonesOpen, setBonesOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
+  // The Kennel's own yard (Steve, Dec 2026: "the Hound is too blank ... add
+  // some details from the Kennel, at least the house and look"): its house,
+  // what's in it and your hound in its look, drawn by YardScene.
+  const [yard, setYard] = useState<Yard | null>(null);
+  const [yardW, setYardW] = useState(0);
+  // A toy being thrown in the yard holds the page still.
+  const [throwing, setThrowing] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -98,6 +104,7 @@ export function HoundTab({
       if (!isSupabaseConfigured || !user?.id) return;
       const id = user.id;
       getKennel().then(setKennel).catch(() => {});
+      getYard().then(setYard).catch(() => {});
       getMyHoundScore(id).then(setScore).catch(() => {});
       getMyFasting().then(setFasting).catch(() => {});
       getMyMove()
@@ -237,7 +244,7 @@ export function HoundTab({
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} scrollEnabled={!throwing}>
       <AvatarSheet
         visible={avatarOpen}
         level={level.level}
@@ -248,34 +255,32 @@ export function HoundTab({
 
       {/* Your hound in its yard. */}
       <View style={[styles.hero, sectionCard('hound', colors, mode)]}>
-        <View style={[styles.yard, { backgroundColor: withAlpha(green, mode === 'light' ? 0.16 : 0.2) }]}>
-          <Pressable
-            onPress={() => nav.navigate('Kennel')}
-            style={({ pressed }) => [styles.houndTap, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-            accessibilityLabel={`${name}. Open the Kennel`}
-          >
-            {kennel ? (
-              <HoundArt
-                rank={rank.id}
-                mood={kennel.mood}
-                neckId={kennel.neckId}
-                headId={kennel.headId}
-                faceId={kennel.faceId}
-                coatId={kennel.coatId}
-                ears={kennel.ears}
-                tail={kennel.tail}
-                markings={kennel.markings}
-                breedId={kennel.breedId}
-                bodyId={kennel.bodyId}
-                feetId={kennel.feetId}
-                moon={moon}
-                size={150}
-              />
-            ) : (
-              <View style={{ width: 150, height: 150 }} />
-            )}
-          </Pressable>
+        <View style={styles.yard} onLayout={(e) => setYardW(Math.round(e.nativeEvent.layout.width))}>
+          {kennel && yard && yardW > 0 ? (
+            <YardScene
+              yard={yard}
+              width={yardW}
+              onGesture={setThrowing}
+              lines={[moodLine(kennel)]}
+              hound={{
+                name: kennel.name,
+                rank: rank.id,
+                mood: kennel.mood,
+                neckId: kennel.neckId,
+                headId: kennel.headId,
+                faceId: kennel.faceId,
+                coatId: kennel.coatId,
+                breedId: kennel.breedId,
+                bodyId: kennel.bodyId,
+                feetId: kennel.feetId,
+                ears: kennel.ears,
+                tail: kennel.tail,
+                markings: kennel.markings,
+              }}
+            />
+          ) : (
+            <View style={{ height: yardW * 0.75 || 200, backgroundColor: withAlpha(green, 0.18) }} />
+          )}
         </View>
         <View style={styles.nameRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -402,8 +407,7 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     container: { padding: 16, gap: 18, paddingBottom: 32 },
     hero: { borderRadius: 20, padding: 14, gap: 12 },
-    yard: { borderRadius: 16, alignItems: 'center', justifyContent: 'flex-end', paddingTop: 10, minHeight: 168 },
-    houndTap: { alignItems: 'center' },
+    yard: { borderRadius: 16, overflow: 'hidden' },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     name: { fontFamily: font.headingSemibold, fontSize: 26, color: colors.text },
     tapLine: { fontFamily: font.heading, fontSize: 13 },
