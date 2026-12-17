@@ -3,12 +3,14 @@ import SwiftUI
 @main
 struct HoundWatchApp: App {
   @StateObject private var model = WatchModel()
+  @StateObject private var recorder = WorkoutRecorder()
   @Environment(\.scenePhase) private var scenePhase
 
   var body: some Scene {
     WindowGroup {
       ContentView()
         .environmentObject(model)
+        .environmentObject(recorder)
         .task { await model.start() }
         .onChange(of: scenePhase) { _, phase in
           if phase == .active, model.phase == .linked {
@@ -26,8 +28,19 @@ let doneGreen = Color(red: 0.50, green: 0.83, blue: 0.61)
 
 struct ContentView: View {
   @EnvironmentObject var model: WatchModel
+  @EnvironmentObject var recorder: WorkoutRecorder
 
   var body: some View {
+    // A walk, run, hike or ride going (1.4.1): only it, so a swipe can't
+    // lose it.
+    if recorder.state != .idle {
+      RecordView()
+    } else {
+      tabs
+    }
+  }
+
+  @ViewBuilder private var tabs: some View {
     switch model.phase {
     case .starting:
       ProgressView()
@@ -36,6 +49,7 @@ struct ContentView: View {
     case .linked:
       TabView {
         TodayView()
+        RecordView()
         // 0274: fasting (once it's set up on the phone, 16 or older) and
         // logging an activity.
         if model.fasting?.age != "under" {

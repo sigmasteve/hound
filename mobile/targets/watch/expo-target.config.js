@@ -1,6 +1,7 @@
 // Hound's Apple Watch app (1.1.0): goals, water and the streak on the
-// wrist. It links to an account with a code (0189_apple_watch.sql) and
-// talks to Hound's server itself, so the phone app needn't be running.
+// wrist; from 1.4.1 it records walks, runs, hikes and rides (Record).
+// It links to an account with a code (0189_apple_watch.sql) and talks
+// to Hound's server itself, so the phone app needn't be running.
 //
 // HoundConfig.swift is written here from the build's environment, so a
 // Hound Staging build's watch talks to staging. Production is the default
@@ -26,7 +27,7 @@ module.exports = (config) => {
     deploymentTarget: '10.0',
     icon: '../../assets/icon.png',
     colors: { $accent: '#9184d9' },
-    frameworks: ['SwiftUI', 'HealthKit', 'WidgetKit'],
+    frameworks: ['SwiftUI', 'HealthKit', 'WidgetKit', 'CoreLocation', 'AVFoundation'],
     entitlements: {
       'com.apple.developer.healthkit': true,
       'com.apple.developer.healthkit.access': [],

@@ -74,6 +74,9 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
     ...(data.auto
       ? [['Auto-pause this week', `On for ${data.auto.on7d} (${data.auto.people7d} people), off for ${data.auto.off7d} · ${data.auto.stops7d} stops in ${data.auto.withStops7d} · ${data.auto.pausedMin7d} min paused`] as [string, string]]
       : []),
+    ...(data.watch
+      ? [['Recorded on the Apple Watch (1.4.1)', `${data.watch.workouts7d} this week by ${data.watch.people7d} ${data.watch.people7d === 1 ? 'person' : 'people'} · ${data.watch.miles7d} mi, ${data.watch.minutes7d} min${Object.keys(data.watch.byKind7d).length ? ` · ${Object.entries(data.watch.byKind7d).map(([k, n]) => `${k} ${n}`).join(' · ')}` : ''} · ${data.watch.workouts} ever by ${data.watch.people}`] as [string, string]]
+      : []),
     ['Live on the lock screen this week', `${r.live7d} (iPhone ${r.liveIos7d}, Android ${r.liveAndroid7d}) · ${r.liveTaps7d} taps by ${r.liveTapPeople7d} ${r.liveTapPeople7d === 1 ? 'person' : 'people'}`],
     ['Routes shared', `${r.shared7d} this week · ${r.sharedPeople} people ever`],
     ['Counted reps, ever', `${p.tried}`],
