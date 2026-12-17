@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { getClubsBadge, onClubsBadgeChanged } from '../clubs/clubsApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { tabColor } from '../tabs/tabColors';
+import { setTabRect } from '../tabs/tabRects';
 import type { MainTab } from '../navigation/types';
 import { useAuth } from '../auth/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -56,6 +57,17 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
     return () => sub.remove();
   }, [refreshClubs]);
 
+  // Where each tab is in the window, for the five tabs' What's new tour.
+  const refs = useRef<Partial<Record<MainTab, View | null>>>({});
+  const measure = (id: MainTab) =>
+    refs.current[id]?.measureInWindow((x, y, w, h) => {
+      if (w > 0 && h > 0) setTabRect(id, { x, y, w, h });
+    });
+  // Again when the app comes back (a rotated or resized window).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && TABS.forEach((t) => measure(t.id)));
+    return () => sub.remove();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tint = (id: MainTab) => (id === 'home' ? colors.accentActive : tabColor(id as Exclude<MainTab, 'home'>, mode));
   return (
     <SafeAreaView edges={['bottom']} style={styles.safe}>
@@ -66,6 +78,10 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
           return (
             <Pressable
               key={id}
+              ref={(el) => {
+                refs.current[id] = el as unknown as View | null;
+              }}
+              onLayout={() => measure(id)}
               onPress={() => onSelect(id)}
               style={styles.item}
               accessibilityRole="tab"
