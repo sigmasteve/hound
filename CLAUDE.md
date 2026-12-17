@@ -2932,7 +2932,8 @@ Together's sides, and You is Hound.
   (Move, Games and Hound are Today's section colours), Today lavender. The
   bar (`components/TabBar.tsx`) fills the icon, colours the label and puts a
   dot under the one showing; Together carries the clubs badge.
-- Move (`tabs/MoveTab.tsx`): Move | Fast at the top (`TabSwitch`, kept on the
+- Move (`tabs/MoveTab.tsx`): Move | Fasting at the top ("Fasting", not "Fast":
+  beside Move it read as moving fast; Steve, Dec 2026; `TabSwitch`, kept on the
   phone). Move is the Move screen with `embedded` (no Back row) and "Your
   steps" under it (Goals, Stats & records, Journeys, Health data). Fast is the
   Fasting screen with `embedded` (only the open fast's plan above it); no Fast

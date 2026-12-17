@@ -18,7 +18,8 @@ import { tabColor } from './tabColors';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 // The Move tab (the five tabs, Dec 2026; Nav2-Nav3 on the design canvas):
-// Move and Fast are its two sides, a switch at the top. Move is the Move
+// Move and Fasting are its two sides, a switch at the top ("Fasting", not
+// "Fast": beside Move it read as moving fast; Steve, Dec 2026). Move is the Move
 // screen (today's total, Record, Count reps, Log, routines, strength, the
 // race plan, snacks) with the steps pages under it that were on You (Goals,
 // Stats & records, Journeys, Health data); Fast is the Fasting screen. The
@@ -47,7 +48,7 @@ export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSid
           onChange={onSide}
           options={[
             { value: 'move', label: 'Move', color: green, Icon: SneakerMoveIcon },
-            { value: 'fast', label: 'Fast', color: tabColor('fast', mode), Icon: TimerIcon },
+            { value: 'fast', label: 'Fasting', color: tabColor('fast', mode), Icon: TimerIcon },
           ]}
         />
       )}

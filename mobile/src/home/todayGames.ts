@@ -98,8 +98,8 @@ export const WHATS_NEW: WhatsNewTour[] = [
     steps: [
       {
         key: 'tab:move',
-        title: 'Move and Fast have their own tab',
-        text: 'Record a walk, count reps, log a workout, Goals and Stats. Your fast is on its other side: flip Move | Fast at the top.',
+        title: 'Move and Fasting have their own tab',
+        text: 'Record a walk, count reps, log a workout, Goals and Stats. Your fast is on its other side: flip Move | Fasting at the top.',
         chips: [
           { label: '⚡ Move', kind: 'move' },
           { label: '⏱ Fast', kind: 'fast' },
