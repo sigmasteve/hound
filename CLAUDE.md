@@ -3044,9 +3044,14 @@ Inside the scroll, in order:
   showed all the guided flows at the same time. It took forever to get to
   the Today screen ... First experience matters and has to be a LOT
   faster"; `onboarding/freshStart.ts`, set as the wizard finishes or when
-  the first tour is still to show, until Hound next comes to the front):
-  Today and the tour only, pop-ups become toasts (`takePopup`), and no Try
-  this, Move board check-in, notifications card or What's new. A new card,
+  the first tour is still to show): for the account's first 24 hours on
+  this phone (kept per account, so locking the phone, leaving Hound or
+  starting it again doesn't end it; Steve, Dec 2026, his phone locked on a
+  new account and the Move board check-in was waiting: "We have to wait
+  longer before showing NEW SHIT to new users"), Today and the tour only,
+  pop-ups become toasts (`takePopup`), and no Try this, Move board
+  check-in, notifications card or ask (`offerPushAsk`) or What's new
+  (`useFreshStart` on Today). A new card,
   pop-up or tour on Today checks `isFreshStart()` too. The parts report where they are in the scroll
   (`tourMark`); Today still scrolls while it shows (the dimming and tip scroll with it), and it scrolls to the part again whenever the part moves (a card loading above it pushed Your day's tip under the tabs, and Today was stuck: Dec 2026).
 1. For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
