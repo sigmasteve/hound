@@ -35,6 +35,13 @@ const PLACES: { id: string; label: string }[] = [
   { id: 'games', label: 'Games: Invited' },
   { id: 'club_card', label: 'Together → Clubs: new in your clubs' },
   { id: 'club_page', label: 'A club’s page: Our games' },
+  // Games → Join (0429): opened, and joins by kind.
+  { id: 'join_all', label: 'Games → Join (opened; invites joined there)' },
+  { id: 'join_games', label: 'Join → Games' },
+  { id: 'join_clubs', label: 'Join → Clubs' },
+  { id: 'join_community', label: 'Join → Community' },
+  { id: 'join_pack', label: 'Join → Pack' },
+  { id: 'join_teams', label: 'Join → Got a code? (opened)' },
 ];
 
 export async function getInviteFlagsOverview(): Promise<InviteFlagsOverview> {
@@ -84,7 +91,7 @@ export function InviteFlagsAdminCard({ onChanged }: { onChanged?: (o: InviteFlag
           onChanged?.(d);
         })
         .catch((e) =>
-          setError(e instanceof Error && /admin_invite_flags_overview/.test(e.message) ? 'Run 0428_invite_flags.sql to see these numbers.' : e instanceof Error ? e.message : 'Could not load it.'),
+          setError(e instanceof Error && /admin_invite_flags_overview/.test(e.message) ? 'Run 0428_invite_flags.sql (and 0429) to see these numbers.' : e instanceof Error ? e.message : 'Could not load it.'),
         );
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),

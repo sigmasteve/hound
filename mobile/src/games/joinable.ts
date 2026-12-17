@@ -80,7 +80,18 @@ export function shareJoinable(invites: ChallengeInvite[] | null, club: ClubWaiti
 
 // Where a yes or no came from, for Admin (0428): Today's Needs you card, the
 // Games tab's Invited, the club strip on Together, or the club's page.
-export type JoinPlace = 'today' | 'games' | 'club_card' | 'club_page';
+export type JoinPlace =
+  | 'today'
+  | 'games'
+  | 'club_card'
+  | 'club_page'
+  // Games → Join (0429), a place a kind.
+  | 'join_all'
+  | 'join_games'
+  | 'join_clubs'
+  | 'join_community'
+  | 'join_pack'
+  | 'join_teams';
 export type JoinAction = 'seen' | 'join' | 'decline' | 'not_now' | 'badge';
 
 export function noteJoin(place: JoinPlace, action: JoinAction): void {

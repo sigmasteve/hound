@@ -2894,13 +2894,31 @@ the fold, How to play for the controls.
 
 ## The Games tab says who you're playing
 
-Games is Playing | Join | Start (Dec 2026, Inv2 on the design canvas; it was
+Games is Playing | Start | Join (Dec 2026, Inv2 on the design canvas; Join last,
+Steve: "it has the least actions"; it was
 Active | Join | Finished with a New challenge button): Start is Create's "Pick
 the game" in the tab (`CreateScreen`'s `picker`: no Cancel, steps or Continue),
 and a game you can start opens Create at Set the rules (`startAtRules`). Your
 medals are a chip by the title (gold, silver, bronze), and Finished opens from it
 (Inv5); each finished challenge's place is kept on the phone
-(`hound.games.finishedStats.<user>`), so only ones not seen before are fetched.
+(`hound.games.finishedStats.<user>`), so only ones not seen before are fetched. Join is only what's open to join (`DiscoverContent`'s `joinOnly`; Steve, Dec
+2026: "Why is half of the join tab 'Start your own' ... We have a whole new
+START tab"), with "Want your own game? Start one ›" to the Start tab; the
+Discover screen keeps both.
+Join is everything you could join (0429; Steve, Dec 2026: "Maybe Join can be
+leveraged for games, clubs, challenges, etc. - this way it can get more usage";
+Join1-Join2 on the design canvas; `games/JoinTab.tsx`): a search, a chip a kind
+with its count (All, Games, Clubs, Community, Pack, Teams), and All with two of
+each and See all, Invited first (the same list as the Games count). Games is
+Discover's join-only list with the chips over it; Clubs your club invites, then
+public clubs you're not in from `join_clubs_suggest` (your friends' first, then
+new this week, then ones with people near you); Community the featured and
+popular community challenges you're not in (`joinByCode`); Pack the Pack
+Activities on now or coming up you haven't joined; Teams "Got a code?" (a team
+or a challenge's code, `TeamCode`). Joining opens it. Together keeps its Clubs,
+Community and Pack sides; Join gathers them. `note_invite_flag` counts the
+tab's places (`join_all` ... `join_teams`) on Admin's Invites and joining. A new
+thing people can join gets a chip, or a section in one.
 
 The Active list is split by who's in each challenge, not Global /
 Personal (Steve, Dec 2026: "My daughter can't tell the difference"; "even
@@ -2981,7 +2999,7 @@ Together's sides, and You is Hound.
   Fasting screen with `embedded` (only the open fast's plan above it); no Fast
   side for anyone who told Fasting they're under 16. The Move and Fasting
   routes still open over the tabs from Today, pushes and widgets.
-- Games: the Challenges screen, titled Games: Playing | Join | Start, the
+- Games: the Challenges screen, titled Games: Playing | Start | Join, the
   medal chip opening Finished, and a red count for what you could join
   ("Invites you can't miss").
 - Together (`tabs/TogetherTab.tsx`): Friends | Clubs | Community | Pack (kept

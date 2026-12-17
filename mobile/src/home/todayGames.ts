@@ -132,7 +132,7 @@ export const WHATS_NEW: WhatsNewTour[] = [
   },
   {
     // Invites you can't miss (Dec 2026, Inv1-Inv5 on the design canvas): the
-    // Games tab's count, Playing | Join | Start and the medal chip, and the
+    // Games tab's count, Playing | Start | Join and the medal chip, and the
     // club games on Together. Today's Needs you card shows itself.
     id: 'invites-2026-12',
     onTabs: true,
@@ -143,8 +143,8 @@ export const WHATS_NEW: WhatsNewTour[] = [
         text: 'Games counts what you could join: invites and new games in your clubs, first on Playing with Join. Start has every game; your medals sit by the title.',
         chips: [
           { label: 'Playing', kind: 'games' },
-          { label: 'Join', kind: 'games' },
           { label: 'Start', kind: 'games' },
+          { label: 'Join', kind: 'games' },
           { label: '🏅 Medals', kind: 'games' },
         ],
       },
