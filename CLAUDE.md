@@ -149,7 +149,7 @@ screen icon and the opening screen change with a new build (1.4.0); the share
 cards (`ShareCard`'s logo is `icon.png`) and the website change sooner. The
 three marks are in `assets/brand/` as SVG, traced from a screenshot of her
 mock-ups: when her own vector files come, they replace these and the icons
-are made again from them. In the app the logo is `HoundMark` (`brand/HoundMark.tsx`, the paw H in react-native-svg: sign-in, the top bar, Connect Health); a paw that means your hound (in games, cards, Today's hound section) stays phosphor's `PawPrintIcon`. Every website page's `.brand-mark` and tab icon is `/media/hound-icon.png`. Under about 24 px high the wordmark's little paw
+are made again from them. In the app the logo is `HoundMark` (`brand/HoundMark.tsx`, the paw H in react-native-svg: sign-in, the top bar, Connect Health); a paw that means your hound (in games, cards, Today's hound section) stays phosphor's `PawPrintIcon`. Every website page's header is the lockup in lavender (`/media/hound-lockup.svg`, `.brand-lockup` / the home page's `.home-brand`; Steve: "Definitely in the website header", then "the one with the logo H followed by the word") and its tab icon `/media/hound-icon.png`; the home page's footer keeps the icon and the name. Under about 24 px high the wordmark's little paw
 fills in, so tiny places take the paw H.
 
 ## Pull requests
