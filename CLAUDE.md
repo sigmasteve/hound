@@ -2894,7 +2894,8 @@ the fold, How to play for the controls.
 
 ## The Games tab says who you're playing
 
-Games is Playing | Join | Start (Dec 2026, Inv2 on the design canvas; it was
+Games is Playing | Start | Join (Dec 2026, Inv2 on the design canvas; Join last,
+Steve: "it has the least actions"; it was
 Active | Join | Finished with a New challenge button): Start is Create's "Pick
 the game" in the tab (`CreateScreen`'s `picker`: no Cancel, steps or Continue),
 and a game you can start opens Create at Set the rules (`startAtRules`). Your
@@ -2984,7 +2985,7 @@ Together's sides, and You is Hound.
   Fasting screen with `embedded` (only the open fast's plan above it); no Fast
   side for anyone who told Fasting they're under 16. The Move and Fasting
   routes still open over the tabs from Today, pushes and widgets.
-- Games: the Challenges screen, titled Games: Playing | Join | Start, the
+- Games: the Challenges screen, titled Games: Playing | Start | Join, the
   medal chip opening Finished, and a red count for what you could join
   ("Invites you can't miss").
 - Together (`tabs/TogetherTab.tsx`): Friends | Clubs | Community | Pack (kept

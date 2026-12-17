@@ -539,8 +539,10 @@ export function ChallengesScreen({
               onChange={setTab}
               tabs={[
                 { id: 'active', label: 'Playing', count: challengesLoading ? undefined : challenges.length },
-                { id: 'join', label: 'Join', dot: openToJoin > 0 },
+                // Start before Join (Steve, Dec 2026: "Join should be 3rd ...
+                // since it has the least actions").
                 { id: 'start', label: 'Start' },
+                { id: 'join', label: 'Join', dot: openToJoin > 0 },
               ]}
               styles={styles}
             />
@@ -662,8 +664,8 @@ export function ChallengesScreen({
 
 type ChallengesTab = 'active' | 'join' | 'start' | 'finished';
 
-// Playing · Join · Start, under the title: your challenges, finding or
-// joining a new one, and starting one. Finished is the medal chip's.
+// Playing · Start · Join, under the title: your challenges, starting one,
+// and joining one. Finished is the medal chip's.
 function ChallengeTabs({
   tabs,
   value,
