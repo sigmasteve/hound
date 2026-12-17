@@ -613,6 +613,9 @@ export function ChallengesScreen({
         <DiscoverContent
           onOpenChallenge={onOpenChallenge}
           onStart={onStart}
+          // Only what's open to join: starting one is the Start tab's.
+          joinOnly
+          onGoStart={() => setTab('start')}
           onOpenCount={setOpenToJoin}
           top={codesOn ? <CodeJoinCard onJoined={onOpenChallenge} /> : null}
         />

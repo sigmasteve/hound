@@ -2900,7 +2900,10 @@ the game" in the tab (`CreateScreen`'s `picker`: no Cancel, steps or Continue),
 and a game you can start opens Create at Set the rules (`startAtRules`). Your
 medals are a chip by the title (gold, silver, bronze), and Finished opens from it
 (Inv5); each finished challenge's place is kept on the phone
-(`hound.games.finishedStats.<user>`), so only ones not seen before are fetched.
+(`hound.games.finishedStats.<user>`), so only ones not seen before are fetched. Join is only what's open to join (`DiscoverContent`'s `joinOnly`; Steve, Dec
+2026: "Why is half of the join tab 'Start your own' ... We have a whole new
+START tab"), with "Want your own game? Start one ›" to the Start tab; the
+Discover screen keeps both.
 
 The Active list is split by who's in each challenge, not Global /
 Personal (Steve, Dec 2026: "My daughter can't tell the difference"; "even

@@ -89,9 +89,15 @@ export function DiscoverContent({
   onStart,
   top,
   onOpenCount,
+  joinOnly,
+  onGoStart,
 }: {
   onOpenChallenge: (challengeId: string) => void;
   onStart: (kind: ChallengeKind) => void;
+  // Games → Join (Dec 2026): only what's open to join. Starting one is the
+  // Start tab's (Steve: "Why is half of the join tab 'Start your own'").
+  joinOnly?: boolean;
+  onGoStart?: () => void;
   // Shown first in the scroll, over the search.
   top?: React.ReactNode;
   // How many global challenges are open to join, for the Join tab's dot.
@@ -281,6 +287,19 @@ export function DiscoverContent({
           </View>
         )}
 
+        {joinOnly && openGlobals.length === 0 && (
+          <Card elevated={false} style={{ gap: 8, alignItems: 'flex-start' }}>
+            <Text style={styles.name}>Nothing open to join right now.</Text>
+            <Text style={styles.note}>New ones show here, and a red count on Games when you&rsquo;re invited.</Text>
+          </Card>
+        )}
+        {joinOnly && onGoStart && (
+          <Pressable onPress={onGoStart} hitSlop={8} accessibilityRole="button" style={{ paddingVertical: 6 }}>
+            <Text style={[styles.note, { color: colors.accentActive }]}>Want your own game? Start one ›</Text>
+          </Pressable>
+        )}
+
+        {!joinOnly && (
         <View style={{ gap: 8 }}>
           <Text style={text.h4}>Start your own</Text>
           <Text style={styles.note}>
@@ -327,6 +346,7 @@ export function DiscoverContent({
             />
           )}
         </View>
+        )}
       </ScrollView>
 
       {lockedKind && lockOf(gameLevels, lockedKind) && (
