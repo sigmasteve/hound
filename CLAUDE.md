@@ -2758,6 +2758,13 @@ Connect declaration needs it added), and the opening screen: the paw H on navy
 (`expo-splash-screen` in app.json's plugins, `assets/splash-icon.png`, 440 wide so the paw is about 155 points across; Steve: "the Paw be larger",
 #161826), with the paw H home screen icon. Each of these is gated on the
 version, so phones on 1.3.0 that get the same updates never touch them.
+expo-screen-capture's own manifest asks for Android's photo permissions
+(`READ_MEDIA_IMAGES`, `READ_EXTERNAL_STORAGE`, for its screenshot listener,
+which Hound doesn't use), and Google Play refuses a release that has them
+without a Photo and video permissions declaration (Dec 2026, 1.4.0's first
+bundle): app.json's `android.blockedPermissions` strips them, with
+`READ_MEDIA_VIDEO`. A new library that adds a permission Hound doesn't need
+goes there too.
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).
