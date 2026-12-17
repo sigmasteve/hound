@@ -54,6 +54,11 @@ export async function finishRecording(p: {
   return { minutes: num(d?.minutes), distanceMi: num(d?.distance_mi), pts: num(d?.pts), today: num(d?.today) };
 }
 
+// Auto-pause (0426): whether it was on for a recording, and its stops.
+export async function noteAutoPause(sessionId: string, on: boolean, count: number, ms: number): Promise<void> {
+  await rpc('note_auto_pause', { p_session: sessionId, p_on: on, p_count: count, p_secs: Math.round(ms / 1000) });
+}
+
 // ── Reps ──
 
 export interface RepConfig {
@@ -102,6 +107,8 @@ export function noteRepEvent(event: 'model_failed' | 'camera_denied' | 'no_pose'
 export interface RecordRepsOverview {
   // Pace pings (0403): people who've heard a split, this week, splits, muted.
   pings: { heard: number; heard7d: number; splits: number; muted: number } | null;
+  // Auto-pause (0426): recordings this week with it on and off, the people, the stops and minutes paused.
+  auto: { on7d: number; off7d: number; people7d: number; stops7d: number; pausedMin7d: number; withStops7d: number } | null;
   record: {
     tried: number;
     people7d: number;
@@ -144,12 +151,17 @@ export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null
     const d = await rpc<any>('admin_record_reps_overview');
     // 0403's pace pings, when it has run.
     const pings = await rpc<any>('admin_pace_pings_overview').catch(() => null);
+    // 0426's auto-pause, when it has run.
+    const auto = await rpc<any>('admin_auto_pause_overview').catch(() => null);
     const r = d?.record ?? {};
     const p = d?.reps ?? {};
     const byKind: RecordRepsOverview['record']['byKind'] = {};
     for (const [k, v] of Object.entries<any>(r.by_kind ?? {})) byKind[k] = { count: num(v.count), people: num(v.people), miles: num(v.miles), minutes: num(v.minutes) };
     return {
       pings: pings ? { heard: num(pings.heard), heard7d: num(pings.heard7d), splits: num(pings.splits), muted: num(pings.muted) } : null,
+      auto: auto
+        ? { on7d: num(auto.on_7d), off7d: num(auto.off_7d), people7d: num(auto.people_7d), stops7d: num(auto.stops_7d), pausedMin7d: num(auto.paused_min_7d), withStops7d: num(auto.with_stops_7d) }
+        : null,
       record: {
         tried: num(r.tried),
         people7d: num(r.people_7d),

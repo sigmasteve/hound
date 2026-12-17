@@ -84,7 +84,7 @@ export function RecordingLiveLayout(props: LiveCard | undefined, env: LiveActivi
       <HStack spacing={6} modifiers={[padding({ horizontal: 6 })]}>
         <Text modifiers={[font({ size: 12, weight: 'semibold' }), monospacedDigit(), foregroundStyle(secondary)]}>{pace}</Text>
         <Spacer />
-        <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>{paused ? 'Paused · open Hound to resume' : 'Recording in Hound'}</Text>
+        <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>{paused ? (word === 'Auto-paused' ? 'Starts again when you move' : 'Paused · open Hound to resume') : 'Recording in Hound'}</Text>
       </HStack>
     ),
   };

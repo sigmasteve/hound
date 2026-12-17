@@ -71,6 +71,9 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
     ...(data.pings
       ? [['Pace pings', `${data.pings.heard} heard a split (${data.pings.heard7d} this week) · ${data.pings.splits.toLocaleString()} splits · ${data.pings.muted} muted them`] as [string, string]]
       : []),
+    ...(data.auto
+      ? [['Auto-pause this week', `On for ${data.auto.on7d} (${data.auto.people7d} people), off for ${data.auto.off7d} · ${data.auto.stops7d} stops in ${data.auto.withStops7d} · ${data.auto.pausedMin7d} min paused`] as [string, string]]
+      : []),
     ['Live on the lock screen this week', `${r.live7d} (iPhone ${r.liveIos7d}, Android ${r.liveAndroid7d}) · ${r.liveTaps7d} taps by ${r.liveTapPeople7d} ${r.liveTapPeople7d === 1 ? 'person' : 'people'}`],
     ['Routes shared', `${r.shared7d} this week · ${r.sharedPeople} people ever`],
     ['Counted reps, ever', `${p.tried}`],

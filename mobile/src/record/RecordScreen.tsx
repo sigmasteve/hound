@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BellIcon, BellSlashIcon, BicycleIcon, CheckIcon, LightningIcon, MountainsIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon } from 'phosphor-react-native';
+import { BellIcon, BellSlashIcon, BicycleIcon, CheckIcon, LightningIcon, MountainsIcon, PauseCircleIcon, PawPrintIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon } from 'phosphor-react-native';
+import { AUTO_PAUSE_DEFAULTS, autoStopSince, getAutoPausePrefs, setAutoPausePref } from './autoPause';
 import { pingsOn, setPingsOn, splitLine } from './pacePings';
 import { Text } from '../components/Text';
 import { BackRow, HomeButton } from '../components/HomeButton';
@@ -23,6 +24,7 @@ import {
   onRecording,
   pauseRecording,
   resumeRecording,
+  setRecordingAutoPause,
   type ActiveRecording,
   type FinishedRecording,
 } from './recorder';
@@ -40,6 +42,13 @@ const KINDS: { kind: RecordKind; name: string; sub: string; Icon: React.Componen
   { kind: 'run', name: 'Run', sub: 'Pace and splits', Icon: PersonSimpleRunIcon },
   { kind: 'hike', name: 'Hike', sub: 'Climb and trail', Icon: MountainsIcon },
   { kind: 'ride', name: 'Ride', sub: 'Speed and distance', Icon: BicycleIcon },
+];
+// Auto-pause's switches on Record (autoPause.ts), as drawn (AP4).
+const AUTO_ROWS: { kind: RecordKind; line: string }[] = [
+  { kind: 'run', line: 'Red lights, crossings, a drink' },
+  { kind: 'walk', line: 'Waiting to cross, a chat' },
+  { kind: 'ride', line: 'Lights and junctions' },
+  { kind: 'hike', line: 'Off to start: stops are part of a hike' },
 ];
 const kindName = (k: RecordKind) => KINDS.find((x) => x.kind === k)?.name ?? 'Walk';
 const DOING: Record<RecordKind, string> = { walk: 'Walking', run: 'Running', hike: 'Hiking', ride: 'Riding' };
@@ -87,6 +96,11 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
   const [gps, setGps] = useState<'looking' | 'ready' | 'off'>('looking');
   const [busy, setBusy] = useState(false);
   const healthOk = HAS_HEALTH_WRITE && !!health.saveWorkout;
+  // Auto-pause at stops, one switch an activity, kept on the phone.
+  const [auto, setAuto] = useState<Record<RecordKind, boolean>>(AUTO_PAUSE_DEFAULTS);
+  useEffect(() => {
+    getAutoPausePrefs().then(setAuto).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const m = packFunModules();
@@ -119,7 +133,7 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
   const start = async () => {
     setBusy(true);
     try {
-      await beginRecording(kind, toHealth && healthOk);
+      await beginRecording(kind, toHealth && healthOk, auto[kind]);
     } catch (e) {
       Alert.alert('Couldn’t start', e instanceof Error ? e.message : 'Try again.');
     } finally {
@@ -160,6 +174,27 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
             <View style={[styles.dot, { backgroundColor: gps === 'ready' ? colors.green : gps === 'off' ? colors.amber : withAlpha(colors.text, 0.3) }]} />
             <Text style={styles.body}>{gps === 'ready' ? 'GPS ready' : gps === 'off' ? 'Allow location to record' : 'Finding you…'}</Text>
           </View>
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.label}>AUTO-PAUSE AT STOPS</Text>
+          {AUTO_ROWS.map((row) => (
+            <View key={row.kind} style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.body, row.kind === kind && { fontFamily: font.headingSemibold }]}>{kindName(row.kind)}</Text>
+                <Text style={styles.small}>{row.line}</Text>
+              </View>
+              <Switch
+                trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+                ios_backgroundColor={withAlpha(colors.text, 0.3)}
+                value={auto[row.kind]}
+                onValueChange={(v) => {
+                  setAuto((a) => ({ ...a, [row.kind]: v }));
+                  setAutoPausePref(row.kind, v).catch(() => {});
+                }}
+                accessibilityLabel={`Auto-pause ${kindName(row.kind).toLowerCase()}s at stops`}
+              />
+            </View>
+          ))}
         </View>
         {healthOk && (
           <View style={styles.card}>
@@ -227,7 +262,9 @@ function Recording({
   }, [r.kind, r.startedAt]);
 
   const ms = movingMs(r, now);
-  const paused = r.pausedAt != null;
+  // Auto-paused at a stop (autoPause.ts): since when, or null.
+  const autoSince = autoStopSince(r, now);
+  const paused = r.pausedAt != null || autoSince != null;
   const pace = paceText(r.kind, r.track.distanceM, ms);
 
   const finish = async () => {
@@ -281,7 +318,7 @@ function Recording({
           </Pressable>
           <View style={styles.chip}>
             <View style={[styles.dot, { backgroundColor: paused ? colors.amber : '#d6453d' }]} />
-            <Text style={styles.chipText}>{paused ? 'Paused' : DOING[r.kind]}</Text>
+            <Text style={styles.chipText}>{autoSince != null ? 'Auto-paused' : paused ? 'Paused' : DOING[r.kind]}</Text>
           </View>
           <View style={{ flex: 1 }} />
           <Pressable
@@ -297,6 +334,26 @@ function Recording({
         </SafeAreaView>
       </View>
       <ScrollView contentContainerStyle={styles.liveBody}>
+        {autoSince != null ? (
+          <View style={[styles.cardRow, { borderWidth: 1.5, borderColor: colors.amber, backgroundColor: withAlpha(colors.amber, 0.12) }]}>
+            <PawPrintIcon size={24} color={colors.amber} weight="fill" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.strong, { color: colors.amber }]}>Auto-paused</Text>
+              <Text style={styles.small}>Starts again when you move. Stopped {clock(now - autoSince)}</Text>
+            </View>
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => setRecordingAutoPause(!r.autoPause)}
+            style={[styles.autoChip, r.autoPause && { backgroundColor: withAlpha(colors.green, 0.16) }]}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: !!r.autoPause }}
+            accessibilityLabel={r.autoPause ? 'Auto-pause on: turn it off for this recording' : 'Auto-pause off: turn it on'}
+          >
+            <PauseCircleIcon size={15} color={r.autoPause ? colors.green : withAlpha(colors.text, 0.55)} weight="bold" />
+            <Text style={[styles.autoChipText, { color: r.autoPause ? colors.green : withAlpha(colors.text, 0.55) }]}>{r.autoPause ? 'Auto-pause on' : 'Auto-pause off'}</Text>
+          </Pressable>
+        )}
         {r.lastSplit && (
           <View style={styles.cardRow}>
             {pings ? <BellIcon size={20} color={colors.accentActive} weight="bold" /> : <BellSlashIcon size={20} color={colors.accentActive} weight="bold" />}
@@ -308,7 +365,7 @@ function Recording({
         )}
         <View style={{ alignItems: 'center' }}>
           <Text style={styles.small}>Time</Text>
-          <Text style={styles.clock}>{clock(ms)}</Text>
+          <Text style={[styles.clock, paused && { color: colors.amber }]}>{clock(ms)}</Text>
         </View>
         <View style={styles.stats}>
           <Stat styles={styles} label="Distance" value={toUnit(metersToMiles(r.track.distanceM)).toFixed(2)} unit={unitLong()} />
@@ -386,6 +443,18 @@ function Summary({ styles, colors, done, onDone }: P & { done: FinishedRecording
           <Stat styles={styles} label="Time" value={clock(done.movingMs)} unit="moving" />
           <Stat styles={styles} label="Climb" value={km ? Math.round(done.climbFt / 3.28084).toLocaleString() : Math.round(done.climbFt).toLocaleString()} unit={km ? 'metres' : 'feet'} />
         </View>
+        {done.autoCount > 0 && (
+          // Auto-pause's stops (AP5): the time is moving time; elapsed for anyone who wants it.
+          <View style={styles.cardRow}>
+            <PauseCircleIcon size={24} color={colors.amber} weight="fill" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.strong}>
+                Auto-paused {done.autoCount} {done.autoCount === 1 ? 'time' : 'times'} · {clock(done.autoMs)}
+              </Text>
+              <Text style={styles.small}>Elapsed {clock(done.endedAt - done.startedAt)}. Your pace leaves the stops out.</Text>
+            </View>
+          </View>
+        )}
         <View style={styles.card}>
           <View style={styles.cardRow0}>
             <LightningIcon size={20} color={colors.green} weight="bold" />
@@ -437,6 +506,9 @@ function makeStyles(colors: Palette) {
     scroll: { padding: 16, gap: 12, paddingBottom: 30 },
     h1: { fontFamily: font.headingSemibold, fontSize: 26, color: colors.text },
     small: { fontSize: 13, color: withAlpha(colors.text, 0.65), lineHeight: 18 },
+    label: { fontSize: 11.5, letterSpacing: 0.8, color: withAlpha(colors.text, 0.55), fontFamily: font.headingSemibold },
+    autoChip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: withAlpha(colors.text, 0.06) },
+    autoChipText: { fontSize: 12.5, fontFamily: font.headingSemibold },
     body: { fontSize: 15, color: colors.text },
     strong: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

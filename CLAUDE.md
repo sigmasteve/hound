@@ -2221,6 +2221,30 @@ top of Move, which becomes "Your walk is recording" while one is going).
   at a time, Android's own 'pace-pings' channel; Steve, Dec 2026: "I'm not
   hearing it when my phone is locked or app isn't open"); the bell mutes it too.
   `note_pace_ping` counts splits heard and mutes for Record & reps on Admin.
+- Auto-pause (0426; Steve, Dec 2026: "if I'm running in the city and come to a
+  red light - I shouldn't have to click pause, wait, and then unpause"; AP1-AP5
+  on the design canvas): about 8 s under the activity's moving speed (`STOP_MS`,
+  `MOVE_SPEED` in `record/autoPause.ts`: the GPS fix's own speed, else distance
+  over time) and the recording pauses itself from the moment it stopped being
+  fast enough plus those 8 s; the first moving fix carries on, a new segment,
+  so the stop is no distance and the pace and splits leave it out
+  (`autoStep`, `autoStopSince`, `endStop` in recorder.ts; `movingMs` and the
+  lock screen's `liveCard` subtract it). With it on the GPS sends a fix every
+  second or so even standing still (`distanceInterval` 0), so a stop reaches
+  the lock screen at once ("Auto-paused", amber; "Starts again when you
+  move"), and with no fix at all the screen still shows it from 8 s after the
+  last moving one. One switch an activity on Record, kept on the phone
+  (`hound.record.autoPause`: runs, walks and rides on, hikes off), the chip on
+  the live view turns it off for that recording, Pause / Resume by hand still
+  work (a pause during a stop starts at the stop), a wait before the first
+  step isn't counted as a stop, and the summary says "Auto-paused 2 times ·
+  1:24" with the elapsed time. A two-note chime down and up and a buzz
+  (`autoPauseCue.ts`, `assets/sounds/auto_pause.m4a` / `auto_resume.m4a` from
+  `make_pace_sounds.py`, muted with the pace pings), and from 1.4.0 the words
+  too, "Run paused" / "Run resumed" (Walk, Hike, Ride), for a pause by hand as
+  well (Steve: "Can we also add spoken signals"). Ships by update: no new
+  build. `note_auto_pause` keeps each recording's switch, stops and seconds on
+  `move_sessions`; Record & reps shows them (`admin_auto_pause_overview`).
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),

@@ -3,7 +3,9 @@ or km, synthesized for Hound (no recordings). Run from mobile/:
 
     python3 scripts/sounds/make_pace_sounds.py
 
-It writes assets/sounds/pace_ping.m4a (needs numpy and ffmpeg).
+It writes assets/sounds/pace_ping.m4a, and auto-pause's auto_pause.m4a (a
+stop: two notes down) and auto_resume.m4a (moving again: two notes up)
+(needs numpy and ffmpeg).
 """
 import os
 import subprocess
@@ -44,3 +46,9 @@ def write(name, x):
 total = 1.1
 write('pace_ping.m4a', bell(880, 0.6, 0.0, total) + 0.9 * bell(1318.5, 0.8, 0.18, total))
 print('wrote pace_ping.m4a')
+
+# Auto-pause (autoPause.ts): softer and shorter than the mile's ping.
+short = 0.7
+write('auto_pause.m4a', 0.8 * bell(1046.5, 0.4, 0.0, short) + 0.7 * bell(784, 0.5, 0.13, short))
+write('auto_resume.m4a', 0.8 * bell(784, 0.4, 0.0, short) + 0.7 * bell(1046.5, 0.5, 0.13, short))
+print('wrote auto_pause.m4a, auto_resume.m4a')
