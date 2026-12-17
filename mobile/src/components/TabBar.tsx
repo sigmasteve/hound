@@ -3,47 +3,34 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { FlagCheckeredIcon, FlagPennantIcon, HouseIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { GameControllerIcon, HouseIcon, PawPrintIcon, SneakerMoveIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { getClubsBadge, onClubsBadgeChanged } from '../clubs/clubsApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
+import { tabColor } from '../tabs/tabColors';
 import type { MainTab } from '../navigation/types';
 import { useAuth } from '../auth/AuthContext';
-import { Avatar } from './Avatar';
-import { getMyEquippedCosmetics, type EquippedCosmetics } from '../cosmetics/cosmeticsApi';
 import { isSupabaseConfigured } from '../lib/supabase';
 
-const TABS: { id: Exclude<MainTab, 'you'>; label: string; Icon: React.ComponentType<any> }[] = [
+const TABS: { id: MainTab; label: string; Icon: React.ComponentType<any> }[] = [
   { id: 'home', label: 'Today', Icon: HouseIcon },
-  { id: 'challenges', label: 'Challenges', Icon: FlagCheckeredIcon },
-  { id: 'clubs', label: 'Clubs', Icon: FlagPennantIcon },
-  { id: 'friends', label: 'Friends', Icon: UsersThreeIcon },
+  { id: 'move', label: 'Move', Icon: SneakerMoveIcon },
+  { id: 'games', label: 'Games', Icon: GameControllerIcon },
+  { id: 'together', label: 'Together', Icon: UsersThreeIcon },
+  { id: 'hound', label: 'Hound', Icon: PawPrintIcon },
 ];
 
-// The five tabs, at the bottom where a thumb reaches them. "You" shows
-// your own avatar (with whatever you've equipped in the Locker) instead
-// of an icon. Clubs (0185) carries a count of new club challenges you
-// haven't joined, the only place club news shows outside the tab (Today
-// stays as it is).
+// The five tabs, at the bottom where a thumb reaches them (Steve, Dec 2026:
+// "Build the recommended tab bar with layout E"; Nav1 on the design canvas):
+// Today, Move (with Fast on its other side), Games, Together (Friends,
+// Clubs, Community, Pack) and Hound. Each in the colour of what it's for
+// (tabs/tabColors.ts), its icon filled and a dot under it when it's the one
+// showing. Together carries the clubs badge (0185, 0306, 0407): new club
+// challenges, community challenges and public clubs.
 export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: MainTab) => void }) {
   const { user } = useAuth();
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-
-  // Re-fetched whenever Main regains focus: the bar stays mounted while
-  // the Locker is pushed on top, so a fetch-once would miss a change
-  // made there.
-  const [equipped, setEquipped] = useState<EquippedCosmetics | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      if (!isSupabaseConfigured || !user?.id) return;
-      getMyEquippedCosmetics(user.id)
-        .then(setEquipped)
-        .catch(() => {
-          // Keep the plain avatar.
-        });
-    }, [user?.id]),
-  );
 
   // The Clubs badge: on focus, when the tab changes (opening Clubs and
   // a club clears it), and when the app comes back to the front.
@@ -69,57 +56,37 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
     return () => sub.remove();
   }, [refreshClubs]);
 
-  const youOn = active === 'you';
+  const tint = (id: MainTab) => (id === 'home' ? colors.accentActive : tabColor(id as Exclude<MainTab, 'home'>, mode));
   return (
     <SafeAreaView edges={['bottom']} style={styles.safe}>
       <View style={styles.row}>
         {TABS.map(({ id, label, Icon }) => {
           const on = active === id;
+          const c = tint(id);
           return (
             <Pressable
               key={id}
               onPress={() => onSelect(id)}
               style={styles.item}
               accessibilityRole="tab"
-              accessibilityLabel={label}
+              accessibilityLabel={id === 'together' && clubsNew > 0 ? `${label}, ${clubsNew} new` : label}
               accessibilityState={{ selected: on }}
             >
               <View>
-                <Icon size={22} color={on ? colors.accentActive : withAlpha(colors.text, 0.6)} weight={on ? 'fill' : 'regular'} />
-                {id === 'clubs' && clubsNew > 0 && (
-                  <View style={styles.badge} accessibilityLabel={`${clubsNew} new`}>
+                <Icon size={23} color={on ? c : withAlpha(c, 0.75)} weight={on ? 'fill' : 'regular'} />
+                {id === 'together' && clubsNew > 0 && (
+                  <View style={styles.badge}>
                     <Text style={styles.badgeText}>{clubsNew > 9 ? '9+' : clubsNew}</Text>
                   </View>
                 )}
               </View>
-              <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
+              <Text style={[styles.label, on && { fontFamily: font.headingSemibold, color: c }]} numberOfLines={1}>
                 {label}
               </Text>
+              <View style={[styles.dot, { backgroundColor: on ? c : 'transparent' }]} />
             </Pressable>
           );
         })}
-        <Pressable
-          onPress={() => onSelect('you')}
-          style={styles.item}
-          accessibilityRole="tab"
-          accessibilityLabel="You"
-          accessibilityState={{ selected: youOn }}
-        >
-          <View style={[styles.avatarRing, youOn && styles.avatarRingOn]}>
-            <Avatar
-              initials={user?.initials ?? ''}
-              tint={colors.accent800}
-              size={22}
-              fontSize={9}
-              frameId={equipped?.frameId}
-              backgroundId={equipped?.backgroundId}
-              iconId={equipped?.iconId}
-            />
-          </View>
-          <Text style={[styles.label, youOn && styles.labelOn]} numberOfLines={1}>
-            You
-          </Text>
-        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -135,10 +102,8 @@ function makeStyles(colors: Palette) {
     row: { flexDirection: 'row', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 4 },
     item: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 4 },
     label: { fontFamily: font.body, fontSize: 11, color: withAlpha(colors.text, 0.6) },
-    labelOn: { fontFamily: font.headingSemibold, color: colors.accentActive },
     badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: '#e5484d', alignItems: 'center', justifyContent: 'center' },
     badgeText: { color: '#ffffff', fontSize: 10, fontFamily: font.headingSemibold },
-    avatarRing: { borderRadius: 999, padding: 1, borderWidth: 1.5, borderColor: 'transparent' },
-    avatarRingOn: { borderColor: colors.accentActive },
+    dot: { width: 4, height: 4, borderRadius: 2, marginTop: -1 },
   });
 }

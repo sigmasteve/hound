@@ -116,7 +116,7 @@ export function useClubHold(onChanged: () => void, onOpen: (c: ClubTabRow) => vo
       onClose={() => setHeld(null)}
       items={[
         held.pinnedAt
-          ? { label: 'Unpin', sub: 'Off the top of the Clubs tab', icon: <PushPinSlashIcon size={18} color={colors.text} />, onPress: () => void toggle(held) }
+          ? { label: 'Unpin', sub: 'Off the top of Together → Clubs', icon: <PushPinSlashIcon size={18} color={colors.text} />, onPress: () => void toggle(held) }
           : { label: 'Pin to the top', sub: `Up to ${MAX_PINS} clubs, as big cards`, icon: <PushPinIcon size={18} color={colors.text} />, onPress: () => void toggle(held) },
         {
           label: 'Open the club',

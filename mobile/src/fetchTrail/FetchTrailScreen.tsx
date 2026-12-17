@@ -967,7 +967,7 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
                 {ghosts.back.length + ghosts.today.length + ghosts.best.length === 0 ? (
                   <Text style={styles.muted}>
                     {ghosts.friends === 0
-                      ? 'Add friends on the Friends tab to race their ghosts.'
+                      ? 'Add friends on Together → Friends to race their ghosts.'
                       : 'No ghosts from your friends yet: their next runs will be here. Send them a nudge to run!'}
                   </Text>
                 ) : null}

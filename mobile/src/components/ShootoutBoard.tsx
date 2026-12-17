@@ -285,7 +285,7 @@ export function ShootoutBoard({
             {board.club.name} · {board.club.playing.toLocaleString()} in
           </Text>
         )}
-        {tab === 'club' && !board.club && <Text style={styles.gap}>Join a club on the Clubs tab to see your club here.</Text>}
+        {tab === 'club' && !board.club && <Text style={styles.gap}>Join a club on Together → Clubs to see your club here.</Text>}
         {tab === 'friends' && board.rows.length <= 1 && <Text style={styles.gap}>None of your friends have joined yet.</Text>}
         <AroundYou
           rows={board.rows}

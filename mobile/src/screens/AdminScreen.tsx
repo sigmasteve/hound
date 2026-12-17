@@ -1628,7 +1628,7 @@ export function AdminScreen({
                   <AdminFold title="Clubs for games" summary={clubGamesLine ?? 'Sports clubs, their games and the games started for a club'}>
                     <ClubGamesAdminCard onChanged={(o) => setClubGamesLine(clubGamesSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Clubs tab" summary={clubsTabLine ?? 'Pinned clubs, Something new, Your clubs and new public clubs'}>
+                  <AdminFold title="Together tab" summary={clubsTabLine ?? 'Pinned clubs, Something new, Your clubs and new public clubs'}>
                     <ClubsTabAdminCard onChanged={(o) => setClubsTabLine(clubsTabSummary(o))} />
                   </AdminFold>
                   </>

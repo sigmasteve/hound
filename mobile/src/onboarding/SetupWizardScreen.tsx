@@ -408,8 +408,8 @@ function HealthStep({ styles, onNext }: { styles: Styles; onNext: () => void }) 
       android && result === 'unavailable'
         ? 'Health Connect isn’t set up on this phone yet. Get it (or update it) from Google Play, then tap Try again.'
         : android
-          ? 'Health Connect didn’t share your steps with Hound. Tap Open Health Connect, then App permissions → Hound, and turn on Steps. Then come back and tap Try again. Or skip it for now and do it later from the You tab → Health data.'
-          : `${health.platformLabel} didn’t share your steps with Hound. You can turn it on later from the You tab → Health data.`,
+          ? 'Health Connect didn’t share your steps with Hound. Tap Open Health Connect, then App permissions → Hound, and turn on Steps. Then come back and tap Try again. Or skip it for now and do it later from the Hound tab → Health data.'
+          : `${health.platformLabel} didn’t share your steps with Hound. You can turn it on later from the Hound tab → Health data.`,
     );
   };
   const openHealthConnect = () => {

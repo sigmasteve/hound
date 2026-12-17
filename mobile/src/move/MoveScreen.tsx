@@ -84,6 +84,8 @@ export function MoveScreen({
   onPastRecordings,
   onTrain,
   openLog = false,
+  embedded = false,
+  footer,
 }: {
   onBack: () => void;
   onStartRoutine: (routineId: string) => void;
@@ -100,6 +102,10 @@ export function MoveScreen({
   onTrain?: () => void;
   // Opened from a widget's "Log activity" (1.3.0): the log sheet first.
   openLog?: boolean;
+  // On the Move tab (tabs/MoveTab.tsx): no Back row (the tab bar and the
+  // top bar are there), and the tab's own rows under the list.
+  embedded?: boolean;
+  footer?: React.ReactNode;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -290,15 +296,17 @@ export function MoveScreen({
   const g = me?.strength;
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <View style={styles.top}>
-        <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
-          <ArrowLeftIcon size={20} color={colors.accentActive} />
-        </Pressable>
-        <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Move</Text>
-        <View style={{ width: 20 }} />
-        <HomeButton />
-      </View>
+    <SafeAreaView style={styles.root} edges={embedded ? [] : ['top', 'bottom']}>
+      {!embedded && (
+        <View style={styles.top}>
+          <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+            <ArrowLeftIcon size={20} color={colors.accentActive} />
+          </Pressable>
+          <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Move</Text>
+          <View style={{ width: 20 }} />
+          <HomeButton />
+        </View>
+      )}
       <OfflineStrip cacheKeys={['move:my', 'move:rates']} />
       <ScrollView contentContainerStyle={styles.body}>
         {onlyHound && health.requestWorkoutAccess && (
@@ -548,6 +556,7 @@ export function MoveScreen({
             </Text>
           </>
         )}
+        {footer}
       </ScrollView>
       {me && (
         <View style={styles.pinned}>

@@ -11,7 +11,19 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { clock, isLive, myPackFuns, type MyPackFun } from './packFunApi';
 
 // Your Pack Activities: live and coming up first, then the last few finished.
-export function PackFunHubScreen({ onBack, onOpen, onStart }: { onBack: () => void; onOpen: (id: string) => void; onStart: () => void }) {
+// embedded: Pack, a side of the Together tab (tabs/TogetherTab.tsx), with
+// no Back row.
+export function PackFunHubScreen({
+  onBack,
+  onOpen,
+  onStart,
+  embedded = false,
+}: {
+  onBack: () => void;
+  onOpen: (id: string) => void;
+  onStart: () => void;
+  embedded?: boolean;
+}) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [list, setList] = useState<MyPackFun[] | null>(null);
@@ -59,15 +71,17 @@ export function PackFunHubScreen({ onBack, onOpen, onStart }: { onBack: () => vo
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <View style={styles.top}>
-        <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
-          <ArrowLeftIcon size={20} color={colors.accentActive} />
-        </Pressable>
-        <HomeButton />
-      </View>
+    <SafeAreaView style={styles.root} edges={embedded ? [] : ['top']}>
+      {!embedded && (
+        <View style={styles.top}>
+          <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+            <ArrowLeftIcon size={20} color={colors.accentActive} />
+          </Pressable>
+          <HomeButton />
+        </View>
+      )}
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={text.h2}>Pack Activities</Text>
+        {!embedded && <Text style={text.h2}>Pack Activities</Text>}
         <Text style={styles.note}>
           Out walking, running or hiking together? Start a Pack Activity: a live board for the pack, scent-trail puzzles as you go, quick races,
           and Bones for everyone.

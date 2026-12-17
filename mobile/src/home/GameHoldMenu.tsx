@@ -39,7 +39,7 @@ export function GameHoldMenu({
     game.pinned
       ? { label: 'Unpin from Today', icon: <PushPinSlashIcon size={18} color={ink} />, onPress: onPin }
       : { label: 'Pin first on Today', icon: <PushPinIcon size={18} color={ink} />, onPress: onPin },
-    { label: 'Hide from Today', sub: 'It stays on the Challenges tab', icon: <EyeSlashIcon size={18} color={ink} />, onPress: onHide },
+    { label: 'Hide from Today', sub: 'It stays on the Games tab', icon: <EyeSlashIcon size={18} color={ink} />, onPress: onHide },
     quiet
       ? { label: 'Unquiet its turns', icon: <BellIcon size={18} color={ink} />, onPress: onQuiet }
       : { label: 'Quiet its turns', sub: 'Out of Up next and Play your turns', icon: <BellSlashIcon size={18} color={ink} />, onPress: onQuiet },

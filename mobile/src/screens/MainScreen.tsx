@@ -1,4 +1,5 @@
 import { noteTab } from '../usage/timeInApp';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { HoundLadderSheet } from '../kennel/HoundLadderSheet';
@@ -6,20 +7,55 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TopNav } from '../components/TopNav';
 import { TabBar } from '../components/TabBar';
 import { useTheme } from '../theme/ThemeContext';
-import type { MainTab, RootStackParamList } from '../navigation/types';
+import type { MainTab, MainTabParam, MoveSide, RootStackParamList, TogetherPart } from '../navigation/types';
 import { HomeScreen, type HomeDestination } from './HomeScreen';
 import { ChallengesScreen } from './ChallengesScreen';
-import { FriendsScreen } from './FriendsScreen';
-import { ClubsScreen } from './ClubsScreen';
-import { YouScreen } from './YouScreen';
+import { MoveTab } from '../tabs/MoveTab';
+import { TogetherTab } from '../tabs/TogetherTab';
+import { HoundTab } from '../tabs/HoundTab';
+import { tabArea, tabTarget } from '../tabs/mainTabs';
 import { startBackgroundSync } from '../background';
 import { useAppSync } from '../challenges/appSync';
 import { useHealthProvider } from '../health/HealthContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
 
+// Which side of Move and Together showed last, kept on the phone.
+const MOVE_SIDE_KEY = 'hound.tabs.moveSide';
+const TOGETHER_KEY = 'hound.tabs.together';
+
 export function MainScreen({ route, navigation }: Props) {
-  const [tab, setTab] = useState<MainTab>(route.params?.tab ?? 'home');
+  const first = tabTarget(route.params?.tab ?? 'home');
+  const [tab, setTab] = useState<MainTab>(first.tab);
+  const [moveSide, setMoveSideState] = useState<MoveSide>(first.move ?? 'move');
+  const [together, setTogetherState] = useState<TogetherPart>(first.together ?? 'friends');
+  const setMoveSide = (s: MoveSide) => {
+    setMoveSideState(s);
+    AsyncStorage.setItem(MOVE_SIDE_KEY, s).catch(() => {});
+  };
+  const setTogether = (p: TogetherPart) => {
+    setTogetherState(p);
+    AsyncStorage.setItem(TOGETHER_KEY, p).catch(() => {});
+  };
+  useEffect(() => {
+    // Only when the opening tab didn't name a side.
+    if (!first.move)
+      AsyncStorage.getItem(MOVE_SIDE_KEY)
+        .then((v) => (v === 'move' || v === 'fast') && setMoveSideState(v))
+        .catch(() => {});
+    if (!first.together)
+      AsyncStorage.getItem(TOGETHER_KEY)
+        .then((v) => (v === 'friends' || v === 'clubs' || v === 'community' || v === 'pack') && setTogetherState(v))
+        .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A tab by any name (mainTabs.ts), and the side it names.
+  const go = (t: MainTabParam) => {
+    const to = tabTarget(t);
+    setTab(to.tab);
+    if (to.move) setMoveSide(to.move);
+    if (to.together) setTogether(to.together);
+  };
   // The hound's ladder, from the level chip (HoundLadderSheet).
   const [ladderOpen, setLadderOpen] = useState(false);
   const { colors } = useTheme();
@@ -37,12 +73,13 @@ export function MainScreen({ route, navigation }: Props) {
   useEffect(() => {
     const want = route.params?.tab;
     if (!want) return;
-    if (want !== tab) setTab(want);
+    go(want);
     navigation.setParams({ tab: undefined });
   }, [route.params?.tab]);
 
-  // Time in Hound (0310) splits each visit by tab.
-  useEffect(() => noteTab(tab), [tab]);
+  // Time in Hound (0310) splits each visit by tab, and Move's and
+  // Together's sides apart.
+  useEffect(() => noteTab(tabArea(tab, moveSide, together)), [tab, moveSide, together]);
 
   // Main only shows once someone is signed in: from here on the phone may
   // sync in the background.
@@ -64,7 +101,7 @@ export function MainScreen({ route, navigation }: Props) {
     else if (dest === 'settings') navigation.navigate('Settings');
     else if (dest === 'fetchTrail') navigation.navigate('FetchTrail');
     else if (dest === 'bonePile') navigation.navigate('BonePile');
-    else setTab(dest);
+    else go(dest);
   };
 
   return (
@@ -91,60 +128,21 @@ export function MainScreen({ route, navigation }: Props) {
             onOpenAction={(route) => (navigation.navigate as (n: string, p?: unknown) => void)(route[0], route[1])}
           />
         )}
-        {tab === 'challenges' && (
+        {tab === 'move' && <MoveTab nav={navigation} side={moveSide} onSide={setMoveSide} />}
+        {tab === 'games' && (
           <ChallengesScreen
             onOpenChallenge={(challengeId) => navigation.navigate('ChallengeDetail', { challengeId })}
             onCreate={() => navigation.navigate('Create')}
             onStart={(kind) => navigation.navigate('Create', { kind })}
           />
         )}
-        {tab === 'clubs' && (
-          <ClubsScreen
-            onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
-            onStartClub={() => navigation.navigate('StartClub')}
-            onOpenChallenge={(challengeId) => navigation.navigate('ChallengeDetail', { challengeId })}
-            onJoinCode={(code) => navigation.navigate('JoinCode', { code })}
-            onPublish={() => navigation.navigate('Create', { community: true })}
-            onOpenPackFun={(packId) => navigation.navigate('PackFun', { packId })}
-            onStartPackFun={() => navigation.navigate('PackFunStart')}
-            onSeeAll={() => navigation.navigate('YourClubs')}
-          />
-        )}
-        {tab === 'friends' && (
-          <FriendsScreen
-            onOpenFriend={(friend) =>
-              navigation.navigate('FriendDetail', {
-                friendshipId: friend.friendshipId,
-                friendUserId: friend.userId,
-                friendName: friend.name,
-                friendInitials: friend.initials,
-                friendFrameId: friend.frameId,
-                friendBackgroundId: friend.backgroundId,
-                friendIconId: friend.iconId,
-              })
-            }
-          />
-        )}
-        {tab === 'you' && (
-          <YouScreen
-            onOpenGoals={() => navigation.navigate('Goals')}
-            onOpenStats={() => navigation.navigate('Stats')}
-            onOpenAchievements={() => navigation.navigate('Achievements')}
-            onOpenLocker={() => navigation.navigate('Locker')}
-            onOpenKennel={() => navigation.navigate('Kennel')}
-            onOpenJourney={() => navigation.navigate('Journey')}
-            onPickJourney={() => navigation.navigate('JourneyPicker')}
-            onOpenPackFun={() => navigation.navigate('PackFunHub')}
-            onOpenHealthData={() => navigation.navigate('HealthData')}
-            onOpenMove={() => navigation.navigate('Move')}
-            onOpenMoveLog={() => navigation.navigate('Move', { log: true })}
-            onOpenSnack={() => navigation.navigate('MoveSnack', { source: 'self' })}
-            onOpenFasting={() => navigation.navigate('Fasting')}
-            onOpenFastingBoard={() => navigation.navigate('FastingBoard')}
-            onOpenSettings={() => navigation.navigate('Settings')}
-            onOpenHelp={() => navigation.navigate('Help')}
-            onOpenTeamCode={() => navigation.navigate('TeamCode')}
-            onOpenRivalry={(rivalryId) => navigation.navigate('Rivalry', { rivalryId })}
+        {tab === 'together' && <TogetherTab nav={navigation} part={together} onPart={setTogether} />}
+        {tab === 'hound' && (
+          <HoundTab
+            nav={navigation}
+            onGoMove={(side) => go(side)}
+            onGoTogether={(part) => go(part)}
+            onOpenLevel={() => setLadderOpen(true)}
           />
         )}
       </View>

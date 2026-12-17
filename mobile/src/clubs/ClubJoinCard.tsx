@@ -48,7 +48,7 @@ export function ClubJoinCard({
   const lookUp = async (raw: string) => {
     const c = clubCodeFrom(raw);
     if (!c) {
-      setNote(normCode(raw).length === 7 ? 'That’s a challenge code: enter it on the Challenges tab.' : 'A club code is 6 letters and numbers, like K7M-2QX.');
+      setNote(normCode(raw).length === 7 ? 'That’s a challenge code: enter it on the Games tab.' : 'A club code is 6 letters and numbers, like K7M-2QX.');
       return;
     }
     setCode(formatClubCode(c));

@@ -2846,7 +2846,7 @@ once, in a picture where it can:
 A new game's card starts this way: the picture and your place, the rules in
 the fold, How to play for the controls.
 
-## The Challenges tab says who you're playing
+## The Games tab says who you're playing
 
 The Active list is split by who's in each challenge, not Global /
 Personal (Steve, Dec 2026: "My daughter can't tell the difference"; "even
@@ -2865,6 +2865,52 @@ both `withAlpha(colors.text, 0.3)` (Steve, Dec 2026: Admin's Test account
 switch was "invisible to me"): an iPhone draws an off switch's track from
 `ios_backgroundColor` alone, so without it a white thumb sits on the white
 card in light mode. New switches do the same.
+
+## The five tabs
+
+Today · Move · Games · Together · Hound (Steve, Dec 2026, after his
+daughter liked the website's five categories: "Is there a way to update the
+navigation to align with 4 or 5 of these? Specifically, the YOU page can be
+modified to Account or Hound", then "Build the recommended tab bar with
+layout E"; Nav1-Nav5 and You5-You6 on claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY).
+`MainTab` is `'home' | 'move' | 'games' | 'together' | 'hound'`
+(`navigation/types.ts`); `Main`'s `tab` param also takes a side ('fast',
+'friends', 'clubs', 'community', 'pack') and the old names ('challenges',
+'you', 'fasting'), which `tabTarget` in `tabs/mainTabs.ts` turns into a tab
+and its side, so a push or link from an older build still lands. Elsewhere
+in this file, the Challenges tab is Games, the Clubs and Friends tabs are
+Together's sides, and You is Hound.
+
+- Each tab in the colour of what it's for (`tabs/tabColors.ts`, light and
+  dark): Move green, Fast orange, Games purple, Together blue, Hound gold
+  (Move, Games and Hound are Today's section colours), Today lavender. The
+  bar (`components/TabBar.tsx`) fills the icon, colours the label and puts a
+  dot under the one showing; Together carries the clubs badge.
+- Move (`tabs/MoveTab.tsx`): Move | Fast at the top (`TabSwitch`, kept on the
+  phone). Move is the Move screen with `embedded` (no Back row) and "Your
+  steps" under it (Goals, Stats & records, Journeys, Health data). Fast is the
+  Fasting screen with `embedded` (only the open fast's plan above it); no Fast
+  side for anyone who told Fasting they're under 16. The Move and Fasting
+  routes still open over the tabs from Today, pushes and widgets.
+- Games: the Challenges screen, titled Games.
+- Together (`tabs/TogetherTab.tsx`): Friends | Clubs | Community | Pack (kept
+  on the phone). Clubs and Community are ClubsScreen with its `part` set (its
+  own switch and Pack Activities card hidden); Pack is PackFunHubScreen with
+  `embedded`.
+- Hound (`tabs/HoundTab.tsx`, layout E): your hound in its yard (tap: the
+  Kennel), its name, Bones (BonesSheet), level and XP (the ladder) and Hound
+  Score; What feeds <name> today: Goals (today's goals as Today scored them,
+  `houndProgressNow` in `goals/hound.ts`), Move (today's Move points),
+  Fasting (by Your day's rule, `fastingPillar`) and the Kennel (its mood),
+  each with chips to where it's done; More of <name>: Badges, Your look
+  (AvatarSheet), Pack Activities, Your team / Join a team; then App
+  (Settings, Help, Instagram, Facebook).
+- Admin: Time in Hound names each tab and side (`tabArea`: Today, Move, Fast,
+  Games, "Together · Clubs" ..., Hound), so its card shows where time goes in
+  the new tabs; older visits keep the old names.
+- A new screen that belongs on a tab goes on its side with `embedded` (no
+  Back row, no SafeArea top: the top bar and the tab bar are there); a new
+  tab name in a push or link joins `tabTarget`.
 
 ## Home is one tap away
 
@@ -3268,11 +3314,7 @@ What each sheet holds:
   log strength).
 - Your hound: no sheet; the strip opens the Kennel straight away.
 
-The You tab (`screens/YouScreen.tsx`) mirrors Today's pillars: Steps
-("Steps & workouts" without Move) (Goals, Stats & records, Journeys, Health data), Fasting (Your
-fast, Fasting games board) and Move (Move points, Log an activity,
-Movement snack) by the same rule as Your day (`home/pillars.ts`), then Fun
-& friends (Kennel, Your look, Achievements, Pack Activities) and App.
+The You tab is now the Hound tab (`tabs/HoundTab.tsx`; "The five tabs" above).
 - Up next: Your turns first, one row per challenge (all its turns on
   one line, ⏱ for a live clock), each with its button and Quiet this
   one; quieted ones after them, dimmed, with Unquiet; "Play your turns"

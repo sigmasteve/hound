@@ -100,7 +100,7 @@ async function askToAddFriend(code: string) {
       onPress: () => {
         supabaseFriendsProvider
           .addFriendByCode(code)
-          .then(() => Alert.alert("You're now friends!", `${name === 'this person' ? 'They' : name} will show on your Friends tab.`))
+          .then(() => Alert.alert("You're now friends!", `${name === 'this person' ? 'They' : name} will show on your Together tab.`))
           .catch((e) => Alert.alert("Couldn't add them", e instanceof Error ? e.message : 'Try again.'));
       },
     },

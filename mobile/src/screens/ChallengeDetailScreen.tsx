@@ -4062,7 +4062,7 @@ export function ChallengeDetailScreen({
               ) : invitableFriends.length === 0 ? (
                 <Text style={styles.footNote}>
                   {friends.length === 0
-                    ? 'Add friends from the Friends tab, then invite them here.'
+                    ? 'Add friends from Together → Friends, then invite them here.'
                     : 'Everyone you’re friends with is already in this challenge.'}
                 </Text>
               ) : (

@@ -53,12 +53,12 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       summary: 'Hound reads your steps, distance, and workouts from your phone.',
       numbered: true,
       steps: [
-        'Open You → Health data. (Hound also asks right after you sign up.)',
+        'Open Move → Health data. (Hound also asks right after you sign up.)',
         'Tap Apple Health on iPhone, or Health Connect on Android.',
         'Allow Hound to read steps, distance, and workouts when your phone asks.',
         'That’s it — new activity syncs on its own whenever you open the app.',
       ],
-      tip: 'Numbers look behind? You → Health data → Sync now.',
+      tip: 'Numbers look behind? Move → Health data → Sync now.',
     },
     {
       id: 'android-missing',
@@ -68,7 +68,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       numbered: true,
       steps: [
         'On Android, Hound reads Health Connect, the phone’s shared health store. Samsung Health, WHOOP, Google Health and watch apps each have to share into it.',
-        'Open You → Health data and look at “Where your data comes from” to see which apps shared this week, and which one Hound’s step total counts.',
+        'Open Move → Health data and look at “Where your data comes from” to see which apps shared this week, and which one Hound’s step total counts.',
         'In Health Connect → Data and access → App permissions → Hound, allow Steps, Distance and Exercise.',
         'In Samsung Health → ⋮ → Settings → Health Connect, turn on syncing and allow Steps, Distance and Exercise.',
         'In WHOOP → More → Account & Settings → Integrations → Health Connect, allow Exercise.',
@@ -91,9 +91,9 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'Below your challenges list is one featured challenge: the one you’ve pinned with Pin to Today, or otherwise your newest active one. To only feature one you pin, turn off Newest challenge on Today in Settings.',
         'Up next shows the one game that most needs you now, with its button: games on the clock first (your Chess move, a H-O-R-S-E turn, a Rally shot, a Roulette duel, Tic-Tac-Go, punches to slip), then what goes away tonight. Invites, friend requests, Bone Dig and the like are under “+N more”.',
         'In more than one game? Tap Play your turns: each game opens in turn, and when you come back to Today the next one opens after a 3-second count (Go to skip the wait, Stop to end). After the last one you’re back on Today.',
-        'Open Up next to see one row per challenge. Quiet this one leaves a challenge out of Up next and Play your turns; it’s still on the Challenges tab, and its notifications still come. Unquiet brings it back.',
+        'Open Up next to see one row per challenge. Quiet this one leaves a challenge out of Up next and Play your turns; it’s still on the Games tab, and its notifications still come. Unquiet brings it back.',
         'Need a break? Tap the bell on Up next to mute it for 2 hours, 4 hours, half a day or until tomorrow morning. It shrinks to a small tile until then, with everything still inside; tap it and Unmute to bring it back. Notifications still come.',
-        `Your Hound Score, level and ${currency} balance are on the You tab.`,
+        `Your Hound Score, level and ${currency} balance are on the Hound tab.`,
         `Want more on Today? Tap Customize Today at the bottom (or Settings → Today) to turn on extras: Week in review (Monday until Tuesday at noon: last week’s steps, Move points and the two added, challenges finished, Hound Score and ${currency} earned), today’s Move rank (steps and Move points), your Journey, the Goals card and the Fasting card (swipe Your day sideways to them; the Goals card shows your goals as rings or hound trails, picked under its switch), and holiday decorations. They’re off until you turn them on, and they follow your account to a new phone.`,
         'Only one notice shows at a time above Today (no connection, planned maintenance, a new version, Hound can’t see your steps, or an announcement); when you deal with it, the next one shows.',
       ],
@@ -105,7 +105,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       summary: 'Pick a game, set the dates, invite friends.',
       numbered: true,
       steps: [
-        'Open the Challenges tab and tap New challenge.',
+        'Open the Games tab and tap New challenge.',
         'Pick a challenge type (see “Challenge types” below).',
         'Name it and choose when it starts and how long it runs.',
         'Invite friends, then create it — they’ll get an invite to join.',
@@ -118,7 +118,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Join and invite',
       summary: 'Accepting invites, and bringing more people in.',
       steps: [
-        'Invites you’ve received appear at the top of the Challenges tab — tap Join or Decline.',
+        'Invites you’ve received appear at the top of the Games tab — tap Join or Decline.',
         'To invite someone to a challenge you’re in, open it and use Invite a friend.',
         'Invites close 24 hours after a challenge starts, so nobody joins late with an unfair read on the standings.',
       ],
@@ -131,7 +131,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       steps: [
         'Global Hound Challenges appear on your Today screen — tap Join to hop in. No invite needed.',
         'Each one shows when it starts, how many people have joined, and when joining closes. After that, it drops off Today for anyone who hasn’t joined.',
-        'Once you’re in, it works like any other challenge: it’s on your Challenges tab, your steps sync on their own, and it pays Hound Score and rewards when it wraps up.',
+        'Once you’re in, it works like any other challenge: it’s on your Games tab, your steps sync on their own, and it pays Hound Score and rewards when it wraps up.',
         'Spot someone on its leaderboard you’d like to keep up with? Tap Add next to their name.',
         `Some have prizes for the top 3, shown on the card. Hound pays them in ${currency} when it ends, and ties share a place.`,
         'Some are sponsored by a brand, shown as “Sponsored by” on the card. Tap it to visit their site. Any real prize they offer comes from the sponsor, and Hound never shares your details with them.',
@@ -143,7 +143,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Clubs',
       summary: 'Run clubs, cycling groups and walkers, with challenges to join.',
       steps: [
-        'Open the Clubs tab. Find a public club by name, city or sport, or enter, paste or scan a club’s code.',
+        'Open Together → Clubs. Find a public club by name, city or sport, or enter, paste or scan a club’s code.',
         'In a club, its page shows the challenges members have posted, with a Join button, how the club did this week, and who’s in it.',
         'Making a challenge? Tick your clubs under Share with your clubs, or share it later from its Details. Club members get a push, and anyone else can still join with your invite.',
         'Start your own from Clubs → Start a club, once you reach the level it asks for. Public clubs can be found; private ones are joined with their code, link or QR (Invite on its page).',
@@ -158,8 +158,8 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Pack Activities',
       summary: 'A live session for a walk, run or hike together.',
       steps: [
-        'Start one from the Clubs tab or a club’s page. Pick how long, when it starts, and tap the friends who are coming (or open it to a club).',
-        'Invited? It’s in Up next on Today (under +N more) with a Join button, and you get a push. Club ones show on the Clubs tab and the club’s page.',
+        'Start one from Together → Clubs or a club’s page. Pick how long, when it starts, and tap the friends who are coming (or open it to a club).',
+        'Invited? It’s in Up next on Today (under +N more) with a Join button, and you get a push. Club ones show on Together → Clubs and the club’s page.',
         'While it’s on, the board shows everyone’s steps. Scent-trail puzzles open as the pack’s steps add up, anyone can start a quick Dash or Pack push, and the cheer buttons send Let’s go, Wait up, Water or Nice.',
         'Forgot someone? Tap Invite friends on it. You can invite friends in Hound only.',
         'With the live map on (Hound 1.2 or later), the pack sees each other’s spots and bones to walk to. Your spot is shared with that pack only, and deleted when it ends.',
@@ -696,7 +696,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'A miles challenge can give each person their own goal instead (Goal → Each person at Create, like 100 miles each in December): everyone has a bar to it, a check when they get there, and the board ranks the most miles.',
         'If the creator turns on Miles by hand, tap Add miles to add what your phone missed (a walk without it, a treadmill): walk, jog or run, the day and the miles, up to the creator’s limit a day. Missed a few days? Pick any day back to the start. Tap an entry under Your miles by hand to change it or delete it. Hand miles are marked ✎.',
         'Counting logged workouts, walks, runs and hikes count unless the creator picked Rides too. Under Your workouts on the challenge, tap Don’t count on any of yours that shouldn’t count (Count again puts it back). The creator can switch On foot / Rides too there while it runs.',
-        'When a challenge ends, the result shows at the top of its leaderboard and your medal is added on the Challenges tab.',
+        'When a challenge ends, the result shows at the top of its leaderboard and your medal is added on the Games tab.',
         'Finished challenges show That’s a wrap: tap Rematch to start the same game with the same rules and friends, or Share result to post how you did with an invite link.',
       ],
     },
@@ -733,7 +733,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       steps: [
         'Earn badges for milestones — your first finish and first win, a Bingo blackout, a perfect Daily Streak, friends, big step days and weeks, login streaks, and levels.',
         `Each one pays ${currency} once, the moment you earn it — a popup on Today tells you what you unlocked.`,
-        'See them all (and what’s left) under You → Achievements. Friends can see your badges on your profile, and you can see theirs.',
+        'See them all (and what’s left) under Hound → Badges. Friends can see your badges on your profile, and you can see theirs.',
       ],
     },
     {
@@ -742,7 +742,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Goals and the Hound',
       summary: 'Set a goal and Hound won’t let it go.',
       steps: [
-        'Everyone starts with three goals: 10,000 steps a day, 3 miles a day and 3 workouts a week. Tap Set your goals on Today to make them yours, or change them any time under You → Goals.',
+        'Everyone starts with three goals: 10,000 steps a day, 3 miles a day and 3 workouts a week. Tap Set your goals on Today to make them yours, or change them any time under Move → Goals.',
         'Add your own goal: pick steps, distance, workouts or workout minutes, every day or every week. For workouts you can choose the kind, like runs or strength.',
         'Hound looks at your last four weeks and suggests a target a little above what you usually do.',
         'Choose how hard Hound hounds you: Gentle (one evening reminder), Persistent (up to 3 a day), Relentless (up to 5) or Off.',
@@ -756,7 +756,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Water',
       summary: 'Log glasses of water with one tap.',
       steps: [
-        'Add a water goal under You → Goals → Water: 8 cups a day to start, from 4 to 16. You can show it in cups and ounces or in millilitres.',
+        'Add a water goal under Move → Goals → Water: 8 cups a day to start, from 4 to 16. You can show it in cups and ounces or in millilitres.',
         'Tap the blue + under Your day on Today to log a glass. Tap the water row to see the big glass, change the glass size (a cup, a bottle or a big bottle), and see today’s log and this week.',
         'Logged one by mistake? Tap Undo on the message that pops up, or Remove it in the water sheet.',
         'Water other apps put in Apple Health counts too.',
@@ -817,7 +817,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'Rest days you pick (up to 3 a week) don’t break your streak, and neither does one missed day a week.',
         'Friends see when you’re fasting and can cheer you on. Start together invites them to a pack fast: when everyone who joins ends on plan, you all get a bonus.',
         'The board ranks you and your friends by days on plan this week. Longest fasts of 24 hours or more show as “24 h+”; tap to see the time. Tap a friend to compare.',
-        'Everyone on Hound can join the Intermittent Fasting club (Clubs tab, under Hound clubs): it opens with who’s fasting now, the week’s board of everyone there who fasts, and Start a fast. Your numbers show there once you’ve fasted (unless you’ve turned off sharing).',
+        'Everyone on Hound can join the Intermittent Fasting club (Together tab, under Hound clubs): it opens with who’s fasting now, the week’s board of everyone there who fasts, and Start a fast. Your numbers show there once you’ve fasted (unless you’ve turned off sharing).',
         'Fasting clubs show who in them is fasting now and the week’s board. Start your own from Clubs → Start a club and pick Fasting.',
         'Don’t want friends to see? Turn off “Friends and clubmates see when I’m fasting” on the Fasting screen.',
       ],
@@ -845,7 +845,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'Come back on consecutive days to build a streak — every 7th day pays a bigger weekly bonus.',
         'Miss a day and your streak starts over at day 1 (you still get that day’s bonus).',
       ],
-      tip: 'With hounding on (You → Goals), your evening reminder mentions the bonus too.',
+      tip: 'With hounding on (Move → Goals), your evening reminder mentions the bonus too.',
     },
     {
       id: 'goal-streak',
@@ -893,7 +893,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Your hound (Kennel)',
       summary: 'A hound who’s happy when you hit your goals.',
       steps: [
-        'Open the Kennel from your hound on Today, or from the You tab. Tap the name to rename your hound.',
+        'Open the Kennel from your hound on Today, or from the Hound tab. Tap the name to rename your hound.',
         'Their mood follows your goal days over the last week, and a goal day today always makes them happy. A quiet week just makes them sleepy.',
         `Give a treat once a day for ${currency} to cheer them up. Today’s Kennel card lists what’s left to do, and its Treat chip gives one right there.`,
         'The Kennel has three tabs: Today (walks, finds and bath day), Style (the wardrobe and their look) and Home (the Yard and the Park). Tap the name for the About card.',
@@ -1011,7 +1011,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       summary: 'Frames, backgrounds, and avatar icons.',
       numbered: true,
       steps: [
-        'Open Your look from the You tab.',
+        'Open Your look from the Hound tab.',
         `Pick a frame, background, or icon you’ve unlocked — or buy one in the Shop with ${currency}.`,
         'Your look shows everywhere your avatar does: leaderboards, friends, and the top bar.',
       ],
@@ -1022,13 +1022,13 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Add a friend',
       summary: 'Several ways to connect — pick whichever’s easiest.',
       steps: [
-        'Find people: on the Friends tab, search by name or username, or pick from People you may know (people in your challenges, friends of friends, and new members). Tap Add to send a request.',
+        'Find people: on Together → Friends, search by name or username, or pick from People you may know (people in your challenges, friends of friends, and new members). Tap Add to send a request.',
         'Share my code: show your QR code, or share your link. The link helps friends who don’t have Hound yet get the app first, then shows them your code.',
         'Enter a code: paste a friend’s code or link, or tap Scan their QR code and point your camera at theirs, to connect instantly. New members can also enter one during setup.',
         'Invite by email: if they’re not on Hound yet, they’ll get an invite and you’ll be connected when they sign up.',
         'From a leaderboard: tap Add next to anyone in a challenge with you.',
       ],
-      tip: 'Rather not be found? You → Settings → Show me in Find people.',
+      tip: 'Rather not be found? Hound → Settings → Show me in Find people.',
     },
     {
       id: 'requests',
@@ -1036,7 +1036,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Friend requests',
       summary: 'Accepting, declining, and cancelling.',
       steps: [
-        'Requests waiting on you are at the top of the Friends tab and on Today — tap Accept or Decline. Tapping a friend-request notification takes you straight there.',
+        'Requests waiting on you are at the top of Together → Friends and on Today — tap Accept or Decline. Tapping a friend-request notification takes you straight there.',
         'Invites you’ve sent are listed under Pending at the bottom; tap Cancel to withdraw one.',
         'If someone already asked you and you add them back, you just become friends.',
       ],
@@ -1047,7 +1047,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Friend activity',
       summary: 'See what your friends have been up to.',
       steps: [
-        'The Friend activity card on the Friends tab shows friends’ recent wins and unlocked achievements from the last two weeks.',
+        'The Friend activity card on Together → Friends shows friends’ recent wins and unlocked achievements from the last two weeks.',
         'Tap 👏 on a row to send that friend kudos, or tap the row to open their profile.',
         'Only your friends’ highlights appear — never the names or details of challenges you weren’t in.',
       ],
@@ -1080,8 +1080,8 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Notifications and reminders',
       summary: 'Choose what Hound tells you about.',
       steps: [
-        'Open You → Settings → Notifications to turn push and email notifications on or off.',
-        'Goal reminders (the Hound) are set under You → Goals: Gentle, Persistent, Relentless or Off.',
+        'Open Hound → Settings → Notifications to turn push and email notifications on or off.',
+        'Goal reminders (the Hound) are set under Move → Goals: Gentle, Persistent, Relentless or Off.',
         'Open Advanced to pick exactly which alerts you get, and how.',
       ],
     },
@@ -1101,7 +1101,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Organizations',
       summary: 'For schools and companies using Hound together.',
       steps: [
-        'If you belong to an organization, it appears in You → Settings.',
+        'If you belong to an organization, it appears in Hound → Settings.',
         `Your organization may use its own words — for example, calling the Chase roles “${labels.hunter}” and “${labels.hunted}”, or renaming ${currency}.`,
         'Organization admins manage their members from the building icon in the top bar.',
       ],

@@ -360,7 +360,7 @@ export function RootNavigator() {
                   onCancel={() =>
                     route.params?.global || route.params?.fromSetup
                       ? navigation.goBack()
-                      : navigation.popTo('Main', { tab: 'challenges' })
+                      : navigation.popTo('Main', { tab: 'games' })
                   }
                   // Used to always go to the static Hunt screen, regardless
                   // of what kind of challenge (or name) was actually
@@ -373,7 +373,7 @@ export function RootNavigator() {
                   onFinish={() =>
                     route.params?.global || route.params?.fromSetup
                       ? navigation.goBack()
-                      : navigation.popTo('Main', { tab: 'challenges' })
+                      : navigation.popTo('Main', { tab: 'games' })
                   }
                 />
               )}
@@ -386,7 +386,7 @@ export function RootNavigator() {
                   onRematch={(rematch) => navigation.navigate('Create', { rematch })}
                   // Back goes where you came from (Today, a club, a game...); only with
                   // nothing underneath does it fall back to the Challenges tab.
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'challenges' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'games' }))}
                   onGoHome={() => navigation.popTo('Main', { tab: 'home' })}
                   onPlayGolf={() => navigation.navigate('GolfPlay', { challengeId: route.params.challengeId })}
                   onShootHoops={() => navigation.navigate('HoopsShoot', { challengeId: route.params.challengeId })}
@@ -630,7 +630,7 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <JoinCodeScreen
                   code={route.params.code}
-                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'challenges' }))}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'games' }))}
                   onJoined={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
                   onJoinedClub={(clubId) => navigation.replace('Club', { clubId })}
                 />

@@ -52,7 +52,7 @@ import { markStopMomentShown, pendingStopMoment } from '../journeys/stopCelebrat
 import type { HealthSnapshot, WorkoutSample } from '../health/types';
 import { CHALLENGE_TYPES } from '../data/sampleData';
 import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIcons';
-import type { MainTab } from '../navigation/types';
+import type { MainTabParam } from '../navigation/types';
 import { useAuth } from '../auth/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { APP_VERSION } from '../lib/appVersion';
@@ -996,7 +996,7 @@ function takePopup(): boolean {
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
 // now opens from You.
-export type HomeDestination = MainTab | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile';
+export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile';
 
 // The last day the Goals card was counted as showing (0287).
 let goalsCardSeenDay: string | null = null;
@@ -3420,7 +3420,7 @@ export function HomeScreen({
   const globalIds = new Set(globalChallenges.map((c) => c.id));
   const joinableGlobals = globalChallenges.filter((c) => !c.joined && nowMs >= new Date(c.startsAt).getTime());
   const upcomingGlobals = globalChallenges.filter((c) => !c.joined && nowMs < new Date(c.startsAt).getTime());
-  const openPrimary = primary ? () => onOpenChallenge(primary.challenge.id) : () => onGoTab('challenges');
+  const openPrimary = primary ? () => onOpenChallenge(primary.challenge.id) : () => onGoTab('games');
   const inGlobals = globalChallenges.filter((c) => c.joined && nowMs < new Date(c.endsAt).getTime()).length;
   // In two running Globals, Try this steps aside, except for a Global
   // published in the last 3 days (Steve, Nov 2026: "how would folks know
@@ -3897,7 +3897,7 @@ export function HomeScreen({
       onAll={() => setOpenTile(activeCount > 0 ? 'challenges' : 'needs')}
       onMore={() => setOpenTile('needs')}
       onMute={muteNeeds}
-      onStart={() => onGoTab('challenges')}
+      onStart={() => onGoTab('games')}
       onHold={(g) => {
         noteTodayTap('games_hold');
         setHoldGame(g);
@@ -4208,7 +4208,7 @@ export function HomeScreen({
                     onOfferDismissed={() =>
                       pushToast({
                         id: 'water-offer',
-                        text: 'You can add water any time under You → Goals.',
+                        text: 'You can add water any time under Move → Goals.',
                         Icon: DropIcon,
                         onPress: () => navRef.current.onGoTab('goals'),
                       })
@@ -4330,7 +4330,7 @@ export function HomeScreen({
           claiming={claimingOnboarding}
           onConnectHealth={() => onGoTab('healthData')}
           onAddFriend={() => onGoTab('friends')}
-          onFindChallenge={() => onGoTab('challenges')}
+          onFindChallenge={() => onGoTab('games')}
           onClaim={claimGetStarted}
           onDismiss={dismissGetStarted}
         />
