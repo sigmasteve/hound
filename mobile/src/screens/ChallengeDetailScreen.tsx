@@ -44,6 +44,7 @@ import { getChallengeHounds } from '../hunt/huntApi';
 import { blackoutActive, PoolTrailCard, StepStoryPanel } from '../components/StepStoryPanel';
 import { WorldCard } from '../world/WorldCard';
 import { MilesCard } from '../components/MilesCard';
+import { ExtendedDistanceCard } from '../components/ExtendedDistanceCard';
 import { DEFAULT_STEP_OPTIONS, getStepOptions, type StepOptions } from '../challenges/stepStoryApi';
 import { houndFromCode } from '../tag/tagChaseApi';
 import { TagStatusCard } from '../components/TagStatusCard';
@@ -511,6 +512,8 @@ export function ChallengeDetailScreen({
   // Walk Around the World (0402): a miles pool that's a world tour shows the
   // map and globe; any other pool (or before 0402) the trail.
   const [noWorld, setNoWorld] = useState<string | null>(null);
+  // Extended distance (0423): its card answered for this challenge.
+  const [extendedOn, setExtendedOn] = useState<string | null>(null);
   // Held while a finger is on the world's globe, so the page doesn't scroll.
   const [scrollLocked, setScrollLocked] = useState(false);
   // 0233: Most steps and the Distance pool draw everyone's hound too, and
@@ -2856,9 +2859,16 @@ export function ChallengeDetailScreen({
               );
             })()}
 
+          {/* Extended distance (0423): you against your goal and the pace, a bar a
+              month, everyone against their own goal. It reads the server and
+              shows nothing for any other challenge. */}
+          {challenge.kind === 'distance' && challenge.distanceGoalUnit !== 'steps' && challenge.distancePerPerson && (
+            <ExtendedDistanceCard challengeId={challenge.id} refreshKey={board.length} onState={(on) => setExtendedOn(on ? challenge.id : null)} />
+          )}
+
           {/* A miles challenge (0304): a goal for each person, and miles by hand. */}
           {challenge.kind === 'distance' && challenge.distanceGoalUnit !== 'steps' && (
-            <MilesCard challenge={challenge} board={board} userId={user?.id} onChanged={() => void load().catch(() => {})} />
+            <MilesCard challenge={challenge} board={board} userId={user?.id} onChanged={() => void load().catch(() => {})} hideGoals={extendedOn === challenge.id} />
           )}
 
           {/* A world tour (0402) says the miles on its own card. */}

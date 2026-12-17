@@ -1692,6 +1692,40 @@ Cross Training within it, with miles, on foot (a tread bootcamp counts);
 without a speed, or from another app, the name decides as before. The
 card says why ("a bike, top speed 27 mph").
 
+## Extended distance
+
+A long miles challenge with goals each (0423; Steve, Dec 2026: "For the year
+challenge or any distance challenge, I like the mockup and want to build it.
+Let's name it something like 'extended distance', so we can choose any mileage
+as well as time, with defaults to end of year, 365 days"; the Yr1-Yr6 row of
+claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "2,027 in 2027"): Create → Distance →
+miles → the Extended distance switch (friends', a club's and community
+challenges). How long: All of next year (the default in November and December,
+starting Jan 1), To Dec 31, 365 days or Pick days (7 to 366); each person's goal
+any number (365, 500, 1,000 or the year's number, or typed). Create makes it at
+its usual length (a community one 31 days at most, a friends' one 45) and
+`extended_setup` stretches it (`challenges.extended`, `distance_per_person`,
+the length, the goal, a later first day, joining open to the end; only its
+creator, before anyone else joins). The app infers `Challenge.extended` from a
+Distance with goals each running past 45 days (a server before 0423 has no
+column to read); `ExtendedDistanceCard` asks the server (`extended_state`).
+Someone who joins after the first day gets the miles left in the time left
+(`challenge_participants.goal_mi`, set as they join, `extended_on_join`), or
+takes on the whole goal (`extended_set_my_goal`). The card, above MilesCard
+(which keeps Add miles and the workouts, `hideGoals`): a ring to your goal with
+a tick where the pace is today (your goal spread evenly over your days), ahead
+or behind, when you'd finish at your pace, a day's miles to go, months on pace,
+what's left, a bar a month against its share, everyone together and on pace,
+and everyone against their own goal (`AroundYou`). Reaching your goal
+(`extended_check`, as the card is read and hourly by `hound-extended-distance`):
+the Distance Finisher badge (`distance_finisher`), `extended_config.finish_bones`
+(500) and a push, and the moment over the page once (`extended_seen_finish`).
+On the 1st to 3rd of each month a push with last month's miles and whether
+you're on pace (`extended_tick`, `extended_month_pushes`, Settings' News and
+challenge invites; data type 'extended' opens the challenge). Admin → Overview →
+Fitness → Extended distance (`admin_extended_overview`,
+`admin_set_extended_config`: the switch, the finish Bones, the monthly push).
+
 ## Walk Around the World
 
 A world tour (0402; Steve, Dec 2026: "a visual that shows our total effort as

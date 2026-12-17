@@ -1,0 +1,283 @@
+import { supabase } from '../lib/supabase';
+
+// Extended distance (0423; Steve, Dec 2026: "name it something like 'extended
+// distance', so we can choose any mileage as well as time, with defaults to end
+// of year, 365 days"; the Yr1-Yr6 row of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY).
+// A miles Distance challenge with each person's own goal that runs up to a
+// year. Create makes it as before, then extendedSetup stretches it. Miles are
+// stored in miles; the screens show the person's unit.
+
+function client() {
+  if (!supabase) throw new Error('Hound isn’t connected to its server.');
+  return supabase;
+}
+
+async function rpc<T = any>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await client().rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export interface ExtendedRow {
+  userId: string;
+  name: string;
+  me: boolean;
+  total: number;
+  goal: number;
+  pace: number;
+  done: boolean;
+}
+
+export interface ExtendedState {
+  name: string;
+  goal: number;
+  days: number;
+  startDay: string;
+  lastDay: string;
+  today: string;
+  // 1-based day of the challenge (0 before it starts).
+  day: number;
+  ended: boolean;
+  joined: boolean;
+  myFirst: string | null;
+  myGoal: number | null;
+  // A late joiner's goal is their share; ownGoal says it differs from the
+  // challenge's.
+  ownGoal: boolean;
+  late: boolean;
+  // A late joiner's share (the miles left in the time left).
+  fullShare: number | null;
+  myTotal: number;
+  byMonth: { month: string; mi: number }[];
+  finished: { on: string; goal: number; bones: number; seen: boolean } | null;
+  together: number;
+  people: number;
+  onPace: number;
+  finishers: number;
+  board: ExtendedRow[];
+}
+
+const num = (v: unknown) => Number(v ?? 0) || 0;
+
+function toState(d: any): ExtendedState | null {
+  if (!d) return null;
+  return {
+    name: String(d.name ?? ''),
+    goal: num(d.goal),
+    days: num(d.days),
+    startDay: String(d.start_day ?? ''),
+    lastDay: String(d.last_day ?? ''),
+    today: String(d.today ?? ''),
+    day: num(d.day),
+    ended: !!d.ended,
+    joined: !!d.joined,
+    myFirst: d.my_first ?? null,
+    myGoal: d.my_goal == null ? null : num(d.my_goal),
+    ownGoal: !!d.own_goal,
+    late: !!d.late,
+    fullShare: d.full_share == null ? null : num(d.full_share),
+    myTotal: num(d.my_total),
+    byMonth: (d.by_month ?? []).map((m: any) => ({ month: String(m.month), mi: num(m.mi) })),
+    finished: d.finished ? { on: String(d.finished.on), goal: num(d.finished.goal), bones: num(d.finished.bones), seen: !!d.finished.seen } : null,
+    together: num(d.together),
+    people: num(d.people),
+    onPace: num(d.on_pace),
+    finishers: num(d.finishers),
+    board: (d.board ?? []).map((r: any) => ({
+      userId: String(r.user_id),
+      name: String(r.name ?? ''),
+      me: !!r.me,
+      total: num(r.total),
+      goal: num(r.goal),
+      pace: num(r.pace),
+      done: !!r.done,
+    })),
+  };
+}
+
+// The card's read; null when it isn't Extended distance (or on a server
+// before 0423).
+export async function getExtendedState(challengeId: string): Promise<ExtendedState | null> {
+  try {
+    return toState(await rpc('extended_state', { p_challenge: challengeId }));
+  } catch {
+    return null;
+  }
+}
+
+// Right after Create makes it: the real length, the goal each, and a later
+// first day ("All of 2027"). Throws the server's words.
+export async function extendedSetup(challengeId: string, days: number, goalMi: number, startDay: string | null): Promise<void> {
+  await rpc('extended_setup', { p_challenge: challengeId, p_days: days, p_goal_mi: goalMi, p_start_day: startDay });
+}
+
+// A late joiner: the miles left in the time left, or the whole goal.
+export async function setMyExtendedGoal(challengeId: string, full: boolean): Promise<ExtendedState | null> {
+  return toState(await rpc('extended_set_my_goal', { p_challenge: challengeId, p_full: full }));
+}
+
+export async function seenExtendedFinish(challengeId: string): Promise<void> {
+  await rpc('extended_seen_finish', { p_challenge: challengeId }).catch(() => {});
+}
+
+// ── Days ──
+
+// "2027-03-05" → a local Date at midnight.
+export function dayDate(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
+export function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function daysBetween(a: string, b: string): number {
+  return Math.round((dayDate(b).getTime() - dayDate(a).getTime()) / 86_400_000);
+}
+
+// Where you should be today: your goal over your days, through today.
+export function paceToday(s: ExtendedState): number {
+  if (!s.myGoal || !s.myFirst) return 0;
+  const total = daysBetween(s.myFirst, s.lastDay) + 1;
+  const done = Math.max(0, Math.min(total, daysBetween(s.myFirst, s.today < s.lastDay ? s.today : s.lastDay) + 1));
+  return (s.myGoal * done) / Math.max(1, total);
+}
+
+// Miles a day from tomorrow to finish on the last day.
+export function perDayToGo(s: ExtendedState): number {
+  if (!s.myGoal) return 0;
+  const left = Math.max(1, daysBetween(s.today, s.lastDay));
+  return Math.max(0, s.myGoal - s.myTotal) / left;
+}
+
+// The day you'd reach your goal at your pace so far, or null.
+export function finishDayAtPace(s: ExtendedState): string | null {
+  if (!s.myGoal || !s.myFirst || s.myTotal <= 0) return null;
+  const sofar = Math.max(1, daysBetween(s.myFirst, s.today) + 1);
+  const perDay = s.myTotal / sofar;
+  const need = Math.ceil(Math.max(0, s.myGoal - s.myTotal) / perDay);
+  const d = dayDate(s.today);
+  d.setDate(d.getDate() + need);
+  return dayKey(d);
+}
+
+// The months the challenge covers, first to last: "2027-01" ... "2027-12".
+export function monthsOf(s: ExtendedState): string[] {
+  const out: string[] = [];
+  const a = dayDate(s.startDay);
+  const b = dayDate(s.lastDay);
+  const d = new Date(a.getFullYear(), a.getMonth(), 1);
+  while (d <= b && out.length < 25) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    d.setMonth(d.getMonth() + 1);
+  }
+  return out;
+}
+
+// A month's share of your goal (the days of it in the challenge).
+export function monthTarget(s: ExtendedState, month: string): number {
+  if (!s.myGoal || !s.myFirst) return 0;
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const last = new Date(y, m, 0);
+  const from = dayDate(s.myFirst) > first ? dayDate(s.myFirst) : first;
+  const to = dayDate(s.lastDay) < last ? dayDate(s.lastDay) : last;
+  const days = Math.max(0, Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1);
+  const total = daysBetween(s.myFirst, s.lastDay) + 1;
+  return (s.myGoal * days) / Math.max(1, total);
+}
+
+// ── Create's choices ──
+
+export type ExtendedLength = 'next_year' | 'year_end' | 'd365' | 'pick';
+
+// The first day and length for a choice, from the start Create would use.
+export function extendedSpan(choice: ExtendedLength, start: Date, pickDays: number): { startDay: string | null; days: number; label: string } {
+  const s = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  if (choice === 'next_year') {
+    const y = s.getFullYear() + 1;
+    const a = new Date(y, 0, 1);
+    const b = new Date(y, 11, 31);
+    return { startDay: dayKey(a), days: Math.round((b.getTime() - a.getTime()) / 86_400_000) + 1, label: `Jan 1 to Dec 31, ${y}` };
+  }
+  if (choice === 'year_end') {
+    const b = new Date(s.getFullYear(), 11, 31);
+    return { startDay: null, days: Math.max(7, Math.round((b.getTime() - s.getTime()) / 86_400_000) + 1), label: `To Dec 31, ${s.getFullYear()}` };
+  }
+  if (choice === 'd365') return { startDay: null, days: 365, label: '365 days' };
+  return { startDay: null, days: Math.max(7, Math.min(366, pickDays)), label: `${pickDays} days` };
+}
+
+// ── Admin ──
+
+export interface ExtendedOverview {
+  config: { enabled: boolean; finishBones: number; monthPush: boolean; maxDays: number };
+  live: number;
+  ever: number;
+  people: number;
+  livePeople: number;
+  onPace: number;
+  late: number;
+  lateFull: number;
+  finished: number;
+  bonesPaid: number;
+  miles: number;
+  handShare: number;
+  monthPushes: number;
+  monthOpened: number;
+  challenges: { id: string; name: string; people: number; onPace: number; finished: number; late: number; ends: string }[];
+}
+
+function toOverview(d: any): ExtendedOverview | null {
+  if (!d) return null;
+  const c = d.config ?? {};
+  return {
+    config: { enabled: c.enabled !== false, finishBones: num(c.finish_bones), monthPush: c.month_push !== false, maxDays: num(c.max_days) },
+    live: num(d.live),
+    ever: num(d.ever),
+    people: num(d.people),
+    livePeople: num(d.live_people),
+    onPace: num(d.on_pace),
+    late: num(d.late),
+    lateFull: num(d.late_full),
+    finished: num(d.finished),
+    bonesPaid: num(d.bones_paid),
+    miles: num(d.miles),
+    handShare: num(d.hand_share),
+    monthPushes: num(d.month_pushes),
+    monthOpened: num(d.month_opened),
+    challenges: (d.challenges ?? []).map((x: any) => ({
+      id: String(x.id),
+      name: String(x.name ?? ''),
+      people: num(x.people),
+      onPace: num(x.on_pace),
+      finished: num(x.finished),
+      late: num(x.late),
+      ends: String(x.ends ?? ''),
+    })),
+  };
+}
+
+export async function getExtendedOverview(): Promise<ExtendedOverview | null> {
+  try {
+    return toOverview(await rpc('admin_extended_overview'));
+  } catch {
+    return null;
+  }
+}
+
+export async function setExtendedConfig(p: { enabled?: boolean; finishBones?: number; monthPush?: boolean }): Promise<ExtendedOverview | null> {
+  return toOverview(
+    await rpc('admin_set_extended_config', {
+      p_enabled: p.enabled ?? null,
+      p_finish_bones: p.finishBones ?? null,
+      p_month_push: p.monthPush ?? null,
+    }),
+  );
+}
+
+export function extendedSummary(o: ExtendedOverview): string {
+  if (o.ever === 0) return 'None yet';
+  return `${o.livePeople} going · ${o.livePeople ? Math.round((100 * o.onPace) / o.livePeople) : 0}% on pace · ${o.finished} finished`;
+}

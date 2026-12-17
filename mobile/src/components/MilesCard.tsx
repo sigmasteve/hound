@@ -61,12 +61,16 @@ export function MilesCard({
   board,
   userId,
   onChanged,
+  hideGoals,
 }: {
   challenge: Challenge;
   board: BoardEntry[];
   userId: string | undefined;
   // After hand miles change, so the page reads the board again.
   onChanged: () => void;
+  // Extended distance (0423) shows everyone against their own goal on its
+  // own card; this one keeps Add miles and the workouts.
+  hideGoals?: boolean;
 }) {
   const { colors, text } = useTheme();
   // In the person's unit (0351); everything underneath stays in miles.
@@ -80,7 +84,7 @@ export function MilesCard({
   // The entry being changed, or null when adding.
   const [editing, setEditing] = useState<HandMilesEntry | null>(null);
   const joined = !!userId && board.some((r) => r.userId === userId);
-  const perPerson = !!challenge.distancePerPerson;
+  const perPerson = !!challenge.distancePerPerson && !hideGoals;
   const goal = challenge.distanceGoalMi ?? 0;
 
   const load = useCallback(() => {

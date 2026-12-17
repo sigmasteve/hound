@@ -1,0 +1,355 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Modal, Pressable, Share, StyleSheet, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import { CheckCircleIcon, TrophyIcon } from 'phosphor-react-native';
+import { Text } from './Text';
+import { Card } from './Card';
+import { AroundYou, RulesFold } from './picture/PictureFirst';
+import { useTheme } from '../theme/ThemeContext';
+import { font, withAlpha, type Palette } from '../theme/tokens';
+import { toUnit, unitLong, useDistanceUnit } from '../units/distance';
+import { milesText } from '../challenges/handMilesApi';
+import {
+  dayDate,
+  finishDayAtPace,
+  getExtendedState,
+  monthsOf,
+  monthTarget,
+  paceToday,
+  perDayToGo,
+  seenExtendedFinish,
+  setMyExtendedGoal,
+  type ExtendedRow,
+  type ExtendedState,
+} from '../challenges/extendedApi';
+
+// Extended distance (0423; mock-ups Yr3 and Yr5): you against your own goal,
+// with a tick where the pace is today, so ahead or behind needs no reading;
+// a bar a month against its share; everyone against their own goal; the
+// finish once, over the page. MilesCard below keeps Add miles and the
+// workouts. In the person's unit; stored in miles.
+
+const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+export function ExtendedDistanceCard({
+  challengeId,
+  refreshKey,
+  onState,
+}: {
+  challengeId: string;
+  refreshKey?: number;
+  // Whether it's Extended distance (so MilesCard leaves the goals to it).
+  onState?: (extended: boolean) => void;
+}) {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const u = useDistanceUnit();
+  const n = (mi: number) => Math.round(toUnit(mi, u)).toLocaleString();
+  const d1 = (mi: number) => milesText(Math.round(toUnit(mi, u) * 10) / 10);
+  const [s, setS] = useState<ExtendedState | null>(null);
+  const [moment, setMoment] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    getExtendedState(challengeId).then((x) => {
+      setS(x);
+      onState?.(!!x);
+      if (x?.finished && !x.finished.seen) setMoment(true);
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeId]);
+  useEffect(load, [load, refreshKey]);
+
+  if (!s) return null;
+  const goal = s.myGoal ?? s.goal;
+  const pace = paceToday(s);
+  const ahead = s.myTotal - pace;
+  const pct = goal > 0 ? Math.min(1, s.myTotal / goal) : 0;
+  const pacePct = goal > 0 ? Math.min(1, pace / goal) : 0;
+  const done = !!s.finished;
+  const finishAt = finishDayAtPace(s);
+  const months = monthsOf(s);
+  const byMonth = new Map(s.byMonth.map((m) => [m.month, m.mi]));
+  const thisMonth = s.today.slice(0, 7);
+  const pastMonths = months.filter((m) => m < thisMonth && (!s.myFirst || m >= s.myFirst.slice(0, 7)));
+  const onPaceMonths = pastMonths.filter((m) => (byMonth.get(m) ?? 0) >= monthTarget(s, m) * 0.999).length;
+  const maxBar = Math.max(1, ...months.map((m) => Math.max(byMonth.get(m) ?? 0, monthTarget(s, m))));
+  const unit = unitLong(undefined, u);
+  const lastLabel = dayDate(s.lastDay).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+  const pickGoal = async (full: boolean) => {
+    setBusy(true);
+    try {
+      const x = await setMyExtendedGoal(challengeId, full);
+      if (x) setS(x);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const closeMoment = () => {
+    setMoment(false);
+    void seenExtendedFinish(challengeId);
+  };
+
+  return (
+    <Card style={{ gap: 12 }} elevated={false}>
+      {s.joined && (
+        <View style={styles.hero}>
+          <Ring pct={pct} pacePct={done ? null : pacePct} color={colors.green} track={withAlpha(colors.text, 0.1)} tick={colors.text}>
+            <Text style={styles.big}>{n(s.myTotal)}</Text>
+            <Text style={styles.small}>
+              of {n(goal)} {u}
+            </Text>
+          </Ring>
+          <View style={{ flex: 1, gap: 4 }}>
+            {done ? (
+              <>
+                <Text style={[styles.status, { color: colors.green }]}>Goal reached!</Text>
+                <Text style={styles.note}>
+                  {dayDate(s.finished!.on).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}. Every {u === 'km' ? 'kilometre' : 'mile'} after still counts for everyone.
+                </Text>
+              </>
+            ) : s.day <= 0 ? (
+              <>
+                <Text style={styles.status}>Starts {dayDate(s.startDay).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
+                <Text style={styles.note}>
+                  {d1(goal / Math.max(1, s.days))} {u} a day gets you there.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.note}>Pace today {n(pace)}</Text>
+                <Text style={[styles.status, { color: ahead >= 0 ? colors.green : colors.amber }]}>
+                  {ahead >= 0 ? `+${n(ahead)} ${u} ahead` : `${n(-ahead)} ${u} behind`}
+                </Text>
+                {finishAt && (
+                  <Text style={styles.note}>
+                    {finishAt <= s.lastDay
+                      ? `Finish by ${dayDate(finishAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} at your pace`
+                      : `${d1(perDayToGo(s))} ${u} a day finishes by ${lastLabel}`}
+                  </Text>
+                )}
+              </>
+            )}
+          </View>
+        </View>
+      )}
+
+      {s.joined && !done && s.day > 0 && (
+        <View style={styles.tiles}>
+          <Tile styles={styles} value={d1(perDayToGo(s))} label={`${u} a day to go`} />
+          <Tile styles={styles} value={`${onPaceMonths} of ${pastMonths.length}`} label="months on pace" />
+          <Tile styles={styles} value={n(Math.max(0, goal - s.myTotal))} label={`${u} left`} />
+        </View>
+      )}
+
+      {s.joined && s.late && !done && s.fullShare != null && (
+        <View style={styles.goalRow}>
+          <Text style={[styles.note, { flex: 1 }]}>
+            You joined on day {Math.max(1, (s.myFirst ? Math.round((dayDate(s.myFirst).getTime() - dayDate(s.startDay).getTime()) / 86_400_000) : 0) + 1)}, so your goal is{' '}
+            {s.ownGoal ? `the rest of it: ${n(s.fullShare)} ${u}` : `the whole ${n(s.goal)} ${u}`}.
+          </Text>
+          <Pressable disabled={busy} onPress={() => void pickGoal(s.ownGoal)} style={styles.chip} accessibilityRole="button">
+            <Text style={styles.chipText}>{s.ownGoal ? `Take on ${n(s.goal)}` : `Make it ${n(s.fullShare)}`}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {s.joined && months.length > 1 && (
+        <View style={{ gap: 6 }}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>EACH MONTH</Text>
+            <Text style={styles.small}>– – its share</Text>
+          </View>
+          <View style={styles.bars}>
+            {months.map((m) => {
+              const mi = byMonth.get(m) ?? 0;
+              const t = monthTarget(s, m);
+              const past = m < thisMonth;
+              const color = m > thisMonth ? withAlpha(colors.text, 0.08) : mi >= t * 0.999 && t > 0 ? colors.green : past ? withAlpha(colors.accent, 0.55) : withAlpha(colors.accent, 0.35);
+              return (
+                <View key={m} style={styles.barCol}>
+                  <View style={styles.barBox}>
+                    {t > 0 && <View style={[styles.target, { bottom: `${(t / maxBar) * 100}%` }]} />}
+                    <View style={[styles.bar, { height: `${Math.max(mi > 0 ? 4 : 2, (mi / maxBar) * 100)}%`, backgroundColor: color }]} />
+                  </View>
+                  <Text style={[styles.month, m === thisMonth && { fontFamily: font.headingSemibold, color: colors.text }]}>
+                    {MONTHS[Number(m.slice(5, 7)) - 1]}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      <View style={styles.rowBetween}>
+        <Text style={styles.together}>
+          {n(s.together)} {u} together
+        </Text>
+        <Text style={styles.small}>
+          {s.onPace} of {s.people} on pace{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
+        </Text>
+      </View>
+
+      {s.board.length > 0 && (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.label}>AROUND YOU · TO EACH ONE’S GOAL</Text>
+          <AroundYou<ExtendedRow>
+            rows={s.board}
+            isMe={(r) => r.me}
+            keyOf={(r) => r.userId}
+            render={(r) => {
+              const p = r.goal > 0 ? Math.min(1, r.total / r.goal) : 0;
+              const tick = r.goal > 0 ? Math.min(1, r.pace / r.goal) : 0;
+              const good = r.done || r.total >= r.pace;
+              return (
+                <View style={styles.person}>
+                  <Text style={[styles.name, r.me && { color: colors.accentActive }]} numberOfLines={1}>
+                    {r.me ? 'You' : r.name}
+                  </Text>
+                  <View style={styles.track}>
+                    <View style={[styles.fill, { width: `${p * 100}%`, backgroundColor: good ? colors.green : colors.accent }]} />
+                    {!r.done && <View style={[styles.tick, { left: `${tick * 100}%`, backgroundColor: colors.text }]} />}
+                  </View>
+                  {r.done ? (
+                    <CheckCircleIcon size={15} color={colors.green} weight="fill" />
+                  ) : (
+                    <Text style={styles.miles}>{n(r.total)}</Text>
+                  )}
+                </View>
+              );
+            }}
+          />
+        </View>
+      )}
+
+      <RulesFold>
+        {`Everyone has their own goal and the time to the last day, ${lastLabel}. The black tick is where the pace is today: your goal spread evenly over your days. Someone who joins later gets the ${unit} left in the time left, or can take on the whole goal. Reaching your goal is the Distance Finisher badge${
+          s.finished?.bones ? ` and ${s.finished.bones} Bones` : ' and Bones'
+        }, and on the 1st of each month Hound tells you how last month went.`}
+      </RulesFold>
+
+      <Modal visible={moment} transparent animationType="fade" onRequestClose={closeMoment}>
+        <View style={styles.scrim}>
+          <View style={styles.moment}>
+            <Text style={styles.momentDay}>{s.finished ? dayDate(s.finished.on).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() : ''}</Text>
+            <Text style={styles.momentBig}>{n(s.finished?.goal ?? goal)}</Text>
+            <Text style={styles.momentLine}>
+              You covered {n(s.finished?.goal ?? goal)} {unit} in {s.name}
+            </Text>
+            <View style={styles.medalRow}>
+              <View style={styles.medal}>
+                <TrophyIcon size={26} color="#5a3d00" weight="fill" />
+              </View>
+              <View>
+                <Text style={styles.medalName}>Distance Finisher</Text>
+                <Text style={styles.medalSub}>{s.finished?.bones ? `Badge · and ${s.finished.bones} Bones` : 'Badge'}</Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
+              <Pressable
+                style={[styles.momentBtn, { backgroundColor: '#b3a9f3' }]}
+                onPress={() => void Share.share({ message: `I covered ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name} on Hound! houndchallenge.net/get` })}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.momentBtnText, { color: '#161826' }]}>Share</Text>
+              </Pressable>
+              <Pressable style={[styles.momentBtn, { backgroundColor: 'rgba(255,255,255,0.14)' }]} onPress={closeMoment} accessibilityRole="button">
+                <Text style={styles.momentBtnText}>Keep going</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </Card>
+  );
+}
+
+function Tile({ styles, value, label }: { styles: ReturnType<typeof makeStyles>; value: string; label: string }) {
+  return (
+    <View style={styles.tile}>
+      <Text style={styles.tileValue}>{value}</Text>
+      <Text style={styles.tileLabel}>{label}</Text>
+    </View>
+  );
+}
+
+// The ring to your goal, with the pace's tick.
+function Ring({
+  pct,
+  pacePct,
+  color,
+  track,
+  tick,
+  children,
+}: {
+  pct: number;
+  pacePct: number | null;
+  color: string;
+  track: string;
+  tick: string;
+  children: React.ReactNode;
+}) {
+  const size = 118;
+  const stroke = 12;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} />
+        {pacePct != null && (
+          <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tick} strokeWidth={stroke + 5} strokeDasharray={`2.5 ${c}`} strokeDashoffset={-c * pacePct} />
+        )}
+      </Svg>
+      <View style={StyleSheet.absoluteFill}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
+      </View>
+    </View>
+  );
+}
+
+function makeStyles(colors: Palette) {
+  return StyleSheet.create({
+    hero: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    big: { fontFamily: font.headingSemibold, fontSize: 24, color: colors.text },
+    small: { fontSize: 11.5, color: withAlpha(colors.text, 0.6) },
+    status: { fontFamily: font.headingSemibold, fontSize: 17, color: colors.text },
+    note: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
+    tiles: { flexDirection: 'row', gap: 6 },
+    tile: { flex: 1, padding: 8, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.05) },
+    tileValue: { fontFamily: font.headingSemibold, fontSize: 16, color: colors.text },
+    tileLabel: { fontSize: 11, color: withAlpha(colors.text, 0.6) },
+    goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.08) },
+    chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: withAlpha(colors.accent, 0.18) },
+    chipText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
+    rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    label: { fontSize: 11.5, fontFamily: font.headingSemibold, letterSpacing: 0.5, color: withAlpha(colors.text, 0.6) },
+    bars: { flexDirection: 'row', gap: 3 },
+    barCol: { flex: 1, alignItems: 'center', gap: 3 },
+    barBox: { height: 80, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
+    bar: { width: '70%', borderTopLeftRadius: 4, borderTopRightRadius: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
+    target: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: withAlpha(colors.text, 0.35) },
+    month: { fontSize: 10, color: withAlpha(colors.text, 0.55) },
+    together: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
+    person: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    name: { width: 72, fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    track: { flex: 1, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08) },
+    fill: { height: '100%', borderRadius: 4 },
+    tick: { position: 'absolute', top: -3, width: 2, height: 13, borderRadius: 1, marginLeft: -1 },
+    miles: { width: 48, textAlign: 'right', fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
+    scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+    moment: { width: '100%', maxWidth: 360, borderRadius: 20, padding: 22, backgroundColor: '#1f1b3d', alignItems: 'center', gap: 10 },
+    momentDay: { fontSize: 11, letterSpacing: 1, color: 'rgba(255,255,255,0.7)', fontFamily: font.headingSemibold },
+    momentBig: { fontSize: 52, fontFamily: font.headingSemibold, color: '#c9c0fa', letterSpacing: -1 },
+    momentLine: { fontSize: 16, fontFamily: font.headingSemibold, color: '#fff', textAlign: 'center' },
+    medalRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    medal: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#e3b64a', alignItems: 'center', justifyContent: 'center' },
+    medalName: { fontSize: 14, fontFamily: font.headingSemibold, color: '#fff' },
+    medalSub: { fontSize: 12, color: 'rgba(255,255,255,0.75)' },
+    momentBtn: { flex: 1, paddingVertical: 11, borderRadius: 12, alignItems: 'center' },
+    momentBtnText: { fontSize: 14, fontFamily: font.headingSemibold, color: '#fff' },
+  });
+}

@@ -143,6 +143,9 @@ export interface Challenge {
   // by hand up to handMilesCap a person a day (null: phone miles only).
   distancePerPerson?: boolean;
   handMilesCap?: number | null;
+  // Extended distance (0423): a miles challenge with each person's own goal
+  // that runs up to a year; its card is ExtendedDistanceCard.
+  extended?: boolean;
   // A miles challenge counting logged workouts (0307): walks, runs and
   // hikes only (true, the default) or rides too. The creator's choice.
   milesOnFoot?: boolean;
