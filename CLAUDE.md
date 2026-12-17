@@ -2731,7 +2731,7 @@ pings sound with the phone locked), expo-screen-capture (no screenshots of a
 Bone Pile pile, `HAS_SCREEN_GUARD`), Health Connect's
 WRITE_ACTIVE_CALORIES_BURNED (`HAS_CALORIES_WRITE`; the Play Console's Health
 Connect declaration needs it added), and the opening screen: the paw H on navy
-(`expo-splash-screen` in app.json's plugins, `assets/splash-icon.png`, 280 wide,
+(`expo-splash-screen` in app.json's plugins, `assets/splash-icon.png`, 440 wide so the paw is about 155 points across; Steve: "the Paw be larger",
 #161826), with the paw H home screen icon. Each of these is gated on the
 version, so phones on 1.3.0 that get the same updates never touch them.
 
