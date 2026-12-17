@@ -1176,7 +1176,10 @@ export function CreateScreen({
   const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !global;
   // Extended distance (0423): made at Create's usual length (a community one
   // up to 31 days, a friends' one 45), then extendedSetup stretches it.
-  const extActive = milesOnly && extOn;
+  // Globals too (0430; Steve, Dec 2026: "Add Extended distance to Globals",
+  // for 2,027 in 2027): the switch shows for any miles Distance.
+  const extAllowed = draftType === 'distance' && distanceGoalUnit === 'miles';
+  const extActive = extAllowed && extOn;
   const extSpan = extendedSpan(extLength, crowd ? globalStartsAt : startsAtFor(startOption), extPickDays);
   const extGoalUnit = Math.max(0, Math.min(99999, Number(extGoalText) || 0));
   const extGoalMi = km ? kmGoal(extGoalUnit) : extGoalUnit;
@@ -1184,6 +1187,9 @@ export function CreateScreen({
   useEffect(() => {
     if (!extActive) return;
     setMilesEach(true);
+    // Goals each: no group map or world tour.
+    setPoolCourseId(null);
+    setWorldPick(false);
     setLength(String(Math.min(extSpan.days, community ? 31 : 45)));
     setDistanceGoalMi(Math.max(10, Math.min(1000, extGoalMi || 10)));
   }, [extActive, extSpan.days, community, extGoalMi]);
@@ -1303,6 +1309,16 @@ export function CreateScreen({
           courseId: isJourney ? course.id : isDistance && distanceGoalUnit === 'miles' ? (poolCourseId ?? undefined) : undefined,
           distanceSource: isDistance && distanceGoalUnit === 'miles' ? distanceSource : undefined,
         });
+        // Extended distance (0430): its real length, the goal each and its
+        // first day, before anyone sees it; a failure takes it back down.
+        if (extActive) {
+          try {
+            await extendedSetup(globalId, extSpan.days, extGoalMi, extSpan.startDay);
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
         // Count Move points (0289), when it's on: right away, before
         // anyone joins. A failure takes it back down.
         if (moveEligible && stepCountsMove) {
@@ -2640,7 +2656,7 @@ export function CreateScreen({
           {draftType === 'distance' && (
             <View style={styles.huntBlock}>
               <View style={styles.huntBlockHeader}>
-                <Text style={styles.huntBlockLabel}>{milesOnly && milesEach ? 'Each person’s goal' : 'Group target'}</Text>
+                <Text style={styles.huntBlockLabel}>{(milesOnly && milesEach) || extActive ? 'Each person’s goal' : 'Group target'}</Text>
                 <Text style={styles.huntBlockValue}>
                   {extActive ? fmtDist(extGoalMi, { whole: true }) : distanceGoalUnit === 'miles' ? fmtDist(distanceGoalMi, { whole: true }) : `${distanceGoalSteps.toLocaleString()} steps`}
                 </Text>
@@ -2680,7 +2696,7 @@ export function CreateScreen({
                   thumbTintColor={colors.accent}
                 />
               )}
-              {milesOnly && (
+              {extAllowed && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.fieldLabel}>Extended distance</Text>
@@ -2779,7 +2795,7 @@ export function CreateScreen({
                   </Text>
                 </View>
               )}
-              {draftType === 'distance' && distanceGoalUnit === 'miles' && !(milesOnly && milesEach) && (
+              {draftType === 'distance' && distanceGoalUnit === 'miles' && !(milesOnly && milesEach) && !extActive && (
                 <View style={{ gap: 8 }}>
                   <Text style={styles.fieldLabel}>{km ? 'Show the distance on a map' : 'Show the miles on a map'}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

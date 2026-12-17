@@ -1700,7 +1700,10 @@ Let's name it something like 'extended distance', so we can choose any mileage
 as well as time, with defaults to end of year, 365 days"; the Yr1-Yr6 row of
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "2,027 in 2027"): Create → Distance →
 miles → the Extended distance switch (friends', a club's and community
-challenges). How long: All of next year (the default in November and December,
+challenges, and Globals since 0430: Steve, Dec 2026, "Add Extended distance to
+Globals"; `extended_setup` takes an admin's Global, joining open to the last
+day, never a world tour, and the Global's places still paid by miles at the
+end). How long: All of next year (the default in November and December,
 starting Jan 1), To Dec 31, 365 days or Pick days (7 to 366); each person's goal
 any number (365, 500, 1,000 or the year's number, or typed). Create makes it at
 its usual length (a community one 31 days at most, a friends' one 45) and
