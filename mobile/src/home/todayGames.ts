@@ -1,3 +1,4 @@
+import type { TabKind } from '../tabs/tabColors';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '../lib/supabase';
@@ -72,17 +73,63 @@ export function orderGames<T extends { id: string }>(games: T[], prefs: Map<stri
 // users how to use this section ... Let's do that for any major changes to
 // the Today screen." Each change gets a short tour here, shown once to
 // everyone who had Today before it (a new account's first tour carries its
-// steps instead, and covers it). Add new ones at the end; never reuse an id.
+// steps instead, and covers it). Add new ones at the end, unless one should
+// come first (the list's order is the order they show); never reuse an id.
 
 export interface WhatsNewTour {
   id: string;
   // TodayTour steps: the key is a part of Today that reports where it is.
-  steps: { key: string; text: string }[];
+  // On a tour of the tab bar (`onTabs`), the key is 'tab:<id>' (tabs/tabRects.ts)
+  // and a step can have a title and chips (tabs/TabsTour.tsx).
+  steps: { key: string; text: string; title?: string; chips?: { label: string; kind: TabKind }[] }[];
+  // Points at the tab bar, not Today's parts: shown over the whole window.
+  onTabs?: boolean;
   // Only for someone with two games or more (it's about the Your games row).
   needsGames?: boolean;
 }
 
 export const WHATS_NEW: WhatsNewTour[] = [
+  {
+    // The five tabs (Steve, Dec 2026: "Let's do a what's new tour"; Tour1-Tour3
+    // on the design canvas). First in the list, so it's the next one anyone
+    // who knew the old tabs sees.
+    id: 'tabs-2026-12',
+    onTabs: true,
+    steps: [
+      {
+        key: 'tab:move',
+        title: 'Move and Fast have their own tab',
+        text: 'Record a walk, count reps, log a workout, Goals and Stats. Your fast is on its other side: flip Move | Fast at the top.',
+        chips: [
+          { label: '⚡ Move', kind: 'move' },
+          { label: '⏱ Fast', kind: 'fast' },
+        ],
+      },
+      {
+        key: 'tab:together',
+        title: 'Friends and Clubs are one tab',
+        text: 'Together holds Friends, Clubs, Community challenges and Pack Activities. And Challenges is called Games now.',
+        chips: [
+          { label: 'Friends', kind: 'together' },
+          { label: 'Clubs', kind: 'together' },
+          { label: 'Community', kind: 'together' },
+          { label: 'Pack', kind: 'together' },
+          { label: '🏆 Games', kind: 'games' },
+        ],
+      },
+      {
+        key: 'tab:hound',
+        title: 'You is now Hound',
+        text: 'Your hound, its level and XP, your Bones and what feeds it today. Badges, your look and Settings are there too.',
+        chips: [
+          { label: 'Level & XP', kind: 'hound' },
+          { label: '🦴 Bones', kind: 'hound' },
+          { label: 'Badges', kind: 'hound' },
+          { label: 'Settings', kind: 'hound' },
+        ],
+      },
+    ],
+  },
   {
     id: 'games-2026-12',
     needsGames: true,

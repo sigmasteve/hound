@@ -2908,6 +2908,16 @@ Together's sides, and You is Hound.
 - Admin: Time in Hound names each tab and side (`tabArea`: Today, Move, Fast,
   Games, "Together · Clubs" ..., Hound), so its card shows where time goes in
   the new tabs; older visits keep the old names.
+- What's new (`tabs-2026-12`, first in `WHATS_NEW`; Steve: "Build the tour as
+  drawn", Tour1-Tour3 on the design canvas): three steps, Move & Fast,
+  Together (with "Challenges is called Games now") and Hound, each with a
+  title and chips. A tour with `onTabs` points at the tab bar, not at Today's
+  parts: the bar measures each tab in the window (`tabs/tabRects.ts`, keys
+  'tab:<id>') and Today shows it as `TabsTour`, a full-window overlay, the tab
+  glowing in its colour and your hound just above the bar; tapping the tab is
+  Next. The same rules as every What's new (once per person, one per open, not
+  on the quiet first day, covered by a new account's first tour) and the same
+  counts on Admin.
 - A new screen that belongs on a tab goes on its side with `embedded` (no
   Back row, no SafeArea top: the top bar and the tab bar are there); a new
   tab name in a push or link joins `tabTarget`.

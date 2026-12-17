@@ -43,6 +43,8 @@ import { friendsOnCourse, getMyJourney, type MyJourney } from '../journeys/journ
 import { JourneyTile } from '../journeys/JourneyTile';
 import { HolidayProvider } from '../holiday/HolidayContext';
 import { TodayTour, type TourRect, type TourStep } from '../home/TodayTour';
+import { TabsTour } from '../tabs/TabsTour';
+import { useTabRects } from '../tabs/tabRects';
 import { getTodayTour, noteTodayTour } from '../onboarding/welcomeApi';
 import { isFreshStart, markFreshStart, useFreshStart } from '../onboarding/freshStart';
 import { HolidayHeader, HolidayParticles } from '../holiday/HolidayDecor';
@@ -3622,7 +3624,11 @@ export function HomeScreen({
   // One tour per open: the next waits for Hound to come back to the front.
   useWhatsNewOpen();
   const wnTour = wnCandidate;
-  const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => tourRects[st.key]) : [];
+  // A tour of the tab bar (the five tabs) points at the tabs, measured in the
+  // window by the bar (tabs/tabRects.ts), not at Today's parts.
+  const tabRects = useTabRects();
+  const wnRects: Record<string, TourRect> = wnTour?.onTabs ? tabRects : tourRects;
+  const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => wnRects[st.key]) : [];
   const wnShowing =
     !!wnTour &&
     !freshStart &&
@@ -3635,7 +3641,7 @@ export function HomeScreen({
     (!wnTour.needsGames || (challengeCounts?.active ?? 0) >= 2) &&
     scrollSize.h > 0 &&
     wnAt < wnSteps.length;
-  const wnRect = wnShowing ? tourRects[wnSteps[wnAt].key] : null;
+  const wnRect = wnShowing ? wnRects[wnSteps[wnAt].key] : null;
   useEffect(() => {
     if (!wnShowing || !wnRect || !wnTour) return;
     if (wnShown.current !== wnTour.id) {
@@ -3643,14 +3649,14 @@ export function HomeScreen({
       markWhatsNewShown(wnTour.id);
       noteWhatsNew(wnTour.id, 'shown');
     }
-    scrollRef.current?.scrollTo({ y: Math.max(0, wnRect.y - 90), animated: true });
+    if (!wnTour.onTabs) scrollRef.current?.scrollTo({ y: Math.max(0, wnRect.y - 90), animated: true });
   }, [wnShowing, wnAt, wnRect?.y]); // eslint-disable-line react-hooks/exhaustive-deps
   const wnFinish = (what: 'done' | 'skip') => {
     if (!wnTour) return;
     noteWhatsNew(wnTour.id, what, what === 'skip' ? wnAt + 1 : undefined);
     setWhatsNew((w) => w.filter((id) => id !== wnTour.id));
     setWnAt(0);
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    if (!wnTour.onTabs) scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
   const wnNext = () => (wnAt >= wnSteps.length - 1 ? wnFinish('done') : setWnAt((i) => i + 1));
 
@@ -4354,7 +4360,10 @@ export function HomeScreen({
       {tourShowing && tourRect && (
         <TodayTour steps={tourSteps} at={tourAt} rect={tourRect} contentW={scrollSize.w} contentH={scrollSize.h} kennel={kennel} onNext={tourNext} onSkip={tourSkip} />
       )}
-      {wnShowing && wnRect && (
+      {wnShowing && wnRect && wnTour?.onTabs && (
+        <TabsTour steps={wnTour.steps} at={wnAt} rect={wnRect} kennel={kennel} onNext={wnNext} onSkip={() => wnFinish('skip')} />
+      )}
+      {wnShowing && wnRect && !wnTour?.onTabs && (
         <TodayTour
           badge="New on Today"
           steps={wnSteps}
