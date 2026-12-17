@@ -4121,9 +4121,10 @@ export function ChallengeDetailScreen({
               );
             })()}
 
-          {/* 0185: its creator posts it to their clubs, while it still takes
-              new players. */}
-          {challenge.createdBy === user?.id && !finished && !community && !inviteLocked && (
+          {/* 0185: its creator posts it to their clubs. Since 0422 any time
+              before it ends (club members can join until then), except a
+              Chase whose head start is over. */}
+          {challenge.createdBy === user?.id && !finished && !community && !(challenge.kind === 'hunt' && challenge.headStartDays && inviteLocked) && (
             <ShareWithClubs kind={challenge.kind} challengeId={challenge.id} />
           )}
 

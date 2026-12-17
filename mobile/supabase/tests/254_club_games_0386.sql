@@ -1,6 +1,6 @@
 -- 0386: clubs for games. A Sports club picks its games, a member starts a
 -- game for the club (a friends' game, posted with the club set, open to join
--- until day 3), the club's page shows it running, and Admin counts it.
+-- until it ends since 0422; day 3 before), the club's page shows it running, and Admin counts it.
 select plan(14);
 
 select tests.new_user('Ann') as ann \gset
@@ -39,7 +39,7 @@ select is(public.club_start_game(:'hoops', 'range', 'Again', 7, now(), null), :'
 reset role;
 select is((select club_id from public.challenges where id = :'game'), :'hoops'::uuid, 'The game belongs to the club');
 select is((select is_global from public.challenges where id = :'game'), false, 'It''s not a Global');
-select ok((select join_closes_at from public.challenges where id = :'game') <= now() + interval '3 days', 'Joining closes by day 3');
+select ok((select join_closes_at = ends_at from public.challenges where id = :'game'), 'Joining stays open until it ends (0422; it closed on day 3 before)');
 select ok(exists (select 1 from public.club_posts where club_id = :'hoops' and challenge_id = :'game'), 'It''s posted to the club');
 select ok(exists (select 1 from public.challenge_participants where challenge_id = :'game' and user_id = :'bob'), 'Its starter is in it');
 

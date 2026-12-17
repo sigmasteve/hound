@@ -5,21 +5,26 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getClubGamesOverview, type ClubGamesOverview } from '../clubs/clubsApi';
+import { getClubGamesOverview, getClubJoiningOverview, type ClubGamesOverview, type ClubJoiningOverview } from '../clubs/clubsApi';
 import { clubGameName } from '../clubs/ClubGamesPicker';
 import type { ChallengeKind } from '../challenges/types';
 
 // Admin → Overview → Fitness → Clubs for games (0386): Sports clubs and clubs
 // with games picked, the club games started (this week, ever, live), who
 // played them, by game, the games clubs pick and the clubs that start most.
-// Test accounts left out.
+// Test accounts left out. Since 0422, joining: club challenges take new
+// players until they end, so the late joins (after day 3 for a club's game, a
+// day for one posted to a club: when they'd have closed before), how many of
+// them were new to the club, and the creators who closed or reopened one.
 
 export function ClubGamesAdminCard({ onChanged }: { onChanged?: (o: ClubGamesOverview) => void }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<ClubGamesOverview | null | undefined>(undefined);
+  const [joining, setJoining] = useState<ClubJoiningOverview | null>(null);
   useFocusEffect(
     useCallback(() => {
+      getClubJoiningOverview().then(setJoining);
       getClubGamesOverview().then((d) => {
         setData(d);
         if (d) onChanged?.(d);
@@ -54,6 +59,19 @@ export function ClubGamesAdminCard({ onChanged }: { onChanged?: (o: ClubGamesOve
             {stat('ever', data.gamesEver)}
             {stat('people who played', data.playersEver)}
           </View>
+          {joining && (
+            <>
+              <Text style={styles.sub}>Joining late (open until they end, 0422)</Text>
+              <View style={styles.grid}>
+                {stat('late joins this week', joining.late7d)}
+                {stat('ever', joining.lateEver)}
+                {stat('by people new to the club', joining.lateNewMembers)}
+              </View>
+              <Text style={styles.note}>
+                {joining.openNow} open now · {joining.closedNow} closed by their maker · {joining.closes} closes, {joining.reopens} reopens
+              </Text>
+            </>
+          )}
           {data.byKind.length > 0 && (
             <>
               <Text style={styles.sub}>By game (started · players)</Text>
