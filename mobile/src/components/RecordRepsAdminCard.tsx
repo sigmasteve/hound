@@ -83,6 +83,7 @@ export function RecordRepsAdminCard({ onLoaded }: { onLoaded?: (d: RecordRepsOve
     ['Reps too shallow to count this week', `${p.shallow7d}`],
     ['Sets counted across the room', `${p.acrossSets7d}`],
     ['Sets with the barks off', `${p.quietSets7d}`],
+    ['Coach out loud (1.4.0)', `${p.voiceSets7d} sets · ${p.voicePeople7d} people · off ${p.voiceOffSets7d}`],
     ['Top exercises', p.exercises7d.length ? p.exercises7d.map((e) => `${e.exercise} ${e.sets}`).join(' · ') : '–'],
     ['Problems this week', ev.length ? ev.map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(' · ') : 'None'],
   ];

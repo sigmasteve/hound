@@ -85,6 +85,9 @@ export interface CountedSet {
   shallow?: number;
   across?: boolean;
   sounds?: boolean;
+  // 0425: said out loud (1.4.0), or the "Your hound talks" switch off;
+  // left out on a build that can't speak.
+  voice?: boolean;
 }
 
 export async function noteRepCounts(sessionId: string | null, sets: CountedSet[]): Promise<void> {
@@ -132,6 +135,9 @@ export interface RecordRepsOverview {
     shallow7d: number;
     acrossSets7d: number;
     quietSets7d: number;
+    voiceSets7d: number;
+    voiceOffSets7d: number;
+    voicePeople7d: number;
     adjustedSets7d: number;
     exercises7d: { exercise: string; sets: number; reps: number }[];
     events7d: Record<string, number>;
@@ -178,6 +184,9 @@ export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null
         shallow7d: num(p.shallow_7d),
         acrossSets7d: num(p.across_sets_7d),
         quietSets7d: num(p.quiet_sets_7d),
+        voiceSets7d: num(p.voice_sets_7d),
+        voiceOffSets7d: num(p.voice_off_sets_7d),
+        voicePeople7d: num(p.voice_people_7d),
         adjustedSets7d: num(p.adjusted_sets_7d),
         exercises7d: (p.exercises_7d ?? []).map((e: any) => ({ exercise: String(e.exercise), sets: num(e.sets), reps: num(e.reps) })),
         events7d: Object.fromEntries(Object.entries<any>(p.events_7d ?? {}).map(([k, v]) => [k, num(v)])),

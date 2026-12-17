@@ -9,7 +9,7 @@ import { BackRow } from '../components/HomeButton';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
-import { HAS_HEALTH_WRITE, HAS_POSE } from '../health/nativeBuild';
+import { HAS_HEALTH_WRITE, HAS_POSE, HAS_SPEECH } from '../health/nativeBuild';
 import { packFunModules } from '../packFun/packFunSensors';
 import { offlineEnabled } from '../offline/offlineConfig';
 import { isNetworkError, reportNetworkFailure } from '../offline/network';
@@ -112,7 +112,7 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
     if (reps > 0) {
       const before = (await getRepBests())[ex.id] ?? 0;
       keepRepBest(ex.id, reps);
-      setDone((d) => [...d, { exercise: ex.name, method, reps, adjusted, setNo: nextSetNo, coach, shallow, across, sounds: prefs.sounds, target, best: before > 0 && reps > before }]);
+      setDone((d) => [...d, { exercise: ex.name, method, reps, adjusted, setNo: nextSetNo, coach, shallow, across, sounds: prefs.sounds, voice: HAS_SPEECH ? prefs.voice : undefined, target, best: before > 0 && reps > before }]);
     }
     setPhase('rest');
   };
@@ -140,7 +140,7 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
           setResult(await finishMoveSession(session.id, minutes, false, logged));
           noteRepCounts(
             session.id,
-            done.map(({ exercise, method: m, reps, adjusted, coach: c, shallow, across, sounds }) => ({ exercise, method: m, reps, adjusted, coach: c, shallow, across, sounds })),
+            done.map(({ exercise, method: m, reps, adjusted, coach: c, shallow, across, sounds, voice }) => ({ exercise, method: m, reps, adjusted, coach: c, shallow, across, sounds, voice })),
           ).catch(() => {});
         } catch (e) {
           if (!(offlineEnabled() && isNetworkError(e))) throw e;
@@ -348,6 +348,12 @@ export function RepsScreen({ onBack }: { onBack: () => void }) {
             <Text style={[styles.body, { flex: 1 }]}>A tap you can feel on each rep</Text>
             <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={prefs.buzz} onValueChange={(v) => setPrefs({ buzz: v })} accessibilityLabel="A tap you can feel on each rep" />
           </View>
+          {HAS_SPEECH && (
+            <View style={styles.switchRow}>
+              <Text style={[styles.body, { flex: 1 }]}>Your hound talks</Text>
+              <Switch trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} value={prefs.voice} onValueChange={(v) => setPrefs({ voice: v })} accessibilityLabel="Your hound says its lines out loud" />
+            </View>
+          )}
         </View>
         <View style={styles.card}>
           <Stepper styles={styles} colors={colors} label="Sets" value={sets} min={1} max={6} onChange={setSets} />

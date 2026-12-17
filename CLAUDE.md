@@ -2094,7 +2094,9 @@ top of Move, which becomes "Your walk is recording" while one is going).
   calories once Health allows saving them (`record/calories.ts`: ACSM's walk
   and run equations from the pace and climb, a ride's MET by speed, your
   weight from Health or 75 kg; Steve, Dec 2026: Hound's runs showed 0 calories
-  in Fitness). Android would need WRITE_ACTIVE_CALORIES_BURNED in a new build.
+  in Fitness). Android saves them too from 1.4.0 (Health Connect's
+  WRITE_ACTIVE_CALORIES_BURNED, `HAS_CALORIES_WRITE`; your latest weight from
+  Health Connect when Hound may read it, else 75 kg).
   Health keeps the distance as the workout's total only, so the phone reads a
   workout's miles from its walking/running samples or else that total
   (`totalMiles` in iosProvider), and among copies of one session the one with a
@@ -2161,8 +2163,15 @@ top of Move, which becomes "Your walk is recording" while one is going).
   the count huge, the hound and its words big, the edge flashing each
   rep. After a set, the hound's verdict and the paws. Each counted set
   tells `note_rep_counts` its coach, shallow reps, across and the barks
-  (Admin → Fitness → Record & reps). Spoken lines would need recorded
-  clips (by update) or text to speech (a new build).
+  (Admin → Fitness → Record & reps). From 1.4.0 your hound says its lines out
+  loud (0425; Steve, Dec 2026: "Yes with reps coach"; expo-speech behind
+  `HAS_SPEECH`, `speakLine` in `CoachPieces.tsx`): a big line (a form tip, the
+  last reps, the goal) cuts in, a chatty one is dropped while the last is still
+  being said, emoji left out, and Hound's sound setting turns it off with every
+  other sound. "Your hound talks" on Count reps (`CoachPrefs.voice`, on by
+  default, shown only on 1.4.0); each set tells `note_rep_counts` its `voice`
+  (null on an older build), and Record & reps shows sets spoken, sets with it
+  off and the people who heard it.
 - What Hound did shows as Hound's (0320, Steve, Dec 2026: "we need to give
   folks the visibility into the things done by Hound"). Move lists the
   day's recordings first, a row each at the top of the day's list (time,
@@ -2714,11 +2723,17 @@ gate, never a top-level import):
   and Android's foreground service (Pack Activities). Health Connect's
   declaration in the Play Console needs the writes added.
 
-The next build is 1.4.0 (its version in app.json must say so: `HAS_SPEECH`
-reads it): expo-speech (spoken pace pings and, later, the race plans' coach),
-`UIBackgroundModes` audio in app.json's ios.infoPlist (so
-the pings sound with the phone locked), and expo-screen-capture (no
-screenshots of a Bone Pile pile, `HAS_SCREEN_GUARD`).
+1.4.0 (Steve, Dec 2026: "Let's build 1.4.0"; app.json says 1.4.0, and
+1.3.0 is in `scripts/also-publish.txt` until the minimum version moves):
+expo-speech (spoken pace pings, the race plans' coach and the reps coach,
+`HAS_SPEECH`), `UIBackgroundModes` audio in app.json's ios.infoPlist (so the
+pings sound with the phone locked), expo-screen-capture (no screenshots of a
+Bone Pile pile, `HAS_SCREEN_GUARD`), Health Connect's
+WRITE_ACTIVE_CALORIES_BURNED (`HAS_CALORIES_WRITE`; the Play Console's Health
+Connect declaration needs it added), and the opening screen: the paw H on navy
+(`expo-splash-screen` in app.json's plugins, `assets/splash-icon.png`, 440 wide so the paw is about 155 points across; Steve: "the Paw be larger",
+#161826), with the paw H home screen icon. Each of these is gated on the
+version, so phones on 1.3.0 that get the same updates never touch them.
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).
