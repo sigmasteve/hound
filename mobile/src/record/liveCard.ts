@@ -1,6 +1,7 @@
 import { clock, metersToMiles, paceText, type RecordKind } from './track';
 import { distanceUnit, loadDistanceUnit, toUnit, unitLong } from '../units/distance';
 import { splitLine } from './pacePings';
+import { autoStopSince } from './autoPause';
 
 // The background task that keeps the card current may start before the
 // app has read the person's unit (0351).
@@ -35,14 +36,16 @@ export interface LiveCard {
 }
 
 export function liveCard(r: ActiveRecording, url: string, now = Date.now()): LiveCard {
-  // Moving time, as recorder.ts's movingMs (not imported: it imports this).
-  const moving = Math.max(0, now - r.startedAt - r.pausedMs - (r.pausedAt != null ? now - r.pausedAt : 0));
+  // Moving time, as recorder.ts's movingMs (not imported: it imports this),
+  // auto-paused at a stop too (autoPause.ts).
+  const auto = autoStopSince(r, now);
+  const moving = Math.max(0, now - r.startedAt - r.pausedMs - (r.pausedAt != null ? now - r.pausedAt : 0) - (auto != null ? Math.max(0, now - auto) : 0));
   const p = paceText(r.kind, r.track.distanceM, moving);
   return {
     kind: r.kind,
-    word: r.pausedAt != null ? 'Paused' : KIND_WORD[r.kind],
+    word: r.pausedAt != null ? 'Paused' : auto != null ? 'Auto-paused' : KIND_WORD[r.kind],
     symbol: KIND_SYMBOL[r.kind],
-    paused: r.pausedAt != null,
+    paused: r.pausedAt != null || auto != null,
     base: now - moving,
     clock: clock(moving),
     miles: toUnit(metersToMiles(r.track.distanceM)).toFixed(2),

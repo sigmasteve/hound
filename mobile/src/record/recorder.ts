@@ -4,9 +4,11 @@ import type { HealthProvider, RoutePoint } from '../health/types';
 import { packFunModules, pedometerStepsSince } from '../packFun/packFunSensors';
 import { HAS_HEALTH_WRITE } from '../health/nativeBuild';
 import { addPoint, emptyTrack, metersToFeet, metersToMiles, thin, type RecordKind, type Track } from './track';
-import { cancelRecording, finishRecording, startRecording, type RecordFinish } from './recordApi';
+import { cancelRecording, finishRecording, noteAutoPause, startRecording, type RecordFinish } from './recordApi';
 import { syncLiveRecording } from './liveRecording';
 import { announceSplit, newSplit, type Split } from './pacePings';
+import { autoStep, autoStopSince, getAutoPausePrefs } from './autoPause';
+import { autoPauseCue } from './autoPauseCue';
 
 // A walk, run, hike or ride being recorded (0317). Kept on the phone so the
 // background location task (recordTask.ts) and the screen share it, and so
@@ -31,6 +33,15 @@ export interface ActiveRecording {
   // last one's split for Record to show.
   splitsSaid?: number;
   lastSplit?: Split | null;
+  // Auto-pause (autoPause.ts): on for this recording, the last moving fix,
+  // the stop going on (once a fix noticed it), the last fix seen, and the
+  // stops so far with their time.
+  autoPause?: boolean;
+  lastMoveAt?: number;
+  autoPausedAt?: number | null;
+  lastFix?: { at: number; lat: number; lng: number } | null;
+  autoCount?: number;
+  autoMs?: number;
 }
 
 let cache: ActiveRecording | null | undefined;
@@ -88,17 +99,35 @@ function update(fn: (r: ActiveRecording) => ActiveRecording | null): Promise<Act
   return next;
 }
 
-// Moving time so far.
+// Moving time so far: paused by hand or auto-paused at a stop, the clock stops.
 export function movingMs(r: ActiveRecording, now = Date.now()): number {
   const pausedNow = r.pausedAt != null ? now - r.pausedAt : 0;
-  return Math.max(0, now - r.startedAt - r.pausedMs - pausedNow);
+  const auto = autoStopSince(r, now);
+  return Math.max(0, now - r.startedAt - r.pausedMs - pausedNow - (auto != null ? Math.max(0, now - auto) : 0));
+}
+
+// A stop ends (a moving fix, Resume, or Auto-pause turned off): its time
+// joins the paused time, and the next point starts a new segment.
+function endStop(r: ActiveRecording, since: number, at: number): ActiveRecording {
+  const ms = Math.max(0, at - since);
+  // A wait before the first step (the GPS finding you) isn't a stop.
+  const counts = r.track.distanceM > 0;
+  return {
+    ...r,
+    pausedMs: r.pausedMs + ms,
+    autoPausedAt: null,
+    lastMoveAt: at,
+    resumeGap: true,
+    autoCount: (r.autoCount ?? 0) + (counts ? 1 : 0),
+    autoMs: (r.autoMs ?? 0) + (counts ? ms : 0),
+  };
 }
 
 export function canRecord(): boolean {
   return Platform.OS !== 'web' && !!packFunModules();
 }
 
-async function startLocation(kind: RecordKind): Promise<boolean> {
+async function startLocation(kind: RecordKind, autoPause: boolean): Promise<boolean> {
   const m = packFunModules();
   if (!m) return false;
   try {
@@ -110,7 +139,9 @@ async function startLocation(kind: RecordKind): Promise<boolean> {
     if (await m.location.hasStartedLocationUpdatesAsync(RECORD_LOCATION_TASK)) return true;
     await m.location.startLocationUpdatesAsync(RECORD_LOCATION_TASK, {
       accuracy: kind === 'walk' || kind === 'hike' ? m.location.Accuracy.High : m.location.Accuracy.BestForNavigation,
-      distanceInterval: 5,
+      // With auto-pause, a fix every second or so even standing still, so a
+      // stop shows (and reaches the lock screen) while you're stopped.
+      distanceInterval: autoPause ? 0 : 5,
       timeInterval: 3000,
       pausesUpdatesAutomatically: false,
       activityType: kind === 'ride' ? m.location.ActivityType.OtherNavigation : m.location.ActivityType.Fitness,
@@ -138,8 +169,9 @@ async function stopLocation(): Promise<void> {
   }
 }
 
-export async function beginRecording(kind: RecordKind, saveToHealth: boolean): Promise<ActiveRecording> {
-  const ok = await startLocation(kind);
+export async function beginRecording(kind: RecordKind, saveToHealth: boolean, autoPause?: boolean): Promise<ActiveRecording> {
+  const auto = autoPause ?? (await getAutoPausePrefs())[kind];
+  const ok = await startLocation(kind, auto);
   if (!ok) throw new Error('Hound needs your location to record. Allow it in Settings, then try again.');
   let s: { id: string };
   try {
@@ -157,7 +189,9 @@ export async function beginRecording(kind: RecordKind, saveToHealth: boolean): P
     resumeGap: false,
     saveToHealth: saveToHealth && HAS_HEALTH_WRITE,
     track: emptyTrack(),
+    autoPause: auto,
   };
+  r.lastMoveAt = r.startedAt;
   await AsyncStorage.setItem(KEY, JSON.stringify(r)).catch(() => {});
   emit(r);
   return r;
@@ -166,11 +200,32 @@ export async function beginRecording(kind: RecordKind, saveToHealth: boolean): P
 // From the location task (or the screen): new fixes.
 export function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> {
   let said: Split | null = null;
-  const out = update((r) => {
-    if (r.pausedAt != null) return r;
+  let cue: 'down' | 'up' | null = null;
+  const out = update((r0) => {
+    if (r0.pausedAt != null) return r0;
+    let r = r0;
     let track = r.track;
     let gap = r.resumeGap;
     for (const p of points) {
+      // Auto-pause (autoPause.ts): a stop pauses, moving again carries on,
+      // and a still fix isn't distance.
+      if (r.autoPause) {
+        const st = autoStep(r, p);
+        if (st.kind === 'still') {
+          if (st.pausedFrom != null) {
+            r = { ...r, autoPausedAt: st.pausedFrom };
+            cue = 'down';
+          }
+          r = { ...r, lastFix: { at: p.at, lat: p.lat, lng: p.lng } };
+          continue;
+        }
+        if (st.resumedFrom != null) {
+          r = { ...endStop({ ...r, track }, st.resumedFrom, p.at) };
+          gap = true;
+          cue = cue === 'down' ? null : 'up';
+        }
+        r = { ...r, lastMoveAt: p.at, lastFix: { at: p.at, lat: p.lat, lng: p.lng } };
+      }
       const before = track.points.length;
       track = addPoint(track, p, r.kind, gap);
       if (track.points.length > before) gap = false;
@@ -188,16 +243,55 @@ export function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> 
   });
   return out.then((r) => {
     if (said) announceSplit(said).catch(() => {});
+    if (cue && r) autoPauseCue(cue, r.kind).catch(() => {});
     return r;
   });
 }
 
+// Pause by hand: a stop already going on is where the pause starts. Its cue
+// (the chime and, from 1.4.0, "Run paused") unless it was auto-paused already.
 export function pauseRecording(): Promise<ActiveRecording | null> {
-  return update((r) => (r.pausedAt != null ? r : { ...r, pausedAt: Date.now() }));
+  let cue = false;
+  return update((r) => {
+    if (r.pausedAt != null) return r;
+    const now = Date.now();
+    const since = autoStopSince(r, now);
+    cue = since == null;
+    return { ...r, pausedAt: since ?? now, autoPausedAt: null };
+  }).then((r) => {
+    if (cue && r) autoPauseCue('down', r.kind).catch(() => {});
+    return r;
+  });
 }
 
-export function resumeRecording(): Promise<ActiveRecording | null> {
-  return update((r) => (r.pausedAt == null ? r : { ...r, pausedMs: r.pausedMs + (Date.now() - r.pausedAt), pausedAt: null, resumeGap: true }));
+// Resume by hand: from a pause, or from an auto-pause before you move. Its
+// cue ("Run resumed"), but not when Finish resumes it to save (`quiet`).
+export function resumeRecording(quiet = false): Promise<ActiveRecording | null> {
+  let cue = false;
+  return update((r) => {
+    const now = Date.now();
+    if (r.pausedAt == null) {
+      const since = autoStopSince(r, now);
+      cue = since != null;
+      return since != null ? endStop(r, since, now) : r;
+    }
+    cue = true;
+    return { ...r, pausedMs: r.pausedMs + (now - r.pausedAt), pausedAt: null, resumeGap: true, autoPausedAt: null, lastMoveAt: now };
+  }).then((r) => {
+    if (cue && !quiet && r) autoPauseCue('up', r.kind).catch(() => {});
+    return r;
+  });
+}
+
+// Auto-pause on or off for this recording (the chip on Record). Off during a
+// stop ends the stop now.
+export function setRecordingAutoPause(on: boolean): Promise<ActiveRecording | null> {
+  return update((r) => {
+    const now = Date.now();
+    const since = autoStopSince(r, now);
+    const base = since != null && !on ? endStop(r, since, now) : r;
+    return { ...base, autoPause: on, lastMoveAt: on ? now : base.lastMoveAt, autoPausedAt: on ? null : base.autoPausedAt };
+  });
 }
 
 export async function discardRecording(): Promise<void> {
@@ -220,6 +314,10 @@ export interface FinishedRecording extends RecordFinish {
   points: RoutePoint[];
   segStarts: number[];
   healthSaved: boolean;
+  // Auto-pause: on for it, and the stops with their time.
+  autoPause: boolean;
+  autoCount: number;
+  autoMs: number;
 }
 
 // Stop the GPS, save to Health (when asked and allowed), then to Hound. If
@@ -228,10 +326,15 @@ export interface FinishedRecording extends RecordFinish {
 export async function finishActiveRecording(health: HealthProvider): Promise<FinishedRecording> {
   const r0 = await getActiveRecording();
   if (!r0) throw new Error('Nothing is being recorded.');
-  const r = r0.pausedAt != null ? ((await resumeRecording()) ?? r0) : r0;
+  const r = r0.pausedAt != null ? ((await resumeRecording(true)) ?? r0) : r0;
   await stopLocation();
   const endedAt = Date.now();
   const moving = movingMs(r, endedAt);
+  // A stop going on at the finish is a stop too.
+  const ending = autoStopSince(r, endedAt);
+  const lastStop = ending != null && r.track.distanceM > 0 ? endedAt - ending : 0;
+  const autoCount = (r.autoCount ?? 0) + (lastStop > 0 ? 1 : 0);
+  const autoMs = (r.autoMs ?? 0) + lastStop;
   const start = new Date(r.startedAt);
   let steps: number | null = null;
   if (r.kind !== 'ride') {
@@ -253,6 +356,8 @@ export async function finishActiveRecording(health: HealthProvider): Promise<Fin
     route: thin(r.track.points).map((p) => [Math.round(p.lat * 1e5) / 1e5, Math.round(p.lng * 1e5) / 1e5] as [number, number]),
     healthSaved,
   });
+  // For Admin (0426): auto-pause on or off, and its stops.
+  noteAutoPause(r.sessionId, !!r.autoPause, autoCount, autoMs).catch(() => {});
   await update(() => null);
   return {
     ...res,
@@ -266,6 +371,9 @@ export async function finishActiveRecording(health: HealthProvider): Promise<Fin
     points: r.track.points,
     segStarts: r.track.segStarts,
     healthSaved,
+    autoPause: !!r.autoPause,
+    autoCount,
+    autoMs,
   };
 }
 
