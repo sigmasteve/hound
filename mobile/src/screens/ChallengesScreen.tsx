@@ -524,7 +524,8 @@ export function ChallengesScreen({
     <View style={{ flex: 1 }}>
       <View style={styles.top}>
         <View style={styles.header}>
-          <Text style={text.h2}>Challenges</Text>
+          {/* Challenges became Games (the five tabs, Dec 2026). */}
+          <Text style={text.h2}>Games</Text>
           <Button label="New challenge" variant="primary" small icon={<PlusCircleIcon size={14} color={color.accent} />} onPress={onCreate} />
         </View>
         <ChallengeTabs

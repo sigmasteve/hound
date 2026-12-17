@@ -113,6 +113,7 @@ export function FastingScreen({
   onPlayGame,
   onOpenGamesBoard,
   openLadder,
+  embedded = false,
 }: {
   onBack: () => void;
   // Opened from Today's streak pill (0415): the whole ladder.
@@ -123,6 +124,9 @@ export function FastingScreen({
   onOpenGamesBoard?: () => void;
   // A Hound Fasting club you're not in yet (0262).
   onOpenClub?: (clubId: string) => void;
+  // Fast, the other side of the Move tab (tabs/MoveTab.tsx): no Back row,
+  // only the open fast's plan when there is one.
+  embedded?: boolean;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -846,17 +850,25 @@ export function FastingScreen({
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <View style={styles.top}>
-        <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
-          <ArrowLeftIcon size={20} color={colors.accentActive} />
-        </Pressable>
-        <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Fasting</Text>
-        <Pressable onPress={() => setSheet('plan')} disabled={!open} hitSlop={10} accessibilityRole={open ? 'button' : undefined}>
-          <Text style={[styles.small, { minWidth: 20, textAlign: 'right' }, open && { color: colors.accentActive }]}>{open ? planLabel(open.goalHours) : ''}</Text>
-        </Pressable>
-        <HomeButton />
-      </View>
+    <SafeAreaView style={styles.root} edges={embedded ? [] : ['top', 'bottom']}>
+      {!embedded ? (
+        <View style={styles.top}>
+          <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+            <ArrowLeftIcon size={20} color={colors.accentActive} />
+          </Pressable>
+          <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Fasting</Text>
+          <Pressable onPress={() => setSheet('plan')} disabled={!open} hitSlop={10} accessibilityRole={open ? 'button' : undefined}>
+            <Text style={[styles.small, { minWidth: 20, textAlign: 'right' }, open && { color: colors.accentActive }]}>{open ? planLabel(open.goalHours) : ''}</Text>
+          </Pressable>
+          <HomeButton />
+        </View>
+      ) : open ? (
+        <View style={[styles.top, { justifyContent: 'flex-end', paddingVertical: 0 }]}>
+          <Pressable onPress={() => setSheet('plan')} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Plan ${planLabel(open.goalHours)}. Change it`}>
+            <Text style={[styles.small, { color: colors.accentActive }]}>Plan {planLabel(open.goalHours)} ›</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <OfflineStrip cacheKeys={['fasting:my']} />
       <ScrollView contentContainerStyle={styles.body0}>
         {!me && !error && <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}

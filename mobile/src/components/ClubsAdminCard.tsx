@@ -62,7 +62,7 @@ export function ClubsAdminCard({ onChanged }: { onChanged?: (o: ClubsOverview) =
   };
 
   const remove = (id: string, name: string) => {
-    Alert.alert(`Take down ${name}?`, 'It leaves everyone’s Clubs tab and search, and its code stops working. Its challenges carry on.', [
+    Alert.alert(`Take down ${name}?`, 'It leaves everyone’s Together tab and search, and its code stops working. Its challenges carry on.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Take it down', style: 'destructive', onPress: () => adminRemoveClub(id, 'removed by Hound').then(load).catch(() => {}) },
     ]);
@@ -140,7 +140,7 @@ export function ClubsAdminCard({ onChanged }: { onChanged?: (o: ClubsOverview) =
             />
             <ToggleRow
               label="Popular community challenges"
-              note={data.config.communityListOn ? 'On: listed on the Clubs tab' : 'Off: only featured ones are listed'}
+              note={data.config.communityListOn ? 'On: listed on Together → Clubs' : 'Off: only featured ones are listed'}
               value={data.config.communityListOn}
               onChange={(v) => set({ community_list_on: v })}
             />

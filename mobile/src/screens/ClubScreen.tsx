@@ -177,7 +177,7 @@ export function ClubScreen({
   const shareInvite = () => {
     if (!club?.code) return;
     Share.share({
-      message: `Join ${club.name} on Hound: ${codeLink(club.code)} (or enter club code ${formatClubCode(club.code)} on the Clubs tab)`,
+      message: `Join ${club.name} on Hound: ${codeLink(club.code)} (or enter club code ${formatClubCode(club.code)} on Together → Clubs)`,
     }).catch(() => {});
   };
 
@@ -234,7 +234,7 @@ export function ClubScreen({
         onPress: () =>
           Alert.alert(
             `Delete ${club.name}?`,
-            `It closes for everyone${others ? ` (${others} other ${others === 1 ? 'member' : 'members'} will be told)` : ''}: it leaves the Clubs tab and search, and its code stops working. Challenges already posted to it carry on. This can’t be undone.`,
+            `It closes for everyone${others ? ` (${others} other ${others === 1 ? 'member' : 'members'} will be told)` : ''}: it leaves Together → Clubs and search, and its code stops working. Challenges already posted to it carry on. This can’t be undone.`,
             [
               { text: 'Keep it', style: 'cancel' },
               {

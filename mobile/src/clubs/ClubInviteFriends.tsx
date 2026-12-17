@@ -36,7 +36,7 @@ export function ClubInviteFriends({ clubId, clubName }: { clubId: string; clubNa
       const n = await inviteToClub(clubId, picked);
       setPicked([]);
       load();
-      Alert.alert('Invited', n === 1 ? `They’ll get a push and an invite to ${clubName} on their Clubs tab.` : `${n} friends will get a push and an invite to ${clubName} on their Clubs tab.`);
+      Alert.alert('Invited', n === 1 ? `They’ll get a push and an invite to ${clubName} on their Together tab.` : `${n} friends will get a push and an invite to ${clubName} on their Together tab.`);
     } catch (e) {
       Alert.alert('Couldn’t invite them', e instanceof Error ? e.message : 'Try again.');
     } finally {

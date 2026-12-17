@@ -86,6 +86,12 @@ function remember(patch: Partial<HoundInputs>): void {
   ).catch(() => {});
 }
 
+// Today's goals as Today last scored them (the Hound tab's What feeds your
+// hound; Today opens first, so this is usually there).
+export function houndProgressNow(): HoundInputs['progress'] {
+  return inputs.progress;
+}
+
 // Merges what changed and reschedules shortly after, so a burst of
 // updates during one Home load schedules once.
 export function updateHound(patch: Partial<HoundInputs>): void {

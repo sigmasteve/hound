@@ -3,12 +3,12 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { newId } from '../offline/outbox';
-import type { MainTab } from '../navigation/types';
 
 // Time in Hound (0310_time_in_app.sql; Steve, Dec 2026). A visit runs from
 // Hound coming to the front until it goes to the background. Its seconds
-// are split by where they were spent: Main's tab (Today, Challenges,
-// Clubs, Friends, You) or the screen opened over it, by its route name
+// are split by where they were spent: Main's tab (Today, Move, Fast, Games,
+// Together · Friends / Clubs / Community / Pack, Hound; tabArea in
+// tabs/mainTabs.ts) or the screen opened over it, by its route name
 // (Fasting, ChallengeDetail...). Under 3 s is dropped and over 30 min
 // capped (the parts scaled down to match), so a phone left open isn't
 // hours. Visits are kept on the phone and sent in a batch the next time
@@ -18,7 +18,6 @@ import type { MainTab } from '../navigation/types';
 const MIN_SECS = 3;
 const MAX_SECS = 1800;
 const KEEP = 300;
-const TAB_NAMES: Record<MainTab, string> = { home: 'Today', challenges: 'Challenges', clubs: 'Clubs', friends: 'Friends', you: 'You' };
 
 interface Visit {
   id: string;
@@ -29,11 +28,11 @@ interface Visit {
 }
 
 let route: string | null = null;
-let tab: MainTab = 'home';
+let tab = 'Today';
 let open: { id: string; at: number; parts: Record<string, number>; area: string; since: number } | null = null;
 let flushing = false;
 
-const areaNow = () => (route == null || route === 'Main' ? TAB_NAMES[tab] : route);
+const areaNow = () => (route == null || route === 'Main' ? tab : route);
 
 // Credit the time since the last change to where it was spent.
 function credit(now: number) {
@@ -61,8 +60,8 @@ export function noteRoute(name: string | undefined) {
   if (open) open.area = areaNow();
 }
 
-// Main's tab (MainScreen).
-export function noteTab(next: MainTab) {
+// Main's tab, by its area's name (MainScreen, tabArea).
+export function noteTab(next: string) {
   if (next === tab) return;
   credit(Date.now());
   tab = next;

@@ -52,6 +52,8 @@ export function ClubsScreen({
   onOpenPackFun,
   onStartPackFun,
   onSeeAll,
+  part: shownPart,
+  onCommunityNew,
 }: {
   onOpenClub: (clubId: string) => void;
   onStartClub: () => void;
@@ -63,10 +65,16 @@ export function ClubsScreen({
   onStartPackFun: () => void;
   // Your clubs, all of them (0407).
   onSeeAll: () => void;
+  // On the Together tab (tabs/TogetherTab.tsx) its switch picks the part, so
+  // this screen's own switch and the Pack Activities card (Pack has its own
+  // side) don't show, and the community challenges' new count goes up to it.
+  part?: 'clubs' | 'community';
+  onCommunityNew?: (n: number) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [part, setPart] = useState<'clubs' | 'community'>('clubs');
+  const [ownPart, setPart] = useState<'clubs' | 'community'>('clubs');
+  const part = shownPart ?? ownPart;
   const [status, setStatus] = useState<ClubStatus | null>(null);
   // Your clubs with what's going on in each, and the new public clubs (0407).
   const [tab, setTab] = useState<ClubsTab | null>(null);
@@ -86,6 +94,10 @@ export function ClubsScreen({
   const [searchKey, setSearchKey] = useState(0);
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [community, setCommunity] = useState<{ featured: CommunityListing[]; popular: CommunityListing[]; newCount: number } | null>(null);
+  useEffect(() => {
+    if (community) onCommunityNew?.(community.newCount);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [community?.newCount]);
   // Opening Community challenges: its new ones are seen, and the tab's
   // badge clears (0306). Kept in the list for this visit.
   useEffect(() => {
@@ -258,6 +270,7 @@ export function ClubsScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      {!shownPart && (
       <SegmentedControl
         options={[
           { value: 'clubs', label: 'Clubs' },
@@ -268,6 +281,7 @@ export function ClubsScreen({
         value={part}
         onChange={setPart}
       />
+      )}
 
       {part === 'clubs' && (
         <>
@@ -411,7 +425,7 @@ export function ClubsScreen({
           )}
 
           {/* Pack Activities under Find a club, so the clubs lead the tab (Steve, Dec 2026). */}
-          <PackActivitiesCard list={packActivities} onOpen={onOpenPackFun} onStart={onStartPackFun} />
+          {!shownPart && <PackActivitiesCard list={packActivities} onOpen={onOpenPackFun} onStart={onStartPackFun} />}
 
           <ClubJoinCard onJoined={onOpenClub} />
           <View style={styles.hintRow}>

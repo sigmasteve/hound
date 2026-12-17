@@ -2,7 +2,17 @@ import type { HorseLiveShot } from '../challenges/horseApi';
 import type { RematchDraft } from '../challenges/rematch';
 import type { ChallengeKind } from '../data/sampleData';
 
-export type MainTab = 'home' | 'challenges' | 'clubs' | 'friends' | 'you';
+// The five tabs (Steve, Dec 2026: "Build the recommended tab bar with layout
+// E"; Nav1-Nav5 on the design canvas): Today, Move (with Fast on its other
+// side), Games (Challenges before), Together (Friends and Clubs) and Hound
+// (You before). mainTabs.ts turns the old names into these.
+export type MainTab = 'home' | 'move' | 'games' | 'together' | 'hound';
+// Move's two sides, and Together's four.
+export type MoveSide = 'move' | 'fast';
+export type TogetherPart = 'friends' | 'clubs' | 'community' | 'pack';
+// What Main takes: a tab, a side of one, or a name from before (a push or a
+// link made by an older build says 'challenges', 'clubs', 'friends', 'you').
+export type MainTabParam = MainTab | MoveSide | TogetherPart | 'challenges' | 'you' | 'fasting';
 
 // The challenge screen's three tabs.
 export type ChallengeTab = 'board' | 'talk' | 'details';
@@ -11,7 +21,7 @@ export type RootStackParamList = {
   Welcome: undefined;
   Login: undefined;
   SignUp: undefined;
-  Main: { tab?: MainTab } | undefined;
+  Main: { tab?: MainTabParam } | undefined;
   // rematch: set by a finished challenge's Rematch button (see
   // src/challenges/rematch.ts) to prefill the wizard.
   // global: an admin publishing a Global Hound Challenge from Admin.

@@ -76,8 +76,11 @@ export function areaLabel(area: string): string {
   return words.map((w, i) => (i === 0 ? w : w.toLowerCase())).join(' ');
 }
 
-const TABS = new Set(['Today', 'Challenges', 'Clubs', 'Friends', 'You']);
-export const isTab = (area: string) => TABS.has(area);
+// The five tabs since Dec 2026 (Move's and Together's sides apart:
+// tabArea in tabs/mainTabs.ts) and the five before them, so older visits
+// still read as tabs.
+const TABS = new Set(['Today', 'Move', 'Fast', 'Games', 'Hound', 'Challenges', 'Clubs', 'Friends', 'You']);
+export const isTab = (area: string) => TABS.has(area) || area.startsWith('Together');
 
 export function timeInAppSummary(o: TimeInAppOverview): string {
   if (o.people7d === 0) return 'No visits recorded yet';
