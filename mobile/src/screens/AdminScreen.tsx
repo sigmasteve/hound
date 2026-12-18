@@ -109,6 +109,7 @@ import { getPackFunOverview, packFunSummary } from '../packFun/packFunApi';
 import { ClubsAdminCard, clubsSummary } from '../components/ClubsAdminCard';
 import { ClubGamesAdminCard } from '../components/ClubGamesAdminCard';
 import { ServerSpeedAdminCard } from '../components/ServerSpeedAdminCard';
+import { EmailAdminCard, emailSummary } from '../components/EmailAdminCard';
 import { serverSpeedSummary } from '../admin/serverSpeedApi';
 import { ClubsTabAdminCard } from '../components/ClubsTabAdminCard';
 import { clubGamesSummary, clubsTabSummary } from '../clubs/clubsApi';
@@ -460,6 +461,7 @@ export function AdminScreen({
   const [houndClubsLine, setHoundClubsLine] = useState<string | null>(null);
   const [clubGamesLine, setClubGamesLine] = useState<string | null>(null);
   const [serverSpeedLine, setServerSpeedLine] = useState<string | null>(null);
+  const [emailLine, setEmailLine] = useState<string | null>(null);
   const [clubsTabLine, setClubsTabLine] = useState<string | null>(null);
   const [moonLine, setMoonLine] = useState<string | null>(null);
   // The Not seeing steps fold's line (0205).
@@ -1420,6 +1422,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Daily reasons to open Hound" summary={dailyReasonsLine ?? 'The Move board check-in and its pushes'}>
                     <DailyReasonsAdminCard onChanged={(o) => setDailyReasonsLine(dailyReasonsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Emails" summary={emailLine ?? 'What Resend sends, what the rules hold back, bounced addresses'}>
+                    <EmailAdminCard onLoaded={(o) => setEmailLine(emailSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Asking for notifications" summary={pushAskLine ?? 'Who pushes reach, and each place Hound asks'}>
                     <PushAskAdminCard onChanged={(o) => setPushAskLine(pushAskSummary(o))} />

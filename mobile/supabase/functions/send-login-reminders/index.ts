@@ -145,6 +145,22 @@ function reminderBody(goals: GoalRow[], water: WaterGoalRow | undefined): string
   return `Hound hasn't seen you today. ${list} ${daily.length === 1 && !/s$/.test(list) ? 'is' : 'are'} still on the table.`;
 }
 
+// Who of these to email (0437's email_plan: push first, nobody quiet past
+// Admin's days, bounced addresses, test accounts, the daily cap). Without the
+// migration yet, everyone as before.
+async function planEmails(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  kind: string,
+  users: string[],
+  pushReach: string[],
+): Promise<{ send: Set<string>; winback: Set<string> }> {
+  if (users.length === 0) return { send: new Set(), winback: new Set() };
+  const { data, error } = await supabase.rpc('email_plan', { p_kind: kind, p_users: users, p_push: pushReach });
+  if (error || !data) return { send: new Set(users), winback: new Set() };
+  return { send: new Set<string>(data.send ?? []), winback: new Set<string>(data.winback ?? []) };
+}
+
 async function sendPushBatch(messages: { to: string; body: string }[]): Promise<void> {
   if (messages.length === 0) return;
   const payload = messages.map(({ to, body }) => ({ to, title: 'Hound', body, sound: 'default' }));
@@ -162,17 +178,21 @@ async function sendPushBatch(messages: { to: string; body: string }[]): Promise<
   }
 }
 
-async function sendReminderEmail(resendApiKey: string, name: string, email: string, body: string): Promise<void> {
+// A winback (0437) is for someone who's been away a week or more: once a
+// week for a few weeks, not every night.
+const WINBACK_BODY = "It's been a while. Your hound's still here, and your goals are waiting whenever you are.";
+
+async function sendReminderEmail(resendApiKey: string, name: string, email: string, body: string, winback = false): Promise<void> {
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: 'Hound <reminders@houndchallenge.net>',
       to: [email],
-      subject: "Hound hasn't seen you today",
+      subject: winback ? 'Hound misses you' : "Hound hasn't seen you today",
       html:
         `<p>Hey ${escapeHtml(oneLine(name))},</p>` +
-        `<p>${escapeHtml(body)}</p>` +
+        `<p>${escapeHtml(winback ? WINBACK_BODY : body)}</p>` +
         `<p><a href="${HOUND_SIGNUP_URL}">Open Hound</a></p>`,
     }),
   }).catch(() => {
@@ -288,13 +308,25 @@ Deno.serve(async (req) => {
   const pushes: { to: string; body: string }[] = [];
   const emailSends: Promise<void>[] = [];
 
+  // Email only where it's worth it (0437): a push reaches them, they've gone
+  // quiet, the address bounced, or today's emails are used up all hold it back.
+  const pushReach = pushRecipients.filter((p) => (tokensByUser.get(p.id) ?? []).length > 0).map((p) => p.id);
+  const plan = resendApiKey
+    ? await planEmails(
+        supabase,
+        'login_reminder',
+        profiles.filter((p) => p.notify_email_enabled && p.email).map((p) => p.id),
+        pushReach,
+      )
+    : { send: new Set<string>(), winback: new Set<string>() };
+
   for (const profile of profiles) {
     const body = reminderBody(goalsByUser.get(profile.id) ?? [], waterByUser.get(profile.id));
     if (profile.notify_push_enabled) {
       for (const to of tokensByUser.get(profile.id) ?? []) pushes.push({ to, body });
     }
-    if (profile.notify_email_enabled && resendApiKey) {
-      emailSends.push(sendReminderEmail(resendApiKey, profile.name, profile.email, body));
+    if (resendApiKey && plan.send.has(profile.id)) {
+      emailSends.push(sendReminderEmail(resendApiKey, profile.name, profile.email, body, plan.winback.has(profile.id)));
     }
   }
 
