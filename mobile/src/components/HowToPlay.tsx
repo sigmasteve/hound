@@ -9,11 +9,14 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { supabase } from '../lib/supabase';
 
 // "How to play" for a game (0336; Steve's sister, Dec 2026: "it would be
-// good to describe how to play for some of the games"). The card shows
-// until it's closed; closing it is kept on the phone against the guide's
-// version, so it stays away until the guide changes (bump `version` when
-// the game does) and then shows once more. The ? button opens it any time.
-// Seen, closed and opened again are counted for Admin (note_howto).
+// good to describe how to play for some of the games"). The card shows once:
+// closing it (Got it or ✕), or playing on past it (Steve, Dec 2026: a player
+// tapped Play with the card up and it came back before every dunk, since she
+// never closed it), is kept on the phone against the guide's version, so it
+// stays away until the guide changes (bump `version` when the game does) and
+// then shows once more. The ? button opens it any time. Seen, closed and
+// opened again are counted for Admin (note_howto); playing past it isn't a
+// close, so Admin's closed count stays the people who tapped it.
 
 export interface HowToGuide {
   // The game: 'fetch_trail', ... (the key for the phone and Admin).
@@ -25,6 +28,14 @@ export interface HowToGuide {
 }
 
 const key = (id: string) => `hound.howto.${id}`;
+
+// Each open guide's way to stop showing for the rest of the visit, for the card
+// to call when the game moves on with it still up.
+const passers = new Map<string, () => void>();
+
+// Seen long enough to count as seen: a card that flashes past (a re-render, a
+// quick back) doesn't.
+const SEEN_MS = 1500;
 
 function note(game: string, action: 'shown' | 'closed' | 'reopened', version: number) {
   if (!supabase) return;
@@ -63,6 +74,15 @@ export function useHowToPlay(guide: HowToGuide) {
     setOpen(true);
     note(guide.id, 'reopened', guide.version);
   }, [guide.id, guide.version]);
+  // Played on past it: it's been seen, so it doesn't come back this visit (the
+  // card itself keeps it on the phone).
+  useEffect(() => {
+    const pass = () => setOpen(false);
+    passers.set(guide.id, pass);
+    return () => {
+      if (passers.get(guide.id) === pass) passers.delete(guide.id);
+    };
+  }, [guide.id]);
   return { open: open === true, close, reopen };
 }
 
@@ -70,12 +90,27 @@ export function useHowToPlay(guide: HowToGuide) {
 export function HowToPlayCard({ guide, onClose }: { guide: HowToGuide; onClose: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Gone without Got it or ✕ (the game started, or the screen closed) after
+  // being up a moment: seen, so it isn't shown again until the guide changes.
+  const closedRef = useRef(false);
+  useEffect(() => {
+    const since = Date.now();
+    return () => {
+      if (closedRef.current || Date.now() - since < SEEN_MS) return;
+      AsyncStorage.setItem(key(guide.id), String(guide.version)).catch(() => {});
+      passers.get(guide.id)?.();
+    };
+  }, [guide.id, guide.version]);
+  const close = () => {
+    closedRef.current = true;
+    onClose();
+  };
   return (
     <View style={styles.wrap} accessibilityViewIsModal>
       <View style={styles.card}>
         <View style={styles.head}>
           <Text style={styles.title}>{guide.title ?? 'How to play'}</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close how to play">
+          <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close how to play">
             <XIcon size={20} color={withAlpha(colors.text, 0.7)} />
           </Pressable>
         </View>
@@ -87,7 +122,7 @@ export function HowToPlayCard({ guide, onClose }: { guide: HowToGuide; onClose: 
             </View>
           ))}
         </ScrollView>
-        <Button label="Got it" variant="primary" block onPress={onClose} />
+        <Button label="Got it" variant="primary" block onPress={close} />
         <Text style={styles.foot}>The ? brings this back any time.</Text>
       </View>
     </View>

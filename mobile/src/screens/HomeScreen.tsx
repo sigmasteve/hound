@@ -3449,6 +3449,8 @@ export function HomeScreen({
         busy: respondingId === item.invite.id,
         onPress: () => void respondToInvite(item.invite, true, true),
         onHold: () => holdAsk(item.invite.challengeName, 'Decline', () => void respondToInvite(item.invite, false, true)),
+        onDismiss: () => void respondToInvite(item.invite, false, true),
+        dismissLabel: 'Decline',
       };
     }
     if (item.type === 'club') {
@@ -3461,9 +3463,18 @@ export function HomeScreen({
         busy: respondingClubId === item.club.challengeId,
         onPress: () => void respondToClubGame(item.club, true, true),
         onHold: () => holdAsk(item.club.challengeName, 'Not for me', () => void respondToClubGame(item.club, false, true)),
+        onDismiss: () => void respondToClubGame(item.club, false, true),
+        dismissLabel: 'Not for me',
       };
     }
     if (item.type === 'fast') {
+      const noFast = () => {
+        setRespondingFastId(item.fast.packId);
+        declineFastPack(item.fast.packId)
+          .then(loadFasting)
+          .catch(() => {})
+          .finally(() => setRespondingFastId(null));
+      };
       return {
         key: item.key,
         icon: <NeedsIcon Icon={HourglassMediumIcon} />,
@@ -3472,17 +3483,19 @@ export function HomeScreen({
         label: 'See it',
         busy: respondingFastId === item.fast.packId,
         onPress: () => onOpenAction(['FastingPack', { packId: item.fast.packId }]),
-        onHold: () =>
-          holdAsk('Fast together', 'Not now', () => {
-            setRespondingFastId(item.fast.packId);
-            declineFastPack(item.fast.packId)
-              .then(loadFasting)
-              .catch(() => {})
-              .finally(() => setRespondingFastId(null));
-          }),
+        onHold: () => holdAsk('Fast together', 'Not now', noFast),
+        onDismiss: noFast,
+        dismissLabel: 'Not now',
       };
     }
     if (item.type === 'move') {
+      const noMove = () => {
+        setRespondingFastId(item.move.packId);
+        declineMovePack(item.move.packId)
+          .then(loadMoveInvites)
+          .catch(() => {})
+          .finally(() => setRespondingFastId(null));
+      };
       return {
         key: item.key,
         icon: <NeedsIcon Icon={UsersThreeIcon} />,
@@ -3491,14 +3504,9 @@ export function HomeScreen({
         label: 'See it',
         busy: respondingFastId === item.move.packId,
         onPress: () => onOpenAction(['MoveTogether', { packId: item.move.packId }]),
-        onHold: () =>
-          holdAsk('Move together', 'Not now', () => {
-            setRespondingFastId(item.move.packId);
-            declineMovePack(item.move.packId)
-              .then(loadMoveInvites)
-              .catch(() => {})
-              .finally(() => setRespondingFastId(null));
-          }),
+        onHold: () => holdAsk('Move together', 'Not now', noMove),
+        onDismiss: noMove,
+        dismissLabel: 'Not now',
       };
     }
     return {
@@ -3510,6 +3518,8 @@ export function HomeScreen({
       busy: respondingFriendId === item.friend.friendshipId,
       onPress: () => void respondToFriendRequest(item.friend.friendshipId, true),
       onHold: () => holdAsk(item.friend.name, 'Decline', () => void respondToFriendRequest(item.friend.friendshipId, false)),
+      onDismiss: () => void respondToFriendRequest(item.friend.friendshipId, false),
+      dismissLabel: 'Decline',
     };
   });
   // Global challenges, split for the Your challenges card: ones you've

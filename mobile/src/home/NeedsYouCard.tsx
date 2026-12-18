@@ -14,8 +14,11 @@ import { sectionCard, sectionColor } from './sections';
 // that up"; Inv1 on the design canvas). Above Your day, always open, only while
 // something waits on you: invites, games in your clubs, friend requests, a pack
 // fast or Move together. Each row has its one button; holding it offers the
-// other answer. Not now hides the card till tomorrow on this phone (the Games
-// tab's count stays until each is answered).
+// other answer, and so does its ✕ in one tap. Two show at a time (Steve, Dec
+// 2026: "the Need You can take up a ton of space ... only show 2 at a time, and
+// as they click Join or 'x', the other ones can come up"), with See all for the
+// rest. Not now hides the card till tomorrow on this phone (the Games tab's
+// count stays until each is answered).
 
 export interface NeedsRow {
   key: string;
@@ -27,7 +30,13 @@ export interface NeedsRow {
   busy?: boolean;
   onPress: () => void;
   onHold?: () => void;
+  // The ✕: the other answer in one tap, and its words for screen readers.
+  onDismiss?: () => void;
+  dismissLabel?: string;
 }
+
+// Rows shown before See all.
+const SHOWN = 2;
 
 const notNowKey = (uid: string) => `hound.today.needsNotNow.${uid}`;
 const today = () => new Date().toDateString();
@@ -64,7 +73,7 @@ export function NeedsYouCard({ rows, onNotNow }: { rows: NeedsRow[]; onNotNow: (
   // Games' purple (Steve, Dec 2026: "Needs you for Games, should follow the
   // color scheme for games"); the Join buttons keep the orange that acts.
   const tint = sectionColor('games', mode);
-  const shown = all ? rows : rows.slice(0, 4);
+  const shown = all ? rows : rows.slice(0, SHOWN);
   return (
     <View style={[s.card, sectionCard('games', colors, mode)]}>
       <View style={s.head}>
@@ -89,11 +98,13 @@ export function NeedsYouCard({ rows, onNotNow }: { rows: NeedsRow[]; onNotNow: (
           busy={r.busy}
           onPress={r.onPress}
           onHold={r.onHold}
+          onDismiss={r.onDismiss}
+          dismissLabel={r.dismissLabel}
         />
       ))}
-      {rows.length > 4 && (
+      {rows.length > SHOWN && (
         <Pressable onPress={() => setAll((a) => !a)} hitSlop={6} accessibilityRole="button">
-          <Text style={s.more}>{all ? 'Show less' : `See all ${rows.length}`}</Text>
+          <Text style={s.more}>{all ? 'Show less' : `+${rows.length - SHOWN} more · See all`}</Text>
         </Pressable>
       )}
     </View>

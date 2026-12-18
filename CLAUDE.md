@@ -1635,9 +1635,11 @@ A game's screen can show a "How to play" card (0336; Steve's sister, Dec
 `HowToPlayButton`) with a short guide per game (`fetchTrail/howTo.tsx`:
 an id, a version and up to seven steps, each an icon and one short line
 of about 60 characters, so it fits over the game's view on a phone without
-scrolling). It shows until it's closed; the
-phone keeps that against the guide's version, so bump `version` when the
-game changes and everyone sees it once more. The round ? brings it back.
+scrolling). It shows once: closed (Got it or ✕), or
+played past (the card gone after 1.5 s up without a close, e.g. the game
+started; Steve, Dec 2026: a player tapped Play with it up and it came back
+before every dunk), and the phone keeps that against the guide's version, so
+bump `version` when the game changes and everyone sees it once more. The round ? brings it back.
 `note_howto` counts seen / closed / opened again per game, and each game's
 Admin card shows the line (`HowToPlayAdminLine`, or `getHowToStats` /
 `howToLine`). Fetch Trail (over the trail before a run), Kennel Lanes
@@ -3023,8 +3025,11 @@ same game posted in a club), shared by every place so they agree:
 - Today: Needs you, its own card above Your day (`home/NeedsYouCard.tsx`),
   always open, only while something waits: invites, club games, friend
   requests, a pack fast or Move together, a row each with its one button
-  (`ActRow` in `games/JoinRows.tsx`; Join opens the game) and hold for the other
-  answer (Decline, Not for me). Not now hides the card till tomorrow on this
+  (`ActRow` in `games/JoinRows.tsx`; Join opens the game), an ✕ for the other
+  answer in one tap (Decline, Not for me, Not now: `onDismiss`) and hold for it
+  with a confirm. Two rows at a time, the next coming up as one's answered, and
+  "+N more · See all" (Steve, Dec 2026: "the Need You can take up a ton of space
+  ... only show 2 at a time"). Not now hides the card till tomorrow on this
   phone. In the games' purple (Steve: "Needs you for Games, should follow the
   color scheme for games"), the buttons orange. While it shows, Your games'
   "+N more" leaves those out.
