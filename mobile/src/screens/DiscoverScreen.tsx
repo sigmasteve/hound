@@ -302,10 +302,11 @@ export function DiscoverContent({
         )}
 
         {/* The same empty line as Join's other chips. */}
-        {joinOnly && openGlobals.length === 0 && (
+        {/* Join's Games chip: All says when there's nothing to join, so an
+            empty chip only says that a search or filter missed. */}
+        {joinOnly && openGlobals.length === 0 && filtered && (
           <View style={{ gap: 4, paddingVertical: 12 }}>
-            <Text style={styles.name}>{filtered ? 'Nothing matches that.' : 'Nothing to join right now.'}</Text>
-            <Text style={styles.note}>When someone invites you, it shows here and Games gets a red count.</Text>
+            <Text style={styles.name}>Nothing matches that.</Text>
           </View>
         )}
         {joinOnly && onGoStart && (

@@ -2931,8 +2931,10 @@ has the same top, the search box and then the chips, so changing chips moves
 nothing above the list (Steve, Dec 2026: "The Games pill is the outlier, and
 moves the UI around too much"): Games is Discover's join-only list under them,
 fed by Join's search (`DiscoverContent`'s `query` / `onQuery`, its own field
-hidden), with only Filters and 3D under the chips, and every chip's empty line
-the same: "Nothing to join right now." right under the chips. Clubs your club invites, then
+hidden), with only Filters and 3D under the chips, and "Nothing to join right now."
+right under the chips on All only (Steve, Dec 2026: on the other chips "it's
+redundant to keep saying Nothing to Join"; an empty chip says only "Nothing
+matches that." when a search or filter missed). Clubs your club invites, then
 public clubs you're not in from `join_clubs_suggest` (your friends' first, then
 new this week, then ones with people near you); Community the featured and
 popular community challenges you're not in (`joinByCode`); Pack the Pack
