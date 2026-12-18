@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { BellRingingIcon, EnvelopeOpenIcon } from 'phosphor-react-native';
+import { BellRingingIcon, EnvelopeOpenIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -31,7 +31,9 @@ export const ACT_ORANGE = '#f08a24';
 const kindName = (k: string) => CHALLENGE_TYPES.find((t) => t.id === k)?.name ?? k;
 
 // One thing waiting on you: its picture, two lines, and its one button.
-// Holding it offers the other answer (Decline, Not now).
+// Holding it offers the other answer (Decline, Not now). With onDismiss, an ✕
+// beside the button gives that answer in one tap (Steve, Dec 2026: "we should
+// add an 'x' or some indicator to close it out").
 export function ActRow({
   icon,
   title,
@@ -40,6 +42,8 @@ export function ActRow({
   busy,
   onPress,
   onHold,
+  onDismiss,
+  dismissLabel,
   first,
   quiet,
 }: {
@@ -50,6 +54,9 @@ export function ActRow({
   busy?: boolean;
   onPress: () => void;
   onHold?: () => void;
+  onDismiss?: () => void;
+  // What the ✕ does, for screen readers: "Decline", "Not for me", "Not now".
+  dismissLabel?: string;
   first?: boolean;
   // A softer button (Accept a friend: not a game).
   quiet?: boolean;
@@ -88,6 +95,18 @@ export function ActRow({
           <Text style={[s.btnText, { color: quiet ? colors.text : '#1d1405' }]}>{label}</Text>
         )}
       </Pressable>
+      {onDismiss && (
+        <Pressable
+          onPress={onDismiss}
+          disabled={busy}
+          hitSlop={8}
+          style={s.x}
+          accessibilityRole="button"
+          accessibilityLabel={`${dismissLabel ?? 'Dismiss'}: ${title}`}
+        >
+          <XIcon size={15} color={withAlpha(colors.text, 0.55)} weight="bold" />
+        </Pressable>
+      )}
     </Pressable>
   );
 }
@@ -128,8 +147,11 @@ export function useJoinable(): { j: Joinable | null; reload: () => void } {
   return { j, reload };
 }
 
-// The invites and club games as rows, each with Join (hold to decline).
-// `only: 'club'` for the club strip on Together. Joining opens it.
+// The invites and club games as rows, each with Join, and a ✕ that declines at
+// once: here (Games → Join, Playing's Invited, the clubs' strip) answering is
+// intentional (Steve, Dec 2026), unlike Today's Needs you, whose ✕ only hides.
+// Holding a row asks first. `only: 'club'` for the club strip on Together.
+// Joining opens it.
 export function JoinableRows({
   place,
   j,
@@ -176,6 +198,8 @@ export function JoinableRows({
             busy={busy === i.challengeId}
             onPress={() => void run(i.challengeId, () => joinInvite(i, place), true, 'Couldn’t join')}
             onHold={() => askDecline(i.challengeName, () => declineInvite(i, place), i.challengeId)}
+            onDismiss={() => void run(i.challengeId, () => declineInvite(i, place), false, 'Couldn’t decline')}
+            dismissLabel="Decline"
           />
         );
       })}
@@ -192,6 +216,8 @@ export function JoinableRows({
             busy={busy === w.challengeId}
             onPress={() => void run(w.challengeId, () => joinClubGame(w, place), true, 'Couldn’t join')}
             onHold={() => askDecline(w.challengeName, () => declineClubGame(w, place), w.challengeId)}
+            onDismiss={() => void run(w.challengeId, () => declineClubGame(w, place), false, 'Couldn’t decline')}
+            dismissLabel="Not for me"
           />
         );
       })}
@@ -236,7 +262,7 @@ export function InvitedCard({
         </Text>
       </View>
       <JoinableRows place={place} j={j} only={only} onOpen={onOpen} />
-      <Text style={s.hint}>Hold one to decline</Text>
+      <Text style={s.hint}>✕ to decline</Text>
     </View>
   );
 }
@@ -264,5 +290,6 @@ function makeStyles(colors: Palette) {
     btnSolid: { backgroundColor: ACT_ORANGE },
     btnQuiet: { borderWidth: 1, borderColor: colors.divider },
     btnText: { fontSize: 13.5, fontFamily: font.heading },
+    x: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginLeft: -2 },
   });
 }
