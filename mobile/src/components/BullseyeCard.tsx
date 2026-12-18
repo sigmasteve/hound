@@ -122,12 +122,12 @@ export function BullseyeCard({ game, onPlay }: { game: BullseyeGame | null; onPl
             keyOf={(r) => r.userId}
             render={(r) => (
               <View style={[styles.row, r.me && styles.meRow]}>
-                <Text style={[styles.rank, r.rank === 1 && { color: '#ffd23f' }]}>{r.rank}</Text>
+                <Text style={[styles.rank, r.played && r.rank === 1 && { color: '#ffd23f' }]}>{r.played ? r.rank : '–'}</Text>
                 <Text style={styles.name} numberOfLines={1}>
                   {r.me ? 'You' : r.name}
                 </Text>
-                <Text style={styles.pts}>{fmt(r.points)}</Text>
-                <Text style={styles.best}>{r.bestEnd || '–'}</Text>
+                <Text style={styles.pts}>{r.played ? fmt(r.points) : '–'}</Text>
+                <Text style={styles.best}>{!r.played ? 'Not yet' : r.bestEnd || '–'}</Text>
               </View>
             )}
           />
