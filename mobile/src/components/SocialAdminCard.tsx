@@ -79,6 +79,32 @@ export async function getSocialOverview(): Promise<SocialOverview> {
   return parse(await call('admin_social_overview'));
 }
 
+// Seen, tapbacks, replies and deletes in chats (0435, Rd1-Rd7).
+export interface ChatExtras {
+  receiptsDefault: boolean;
+  receiptsOn: number;
+  receiptsOff: number;
+  turnedOff: number;
+  taps7d: Record<string, number>;
+  reactions7d: number;
+  replies7d: number;
+  deletedOwn7d: number;
+  removed7d: number;
+}
+function parseExtras(d: any): ChatExtras {
+  return {
+    receiptsDefault: d?.receipts_default !== false,
+    receiptsOn: n(d?.receipts_on),
+    receiptsOff: n(d?.receipts_off),
+    turnedOff: n(d?.turned_off),
+    taps7d: (d?.taps_7d ?? {}) as Record<string, number>,
+    reactions7d: n(d?.reactions_7d),
+    replies7d: n(d?.replies_7d),
+    deletedOwn7d: n(d?.deleted_own_7d),
+    removed7d: n(d?.removed_7d),
+  };
+}
+
 // The fold's line, shown without opening it.
 export function socialSummary(o: SocialOverview): string {
   const flag = o.safety.reportsOpen > 0 ? ` · ${o.safety.reportsOpen} to review` : '';
@@ -91,8 +117,13 @@ export function SocialAdminCard({ onLoaded }: { onLoaded?: (o: SocialOverview) =
   const [o, setO] = useState<SocialOverview | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [x, setX] = useState<ChatExtras | null>(null);
 
   const load = useCallback(() => {
+    // A server before 0435 has no extras: the card shows without them.
+    call('admin_chat_extras_overview')
+      .then((d) => setX(parseExtras(d)))
+      .catch(() => setX(null));
     getSocialOverview()
       .then((d) => {
         setO(d);
@@ -109,6 +140,16 @@ export function SocialAdminCard({ onLoaded }: { onLoaded?: (o: SocialOverview) =
       const d = parse(await call('admin_set_social_config', { p: patch }));
       setO(d);
       onLoaded?.(d);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not save.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setReceiptsDefault = async (on: boolean) => {
+    setBusy(true);
+    try {
+      setX(parseExtras(await call('admin_set_receipts_default', { p_on: on })));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not save.');
     } finally {
@@ -214,6 +255,35 @@ export function SocialAdminCard({ onLoaded }: { onLoaded?: (o: SocialOverview) =
           {stat(o.chats.pushOff, 'turned chat pushes off')}
         </View>
         {!!kinds && <Text style={styles.sub}>By kind: {kinds}</Text>}
+        {x && (
+          <>
+            <View style={styles.swRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Read receipts on for new people</Text>
+                <Text style={styles.sub}>
+                  “Seen” for anyone who hasn't chosen. {x.receiptsOn} have them on, {x.receiptsOff} off ({x.turnedOff} turned them off).
+                </Text>
+              </View>
+              <Switch
+                value={x.receiptsDefault}
+                disabled={busy}
+                onValueChange={setReceiptsDefault}
+                trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+                ios_backgroundColor={withAlpha(colors.text, 0.3)}
+              />
+            </View>
+            <View style={styles.stats}>
+              {stat(x.taps7d.seen_open ?? 0, '“Seen by” opened')}
+              {stat(x.taps7d.seen_nudge ?? 0, 'nudges from it')}
+              {stat(x.reactions7d, `tapbacks (${x.taps7d.double_tap ?? 0} double-taps)`)}
+            </View>
+            <View style={styles.stats}>
+              {stat(x.replies7d, 'replies')}
+              {stat(x.deletedOwn7d, `deleted by their writer (${x.taps7d.undo ?? 0} undone)`)}
+              {stat(x.removed7d, 'removed by an organizer or admin')}
+            </View>
+          </>
+        )}
         <Text style={styles.sub}>Messages are stored encrypted (AES-256, the key in Supabase Vault). Only a reported message shows here.</Text>
       </View>
 

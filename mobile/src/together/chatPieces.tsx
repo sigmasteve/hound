@@ -26,6 +26,9 @@ import {
   type SocialFriend,
   type SocialPerson,
   type SocialState,
+  getReadReceipts,
+  setReadReceipts,
+  type ReadReceipts,
 } from './socialApi';
 
 // Pieces shared by the chats inbox and a chat (0433): avatars for a person,
@@ -308,10 +311,14 @@ export function TogetherPrivacySettings() {
   const [state, setState] = useState<SocialState | null>(null);
   const [blocks, setBlocks] = useState<SocialPerson[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [receipts, setReceipts] = useState<ReadReceipts | null>(null);
 
   useEffect(() => {
     getSocialState()
       .then(setState)
+      .catch(() => {});
+    getReadReceipts()
+      .then(setReceipts)
       .catch(() => {});
     getMyBlocks()
       .then(setBlocks)
@@ -324,6 +331,18 @@ export function TogetherPrivacySettings() {
     setSaving(true);
     try {
       setState(await setShareRecordings(on));
+    } catch (e) {
+      Alert.alert('Couldn’t save that', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Read receipts (0435): both ways, so off means you see none either.
+  const seen = async (on: boolean | null) => {
+    setSaving(true);
+    try {
+      setReceipts(await setReadReceipts(on));
     } catch (e) {
       Alert.alert('Couldn’t save that', e instanceof Error ? e.message : 'Try again.');
     } finally {
@@ -350,6 +369,24 @@ export function TogetherPrivacySettings() {
         <Pressable onPress={() => share(null)} disabled={saving} hitSlop={6} accessibilityRole="button">
           <Text style={[styles.link, { color: blue }]}>Use Hound’s default</Text>
         </Pressable>
+      )}
+      {receipts && (
+        <>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <Text style={styles.label}>Send read receipts</Text>
+            <OnOffSwitch label="Send read receipts" value={receipts.on} disabled={saving} onChange={(v) => seen(v)} />
+          </View>
+          <Text style={styles.note}>
+            Friends see “Seen” when you’ve read their messages. Turn it off and they won’t, and you won’t see theirs. Hound’s default is{' '}
+            {receipts.default ? 'on' : 'off'}.
+          </Text>
+          {receipts.mine !== null && (
+            <Pressable onPress={() => seen(null)} disabled={saving} hitSlop={6} accessibilityRole="button">
+              <Text style={[styles.link, { color: blue }]}>Use Hound’s default</Text>
+            </Pressable>
+          )}
+        </>
       )}
       <View style={styles.divider} />
       <Text style={styles.label}>Blocked people</Text>
