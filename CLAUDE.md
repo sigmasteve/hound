@@ -602,7 +602,13 @@ The board is everyone at the table (0431; Steve, Dec 2026, on a 45-player Global
 Top holds the first 200 who've rolled, then everyone who's joined but not rolled (no
 place, "No rolls yet"); the card shows the top 3 and the people either side of you
 (`AroundYou`, See all) and "Board: Top, Friends, Your club ›" opens `GameBoardSheet`.
-The other newer games' Top boards still stop at 25 and you.
+The other newer games' Top boards still stop at 25 and you. Paw Slots, Long
+Shot and Bullseye do the same as Craps (0436; Steve, Dec 2026, on a 46-player
+Weekly Paw Slots: "Similar to craps, why is this leaderboard only showing 10"):
+their state's board is the first 200 and the people either side of you (it was
+the top 10), everyone who's played first, then whoever's joined but not played
+(`played` false: "–" for a place and "Not yet"), in the card's `AroundYou`
+with See all.
 Admin → Overview → Games → Hound Craps (`admin_craps_overview`: each game, rolls,
 every bet placed, won and lost, levels, where the chips came from, rebuys,
 top-ups, the perks, what was paid; the numbers to change).

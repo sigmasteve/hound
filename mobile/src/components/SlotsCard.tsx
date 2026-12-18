@@ -115,7 +115,7 @@ export function SlotsCard({
           of={team ? game.teams : game.players}
           score={game.me.coins > 0 || game.me.presses > 0 ? fmt(game.me.coins) : null}
           unit="Paw Coins"
-          empty={game.dayNo < 1 ? 'Starts soon' : 'No spins yet'}
+          empty={game.dayNo < 1 ? 'Starts soon' : 'Not yet'}
           label={live ? (team && myTeam ? `TODAY’S SPINS · THE ${teamName(game.me.team).toUpperCase()}` : 'TODAY’S SPINS') : game.over ? 'FINAL' : undefined}
           right={live ? (game.today.nextAt != null ? `next: ${fmt(Math.max(0, game.today.nextAt - game.today.steps))} to go` : game.today.left > 18 ? `${game.today.left} left` : null) : null}
         >
@@ -194,17 +194,18 @@ export function SlotsCard({
             isMe={(r) => r.me}
             keyOf={(r) => r.userId}
             render={(r) => {
-              const bones = r.rank <= places.length ? fmt(places[r.rank - 1]) : rest != null ? `${p.restMin}+` : '';
+              const bones = !r.played ? '' : r.rank <= places.length ? fmt(places[r.rank - 1]) : rest != null ? `${p.restMin}+` : '';
               return (
                 <View style={[styles.tr, r.me && styles.trMe]}>
                   <Text style={[styles.td, { width: 34, color: withAlpha(colors.text, 0.6) }]}>
-                    {r.tied ? 'T' : ''}
-                    {r.rank}
+                    {r.played ? `${r.tied ? 'T' : ''}${r.rank}` : '–'}
                   </Text>
                   <Text style={[styles.td, { flex: 1 }]} numberOfLines={1}>
                     {r.me ? 'You' : r.name}
                   </Text>
-                  <Text style={[styles.td, { width: 78, textAlign: 'right' }]}>{fmt(r.coins)}</Text>
+                  <Text style={[styles.td, { width: 78, textAlign: 'right' }, !r.played && { color: withAlpha(colors.text, 0.5), fontSize: 12 }]}>
+                    {r.played ? fmt(r.coins) : 'Not yet'}
+                  </Text>
                   <Text style={[styles.td, styles.bones, { width: 56 }]}>{bones}</Text>
                 </View>
               );
