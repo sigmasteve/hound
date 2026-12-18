@@ -47,6 +47,7 @@ import {
 } from '../notifications/pushPermission';
 import { getBoardPushEnabled, setBoardPushEnabled } from '../rank/moveBoardApi';
 import { getRivalryPushEnabled, setRivalryPushEnabled } from '../rivalries/rivalriesApi';
+import { ChatPushSwitch, TogetherPrivacySettings } from '../together/chatPieces';
 
 
 const PROVIDER_LABEL: Record<AuthProviderId, string> = {
@@ -787,6 +788,9 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
         </Card>
       )}
 
+      {/* Together (0433): sharing walks and runs, and who's blocked. */}
+      {isSupabaseConfigured && user && <TogetherPrivacySettings />}
+
       <TodaySettings featureNewest={featureNewest} onToggleFeatureNewest={toggleFeatureNewest} />
       <CelebrationSettings />
       {user && (
@@ -875,6 +879,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
               value={allEmailEnabled}
               onChange={toggleMasterEmail}
             />
+            <ChatPushSwitch />
 
             <Pressable
               style={styles.collapsibleHeader}

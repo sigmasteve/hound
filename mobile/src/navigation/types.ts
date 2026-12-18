@@ -101,6 +101,11 @@ export type RootStackParamList = {
   Record: undefined;
   // 0321: every walk, run, hike and ride recorded in Hound.
   Recordings: undefined;
+  // Together, more social (0433).
+  FriendsList: undefined;
+  SocialRecording: { sessionId: string; comment?: boolean };
+  Chats: { newChat?: boolean } | undefined;
+  Chat: { chatId: string };
   // 0404: training for a race: the plan, and picking the race (a club's
   // race group passes its club and distance).
   Train: undefined;
