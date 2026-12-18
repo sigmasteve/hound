@@ -2316,7 +2316,11 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   its miles, 60% for intervals and tempo, 90% for the race; today's first,
   one run a day, `race_on_foot` by name), and a strength workout the
   strength day, so a watch, Strava through Health or Hound's Record all do
-  it. `race_plan_state` catches up as it's read: a missed long, intervals or
+  it. Which run a workout ticks (0432; Steve, Dec 2026, a plan made on a
+  Thursday: "it filled out the future races with my runs from earlier in the
+  week"): its own day's, else one missed earlier that week, else the next one
+  coming up, nearest first; a run from before the plan was made never ticks a
+  later day (nor a strength workout a later strength day). `race_plan_state` catches up as it's read: a missed long, intervals or
   tempo run moves to a free day later that week, never beside another hard
   day (`race_catch_up`); anything else missed is missed.
 - Rewards: a week with 3 runs in 4 done, `race_config.week_bones` (50); the
