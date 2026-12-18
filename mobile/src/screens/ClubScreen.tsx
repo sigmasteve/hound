@@ -45,6 +45,12 @@ import { PackActivitiesCard } from '../packFun/PackActivitiesCard';
 import { FastingClubCard } from '../fasting/FastingClubCard';
 import { currentPackFuns, myPackFuns, type MyPackFun } from '../packFun/packFunApi';
 import { fmtDist, toUnit } from '../units/distance';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
+import { ChatsCircleIcon } from 'phosphor-react-native';
+import { openClubChat } from '../together/socialApi';
+import { tabColor } from '../tabs/tabColors';
 
 // This week's Monday, on the phone.
 function weekStart(): string {
@@ -90,8 +96,21 @@ export function ClubScreen({
   onStartRivalry?: () => void;
   onOpenPlan?: () => void;
 }) {
-  const { colors, text } = useTheme();
+  const { colors, text, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [openingChat, setOpeningChat] = useState(false);
+  const openChat = async () => {
+    setOpeningChat(true);
+    try {
+      const chatId = await openClubChat(clubId);
+      navigation.navigate('Chat', { chatId });
+    } catch (e) {
+      Alert.alert('Couldn’t open the club’s chat', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setOpeningChat(false);
+    }
+  };
   const [club, setClub] = useState<ClubPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -368,6 +387,18 @@ export function ClubScreen({
                 <Button label={inviteOpen ? 'Hide invite' : 'Invite'} variant="secondary" small onPress={() => setInviteOpen((o) => !o)} />
               </View>
             </View>
+          )}
+          {/* Chats (0433): the club's own chat, for its members. */}
+          {member && (
+            <Button
+              label={openingChat ? 'Opening…' : 'Club chat'}
+              variant="secondary"
+              small
+              block
+              disabled={openingChat}
+              icon={<ChatsCircleIcon size={16} color={tabColor('together', mode)} weight="fill" />}
+              onPress={openChat}
+            />
           )}
 
           {/* Clubs for games (0386): the club's games first, and Start a game. */}

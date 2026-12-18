@@ -53,6 +53,14 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   }
   if (data.type === 'admin_signup_digest') return () => ['Admin', undefined];
   if (data.type === 'friend_request') return () => ['Main', { tab: 'friends' }];
+  // Together (0433): a chat message opens the chat; a comment opens the
+  // recording it's on, or the Friends feed.
+  if (data.type === 'chat' && typeof data.chatId === 'string') return () => ['Chat', { chatId: data.chatId }];
+  if (data.type === 'social_comment' && typeof data.item === 'string') {
+    const item = data.item;
+    if (item.startsWith('rec:')) return () => ['SocialRecording', { sessionId: item.slice(4), comment: true }];
+    return () => ['Main', { tab: 'friends' }];
+  }
   if (data.type === 'friend_accepted' && typeof data.friendshipId === 'string' && typeof data.friendUserId === 'string') {
     return () => [
       'FriendDetail',

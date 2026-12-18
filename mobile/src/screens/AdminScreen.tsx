@@ -68,6 +68,7 @@ import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
 import { RaceAdminCard, raceSummary } from '../components/RaceAdminCard';
 import { RaceCheckAdminCard, raceCheckSummary } from '../components/RaceCheckAdminCard';
 import { RivalriesAdminCard, rivalriesSummary } from '../components/RivalriesAdminCard';
+import { SocialAdminCard, socialSummary } from '../components/SocialAdminCard';
 import { ExtendedAdminCard } from '../components/ExtendedAdminCard';
 import { extendedSummary } from '../challenges/extendedApi';
 import { getRecordRepsOverview, recordRepsSummary } from '../record/recordApi';
@@ -367,6 +368,7 @@ export function AdminScreen({
   const [raceLine, setRaceLine] = useState<string | null>(null);
   const [raceCheckLine, setRaceCheckLine] = useState<string | null>(null);
   const [rivalriesLine, setRivalriesLine] = useState<string | null>(null);
+  const [socialLine, setTogetherLine] = useState<string | null>(null);
   const [extendedLine, setExtendedLine] = useState<string | null>(null);
   // The Walks fold's line: who walked this week (0161).
   const [walksSummary, setWalksSummary] = useState<string | null>(null);
@@ -1598,6 +1600,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Extended distance" summary={extendedLine ?? 'Long miles challenges with goals each: on pace, late joiners, finishers'}>
                     <ExtendedAdminCard onLoaded={(d) => setExtendedLine(extendedSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Together: feed and chats" summary={socialLine ?? 'Friends\' recordings, cheers, comments and chats; sharing and reports'}>
+                    <SocialAdminCard onLoaded={(d) => setTogetherLine(socialSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Rivalries" summary={rivalriesLine ?? 'Teams against teams: codes, email invites, the fast lane'}>
                     <RivalriesAdminCard

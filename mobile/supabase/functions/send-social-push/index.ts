@@ -34,6 +34,8 @@
 //                 up!" — to the pack members in to_users, titled with the
 //                 Pack Activities' name; {name} is the sender's name
 //   'move'        Move together (0275): an invite, a join, everyone done.
+//   'social_comment'  "Sam commented on your run: ..." (0433)
+//   'chat'        a chat message (0433): to the chat's members in to_users
 //   'fasting'     Fasting (0261_fasting.sql): a cheer, a pack fast invite,
 //                 a join, a pack note, "everyone made it" — to to_users,
 //                 titled Fasting; {name} is the sender's name (no sender
@@ -68,7 +70,9 @@ type Kind =
   | 'pack_fun'
   | 'fasting'
   | 'move'
-  | 'global_added';
+  | 'global_added'
+  | 'social_comment'
+  | 'chat';
 
 interface RequestBody {
   kind: Kind;
@@ -99,6 +103,11 @@ interface RequestBody {
   // pack_fun
   pack_id?: string;
   pack_name?: string;
+  // social_comment (0433): the feed item commented on
+  item?: string;
+  // chat (0433)
+  chat_id?: string;
+  chat_name?: string | null;
 }
 
 interface ProfileRow {
@@ -138,6 +147,8 @@ Deno.serve(async (req) => {
   if (body?.kind === 'club_invite') return clubInvite(supabase, body);
   if (body?.kind === 'club_closed') return clubClosed(supabase, body);
   if (body?.kind === 'pack_fun') return packFun(supabase, body);
+  if (body?.kind === 'social_comment') return socialComment(supabase, body);
+  if (body?.kind === 'chat') return chat(supabase, body);
   if (body?.kind === 'fasting') return fasting(supabase, body);
   if (body?.kind === 'move') return move(supabase, body);
   if (body?.kind === 'global_added') return globalAdded(supabase, body);
@@ -335,6 +346,49 @@ async function clubClosed(supabase: SupabaseClient, body: RequestBody): Promise<
     data: { type: 'club_closed', clubId: body.club_id },
     username: true,
   });
+}
+
+// A comment on your recording or news (0433). Opens the Friends feed at it.
+async function socialComment(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
+  const message = (body.message ?? '').trim();
+  if (!message || !body.item) {
+    return new Response(JSON.stringify({ error: 'Missing or invalid fields' }), { status: 400 });
+  }
+  return toFriends(supabase, body, (name) => message.replaceAll('{name}', name), {
+    title: 'Together',
+    data: { type: 'social_comment', item: body.item },
+    username: true,
+  });
+}
+
+// A chat message (0433). The RPC already left out anyone muted, blocked or
+// with chat pushes off (their own switch, not the social one), and at most
+// one a chat every 2 minutes. A group or club chat is titled with its name.
+async function chat(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
+  const text = (body.message ?? '').trim();
+  const toUsers = (body.to_users ?? []).filter((id) => typeof id === 'string');
+  if (!text || !body.chat_id || !body.from_user || toUsers.length === 0) {
+    return new Response(JSON.stringify({ error: 'Missing or invalid fields' }), { status: 400 });
+  }
+  const [{ data: sender }, { data: tokenRows }] = await Promise.all([
+    supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', body.from_user).single<ProfileRow>(),
+    supabase.from('device_push_tokens').select('user_id, expo_push_token').in('user_id', toUsers),
+  ]);
+  if (!sender) return new Response(JSON.stringify({ sent: false, reason: 'Profile not found' }), { status: 404 });
+  const name = sender.username ?? displayName(sender);
+  const title = body.chat_name ? body.chat_name : name;
+  const line = body.chat_name ? `${name}: ${text}` : text;
+  const data = { type: 'chat', chatId: body.chat_id };
+  const messages = ((tokenRows ?? []) as { user_id: string; expo_push_token: string }[])
+    .map((t) => ({ to: t.expo_push_token, title, body: line, sound: 'default', data }));
+  for (let i = 0; i < messages.length; i += 100) {
+    await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(messages.slice(i, i + 100)),
+    }).catch(() => {});
+  }
+  return new Response(JSON.stringify({ sent: messages.length > 0, recipients: messages.length }));
 }
 
 // A Pack Activity message. Opens the Pack Activity.

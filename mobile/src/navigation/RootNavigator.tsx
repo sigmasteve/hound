@@ -40,6 +40,10 @@ import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
 import { BonePileScreen } from '../bonePile/BonePileScreen';
 import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
+import { FriendsListScreen } from '../together/FriendsListScreen';
+import { SocialRecordingScreen } from '../together/SocialRecordingScreen';
+import { ChatsScreen } from '../together/ChatsScreen';
+import { ChatScreen } from '../together/ChatScreen';
 import { TrainPlanScreen } from '../train/TrainPlanScreen';
 import { TrainSetupScreen } from '../train/TrainSetupScreen';
 import { cachedRaceState } from '../train/trainApi';
@@ -720,6 +724,34 @@ export function RootNavigator() {
             </Stack.Screen>
             <Stack.Screen name="Record" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {({ navigation }) => <RecordScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
+            </Stack.Screen>
+            <Stack.Screen name="FriendsList" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => <FriendsListScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))} />}
+            </Stack.Screen>
+            <Stack.Screen name="SocialRecording" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <SocialRecordingScreen
+                  sessionId={route.params.sessionId}
+                  focusComment={!!route.params.comment}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Chats" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <ChatsScreen
+                  startNew={!!route.params?.newChat}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Chat" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <ChatScreen
+                  chatId={route.params.chatId}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Chats'))}
+                />
+              )}
             </Stack.Screen>
             <Stack.Screen name="Recordings" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (

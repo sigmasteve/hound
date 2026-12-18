@@ -2977,6 +2977,63 @@ people with a club game to join, the Games count tapped, each place's seen /
 joins / declines / Not now). A new way to be asked into something joins the
 list and Needs you. Its What's new tour is `invites-2026-12` (on the tabs).
 
+## Together: the feed and chats
+
+Together → Friends is social first (0433; Steve, Dec 2026: "It's not clear about
+adding friends and when the list is long, nothing makes me scroll down more ...
+The activity isn't obvious ... I think we should also be able to see friends
+workouts recorded in Hound ... Maybe even a different type of social / chat
+functionality"; "Build all of it, including chats. Sharing recordings can be a
+toggle per user, as well as a global setting I can modify"; Fr1-Fr5 on the
+design canvas; `src/together/`):
+
+- Friends (`FriendsScreen`): "Chats" with its unread count, then the invite bar
+  always on screen (Invite a friend, My code, Find; the add panels open under
+  it), friend requests, "Moving today · N of M" (faces with a ring once they've
+  moved, a red dot while recording; `social_moving_today`, today's total from
+  `move_board_totals` on their own day) with "All M ›", then the feed
+  (`social_feed`, 14 days: friends' and your own walks, runs, hikes and rides
+  recorded in Hound with the route, reps, and the old feed's wins, records and
+  badges), each with 👏 (`social_cheer`, also a kudos once a day) and 💬
+  (`social_comments`). A recording opens (`SocialRecordingScreen`, route
+  `SocialRecording`): the route, numbers, who cheered, comments. All friends
+  (`FriendsListScreen`, route `FriendsList`, `social_friends`): search, Moving
+  today / In my games / New / A–Z, the whole list, 💬 to message, a floating
+  Add friends.
+- Sharing recordings: each person's switch (`profiles.share_recordings`,
+  Settings → Share my walks and runs with friends; null follows Admin's
+  default) over Admin's `social_config.share_default` (`social_shares`). A
+  friend's route loses its first and last `privacy_m` metres (322, Admin's;
+  `social_trim_route`) so where someone starts and finishes, often home, never
+  shows. Recording now shows only for people who share.
+- Chats (`ChatsScreen` / `ChatScreen`, routes `Chats`, `Chat`): one-on-one with
+  a friend (`chat_open_dm`), a group of friends up to `max_group` (20,
+  `chat_create_group`), and a club's chat for its members (`chat_club`, the club
+  page's "Club chat"; its owner and organizers can remove messages). Text,
+  stickers, nudges, a shared recording (its card and route) and a game (with
+  Join). Reactions, mute, leave, block (`user_blocks`: no messages, out of each
+  other's feed) and report (`social_reports`, Admin's card shows the one message
+  reported, Remove it / Keep it). Slurs are refused and swear words masked
+  (`social_clean`, the trash talk filter). Pushes through `send-social-push`'s
+  'chat' kind, their own switch (`alert_chat_push_enabled`, Settings →
+  Notifications → Chat messages), not muted, at most one a chat every 2 minutes
+  a person; a comment is its 'social_comment' kind. Unread chats add to
+  Together's red count on the tab bar (Steve: "When chats are present, we need
+  an additional flag/count on the Together icon"; `together/chatBadge.ts`).
+- Encrypted at rest (Steve: "how can we secure/encrypt chats to not be read from
+  the database in clear text?"): a message's words are only ever in
+  `chat_messages.body_enc`, AES-256 (pgcrypto's `pgp_sym_encrypt`) under
+  `chat_key`, a random key in Supabase Vault made by 0433, so the table, a
+  backup or an export holds ciphertext; only the chat functions decrypt, for the
+  chat's members. Anyone with the database's own admin rights can still reach
+  the key: end-to-end encryption (keys only on phones) would be a native build
+  and give up the server's filter, pushes with text and club history. Admin's
+  "Show the message in chat pushes" off makes pushes say "New message".
+- Admin → Overview → Fitness → Together: feed and chats (`admin_social_overview`,
+  `admin_set_social_config`: the switches, the privacy zone, a group's size;
+  sharing, feed opens (`note_social`), cheers, comments, chats, reports and
+  blocks). The privacy policy says so. Deploy `send-social-push` with it.
+
 ## Switches show when they're off
 
 Every `<Switch>` sets `trackColor`'s `false` and `ios_backgroundColor`,
@@ -3004,7 +3061,8 @@ Together's sides, and You is Hound.
   dark): Move green, Fast orange, Games purple, Together blue, Hound gold
   (Move, Games and Hound are Today's section colours), Today lavender. The
   bar (`components/TabBar.tsx`) fills the icon, colours the label and puts a
-  dot under the one showing; Together carries the clubs badge.
+  dot under the one showing; Together carries the clubs badge plus unread
+  chats.
 - Move (`tabs/MoveTab.tsx`): Move | Fasting at the top ("Fasting", not "Fast":
   beside Move it read as moving fast; Steve, Dec 2026; `TabSwitch`, kept on the
   phone). Move is the Move screen with `embedded` (no Back row) and "Your
