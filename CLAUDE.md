@@ -2243,6 +2243,15 @@ top of Move, which becomes "Your walk is recording" while one is going).
   at a time, Android's own 'pace-pings' channel; Steve, Dec 2026: "I'm not
   hearing it when my phone is locked or app isn't open"); the bell mutes it too.
   `note_pace_ping` counts splits heard and mutes for Record & reps on Admin.
+  Every spoken cue (a mile's pace, paused / resumed) goes through
+  `record/voiceCue.ts` (Steve, Dec 2026, on a run with an audiobook: "the pace
+  that was being said didnt finish" and "the volume on my audiobook and spotify
+  went really low for the next 10 minutes"): the chime keeps the audio session
+  (`keepAudioSessionActive`), the words wait for it, and the session is let go
+  once they're done (`setIsAudioActiveAsync(false)`, which tells the other apps
+  to come back up; on Android set active again, or Hound's own sounds won't
+  play); cues queue rather than cut each other off. A new spoken cue on a
+  recording uses it too.
 - Auto-pause (0426; Steve, Dec 2026: "if I'm running in the city and come to a
   red light - I shouldn't have to click pause, wait, and then unpause"; AP1-AP5
   on the design canvas): about 8 s under the activity's moving speed (`STOP_MS`,
