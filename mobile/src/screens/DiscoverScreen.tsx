@@ -91,6 +91,8 @@ export function DiscoverContent({
   onOpenCount,
   joinOnly,
   onGoStart,
+  query: outerQuery,
+  onQuery,
 }: {
   onOpenChallenge: (challengeId: string) => void;
   onStart: (kind: ChallengeKind) => void;
@@ -102,10 +104,20 @@ export function DiscoverContent({
   top?: React.ReactNode;
   // How many global challenges are open to join, for the Join tab's dot.
   onOpenCount?: (n: number) => void;
+  // Games → Join's own search box, over its chips (Dec 2026: every chip has
+  // the same top, so this screen's search field steps aside for it).
+  query?: string;
+  onQuery?: (q: string) => void;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [ownFilters, setFilters] = useState<Filters>(NO_FILTERS);
+  const outer = outerQuery !== undefined;
+  const filters: Filters = outer ? { ...ownFilters, query: outerQuery } : ownFilters;
+  const clearAll = () => {
+    setFilters(NO_FILTERS);
+    onQuery?.('');
+  };
   const [interests, setInterests] = useState<Interest[]>([]);
   const [globals, setGlobals] = useState<GlobalChallenge[]>([]);
   const [joiningId, setJoiningId] = useState<string | null>(null);
@@ -170,10 +182,11 @@ export function DiscoverContent({
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView contentContainerStyle={[styles.container, joinOnly && { gap: 12 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {top}
 
         <View style={styles.searchRow}>
+          {!outer && (
           <TextField
             label=""
             style={{ flex: 1 }}
@@ -185,6 +198,7 @@ export function DiscoverContent({
             autoCorrect={false}
             accessibilityLabel="Search challenges"
           />
+          )}
           <Pressable
             onPress={() => setShowFilters((v) => !v)}
             style={[styles.filtersButton, (showFilters || chipCount > 0) && styles.filtersButtonOn]}
@@ -232,7 +246,7 @@ export function DiscoverContent({
             </View>
           ))}
           {filtered && (
-            <Pressable onPress={() => setFilters(NO_FILTERS)} hitSlop={8} style={styles.clear} accessibilityRole="button">
+            <Pressable onPress={clearAll} hitSlop={8} style={styles.clear} accessibilityRole="button">
               <XIcon size={14} color={colors.accentActive} />
               <Text style={styles.clearText}>Clear search and filters</Text>
             </Pressable>
@@ -287,11 +301,12 @@ export function DiscoverContent({
           </View>
         )}
 
+        {/* The same empty line as Join's other chips. */}
         {joinOnly && openGlobals.length === 0 && (
-          <Card elevated={false} style={{ gap: 8, alignItems: 'flex-start' }}>
-            <Text style={styles.name}>Nothing open to join right now.</Text>
+          <View style={{ gap: 4, paddingVertical: 12 }}>
+            <Text style={styles.name}>{filtered ? 'Nothing matches that.' : 'Nothing open here right now.'}</Text>
             <Text style={styles.note}>New ones show here, and a red count on Games when you&rsquo;re invited.</Text>
-          </Card>
+          </View>
         )}
         {joinOnly && onGoStart && (
           <Pressable onPress={onGoStart} hitSlop={8} accessibilityRole="button" style={{ paddingVertical: 6 }}>
@@ -311,7 +326,7 @@ export function DiscoverContent({
             <Card elevated={false} style={{ gap: 8, alignItems: 'flex-start' }}>
               <Text style={styles.name}>Nothing matches that.</Text>
               <Text style={styles.note}>Try fewer filters, or another word.</Text>
-              <Button label="Clear search and filters" variant="ghost" small onPress={() => setFilters(NO_FILTERS)} />
+              <Button label="Clear search and filters" variant="ghost" small onPress={clearAll} />
             </Card>
           ) : (
             kinds.map((info) => {

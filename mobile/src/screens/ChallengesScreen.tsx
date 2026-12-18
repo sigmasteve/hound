@@ -647,20 +647,18 @@ export function ChallengesScreen({
           onOpenPack={onOpenPack}
           onTeamCode={onTeamCode}
           onGoStart={() => setTab('start')}
-          gamesView={(chips) => (
+          codeCard={codesOn ? <CodeJoinCard onJoined={onOpenChallenge} /> : null}
+          gamesView={(top, query, onQuery) => (
             <DiscoverContent
+              query={query}
+              onQuery={onQuery}
               onOpenChallenge={onOpenChallenge}
               onStart={onStart}
               // Only what's open to join: starting one is the Start tab's.
               joinOnly
               onGoStart={() => setTab('start')}
               onOpenCount={setOpenToJoin}
-              top={
-                <>
-                  {chips}
-                  {codesOn ? <CodeJoinCard onJoined={onOpenChallenge} /> : null}
-                </>
-              }
+              top={top}
             />
           )}
         />

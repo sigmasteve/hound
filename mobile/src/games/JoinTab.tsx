@@ -42,7 +42,7 @@ const KIND_LABEL: Record<JoinKind, string> = {
   community: 'Community',
   clubs: 'Clubs',
   pack: 'Meet ups',
-  teams: 'Teams',
+  teams: 'Codes',
 };
 
 const kindName = (k: string) => CHALLENGE_TYPES.find((t) => t.id === k)?.name ?? k;
@@ -58,10 +58,15 @@ export function JoinTab({
   onGoStart,
   initialKind,
   onMakeCommunity,
+  codeCard,
 }: {
   // The Games chip: the full Global list (Discover's, join-only) with this
-  // tab's chips over it.
-  gamesView: (chips: React.ReactNode) => React.ReactNode;
+  // tab's search and chips over it, the search feeding its list (Dec 2026:
+  // every chip has the same top, so changing chips moves nothing).
+  gamesView: (top: React.ReactNode, query: string, onQuery: (q: string) => void) => React.ReactNode;
+  // A community challenge's code (type, paste or scan), with the team code
+  // under Codes.
+  codeCard?: React.ReactNode;
   onOpenChallenge: (id: string) => void;
   onOpenClub: (id: string) => void;
   onOpenPack: (id: string) => void;
@@ -183,7 +188,32 @@ export function JoinTab({
     </ScrollView>
   );
 
-  if (kind === 'games') return <>{gamesView(chips)}</>;
+  const search = (
+    <TextField
+      label=""
+      icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+      placeholder="Search games, clubs, challenges…"
+      value={query}
+      onChangeText={setQuery}
+      returnKeyType="search"
+      autoCorrect={false}
+      accessibilityLabel="Search what you could join"
+    />
+  );
+
+  if (kind === 'games')
+    return (
+      <>
+        {gamesView(
+          <>
+            {search}
+            {chips}
+          </>,
+          query,
+          setQuery,
+        )}
+      </>
+    );
 
   const few = kind === 'all' ? 2 : Infinity;
   const gameRows = gamesShown.slice(0, few).map((c, i) => (
@@ -266,11 +296,12 @@ export function JoinTab({
   ));
   const teams = (
     <Section kind="move" title="Got a code?" s={s}>
+      {codeCard && <View style={{ marginTop: 6, marginBottom: 4 }}>{codeCard}</View>}
       <ActRow
-        first
+        first={!codeCard}
         icon={<IconBox Icon={KeyIcon} />}
-        title="Join a team or a challenge by its code"
-        sub="A rivalry's team code, or a community challenge's"
+        title="Join a team by its code"
+        sub="A rivalry's six-letter team code"
         label="Enter"
         quiet
         onPress={() => {
@@ -300,17 +331,8 @@ export function JoinTab({
       : kind !== 'teams' && counts[kind] === 0;
 
   return (
-    <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled">
-      <TextField
-        label=""
-        icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
-        placeholder="Search games, clubs, challenges…"
-        value={query}
-        onChangeText={setQuery}
-        returnKeyType="search"
-        autoCorrect={false}
-        accessibilityLabel="Search what you could join"
-      />
+    <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      {search}
       {chips}
       {kind === 'all' && <InvitedCard place="join_all" j={invitedJ} title="Invited" onOpen={onOpenChallenge} />}
       {kind === 'all' && section('games', 'Games', gameRows, gamesShown.length, 'games')}
