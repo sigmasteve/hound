@@ -2514,6 +2514,43 @@ person's day, kept). Admin → Overview → Status → Time in Hound
 (`admin_time_in_app_person`). A new screen shows up by its route name.
 The privacy policy says so (site/privacy.html, "How you use the app").
 
+## Emails: fewer, to people who'll read them
+
+The email cutback (0437; Steve, Dec 2026, looking at Resend's log: "Need to
+figure out how to stop emails for folks who have not logged in over time. We
+are wasting capacity and threshold"; "build the email cutback"). The three
+daily emails (`send-login-reminders`' 9 PM "Hound hasn't seen you today",
+`send-stale-data-alerts`' 6 PM and `send-daily-standings`' 8 PM alerts) went to
+everyone with email on (the default) however long since they'd opened Hound,
+and alongside the push. Each now asks `email_plan(kind, users, push_reach)` who
+to email (each function's own copy of `planEmails`; without 0437 it sends as
+before): nobody a push reaches (push first), nobody quiet past
+`email_config.active_days` (7; `profiles.last_active_at`), where the 9 PM one
+becomes a weekly "Hound misses you" for `winback_weeks` (4) and then nothing
+(opening Hound puts them back), no test accounts, no blocked address, and only
+while today's emails are under `daily_cap` less `reserve` (100 / 20, Resend's
+free plan; `monthly_cap` 3,000; UTC days), the most recently active first. A
+kind can be switched off (`kinds`). Emails someone asked for (invites to
+Hound, challenge invites, friend requests, team invites) are never capped,
+only skipped for a blocked address, through `email_note`, which also counts
+them. Every decision is logged (`email_log`, 90 days). Blocked addresses
+(`email_suppressions`: bounced, or marked as spam) come from Resend's webhook,
+the `resend-webhook` Edge Function (deploy with `--no-verify-jwt`; Resend →
+Webhooks → the function's address with email.bounced and email.complained, its
+signing secret as `RESEND_WEBHOOK_SECRET`; the Svix signature is checked, a
+soft bounce ignored, `email_suppress`). Apple's private relay addresses
+(`@privaterelay.appleid.com`) bounced until houndchallenge.net and
+send.houndchallenge.net were registered in Apple Developer → Sign in with
+Apple for Email Communication (Steve did, Dec 2026, with reminders@, invites@
+and alerts@); a new sending domain or subdomain needs adding there too. Admin
+→ Overview → Status → Emails (`EmailAdminCard`, `admin_email_overview`,
+`admin_set_email_config`, `admin_email_unsuppress`, '*relay' allows every
+Apple relay address again): today and the month against the limits, by kind,
+what the rules held back this week, the rules, and the blocked addresses with
+Allow. A new email Hound sends goes through `email_plan` (a daily one) or
+`email_note` (one someone asked for). Supabase Auth's sign-in emails aren't
+counted.
+
 ## Asking for notifications
 
 A push only reaches a phone that said yes (Dec 2026: 64 of 195 people had

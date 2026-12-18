@@ -145,6 +145,16 @@ Deno.serve(async (req) => {
       });
       if (error) return json({ error: error.message }, 403);
       const b = data as Batch;
+      // Leave out addresses that bounced or marked Hound as spam (0437); each
+      // one asked for is counted on Admin's Emails card.
+      const ok = await Promise.all(
+        b.invites.map((inv) =>
+          admin
+            .rpc('email_note', { p_kind: 'team_invite', p_email: inv.email, p_user: null })
+            .then(({ data: okay, error: e }) => e || okay !== false),
+        ),
+      );
+      b.invites = b.invites.filter((_, i) => ok[i]);
       let sent = 0;
       const failed: number[] = [];
       for (let i = 0; i < b.invites.length; i += 100) {

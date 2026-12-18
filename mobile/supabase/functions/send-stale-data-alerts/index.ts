@@ -123,6 +123,22 @@ async function sendPushBatch(tokens: string[], body: string): Promise<void> {
   }
 }
 
+// Who of these to email (0437's email_plan: push first, nobody quiet past
+// Admin's days, bounced addresses, test accounts, the daily cap). Without the
+// migration yet, everyone as before.
+async function planEmails(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  kind: string,
+  users: string[],
+  pushReach: string[],
+): Promise<{ send: Set<string>; winback: Set<string> }> {
+  if (users.length === 0) return { send: new Set(), winback: new Set() };
+  const { data, error } = await supabase.rpc('email_plan', { p_kind: kind, p_users: users, p_push: pushReach });
+  if (error || !data) return { send: new Set(users), winback: new Set() };
+  return { send: new Set<string>(data.send ?? []), winback: new Set<string>(data.winback ?? []) };
+}
+
 async function sendAlertEmail(resendApiKey: string, email: string, body: string): Promise<void> {
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -286,21 +302,24 @@ Deno.serve(async (req) => {
     const emailRecipients = recipients.filter((r) => r.profiles?.alert_stale_data_email_enabled);
 
     const sends: PromiseLike<void>[] = [];
+    let pushReach: string[] = [];
     if (pushRecipients.length > 0) {
-      sends.push(
-        supabase
-          .from('device_push_tokens')
-          .select('expo_push_token')
-          .in(
-            'user_id',
-            pushRecipients.map((r) => r.user_id),
-          )
-          .then(({ data: tokenRows }) => sendPushBatch((tokenRows ?? []).map((t) => t.expo_push_token), body)),
-      );
+      const { data: tokenRows } = await supabase
+        .from('device_push_tokens')
+        .select('user_id, expo_push_token')
+        .in(
+          'user_id',
+          pushRecipients.map((r) => r.user_id),
+        );
+      pushReach = [...new Set((tokenRows ?? []).map((t: { user_id: string }) => t.user_id))];
+      sends.push(sendPushBatch((tokenRows ?? []).map((t: { expo_push_token: string }) => t.expo_push_token), body));
     }
     if (resendApiKey) {
-      for (const r of emailRecipients) {
-        if (r.profiles?.email) sends.push(sendAlertEmail(resendApiKey, r.profiles.email, body));
+      // Push first, nobody quiet, no bounced addresses, under the cap (0437).
+      const withEmail = emailRecipients.filter((r) => r.profiles?.email);
+      const plan = await planEmails(supabase, 'stale_alert', withEmail.map((r) => r.user_id), pushReach);
+      for (const r of withEmail) {
+        if (plan.send.has(r.user_id)) sends.push(sendAlertEmail(resendApiKey, r.profiles!.email, body));
       }
     }
     await Promise.all(sends);
