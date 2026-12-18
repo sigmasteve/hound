@@ -14,11 +14,13 @@ import { sectionCard, sectionColor } from './sections';
 // that up"; Inv1 on the design canvas). Above Your day, always open, only while
 // something waits on you: invites, games in your clubs, friend requests, a pack
 // fast or Move together. Each row has its one button; holding it offers the
-// other answer, and so does its ✕ in one tap. Two show at a time (Steve, Dec
-// 2026: "the Need You can take up a ton of space ... only show 2 at a time, and
-// as they click Join or 'x', the other ones can come up"), with See all for the
-// rest. Not now hides the card till tomorrow on this phone (the Games tab's
-// count stays until each is answered).
+// other answer (Decline, Not now). Its ✕ only hides the row from Today, on this
+// phone (Steve, Dec 2026: "The Today screen is all about quick actions, so hide
+// if X is clicked. The join tab is intentional, so decline if X is clicked"):
+// the invite stays in Games → Join, its count on the Games tab, and the ✕ there
+// declines. Two show at a time ("only show 2 at a time, and as they click Join
+// or 'x', the other ones can come up"), with See all for the rest. Not now
+// hides the whole card till tomorrow on this phone.
 
 export interface NeedsRow {
   key: string;
@@ -30,9 +32,6 @@ export interface NeedsRow {
   busy?: boolean;
   onPress: () => void;
   onHold?: () => void;
-  // The ✕: the other answer in one tap, and its words for screen readers.
-  onDismiss?: () => void;
-  dismissLabel?: string;
 }
 
 // Rows shown before See all.
@@ -61,7 +60,46 @@ export function useNeedsNotNow(userId: string | null | undefined): { hidden: boo
   };
 }
 
-export function NeedsYouCard({ rows, onNotNow }: { rows: NeedsRow[]; onNotNow: () => void }) {
+const hiddenKey = (uid: string) => `hound.today.needsHidden.${uid}`;
+
+// Rows hidden from Today by their ✕, by key, kept on this phone. A key that's
+// gone (joined, declined elsewhere, ended) drops off the list as the next one
+// is hidden. null until read.
+export function useNeedsHidden(userId: string | null | undefined): {
+  hidden: Set<string> | null;
+  hide: (key: string, present: string[]) => void;
+} {
+  const [hidden, setHidden] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    AsyncStorage.getItem(hiddenKey(userId))
+      .then((v) => setHidden(new Set(v ? (JSON.parse(v) as string[]) : [])))
+      .catch(() => setHidden(new Set()));
+  }, [userId]);
+  return {
+    hidden,
+    hide: (key, present) => {
+      if (!userId) return;
+      const now = new Set(present);
+      const next = new Set([...(hidden ?? [])].filter((k) => now.has(k)));
+      next.add(key);
+      setHidden(next);
+      AsyncStorage.setItem(hiddenKey(userId), JSON.stringify([...next])).catch(() => {});
+      noteJoin('today', 'not_now');
+    },
+  };
+}
+
+export function NeedsYouCard({
+  rows,
+  onNotNow,
+  onHide,
+}: {
+  rows: NeedsRow[];
+  onNotNow: () => void;
+  // The ✕ on a row: hide it from Today (never a decline).
+  onHide: (key: string) => void;
+}) {
   const { colors, mode } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const seen = rows.length > 0;
@@ -98,8 +136,8 @@ export function NeedsYouCard({ rows, onNotNow }: { rows: NeedsRow[]; onNotNow: (
           busy={r.busy}
           onPress={r.onPress}
           onHold={r.onHold}
-          onDismiss={r.onDismiss}
-          dismissLabel={r.dismissLabel}
+          onDismiss={() => onHide(r.key)}
+          dismissLabel="Hide from Today"
         />
       ))}
       {rows.length > SHOWN && (

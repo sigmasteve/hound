@@ -3025,8 +3025,11 @@ same game posted in a club), shared by every place so they agree:
 - Today: Needs you, its own card above Your day (`home/NeedsYouCard.tsx`),
   always open, only while something waits: invites, club games, friend
   requests, a pack fast or Move together, a row each with its one button
-  (`ActRow` in `games/JoinRows.tsx`; Join opens the game), an ✕ for the other
-  answer in one tap (Decline, Not for me, Not now: `onDismiss`) and hold for it
+  (`ActRow` in `games/JoinRows.tsx`; Join opens the game), an ✕ that only hides
+  the row from Today on this phone (`useNeedsHidden`; Steve, Dec 2026: "The
+  Today screen is all about quick actions, so hide if X is clicked. The join tab
+  is intentional, so decline if X is clicked": the invite stays in Games → Join
+  and its count), and hold for the other answer (Decline, Not for me, Not now)
   with a confirm. Two rows at a time, the next coming up as one's answered, and
   "+N more · See all" (Steve, Dec 2026: "the Need You can take up a ton of space
   ... only show 2 at a time"). Not now hides the card till tomorrow on this
@@ -3034,8 +3037,9 @@ same game posted in a club), shared by every place so they agree:
   color scheme for games"), the buttons orange. While it shows, Your games'
   "+N more" leaves those out.
 - Games: a red count on the tab (`TabBar`): invites plus club games, until each
-  is joined or declined (Today's Not now doesn't clear it); Invited is first on
-  Playing (`InvitedCard`, hold to decline).
+  is joined or declined (Today's Not now and ✕ don't clear it); Invited is first on
+  Playing, Join's All and the clubs' strip (`InvitedCard`, `JoinableRows`), each with an
+  ✕ that declines at once (hold asks first).
 - Together → Clubs: "New in your clubs" at the top with Join; a club's row
   says "N new games to join" and the Clubs side keeps its count.
 - A club's page: a new game you could join first in Our games, NEW until you

@@ -147,8 +147,11 @@ export function useJoinable(): { j: Joinable | null; reload: () => void } {
   return { j, reload };
 }
 
-// The invites and club games as rows, each with Join (hold to decline).
-// `only: 'club'` for the club strip on Together. Joining opens it.
+// The invites and club games as rows, each with Join, and a ✕ that declines at
+// once: here (Games → Join, Playing's Invited, the clubs' strip) answering is
+// intentional (Steve, Dec 2026), unlike Today's Needs you, whose ✕ only hides.
+// Holding a row asks first. `only: 'club'` for the club strip on Together.
+// Joining opens it.
 export function JoinableRows({
   place,
   j,
@@ -195,6 +198,8 @@ export function JoinableRows({
             busy={busy === i.challengeId}
             onPress={() => void run(i.challengeId, () => joinInvite(i, place), true, 'Couldn’t join')}
             onHold={() => askDecline(i.challengeName, () => declineInvite(i, place), i.challengeId)}
+            onDismiss={() => void run(i.challengeId, () => declineInvite(i, place), false, 'Couldn’t decline')}
+            dismissLabel="Decline"
           />
         );
       })}
@@ -211,6 +216,8 @@ export function JoinableRows({
             busy={busy === w.challengeId}
             onPress={() => void run(w.challengeId, () => joinClubGame(w, place), true, 'Couldn’t join')}
             onHold={() => askDecline(w.challengeName, () => declineClubGame(w, place), w.challengeId)}
+            onDismiss={() => void run(w.challengeId, () => declineClubGame(w, place), false, 'Couldn’t decline')}
+            dismissLabel="Not for me"
           />
         );
       })}
@@ -255,7 +262,7 @@ export function InvitedCard({
         </Text>
       </View>
       <JoinableRows place={place} j={j} only={only} onOpen={onOpen} />
-      <Text style={s.hint}>Hold one to decline</Text>
+      <Text style={s.hint}>✕ to decline</Text>
     </View>
   );
 }

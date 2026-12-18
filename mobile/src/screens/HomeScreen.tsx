@@ -203,7 +203,7 @@ import { claimDailyBonus, type DailyBonusResult } from '../bones/dailyBonusApi';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { DailyBonusModal } from '../components/DailyBonusModal';
 import { MoveBoardMorning, MoveBoardToday } from '../home/MoveBoardCard';
-import { NeedsYouCard, useNeedsNotNow, type NeedsRow } from '../home/NeedsYouCard';
+import { NeedsYouCard, useNeedsHidden, useNeedsNotNow, type NeedsRow } from '../home/NeedsYouCard';
 import { GameIconBox, clubRowText, inviteRowText } from '../games/JoinRows';
 import { loadJoinable, noteJoin, shareJoinable } from '../games/joinable';
 import { collectMoveCheckin, getMoveCheckin, type MoveCheckin } from '../rank/moveBoardApi';
@@ -3432,13 +3432,16 @@ export function HomeScreen({
   // Needs you as its own card on Today (Dec 2026, Inv1): one row each, its
   // one button; hold for the other answer. Not now hides it till tomorrow.
   const needsNotNow = useNeedsNotNow(user?.id);
-  const needsCardOn = needsNotNow.hidden === false && needsYou.length > 0;
+  // A row's ✕ hides it from Today only (Steve, Dec 2026); Join's ✕ declines.
+  const needsHidden = useNeedsHidden(user?.id);
+  const needsShown = needsYou.filter((n) => needsHidden.hidden !== null && !needsHidden.hidden.has(n.key));
+  const needsCardOn = needsNotNow.hidden === false && needsShown.length > 0;
   const holdAsk = (title: string, no: string, onNo: () => void) =>
     Alert.alert(title, undefined, [
       { text: 'Keep it', style: 'cancel' },
       { text: no, style: 'destructive', onPress: onNo },
     ]);
-  const needsRows: NeedsRow[] = needsYou.map((item): NeedsRow => {
+  const needsRows: NeedsRow[] = needsShown.map((item): NeedsRow => {
     if (item.type === 'invite') {
       const t = inviteRowText(item.invite);
       return {
@@ -3449,8 +3452,6 @@ export function HomeScreen({
         busy: respondingId === item.invite.id,
         onPress: () => void respondToInvite(item.invite, true, true),
         onHold: () => holdAsk(item.invite.challengeName, 'Decline', () => void respondToInvite(item.invite, false, true)),
-        onDismiss: () => void respondToInvite(item.invite, false, true),
-        dismissLabel: 'Decline',
       };
     }
     if (item.type === 'club') {
@@ -3463,8 +3464,6 @@ export function HomeScreen({
         busy: respondingClubId === item.club.challengeId,
         onPress: () => void respondToClubGame(item.club, true, true),
         onHold: () => holdAsk(item.club.challengeName, 'Not for me', () => void respondToClubGame(item.club, false, true)),
-        onDismiss: () => void respondToClubGame(item.club, false, true),
-        dismissLabel: 'Not for me',
       };
     }
     if (item.type === 'fast') {
@@ -3484,8 +3483,6 @@ export function HomeScreen({
         busy: respondingFastId === item.fast.packId,
         onPress: () => onOpenAction(['FastingPack', { packId: item.fast.packId }]),
         onHold: () => holdAsk('Fast together', 'Not now', noFast),
-        onDismiss: noFast,
-        dismissLabel: 'Not now',
       };
     }
     if (item.type === 'move') {
@@ -3505,8 +3502,6 @@ export function HomeScreen({
         busy: respondingFastId === item.move.packId,
         onPress: () => onOpenAction(['MoveTogether', { packId: item.move.packId }]),
         onHold: () => holdAsk('Move together', 'Not now', noMove),
-        onDismiss: noMove,
-        dismissLabel: 'Not now',
       };
     }
     return {
@@ -3518,8 +3513,6 @@ export function HomeScreen({
       busy: respondingFriendId === item.friend.friendshipId,
       onPress: () => void respondToFriendRequest(item.friend.friendshipId, true),
       onHold: () => holdAsk(item.friend.name, 'Decline', () => void respondToFriendRequest(item.friend.friendshipId, false)),
-      onDismiss: () => void respondToFriendRequest(item.friend.friendshipId, false),
-      dismissLabel: 'Decline',
     };
   });
   // Global challenges, split for the Your challenges card: ones you've
@@ -3799,7 +3792,7 @@ export function HomeScreen({
   const needsLines = [
     ...packLines,
     // On their own card while it shows (Inv1), so not counted twice.
-    ...(needsCardOn ? [] : needsYou).map((item) =>
+    ...(needsCardOn ? [] : needsShown).map((item) =>
       item.type === 'invite'
         ? `${item.invite.inviterName} invited you`
         : item.type === 'club'
@@ -4223,7 +4216,11 @@ export function HomeScreen({
       )}
 
       {/* Needs you (Dec 2026, Inv1): above Your day while something waits. */}
-      {needsCardOn && <NeedsYouCard rows={needsRows} onNotNow={needsNotNow.notNow} />}
+      {needsCardOn && <NeedsYouCard
+          rows={needsRows}
+          onNotNow={needsNotNow.notNow}
+          onHide={(key) => needsHidden.hide(key, needsYou.map((n) => n.key))}
+        />}
 
       {setupOpen && (
         <GoalSetupCard
