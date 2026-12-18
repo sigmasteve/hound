@@ -15,13 +15,16 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
+  ArrowBendUpLeftIcon,
   ArrowLeftIcon,
   BellIcon,
   BellSlashIcon,
   CaretRightIcon,
+  CopyIcon,
   DotsThreeIcon,
   FlagIcon,
   GameControllerIcon,
@@ -58,6 +61,7 @@ import {
   addToGroup,
   deleteMessage,
   getChat,
+  getReactors,
   getSocialState,
   leaveChat,
   noteSocial,
@@ -67,7 +71,10 @@ import {
   sendMessage,
   setBlocked,
   setChatMuted,
+  undeleteMessage,
   type ChatMessage,
+  type Reactors,
+  type SeenPerson,
   type ChatThread,
   type MessageKind,
 } from './socialApi';
@@ -76,12 +83,37 @@ import {
 // Hound things you can act on: a walk or run with its route, a game with
 // Join, a hound sticker, a nudge. Newest at the bottom; it reads again every
 // 4 s while it's on screen and Hound is in front.
+// Since 0435 (Rd1-Rd7): "Seen" under your messages (one-on-one: when they
+// read it; a group or club: "Seen by 2 of 3", tap for who), tapbacks as the
+// leaderboard's chips on the bubble's corner (tap to add or take back yours,
+// hold for who; double-tap for a quick 👏), Reply and Copy in the hold menu,
+// and Delete leaving a line with Undo.
 
 const PAGE = 40;
 const POLL_MS = 4000;
 const STICKERS = ['🐾', '🐶', '🦴', '🏃', '🔥', '🎉'];
 const NUDGES = ['Walk later?', 'Run tomorrow?', 'You got this!'];
 const DID: Record<string, string> = { walk: 'walked', run: 'ran', hike: 'hiked', ride: 'rode' };
+const DOUBLE_TAP_MS = 300;
+const UNDO_MS = 5000;
+
+const ms = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : 0);
+
+// "2:14 PM", or "Tue 2:14 PM" on another day.
+function seenTime(iso: string): string {
+  const d = new Date(iso);
+  const t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${t}`;
+}
+
+// What a message says, in a line (the hold menu, a reply's quote).
+function lineOf(m: ChatMessage): string {
+  if (m.kind === 'sticker') return m.body ?? '🐾';
+  if (m.kind === 'nudge') return `👋 ${m.body ?? 'a nudge'}`;
+  if (m.kind === 'recording') return '🏃 a walk or run';
+  if (m.kind === 'game') return `🎮 ${m.game?.name ?? m.body ?? 'a game'}`;
+  return m.body ?? '';
+}
 
 type Row = { type: 'day'; key: string; label: string } | { type: 'msg'; key: string; m: ChatMessage; showWho: boolean };
 type PlusPage = 'menu' | 'recording' | 'game' | 'sticker' | 'nudge';
@@ -110,6 +142,12 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
   const [sendError, setSendError] = useState<string | null>(null);
   const [plus, setPlus] = useState<PlusPage | null>(null);
   const [held, setHeld] = useState<ChatMessage | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [seenFor, setSeenFor] = useState<ChatMessage | null>(null);
+  const [reactorsFor, setReactorsFor] = useState<ChatMessage | null>(null);
+  const [undo, setUndo] = useState<ChatMessage | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTap = useRef<{ id: string; t: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -211,9 +249,13 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
     setSending(true);
     setSendError(null);
     try {
-      const m = await sendMessage(chatId, kind, body ?? null, ref ?? null);
+      const m = await sendMessage(chatId, kind, body ?? null, ref ?? null, replyTo?.id ?? null);
       setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       if (kind === 'text') setDraft('');
+      if (replyTo) {
+        noteSocial('reply');
+        setReplyTo(null);
+      }
       setPlus(null);
     } catch (e) {
       setSendError(e instanceof Error ? e.message : 'Couldn’t send that.');
@@ -234,18 +276,54 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
       .then(replace)
       .catch((e) => setSendError(e instanceof Error ? e.message : 'Couldn’t react to that.'));
 
+  // Delete for everyone: it stays as a line, with Undo for a few seconds.
   const remove = (m: ChatMessage) =>
-    Alert.alert('Delete this message?', m.mine ? 'It goes for everyone in the chat.' : 'It goes for everyone in the club’s chat.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () =>
-          deleteMessage(m.id)
-            .then(() => setMsgs((prev) => prev.filter((x) => x.id !== m.id)))
-            .catch((e) => Alert.alert('Couldn’t delete it', e instanceof Error ? e.message : 'Try again.')),
-      },
-    ]);
+    deleteMessage(m.id)
+      .then(() => {
+        replace({ ...m, body: null, reactions: {}, myReaction: null, reply: null, deleted: m.mine ? 'own' : 'removed', deletedByMe: true });
+        if (undoTimer.current) clearTimeout(undoTimer.current);
+        setUndo(m);
+        undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
+      })
+      .catch((e) => Alert.alert('Couldn’t delete it', e instanceof Error ? e.message : 'Try again.'));
+
+  const undoDelete = () => {
+    const m = undo;
+    if (!m) return;
+    setUndo(null);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    noteSocial('undo');
+    undeleteMessage(m.id)
+      .then(replace)
+      .catch((e) => Alert.alert('Couldn’t bring it back', e instanceof Error ? e.message : 'Try again.'));
+  };
+
+  useEffect(
+    () => () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+    },
+    [],
+  );
+
+  // Double-tap a message for a quick 👏.
+  const tapMessage = (m: ChatMessage) => {
+    const now = Date.now();
+    const last = lastTap.current;
+    if (last && last.id === m.id && now - last.t < DOUBLE_TAP_MS) {
+      lastTap.current = null;
+      if (m.myReaction !== '👏') {
+        noteSocial('double_tap');
+        toggleReaction(m, '👏');
+      }
+      return;
+    }
+    lastTap.current = { id: m.id, t: now };
+  };
+
+  const copy = (m: ChatMessage) => {
+    const t = lineOf(m);
+    if (t) Clipboard.setStringAsync(t).catch(() => {});
+  };
 
   const reportIt = (m: ChatMessage) => {
     const go = (reason: string) =>
@@ -349,9 +427,48 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
 
   const many = thread?.kind !== 'dm';
 
+  // "Seen" (0435): one-on-one, under the last message of yours they've read;
+  // a group or club, under your latest message, how many have.
+  const seen = thread?.seen ?? null;
+  const seenLine = useMemo(() => {
+    if (!thread || !seen?.on || seen.total === 0) return null;
+    const mine = msgs.filter((m) => m.mine && !m.deleted);
+    if (mine.length === 0) return null;
+    if (thread.kind === 'dm') {
+      const p = seen.people[0];
+      if (!p?.readAt) return null;
+      const target = [...mine].reverse().find((m) => ms(m.at) <= ms(p.readAt));
+      return target ? { id: target.id, readers: [p] as SeenPerson[], label: `Seen ${seenTime(p.readAt)}`, tap: false } : null;
+    }
+    const last = mine[mine.length - 1];
+    const readers = seen.people.filter((p) => p.readAt && ms(p.readAt) >= ms(last.at));
+    if (readers.length === 0) return null;
+    const label = readers.length >= seen.total ? 'Seen by everyone' : `Seen by ${readers.length} of ${seen.total}`;
+    return { id: last.id, readers, label, tap: true };
+  }, [thread, seen, msgs]);
+
   const renderMessage = (m: ChatMessage, showWho: boolean) => {
     const mine = m.mine;
     const who = many && !mine;
+    if (m.deleted) {
+      const label =
+        m.deleted === 'own'
+          ? mine
+            ? 'You deleted a message'
+            : 'Message deleted'
+          : thread?.kind === 'club'
+            ? 'Removed by an organizer'
+            : 'Message removed';
+      return (
+        <View style={[styles.msgRow, mine ? { justifyContent: 'flex-end' } : null, showWho ? { marginTop: 10 } : null]}>
+          {who && <View style={{ width: 30 }}>{showWho && <PersonAvatar p={m.user} size={28} />}</View>}
+          <View style={styles.gone}>
+            <ProhibitIcon size={13} color={withAlpha(colors.text, 0.45)} />
+            <Text style={styles.goneText}>{label}</Text>
+          </View>
+        </View>
+      );
+    }
     const reactions = Object.entries(m.reactions).filter(([, n]) => n > 0);
     let body: React.ReactNode;
     if (m.kind === 'sticker') {
@@ -431,25 +548,74 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
         {who && <View style={{ width: 30 }}>{showWho && <PersonAvatar p={m.user} size={28} />}</View>}
         <View style={[styles.msgCol, mine ? { alignItems: 'flex-end' } : { alignItems: 'flex-start' }]}>
           {who && showWho && <Text style={styles.who}>{firstName(m.user.name)}</Text>}
-          <Pressable onLongPress={() => setHeld(m)} delayLongPress={300} accessibilityHint="Hold to react">
+          <Pressable
+            onPress={() => tapMessage(m)}
+            onLongPress={() => setHeld(m)}
+            delayLongPress={300}
+            accessibilityHint="Double-tap to cheer, hold for more"
+          >
+            {m.reply && (
+              <View style={[styles.quote, { borderLeftColor: blue }, mine ? { alignSelf: 'flex-end' } : null]}>
+                <Text style={[styles.quoteName, { color: blue }]} numberOfLines={1}>
+                  {m.reply.mine ? 'You' : m.reply.name}
+                </Text>
+                <Text style={styles.quoteText} numberOfLines={2}>
+                  {m.reply.deleted ? 'Deleted message' : (m.reply.text ?? '…')}
+                </Text>
+              </View>
+            )}
             {body}
           </Pressable>
           {reactions.length > 0 && (
-            <View style={[styles.reactions, mine ? { justifyContent: 'flex-end' } : null]}>
-              {reactions.map(([e, n]) => (
-                <Pressable
-                  key={e}
-                  onPress={() => toggleReaction(m, e)}
-                  style={[styles.reaction, m.myReaction === e && { borderColor: blue, backgroundColor: withAlpha(blue, 0.15) }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${e} ${n}`}
-                >
-                  <Text style={styles.reactionText}>
-                    {e} {n}
-                  </Text>
-                </Pressable>
-              ))}
+            // The leaderboard's chips (PersonActions), on the bubble's corner.
+            <View style={[styles.reactions, mine ? { justifyContent: 'flex-end', marginRight: 6 } : { marginLeft: 6 }]}>
+              {reactions.map(([e, n]) => {
+                const me = m.myReaction === e;
+                return (
+                  <Pressable
+                    key={e}
+                    onPress={() => toggleReaction(m, e)}
+                    onLongPress={() => {
+                      noteSocial('reactors_open');
+                      setReactorsFor(m);
+                    }}
+                    delayLongPress={300}
+                    style={[styles.chip, me && { borderColor: withAlpha(colors.accent, 0.6), backgroundColor: withAlpha(colors.accent, 0.14) }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={me ? `Take back ${e}, ${n}` : `${e} ${n}, tap to add yours`}
+                    accessibilityHint="Hold to see who"
+                  >
+                    <Text style={styles.chipEmoji}>{e}</Text>
+                    <Text style={[styles.chipCount, me && { color: colors.accentActive }]}>{n}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
+          )}
+          {seenLine && seenLine.id === m.id && (
+            <Pressable
+              disabled={!seenLine.tap}
+              onPress={() => {
+                noteSocial('seen_open');
+                setSeenFor(m);
+              }}
+              hitSlop={6}
+              style={styles.seenRow}
+              accessibilityRole={seenLine.tap ? 'button' : 'text'}
+              accessibilityLabel={seenLine.label}
+            >
+              <View style={{ flexDirection: 'row', marginRight: 2 }}>
+                {seenLine.readers.slice(0, 3).map((p, i) => (
+                  <View key={p.id} style={{ marginLeft: i ? -5 : 0 }}>
+                    <PersonAvatar p={p} size={16} />
+                  </View>
+                ))}
+              </View>
+              <Text style={[styles.seenText, seenLine.tap && { color: blue, fontFamily: font.heading }]}>
+                {seenLine.label}
+                {seenLine.tap ? ' ›' : ''}
+              </Text>
+            </Pressable>
           )}
         </View>
       </View>
@@ -531,6 +697,22 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
                 <XIcon size={13} color={colors.amber} />
               </Pressable>
             ) : null}
+            {replyTo && !blocked ? (
+              <View style={[styles.replyBar, { borderLeftColor: blue }]}>
+                <ArrowBendUpLeftIcon size={15} color={blue} weight="bold" />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.quoteName, { color: blue }]} numberOfLines={1}>
+                    Replying to {replyTo.mine ? 'yourself' : firstName(replyTo.user.name)}
+                  </Text>
+                  <Text style={styles.quoteText} numberOfLines={1}>
+                    {lineOf(replyTo)}
+                  </Text>
+                </View>
+                <Pressable onPress={() => setReplyTo(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Don’t reply">
+                  <XIcon size={16} color={withAlpha(colors.text, 0.6)} />
+                </Pressable>
+              </View>
+            ) : null}
             {blocked ? (
               <View style={styles.blockedRow}>
                 <Text style={[styles.faint, { flex: 1 }]}>You blocked them.</Text>
@@ -573,11 +755,23 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
 
       {plus && <PlusSheet page={plus} setPage={setPlus} sending={sending} onSend={send} />}
 
+      {undo && (
+        <View style={[styles.toast, { bottom: Math.max(insets.bottom, 8) + 64 }]}>
+          <Text style={styles.toastText}>Message deleted</Text>
+          <Pressable onPress={undoDelete} hitSlop={10} accessibilityRole="button">
+            <Text style={[styles.toastUndo, { color: colors.accentActive }]}>Undo</Text>
+          </Pressable>
+        </View>
+      )}
+
       {held && (
+        // Hold a message (Rd6, Rd7): the tapback bar over it, then Reply,
+        // Copy, Report (theirs) and Delete for everyone (yours, or anyone's
+        // for a club's organizers).
         <Modal transparent animationType="fade" visible onRequestClose={() => setHeld(null)}>
           <Pressable style={styles.dim} onPress={() => setHeld(null)} accessibilityRole="button" accessibilityLabel="Close">
-            <Pressable style={styles.heldCard} onPress={() => {}}>
-              <View style={styles.reactRow}>
+            <View style={[styles.heldWrap, held.mine ? { alignItems: 'flex-end' } : { alignItems: 'flex-start' }]}>
+              <View style={styles.reactBar}>
                 {REACTIONS.map((e) => (
                   <Pressable
                     key={e}
@@ -586,46 +780,96 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
                       setHeld(null);
                       toggleReaction(m, e);
                     }}
-                    style={[styles.reactBtn, held.myReaction === e && { backgroundColor: withAlpha(blue, 0.2) }]}
+                    style={[styles.reactBtn, held.myReaction === e && { backgroundColor: withAlpha(colors.accent, 0.25) }]}
                     accessibilityRole="button"
-                    accessibilityLabel={`React ${e}`}
+                    accessibilityLabel={held.myReaction === e ? `Take back ${e}` : `React ${e}`}
                   >
-                    <Text style={{ fontSize: 26 }}>{e}</Text>
+                    <Text style={{ fontSize: 24 }}>{e}</Text>
                   </Pressable>
                 ))}
               </View>
-              {!held.mine && (
+              <View style={[styles.heldBubble, held.mine ? { backgroundColor: blue } : null]}>
+                <Text style={[styles.msgText, held.mine && { color: '#fff' }]} numberOfLines={4}>
+                  {lineOf(held)}
+                </Text>
+              </View>
+              <View style={styles.heldCard}>
                 <Pressable
                   style={styles.heldItem}
                   onPress={() => {
                     const m = held;
                     setHeld(null);
-                    reportIt(m);
+                    setReplyTo(m);
                   }}
                   accessibilityRole="button"
                 >
-                  <FlagIcon size={19} color={colors.amber} />
-                  <Text style={[styles.heldText, { color: colors.amber }]}>Report</Text>
+                  <ArrowBendUpLeftIcon size={19} color={colors.text} />
+                  <Text style={styles.heldText}>Reply</Text>
                 </Pressable>
-              )}
-              {(held.mine || thread?.canModerate) && (
-                <Pressable
-                  style={styles.heldItem}
-                  onPress={() => {
-                    const m = held;
-                    setHeld(null);
-                    remove(m);
-                  }}
-                  accessibilityRole="button"
-                >
-                  <TrashIcon size={19} color={colors.amber} />
-                  <Text style={[styles.heldText, { color: colors.amber }]}>Delete</Text>
-                </Pressable>
-              )}
-            </Pressable>
+                {!!lineOf(held) && (held.kind === 'text' || held.kind === 'nudge') && (
+                  <Pressable
+                    style={styles.heldItem}
+                    onPress={() => {
+                      const m = held;
+                      setHeld(null);
+                      copy(m);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <CopyIcon size={19} color={colors.text} />
+                    <Text style={styles.heldText}>Copy</Text>
+                  </Pressable>
+                )}
+                {!held.mine && (
+                  <Pressable
+                    style={styles.heldItem}
+                    onPress={() => {
+                      const m = held;
+                      setHeld(null);
+                      reportIt(m);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <FlagIcon size={19} color={colors.amber} />
+                    <Text style={[styles.heldText, { color: colors.amber }]}>Report</Text>
+                  </Pressable>
+                )}
+                {(held.mine || thread?.canModerate) && (
+                  <Pressable
+                    style={styles.heldItem}
+                    onPress={() => {
+                      const m = held;
+                      setHeld(null);
+                      remove(m);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <TrashIcon size={19} color={colors.amber} />
+                    <Text style={[styles.heldText, { color: colors.amber }]}>Delete for everyone</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
           </Pressable>
         </Modal>
       )}
+
+      {seenFor && thread?.seen && (
+        <SeenSheet
+          m={seenFor}
+          people={thread.seen.people}
+          total={thread.seen.total}
+          canNudge={thread.kind === 'group'}
+          onNudge={(names) => {
+            noteSocial('seen_nudge');
+            setSeenFor(null);
+            send('nudge', `${names}, see this?`);
+          }}
+          onClose={() => setSeenFor(null)}
+        />
+      )}
+
+      {reactorsFor && <ReactorsSheet m={reactorsFor} onClose={() => setReactorsFor(null)} />}
 
       {menuOpen && thread && (
         <HoldMenu icon={<ChatAvatar chat={thread} kind={thread.kind} size={40} />} title={thread.name} sub={subline || undefined} items={menuItems()} onClose={() => setMenuOpen(false)} />
@@ -658,6 +902,133 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
         }}
       />
     </SafeAreaView>
+  );
+}
+
+// Who's seen your message (Rd3): who read it and when, who hasn't yet, and a
+// Nudge for them in a group.
+function SeenSheet({
+  m,
+  people,
+  total,
+  canNudge,
+  onNudge,
+  onClose,
+}: {
+  m: ChatMessage;
+  people: SeenPerson[];
+  total: number;
+  canNudge: boolean;
+  onNudge: (names: string) => void;
+  onClose: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const blue = useTogetherBlue();
+  const insets = useSafeAreaInsets();
+  const at = ms(m.at);
+  const yes = people.filter((p) => p.readAt && ms(p.readAt) >= at);
+  const no = people.filter((p) => !(p.readAt && ms(p.readAt) >= at));
+  const shownNo = no.slice(0, 30);
+  const row = (p: SeenPerson, right: string) => (
+    <View key={p.id} style={styles.personRow}>
+      <PersonAvatar p={p} size={32} />
+      <Text style={[styles.optionText, { flex: 1 }]} numberOfLines={1}>
+        {p.name}
+      </Text>
+      <Text style={styles.faint}>{right}</Text>
+    </View>
+  );
+  return (
+    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+      <Pressable style={styles.sheetDim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) }]} onPress={() => {}}>
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle} numberOfLines={1}>
+              {lineOf(m)}
+            </Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+              <XIcon size={18} color={colors.text} weight="bold" />
+            </Pressable>
+          </View>
+          <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ gap: 4 }}>
+            <Text style={[styles.sectionLabel, { color: blue }]}>Seen · {yes.length}</Text>
+            {yes.length === 0 ? <Text style={styles.faint}>No one yet.</Text> : yes.map((p) => row(p, seenTime(p.readAt as string)))}
+            {no.length > 0 && <Text style={[styles.sectionLabel, { marginTop: 10 }]}>Not yet · {total - yes.length}</Text>}
+            {shownNo.map((p) => row(p, '—'))}
+            {no.length > shownNo.length && <Text style={styles.faint}>and {no.length - shownNo.length} more</Text>}
+            {canNudge && no.length > 0 && (
+              <View style={{ flexDirection: 'row', marginTop: 8 }}>
+                <ActButton
+                  label={`👋 Nudge ${no.length === 1 ? firstName(no[0].name) : 'them'}`}
+                  small
+                  soft
+                  onPress={() =>
+                    onNudge(
+                      no
+                        .slice(0, 3)
+                        .map((p) => firstName(p.name))
+                        .join(', '),
+                    )
+                  }
+                />
+              </View>
+            )}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// Who reacted (hold a chip): each emoji and its people.
+function ReactorsSheet({ m, onClose }: { m: ChatMessage; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const blue = useTogetherBlue();
+  const insets = useSafeAreaInsets();
+  const [list, setList] = useState<Reactors[] | null | undefined>(undefined);
+  useEffect(() => {
+    getReactors(m.id)
+      .then(setList)
+      .catch(() => setList(null));
+  }, [m.id]);
+  return (
+    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+      <Pressable style={styles.sheetDim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) }]} onPress={() => {}}>
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle}>Reactions</Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+              <XIcon size={18} color={colors.text} weight="bold" />
+            </Pressable>
+          </View>
+          <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ gap: 4 }}>
+            {list === undefined ? (
+              <ActivityIndicator color={blue} style={{ marginVertical: 20 }} />
+            ) : list === null ? (
+              <Text style={styles.faint}>Couldn’t load them. Try again.</Text>
+            ) : (
+              list.map((r) => (
+                <View key={r.emoji} style={{ gap: 2, marginBottom: 6 }}>
+                  <Text style={styles.sectionLabel}>
+                    {r.emoji} · {r.people.length}
+                  </Text>
+                  {r.people.map((p) => (
+                    <View key={p.id} style={styles.personRow}>
+                      <PersonAvatar p={p} size={30} />
+                      <Text style={[styles.optionText, { flex: 1 }]} numberOfLines={1}>
+                        {p.me ? 'You' : p.name}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -856,16 +1227,72 @@ function makeStyles(colors: Palette) {
     gameIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     gameName: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
     faint: { fontSize: 13, color: withAlpha(colors.text, 0.6) },
-    reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-    reaction: {
-      paddingHorizontal: 7,
-      paddingVertical: 2,
+    reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -9 },
+    // PersonActions' chips (the leaderboard's tapbacks).
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
       borderRadius: 999,
       borderWidth: 1,
+      borderColor: withAlpha(colors.text, 0.12),
+      backgroundColor: colors.bg,
+    },
+    chipEmoji: { fontSize: 13 },
+    chipCount: { fontSize: 12, fontFamily: font.heading, color: withAlpha(colors.text, 0.7) },
+    seenRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginTop: 2, marginRight: 4 },
+    seenText: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
+    gone: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderStyle: 'dashed',
       borderColor: colors.divider,
+    },
+    goneText: { fontSize: 13, fontStyle: 'italic', color: withAlpha(colors.text, 0.55) },
+    quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 2, marginBottom: 4, maxWidth: 260 },
+    quoteName: { fontSize: 12, fontFamily: font.heading },
+    quoteText: { fontSize: 12.5, color: withAlpha(colors.text, 0.65) },
+    replyBar: { flexDirection: 'row', alignItems: 'center', gap: 8, borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, marginBottom: 6, marginHorizontal: 4 },
+    toast: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.divider,
+      shadowColor: '#000',
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
+    },
+    toastText: { flex: 1, fontSize: 14, color: colors.text },
+    toastUndo: { fontSize: 14, fontFamily: font.headingSemibold },
+    heldWrap: { gap: 8 },
+    reactBar: {
+      flexDirection: 'row',
+      gap: 2,
+      paddingHorizontal: 6,
+      paddingVertical: 4,
+      borderRadius: 999,
       backgroundColor: colors.surface,
     },
-    reactionText: { fontSize: 12.5, color: colors.text },
+    heldBubble: { maxWidth: '85%', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.surface },
+    personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+    sectionLabel: { fontSize: 12.5, fontFamily: font.heading, color: withAlpha(colors.text, 0.6), marginTop: 4 },
     emptyWrap: { flex: 1, padding: 30, alignItems: 'center', justifyContent: 'center' },
     empty: { fontSize: 14.5, color: withAlpha(colors.text, 0.6), textAlign: 'center' },
     composerWrap: { paddingHorizontal: 10, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, backgroundColor: colors.bg },

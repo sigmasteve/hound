@@ -3051,6 +3051,30 @@ design canvas; `src/together/`):
   the key: end-to-end encryption (keys only on phones) would be a native build
   and give up the server's filter, pushes with text and club history. Admin's
   "Show the message in chat pushes" off makes pushes say "New message".
+- Seen, tapbacks, reply and delete (0435; Steve, Dec 2026: "is there a mechanism
+  to show 'read' when someone reads a message (and maybe, how many read for a
+  group message)", "tapback messages, similar to the leaderboard tapbacks. Also,
+  delete message"; Rd1-Rd7 on the design canvas, "Build it as drawn"). Seen comes
+  from each member's `chat_members.last_read_at` (`chat_seen_json`, in
+  `chat_messages_list`'s `seen`; a club's members are `club_members`): one-on-one,
+  "Seen 2:14 PM" with their face under the last message of yours they've read; a
+  group or club, "Seen by 2 of 3" (or everyone) under your latest message, which
+  opens who read it and when, who hasn't, and Nudge (`SeenSheet` in ChatScreen).
+  Both ways: `profiles.read_receipts` (Settings → Together, Send read receipts;
+  null follows Admin's `social_config.receipts_default`), off means no one sees
+  your Seen and you see no one's. Tapbacks are the leaderboard's chips
+  (PersonActions') on the bubble's corner, yours highlighted: tap to add or take
+  back, hold for who (`chat_reactors`), double-tap a bubble for 👏. Hold a message:
+  the tapback bar, Reply (`chat_send`'s `p_reply`, a quote in the bubble,
+  `reply` in `chat_message_json`), Copy (text and nudges), Report, Delete for
+  everyone (no confirm: "Message deleted · Undo" for 5 s, `chat_undelete_message`,
+  the writer only, within a minute). A deleted message stays a day as a line
+  ("You deleted a message", "Message deleted", "Removed by an organizer";
+  `chat_messages.deleted_by`, no words, no reactions). Admin's Together card:
+  the default switch, who has them on or off, "Seen by" opens and nudges,
+  tapbacks and double-taps, replies, deletes and undos, removals
+  (`admin_chat_extras_overview`, `admin_set_receipts_default`; taps through
+  `note_social`).
 - Admin → Overview → Fitness → Together: feed and chats (`admin_social_overview`,
   `admin_set_social_config`: the switches, the privacy zone, a group's size;
   sharing, feed opens (`note_social`), cheers, comments, chats, reports and

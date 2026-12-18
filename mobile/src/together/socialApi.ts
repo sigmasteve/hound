@@ -345,6 +345,12 @@ export interface ChatMessage {
   game: SharedGame | null;
   reactions: Record<string, number>;
   myReaction: string | null;
+  // A deleted message stays as a line (0435): by its writer, or removed by an
+  // organizer or Hound.
+  deleted: 'own' | 'removed' | null;
+  deletedByMe: boolean;
+  // The message it answers, quoted.
+  reply: { id: string; mine: boolean; name: string; text: string | null; deleted: boolean } | null;
 }
 
 export function messageOf(m: any): ChatMessage {
@@ -364,6 +370,30 @@ export function messageOf(m: any): ChatMessage {
         : null,
     reactions: (m.reactions ?? {}) as Record<string, number>,
     myReaction: m.my_reaction ?? null,
+    deleted: m.deleted === 'own' || m.deleted === 'removed' ? m.deleted : null,
+    deletedByMe: !!m.deleted_by_me,
+    reply: m.reply
+      ? { id: String(m.reply.id), mine: !!m.reply.mine, name: String(m.reply.name ?? ''), text: m.reply.text ?? null, deleted: !!m.reply.deleted }
+      : null,
+  };
+}
+
+// Who in a chat could have read your messages (0435): only people who send
+// read receipts; off when yours are.
+export interface SeenPerson extends SocialPerson {
+  readAt: string | null;
+}
+export interface ChatSeen {
+  on: boolean;
+  total: number;
+  people: SeenPerson[];
+}
+function seenOf(d: any): ChatSeen | null {
+  if (!d) return null;
+  return {
+    on: !!d.on,
+    total: num(d.total),
+    people: (d.people ?? []).map((p: any) => ({ ...person(p), readAt: p.read_at ?? null })),
   };
 }
 
@@ -376,6 +406,8 @@ export interface ChatThread extends ChatTitle {
   canModerate: boolean;
   // Oldest first.
   messages: ChatMessage[];
+  // Who's read what (0435); null before it, or on an older page.
+  seen: ChatSeen | null;
 }
 
 export async function getChat(chatId: string, before?: string | null): Promise<ChatThread> {
@@ -388,14 +420,52 @@ export async function getChat(chatId: string, before?: string | null): Promise<C
     blocked: !!d.blocked,
     canModerate: !!d.can_moderate,
     messages: (d.messages ?? []).map(messageOf),
+    seen: seenOf(d.seen),
   };
 }
 
-export async function sendMessage(chatId: string, kind: MessageKind, body?: string | null, ref?: string | null): Promise<ChatMessage> {
-  return messageOf(await rpc<any>('chat_send', { p_chat: chatId, p_kind: kind, p_body: body ?? null, p_ref: ref ?? null }));
+export async function sendMessage(
+  chatId: string,
+  kind: MessageKind,
+  body?: string | null,
+  ref?: string | null,
+  replyTo?: string | null,
+): Promise<ChatMessage> {
+  const args: Record<string, unknown> = { p_chat: chatId, p_kind: kind, p_body: body ?? null, p_ref: ref ?? null };
+  // Only with a reply, so a server before 0435 still takes the rest.
+  if (replyTo) args.p_reply = replyTo;
+  return messageOf(await rpc<any>('chat_send', args));
 }
 
-export const REACTIONS = ['👏', '🔥', '🐾', '😂', '❤️', '💪'] as const;
+// The tapback bar's six, in the mock-up's order (Rd6).
+export const REACTIONS = ['👏', '🔥', '💪', '😂', '❤️', '🐾'] as const;
+
+export interface Reactors {
+  emoji: string;
+  people: (SocialPerson & { me: boolean })[];
+}
+export async function getReactors(messageId: string): Promise<Reactors[]> {
+  const d = await rpc<any[]>('chat_reactors', { p_message: messageId });
+  return (d ?? []).map((r) => ({ emoji: String(r.emoji), people: (r.people ?? []).map((p: any) => ({ ...person(p), me: !!p.me })) }));
+}
+
+export async function undeleteMessage(messageId: string): Promise<ChatMessage> {
+  return messageOf(await rpc<any>('chat_undelete_message', { p_message: messageId }));
+}
+
+// Read receipts: yours (null follows Hound's default), and what's in effect.
+export interface ReadReceipts {
+  on: boolean;
+  mine: boolean | null;
+  default: boolean;
+}
+const receiptsOf = (d: any): ReadReceipts => ({ on: d?.on !== false, mine: d?.mine ?? null, default: d?.default !== false });
+export async function getReadReceipts(): Promise<ReadReceipts> {
+  return receiptsOf(await rpc<any>('my_read_receipts', {}));
+}
+export async function setReadReceipts(on: boolean | null): Promise<ReadReceipts> {
+  return receiptsOf(await rpc<any>('set_read_receipts', { p_on: on }));
+}
 
 export async function react(messageId: string, emoji: string | null): Promise<ChatMessage> {
   return messageOf(await rpc<any>('chat_react', { p_message: messageId, p_emoji: emoji }));
