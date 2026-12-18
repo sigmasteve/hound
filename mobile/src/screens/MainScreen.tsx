@@ -29,6 +29,8 @@ export function MainScreen({ route, navigation }: Props) {
   const [tab, setTab] = useState<MainTab>(first.tab);
   const [moveSide, setMoveSideState] = useState<MoveSide>(first.move ?? 'move');
   const [together, setTogetherState] = useState<TogetherPart>(first.together ?? 'friends');
+  // Games → Join on a chip, once (an old 'community' link or push).
+  const [joinOpen, setJoinOpen] = useState<'community' | null>(first.join ?? null);
   const setMoveSide = (s: MoveSide) => {
     setMoveSideState(s);
     AsyncStorage.setItem(MOVE_SIDE_KEY, s).catch(() => {});
@@ -45,7 +47,8 @@ export function MainScreen({ route, navigation }: Props) {
         .catch(() => {});
     if (!first.together)
       AsyncStorage.getItem(TOGETHER_KEY)
-        .then((v) => (v === 'friends' || v === 'clubs' || v === 'community' || v === 'pack') && setTogetherState(v))
+        // A side kept from before 0434: Pack is Meet ups, Community left for Games.
+        .then((v) => (v === 'friends' || v === 'clubs' || v === 'meetups' ? setTogetherState(v) : v === 'pack' && setTogetherState('meetups')))
         .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -55,6 +58,7 @@ export function MainScreen({ route, navigation }: Props) {
     setTab(to.tab);
     if (to.move) setMoveSide(to.move);
     if (to.together) setTogether(to.together);
+    if (to.join) setJoinOpen(to.join);
   };
   // The hound's ladder, from the level chip (HoundLadderSheet).
   const [ladderOpen, setLadderOpen] = useState(false);
@@ -131,6 +135,9 @@ export function MainScreen({ route, navigation }: Props) {
         {tab === 'move' && <MoveTab nav={navigation} side={moveSide} onSide={setMoveSide} />}
         {tab === 'games' && (
           <ChallengesScreen
+            openJoin={joinOpen}
+            onJoinOpened={() => setJoinOpen(null)}
+            onMakeCommunity={() => navigation.navigate('Create', { community: true })}
             onOpenChallenge={(challengeId) => navigation.navigate('ChallengeDetail', { challengeId })}
             onCreate={() => navigation.navigate('Create')}
             onStart={(kind) => navigation.navigate('Create', { kind })}

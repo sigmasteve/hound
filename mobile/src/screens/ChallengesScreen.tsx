@@ -130,7 +130,15 @@ export function ChallengesScreen({
   onOpenClub,
   onOpenPack,
   onTeamCode,
+  openJoin,
+  onJoinOpened,
+  onMakeCommunity,
 }: {
+  // Open Join on its Community chip (an old Together → Community link, 0434).
+  openJoin?: 'community' | null;
+  onJoinOpened?: () => void;
+  // Make your own community challenge (Join's Community section).
+  onMakeCommunity?: () => void;
   // Games → Join (0429): a club, a Pack Activity, a team code.
   onOpenClub: (clubId: string) => void;
   onOpenPack: (packId: string) => void;
@@ -194,7 +202,15 @@ export function ChallengesScreen({
   // challenge's game picker); Finished (the trophy case) opens from the medal
   // chip by the title (Dec 2026, Inv2 and Inv5 on the design canvas). Opens
   // on Playing.
-  const [tab, setTab] = useState<ChallengesTab>('active');
+  const [tab, setTab] = useState<ChallengesTab>(openJoin ? 'join' : 'active');
+  const [joinKind, setJoinKind] = useState<'community' | null>(openJoin ?? null);
+  useEffect(() => {
+    if (!openJoin) return;
+    setTab('join');
+    setJoinKind(openJoin);
+    onJoinOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openJoin]);
   // What you could join (invites and club games), first on Playing.
   const { j: joinable } = useJoinable();
   const [statCache, setStatCache] = useState<Record<string, string> | null>(null);
@@ -624,6 +640,8 @@ export function ChallengesScreen({
         // games, clubs, community challenges, Pack Activities and codes; its
         // Games chip is Discover's join-only list.
         <JoinTab
+          initialKind={joinKind ?? undefined}
+          onMakeCommunity={onMakeCommunity}
           onOpenChallenge={onOpenChallenge}
           onOpenClub={onOpenClub}
           onOpenPack={onOpenPack}

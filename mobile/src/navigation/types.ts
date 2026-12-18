@@ -9,10 +9,13 @@ import type { ChallengeKind } from '../data/sampleData';
 export type MainTab = 'home' | 'move' | 'games' | 'together' | 'hound';
 // Move's two sides, and Together's four.
 export type MoveSide = 'move' | 'fast';
-export type TogetherPart = 'friends' | 'clubs' | 'community' | 'pack';
+// Together is people (0434): Friends, Clubs and Meet ups (Pack Activities).
+export type TogetherPart = 'friends' | 'clubs' | 'meetups';
 // What Main takes: a tab, a side of one, or a name from before (a push or a
 // link made by an older build says 'challenges', 'clubs', 'friends', 'you').
-export type MainTabParam = MainTab | MoveSide | TogetherPart | 'challenges' | 'you' | 'fasting';
+// 'community' opens Games → Join on its Community chip, 'pack' Together's Meet
+// ups: the names an older build or push still sends.
+export type MainTabParam = MainTab | MoveSide | TogetherPart | 'community' | 'pack' | 'challenges' | 'you' | 'fasting';
 
 // The challenge screen's three tabs.
 export type ChallengeTab = 'board' | 'talk' | 'details';

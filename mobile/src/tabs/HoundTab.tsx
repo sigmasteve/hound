@@ -230,7 +230,7 @@ export function HoundTab({
   const tiles: { key: string; label: string; line: string; Icon: React.ComponentType<any>; tint: string; onPress: () => void }[] = [
     { key: 'badges', label: 'Badges', line: badges ? `${badges.earned} of ${badges.total}` : 'What you’ve earned', Icon: TrophyIcon, tint: tabColor('games', mode), onPress: () => nav.navigate('Achievements') },
     { key: 'look', label: 'Your look', line: 'Avatar, frames, icons', Icon: CoatHangerIcon, tint: gold, onPress: () => setAvatarOpen(true) },
-    { key: 'pack', label: 'Pack Activities', line: 'Walk, run or hike together', Icon: PersonSimpleHikeIcon, tint: tabColor('together', mode), onPress: () => onGoTogether('pack') },
+    { key: 'pack', label: 'Meet ups', line: 'Walk, run or hike together, live', Icon: PersonSimpleHikeIcon, tint: tabColor('together', mode), onPress: () => onGoTogether('meetups') },
     rivalry
       ? {
           key: 'team',

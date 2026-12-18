@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { CaretRightIcon, KeyIcon, MagnifyingGlassIcon, PersonSimpleHikeIcon } from 'phosphor-react-native';
+import { CaretRightIcon, KeyIcon, MagnifyingGlassIcon, MegaphoneIcon, PersonSimpleHikeIcon } from 'phosphor-react-native';
+import { seeCommunity, useCommunityNew } from './communityNew';
 import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/ThemeContext';
@@ -38,9 +39,9 @@ export type JoinKind = 'all' | 'games' | 'clubs' | 'community' | 'pack' | 'teams
 const KIND_LABEL: Record<JoinKind, string> = {
   all: 'All',
   games: 'Games',
-  clubs: 'Clubs',
   community: 'Community',
-  pack: 'Pack',
+  clubs: 'Clubs',
+  pack: 'Meet ups',
   teams: 'Teams',
 };
 
@@ -55,6 +56,8 @@ export function JoinTab({
   onOpenPack,
   onTeamCode,
   onGoStart,
+  initialKind,
+  onMakeCommunity,
 }: {
   // The Games chip: the full Global list (Discover's, join-only) with this
   // tab's chips over it.
@@ -64,10 +67,23 @@ export function JoinTab({
   onOpenPack: (id: string) => void;
   onTeamCode: () => void;
   onGoStart: () => void;
+  // Open on this chip (an old Together → Community link, 0434).
+  initialKind?: JoinKind;
+  // Make your own community challenge (Create, open to anyone with the code).
+  onMakeCommunity?: () => void;
 }) {
   const { colors, mode } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
-  const [kind, setKind] = useState<JoinKind>('all');
+  const [kind, setKind] = useState<JoinKind>(initialKind ?? 'all');
+  useEffect(() => {
+    if (initialKind) setKind(initialKind);
+  }, [initialKind]);
+  // Community challenges live here (0434): new ones are flagged on Games and
+  // this chip until it's opened.
+  const communityNew = useCommunityNew();
+  useEffect(() => {
+    if (kind === 'community') seeCommunity();
+  }, [kind]);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const { j } = useJoinable();
@@ -160,6 +176,7 @@ export function JoinTab({
               {KIND_LABEL[k]}
               {n ? ` ${n}` : ''}
             </Text>
+            {k === 'community' && communityNew > 0 && !on && <View style={s.newDot} />}
           </Pressable>
         );
       })}
@@ -298,8 +315,30 @@ export function JoinTab({
       {kind === 'all' && <InvitedCard place="join_all" j={invitedJ} title="Invited" onOpen={onOpenChallenge} />}
       {kind === 'all' && section('games', 'Games', gameRows, gamesShown.length, 'games')}
       {(kind === 'all' || kind === 'clubs') && section('clubs', 'Clubs', clubRows, counts.clubs, 'move')}
-      {(kind === 'all' || kind === 'community') && section('community', 'Community', communityRows, communityShown.length, 'move')}
-      {(kind === 'all' || kind === 'pack') && section('pack', 'Pack', packRows, packsShown.length, 'day')}
+      {(kind === 'all' || kind === 'community') && (communityRows.length > 0 || kind === 'community') && (
+        <Section
+          kind="games"
+          title={`Community challenges · ${communityShown.length}${communityNew > 0 && kind !== 'community' ? ` · ${communityNew} new` : ''}`}
+          more={kind === 'all' && communityShown.length > communityRows.length ? () => setKind('community') : undefined}
+          s={s}
+        >
+          {/* What they are (0434): open challenges, not people. */}
+          <Text style={s.note}>Challenges anyone can join with a code: made by people on Hound, not just your friends.</Text>
+          {communityRows}
+          {onMakeCommunity && (
+            <ActRow
+              first={communityRows.length === 0}
+              icon={<IconBox Icon={MegaphoneIcon} />}
+              title="Make your own community challenge"
+              sub="Any game, open to anyone with the code"
+              label="Start"
+              quiet
+              onPress={onMakeCommunity}
+            />
+          )}
+        </Section>
+      )}
+      {(kind === 'all' || kind === 'pack') && section('pack', 'Meet ups', packRows, packsShown.length, 'day')}
       {(kind === 'all' || kind === 'teams') && teams}
       {nothing && (
         <View style={s.empty}>
@@ -371,6 +410,7 @@ function noteSeenOnce(place: JoinPlace) {
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
+    newDot: { position: 'absolute', top: -2, right: -2, width: 9, height: 9, borderRadius: 5, backgroundColor: '#e5484d' },
     container: { padding: 16, gap: 12, paddingBottom: 40 },
     chips: { gap: 6, paddingRight: 8 },
     chip: { paddingHorizontal: 12, minHeight: 34, justifyContent: 'center', borderRadius: 17, borderWidth: 1, borderColor: colors.divider },
