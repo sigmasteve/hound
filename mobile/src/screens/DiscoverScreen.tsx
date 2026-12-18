@@ -304,8 +304,8 @@ export function DiscoverContent({
         {/* The same empty line as Join's other chips. */}
         {joinOnly && openGlobals.length === 0 && (
           <View style={{ gap: 4, paddingVertical: 12 }}>
-            <Text style={styles.name}>{filtered ? 'Nothing matches that.' : 'Nothing open here right now.'}</Text>
-            <Text style={styles.note}>New ones show here, and a red count on Games when you&rsquo;re invited.</Text>
+            <Text style={styles.name}>{filtered ? 'Nothing matches that.' : 'Nothing to join right now.'}</Text>
+            <Text style={styles.note}>When someone invites you, it shows here and Games gets a red count.</Text>
           </View>
         )}
         {joinOnly && onGoStart && (

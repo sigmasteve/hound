@@ -34,7 +34,7 @@ import { noteJoin, type JoinPlace } from './joinable';
 // the rest are drawn here. Together keeps its Clubs, Community and Pack sides;
 // this gathers what you could join in one place.
 
-export type JoinKind = 'all' | 'games' | 'clubs' | 'community' | 'pack' | 'teams';
+export type JoinKind = 'all' | 'games' | 'clubs' | 'community' | 'pack';
 
 const KIND_LABEL: Record<JoinKind, string> = {
   all: 'All',
@@ -42,7 +42,6 @@ const KIND_LABEL: Record<JoinKind, string> = {
   community: 'Community',
   clubs: 'Clubs',
   pack: 'Meet ups',
-  teams: 'Codes',
 };
 
 const kindName = (k: string) => CHALLENGE_TYPES.find((t) => t.id === k)?.name ?? k;
@@ -160,7 +159,6 @@ export function JoinTab({
     clubs: invitedClubs.length + clubsShown.length,
     community: communityShown.length,
     pack: packsShown.length,
-    teams: 0,
   };
 
   const chips = (
@@ -312,7 +310,7 @@ export function JoinTab({
     </Section>
   );
 
-  const section = (k: Exclude<JoinKind, 'all' | 'teams'>, title: string, rows: React.ReactNode[], total: number, color: SectionKind) =>
+  const section = (k: Exclude<JoinKind, 'all'>, title: string, rows: React.ReactNode[], total: number, color: SectionKind) =>
     rows.length === 0 ? null : (
       <Section
         key={k}
@@ -328,12 +326,19 @@ export function JoinTab({
   const nothing =
     kind === 'all'
       ? counts.games + counts.clubs + counts.community + counts.pack === 0 && !(invitedJ && invitedJ.invites.length + invitedJ.club.length > 0)
-      : kind !== 'teams' && counts[kind] === 0;
+      : counts[kind] === 0;
 
   return (
     <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       {search}
       {chips}
+      {/* Right under the chips, so it's read as the answer to the chip. */}
+      {nothing && (
+        <View style={s.empty}>
+          <Text style={s.emptyTitle}>{q ? 'Nothing matches that.' : 'Nothing to join right now.'}</Text>
+          <Text style={s.note}>When someone invites you, it shows here and Games gets a red count.</Text>
+        </View>
+      )}
       {kind === 'all' && <InvitedCard place="join_all" j={invitedJ} title="Invited" onOpen={onOpenChallenge} />}
       {kind === 'all' && section('games', 'Games', gameRows, gamesShown.length, 'games')}
       {(kind === 'all' || kind === 'clubs') && section('clubs', 'Clubs', clubRows, counts.clubs, 'move')}
@@ -361,13 +366,9 @@ export function JoinTab({
         </Section>
       )}
       {(kind === 'all' || kind === 'pack') && section('pack', 'Meet ups', packRows, packsShown.length, 'day')}
-      {(kind === 'all' || kind === 'teams') && teams}
-      {nothing && (
-        <View style={s.empty}>
-          <Text style={s.emptyTitle}>{q ? 'Nothing matches that.' : 'Nothing open here right now.'}</Text>
-          <Text style={s.note}>New ones show here, and a red count on Games when you&rsquo;re invited.</Text>
-        </View>
-      )}
+      {/* Codes are on All only (Steve, Dec 2026: a Codes chip was the same
+          card All already had). */}
+      {kind === 'all' && teams}
       <Pressable onPress={onGoStart} hitSlop={8} accessibilityRole="button" style={{ paddingVertical: 6 }}>
         <Text style={[s.note, { color: colors.accentActive }]}>Want your own game? Start one ›</Text>
       </Pressable>

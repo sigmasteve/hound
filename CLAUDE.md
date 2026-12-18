@@ -2925,20 +2925,21 @@ Discover screen keeps both.
 Join is everything you could join (0429; Steve, Dec 2026: "Maybe Join can be
 leveraged for games, clubs, challenges, etc. - this way it can get more usage";
 Join1-Join2 on the design canvas; `games/JoinTab.tsx`): a search, a chip a kind
-with its count (All, Games, Community, Clubs, Meet ups, Codes), and All with two of
+with its count (All, Games, Community, Clubs, Meet ups), and All with two of
 each and See all, Invited first (the same list as the Games count). Every chip
 has the same top, the search box and then the chips, so changing chips moves
 nothing above the list (Steve, Dec 2026: "The Games pill is the outlier, and
 moves the UI around too much"): Games is Discover's join-only list under them,
 fed by Join's search (`DiscoverContent`'s `query` / `onQuery`, its own field
 hidden), with only Filters and 3D under the chips, and every chip's empty line
-the same. Clubs your club invites, then
+the same: "Nothing to join right now." right under the chips. Clubs your club invites, then
 public clubs you're not in from `join_clubs_suggest` (your friends' first, then
 new this week, then ones with people near you); Community the featured and
 popular community challenges you're not in (`joinByCode`); Pack the Pack
-Activities on now or coming up you haven't joined; Codes "Got a code?" (a
-community challenge's code, typed, pasted or scanned, `CodeJoinCard`, and a
-rivalry's team code, `TeamCode`; the chip's id stays `teams`). Joining opens it. Together keeps its Clubs,
+Activities on now or coming up you haven't joined; and All ends with "Got a
+code?" (a community challenge's code, typed, pasted or scanned, `CodeJoinCard`,
+and a rivalry's team code, `TeamCode`), with no chip of its own (Steve, Dec
+2026: a Codes chip was "redundant with the All pill"). Joining opens it. Together keeps its Clubs,
 Community and Pack sides; Join gathers them. `note_invite_flag` counts the
 tab's places (`join_all` ... `join_teams`) on Admin's Invites and joining. A new
 thing people can join gets a chip, or a section in one.
