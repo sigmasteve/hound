@@ -326,7 +326,9 @@ export function JoinTab({
   const nothing =
     kind === 'all'
       ? counts.games + counts.clubs + counts.community + counts.pack === 0 && !(invitedJ && invitedJ.invites.length + invitedJ.club.length > 0)
-      : counts[kind] === 0;
+      : // A chip says nothing when it's empty (Steve, Dec 2026: "Nothing to join
+        // right now should only appear on All"), only that a search missed.
+        !!q && counts[kind] === 0;
 
   return (
     <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
@@ -336,7 +338,7 @@ export function JoinTab({
       {nothing && (
         <View style={s.empty}>
           <Text style={s.emptyTitle}>{q ? 'Nothing matches that.' : 'Nothing to join right now.'}</Text>
-          <Text style={s.note}>When someone invites you, it shows here and Games gets a red count.</Text>
+          {kind === 'all' && !q && <Text style={s.note}>When someone invites you, it shows here and Games gets a red count.</Text>}
         </View>
       )}
       {kind === 'all' && <InvitedCard place="join_all" j={invitedJ} title="Invited" onOpen={onOpenChallenge} />}
