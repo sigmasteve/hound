@@ -12,6 +12,7 @@ import { tabColor } from '../tabs/tabColors';
 import { setTabRect } from '../tabs/tabRects';
 import type { MainTab } from '../navigation/types';
 import { useUnreadChats } from '../together/chatBadge';
+import { useCommunityNew } from '../games/communityNew';
 import { useAuth } from '../auth/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 
@@ -30,7 +31,8 @@ const TABS: { id: MainTab; label: string; Icon: React.ComponentType<any> }[] = [
 // (tabs/tabColors.ts), its icon filled and a dot under it when it's the one
 // showing. Together carries the clubs badge (0185, 0306, 0407): new club
 // challenges, community challenges and public clubs. Games carries what you
-// could join (Dec 2026): invites and games in your clubs. Together also counts
+// could join (Dec 2026): invites and games in your clubs, and new community
+// challenges (0434: they live in Games → Join). Together also counts
 // unread chat messages (0433; Steve, Dec 2026: "When chats are present, we need
 // an additional flag/count on the Together icon"), added to the clubs badge.
 export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: MainTab) => void }) {
@@ -81,6 +83,9 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
 
   // Unread chats (together/chatBadge.ts), kept fresh there.
   const chatsUnread = useUnreadChats();
+  // New community challenges (0434): they live in Games → Join now.
+  const communityNew = useCommunityNew();
+  const gamesN = joinable + communityNew;
   const togetherN = clubsNew + chatsUnread;
 
   // Where each tab is in the window, for the five tabs' What's new tour.
@@ -109,21 +114,21 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
               }}
               onLayout={() => measure(id)}
               onPress={() => {
-                if (id === 'games' && joinable > 0 && active !== 'games') noteJoin('games', 'badge');
+                if (id === 'games' && gamesN > 0 && active !== 'games') noteJoin('games', 'badge');
                 onSelect(id);
               }}
               style={styles.item}
               accessibilityRole="tab"
               accessibilityLabel={
-                id === 'together' && togetherN > 0 ? `${label}, ${chatsUnread > 0 ? `${chatsUnread} unread messages` : `${clubsNew} new`}` : id === 'games' && joinable > 0 ? `${label}, ${joinable} to join` : label
+                id === 'together' && togetherN > 0 ? `${label}, ${chatsUnread > 0 ? `${chatsUnread} unread messages` : `${clubsNew} new`}` : id === 'games' && gamesN > 0 ? `${label}, ${gamesN} to join` : label
               }
               accessibilityState={{ selected: on }}
             >
               <View>
                 <Icon size={23} color={on ? c : withAlpha(c, 0.75)} weight={on ? 'fill' : 'regular'} />
-                {((id === 'together' && togetherN > 0) || (id === 'games' && joinable > 0)) && (
+                {((id === 'together' && togetherN > 0) || (id === 'games' && gamesN > 0)) && (
                   <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{badgeText(id === 'games' ? joinable : togetherN)}</Text>
+                    <Text style={styles.badgeText}>{badgeText(id === 'games' ? gamesN : togetherN)}</Text>
                   </View>
                 )}
               </View>

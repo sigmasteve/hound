@@ -160,6 +160,33 @@ export const WHATS_NEW: WhatsNewTour[] = [
     ],
   },
   {
+    // Together is people, Games is challenges (0434, TP1-TP5 on the design
+    // canvas): Friends, Clubs and Meet ups; community challenges in Games.
+    id: 'together-2026-12',
+    onTabs: true,
+    steps: [
+      {
+        key: 'tab:together',
+        title: 'Together is your people',
+        text: 'Friends, Clubs and Meet ups (Pack Activities: moving together, live). One line under each says what it is.',
+        chips: [
+          { label: 'Friends', kind: 'together' },
+          { label: 'Clubs', kind: 'together' },
+          { label: 'Meet ups', kind: 'together' },
+        ],
+      },
+      {
+        key: 'tab:games',
+        title: 'Every challenge is in Games',
+        text: 'Community challenges, open to anyone with a code, are in Games → Join now, with a red count when there are new ones.',
+        chips: [
+          { label: 'Join', kind: 'games' },
+          { label: 'Community', kind: 'games' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'games-2026-12',
     needsGames: true,
     steps: [

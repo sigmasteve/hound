@@ -1,7 +1,8 @@
 -- 0306: Popular this week on the Clubs tab lists community challenges with
+-- (0434: community challenges flag Games, read by my_community_new, not clubs_badge.)
 -- at least Admin's number of people (1 by default; it was a fixed 3), and
 -- new ones are flagged on the Clubs tab until Community challenges is opened.
-select plan(15);
+select plan(16);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -16,15 +17,16 @@ select is((select community_popular_min from public.club_config), 1, 'One person
 -- The flag: Bob hasn't joined it, and it's new.
 select tests.sign_in(:'bob');
 set local role authenticated;
-select is(public.clubs_badge(), 1, 'Clubs tab badge: a new community challenge');
+select is(public.my_community_new(), 1, 'A new community challenge flags Games');
+select is(public.clubs_badge(), 0, '... not Together''s count (0434)');
 select is((public.list_community_challenges() ->> 'new_count')::int, 1, '... and the list says one is new');
 select public.mark_community_seen();
-select is(public.clubs_badge(), 0, 'Opening Community challenges clears it');
+select is(public.my_community_new(), 0, 'Opening Community challenges clears it');
 reset role;
 -- Its creator isn't flagged for their own.
 select tests.sign_in(:'ann');
 set local role authenticated;
-select is(public.clubs_badge(), 0, 'Not your own');
+select is(public.my_community_new(), 0, 'Not your own');
 reset role;
 -- A newer one flags again; joining it clears it.
 insert into public.challenges (id, name, kind, created_by, duration_days, starts_at, ends_at, community, join_code, review_state, join_closes_at, created_at)
@@ -32,12 +34,12 @@ insert into public.challenges (id, name, kind, created_by, duration_days, starts
 insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000020a2', :'ann');
 select tests.sign_in(:'bob');
 set local role authenticated;
-select is(public.clubs_badge(), 1, 'A newer one is flagged again');
+select is(public.my_community_new(), 1, 'A newer one is flagged again');
 reset role;
 insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000020a2', :'bob');
 select tests.sign_in(:'bob');
 set local role authenticated;
-select is(public.clubs_badge(), 0, 'Joined: not flagged');
+select is(public.my_community_new(), 0, 'Joined: not flagged');
 reset role;
 select tests.sign_in(:'boss');
 set local role authenticated;

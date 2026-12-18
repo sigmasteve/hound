@@ -83,10 +83,12 @@ export function PackFunHubScreen({
       <ScrollView contentContainerStyle={styles.body}>
         {!embedded && <Text style={text.h2}>Pack Activities</Text>}
         <Text style={styles.note}>
-          Out walking, running or hiking together? Start a Pack Activity: a live board for the pack, scent-trail puzzles as you go, quick races,
-          and Bones for everyone.
+          {embedded
+            ? 'Out walking, running or hiking together? Plan a meet up: a live map and board for everyone there, scent-trail puzzles as you go, quick races, and Bones for everyone.'
+            : 'Out walking, running or hiking together? Start a Pack Activity: a live board for the pack, scent-trail puzzles as you go, quick races, and Bones for everyone.'}
         </Text>
-        <Button label="Start a Pack Activity" variant="primary" block onPress={onStart} />
+        {/* On Together it's Meet ups (0434). */}
+        <Button label={embedded ? 'Plan a meet up' : 'Start a Pack Activity'} variant="primary" block onPress={onStart} />
         {list === null && !error && <ActivityIndicator color={colors.accent} />}
         {error && <Text style={styles.small}>{error}</Text>}
         {current.length > 0 && (
@@ -101,7 +103,9 @@ export function PackFunHubScreen({
             <View style={styles.card}>{done.map(row)}</View>
           </>
         )}
-        {list && list.length === 0 && <Text style={styles.small}>No Pack Activities yet. Start one and invite your friends.</Text>}
+        {list && list.length === 0 && (
+          <Text style={styles.small}>{embedded ? 'No meet ups yet. Plan one and invite your friends or your club.' : 'No Pack Activities yet. Start one and invite your friends.'}</Text>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

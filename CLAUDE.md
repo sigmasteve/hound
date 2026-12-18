@@ -1858,7 +1858,11 @@ clubs on Hound" with Join that visit; a challenge started in or posted to one
 of your clubs already flags it. Admin → Overview → Fitness → Clubs tab
 (`admin_clubs_tab_overview`, `note_clubs_tab`).
 
-## Community challenges on the Clubs tab
+## Community challenges
+
+Since 0434 they're in Games → Join's Community chip (see The five tabs); what
+follows about the Clubs tab is how they were listed there.
+
 
 Clubs → Community challenges lists the featured ones (Admin → Social →
 Community challenges → Feature) and, while Admin's switch is on, Popular
@@ -3073,10 +3077,22 @@ Together's sides, and You is Hound.
 - Games: the Challenges screen, titled Games: Playing | Start | Join, the
   medal chip opening Finished, and a red count for what you could join
   ("Invites you can't miss").
-- Together (`tabs/TogetherTab.tsx`): Friends | Clubs | Community | Pack (kept
-  on the phone). Clubs and Community are ClubsScreen with its `part` set (its
-  own switch and Pack Activities card hidden); Pack is PackFunHubScreen with
-  `embedded`.
+- Together (`tabs/TogetherTab.tsx`) is people, Games is challenges (0434;
+  Steve, Dec 2026, from a user: "Clear lines of what's the difference between
+  Friends (one on one), Club (common interest?), community (group challenges?),
+  and packs (in person)"; TP1-TP5 on the design canvas): Friends | Clubs | Meet
+  ups (kept on the phone; a kept 'pack' becomes Meet ups), one line under the
+  switch saying what each is (`LINES`). Clubs is ClubsScreen with `part`
+  'clubs'; Meet ups is Pack Activities (PackFunHubScreen with `embedded`: "Plan
+  a meet up"; the feature and its own screens keep their name). Community
+  challenges live in Games → Join (the Community chip, with what they are and
+  "Make your own community challenge"); an old `Main` `tab` of 'community'
+  opens Join there (`tabTarget`'s `join`, ChallengesScreen's `openJoin`,
+  JoinTab's `initialKind`), 'pack' opens Meet ups. New community challenges
+  count on the Games tab and a dot on the chip (`games/communityNew.ts`,
+  `my_community_new`), cleared by opening the chip (`mark_community_seen`);
+  the clubs badge no longer counts them (`clubs_badge`, 0434). Its What's new
+  tour is `together-2026-12` (on the tabs).
 - Hound (`tabs/HoundTab.tsx`, layout E): your hound in its yard, the Kennel's
   own `YardScene` (its house, what's in the yard, the hound in its look; Steve,
   Dec 2026: "the Hound is too blank"; Tap <name> opens the Kennel), its name, Bones (BonesSheet), level and XP (the ladder) and Hound
