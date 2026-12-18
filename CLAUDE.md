@@ -597,6 +597,12 @@ on each side of the far half and a row behind the stickman, drinks in hand or on
 the rail; each is merged into a mesh a material while still (`bake`) and posed
 only to cheer (the point made, a natural, a big win) or groan (a seven-out or
 craps on the come-out: hands on heads, some turning away; `groan()`). Up next shows a game with chips and no roll yet today.
+The board is everyone at the table (0431; Steve, Dec 2026, on a 45-player Global:
+"Where is the rest of the leaderboard. I need to see who is playing"): `craps_board`'s
+Top holds the first 200 who've rolled, then everyone who's joined but not rolled (no
+place, "No rolls yet"); the card shows the top 3 and the people either side of you
+(`AroundYou`, See all) and "Board: Top, Friends, Your club ›" opens `GameBoardSheet`.
+The other newer games' Top boards still stop at 25 and you.
 Admin → Overview → Games → Hound Craps (`admin_craps_overview`: each game, rolls,
 every bet placed, won and lost, levels, where the chips came from, rebuys,
 top-ups, the perks, what was paid; the numbers to change).

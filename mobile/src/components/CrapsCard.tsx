@@ -13,7 +13,8 @@ import { getCrapsBoard, type CrapsBoard, type CrapsPrizes, type CrapsState } fro
 import { levelName } from '../craps/rules';
 import { HAS_3D } from '../health/nativeBuild';
 import { openStoreForUpdate } from '../updates/versionGate';
-import { GameHero, RulesFold } from './picture/PictureFirst';
+import { AroundYou, GameHero, RulesFold } from './picture/PictureFirst';
+import { GameBoardSheet } from './GameBoard';
 
 // Hound Craps on the challenge's page (0417), picture first: your place big
 // with the chips you've won, your level and today's chips, the rules folded,
@@ -35,6 +36,7 @@ export function CrapsCard({ challengeId, state, onPlay, onPrizes }: { challengeI
   const { sw } = useStepsWord();
   const currency = useCurrencyName();
   const [board, setBoard] = useState<CrapsBoard | null>(null);
+  const [boardOpen, setBoardOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -120,16 +122,28 @@ export function CrapsCard({ challengeId, state, onPlay, onPrizes }: { challengeI
           )}
           {board && board.rows.length > 0 && (
             <View style={{ gap: 4 }}>
-              {board.rows.slice(0, 5).map((r) => (
-                <View key={r.userId} style={[styles.row, r.isMe && styles.rowMe]}>
-                  <Text style={styles.pos}>{r.tied ? `T${r.pos}` : r.pos}</Text>
-                  <Avatar initials={r.initials} tint={r.isMe ? TINT_A : TINT_N} size={24} fontSize={10} iconId={r.iconId} />
-                  <Text style={styles.name} numberOfLines={1}>
-                    {r.isMe ? 'You' : r.name}
-                  </Text>
-                  <Text style={[styles.net, { color: r.net >= 0 ? colors.green : colors.amber }]}>{signed(r.net)}</Text>
-                </View>
-              ))}
+              <AroundYou
+                rows={board.rows}
+                isMe={(r) => r.isMe}
+                keyOf={(r) => r.userId}
+                render={(r) => (
+                  <View style={[styles.row, r.isMe && styles.rowMe]}>
+                    <Text style={styles.pos}>{r.pos ? (r.tied ? `T${r.pos}` : r.pos) : '–'}</Text>
+                    <Avatar initials={r.initials} tint={r.isMe ? TINT_A : TINT_N} size={24} fontSize={10} iconId={r.iconId} />
+                    <Text style={styles.name} numberOfLines={1}>
+                      {r.isMe ? 'You' : r.name}
+                    </Text>
+                    {r.rolls > 0 ? (
+                      <Text style={[styles.net, { color: r.net >= 0 ? colors.green : colors.amber }]}>{signed(r.net)}</Text>
+                    ) : (
+                      <Text style={styles.line}>No rolls yet</Text>
+                    )}
+                  </View>
+                )}
+              />
+              <Pressable onPress={() => setBoardOpen(true)} hitSlop={8} accessibilityRole="button" style={styles.boardLink}>
+                <Text style={styles.boardLinkText}>Board: Top, Friends, Your club ›</Text>
+              </Pressable>
             </View>
           )}
         </>
@@ -144,6 +158,7 @@ export function CrapsCard({ challengeId, state, onPlay, onPrizes }: { challengeI
           <Text style={styles.playText}>{action.label}</Text>
         </Pressable>
       )}
+      <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="craps" challengeId={challengeId} title="Hound Craps" refreshKey={state?.net} />
     </Card>
   );
 }
@@ -161,6 +176,8 @@ function makeStyles(colors: Palette) {
     pos: { width: 26, fontSize: 13, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.7) },
     name: { flex: 1, fontSize: 14, color: colors.text },
     net: { fontSize: 14, fontFamily: font.headingSemibold },
+    boardLink: { alignSelf: 'flex-start', paddingTop: 4 },
+    boardLinkText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
     play: { minHeight: 48, borderRadius: 14, backgroundColor: '#f08a24', alignItems: 'center', justifyContent: 'center' },
     playText: { color: '#1b1d29', fontFamily: font.headingSemibold, fontSize: 16 },
     podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
