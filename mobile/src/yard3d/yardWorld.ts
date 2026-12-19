@@ -912,9 +912,15 @@ export class YardWorld {
   }
 
   step(dt: number, camera: THREE.PerspectiveCamera, w: number, h: number) {
+    // A new camera comes with every new canvas (the canvas goes while Today is
+    // away, the world stays), set to the Canvas's fov 44: give it the view again
+    // even though the size is the same (Steve, Dec 2026: after coming back the
+    // yard was zoomed in half again, the stick off screen, the bone pile under
+    // the eye button).
+    const fresh = camera !== this.camera;
     this.camera = camera;
     this.t += dt;
-    if (w > 0 && h > 0 && (w !== this.w || h !== this.h)) {
+    if (w > 0 && h > 0 && (fresh || w !== this.w || h !== this.h)) {
       this.w = w;
       this.h = h;
       camera.aspect = w / h;
