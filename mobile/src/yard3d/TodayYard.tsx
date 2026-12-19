@@ -15,7 +15,7 @@ import { onAppSynced } from '../challenges/appSync';
 import { cachedRivalries, myRivalries, onRivalries, rivalryHex, type RivalryRow } from '../rivalries/rivalriesApi';
 import { rivalrySummary } from '../rivalries/RivalryToday';
 import type { Yard3DProps } from './Yard3D';
-import { yardTimeNow, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
+import { yardTimeNow, type LabelKey, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
 import { getYardLast, noteTodayYard, setYardLast, useYardLabels } from './todayView';
 import { useKennelYard } from './kennelYard';
 import { useHoundLife } from './useHoundLife';
@@ -83,6 +83,10 @@ export interface TodayYardProps {
   heart: { minutes: number; goal: number } | null;
   water: { frac: number; text: string } | null;
   onWater: () => void;
+  // A stick on the lawn opens Fetch Trail, a small pile of bones Bone Pile
+  // (null: that game isn't open here); each glows while its day's Bones wait.
+  stick: { glow: boolean; onOpen: () => void } | null;
+  pile: { glow: boolean; onOpen: () => void } | null;
   // Open a thing: the screen shows its section (day, games, hound, board) or
   // its screen (pair, train). null: it's closed, back to the yard.
   focused: YardKey | null;
@@ -108,7 +112,7 @@ export function TodayYard(p: TodayYardProps) {
   // so a taller yard shows more sky and lawn (yardWorld's fov).
   const h = Math.round(Math.max(w * 1.12, Math.min(w * 1.5, height - insets.top - insets.bottom - YARD_RESERVE)));
   const world = useRef<YardWorld | null>(null);
-  const [labels, setLabels] = useState<Partial<Record<Exclude<YardKey, 'day'>, { x: number; y: number }>>>({});
+  const [labels, setLabels] = useState<Partial<Record<LabelKey, { x: number; y: number }>>>({});
   // Where the things no label may cover are (the scoreboard, your hound...).
   const [keepOut, setKeepOut] = useState<Box[]>([]);
   // The glass bar's bottom: labels stay under it (Your games hid under it).
@@ -200,8 +204,10 @@ export function TodayYard(p: TodayYardProps) {
       team: teamColor,
       time,
       life,
+      stick: p.stick ? { glow: p.stick.glow } : null,
+      pile: p.pile ? { glow: p.pile.glow } : null,
     }),
-    [life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [!!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -240,6 +246,9 @@ export function TodayYard(p: TodayYardProps) {
       world.current?.pour();
       return p.onWater();
     }
+    // The stick and the bone pile go straight to their game.
+    if (key === 'stick') return p.stick?.onOpen();
+    if (key === 'pile') return p.pile?.onOpen();
     setYardLast(key);
     setLast(key);
     if (key === 'team') {
@@ -261,7 +270,7 @@ export function TodayYard(p: TodayYardProps) {
 
   // The scoreboard shows the place, so its label names the board (and league);
   // the turn count is in the games label's line, in red, not a badge that clips.
-  const text: Record<Exclude<YardKey, 'day'>, { kicker: string; line: string; hot?: boolean }> = {
+  const text: Record<LabelKey, { kicker: string; line: string; hot?: boolean }> = {
     board: { kicker: 'MOVE BOARD', line: p.leagueName ? `${p.leagueName} league` : 'Today' },
     games: { kicker: 'YOUR GAMES', line: p.turns ? `${p.turns} ${p.turns === 1 ? 'turn' : 'turns'} waiting` : `${p.running} running`, hot: p.turns > 0 },
     hound: { kicker: 'YOUR HOUND', line: life.out ? `${p.name} · out with you` : life.muddy ? `${p.name} · muddy` : p.mood ? `${p.name} · ${p.mood}` : p.name },
@@ -275,7 +284,7 @@ export function TodayYard(p: TodayYardProps) {
     heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes}/${p.heart.goal} min` : '' },
     water: { kicker: 'WATER', line: p.water ? `${p.water.text} +` : '' },
   };
-  const kickerColor: Record<Exclude<YardKey, 'day'>, string> = {
+  const kickerColor: Record<LabelKey, string> = {
     // Blue, like everything about moving with others (Steve, Dec 2026).
     board: '#3b6fd8',
     games: '#7a5cc7',
@@ -339,7 +348,7 @@ export function TodayYard(p: TodayYardProps) {
   // the chips, each in its own spot or the nearest clear one.
   const layout = layoutLabels({
     at: labels,
-    lines: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v.line])) as Record<Exclude<YardKey, 'day'>, string>,
+    lines: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v.line])) as Record<LabelKey, string>,
     // The labels' switch in the corner is off limits too.
     keepOut: [...keepOut, { left: w - LABEL_BTN - 18, top: h - LABEL_BTN - 18, w: LABEL_BTN + 18, h: LABEL_BTN + 18 }],
     w,
@@ -356,7 +365,7 @@ export function TodayYard(p: TodayYardProps) {
       <View style={[styles.box, { width: w, height: h }]}>
         <View3D w={w} h={h} facts={facts} onWorld={(x) => (world.current = x)} />
         <Pressable style={StyleSheet.absoluteFill} onPress={tap} accessibilityRole="button" accessibilityLabel="Your hound's yard. Tap something in it to open it" />
-        {(labelsOn ? (Object.keys(labels) as Exclude<YardKey, 'day'>[]) : []).map((k) => {
+        {(labelsOn ? (Object.keys(labels) as LabelKey[]) : []).map((k) => {
           const at = labels[k]!;
           const tx = text[k];
           const box = layout[k];

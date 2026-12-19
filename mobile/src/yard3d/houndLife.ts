@@ -40,6 +40,10 @@ export interface LifeFacts {
   zoomies: number;
   // A workout done or synced at night: up for a while, then back to sleep.
   wake: number;
+  // The stick (Fetch Trail) and the bone pile (Bone Pile) are in the yard:
+  // the hound plays with the stick, and noses the pile flat.
+  stick?: boolean;
+  pile?: boolean;
 }
 
 export interface Spot {
@@ -58,6 +62,9 @@ export interface LifeSpots {
   out: THREE.Vector3;
   tub: Spot;
   front: THREE.Vector3;
+  // Where it stands to take up the stick, and to nose the bone pile.
+  stick?: Spot;
+  pile?: Spot;
   // The lawn the hound may wander: x and z bounds.
   lawn: { x0: number; x1: number; z0: number; z1: number };
   cam: THREE.Vector3;
@@ -104,7 +111,9 @@ type Act =
   | 'nudgeBowl'
   | 'beg'
   | 'wag' // the hello: sat in front of you, wagging hard
-  | 'tub';
+  | 'tub'
+  | 'shake' // the stick in its mouth, shaken side to side
+  | 'pounce'; // a play bow, then a hop onto the pile
 
 const ACT_POSE: Record<Act, PoseName> = {
   watch: 'sit',
@@ -119,6 +128,8 @@ const ACT_POSE: Record<Act, PoseName> = {
   beg: 'beg',
   wag: 'sit',
   tub: 'sit',
+  shake: 'stand',
+  pounce: 'bow',
 };
 
 type Task =
@@ -126,9 +137,12 @@ type Task =
   | { kind: 'path'; pts: THREE.Vector3[]; speed: number }
   | { kind: 'do'; act: Act; secs: number; face: number | 'cam' }
   | { kind: 'hide' }
-  | { kind: 'appear'; at: THREE.Vector3 };
+  | { kind: 'appear'; at: THREE.Vector3 }
+  // carry: the yard's stick into its mouth; drop: out of it (the yard's stick
+  // back at its spot); knock: the bone pile falls flat.
+  | { kind: 'set'; what: 'carry' | 'drop' | 'knock' };
 
-type Plan = 'watch' | 'drink' | 'garden' | 'ball' | 'nap' | 'scratch' | 'sniff' | 'stretch' | 'nag' | 'tub';
+type Plan = 'watch' | 'drink' | 'garden' | 'ball' | 'nap' | 'scratch' | 'sniff' | 'stretch' | 'nag' | 'tub' | 'stick' | 'pile';
 
 const v3 = (x: number, z: number) => new THREE.Vector3(x, 0, z);
 
@@ -156,6 +170,12 @@ export class HoundLife {
   bowlNudge = 0;
   // Gone out the gate with you.
   away = false;
+  // The yard's stick is in its mouth (the world hides the one on the lawn).
+  hasYardStick = false;
+  // Bumped each time it noses the bone pile flat; flat for the rest of the
+  // visit, so it's done once.
+  knocks = 0;
+  private carrying = false;
 
   constructor(
     private h: Hound3D,
@@ -218,18 +238,21 @@ export class HoundLife {
     this.setMud(f.muddy);
     if (!f.on) {
       this.tasks = [];
+      this.carrying = this.hasYardStick = false;
+      this.stick.visible = false;
       return;
     }
     // Out with you: off through the gate. Back: in through it with a stick.
     if (f.out && !this.wasOut) {
       this.tasks = [{ kind: 'go', to: this.spots.gate.p.clone(), speed: 6 }, { kind: 'go', to: this.spots.out.clone(), speed: 6 }, { kind: 'hide' }];
     } else if (!f.out && this.wasOut) {
-      this.stick.visible = true;
+      this.carrying = true;
       this.tasks = [
         { kind: 'appear', at: this.spots.out.clone() },
         { kind: 'go', to: this.spots.gate.p.clone(), speed: 9 },
         { kind: 'go', to: this.spots.front.clone(), speed: 9 },
         { kind: 'do', act: 'wag', secs: 3.5, face: 'cam' },
+        { kind: 'set', what: 'drop' },
       ];
     }
     this.wasOut = f.out;
@@ -303,6 +326,8 @@ export class HoundLife {
       ['stretch', 0.5],
       ['nag', f.nag && !f.night ? 3.2 : 0],
       ['tub', f.muddy ? 3 : 0],
+      ['stick', f.stick && S.stick ? 1.6 : 0],
+      ['pile', f.pile && S.pile && !this.knocks ? 1.4 : 0],
     ];
     const pool = weights.filter(([p, w]) => w > 0 && p !== this.last);
     let n = pool.reduce((s, [, w]) => s + w, 0) * Math.random();
@@ -350,6 +375,41 @@ export class HoundLife {
         return [{ kind: 'do', act: 'stretch', secs: 1.8, face: 'cam' }, { kind: 'do', act: 'watch', secs: 2, face: 'cam' }];
       case 'tub':
         return at(S.tub, 'tub', r(5, 7), 'cam');
+      case 'stick': {
+        // Takes it up, prances a loop with it, shakes it, a play bow, and
+        // puts it back where it lay (the stick stays where a tap finds it).
+        const s = S.stick!;
+        const loop: THREE.Vector3[] = [];
+        const c = v3(s.p.x + 3.2, s.p.z - 2.6);
+        for (let i = 0; i <= 12; i++) {
+          const a = Math.PI + (i / 12) * Math.PI * 2;
+          loop.push(v3(c.x + Math.cos(a) * 3.2, c.z + Math.sin(a) * 2.2));
+        }
+        return [
+          go(s.p),
+          { kind: 'do', act: 'sniff', secs: 0.9, face: s.face },
+          { kind: 'set', what: 'carry' },
+          { kind: 'path', pts: loop, speed: 7.5 },
+          { kind: 'do', act: 'shake', secs: 1.8, face: 'cam' },
+          { kind: 'do', act: 'pounce', secs: 1.1, face: 'cam' },
+          go(s.p, 4.2),
+          { kind: 'do', act: 'sniff', secs: 0.6, face: s.face },
+          { kind: 'set', what: 'drop' },
+          { kind: 'do', act: 'watch', secs: 2.2, face: 'cam' },
+        ];
+      }
+      case 'pile': {
+        // Sniffs the stack, a play bow, a hop, and down it goes.
+        const s = S.pile!;
+        return [
+          go(s.p),
+          { kind: 'do', act: 'sniff', secs: 1.6, face: s.face },
+          { kind: 'do', act: 'pounce', secs: 0.9, face: s.face },
+          { kind: 'set', what: 'knock' },
+          { kind: 'do', act: 'wag', secs: 2.4, face: 'cam' },
+          { kind: 'do', act: 'sniff', secs: 1.6, face: s.face },
+        ];
+      }
       case 'nag':
         if (f.nag === 'leash') return at(S.gate, 'leash', r(6, 8), 'cam');
         if (f.nag === 'water') return [...at(S.bowl, 'nudgeBowl', 2.6), { kind: 'do', act: 'beg', secs: r(3, 4), face: 'cam' }];
@@ -385,7 +445,16 @@ export class HoundLife {
     if (task.kind === 'hide') {
       g.visible = false;
       this.away = true;
-      this.stick.visible = false;
+      this.carrying = false;
+      next();
+    } else if (task.kind === 'set') {
+      if (task.what === 'carry') {
+        this.carrying = true;
+        this.hasYardStick = true;
+      } else if (task.what === 'drop') {
+        this.carrying = false;
+        this.hasYardStick = false;
+      } else this.knocks++;
       next();
     } else if (task.kind === 'appear') {
       g.visible = true;
@@ -474,10 +543,29 @@ export class HoundLife {
       hz = 0;
     }
     if (act === 'stretch') wagSpeed = 12;
+    if (act === 'shake') {
+      hy = Math.sin(t * 15) * 0.55;
+      hx = 0.1;
+      wag = 0.8;
+      wagSpeed = 14;
+    }
+    if (act === 'pounce') {
+      wag = 0.9;
+      wagSpeed = 14;
+      // Bouncing on its front paws.
+      hx += -Math.abs(Math.sin(t * 6)) * 0.15;
+    }
     this.leash.visible = act === 'leash';
+    // Interrupted with the yard's stick in its mouth (a hello, a tap, a
+    // walk): it's back on the lawn at once.
+    if (this.hasYardStick && !this.tasks.some((x) => x.kind === 'set' && x.what === 'drop')) {
+      this.hasYardStick = false;
+      this.carrying = false;
+    }
+    this.stick.visible = this.carrying;
 
     // The rig: the pose, a bob while trotting.
-    const bob = Math.abs(Math.sin(t * 14)) * 0.06 * this.moving;
+    const bob = Math.abs(Math.sin(t * 14)) * 0.06 * this.moving + (act === 'pounce' ? Math.abs(Math.sin(t * 6)) * 0.12 : 0);
     h.rig.position.y = this.baseY + p.y * (1 - this.moving) + bob;
     h.rig.rotation.x = p.pitch * (1 - this.moving);
     h.rig.rotation.z = p.roll;
