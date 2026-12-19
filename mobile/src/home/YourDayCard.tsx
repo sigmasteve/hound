@@ -187,8 +187,8 @@ export function YourDayCard({
               )
             }
             big={o ? (fastDone ? 'Goal hit' : leftText(o.goalHours - h)) : 'Start'}
-            sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left · ${planLabel(o.goalHours)}`) : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 && !pill ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
-            extra={pill && onOpenStreak ? <StreakPill text={pill} onPress={onOpenStreak} /> : undefined}
+            // "left of 18 h": "left · 18:6" read as part of the clock (Dec 2026).
+            sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left of ${o.goalHours} h`) : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 && !pill ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
             onPress={onOpenFasting}
             onLongPress={onHold ? () => onHold('fasting') : undefined}
             styles={styles}
@@ -235,6 +235,9 @@ export function YourDayCard({
           />
         ) : null}
       </View>
+      {/* The fasting streak pill, across the card under the rings: inside the
+          Fasting column it was cut off ("25 · 5 to…", Steve, Dec 2026). */}
+      {pill && onOpenStreak ? <StreakPill text={pill} onPress={onOpenStreak} /> : null}
       {needsSetup && (
         <Pressable onPress={onSetGoals} accessibilityRole="button" hitSlop={6}>
           <Text style={styles.link}>Set your goals ›</Text>

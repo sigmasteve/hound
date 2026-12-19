@@ -4186,6 +4186,11 @@ export function HomeScreen({
         {announcementBar}
       </NoticeTurn>
       </NoticeSlot>
+      {/* The theme's snow, leaves or confetti, behind Today's cards so it
+          falls in the gaps and never over their words (Steve, Dec 2026: snow
+          over "0 of 2 goals" and Water's cups). */}
+      <View style={{ flex: 1 }}>
+      <HolidayParticles />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.container}
@@ -4546,9 +4551,7 @@ export function HomeScreen({
         />
       )}
     </ScrollView>
-    {/* The theme's snow, leaves or confetti, over Today but under the
-        sheets, letting every tap through. */}
-    <HolidayParticles />
+    </View>
     {/* Play your turns (0279): back from one game, the next. */}
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
     {openTile === 'goals' && goalProgress && (
