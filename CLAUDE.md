@@ -3048,9 +3048,9 @@ pairs"): a small heart on a stake at the lawn's front left that fills from the
 bottom with Breathless minutes, its chip small and dim (tap: Breathless; Steve:
 "not everyone is going to use it. Make it present but not obvious"), the steel
 water bowl in front of your hound that fills with today's water, its chip over
-it (tap adds a glass, no sheet: a drop falls in and the water rises, `pour()`), the driveway under the hoop, a flagpole in your side's colour
+it (tap adds a glass, no sheet: the camera goes in close on the bowl, a drop falls in, the water rises and the camera comes back, `pour()`, `pouring()`; Steve, Dec 2026: "zoom in to the water going into the bowl"), the driveway under the hoop, a flagpole in your side's colour
 during a rivalry (tap: the rivalry; its chip "UGA +420"), and the friend's dog by
-the doghouse for a pair streak or a pair ask, and running shoes on the driveway
+the doghouse for a pair streak or a pair ask (with more than one, the longest streak), and running shoes on the driveway
 every day of a race plan (Steve: "I like the training mockup of running shoes on
 the driveway"; its chip "✓ Long run 4 mi" or "Rest · next ...", tap: the plan).
 So under the yard there's no Breathless, Water, Pair streaks, Rivalry or Training
@@ -3058,7 +3058,7 @@ section (only Training's ask to pick a race, `inYard`); those are Classic's.
 Each ring in the glass bar opens where it's done in one tap (Steps the Goals
 sheet, Fasting and Move their screens) and holds for its shortcuts, as Classic's
 rings do (Steve, Dec 2026: "there's 2 clicks when it can be 1 to get to the
-details"; `YardRing.onPress` / `onHold`; the Fasting ring carries Classic's streak pill under it, opening the ladder, `YardRing.pill`); the bar between them opens Your day.
+details"; `YardRing.onPress` / `onHold`; the Fasting ring holds the fasting streak inside it, a flame over the number, so the bar stays one row and the trees show, `YardRing.streak`); the bar between them opens Your day.
 Labels never go above the glass bar's bottom (`hudBottom`), and never cover
 another label or a thing (the tags too: each moves to the nearest spot clear of
 the ones before it) (Steve, Dec 2026: "so they appear without overwritting,
@@ -3069,8 +3069,8 @@ the labels and of the world's `keepOut()` (the scoreboard, your hound, the bowl,
 the shoes, the friend's dog, the heart). Chips are short ("ATL +14.5k",
 "0/10 min"). The Move Board's label is blue, like everything about moving with
 others (not the league's colour). The
-camera stands back far enough for the flag and the Move Board to sit apart. Labels on each, always (Steve:
-"Labels always on start"). A tap moves the camera to it and opens that section in
+camera stands back far enough for the flag and the Move Board to sit apart. Labels on each to start (Steve:
+"Labels always on start"), and an eye in the yard's bottom right corner hides or shows them, kept on the phone (`useYardLabels`, `hound.yard.labels`; Steve, Dec 2026: "maybe give an option to hide them"). The yard fills the screen between the top bar and the tab bar with the action under it in view (`YARD_RESERVE`, 1:1.12 to 1:1.5); the camera keeps its view across (`HALF_ACROSS`), so a taller yard shows more sky and lawn. The doghouse's name is a sign over the door sized to the name, and tags keep clear of it. The running shoes are sneakers (`sneaker()`: a shaped upper on a white midsole and dark tread, laces and the ankle's opening). A tap moves the camera to it and opens that section in
 a sheet (the same cards Classic shows, opened), or Pair streaks / Train. Under
 the yard is one action (Steve: "the most urgent thing"): Needs you's first row
 (a friend or pair request wins: "Urgent items ... can take precedent"), else the

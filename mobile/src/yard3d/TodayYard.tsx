@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha } from '../theme/tokens';
@@ -15,7 +16,8 @@ import { cachedRivalries, myRivalries, onRivalries, rivalryHex, type RivalryRow 
 import { rivalrySummary } from '../rivalries/RivalryToday';
 import type { Yard3DProps } from './Yard3D';
 import { yardTimeNow, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
-import { getYardLast, noteTodayYard, setYardLast } from './todayView';
+import { getYardLast, noteTodayYard, setYardLast, useYardLabels } from './todayView';
+import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
 import { CHIPS, CHIP_H, QUIET, TAG_H, TAG_W, chipHeight, compact, layoutLabels, shortName, type Box } from './yardLabels';
 
 // Today as your hound's yard (0441; the design canvas's Yard1-4). Your day is a
@@ -45,9 +47,9 @@ export interface YardRing {
   // A tap opens where it's done (Goals, Fasting, Move); a hold its shortcuts.
   onPress?: () => void;
   onHold?: () => void;
-  // A small gold pill under it (the fasting streak), its own tap.
-  pill?: string;
-  onPill?: () => void;
+  // A streak inside the ring (fasting's, from 2 days), a flame over the
+  // number: the bar stays one row so the trees show (Steve, Dec 2026).
+  streak?: number;
 }
 
 export interface TodayYardProps {
@@ -88,9 +90,15 @@ type Action = { key: string; title: string; sub?: string | null; label: string; 
 
 export function TodayYard(p: TodayYardProps) {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const w = width - 32;
-  const h = Math.round(w * 1.12);
+  // The yard fills the screen between the top bar and the tab bar, with the
+  // one action under it still in view (Steve, Dec 2026: "we can make the yard
+  // larger, looking at the white space below it"): never shorter than the
+  // 1:1.12 card, never taller than 1:1.5. The camera keeps its view across,
+  // so a taller yard shows more sky and lawn (yardWorld's fov).
+  const h = Math.round(Math.max(w * 1.12, Math.min(w * 1.5, height - insets.top - insets.bottom - YARD_RESERVE)));
   const world = useRef<YardWorld | null>(null);
   const [labels, setLabels] = useState<Partial<Record<Exclude<YardKey, 'day'>, { x: number; y: number }>>>({});
   // Where the things no label may cover are (the scoreboard, your hound...).
@@ -102,6 +110,7 @@ export function TodayYard(p: TodayYardProps) {
   const [rivalries, setRivalries] = useState<RivalryRow[] | null>(cachedRivalries());
   const [last, setLast] = useState<string | null>(null);
   const [time, setTime] = useState(yardTimeNow());
+  const [labelsOn, setLabelsOn] = useYardLabels();
 
   useEffect(() => {
     const load = () => {
@@ -127,7 +136,12 @@ export function TodayYard(p: TodayYardProps) {
   }, []);
 
   // The friend's dog comes to the gate for a pair streak, or one asked for.
-  const pair = (pairs?.pairs ?? []).find((x) => x.status === 'active') ?? (pairs?.pairs ?? [])[0] ?? null;
+  // With more than one, the longest streak (then the best ever) is the one
+  // shown (Steve, Dec 2026: "make sure the code adjusts for highest streak").
+  const pair =
+    (pairs?.pairs ?? []).filter((x) => x.status === 'active').sort((a, b) => b.streak - a.streak || b.best - a.best)[0] ??
+    (pairs?.pairs ?? [])[0] ??
+    null;
   // A rivalry you're in (or captain): on now first.
   const rivals = (rivalries ?? []).filter((r) => r.my_side || r.captain);
   const rivalry = rivals.find((r) => r.phase === 'on') ?? rivals[0] ?? null;
@@ -172,7 +186,7 @@ export function TodayYard(p: TodayYardProps) {
     const id = setInterval(() => {
       const wd = world.current;
       if (!wd) return;
-      if (wd.moving() || p.focused) {
+      if (wd.moving() || wd.pouring() || p.focused) {
         setLabels((l) => (Object.keys(l).length ? {} : l));
         return;
       }
@@ -297,7 +311,8 @@ export function TodayYard(p: TodayYardProps) {
   const layout = layoutLabels({
     at: labels,
     lines: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v.line])) as Record<Exclude<YardKey, 'day'>, string>,
-    keepOut,
+    // The labels' switch in the corner is off limits too.
+    keepOut: [...keepOut, { left: w - LABEL_BTN - 18, top: h - LABEL_BTN - 18, w: LABEL_BTN + 18, h: LABEL_BTN + 18 }],
     w,
     h,
     top: hudBottom,
@@ -312,7 +327,7 @@ export function TodayYard(p: TodayYardProps) {
       <View style={[styles.box, { width: w, height: h }]}>
         <View3D w={w} h={h} facts={facts} onWorld={(x) => (world.current = x)} />
         <Pressable style={StyleSheet.absoluteFill} onPress={tap} accessibilityRole="button" accessibilityLabel="Your hound's yard. Tap something in it to open it" />
-        {(Object.keys(labels) as Exclude<YardKey, 'day'>[]).map((k) => {
+        {(labelsOn ? (Object.keys(labels) as Exclude<YardKey, 'day'>[]) : []).map((k) => {
           const at = labels[k]!;
           const tx = text[k];
           const box = layout[k];
@@ -364,6 +379,17 @@ export function TodayYard(p: TodayYardProps) {
             </Pressable>
           );
         })}
+        {/* Labels on or off, in the corner (Steve, Dec 2026: "maybe give an
+            option to hide them"); a tap on a thing still opens it. */}
+        <Pressable
+          onPress={() => setLabelsOn(!labelsOn)}
+          hitSlop={8}
+          style={[styles.labelBtn, { backgroundColor: glass }]}
+          accessibilityRole="button"
+          accessibilityLabel={labelsOn ? 'Hide the labels' : 'Show the labels'}
+        >
+          {labelsOn ? <EyeIcon size={17} color={ink} weight="bold" /> : <EyeSlashIcon size={17} color={ink} weight="bold" />}
+        </Pressable>
         {/* Your day, over the sky. */}
         <Pressable
           onPress={() => open('day')}
@@ -383,11 +409,11 @@ export function TodayYard(p: TodayYardProps) {
               onLongPress={r.onHold}
               hitSlop={4}
               accessibilityRole="button"
-              accessibilityLabel={`${r.label}: ${r.big} ${r.small}. Open`}
+              accessibilityLabel={`${r.label}: ${r.big} ${r.small}${r.streak ? `, a ${r.streak}-day streak` : ''}. Open`}
               accessibilityHint={r.onHold ? 'Hold for shortcuts' : undefined}
             >
               <View style={styles.hudRow}>
-                <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} />
+                <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} streak={r.streak} ink={ink} />
                 <View style={{ flexShrink: 1 }}>
                   <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                     {r.label}
@@ -400,22 +426,6 @@ export function TodayYard(p: TodayYardProps) {
                   </Text>
                 </View>
               </View>
-              {r.pill ? (
-                <Pressable
-                  onPress={() => {
-                    noteTodayYard('tap_day');
-                    (r.onPill ?? r.onPress ?? (() => open('day')))();
-                  }}
-                  hitSlop={4}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Fasting streak: ${r.pill.replace('🔥', '')}. See the milestones`}
-                  style={[styles.hudPill, { backgroundColor: withAlpha(PILL_GOLD, 0.2), borderColor: PILL_GOLD }]}
-                >
-                  <Text style={[styles.hudPillText, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                    {r.pill}
-                  </Text>
-                </Pressable>
-              ) : null}
             </Pressable>
           ))}
         </Pressable>
@@ -451,7 +461,7 @@ export function TodayYard(p: TodayYardProps) {
   );
 }
 
-function Ring({ frac, color, track }: { frac: number; color: string; track: string }) {
+function Ring({ frac, color, track, streak, ink }: { frac: number; color: string; track: string; streak?: number; ink: string }) {
   const s = 32;
   const sw = 4.5;
   const r = (s - sw) / 2;
@@ -470,20 +480,31 @@ function Ring({ frac, color, track }: { frac: number; color: string; track: stri
         strokeDasharray={`${Math.max(0.001, Math.min(1, frac)) * L} ${L}`}
         transform={`rotate(-90 ${s / 2} ${s / 2})`}
       />
+      {streak ? (
+        <>
+          <SvgText x={s / 2} y={14} fontSize={8} textAnchor="middle">
+            🔥
+          </SvgText>
+          <SvgText x={s / 2} y={23.5} fontSize={streak >= 100 ? 7.5 : 9} fontWeight="700" fill={ink} textAnchor="middle">
+            {streak}
+          </SvgText>
+        </>
+      ) : null}
     </Svg>
   );
 }
 
-// The fasting streak's gold, as StreakLadder's pill.
-const PILL_GOLD = '#f3b33d';
+// What Today needs besides the yard: the top bar (about 49), the tab bar
+// (about 64), the margins and the action card under the yard.
+const LABEL_BTN = 30;
+const YARD_RESERVE = 49 + 64 + 16 + 12 + 72 + 12;
 
 const styles = StyleSheet.create({
+  labelBtn: { position: 'absolute', right: 10, bottom: 10, width: LABEL_BTN, height: LABEL_BTN, borderRadius: LABEL_BTN / 2, alignItems: 'center', justifyContent: 'center' },
   box: { borderRadius: 22, overflow: 'hidden', alignSelf: 'center' },
   hud: { position: 'absolute', left: 10, right: 10, top: 10, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   hudItem: { flexShrink: 1 },
   hudRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  hudPill: { marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
-  hudPillText: { fontSize: 10.5, fontFamily: font.headingSemibold },
   hudBig: { fontSize: 13.5, fontFamily: font.headingSemibold },
   hudSmall: { fontSize: 11, fontFamily: font.body },
   tag: { position: 'absolute', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, width: TAG_W, height: TAG_H, justifyContent: 'center' },
