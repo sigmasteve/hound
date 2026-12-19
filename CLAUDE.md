@@ -3048,9 +3048,14 @@ pairs"): a heart on the fence that fills from the bottom with Breathless minutes
 (tap: Breathless), the steel water bowl that fills with today's water (tap adds a
 glass, no sheet), the driveway under the hoop, a flagpole in your side's colour
 during a rivalry (tap: the rivalry; its chip "UGA +420"), and the friend's dog by
-the doghouse for a pair streak or a pair ask. So under the yard there's no
-Breathless, Water, Pair streaks or Rivalry section; those are Classic's. Labels
-never go above the glass bar's bottom (`hudBottom`). Labels on each, always (Steve:
+the doghouse for a pair streak or a pair ask, and running shoes on the driveway
+every day of a race plan (Steve: "I like the training mockup of running shoes on
+the driveway"; its chip "✓ Long run 4 mi" or "Rest · next ...", tap: the plan).
+So under the yard there's no Breathless, Water, Pair streaks, Rivalry or Training
+section (only Training's ask to pick a race, `inYard`); those are Classic's.
+Labels never go above the glass bar's bottom (`hudBottom`), and the chips are
+nudged until they clear the tags and each other (`layout` in TodayYard). The
+camera stands back far enough for the flag and the Move Board to sit apart. Labels on each, always (Steve:
 "Labels always on start"). A tap moves the camera to it and opens that section in
 a sheet (the same cards Classic shows, opened), or Pair streaks / Train. Under
 the yard is one action (Steve: "the most urgent thing"): Needs you's first row
@@ -3062,8 +3067,7 @@ streak's turn, a hungry hound, the Move board. Each label points down at the
 top of its thing (`ANCHOR`), a fixed width, and says what the thing doesn't:
 the board's label names the board and league (the scoreboard shows the place),
 the games label has the turns in red (no badge to clip); the glass bar's rings
-are labelled STEPS, FASTING and MOVE. Under the yard: the optional sections
-that aren't in it, closed (Ideas, Training), as in Classic, where they now come after the core
+are labelled STEPS, FASTING and MOVE. Under the yard: Ideas, closed, as in Classic, where they now come after the core
 four so Your games stays on the first screen (Steve's staging review, Dec
 2026). Needs you's card, the tours that point at Classic's parts, and the core
 sections don't show in the yard; Customize Today's Order says it's for Classic.

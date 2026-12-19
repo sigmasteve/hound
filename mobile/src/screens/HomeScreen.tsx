@@ -4592,6 +4592,7 @@ export function HomeScreen({
           onSetup={() => onOpenAction(['TrainSetup', undefined])}
           open={sections.open('train')}
           onToggle={() => sections.toggle('train')}
+          inYard={yardOn}
         />
         {/* Two to a row, in rows of their own: a wrapping row let a tile
             with long text take the whole width on some phones. */}

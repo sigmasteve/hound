@@ -50,7 +50,7 @@ export interface YardFacts {
 // Where the camera rests, and where it goes for each thing.
 // Closer and lower than at first (Steve's staging review, Dec 2026: half the
 // picture was empty grass and the hound was tiny).
-const REST = { pos: new THREE.Vector3(-1.5, 11.5, 29), look: new THREE.Vector3(-1, 5.5, -6) };
+const REST = { pos: new THREE.Vector3(-1.5, 12.5, 34), look: new THREE.Vector3(-1.5, 5.5, -6) };
 const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   day: { pos: new THREE.Vector3(0, 8, 30), look: new THREE.Vector3(0, 20, -12) },
   board: { pos: new THREE.Vector3(-3, 7.5, -3), look: new THREE.Vector3(-3, 6.5, -16) },
@@ -58,7 +58,7 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   hound: { pos: new THREE.Vector3(-1, 6, 17), look: new THREE.Vector3(-4, 2.2, 2) },
   pair: { pos: new THREE.Vector3(-8, 4.5, 12), look: new THREE.Vector3(-12, 1.8, -1) },
   train: { pos: new THREE.Vector3(5, 6, 18), look: new THREE.Vector3(8, 0.3, 8.5) },
-  heart: { pos: new THREE.Vector3(4, 6, 0), look: new THREE.Vector3(5, 5, -16) },
+  heart: { pos: new THREE.Vector3(6, 6, 0), look: new THREE.Vector3(7, 5, -16) },
   water: { pos: new THREE.Vector3(1.5, 4, 6), look: new THREE.Vector3(2, 0.3, -2.5) },
   team: { pos: new THREE.Vector3(-10, 9, 6), look: new THREE.Vector3(-14, 9, -12) },
 };
@@ -70,7 +70,7 @@ const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
   hound: new THREE.Vector3(-2.5, 3.7, 5),
   pair: new THREE.Vector3(-12, 2.8, -1),
   train: new THREE.Vector3(7.6, 1.4, 8.6),
-  heart: new THREE.Vector3(5, 7.4, -15.6),
+  heart: new THREE.Vector3(7, 7.4, -15.6),
   water: new THREE.Vector3(2.6, 0.9, -1.5),
   team: new THREE.Vector3(-13.5, 12.4, -12),
 };
@@ -413,7 +413,7 @@ export class YardWorld {
     const heartMesh = new THREE.Mesh(hg, this.heartMat);
     heartMesh.castShadow = true;
     this.heart.add(heartMesh);
-    this.heart.position.set(5, 5.4, -15.9);
+    this.heart.position.set(7, 5.4, -15.9);
     this.heart.userData.key = 'heart';
     this.things.set('heart', this.heart);
     this.root.add(this.heart);
