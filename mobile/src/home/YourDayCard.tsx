@@ -187,8 +187,9 @@ export function YourDayCard({
               )
             }
             big={o ? (fastDone ? 'Goal hit' : leftText(o.goalHours - h)) : 'Start'}
-            // "left of 18 h": "left · 18:6" read as part of the clock (Dec 2026).
-            sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left of ${o.goalHours} h`) : fasting ? `${planLabel(fasting.planHours)}${fasting.numbers.streak > 0 && !pill ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
+            // "left of 18 h": "left · 18:6" read as part of the clock (Dec 2026);
+            // between fasts "16:8 plan", not a bare "16:8" (Steve's staging review).
+            sub={o ? (fastDone ? `${planLabel(o.goalHours)} fast` : `left of ${o.goalHours} h`) : fasting ? `${planLabel(fasting.planHours)} plan${fasting.numbers.streak > 0 && !pill ? ` · 🔥 ${fasting.numbers.streak}` : ''}` : 'Fasting'}
             onPress={onOpenFasting}
             onLongPress={onHold ? () => onHold('fasting') : undefined}
             styles={styles}

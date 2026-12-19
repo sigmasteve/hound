@@ -4185,6 +4185,39 @@ export function HomeScreen({
   );
 
   // Your day, in Classic's grid or the yard's sheet.
+  // Breathless minutes and water: in Your day, or under the yard (0441).
+  const breathlessEl = breathless.prefs?.enabled ? (
+                    <BreathlessRow
+                      minutes={breathless.today ? breathless.today.minutes : null}
+                      goal={breathless.prefs.goal}
+                      noHeartRate={!!breathless.today && !breathless.today.hasHeartRate}
+                      onOpen={() => {
+                        noteTodayTap('breathless');
+                        onOpenAction(['Breathless', undefined]);
+                      }}
+                    />
+                  ) : null;
+  const waterEl = (
+    // The slim row, or the big panel (Customize Today, 0318).
+                  <WaterRow
+                    compact={extras.water_big}
+                    slim={!extras.water_big}
+                    noOffer={inFirstWeek}
+                    onOpen={() => {
+                      noteTodayTap('water');
+                      setOpenTile('water');
+                    }}
+                    onAdded={waterAdded}
+                    onOfferDismissed={() =>
+                      pushToast({
+                        id: 'water-offer',
+                        text: 'You can add water any time under Move → Goals.',
+                        Icon: DropIcon,
+                        onPress: () => navRef.current.onGoTab('goals'),
+                      })
+                    }
+                  />
+  );
   const yourDayBlock = !setupOpen && goalProgress ? (() => {
             // Your day (the streamlining): Steps & workouts, Fasting and
             // Move side by side, in place of the Goals tile and the Fasting
@@ -4235,40 +4268,8 @@ export function HomeScreen({
                   noteTodayTap(`ring_hold_${ring}` as TodayTap);
                   setRingHold(ring);
                 }}
-                breathless={
-                  breathless.prefs?.enabled ? (
-                    <BreathlessRow
-                      minutes={breathless.today ? breathless.today.minutes : null}
-                      goal={breathless.prefs.goal}
-                      noHeartRate={!!breathless.today && !breathless.today.hasHeartRate}
-                      onOpen={() => {
-                        noteTodayTap('breathless');
-                        onOpenAction(['Breathless', undefined]);
-                      }}
-                    />
-                  ) : null
-                }
-                water={
-                  // The slim row, or the big panel (Customize Today, 0318).
-                  <WaterRow
-                    compact={extras.water_big}
-                    slim={!extras.water_big}
-                    noOffer={inFirstWeek}
-                    onOpen={() => {
-                      noteTodayTap('water');
-                      setOpenTile('water');
-                    }}
-                    onAdded={waterAdded}
-                    onOfferDismissed={() =>
-                      pushToast({
-                        id: 'water-offer',
-                        text: 'You can add water any time under Move → Goals.',
-                        Icon: DropIcon,
-                        onPress: () => navRef.current.onGoTab('goals'),
-                      })
-                    }
-                  />
-                }
+                breathless={breathlessEl}
+                water={waterEl}
               />
             );
             // The cards to swipe to, extras (Customize Today): the Goals
@@ -4324,18 +4325,18 @@ export function HomeScreen({
     const steps0 = snap?.stepsToday ?? 0;
     const target = stepG?.goal.target ?? 10000;
     const rings: YardRing[] = [
-      { frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target.toLocaleString()}` },
+      { label: 'STEPS', frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target.toLocaleString()}` },
     ];
     const o = fasting?.open ?? null;
     if (o) {
       const fh = hoursSince(o.startedAt, fastNow);
-      rings.push({ frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh), small: fh >= o.goalHours ? 'fasted' : 'left' });
+      rings.push({ label: 'FASTING', frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh), small: fh >= o.goalHours ? 'fasted' : 'left' });
     } else if (fastingPillar(fasting, myUses)) {
-      rings.push({ frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
+      rings.push({ label: 'FASTING', frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
     }
     if (movePts !== null) {
       const total = steps0 + movePts;
-      rings.push({ frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'Move pts' });
+      rings.push({ label: 'MOVE', frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'steps + workouts' });
     }
     const done = (goalProgress ?? []).filter((g) => g.goal.period === 'day' && g.done).length;
     const daily = (goalProgress ?? []).filter((g) => g.goal.period === 'day').length;
@@ -4535,8 +4536,31 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
-        {/* In the yard, these are things in it (0441). */}
         {!yardOn && (<>
+        {/* Your hound, the Move board and Your games in the order chosen in
+            Customize Today (0400; Your day stays first). */}
+        {sectionOrder.map((k) =>
+          k === 'hound' ? (
+            <React.Fragment key="hound">
+              {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
+              {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}
+            </React.Fragment>
+          ) : k === 'move' ? (
+            <React.Fragment key="move">{moveBoard}</React.Fragment>
+          ) : (
+            <React.Fragment key="games">{gamesSection}</React.Fragment>
+          ),
+        )}
+        </>)}
+        {/* The optional sections come after the core four, so Your games
+            stays on the first screen (Steve's staging review, Dec 2026); in
+            the yard they sit under it, closed (0441). */}
+        {yardOn && (breathlessEl || water.goal) && (
+          <View style={styles.yardExtras}>
+            {breathlessEl}
+            {water.goal ? waterEl : null}
+          </View>
+        )}
         {/* Pair streaks (0439): you and a friend, only once you're in one. */}
         <PairToday onOpen={() => onOpenAction(['PairStreaks', undefined])} open={sections.open('pair')} onToggle={() => sections.toggle('pair')} />
         {/* Ideas for Hound (0438): your idea shipping, else the monthly question. */}
@@ -4556,21 +4580,6 @@ export function HomeScreen({
           open={sections.open('train')}
           onToggle={() => sections.toggle('train')}
         />
-        {/* Your hound, the Move board and Your games in the order chosen in
-            Customize Today (0400; Your day stays first). */}
-        {sectionOrder.map((k) =>
-          k === 'hound' ? (
-            <React.Fragment key="hound">
-              {kennelTrail && <View onLayout={tourMark('hound', true)}>{kennelTrail}</View>}
-              {!kennelTrail && houndOnTop && houndStrip && <View onLayout={tourMark('hound', true)}>{houndStrip}</View>}
-            </React.Fragment>
-          ) : k === 'move' ? (
-            <React.Fragment key="move">{moveBoard}</React.Fragment>
-          ) : (
-            <React.Fragment key="games">{gamesSection}</React.Fragment>
-          ),
-        )}
-        </>)}
         {/* Two to a row, in rows of their own: a wrapping row let a tile
             with long text take the whole width on some phones. */}
         {smallTiles
@@ -6664,7 +6673,8 @@ function makeStyles(colors: Palette) {
     mutedBtnText: { fontFamily: font.headingSemibold, fontSize: 14, color: '#1b1d29' },
     challengesLoading: { paddingVertical: 18 },
     featuredLoading: { gap: 4 },
-    customizeLink: { alignSelf: 'center', paddingVertical: 10 },
+  yardExtras: { gap: 8 },
+  customizeLink: { alignSelf: 'center', paddingVertical: 10 },
     customizeText: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
     announcementBar: {
       flexDirection: 'row',

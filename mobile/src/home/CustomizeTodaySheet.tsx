@@ -99,7 +99,7 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
           <Text style={styles.detail}>{extras.water_big ? 'The glass, the drops and a big +.' : 'A bar like Breathless minutes, with a small +.'}</Text>
         </View>
       ) : null}
-      <SectionOrderCard />
+      <SectionOrderCard yard={HAS_3D && view.view === 'yard'} />
       <Text style={styles.lead}>Today shows the basics. Turn on any extras you’d like to see too.</Text>
       <View style={styles.card}>
         {TODAY_EXTRAS.map((x, i) => (
@@ -192,7 +192,7 @@ const SECTION_NAME: Record<CollapsibleSection, { text: string; detail: string }>
   move: { text: 'Move board', detail: 'Your place today' },
   games: { text: 'Your games', detail: 'Your turns and challenges' },
 };
-function SectionOrderCard() {
+function SectionOrderCard({ yard }: { yard: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const order = useSectionOrder();
@@ -222,6 +222,9 @@ function SectionOrderCard() {
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>Order on Today</Text>
+      {/* The yard has no order (Steve's staging review, Dec 2026: the arrows
+          did nothing in the yard and didn't say so). */}
+      {yard ? <Text style={styles.detail}>For Classic. The yard shows everything at once.</Text> : null}
       <View style={styles.card}>
         <View style={styles.row}>
           <View style={{ flex: 1, gap: 2 }}>

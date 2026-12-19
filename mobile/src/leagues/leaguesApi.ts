@@ -156,6 +156,8 @@ export function ordinal(n: number): string {
 }
 
 // "🥇 Gold · 6th": Today's Move board line.
+// Short, for a closed line beside the board's own place: "🥉 1st in Bronze".
+export const leagueShort = (l: League) => `${tierOf(l.tier).emoji} ${ordinal(l.me.place)} in ${tierOf(l.tier).name}`;
 export const leagueLine = (l: League) => `${tierOf(l.tier).emoji} ${tierOf(l.tier).name} · ${ordinal(l.me.place)}`;
 
 export function gapLine(l: League): string | null {

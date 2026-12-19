@@ -40,28 +40,31 @@ export interface YardFacts {
 }
 
 // Where the camera rests, and where it goes for each thing.
-const REST = { pos: new THREE.Vector3(-2, 15, 36), look: new THREE.Vector3(-1.5, 4.5, -5) };
+// Closer and lower than at first (Steve's staging review, Dec 2026: half the
+// picture was empty grass and the hound was tiny).
+const REST = { pos: new THREE.Vector3(-1.5, 11.5, 29), look: new THREE.Vector3(-1, 5.5, -6) };
 const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   day: { pos: new THREE.Vector3(0, 8, 30), look: new THREE.Vector3(0, 20, -12) },
-  board: { pos: new THREE.Vector3(-6, 7.5, -3), look: new THREE.Vector3(-6, 6.5, -16) },
-  games: { pos: new THREE.Vector3(1, 9, 5), look: new THREE.Vector3(12.5, 9.5, -4) },
-  hound: { pos: new THREE.Vector3(-1, 5.5, 14), look: new THREE.Vector3(-4, 1.8, 0) },
+  board: { pos: new THREE.Vector3(-3, 7.5, -3), look: new THREE.Vector3(-3, 6.5, -16) },
+  games: { pos: new THREE.Vector3(0, 9, 5), look: new THREE.Vector3(11, 9.5, -4) },
+  hound: { pos: new THREE.Vector3(-1, 6, 17), look: new THREE.Vector3(-4, 2.2, 2) },
   pair: { pos: new THREE.Vector3(-14, 5, -3), look: new THREE.Vector3(-18, 2, -15) },
   train: { pos: new THREE.Vector3(5, 6, 18), look: new THREE.Vector3(8, 0.3, 8.5) },
 };
-// Where each thing's label goes (over it).
+// Where each thing's label points: the top of the thing, so the label sits
+// just over it.
 const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
-  board: new THREE.Vector3(-6, 9.4, -15.6),
-  games: new THREE.Vector3(12, 14.2, -4),
-  hound: new THREE.Vector3(-2.5, 4.4, 3),
-  pair: new THREE.Vector3(-18, 3.4, -14),
+  board: new THREE.Vector3(-3, 10.4, -15.6),
+  games: new THREE.Vector3(10.6, 14, -4),
+  hound: new THREE.Vector3(-2.5, 3.7, 5),
+  pair: new THREE.Vector3(-18, 2.6, -14.5),
   train: new THREE.Vector3(7.6, 1.4, 8.6),
 };
 
-const LIGHT: Record<YardTime, { sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunI: number; sunAt: [number, number, number]; grass: string; stripe: string; leaves: string }> = {
-  day: { sky: '#9ccbf0', hemiSky: '#d8ecff', hemiGround: '#5b7a43', hemi: 0.95, sun: '#fff4e0', sunI: 1.7, sunAt: [-18, 30, 14], grass: '#6aa253', stripe: '#86bb68', leaves: '#4f7d3c' },
-  evening: { sky: '#f1ab78', hemiSky: '#ffd9b0', hemiGround: '#4d5a32', hemi: 0.7, sun: '#ffb070', sunI: 1.2, sunAt: [-30, 10, 6], grass: '#5f8a45', stripe: '#759c55', leaves: '#4a6334' },
-  night: { sky: '#121a33', hemiSky: '#3b4f86', hemiGround: '#141c18', hemi: 0.55, sun: '#9fb4ff', sunI: 0.6, sunAt: [16, 30, 10], grass: '#28442f', stripe: '#305239', leaves: '#1d2d24' },
+const LIGHT: Record<YardTime, { skyTop: string; sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunI: number; sunAt: [number, number, number]; grass: string; stripe: string; leaves: string }> = {
+  day: { skyTop: '#4f93d8', sky: '#cfe6f7', hemiSky: '#d8ecff', hemiGround: '#5b7a43', hemi: 0.95, sun: '#fff4e0', sunI: 1.7, sunAt: [-18, 30, 14], grass: '#6aa253', stripe: '#86bb68', leaves: '#4f7d3c' },
+  evening: { skyTop: '#5b6aa8', sky: '#f6bd8a', hemiSky: '#ffd9b0', hemiGround: '#4d5a32', hemi: 0.7, sun: '#ffb070', sunI: 1.2, sunAt: [-30, 10, 6], grass: '#5f8a45', stripe: '#759c55', leaves: '#4a6334' },
+  night: { skyTop: '#0a1026', sky: '#2a3a66', hemiSky: '#3b4f86', hemiGround: '#141c18', hemi: 0.55, sun: '#9fb4ff', sunI: 0.6, sunAt: [16, 30, 10], grass: '#28442f', stripe: '#305239', leaves: '#1d2d24' },
 };
 
 const std = (c: string, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -78,6 +81,14 @@ export class YardWorld {
   sky = LIGHT.day.sky;
   private things = new Map<YardKey, THREE.Object3D>();
   private hemi = new THREE.HemisphereLight('#ffffff', '#445533', 1);
+  private skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: { top: { value: new THREE.Color(LIGHT.day.skyTop) }, bottom: { value: new THREE.Color(LIGHT.day.sky) } },
+    vertexShader: 'varying float vy; void main() { vy = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying float vy; void main() { float k = smoothstep(0.0, 0.55, vy); gl_FragColor = vec4(mix(bottom, top, k), 1.0); }',
+  });
+  private skyDome = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 12), this.skyMat);
   private sun = new THREE.DirectionalLight('#ffffff', 1.5);
   private lamp = new THREE.PointLight('#ffcf80', 0, 40, 1.6);
   private grassMat: THREE.MeshStandardMaterial;
@@ -119,6 +130,11 @@ export class YardWorld {
     sc.far = 120;
     this.lamp.position.set(11.5, 9, 8);
 
+    // The sky: a dome shading from the horizon up, not one flat colour.
+    this.skyDome.renderOrder = -1;
+    this.skyDome.frustumCulled = false;
+    this.root.add(this.skyDome);
+
     // The lawn, and lighter mown stripes running away from you.
     const g = groundTint();
     this.grassMat = new THREE.MeshStandardMaterial({ color: L.grass, roughness: 1, map: tintTex(g.map, 90 / (g.m * 3.28), 80 / (g.m * 3.28)) });
@@ -140,20 +156,33 @@ export class YardWorld {
     const bark = barkTint();
     const leaf = leafTint();
     const barkMat = new THREE.MeshStandardMaterial({ color: '#7a5a3e', roughness: 1, map: tintTex(bark.map, 1, 2) });
-    this.leafMat = new THREE.MeshStandardMaterial({ color: L.leaves, roughness: 1, map: tintTex(leaf.map, 2, 2), flatShading: true });
+    this.leafMat = new THREE.MeshStandardMaterial({ color: L.leaves, roughness: 1, map: tintTex(leaf.map, 2, 2) });
     const trees: [number, number, number][] = [
       [-34, -26, 1.2], [-24, -30, 1.5], [-12, -27, 1.1], [-2, -33, 1.6], [8, -28, 1.0], [-40, -34, 1.4], [20, -38, 1.5],
     ];
+    const crownGeo = new THREE.SphereGeometry(1, 20, 14);
+    // Jostle the sphere's points so each lump is uneven.
+    const cp = crownGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < cp.count; i++) {
+      const n = 1 + Math.sin(cp.getX(i) * 7.3 + cp.getY(i) * 5.1) * 0.06 + Math.sin(cp.getZ(i) * 9.7) * 0.05;
+      cp.setXYZ(i, cp.getX(i) * n, cp.getY(i) * n, cp.getZ(i) * n);
+    }
+    crownGeo.computeVertexNormals();
     for (const [x, z, k] of trees) {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5 * k, 0.7 * k, 9 * k, 8), barkMat);
       trunk.position.set(x, 4.5 * k, z);
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(5.5 * k, 1), this.leafMat);
-      crown.position.set(x, 11 * k, z);
-      crown.scale.set(1, 1.15, 1);
-      const crown2 = new THREE.Mesh(new THREE.IcosahedronGeometry(3.8 * k, 1), this.leafMat);
-      crown2.position.set(x + 2.5 * k, 9 * k, z + 1.5);
-      crown.castShadow = crown2.castShadow = true;
-      this.root.add(trunk, crown, crown2);
+      // A crown of soft lumps, not one faceted ball (it read as a toy).
+      const lumps: [number, number, number, number][] = [
+        [0, 11, 0, 5.2], [2.8, 9.6, 1.2, 3.6], [-2.6, 10, 0.8, 3.4], [0.6, 13.6, -0.4, 3.4], [-1.2, 8.6, 2.2, 2.8],
+      ];
+      for (const [dx, y, dz, r] of lumps) {
+        const lump = new THREE.Mesh(crownGeo, this.leafMat);
+        lump.position.set(x + dx * k, y * k, z + dz * k);
+        lump.scale.set(r * k, r * k * 0.92, r * k);
+        lump.castShadow = true;
+        this.root.add(lump);
+      }
+      this.root.add(trunk);
     }
 
     // The fence: boards on two rails, a gap for the gate on the left.
@@ -236,6 +265,23 @@ export class YardWorld {
     ball.position.set(8.5, 0.45, -0.5);
     ball.castShadow = true;
     hoop.add(ball);
+    // Off the wall on a steel bracket, as a garage hoop is mounted (Steve's
+    // staging review, Dec 2026: "a hoop on the wall with no pole").
+    hoop.position.x = -1.4;
+    ball.position.x += 1.4;
+    const steel = std('#5d646c', 0.5);
+    for (const y of [11, 13]) {
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.18), steel);
+      strut.position.set(13.75, y, -4);
+      for (const dz of [-1.6, 1.6]) {
+        const s2 = strut.clone();
+        s2.position.z = -4 + dz;
+        hoop.add(s2);
+      }
+    }
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3, 4), steel);
+    plate.position.set(14.38, 12, -4);
+    hoop.add(plate);
     hoop.traverse((o) => (o.castShadow = true));
     hoop.userData.key = 'games';
     this.things.set('games', hoop);
@@ -264,6 +310,8 @@ export class YardWorld {
     this.pennant.position.set(-2.4, 8.1, -15.45);
     boardG.add(box, this.board, title, this.pennant);
     boardG.traverse((o) => (o.castShadow = true));
+    // Right of the gate, so the pair streak's label doesn't cover it.
+    boardG.position.x = 3;
     boardG.userData.key = 'board';
     this.things.set('board', boardG);
     this.root.add(boardG);
@@ -308,7 +356,9 @@ export class YardWorld {
     const patio = new THREE.Mesh(new THREE.BoxGeometry(12, 0.15, 10), boxMats(c, 12, 0.15, 10, { top: faceMat(c, 12, 10) }));
     patio.position.set(8, 0.075, 9);
     patio.receiveShadow = true;
-    this.root.add(patio);
+    // Only on a training day: a bare slab was dead space (Steve's review).
+    this.shoes.add(patio);
+    patio.position.set(8, 0.075, 9);
     const orange = std('#e8643a', 0.6);
     const sole = std('#f4f4f4', 0.5);
     for (const [x, z, r] of [[7, 8.4, 0.3], [8.3, 8.9, 0.1]] as const) {
@@ -358,8 +408,8 @@ export class YardWorld {
         disposeTree(this.hound.g);
       }
       this.hound = makeHound3D(f.look);
-      this.hound.g.scale.setScalar(1.6);
-      this.hound.g.position.set(-2.5, 0, 3);
+      this.hound.g.scale.setScalar(2);
+      this.hound.g.position.set(-2.5, 0, 5);
       this.hound.g.rotation.y = 0.55;
       this.hound.g.userData.key = 'hound';
       this.root.add(this.hound.g);
@@ -372,6 +422,8 @@ export class YardWorld {
   private light(time: YardTime) {
     const L = LIGHT[time];
     this.sky = L.sky;
+    this.skyMat.uniforms.top.value.set(L.skyTop);
+    this.skyMat.uniforms.bottom.value.set(L.sky);
     this.hemi.color.set(L.hemiSky);
     this.hemi.groundColor.set(L.hemiGround);
     this.hemi.intensity = L.hemi;

@@ -3046,9 +3046,20 @@ a sheet (the same cards Classic shows, opened), or Pair streaks / Train. Under
 the yard is one action (Steve: "the most urgent thing"): Needs you's first row
 (a friend or pair request wins: "Urgent items ... can take precedent"), else the
 last thing tapped today (kept on the phone, `hound.yard.last`: "The last thing
-clicked can stay default for the rest of the day"), else turns, today's run, a
-pair streak's turn, a hungry hound, the Move board. Needs you's card, the tours
-that point at Classic's parts, and the sections don't show in the yard.
+clicked can stay default for the rest of the day"), but turns waiting and
+today's training run come before it (they go away tonight), then a pair
+streak's turn, a hungry hound, the Move board. Each label points down at the
+top of its thing (`ANCHOR`), a fixed width, and says what the thing doesn't:
+the board's label names the board and league (the scoreboard shows the place),
+the games label has the turns in red (no badge to clip); the glass bar's rings
+are labelled STEPS, FASTING and MOVE. Under the yard: Breathless minutes and
+water (with a water goal), then the optional sections closed (Pair streaks,
+Ideas, Rivalry, Training), as in Classic, where they now come after the core
+four so Your games stays on the first screen (Steve's staging review, Dec
+2026). Needs you's card, the tours that point at Classic's parts, and the core
+sections don't show in the yard; Customize Today's Order says it's for Classic.
+A rivalry's section is its own kind (`team`: red, a flag), not the Move
+board's blue.
 
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
   `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
