@@ -2513,7 +2513,9 @@ robot on Google's test phones taps through Hound, and "Continue with
 Google" makes real accounts (name.12345@gmail.com, a few an upload; Steve,
 Dec 2026). An admin marks them (0319, `profiles.is_test`: a person's page,
 or Admin → Overview → Status → Test accounts, which also lists the
-unmarked ones that look like a robot's). A test account is out of every
+unmarked ones that look like a robot's, any age since 0443, with Mark all,
+`admin_set_test_accounts`). A test account gets no daily emails (0437's
+`email_plan`). It is out of every
 Global that hasn't ended and can't join one (a trigger on
 `challenge_participants`), and out of the user count (`admin_user_counts`,
 the new-user push's "that's N users"), `admin_engagement`, the step ranks
