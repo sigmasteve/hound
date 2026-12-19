@@ -44,15 +44,15 @@ export function RivalryToday({
 
   if (onToggle && !open) {
     return (
-      <View style={[styles.card, sectionCard('move', colors, mode)]}>
-        <SectionHead kind="move" text={list.length > 1 ? `Rivalries · ${list.length}` : 'Rivalry'} open={false} onToggle={onToggle} summary={summary} />
+      <View style={[styles.card, sectionCard('team', colors, mode)]}>
+        <SectionHead kind="team" text={list.length > 1 ? `Rivalries · ${list.length}` : 'Rivalry'} open={false} onToggle={onToggle} summary={summary} />
       </View>
     );
   }
 
   return (
-    <View style={[styles.card, sectionCard('move', colors, mode)]}>
-      {onToggle ? <SectionHead kind="move" text={list.length > 1 ? `Rivalries · ${list.length}` : 'Rivalry'} open onToggle={onToggle} /> : null}
+    <View style={[styles.card, sectionCard('team', colors, mode)]}>
+      {onToggle ? <SectionHead kind="team" text={list.length > 1 ? `Rivalries · ${list.length}` : 'Rivalry'} open onToggle={onToggle} /> : null}
       {list.map((r) => {
         const lead = Math.max(...r.sides.map((s) => s.total), 1);
         const mine = r.sides.find((s) => s.id === r.my_side);

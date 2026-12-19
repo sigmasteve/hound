@@ -7,7 +7,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf } from '../regional/countries';
 import type { BoardRow, MoveCheckin } from '../rank/moveBoardApi';
 import { SectionHead, SectionLabel, sectionCard, sectionColor } from './sections';
-import { daysLeftLine, leagueLine, type League } from '../leagues/leaguesApi';
+import { daysLeftLine, leagueLine, leagueShort, type League } from '../leagues/leaguesApi';
 
 // The Move board on Today (0359; Steve, Dec 2026: "Build both", the mock-up
 // rows Daily1 and Daily2 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Two
@@ -144,7 +144,7 @@ export function MoveBoardToday({
   if (onToggle && !open)
     return (
       <View style={[styles.card, styles.slim, sectionCard('move', colors, mode)]}>
-        <SectionHead kind="move" text="Move board" open={false} onToggle={onToggle} summary={t.passed ? `${place} · ${t.passed.name} passed you` : league ? `${place} · ${leagueLine(league)}` : place} />
+        <SectionHead kind="move" text="Move board" open={false} onToggle={onToggle} summary={t.passed ? `${place} today · ${t.passed.name} passed you` : league ? `${place} today · ${leagueShort(league)}` : `${place} today`} />
       </View>
     );
   const toBoard = (

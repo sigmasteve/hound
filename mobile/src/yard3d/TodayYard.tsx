@@ -24,8 +24,9 @@ import { getYardLast, noteTodayYard, setYardLast } from './todayView';
 // screen shows that section in a sheet, or its screen). Under the yard is one
 // action, the most urgent thing (Steve: "I like the one action under the yard"):
 // what needs you first (a friend request, a pair request: "Urgent items ... can
-// take precedent"), else the last thing tapped today ("The last thing clicked
-// can stay default for the rest of the day"), else turns, today's run, a pair
+// take precedent"), then turns waiting and today's training run (both go away
+// tonight, so they beat a habit), else the last thing tapped today ("The last
+// thing clicked can stay default for the rest of the day"), else a pair
 // streak's turn, a hungry hound, the Move board.
 //
 // Only on a 3D build: the world is loaded by a lazy require behind HAS_3D.
@@ -33,6 +34,7 @@ import { getYardLast, noteTodayYard, setYardLast } from './todayView';
 let Yard3DView: React.ComponentType<Yard3DProps> | null = null;
 
 export interface YardRing {
+  label: string;
   frac: number;
   color: string;
   big: string;
@@ -154,9 +156,11 @@ export function TodayYard(p: TodayYardProps) {
     if (k) open(k);
   };
 
-  const text: Record<Exclude<YardKey, 'day'>, { kicker: string; line: string; dot?: number }> = {
-    board: { kicker: p.leagueName ? `${p.leagueName.toUpperCase()} LEAGUE` : 'MOVE BOARD', line: p.place && p.people ? `#${p.place} of ${p.people}` : 'Today' },
-    games: { kicker: 'YOUR GAMES', line: p.turns ? `${p.turns} ${p.turns === 1 ? 'turn' : 'turns'}` : `${p.running} running`, dot: p.turns || undefined },
+  // The scoreboard shows the place, so its label names the board (and league);
+  // the turn count is in the games label's line, in red, not a badge that clips.
+  const text: Record<Exclude<YardKey, 'day'>, { kicker: string; line: string; hot?: boolean }> = {
+    board: { kicker: 'MOVE BOARD', line: p.leagueName ? `${p.leagueName} league` : 'Today' },
+    games: { kicker: 'YOUR GAMES', line: p.turns ? `${p.turns} ${p.turns === 1 ? 'turn' : 'turns'} waiting` : `${p.running} running`, hot: p.turns > 0 },
     hound: { kicker: 'YOUR HOUND', line: p.mood ? `${p.name} · ${p.mood}` : p.name },
     pair: { kicker: 'PAIR STREAK', line: pair ? `${firstName(pair.friend.name)} · 🔥 ${pair.streak}` : '' },
     train: { kicker: 'TRAINING', line: run ? run.title : '' },
@@ -192,17 +196,23 @@ export function TodayYard(p: TodayYardProps) {
         const x = pairTurn ?? pair!;
         return { key: k, title: pairLine(x), sub: `Pair streak with ${firstName(x.friend.name)} · 🔥 ${x.streak}`, label: 'Record a walk', onPress: p.onRecord };
       }
-      if (k === 'hound' && (p.hungry || forced)) return { key: k, title: p.mood ? `${p.name} is ${p.mood}` : p.name, label: 'The Kennel', onPress: () => open('hound') };
+      if (k === 'hound' && (p.hungry || forced))
+        return { key: k, title: p.hungry ? `${p.name} is hungry` : `Visit ${p.name}`, sub: 'Feed, play and dress up in the Kennel', label: 'The Kennel', onPress: () => open('hound') };
       if (k === 'board' && p.place && p.people)
         return { key: k, title: `#${p.place} of ${p.people} on the Move board`, sub: p.leagueName ? `${p.leagueName} league` : null, label: 'See it', onPress: () => open('board') };
       if (k === 'day' && forced) return { key: k, title: p.goalsLine, label: 'Your day', onPress: () => open('day') };
       return null;
     };
+    // Something that goes away tonight comes before the last thing tapped.
+    for (const k of ['games', 'train']) {
+      const a = cand(k, false);
+      if (a) return a;
+    }
     if (last) {
       const a = cand(last, true);
       if (a) return a;
     }
-    for (const k of ['games', 'train', 'pair', 'hound', 'board']) {
+    for (const k of ['pair', 'hound', 'board']) {
       const a = cand(k, false);
       if (a) return a;
     }
@@ -229,19 +239,21 @@ export function TodayYard(p: TodayYardProps) {
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`${tx.kicker}: ${tx.line}. Open`}
-              style={[styles.tag, { left: Math.max(4, Math.min(w - 124, at.x - 56)), top: Math.max(56, at.y - 44), backgroundColor: glass }]}
+              style={[styles.tag, { left: Math.max(6, Math.min(w - TAG_W - 6, at.x - TAG_W / 2)), top: Math.max(64, at.y - TAG_H - 8), backgroundColor: glass }]}
             >
               <Text style={[styles.kicker, { color: kickerColor[k] }]} numberOfLines={1}>
                 {tx.kicker}
               </Text>
-              <Text style={[styles.line, { color: ink }]} numberOfLines={1}>
+              <Text style={[styles.line, { color: tx.hot ? '#e5484d' : ink }]} numberOfLines={1}>
                 {tx.line}
               </Text>
-              {tx.dot ? (
-                <View style={styles.dot}>
-                  <Text style={styles.dotText}>{tx.dot}</Text>
-                </View>
-              ) : null}
+              {/* A pointer down to the thing it names. */}
+              <View
+                style={[
+                  styles.pointer,
+                  { borderTopColor: glass, left: Math.max(8, Math.min(TAG_W - 20, at.x - Math.max(6, Math.min(w - TAG_W - 6, at.x - TAG_W / 2)) - 6)) },
+                ]}
+              />
             </Pressable>
           );
         })}
@@ -256,6 +268,9 @@ export function TodayYard(p: TodayYardProps) {
             <View key={i} style={styles.hudItem}>
               <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} />
               <View style={{ flexShrink: 1 }}>
+                <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1}>
+                  {r.label}
+                </Text>
                 <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1}>
                   {r.big}
                 </Text>
@@ -321,17 +336,20 @@ function Ring({ frac, color, track }: { frac: number; color: string; track: stri
   );
 }
 
+const TAG_W = 116;
+const TAG_H = 38;
+
 const styles = StyleSheet.create({
   box: { borderRadius: 22, overflow: 'hidden', alignSelf: 'center' },
   hud: { position: 'absolute', left: 10, right: 10, top: 10, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   hudItem: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   hudBig: { fontSize: 13.5, fontFamily: font.headingSemibold },
   hudSmall: { fontSize: 11, fontFamily: font.body },
-  tag: { position: 'absolute', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, maxWidth: 140 },
+  tag: { position: 'absolute', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, width: TAG_W, height: TAG_H, justifyContent: 'center' },
+  pointer: { position: 'absolute', bottom: -6, width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
+  hudLabel: { fontSize: 9, letterSpacing: 0.7, fontFamily: font.headingSemibold },
   kicker: { fontSize: 9.5, letterSpacing: 0.8, fontFamily: font.headingSemibold },
   line: { fontSize: 12.5, fontFamily: font.headingSemibold },
-  dot: { position: 'absolute', top: -7, right: -7, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#e5484d', alignItems: 'center', justifyContent: 'center' },
-  dotText: { color: '#fff', fontSize: 11, fontFamily: font.headingSemibold },
   action: { marginHorizontal: 0, borderRadius: 18, padding: 12, paddingLeft: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   actTitle: { fontSize: 14.5, fontFamily: font.headingSemibold },
   actSub: { fontSize: 12.5, fontFamily: font.body },
