@@ -41,8 +41,8 @@ export function PairToday({ onOpen, open = true, onToggle }: { onOpen: () => voi
   const turns = pairs.filter((p) => p.them.done && !p.me.done).length;
   const label = pairs.length > 1 ? `Pair streaks · ${pairs.length}` : 'Pair streak';
   // Short, so it fits beside the label on one line (the full line is inside).
-  const state = top.me.done && top.them.done ? 'both done' : top.them.done ? 'your turn' : top.me.done ? 'waiting' : `you ${pct(top.me)}%`;
-  const summary = `${firstName(top.friend.name)} 🔥 ${top.streak} · ${state}`;
+  const where = top.me.done && top.them.done ? 'both done' : top.them.done ? 'your turn' : top.me.done ? 'waiting' : `you ${pct(top.me)}%`;
+  const summary = `${firstName(top.friend.name)} 🔥 ${top.streak} · ${where}`;
 
   if (onToggle && !open) {
     return (
