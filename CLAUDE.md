@@ -3058,7 +3058,7 @@ section (only Training's ask to pick a race, `inYard`); those are Classic's.
 Each ring in the glass bar opens where it's done in one tap (Steps the Goals
 sheet, Fasting and Move their screens) and holds for its shortcuts, as Classic's
 rings do (Steve, Dec 2026: "there's 2 clicks when it can be 1 to get to the
-details"; `YardRing.onPress` / `onHold`); the bar between them opens Your day.
+details"; `YardRing.onPress` / `onHold`; the Fasting ring carries Classic's streak pill under it, opening the ladder, `YardRing.pill`); the bar between them opens Your day.
 Labels never go above the glass bar's bottom (`hudBottom`), and never cover
 another label or a thing (the tags too: each moves to the nearest spot clear of
 the ones before it) (Steve, Dec 2026: "so they appear without overwritting,
