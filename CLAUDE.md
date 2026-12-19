@@ -2274,7 +2274,7 @@ top of Move, which becomes "Your walk is recording" while one is going).
   move"), and with no fix at all the screen still shows it from 8 s after the
   last moving one. One switch an activity on Record, kept on the phone
   (`hound.record.autoPause`: runs, walks and rides on, hikes off), the chip on
-  the live view turns it off for that recording, Pause / Resume by hand still
+  the live view turns it off for that recording (and puts the GPS back to a fix every 5 m, `restartLocation`; Dec 2026, the climb kept adding up after it was off), Pause / Resume by hand still
   work (a pause during a stop starts at the stop), a wait before the first
   step isn't counted as a stop, and the summary says "Auto-paused 2 times ·
   1:24" with the elapsed time. A gap between fixes isn't a stop (Steve, Dec

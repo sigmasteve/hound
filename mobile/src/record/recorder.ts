@@ -285,13 +285,31 @@ export function resumeRecording(quiet = false): Promise<ActiveRecording | null> 
 
 // Auto-pause on or off for this recording (the chip on Record). Off during a
 // stop ends the stop now.
+// The GPS's rate follows it (Steve, Dec 2026: auto-pause turned off mid-run
+// kept the fix-a-second rate it started with, and the climb kept adding up):
+// off, a fix every 5 m as for a recording without it; on, one every second.
 export function setRecordingAutoPause(on: boolean): Promise<ActiveRecording | null> {
+  let changed = false;
   return update((r) => {
     const now = Date.now();
     const since = autoStopSince(r, now);
     const base = since != null && !on ? endStop(r, since, now) : r;
+    changed = !!r.autoPause !== on;
     return { ...base, autoPause: on, lastMoveAt: on ? now : base.lastMoveAt, autoPausedAt: on ? null : base.autoPausedAt };
+  }).then(async (r) => {
+    if (r && changed) await restartLocation(r.kind, on);
+    return r;
   });
+}
+
+// Start the GPS again with the rate for auto-pause on or off. The recording
+// itself is kept in storage, so nothing is lost between the stop and the start.
+async function restartLocation(kind: RecordKind, autoPause: boolean): Promise<void> {
+  await stopLocation();
+  if (!(await startLocation(kind, autoPause))) {
+    // Never leave a recording without its GPS: one more try.
+    await startLocation(kind, autoPause);
+  }
 }
 
 export async function discardRecording(): Promise<void> {
