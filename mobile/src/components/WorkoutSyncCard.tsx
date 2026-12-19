@@ -7,6 +7,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useAuth } from '../auth/AuthContext';
 import type { HealthProvider } from '../health/types';
+import { isHoundApp } from '../health/dedupeWorkouts';
 import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
 import { getWorkoutSyncLog, onWorkoutSync, type WorkoutSyncLog } from '../workouts/workoutSyncLog';
 
@@ -58,7 +59,7 @@ export function WorkoutSyncCard({ health }: { health: HealthProvider }) {
   }, [health, syncNow]);
 
   const apps = log ? Object.entries(log.byApp).sort((a, b) => b[1] - a[1]) : [];
-  const onlyHound = !!log && log.read > 0 && apps.every(([a]) => a === 'Hound');
+  const onlyHound = !!log && log.read > 0 && apps.every(([a]) => isHoundApp(a));
   const error = problem ?? log?.error ?? null;
 
   return (

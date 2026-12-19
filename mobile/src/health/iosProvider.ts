@@ -401,13 +401,13 @@ export const iosHealthProvider: HealthProvider = {
           name: workoutActivityName(w.workoutActivityType),
           when: w.startDate,
           source: 'Apple Health',
-          app: appLabel(w.sourceRevision?.source?.name),
+          app: appLabel(w.sourceRevision?.source?.name, w.sourceRevision?.source?.bundleIdentifier),
           copies: copies.map((c) => ({
             id: c.uuid,
             name: workoutActivityName(c.workoutActivityType),
             when: c.startDate,
             source: 'Apple Health' as const,
-            app: appLabel(c.sourceRevision?.source?.name),
+            app: appLabel(c.sourceRevision?.source?.name, c.sourceRevision?.source?.bundleIdentifier),
             durationMin: c.duration?.quantity != null ? Math.round(c.duration.quantity / 60) : undefined,
           })),
           // The walking and running samples recorded during it, or else the

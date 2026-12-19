@@ -17,6 +17,7 @@ import { Button } from '../components/Button';
 import { TileSheet } from '../home/TodayTiles';
 import { useHealthProvider } from '../health/HealthContext';
 import { restingExplained, useRestingHeartRate } from '../health/useRestingHeartRate';
+import { isHoundApp } from '../health/dedupeWorkouts';
 import { LogWorkoutSheet } from '../workouts/LogWorkoutSheet';
 import { invalidateLoggedSamples } from '../workouts/loggedWorkouts';
 import { useTheme } from '../theme/ThemeContext';
@@ -125,7 +126,7 @@ export function MoveScreen({
       .then((c) => setShortCap(c?.short ?? null))
       .catch(() => {});
   }, []);
-  const onlyHound = !!syncLog && syncLog.read > 0 && Object.keys(syncLog.byApp).every((a) => a === 'Hound');
+  const onlyHound = !!syncLog && syncLog.read > 0 && Object.keys(syncLog.byApp).every((a) => isHoundApp(a));
   const [asking, setAsking] = useState(false);
   const askHealthAgain = async () => {
     if (!health.requestWorkoutAccess) return;

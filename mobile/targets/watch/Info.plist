@@ -7,8 +7,14 @@
   <key>WKRunsIndependentlyOfCompanionApp</key>
   <false/>
   <key>NSHealthShareUsageDescription</key>
-  <string>Hound reads your steps, distance and workouts on your watch to show your goals.</string>
+  <string>Hound reads your steps, distance, heart rate and workouts on your watch to show your goals and the walks, runs, hikes and rides you record.</string>
   <key>NSHealthUpdateUsageDescription</key>
-  <string>Hound does not write to Health, but watchOS requires this description to be present.</string>
+  <string>Hound saves the walks, runs, hikes and rides you record on your watch to Health, with their route, heart rate and distance.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Hound uses your location while you record a walk, run, hike or ride, for its distance, pace and route.</string>
+  <key>WKBackgroundModes</key>
+  <array>
+    <string>workout-processing</string>
+  </array>
 </dict>
 </plist>

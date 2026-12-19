@@ -69,7 +69,15 @@ export function pickSessions<T>(items: readonly T[], keyOf: (item: T) => DedupeC
 
 // The app's name as Hound shows it: Apple's own apps by the device ("Steve's
 // Apple Watch" is just "Apple Watch").
-export function appLabel(name: string | null | undefined): string | undefined {
+export const HOUND_WATCH_APP = 'Hound on Apple Watch';
+
+/** Hound's own: the phone's Record (0317) or the Watch's Record (1.4.1). */
+export function isHoundApp(app: string | null | undefined): boolean {
+  return app === 'Hound' || app === HOUND_WATCH_APP;
+}
+
+export function appLabel(name: string | null | undefined, bundle?: string | null): string | undefined {
+  if (bundle && /\.watchkitapp$/i.test(bundle) && /hound/i.test(bundle)) return HOUND_WATCH_APP;
   if (!name) return undefined;
   if (/apple\s*watch/i.test(name)) return 'Apple Watch';
   if (/iphone/i.test(name)) return 'iPhone';

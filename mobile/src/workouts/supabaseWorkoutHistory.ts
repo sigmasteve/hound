@@ -5,6 +5,7 @@ import { phoneStepsBetween } from './loggedWorkouts';
 import { wantsEffort, workoutEffort, type WorkoutEffort } from './workoutEffort';
 import { REST_LONG_DAYS, restingFor } from './restingBaseline';
 import { wantsSignals } from '../health/workoutSignals';
+import { isHoundApp } from '../health/dedupeWorkouts';
 import { noteWorkoutSync } from './workoutSyncLog';
 
 // Persists WorkoutSample rows (read live from HealthKit/Health Connect
@@ -39,7 +40,7 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   }
   const other = fromHealth
     .flatMap((w) => [w, ...(w.copies ?? [])])
-    .filter((w) => w.app !== 'Hound')
+    .filter((w) => !isHoundApp(w.app))
     .sort((a, b) => b.when.getTime() - a.when.getTime())[0];
   const log = (sent: number, error: string | null) =>
     noteWorkoutSync({
