@@ -17,8 +17,8 @@ export interface TestAccount {
 
 export interface TestAccounts {
   marked: TestAccount[];
-  // Not marked, but they look like a robot's: name.12345@gmail.com, joined
-  // in the last 30 days, no steps since.
+  // Not marked, but they look like a robot's: name.12345@gmail.com, no
+  // steps ever (any age since 0443; it was the last 30 days).
   maybe: TestAccount[];
 }
 
@@ -48,6 +48,14 @@ export async function setTestAccount(userId: string, isTest: boolean): Promise<{
   const { data, error } = await client().rpc('admin_set_test_account', { p_user: userId, p_test: isTest });
   if (error) throw new Error(/admin_set_test_account/.test(error.message) ? 'Run 0319_test_accounts.sql first.' : error.message);
   return { leftGlobals: Number((data as { left_globals?: number })?.left_globals ?? 0) };
+}
+
+// Mark all (0443): several at once. How many changed and Globals they left.
+export async function setTestAccounts(userIds: string[], isTest: boolean): Promise<{ changed: number; leftGlobals: number }> {
+  const { data, error } = await client().rpc('admin_set_test_accounts', { p_users: userIds, p_test: isTest });
+  if (error) throw new Error(/admin_set_test_accounts/.test(error.message) ? 'Run 0443_test_accounts_older.sql first.' : error.message);
+  const d = (data ?? {}) as { changed?: number; left_globals?: number };
+  return { changed: Number(d.changed ?? 0), leftGlobals: Number(d.left_globals ?? 0) };
 }
 
 // Null before 0319 has run.
