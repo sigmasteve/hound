@@ -3122,6 +3122,13 @@ board's blue.
   wearable or house gets its 3D shape there too. The rest of the Kennel's yard
   items stay in the Kennel for now (Steve: "Ideally speaking, B is the target":
   everything; the bowl and toy restyling the yard's own are next).
+- The yard's GL view is mounted only while Today is focused and Hound is in
+  front (`Yard3D`: `useIsFocused` and AppState; the world is kept, only the
+  canvas goes). Today stays mounted under Record, and a yard drawing every
+  frame through a run got Hound killed when the phone went to the background
+  (Dec 2026, two 0x8BADF00D crashes mid-run: expo-gl's resign-active handler
+  `glFinish`es on its GL queue while that queue was stuck in a draw). Any 3D
+  view that can sit under another screen does the same.
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
   `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
   on the opt-in tour, and also a switch for just having it in customize today. I

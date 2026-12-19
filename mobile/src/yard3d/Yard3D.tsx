@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
 import { YardWorld, type YardFacts } from './yardWorld';
@@ -29,11 +30,22 @@ export function Yard3D({ w, h, facts, onWorld }: Yard3DProps) {
   useEffect(() => world.setFacts(facts), [world, facts]);
   const size = useRef({ w, h });
   size.current = { w, h };
+  // The GL view lives only while Today is on screen and Hound is in front (Steve,
+  // Dec 2026: Record was killed twice mid-run, 0x8BADF00D). Today stays mounted
+  // under Record, so the yard kept drawing every frame through the run; when the
+  // phone went to the background, expo-gl's resign-active handler waited on its
+  // GL queue (glFinish) while that queue was stuck in a draw, and iOS's watchdog
+  // killed Hound, recording and all. With no GL context there's nothing to wait
+  // on. The world (and what it's built) is kept; only the canvas goes.
+  const focused = useIsFocused();
+  const active = useAppActive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 44, near: 0.5, far: 200, position: [0, 13, 31] }}>
-        <Scene world={world} size={size} />
-      </Canvas>
+      {focused && active ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 44, near: 0.5, far: 200, position: [0, 13, 31] }}>
+          <Scene world={world} size={size} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }
@@ -46,4 +58,13 @@ function Scene({ world, size }: { world: YardWorld; size: React.MutableRefObject
     world.step(Math.min(dt, 0.033), camera as THREE.PerspectiveCamera, size.current.w, size.current.h);
   });
   return <primitive object={world.root} />;
+}
+
+function useAppActive(): boolean {
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setActive(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  return active;
 }
