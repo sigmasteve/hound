@@ -16,6 +16,7 @@ import { rivalrySummary } from '../rivalries/RivalryToday';
 import type { Yard3DProps } from './Yard3D';
 import { yardTimeNow, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
 import { getYardLast, noteTodayYard, setYardLast } from './todayView';
+import { CHIPS, CHIP_H, QUIET, TAG_H, TAG_W, chipHeight, compact, layoutLabels, shortName, type Box } from './yardLabels';
 
 // Today as your hound's yard (0441; the design canvas's Yard1-4). Your day is a
 // glass bar over the sky; the Move board, Your games and Your hound are things
@@ -86,6 +87,8 @@ export function TodayYard(p: TodayYardProps) {
   const h = Math.round(w * 1.12);
   const world = useRef<YardWorld | null>(null);
   const [labels, setLabels] = useState<Partial<Record<Exclude<YardKey, 'day'>, { x: number; y: number }>>>({});
+  // Where the things no label may cover are (the scoreboard, your hound...).
+  const [keepOut, setKeepOut] = useState<Box[]>([]);
   // The glass bar's bottom: labels stay under it (Your games hid under it).
   const [hudBottom, setHudBottom] = useState(76);
   const [pairs, setPairs] = useState<PairState | null>(cachedPairs());
@@ -173,6 +176,8 @@ export function TodayYard(p: TodayYardProps) {
         if (at) next[k] = at;
       }
       setLabels((l) => (JSON.stringify(l) === JSON.stringify(next) ? l : next));
+      const ko = wd.keepOut().map((b) => ({ left: Math.round(b.left), top: Math.round(b.top), w: Math.round(b.w), h: Math.round(b.h) }));
+      setKeepOut((o) => (JSON.stringify(o) === JSON.stringify(ko) ? o : ko));
     }, 250);
     return () => clearInterval(id);
   }, [p.focused]);
@@ -188,7 +193,10 @@ export function TodayYard(p: TodayYardProps) {
     noteTodayYard(`tap_${key}`);
     // The bowl adds a cup, it doesn't open anything (and isn't the day's
     // last tap).
-    if (key === 'water') return p.onWater();
+    if (key === 'water') {
+      world.current?.pour();
+      return p.onWater();
+    }
     setYardLast(key);
     setLast(key);
     if (key === 'team') {
@@ -215,11 +223,12 @@ export function TodayYard(p: TodayYardProps) {
     },
     team: { kicker: 'RIVALRY', line: rivalry ? rivalryShort(rivalry) : '' },
     train: { kicker: 'TRAINING', line: trainLine },
-    heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes} of ${p.heart.goal} min` : '' },
-    water: { kicker: 'WATER', line: p.water ? `${p.water.text} · tap +1` : '' },
+    heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes}/${p.heart.goal} min` : '' },
+    water: { kicker: 'WATER', line: p.water ? `${p.water.text} +` : '' },
   };
   const kickerColor: Record<Exclude<YardKey, 'day'>, string> = {
-    board: p.leagueColor ?? '#3b6fd8',
+    // Blue, like everything about moving with others (Steve, Dec 2026).
+    board: '#3b6fd8',
     games: '#7a5cc7',
     hound: '#a87822',
     pair: '#2c8a5c',
@@ -277,38 +286,16 @@ export function TodayYard(p: TodayYardProps) {
     return null;
   })();
 
-  // Where each label goes: the tags over their things first, then the chips,
-  // each nudged down (or up) until it clears what's placed (Steve, Dec 2026:
-  // the flag's chip went over the Move Board's label).
-  const layout: Partial<Record<Exclude<YardKey, 'day'>, Box>> = {};
-  {
-    const placed: Box[] = [];
-    const keys = (Object.keys(labels) as Exclude<YardKey, 'day'>[]).filter((k) => text[k].line);
-    for (const k of keys.filter((k) => !CHIPS.has(k))) {
-      const at = labels[k]!;
-      const b = { left: Math.max(6, Math.min(w - TAG_W - 6, at.x - TAG_W / 2)), top: Math.max(hudBottom + 6, at.y - TAG_H - 8), w: TAG_W, h: TAG_H };
-      layout[k] = b;
-      placed.push(b);
-    }
-    for (const k of keys.filter((k) => CHIPS.has(k))) {
-      const at = labels[k]!;
-      const cw = Math.min(w * 0.6, 34 + text[k].line.length * 7.6);
-      const left = Math.max(6, Math.min(w - cw - 6, k === 'team' ? at.x - 36 : k === 'train' ? at.x - cw - 14 : at.x - cw / 2));
-      const top0 = k === 'train' ? at.y + 2 : k === 'water' ? at.y + 12 : k === 'team' ? at.y + 30 : at.y - 30;
-      const min = hudBottom + 6;
-      const max = h - 30;
-      let b: Box = { left, top: Math.max(min, Math.min(max, top0)), w: cw, h: CHIP_H };
-      for (const d of [0, 6, 12, 18, 24, 32, 40, 50, 60, -6, -12, -18, -24, -32, -40]) {
-        const c = { ...b, top: Math.max(min, Math.min(max, b.top + d)) };
-        if (!placed.some((o) => overlaps(o, c))) {
-          b = c;
-          break;
-        }
-      }
-      layout[k] = b;
-      placed.push(b);
-    }
-  }
+  // Where each label goes (yardLabels.ts): the tags over their things, then
+  // the chips, each in its own spot or the nearest clear one.
+  const layout = layoutLabels({
+    at: labels,
+    lines: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v.line])) as Record<Exclude<YardKey, 'day'>, string>,
+    keepOut,
+    w,
+    h,
+    top: hudBottom,
+  });
 
   const glass = mode === 'dark' || time === 'night' ? 'rgba(18,20,30,0.6)' : 'rgba(255,255,255,0.78)';
   const ink = mode === 'dark' || time === 'night' ? '#ffffff' : '#1c1e2b';
@@ -324,10 +311,8 @@ export function TodayYard(p: TodayYardProps) {
           const tx = text[k];
           const box = layout[k];
           if (!tx.line || !box) return null;
-          // The heart and the bowl get a one-line chip; the bowl's sits under
-          // it on the grass, so it doesn't run into Your hound's label.
-          // The flag's is just under the flagpole's top, beside the flag, so it
-          // stays clear of the scoreboard's label.
+          // The heart, the bowl, the shoes and the flag get a one-line chip;
+          // the heart's is small and quiet.
           if (CHIPS.has(k)) {
             const { left, top, w: cw } = box;
             return (
@@ -339,9 +324,9 @@ export function TodayYard(p: TodayYardProps) {
                 accessibilityLabel={
                   k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : k === 'train' ? `Training: ${tx.line}. Open your plan` : `Breathless minutes: ${tx.line}. Open`
                 }
-                style={[styles.chip, { left, top, width: cw, backgroundColor: glass }]}
+                style={[styles.chip, { left, top, width: cw, height: chipHeight(k), backgroundColor: glass }, QUIET.has(k) && { opacity: 0.8 }]}
               >
-                <Text style={[styles.chipText, { color: ink }]} numberOfLines={1}>
+                <Text style={[styles.chipText, { color: ink }, QUIET.has(k) && styles.chipQuiet]} numberOfLines={1}>
                   <Text style={{ color: kickerColor[k] }}>{k === 'heart' ? '♥ ' : k === 'team' ? '⚑ ' : k === 'train' ? '👟 ' : '💧 '}</Text>
                   {tx.line}
                 </Text>
@@ -453,14 +438,6 @@ function Ring({ frac, color, track }: { frac: number; color: string; track: stri
   );
 }
 
-const TAG_W = 124;
-const TAG_H = 38;
-const CHIP_H = 24;
-// The things labelled with a one-line chip rather than a tag.
-const CHIPS = new Set<YardKey>(['heart', 'water', 'team', 'train']);
-type Box = { left: number; top: number; w: number; h: number };
-const overlaps = (a: Box, b: Box) => a.left < b.left + b.w + 2 && b.left < a.left + a.w + 2 && a.top < b.top + b.h + 2 && b.top < a.top + a.h + 2;
-
 const styles = StyleSheet.create({
   box: { borderRadius: 22, overflow: 'hidden', alignSelf: 'center' },
   hud: { position: 'absolute', left: 10, right: 10, top: 10, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
@@ -471,6 +448,7 @@ const styles = StyleSheet.create({
   pointer: { position: 'absolute', bottom: -6, width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
   chip: { position: 'absolute', borderRadius: 12, height: CHIP_H, paddingHorizontal: 8, justifyContent: 'center' },
   chipText: { fontSize: 12, fontFamily: font.headingSemibold },
+  chipQuiet: { fontSize: 10.5 },
   hudLabel: { fontSize: 9, letterSpacing: 0.7, fontFamily: font.headingSemibold },
   kicker: { fontSize: 9.5, letterSpacing: 0.8, fontFamily: font.headingSemibold },
   line: { fontSize: 12.5, fontFamily: font.headingSemibold },
@@ -487,6 +465,6 @@ function rivalryShort(r: RivalryRow): string {
   const [a, b] = [...r.sides].sort((x, y) => y.total - x.total);
   if (!a || a.total === 0) return `Day ${r.day} of ${r.days}`;
   const gap = a.total - (b?.total ?? 0);
-  if (r.phase === 'over') return gap === 0 ? 'A tie' : `${a.name} won`;
-  return gap === 0 ? 'Level' : `${a.name} +${gap.toLocaleString()}`;
+  if (r.phase === 'over') return gap === 0 ? 'A tie' : `${shortName(a.name)} won`;
+  return gap === 0 ? 'Level' : `${shortName(a.name)} +${compact(gap)}`;
 }

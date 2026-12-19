@@ -3044,17 +3044,26 @@ day; day, evening and night by the phone's clock. More in the yard (Steve, Dec
 2026, after staging: "Breathless minutes should be a heart that gets filled on
 the yard. Water, should be a water bowl that visually gets filled up and by
 clicking it, adds water", "I miss seeing the driveway", "the rivalry flag and
-pairs"): a heart on the fence that fills from the bottom with Breathless minutes
-(tap: Breathless), the steel water bowl that fills with today's water (tap adds a
-glass, no sheet), the driveway under the hoop, a flagpole in your side's colour
+pairs"): a small heart on a stake at the lawn's front left that fills from the
+bottom with Breathless minutes, its chip small and dim (tap: Breathless; Steve:
+"not everyone is going to use it. Make it present but not obvious"), the steel
+water bowl in front of your hound that fills with today's water, its chip over
+it (tap adds a glass, no sheet: a drop falls in and the water rises, `pour()`), the driveway under the hoop, a flagpole in your side's colour
 during a rivalry (tap: the rivalry; its chip "UGA +420"), and the friend's dog by
 the doghouse for a pair streak or a pair ask, and running shoes on the driveway
 every day of a race plan (Steve: "I like the training mockup of running shoes on
 the driveway"; its chip "✓ Long run 4 mi" or "Rest · next ...", tap: the plan).
 So under the yard there's no Breathless, Water, Pair streaks, Rivalry or Training
 section (only Training's ask to pick a race, `inYard`); those are Classic's.
-Labels never go above the glass bar's bottom (`hudBottom`), and the chips are
-nudged until they clear the tags and each other (`layout` in TodayYard). The
+Labels never go above the glass bar's bottom (`hudBottom`), and never cover
+another label or a thing (Steve, Dec 2026: "so they appear without overwritting,
+even if they're less characters"): `yard3d/yardLabels.ts` places the tags, then
+each chip in its own spot (water over the bowl, training under the shoes, the
+heart over its stake, the rivalry beside its flag) or the nearest one clear of
+the labels and of the world's `keepOut()` (the scoreboard, your hound, the bowl,
+the shoes, the friend's dog, the heart). Chips are short ("ATL +14.5k",
+"0/10 min"). The Move Board's label is blue, like everything about moving with
+others (not the league's colour). The
 camera stands back far enough for the flag and the Move Board to sit apart. Labels on each, always (Steve:
 "Labels always on start"). A tap moves the camera to it and opens that section in
 a sheet (the same cards Classic shows, opened), or Pair streaks / Train. Under

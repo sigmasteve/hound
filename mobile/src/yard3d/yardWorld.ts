@@ -15,8 +15,8 @@ import { barkTint, boxMats, boxUV, brick, concrete, faceMat, groundTint, leafTin
 // pennant for the league), the doghouse with the hound's name and the hound
 // itself (Your hound), a friend's dog at the gate while you have a pair streak
 // (or one's been asked), a flagpole in your side's colour during a rivalry,
-// running shoes on the driveway on a training day, a heart on the fence that
-// fills with today's Breathless minutes and the water bowl that fills with
+// running shoes on the driveway on a training day, a small heart on a stake
+// at the front left that fills with today's Breathless minutes and the water bowl that fills with
 // today's water. Your day is drawn by the screen, over the sky.
 //
 // Feet: x to the right, y up, z toward the camera; the lawn's middle near the
@@ -58,10 +58,18 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   hound: { pos: new THREE.Vector3(-1, 6, 17), look: new THREE.Vector3(-4, 2.2, 2) },
   pair: { pos: new THREE.Vector3(-8, 4.5, 12), look: new THREE.Vector3(-12, 1.8, -1) },
   train: { pos: new THREE.Vector3(5, 6, 18), look: new THREE.Vector3(8, 0.3, 8.5) },
-  heart: { pos: new THREE.Vector3(6, 6, 0), look: new THREE.Vector3(7, 5, -16) },
-  water: { pos: new THREE.Vector3(1.5, 4, 6), look: new THREE.Vector3(2, 0.3, -2.5) },
+  heart: { pos: new THREE.Vector3(-7, 4, 22), look: new THREE.Vector3(-9, 1.6, 13) },
+  water: { pos: new THREE.Vector3(2.5, 4, 11), look: new THREE.Vector3(3.6, 0.3, 3) },
   team: { pos: new THREE.Vector3(-10, 9, 6), look: new THREE.Vector3(-14, 9, -12) },
 };
+// The heart for Breathless minutes stands small on a stake at the lawn's
+// front left: there, not loud (Steve, Dec 2026: "Move the heart to the lower
+// left, since not everyone is going to use it. Make it present but not
+// obvious").
+const HEART_AT: [number, number, number] = [-9, 1.6, 13];
+// The water bowl, out in front of your hound so its chip sits over it, clear
+// of Your hound's label.
+const BOWL_AT: [number, number, number] = [3.6, 0, 3];
 // Where each thing's label points: the top of the thing, so the label sits
 // just over it.
 const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
@@ -69,9 +77,9 @@ const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
   games: new THREE.Vector3(10.6, 14, -4),
   hound: new THREE.Vector3(-2.5, 3.7, 5),
   pair: new THREE.Vector3(-12, 2.8, -1),
-  train: new THREE.Vector3(7.6, 1.4, 8.6),
-  heart: new THREE.Vector3(7, 7.4, -15.6),
-  water: new THREE.Vector3(2.6, 0.9, -1.5),
+  train: new THREE.Vector3(7.6, 0, 9.8),
+  heart: new THREE.Vector3(HEART_AT[0], HEART_AT[1] + 0.9, HEART_AT[2]),
+  water: new THREE.Vector3(BOWL_AT[0], 1.2, BOWL_AT[2]),
   team: new THREE.Vector3(-13.5, 12.4, -12),
 };
 
@@ -111,6 +119,7 @@ export class YardWorld {
   private windowMat = new THREE.MeshStandardMaterial({ color: '#9cc3dd', roughness: 0.2, emissive: '#000000' });
   private ballMat = new THREE.MeshStandardMaterial({ color: '#d4651f', roughness: 0.7, emissive: '#000000' });
   private board: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private boardBox: THREE.Mesh;
   private boardKey = '';
   private pennant: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private sign: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -130,6 +139,11 @@ export class YardWorld {
   private heart = new THREE.Group();
   private bowlG = new THREE.Group();
   private water: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
+  // The water's level eases to today's (0..1), and a drop falls in on a tap.
+  private waterLevel = -1;
+  private waterTo = 0;
+  private drop: THREE.Mesh;
+  private dropT = -1;
   // A rivalry's flag on its pole; the cloth waves (its vertices moved each frame).
   private flagG = new THREE.Group();
   private flag: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
@@ -320,6 +334,7 @@ export class YardWorld {
     const boardG = new THREE.Group();
     const box = new THREE.Mesh(new THREE.BoxGeometry(7.4, 3.4, 0.4), std('#171a21', 0.5));
     box.position.set(-6, 6.9, -15.7);
+    this.boardBox = box;
     this.board = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 2.1), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
     this.board.position.set(-6, 6.6, -15.48);
     const title = new THREE.Mesh(
@@ -393,14 +408,17 @@ export class YardWorld {
       new THREE.MeshStandardMaterial({ color: '#3d9be0', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85 }),
     );
     this.water.rotation.x = -Math.PI / 2;
-    this.bowlG.add(bowl, base, lip, this.water);
-    this.bowlG.position.set(2.6, 0, -2.5);
+    this.drop = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), this.water.material);
+    this.drop.scale.set(1, 1.5, 1);
+    this.drop.visible = false;
+    this.bowlG.add(bowl, base, lip, this.water, this.drop);
+    this.bowlG.position.set(...BOWL_AT);
     this.bowlG.traverse((o) => (o.castShadow = true));
     this.bowlG.userData.key = 'water';
     this.things.set('water', this.bowlG);
     this.root.add(this.bowlG);
 
-    // The heart on the fence, left of the scoreboard: Breathless minutes.
+    // The heart on its stake at the front left: Breathless minutes.
     const hs = new THREE.Shape();
     hs.moveTo(0, -1.6);
     hs.bezierCurveTo(-0.6, -1.0, -1.9, -0.3, -1.9, 0.6);
@@ -412,8 +430,13 @@ export class YardWorld {
     const hg = new THREE.ExtrudeGeometry(hs, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 3, curveSegments: 20 });
     const heartMesh = new THREE.Mesh(hg, this.heartMat);
     heartMesh.castShadow = true;
-    this.heart.add(heartMesh);
-    this.heart.position.set(7, 5.4, -15.9);
+    heartMesh.position.y = 1.6;
+    const stake = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.8, 0.22), std('#7a5a3a', 0.9));
+    stake.position.y = -0.9;
+    stake.castShadow = true;
+    this.heart.add(heartMesh, stake);
+    this.heart.scale.setScalar(0.5);
+    this.heart.position.set(HEART_AT[0], 0.9, HEART_AT[2]);
     this.heart.userData.key = 'heart';
     this.things.set('heart', this.heart);
     this.root.add(this.heart);
@@ -518,10 +541,8 @@ export class YardWorld {
     this.heart.visible = f.heart != null;
     this.heartMat.uniforms.fill.value = Math.max(0, Math.min(1, f.heart ?? 0));
     const wf = f.water == null ? 0 : Math.max(0, Math.min(1, f.water));
-    this.water.visible = wf > 0.01;
-    // The bowl widens upward: the water's surface grows as it rises.
-    this.water.position.y = 0.06 + wf * 0.5;
-    this.water.scale.setScalar(0.87 + wf * 0.26);
+    this.waterTo = wf;
+    if (this.waterLevel < 0) this.setWater(wf);
     this.light(f.time);
   }
 
@@ -552,6 +573,49 @@ export class YardWorld {
       h.head.position.y = night ? 1.25 : 1.72;
       h.legs.forEach((l) => (l.rotation.x = night ? -1.35 : 0));
     }
+  }
+
+  private setWater(wf: number) {
+    this.waterLevel = wf;
+    this.water.visible = wf > 0.01;
+    // The bowl widens upward: the water's surface grows as it rises.
+    this.water.position.y = 0.06 + wf * 0.5;
+    this.water.scale.setScalar(0.87 + wf * 0.26);
+  }
+
+  // A tap on the bowl: a drop falls in, and the water rises to the new level
+  // as it lands (setFacts brings the level).
+  pour() {
+    this.dropT = 0;
+    this.drop.visible = true;
+  }
+
+  // Where the things labels mustn't cover are on the picture: the
+  // scoreboard, your hound, the bowl, the shoes, the hoop and the friend.
+  keepOut(): { left: number; top: number; w: number; h: number }[] {
+    const cam = this.camera;
+    if (!cam || !this.w || !this.h) return [];
+    const objs: THREE.Object3D[] = [this.boardBox, this.bowlG];
+    if (this.hound) objs.push(this.hound.g);
+    if (this.shoes.visible) objs.push(this.shoes);
+    if (this.friend.g.visible) objs.push(this.friend.g);
+    if (this.heart.visible) objs.push(this.heart);
+    const out: { left: number; top: number; w: number; h: number }[] = [];
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (const o of objs) {
+      box.setFromObject(o);
+      if (box.isEmpty()) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam);
+        const sx = ((v.x + 1) / 2) * this.w;
+        const sy = ((1 - v.y) / 2) * this.h;
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+      out.push({ left: x0, top: y0, w: x1 - x0, h: y1 - y0 });
+    }
+    return out;
   }
 
   // Which thing is under (x, y) on the picture, if any.
@@ -627,6 +691,21 @@ export class YardWorld {
       }
       pos.needsUpdate = true;
       this.flag.geometry.computeVertexNormals();
+    }
+    // The drop falls from over the bowl; the water rises as it lands.
+    if (this.dropT >= 0) {
+      this.dropT += dt;
+      const y = 4.2 - 9.8 * 1.2 * this.dropT * this.dropT;
+      const surface = 0.06 + this.waterLevel * 0.5;
+      this.drop.position.set(0, Math.max(surface, y), 0);
+      if (y <= surface) {
+        this.drop.visible = false;
+        this.dropT = -1;
+      }
+    }
+    if (this.dropT < 0 && Math.abs(this.waterLevel - this.waterTo) > 0.001) {
+      const d = this.waterTo - this.waterLevel;
+      this.setWater(this.waterLevel + Math.sign(d) * Math.min(Math.abs(d), dt * 0.5));
     }
     // The ball glows while turns wait.
     const glow = f && f.turns > 0 ? 0.35 + Math.sin(this.t * 3) * 0.25 : 0;
