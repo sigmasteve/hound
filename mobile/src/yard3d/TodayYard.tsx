@@ -18,6 +18,7 @@ import type { Yard3DProps } from './Yard3D';
 import { yardTimeNow, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
 import { getYardLast, noteTodayYard, setYardLast, useYardLabels } from './todayView';
 import { useKennelYard } from './kennelYard';
+import { useHoundLife } from './useHoundLife';
 import type { HoundOutfit } from './outfit';
 import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
 import { CHIPS, CHIP_H, QUIET, TAG_H, TAG_W, chipHeight, compact, layoutLabels, shortName, type Box } from './yardLabels';
@@ -61,6 +62,9 @@ export interface TodayYardProps {
   name: string;
   mood: string | null;
   hungry: boolean;
+  // Today's steps and Move points: at night, a rise wakes the hound.
+  steps: number;
+  movePts: number;
   rings: YardRing[];
   goalsLine: string;
   place: number | null;
@@ -168,6 +172,16 @@ export function TodayYard(p: TodayYardProps) {
           : 'Rest day';
 
   const kennelYard = useKennelYard();
+  const life = useHoundLife({
+    time,
+    steps: p.steps,
+    stepsFrac: p.rings.find((r) => r.label === 'STEPS')?.frac ?? 0,
+    movePts: p.movePts,
+    water: p.water ? p.water.frac : null,
+    hungry: p.hungry,
+    turns: p.turns > 0,
+    garden: !!kennelYard.garden?.some(Boolean),
+  });
   const facts: YardFacts = useMemo(
     () => ({
       name: p.name,
@@ -185,8 +199,9 @@ export function TodayYard(p: TodayYardProps) {
       water: p.water ? p.water.frac : null,
       team: teamColor,
       time,
+      life,
     }),
-    [p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -249,7 +264,7 @@ export function TodayYard(p: TodayYardProps) {
   const text: Record<Exclude<YardKey, 'day'>, { kicker: string; line: string; hot?: boolean }> = {
     board: { kicker: 'MOVE BOARD', line: p.leagueName ? `${p.leagueName} league` : 'Today' },
     games: { kicker: 'YOUR GAMES', line: p.turns ? `${p.turns} ${p.turns === 1 ? 'turn' : 'turns'} waiting` : `${p.running} running`, hot: p.turns > 0 },
-    hound: { kicker: 'YOUR HOUND', line: p.mood ? `${p.name} · ${p.mood}` : p.name },
+    hound: { kicker: 'YOUR HOUND', line: life.out ? `${p.name} · out with you` : life.muddy ? `${p.name} · muddy` : p.mood ? `${p.name} · ${p.mood}` : p.name },
     pair: {
       kicker: 'PAIR STREAK',
       line: !pair ? '' : pair.status === 'invited' ? (pair.askedByMe ? `Asked ${firstName(pair.friend.name)}` : `${firstName(pair.friend.name)} asked you`) : `${firstName(pair.friend.name)} · 🔥 ${pair.streak}`,

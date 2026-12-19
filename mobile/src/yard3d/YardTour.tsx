@@ -21,6 +21,7 @@ let Yard3DView: React.ComponentType<Yard3DProps> | null = null;
 
 const STEPS: { focus: YardKey | null; title: string; line: string }[] = [
   { focus: null, title: 'Today, in your hound’s yard', line: 'Everything on Today on one screen, no scrolling.' },
+  { focus: null, title: 'Your hound lives here', line: 'It moves all day: hello in the morning, out on your walks, zoomies when you hit your goal.' },
   { focus: 'day', title: 'Your day, over the sky', line: 'Steps, fasting and Move points along the top. Tap it for the rings.' },
   { focus: 'board', title: 'Tap anything in the yard', line: 'The scoreboard is the Move board, the hoop your games, the doghouse your hound.' },
   { focus: 'games', title: 'One thing to do, under it', line: 'The most urgent thing waits under the yard: a turn, a request, today’s run.' },
@@ -41,12 +42,15 @@ export function YardTour({ name, look, outfit, onAnswer }: { name: string; look:
     const f = STEPS[at].focus;
     world?.focus(f === 'day' ? null : f);
   }, [at, world]);
+  // The step about your hound plays its zoomies.
+  const zoomies = at === 1 ? 1 : 0;
 
   // Their own hound, house and garden, as the yard will show them.
   const ky = useKennelYard();
   const facts: YardFacts = useMemo(
-    () => ({ name, look, outfit, house: ky.house, garden: ky.garden, place: 6, people: 30, pennant: '#e0a92a', turns: 2, pair: true, train: true, time: yardTimeNow() }),
-    [name, look, outfit, ky.house, ky.garden],
+    () => ({ name, look, outfit, house: ky.house, garden: ky.garden, place: 6, people: 30, pennant: '#e0a92a', turns: 2, pair: true, train: true, time: yardTimeNow(),
+      life: { on: true, out: false, muddy: false, nag: null, turns: true, garden: !!ky.garden?.some(Boolean), evening: false, night: false, hello: 0, zoomies, wake: 0 } }),
+    [name, look, outfit, ky.house, ky.garden, zoomies],
   );
   if (!Yard3DView) Yard3DView = require('./Yard3D').Yard3D as React.ComponentType<Yard3DProps>;
   const View3D = Yard3DView;
