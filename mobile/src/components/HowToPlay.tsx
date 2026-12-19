@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { QuestionIcon, XIcon } from 'phosphor-react-native';
+import { LightbulbIcon, QuestionIcon, XIcon } from 'phosphor-react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 import { Text } from './Text';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
@@ -105,6 +108,14 @@ export function HowToPlayCard({ guide, onClose }: { guide: HowToGuide; onClose: 
     closedRef.current = true;
     onClose();
   };
+  // Ideas for Hound (0438): an idea for this game, straight from its guide.
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const gameName = (guide.title ?? '').replace(/^How to play\s*/i, '').trim() || undefined;
+  const idea = () => {
+    close();
+    supabase && Promise.resolve(supabase.rpc('note_idea', { p_action: 'howto_bulb' })).catch(() => {});
+    nav.navigate('Ideas', { suggest: true, topic: 'game', game: gameName });
+  };
   return (
     <View style={styles.wrap} accessibilityViewIsModal>
       <View style={styles.card}>
@@ -124,6 +135,10 @@ export function HowToPlayCard({ guide, onClose }: { guide: HowToGuide; onClose: 
         </ScrollView>
         <Button label="Got it" variant="primary" block onPress={close} />
         <Text style={styles.foot}>The ? brings this back any time.</Text>
+        <Pressable onPress={idea} hitSlop={8} style={styles.idea} accessibilityRole="button" accessibilityLabel="Suggest an idea for this game">
+          <LightbulbIcon size={14} color={colors.accentActive} weight="fill" />
+          <Text style={[styles.foot, { color: colors.accentActive }]}>Got an idea for this game?</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -154,6 +169,7 @@ function makeStyles(colors: Palette) {
     icon: { width: 26, alignItems: 'center', paddingTop: 1 },
     text: { flex: 1, fontSize: 14, lineHeight: 19, color: colors.text },
     foot: { fontSize: 12, textAlign: 'center', color: withAlpha(colors.text, 0.6) },
+    idea: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   });
 }
 

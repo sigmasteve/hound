@@ -242,7 +242,10 @@ export type TodayTap =
   | 'section_close_train'
   // 0411: the Rivalry card.
   | 'section_open_rivalry'
-  | 'section_close_rivalry';
+  | 'section_close_rivalry'
+  // 0439: the Pair streak card.
+  | 'section_open_pair'
+  | 'section_close_pair';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

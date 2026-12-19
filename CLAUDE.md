@@ -2553,6 +2553,77 @@ Allow. A new email Hound sends goes through `email_plan` (a daily one) or
 `email_note` (one someone asked for). Supabase Auth's sign-in emails aren't
 counted.
 
+## Ideas for Hound: asking people what to build
+
+Ideas for Hound (0438; Steve, Dec 2026: "I want to create a mechanism to ask for
+feedback on what features or capabilities the users would like to see within
+hound"; Id1-Id6 on the design canvas, "Build both"; `src/ideas/`). Today stays
+uncluttered: nothing of it shows there except the once-a-month question and the
+one-time "Your idea shipped!" card.
+
+- The board (`IdeasScreen`, route `Ideas`): Hound tab → App → Ideas for Hound,
+  and "Got an idea for this game?" on every game's How to play card
+  (`HowToPlayCard`, the game picked for you, `note_idea('howto_bulb')`). Most
+  wanted / Newest / Shipped (`ideas_board`), one heart per idea per person
+  (`idea_vote`), five labels (New, Thinking about it, Planned, Building,
+  Shipped), and Yours: your own ideas, "Waiting for Steve" until approved.
+  Tap an idea for its label as a track, Steve's reply and who wants it
+  (friends first by first name).
+- Suggest: one box (280) and a chip (A game, Move, Fasting, Friends & clubs,
+  Your hound, Something's broken), with look-alikes under it as you type
+  (`idea_similar`) so people heart one instead of adding a copy
+  (`idea_submit`: the chat filter `social_clean`, `idea_config.per_day` a day,
+  your own heart on it). "Something's broken" is a bug for Steve (status 'bug'),
+  never on the board.
+- Nothing reaches the board until an admin approves it. Admin → Publish → Ideas
+  (`IdeasAdminCard part="publish"`, `admin_idea_set`): approve, merge into an
+  idea on the board (its hearts move over), reply in a line, keep it off the
+  board, set each idea's label; Shipped (`idea_ship`) pays the suggester
+  `idea_config.ship_bones` (250), puts "Your idea shipped!" on their Today once
+  (`idea_moments`, `ideas_today`) and pushes everyone who hearted it
+  (`idea_push`, News and challenge invites' switch; data type 'ideas' opens the
+  board on that idea). The monthly question (`admin_idea_question`: 2-4
+  answers, 30 days, a new one ends the old): a card under Your day
+  (`IdeasToday`), one tap shows everyone's answers, ✕ hides it on the phone,
+  never in a new account's first day.
+- Admin → Overview → Status → Ideas for Hound (`admin_ideas_overview`): ideas,
+  hearts and answers this week, what's most wanted split by who's asking (all,
+  active this week, new this month), the taps (`note_idea`), Bones paid.
+
+## Pair streaks
+
+Two friends, a goal each hits every day, and a streak that only grows on a day
+both do (0439; the research doc's first retention idea, Back1-Back2 on the design
+canvas, Steve: "Build both"; `src/pairs/`). The goal is each person's own Move
+goal (the step goal, steps + Move points, so a walker and a runner pair fairly),
+one number of Move points, or both finishing a fast on plan. A day is each
+person's own calendar day (`move_board_totals`, `goals`, `fasts.local_day`) and
+settles once it's over for both (`pair_settle`, as `pair_state` is read and by
+pg_cron `hound-pair-streaks` at :12 and :42): both did it (it grows), a miss
+covered by that person's freeze (`pair_config.freezes_week`, 1 a week each; it
+holds), or a miss (back to 0). Today counts as soon as both are done. Bones for
+both at 7, 30 and 100 days (`pair_config.bones`), once a pair.
+
+- Start one: Together → Friends → Pair streaks (`PairStreaksScreen`, route
+  `PairStreaks`): pick a friend (friends only) and a goal, Ask (`pair_invite`, a
+  push to them); up to `max_pairs` (5) at once, one pair between two people.
+  The ask is a row in Needs you on Today (Pair up; hold for Not now) and on the
+  screen (`pair_respond`). Each pair's card: both rings, the streak and best,
+  "Sam's done. Your turn: 2,200 to go", Record a walk, message them, the freezes
+  left and the next Bones, End (`pair_end`).
+- On Today only once you're in one: a section under Your day (`PairToday`,
+  closed by default like Rivalry and Training, `OpenKey` 'pair'; closed it's one
+  line and a red count when a friend is done and you aren't).
+- Pushes (`pair_tick` → `pair_push`, `send-board-push`, Settings' friend pushes
+  switch, `daily_push_log` kinds 'pair_turn' / 'pair_risk', once a person a day,
+  9 AM to 9 PM their time): "Sam's done. Your turn 🔥" and, from 7 PM, "Your
+  12-day streak with Sam ends tonight" (streaks of 3+). Data type 'pair' opens
+  Pair streaks.
+- Admin → Overview → Fitness → Pair streaks (`admin_pairs_overview`,
+  `admin_set_pair_config`): pairs, people, asked / yes / no / ended, goals,
+  streak lengths, days both did it, frozen, broken, Bones, pushes sent and
+  opened, and the switches and numbers.
+
 ## Asking for notifications
 
 A push only reaches a phone that said yes (Dec 2026: 64 of 195 people had

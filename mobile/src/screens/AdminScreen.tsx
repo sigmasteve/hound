@@ -110,6 +110,10 @@ import { ClubsAdminCard, clubsSummary } from '../components/ClubsAdminCard';
 import { ClubGamesAdminCard } from '../components/ClubGamesAdminCard';
 import { ServerSpeedAdminCard } from '../components/ServerSpeedAdminCard';
 import { EmailAdminCard, emailSummary } from '../components/EmailAdminCard';
+import { IdeasAdminCard } from '../ideas/IdeasAdminCard';
+import { ideasSummary } from '../ideas/ideasApi';
+import { PairAdminCard } from '../pairs/PairAdminCard';
+import { pairsSummary } from '../pairs/pairsApi';
 import { serverSpeedSummary } from '../admin/serverSpeedApi';
 import { ClubsTabAdminCard } from '../components/ClubsTabAdminCard';
 import { clubGamesSummary, clubsTabSummary } from '../clubs/clubsApi';
@@ -288,8 +292,8 @@ const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound'];
 const OVERVIEW_TAB_KEY = 'hound:admin-overview-tab';
 // Publish's own tabs, like Overview's (Steve, Dec 2026: "make this cleaner
 // ... create sub-tabs for challenges, sponsors, etc."), kept on the phone.
-type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'banner';
-const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'banner'];
+type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'ideas' | 'banner';
+const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'ideas', 'banner'];
 const PUBLISH_TAB_KEY = 'hound:admin-publish-tab';
 // Admin opens on the tab you last used.
 const TAB_KEY = 'admin:tab';
@@ -462,6 +466,8 @@ export function AdminScreen({
   const [clubGamesLine, setClubGamesLine] = useState<string | null>(null);
   const [serverSpeedLine, setServerSpeedLine] = useState<string | null>(null);
   const [emailLine, setEmailLine] = useState<string | null>(null);
+  const [ideasLine, setIdeasLine] = useState<string | null>(null);
+  const [pairsLine, setPairsLine] = useState<string | null>(null);
   const [clubsTabLine, setClubsTabLine] = useState<string | null>(null);
   const [moonLine, setMoonLine] = useState<string | null>(null);
   // The Not seeing steps fold's line (0205).
@@ -1423,6 +1429,9 @@ export function AdminScreen({
                   <AdminFold title="Daily reasons to open Hound" summary={dailyReasonsLine ?? 'The Move board check-in and its pushes'}>
                     <DailyReasonsAdminCard onChanged={(o) => setDailyReasonsLine(dailyReasonsSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Ideas for Hound" summary={ideasLine ?? 'What people suggest and heart; approve and label them on Publish → Ideas'}>
+                    <IdeasAdminCard part="overview" onLoaded={(o) => setIdeasLine(ideasSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Emails" summary={emailLine ?? 'What Resend sends, what the rules hold back, bounced addresses'}>
                     <EmailAdminCard onLoaded={(o) => setEmailLine(emailSummary(o))} />
                   </AdminFold>
@@ -1608,6 +1617,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Together: feed and chats" summary={socialLine ?? 'Friends\' recordings, cheers, comments and chats; sharing and reports'}>
                     <SocialAdminCard onLoaded={(d) => setTogetherLine(socialSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Pair streaks" summary={pairsLine ?? 'Two friends, one goal each a day: pairs, streaks, freezes, pushes'}>
+                    <PairAdminCard onLoaded={(o) => setPairsLine(pairsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Rivalries" summary={rivalriesLine ?? 'Teams against teams: codes, email invites, the fast lane'}>
                     <RivalriesAdminCard
@@ -1797,6 +1809,7 @@ export function AdminScreen({
                     { id: 'challenges', label: 'Challenges' },
                     { id: 'sponsors', label: 'Sponsors' },
                     { id: 'daily', label: 'Daily' },
+                    { id: 'ideas', label: 'Ideas' },
                     { id: 'banner', label: 'Banner' },
                   ]}
                   value={publishTab}
@@ -1804,6 +1817,8 @@ export function AdminScreen({
                 />
                 {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
                 {publishTab === 'daily' && <DailyReasonsAdminCard editable />}
+                {/* Ideas for Hound (0438): approve, label, reply, ship; the monthly question. */}
+                {publishTab === 'ideas' && <IdeasAdminCard part="publish" />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}
                 {publishTab === 'sponsors' && <SponsorsCard editable />}
                 {publishTab === 'challenges' && (
