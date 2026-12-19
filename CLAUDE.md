@@ -3088,6 +3088,20 @@ sections don't show in the yard; Customize Today's Order says it's for Classic.
 A rivalry's section is its own kind (`team`: red, a flag), not the Move
 board's blue.
 
+- The Kennel's look (Steve, Dec 2026: "I need the Kennel view of the Hound to
+  also appear on Today's new view. That will give users a bigger reason to
+  switch"; "start with C. Let's do users dog and house at a minimum ... maybe
+  the garden"): the hound wears what it wears in the Kennel and has its breed's
+  shape (`yard3d/houndDress.ts` on `makeHound3D`'s `parts`, from `outfitOf` in
+  `yard3d/outfit.ts`; every head, face, neck tag, body and feet kind has a
+  shape, and a kind it doesn't know gets its slot's stand-in in its colour, so
+  a new Kennel item still shows), the doghouse is its Kennel house
+  (`yard3d/houses.ts`: all 11, the name's sign where each has room) and its
+  garden's three plots stand in a raised bed along the fence right of the Move
+  board (`yard3d/garden3d.ts`), read on focus (`useKennelYard`). A new Kennel
+  wearable or house gets its 3D shape there too. The rest of the Kennel's yard
+  items stay in the Kennel for now (Steve: "Ideally speaking, B is the target":
+  everything; the bowl and toy restyling the yard's own are next).
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
   `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
   on the opt-in tour, and also a switch for just having it in customize today. I

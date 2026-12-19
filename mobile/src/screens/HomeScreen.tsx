@@ -297,6 +297,7 @@ import { YardTour } from '../yard3d/YardTour';
 import { setTodayView, useTodayView } from '../yard3d/todayView';
 import type { YardKey } from '../yard3d/yardWorld';
 import { houndLookOf } from '../fetchTrail/houndLook';
+import { outfitOf } from '../yard3d/outfit';
 import { tierOf } from '../leagues/leaguesApi';
 import { hoursSince } from '../fasting/fastingApi';
 import { leftText } from '../fasting/fasting';
@@ -4367,11 +4368,14 @@ export function HomeScreen({
     const done = (goalProgress ?? []).filter((g) => g.goal.period === 'day' && g.done).length;
     const daily = (goalProgress ?? []).filter((g) => g.goal.period === 'day').length;
     const lg = league?.on ? tierOf(league.tier) : null;
-    const moodWord = kennel ? { happy: 'happy', okay: 'doing okay', hungry: 'hungry', sleepy: 'sleepy' }[kennel.mood] ?? null : null;
+    // One word, so the label never cuts it off (Steve's screenshot, Dec 2026:
+    // "Calliope · doing…").
+    const moodWord = kennel ? { happy: 'happy', okay: 'okay', hungry: 'hungry', sleepy: 'sleepy' }[kennel.mood] ?? null : null;
     const firstTurn = turnGroups[0];
     return (
       <TodayYard
         look={houndLookOf(kennel)}
+        outfit={kennel ? outfitOf(kennel) : null}
         name={kennel?.name ?? 'Your hound'}
         mood={moodWord}
         hungry={kennel?.mood === 'hungry'}
@@ -4711,6 +4715,7 @@ export function HomeScreen({
       <YardTour
         name={kennel?.name ?? 'Your hound'}
         look={houndLookOf(kennel)}
+        outfit={kennel ? outfitOf(kennel) : null}
         onAnswer={(a) => {
           setTodayView(a === 'yes' ? 'yard' : 'classic', a).catch(() => {});
         }}

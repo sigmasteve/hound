@@ -3,6 +3,10 @@ import { drawSign } from '../components/lanes/ledBoard';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { barkTint, boxMats, boxUV, brick, concrete, faceMat, groundTint, leafTint, tintTex, woodTint } from '../three/texKit';
+import { buildGarden, gardenKey, type GardenPlot3D } from './garden3d';
+import { buildHouse } from './houses';
+import { dressHound } from './houndDress';
+import { outfitKey, type HoundOutfit } from './outfit';
 
 // Today as your hound's yard (0441; Steve, Dec 2026: "I want to add the Hound's
 // yard with each category there"; "The Yard will have to be less child-like and
@@ -45,6 +49,13 @@ export interface YardFacts {
   // A rivalry: the flag flies in your side's colour (#rrggbb); null: none.
   team?: string | null;
   time: YardTime;
+  // The Kennel's look (Steve, Dec 2026: "the Kennel view of the Hound ... on
+  // Today's new view"): what the hound wears and its breed, its house (a
+  // yardItems.ts house id; the Hound House when unknown or not loaded) and
+  // its garden's three plots (null: no garden).
+  outfit?: HoundOutfit | null;
+  house?: string | null;
+  garden?: (GardenPlot3D | null)[] | null;
 }
 
 // Where the camera rests, and where it goes for each thing.
@@ -126,6 +137,13 @@ export class YardWorld {
   private pennant: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private sign: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private signKey = '';
+  private signMax = 4.6;
+  private dh!: THREE.Group;
+  private houseG: THREE.Group | null = null;
+  private houseId: string | null | undefined = undefined;
+  private woodMap!: THREE.Texture;
+  private gardenG: THREE.Group | null = null;
+  private gardenKey = '';
   private hound: Hound3D | null = null;
   private houndKey = '';
   private friend: Hound3D;
@@ -368,35 +386,17 @@ export class YardWorld {
 
     // The doghouse: boards, a shingled roof, a dark door, the hound's name.
     const dh = new THREE.Group();
-    const dhWood = new THREE.MeshStandardMaterial({ color: '#c49a6c', roughness: 0.95, map: tintTex(wood.map, 2, 4) });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 5.5), dhWood);
-    boxUV(body.geometry, 1);
-    body.position.y = 2;
-    const roofMat = std('#4b3a33', 0.9);
-    for (const s of [-1, 1]) {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 6.3), roofMat);
-      r.position.set(s * 1.45, 5.15, 0);
-      r.rotation.z = -s * 0.68;
-      dh.add(r);
-    }
-    const gable = new THREE.BufferGeometry();
-    gable.setAttribute('position', new THREE.Float32BufferAttribute([-2.5, 4, 2.76, 2.5, 4, 2.76, 0, 6.4, 2.76], 3));
-    gable.computeVertexNormals();
-    const front = new THREE.Mesh(gable, dhWood);
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), std('#1b120c', 1));
-    door.position.set(0, 1.3, 2.77);
-    // The hound's name over the door, big enough to read from the patio
-    // (Steve, Dec 2026: "see the name of the Hound, clearly"); its width
-    // follows the name (setFacts).
+    this.woodMap = wood.map;
+    // The house itself is the Kennel's (houses.ts), built in setFacts; the
+    // name's sign stays, moved to where that house has room for it. Its
+    // width follows the name (Steve, Dec 2026: "see the name of the Hound,
+    // clearly").
     this.sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-    this.sign.position.set(0, 3.3, 2.79);
-    dh.add(body, front, door, this.sign);
+    this.dh = dh;
+    this.setHouse(null);
+    dh.add(this.sign);
     dh.position.set(-10, 0, -7);
     dh.rotation.y = 0.35;
-    dh.traverse((o) => {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    });
     dh.userData.key = 'hound';
     this.root.add(dh);
     this.things.set('hound', dh);
@@ -500,6 +500,20 @@ export class YardWorld {
     this.root.add(this.flagG);
   }
 
+  // The Kennel's house in the doghouse's place, the name's sign on its front.
+  private setHouse(id: string | null) {
+    this.houseId = id;
+    if (this.houseG) {
+      this.dh.remove(this.houseG);
+      disposeTree(this.houseG);
+    }
+    const h = buildHouse(id, this.woodMap);
+    this.houseG = h.g;
+    this.dh.add(h.g);
+    this.sign.position.set(0, h.sign.y, h.sign.z);
+    this.signMax = h.sign.max;
+  }
+
   // What the yard shows. Cheap to call often: textures change only when
   // their words do.
   setFacts(f: YardFacts) {
@@ -513,6 +527,27 @@ export class YardWorld {
     }
     this.pennant.visible = !!f.pennant;
     if (f.pennant) this.pennant.material.color.set(f.pennant);
+    if ((f.house ?? null) !== this.houseId) {
+      this.setHouse(f.house ?? null);
+      this.signKey = '';
+    }
+    const gk = gardenKey(f.garden);
+    if (gk !== this.gardenKey) {
+      this.gardenKey = gk;
+      if (this.gardenG) {
+        this.root.remove(this.gardenG);
+        disposeTree(this.gardenG);
+        this.gardenG = null;
+      }
+      if (f.garden && f.garden.some(Boolean)) {
+        // Along the fence, right of the Move board; a tap is your hound's.
+        this.gardenG = buildGarden(f.garden);
+        this.gardenG.position.set(3.4, 0, -13);
+        this.gardenG.scale.setScalar(1.35);
+        this.gardenG.userData.key = 'hound';
+        this.root.add(this.gardenG);
+      }
+    }
     const signKey = f.name.toUpperCase().slice(0, 12);
     if (signKey !== this.signKey) {
       this.signKey = signKey;
@@ -522,10 +557,10 @@ export class YardWorld {
       this.sign.material.needsUpdate = true;
       // As tall as fits over the door (1.05), as wide as the name needs, at
       // most the house's front.
-      const sw = Math.min(4.6, (1.05 * px.w) / px.h);
+      const sw = Math.min(this.signMax, (1.05 * px.w) / px.h);
       this.sign.scale.set(sw, (sw * px.h) / px.w, 1);
     }
-    const hk = JSON.stringify(f.look);
+    const hk = JSON.stringify(f.look) + outfitKey(f.outfit);
     if (hk !== this.houndKey) {
       this.houndKey = hk;
       if (this.hound) {
@@ -533,6 +568,8 @@ export class YardWorld {
         disposeTree(this.hound.g);
       }
       this.hound = makeHound3D(f.look);
+      dressHound(this.hound, f.outfit);
+      this.hound.rig.userData.baseY = this.hound.rig.position.y;
       this.hound.g.scale.setScalar(2);
       this.hound.g.position.set(-2.5, 0, 5);
       this.hound.g.rotation.y = 0.55;
@@ -573,7 +610,7 @@ export class YardWorld {
     if (this.hound) {
       // Asleep at night, by the doghouse.
       const h = this.hound;
-      h.rig.position.y = night ? -0.55 : 0;
+      h.rig.position.y = night ? -0.55 : (h.rig.userData.baseY ?? 0);
       h.rig.rotation.x = 0;
       h.head.position.y = night ? 1.25 : 1.72;
       h.legs.forEach((l) => (l.rotation.x = night ? -1.35 : 0));
