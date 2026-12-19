@@ -1,0 +1,127 @@
+// Where the yard's labels go (TodayYard). Pure, so a test render can use the
+// same rules. Steve, Dec 2026: "do something with the labels, so they appear
+// without overwritting, even if they're less characters".
+//
+// The tags (Move board, Your games, Your hound, a pair streak) sit over their
+// things, as placed first. Then each one-line chip tries its own spot (the
+// water over the bowl, the training under the shoes, the heart over its stake,
+// the rivalry beside its flag) and, if that's taken, the spots around it,
+// nearest first, clear of every label already placed and of the things no
+// label may cover (the scoreboard, your hound, the bowl, the shoes; the
+// world's keepOut()).
+
+export type LabelKey = 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team';
+export type Box = { left: number; top: number; w: number; h: number };
+
+export const TAG_W = 124;
+export const TAG_H = 38;
+export const CHIP_H = 24;
+// The things labelled with a one-line chip rather than a tag.
+export const CHIPS = new Set<LabelKey>(['heart', 'water', 'team', 'train']);
+// The heart's chip is small and quiet (Steve: "present but not obvious").
+export const QUIET = new Set<LabelKey>(['heart']);
+
+export const overlaps = (a: Box, b: Box, m = 2) => a.left < b.left + b.w + m && b.left < a.left + a.w + m && a.top < b.top + b.h + m && b.top < a.top + a.h + m;
+
+export function chipWidth(k: LabelKey, line: string, w: number): number {
+  const per = QUIET.has(k) ? 6.4 : 7.4;
+  return Math.min(w * 0.55, 32 + line.length * per);
+}
+
+export function chipHeight(k: LabelKey): number {
+  return QUIET.has(k) ? 20 : CHIP_H;
+}
+
+// A chip's own spot, from its thing's label point (the top of the thing).
+function home(k: LabelKey, at: { x: number; y: number }, cw: number, ch: number): Box {
+  switch (k) {
+    case 'water':
+      // Over the bowl.
+      return { left: at.x - cw / 2, top: at.y - ch - 4, w: cw, h: ch };
+    case 'train':
+      // Under the shoes (Steve: "should be under the shoes, so it doesnt
+      // cover the Hound"): its point is the shoes' foot.
+      return { left: at.x - cw / 2, top: at.y + 4, w: cw, h: ch };
+    case 'team':
+      // Beside the flag, under the pole's top.
+      return { left: at.x - 30, top: at.y + 30, w: cw, h: ch };
+    default:
+      // The heart: over its stake.
+      return { left: at.x - cw / 2, top: at.y - ch - 4, w: cw, h: ch };
+  }
+}
+
+// Steps tried around a chip's spot, nearest first.
+const DY = [0, 8, -8, 16, -16, 24, -24, 34, -34, 46, -46, 60, -60];
+const DX = [0, -28, 28, -56, 56, -90, 90];
+const TRIES = DY.flatMap((dy) => DX.map((dx) => [dx, dy] as const)).sort((a, b) => Math.hypot(a[0] * 0.7, a[1]) - Math.hypot(b[0] * 0.7, b[1]));
+
+export function layoutLabels(o: {
+  at: Partial<Record<LabelKey, { x: number; y: number }>>;
+  lines: Record<LabelKey, string>;
+  keepOut: Box[];
+  w: number;
+  h: number;
+  top: number;
+}): Partial<Record<LabelKey, Box>> {
+  const out: Partial<Record<LabelKey, Box>> = {};
+  const placed: Box[] = [];
+  const keys = (Object.keys(o.at) as LabelKey[]).filter((k) => o.lines[k]);
+  const min = o.top + 6;
+  const clamp = (b: Box): Box => ({
+    ...b,
+    left: Math.max(6, Math.min(o.w - b.w - 6, b.left)),
+    top: Math.max(min, Math.min(o.h - b.h - 6, b.top)),
+  });
+  for (const k of keys.filter((k) => !CHIPS.has(k))) {
+    const at = o.at[k]!;
+    const b = clamp({ left: at.x - TAG_W / 2, top: at.y - TAG_H - 8, w: TAG_W, h: TAG_H });
+    out[k] = b;
+    placed.push(b);
+  }
+  // The training's and the water's chips first: they say what to do today.
+  const order: LabelKey[] = ['train', 'water', 'team', 'heart'];
+  for (const k of order.filter((k) => keys.includes(k))) {
+    const at = o.at[k]!;
+    const cw = chipWidth(k, o.lines[k], o.w);
+    const b0 = home(k, at, cw, chipHeight(k));
+    let best: Box | null = null;
+    for (const [dx, dy] of TRIES) {
+      const c = clamp({ ...b0, left: b0.left + dx, top: b0.top + dy });
+      if (!placed.some((p) => overlaps(p, c)) && !o.keepOut.some((p) => overlaps(p, c, 0))) {
+        best = c;
+        break;
+      }
+    }
+    // Nowhere clear: at least clear of the other labels.
+    if (!best) {
+      for (const [dx, dy] of TRIES) {
+        const c = clamp({ ...b0, left: b0.left + dx, top: b0.top + dy });
+        if (!placed.some((p) => overlaps(p, c))) {
+          best = c;
+          break;
+        }
+      }
+    }
+    const b = best ?? clamp(b0);
+    out[k] = b;
+    placed.push(b);
+  }
+  return out;
+}
+
+// A number for a chip: "420", "9,875", "14.5k", "120k".
+export function compact(n: number): string {
+  const a = Math.abs(n);
+  if (a < 10_000) return n.toLocaleString();
+  if (a < 100_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return `${Math.round(n / 1000)}k`;
+}
+
+// A side's name for a chip: the first word, up to 10 letters ("ATL Runners"
+// is "ATL").
+export function shortName(s: string): string {
+  if (s.length <= 8) return s;
+  const first = s.split(/\s+/)[0] ?? s;
+  return first.length <= 10 ? first : `${first.slice(0, 9)}…`;
+}
