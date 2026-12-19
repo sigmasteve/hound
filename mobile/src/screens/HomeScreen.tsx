@@ -293,6 +293,7 @@ import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/t
 import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
 import { TodayYard, type YardRing } from '../yard3d/TodayYard';
+import { streakPillText } from '../fasting/StreakLadder';
 import { YardTour } from '../yard3d/YardTour';
 import { setTodayView, useTodayView } from '../yard3d/todayView';
 import type { YardKey } from '../yard3d/yardWorld';
@@ -4324,19 +4325,50 @@ export function HomeScreen({
     const stepG = goalProgress?.find((g) => g.goal.metric === 'steps' && g.goal.period === 'day') ?? null;
     const steps0 = snap?.stepsToday ?? 0;
     const target = stepG?.goal.target ?? 10000;
+    // Each ring opens where it's done in one tap, as Classic's do (Steve, Dec
+    // 2026: "there's 2 clicks when it can be 1 to get to the details"), and
+    // holds for its shortcuts.
+    const ringTap = {
+      steps: () => {
+        noteTodayTap('steps');
+        setOpenTile('goals');
+      },
+      fasting: () => {
+        noteTodayTap('fasting');
+        onOpenAction(['Fasting', undefined]);
+      },
+      move: () => {
+        noteTodayTap('move');
+        onOpenAction(['Move', undefined]);
+      },
+    };
+    const ringHoldOf = (ring: RingKind) => () => {
+      noteTodayTap(`ring_hold_${ring}` as TodayTap);
+      setRingHold(ring);
+    };
     const rings: YardRing[] = [
-      { label: 'STEPS', frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target >= 10000 ? `${Math.round(target / 1000)}k` : target.toLocaleString()}` },
+      { label: 'STEPS', onPress: ringTap.steps, onHold: ringHoldOf('steps'), frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target >= 10000 ? `${Math.round(target / 1000)}k` : target.toLocaleString()}` },
     ];
     const o = fasting?.open ?? null;
     if (o) {
       const fh = hoursSince(o.startedAt, fastNow);
-      rings.push({ label: 'FASTING', frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh), small: fh >= o.goalHours ? 'fasted' : 'left' });
+      rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh), small: fh >= o.goalHours ? 'fasted' : 'left' });
     } else if (fastingPillar(fasting, myUses)) {
-      rings.push({ label: 'FASTING', frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
+      rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
+    }
+    // The fasting streak's pill under its ring, as in Classic (0415).
+    const fastRing = rings.find((r) => r.label === 'FASTING');
+    const streakPill = fasting ? streakPillText(fasting.numbers.streak, fasting.config) : null;
+    if (fastRing && streakPill) {
+      fastRing.pill = streakPill;
+      fastRing.onPill = () => {
+        noteStreak('pill_tap');
+        onOpenAction(['Fasting', { ladder: true }]);
+      };
     }
     if (movePts !== null) {
       const total = steps0 + movePts;
-      rings.push({ label: 'MOVE', frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'with workouts' });
+      rings.push({ label: 'MOVE', onPress: ringTap.move, onHold: ringHoldOf('move'), frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'with workouts' });
     }
     const done = (goalProgress ?? []).filter((g) => g.goal.period === 'day' && g.done).length;
     const daily = (goalProgress ?? []).filter((g) => g.goal.period === 'day').length;

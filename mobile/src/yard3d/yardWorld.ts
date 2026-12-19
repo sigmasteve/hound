@@ -78,7 +78,7 @@ const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
   hound: new THREE.Vector3(-2.5, 3.7, 5),
   pair: new THREE.Vector3(-12, 2.8, -1),
   train: new THREE.Vector3(7.6, 0, 9.8),
-  heart: new THREE.Vector3(HEART_AT[0], HEART_AT[1] + 0.9, HEART_AT[2]),
+  heart: new THREE.Vector3(HEART_AT[0], 2, HEART_AT[2]),
   water: new THREE.Vector3(BOWL_AT[0], 1.2, BOWL_AT[2]),
   team: new THREE.Vector3(-13.5, 12.4, -12),
 };
@@ -130,7 +130,7 @@ export class YardWorld {
   private shoes = new THREE.Group();
   // The heart fills from the bottom (fill 0..1 of its height).
   private heartMat = new THREE.ShaderMaterial({
-    uniforms: { fill: { value: 0 }, lo: { value: -1.6 }, hi: { value: 1.5 }, full: { value: new THREE.Color('#e5484d') }, empty: { value: new THREE.Color('#4a2228') }, light: { value: 1 } },
+    uniforms: { fill: { value: 0 }, lo: { value: -1.6 }, hi: { value: 1.5 }, full: { value: new THREE.Color('#e5484d') }, empty: { value: new THREE.Color('#8f7377') }, light: { value: 1 } },
     vertexShader:
       'varying float vy; varying vec3 vn; void main() { vy = position.y; vn = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader:
@@ -435,8 +435,8 @@ export class YardWorld {
     stake.position.y = -0.9;
     stake.castShadow = true;
     this.heart.add(heartMesh, stake);
-    this.heart.scale.setScalar(0.5);
-    this.heart.position.set(HEART_AT[0], 0.9, HEART_AT[2]);
+    this.heart.scale.setScalar(0.38);
+    this.heart.position.set(HEART_AT[0], 1.8 * 0.38, HEART_AT[2]);
     this.heart.userData.key = 'heart';
     this.things.set('heart', this.heart);
     this.root.add(this.heart);

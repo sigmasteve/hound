@@ -42,6 +42,12 @@ export interface YardRing {
   color: string;
   big: string;
   small: string;
+  // A tap opens where it's done (Goals, Fasting, Move); a hold its shortcuts.
+  onPress?: () => void;
+  onHold?: () => void;
+  // A small gold pill under it (the fasting streak), its own tap.
+  pill?: string;
+  onPill?: () => void;
 }
 
 export interface TodayYardProps {
@@ -367,20 +373,50 @@ export function TodayYard(p: TodayYardProps) {
           accessibilityLabel={`Your day: ${p.goalsLine}. ${p.rings.map((r) => `${r.big} ${r.small}`).join(', ')}. Open`}
         >
           {p.rings.map((r, i) => (
-            <View key={i} style={styles.hudItem}>
-              <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} />
-              <View style={{ flexShrink: 1 }}>
-                <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {r.label}
-                </Text>
-                <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1}>
-                  {r.big}
-                </Text>
-                <Text style={[styles.hudSmall, { color: sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {r.small}
-                </Text>
+            <Pressable
+              key={i}
+              style={styles.hudItem}
+              onPress={() => {
+                noteTodayYard('tap_day');
+                (r.onPress ?? (() => open('day')))();
+              }}
+              onLongPress={r.onHold}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.label}: ${r.big} ${r.small}. Open`}
+              accessibilityHint={r.onHold ? 'Hold for shortcuts' : undefined}
+            >
+              <View style={styles.hudRow}>
+                <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} />
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    {r.label}
+                  </Text>
+                  <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1}>
+                    {r.big}
+                  </Text>
+                  <Text style={[styles.hudSmall, { color: sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    {r.small}
+                  </Text>
+                </View>
               </View>
-            </View>
+              {r.pill ? (
+                <Pressable
+                  onPress={() => {
+                    noteTodayYard('tap_day');
+                    (r.onPill ?? r.onPress ?? (() => open('day')))();
+                  }}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Fasting streak: ${r.pill.replace('🔥', '')}. See the milestones`}
+                  style={[styles.hudPill, { backgroundColor: withAlpha(PILL_GOLD, 0.2), borderColor: PILL_GOLD }]}
+                >
+                  <Text style={[styles.hudPillText, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                    {r.pill}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </Pressable>
           ))}
         </Pressable>
       </View>
@@ -438,10 +474,16 @@ function Ring({ frac, color, track }: { frac: number; color: string; track: stri
   );
 }
 
+// The fasting streak's gold, as StreakLadder's pill.
+const PILL_GOLD = '#f3b33d';
+
 const styles = StyleSheet.create({
   box: { borderRadius: 22, overflow: 'hidden', alignSelf: 'center' },
   hud: { position: 'absolute', left: 10, right: 10, top: 10, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  hudItem: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  hudItem: { flexShrink: 1 },
+  hudRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  hudPill: { marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
+  hudPillText: { fontSize: 10.5, fontFamily: font.headingSemibold },
   hudBig: { fontSize: 13.5, fontFamily: font.headingSemibold },
   hudSmall: { fontSize: 11, fontFamily: font.body },
   tag: { position: 'absolute', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, width: TAG_W, height: TAG_H, justifyContent: 'center' },
