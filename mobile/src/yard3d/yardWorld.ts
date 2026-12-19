@@ -13,16 +13,18 @@ import { barkTint, boxMats, boxUV, brick, concrete, faceMat, groundTint, leafTin
 // across the back with trees past it, the house's brick wall on the right with a
 // hoop on it (Your games), an LED scoreboard on the fence (the Move board, a
 // pennant for the league), the doghouse with the hound's name and the hound
-// itself (Your hound), a friend's dog at the gate while you have a pair streak,
-// and running shoes on the patio on a training day. Your day is drawn by the
-// screen, over the sky.
+// itself (Your hound), a friend's dog at the gate while you have a pair streak
+// (or one's been asked), a flagpole in your side's colour during a rivalry,
+// running shoes on the driveway on a training day, a heart on the fence that
+// fills with today's Breathless minutes and the water bowl that fills with
+// today's water. Your day is drawn by the screen, over the sky.
 //
 // Feet: x to the right, y up, z toward the camera; the lawn's middle near the
 // origin. The light follows the time of day (morning and day, evening, night:
 // the window lit, the hound asleep). A tap is read with pick(); the screen puts
 // its labels where screenOf() says; focus() moves the camera to a thing.
 
-export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train';
+export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team';
 export type YardTime = 'day' | 'evening' | 'night';
 
 export interface YardFacts {
@@ -36,6 +38,12 @@ export interface YardFacts {
   turns: number;
   pair: boolean;
   train: boolean;
+  // Breathless minutes against the goal, 0..1; null: not counting them.
+  heart?: number | null;
+  // Today's water against the goal, 0..1; null: no water goal.
+  water?: number | null;
+  // A rivalry: the flag flies in your side's colour (#rrggbb); null: none.
+  team?: string | null;
   time: YardTime;
 }
 
@@ -48,8 +56,11 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   board: { pos: new THREE.Vector3(-3, 7.5, -3), look: new THREE.Vector3(-3, 6.5, -16) },
   games: { pos: new THREE.Vector3(0, 9, 5), look: new THREE.Vector3(11, 9.5, -4) },
   hound: { pos: new THREE.Vector3(-1, 6, 17), look: new THREE.Vector3(-4, 2.2, 2) },
-  pair: { pos: new THREE.Vector3(-14, 5, -3), look: new THREE.Vector3(-18, 2, -15) },
+  pair: { pos: new THREE.Vector3(-8, 4.5, 12), look: new THREE.Vector3(-12, 1.8, -1) },
   train: { pos: new THREE.Vector3(5, 6, 18), look: new THREE.Vector3(8, 0.3, 8.5) },
+  heart: { pos: new THREE.Vector3(4, 6, 0), look: new THREE.Vector3(5, 5, -16) },
+  water: { pos: new THREE.Vector3(1.5, 4, 6), look: new THREE.Vector3(2, 0.3, -2.5) },
+  team: { pos: new THREE.Vector3(-10, 9, 6), look: new THREE.Vector3(-14, 9, -12) },
 };
 // Where each thing's label points: the top of the thing, so the label sits
 // just over it.
@@ -57,8 +68,11 @@ const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
   board: new THREE.Vector3(-3, 10.4, -15.6),
   games: new THREE.Vector3(10.6, 14, -4),
   hound: new THREE.Vector3(-2.5, 3.7, 5),
-  pair: new THREE.Vector3(-18, 2.6, -14.5),
+  pair: new THREE.Vector3(-12, 2.8, -1),
   train: new THREE.Vector3(7.6, 1.4, 8.6),
+  heart: new THREE.Vector3(5, 7.4, -15.6),
+  water: new THREE.Vector3(2.6, 0.9, -1.5),
+  team: new THREE.Vector3(-13.5, 12.4, -12),
 };
 
 const LIGHT: Record<YardTime, { skyTop: string; sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunI: number; sunAt: [number, number, number]; grass: string; stripe: string; leaves: string }> = {
@@ -105,6 +119,21 @@ export class YardWorld {
   private houndKey = '';
   private friend: Hound3D;
   private shoes = new THREE.Group();
+  // The heart fills from the bottom (fill 0..1 of its height).
+  private heartMat = new THREE.ShaderMaterial({
+    uniforms: { fill: { value: 0 }, lo: { value: -1.6 }, hi: { value: 1.5 }, full: { value: new THREE.Color('#e5484d') }, empty: { value: new THREE.Color('#4a2228') }, light: { value: 1 } },
+    vertexShader:
+      'varying float vy; varying vec3 vn; void main() { vy = position.y; vn = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader:
+      'uniform float fill; uniform float lo; uniform float hi; uniform vec3 full; uniform vec3 empty; uniform float light; varying float vy; varying vec3 vn; void main() { float t = (vy - lo) / (hi - lo); vec3 c = t <= fill ? full : empty; float l = 0.55 + 0.45 * max(0.0, dot(vn, normalize(vec3(-0.3, 0.6, 0.8)))); gl_FragColor = vec4(c * l * light, 1.0); }',
+  });
+  private heart = new THREE.Group();
+  private bowlG = new THREE.Group();
+  private water: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
+  // A rivalry's flag on its pole; the cloth waves (its vertices moved each frame).
+  private flagG = new THREE.Group();
+  private flag: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  private flagBase: Float32Array;
   private camera: THREE.PerspectiveCamera | null = null;
   private w = 0;
   private h = 0;
@@ -214,9 +243,9 @@ export class YardWorld {
     gate.castShadow = true;
     this.root.add(gate);
     this.friend = makeHound3D({ coat: '#3d3a38', dark: '#1f1d1c', light: '#cfc8c0', ears: 'perky', neck: '#3b82f6', neckKind: 'collar' });
-    this.friend.g.scale.setScalar(1.15);
-    this.friend.g.position.set(-18, 0, -14.5);
-    this.friend.g.rotation.y = 0.35;
+    this.friend.g.scale.setScalar(1.6);
+    this.friend.g.position.set(-12, 0, -1);
+    this.friend.g.rotation.y = 0.9;
     this.friend.g.userData.key = 'pair';
     this.things.set('pair', this.friend.g);
     this.root.add(this.friend.g);
@@ -262,7 +291,7 @@ export class YardWorld {
     net.position.set(11.0, 9.45, -4);
     hoop.add(backboard, arm, rim, net);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 16), this.ballMat);
-    ball.position.set(8.5, 0.45, -0.5);
+    ball.position.set(8.5, 0.57, -0.5);
     ball.castShadow = true;
     hoop.add(ball);
     // Off the wall on a steel bracket, as a garage hoop is mounted (Steve's
@@ -346,19 +375,63 @@ export class YardWorld {
     });
     dh.userData.key = 'hound';
     this.root.add(dh);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.55, 0.4, 20), std('#a7b0b8', 0.3));
-    bowl.position.set(1.8, 0.2, -2.5);
-    this.root.add(bowl);
     this.things.set('hound', dh);
 
-    // The patio, and running shoes on it (a training day).
+    // The water bowl: steel, open at the top, the water rising in it with
+    // today's cups. A tap adds a cup.
+    const bowlSteel = new THREE.MeshStandardMaterial({ color: '#b9c1c8', roughness: 0.25, metalness: 0.6, side: THREE.DoubleSide });
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.85, 0.6, 28, 1, true), bowlSteel);
+    bowl.position.y = 0.3;
+    const base = new THREE.Mesh(new THREE.CircleGeometry(0.85, 28), bowlSteel);
+    base.rotation.x = -Math.PI / 2;
+    base.position.y = 0.02;
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.06, 8, 32), bowlSteel);
+    lip.rotation.x = Math.PI / 2;
+    lip.position.y = 0.6;
+    this.water = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 28),
+      new THREE.MeshStandardMaterial({ color: '#3d9be0', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85 }),
+    );
+    this.water.rotation.x = -Math.PI / 2;
+    this.bowlG.add(bowl, base, lip, this.water);
+    this.bowlG.position.set(2.6, 0, -2.5);
+    this.bowlG.traverse((o) => (o.castShadow = true));
+    this.bowlG.userData.key = 'water';
+    this.things.set('water', this.bowlG);
+    this.root.add(this.bowlG);
+
+    // The heart on the fence, left of the scoreboard: Breathless minutes.
+    const hs = new THREE.Shape();
+    hs.moveTo(0, -1.6);
+    hs.bezierCurveTo(-0.6, -1.0, -1.9, -0.3, -1.9, 0.6);
+    hs.bezierCurveTo(-1.9, 1.3, -1.35, 1.6, -0.95, 1.6);
+    hs.bezierCurveTo(-0.45, 1.6, -0.1, 1.3, 0, 0.95);
+    hs.bezierCurveTo(0.1, 1.3, 0.45, 1.6, 0.95, 1.6);
+    hs.bezierCurveTo(1.35, 1.6, 1.9, 1.3, 1.9, 0.6);
+    hs.bezierCurveTo(1.9, -0.3, 0.6, -1.0, 0, -1.6);
+    const hg = new THREE.ExtrudeGeometry(hs, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 3, curveSegments: 20 });
+    const heartMesh = new THREE.Mesh(hg, this.heartMat);
+    heartMesh.castShadow = true;
+    this.heart.add(heartMesh);
+    this.heart.position.set(5, 5.4, -15.9);
+    this.heart.userData.key = 'heart';
+    this.things.set('heart', this.heart);
+    this.root.add(this.heart);
+
+    // The driveway along the house, under the hoop (Steve, Dec 2026: "I miss
+    // seeing the driveway"), with its joints; running shoes on it on a
+    // training day.
     const c = concrete();
-    const patio = new THREE.Mesh(new THREE.BoxGeometry(12, 0.15, 10), boxMats(c, 12, 0.15, 10, { top: faceMat(c, 12, 10) }));
-    patio.position.set(8, 0.075, 9);
-    patio.receiveShadow = true;
-    // Only on a training day: a bare slab was dead space (Steve's review).
-    this.shoes.add(patio);
-    patio.position.set(8, 0.075, 9);
+    const drive = new THREE.Mesh(new THREE.BoxGeometry(9, 0.12, 40), boxMats(c, 9, 0.12, 40, { top: faceMat(c, 9, 40) }));
+    drive.position.set(8.5, 0.06, 2);
+    drive.receiveShadow = true;
+    this.root.add(drive);
+    const joint = std('#8d8d88', 1);
+    for (let z = -14; z <= 18; z += 8) {
+      const j = new THREE.Mesh(new THREE.BoxGeometry(9, 0.01, 0.08), joint);
+      j.position.set(8.5, 0.125, z);
+      this.root.add(j);
+    }
     const orange = std('#e8643a', 0.6);
     const sole = std('#f4f4f4', 0.5);
     for (const [x, z, r] of [[7, 8.4, 0.3], [8.3, 8.9, 0.1]] as const) {
@@ -378,6 +451,30 @@ export class YardWorld {
     this.shoes.userData.key = 'train';
     this.things.set('train', this.shoes);
     this.root.add(this.shoes);
+
+    // A flagpole on the lawn while you're in a rivalry (Steve, Dec 2026: "the
+    // rivalry flag"), the flag in your side's colour.
+    const poleMat = std('#c9ccd1', 0.35);
+    poleMat.metalness = 0.7;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 12.4, 10), poleMat);
+    pole.position.y = 6.2;
+    pole.castShadow = true;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), std('#d8b24a', 0.4));
+    knob.position.y = 12.5;
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.3, 14), std('#8f8f8a', 1));
+    foot.position.y = 0.15;
+    this.flag = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6, 14, 4), new THREE.MeshStandardMaterial({ color: '#e5484d', roughness: 0.85, side: THREE.DoubleSide }));
+    this.flag.geometry.translate(2.1, 0, 0);
+    this.flag.position.set(0.1, 10.9, 0);
+    this.flag.castShadow = true;
+    this.flagBase = Float32Array.from(this.flag.geometry.attributes.position.array as Float32Array);
+    this.flagG.add(pole, knob, foot, this.flag);
+    this.flagG.position.set(-16, 0, -12);
+    this.flagG.rotation.y = 0.25;
+    this.flagG.visible = false;
+    this.flagG.userData.key = 'team';
+    this.things.set('team', this.flagG);
+    this.root.add(this.flagG);
   }
 
   // What the yard shows. Cheap to call often: textures change only when
@@ -416,6 +513,15 @@ export class YardWorld {
     }
     this.friend.g.visible = f.pair;
     this.shoes.visible = f.train;
+    this.flagG.visible = !!f.team;
+    if (f.team) this.flag.material.color.set(f.team);
+    this.heart.visible = f.heart != null;
+    this.heartMat.uniforms.fill.value = Math.max(0, Math.min(1, f.heart ?? 0));
+    const wf = f.water == null ? 0 : Math.max(0, Math.min(1, f.water));
+    this.water.visible = wf > 0.01;
+    // The bowl widens upward: the water's surface grows as it rises.
+    this.water.position.y = 0.06 + wf * 0.5;
+    this.water.scale.setScalar(0.87 + wf * 0.26);
     this.light(f.time);
   }
 
@@ -437,6 +543,7 @@ export class YardWorld {
     this.windowMat.color.set(night || time === 'evening' ? '#ffd98a' : '#9cc3dd');
     this.windowMat.emissive.set(night ? '#ffb84a' : time === 'evening' ? '#5a3a10' : '#000000');
     this.lamp.intensity = night ? 4 : 0;
+    this.heartMat.uniforms.light.value = night ? 0.75 : 1;
     if (this.hound) {
       // Asleep at night, by the doghouse.
       const h = this.hound;
@@ -510,6 +617,17 @@ export class YardWorld {
     const f = this.facts;
     if (this.hound && f && f.time !== 'night') animateHound(this.hound, this.t, 0);
     if (this.friend.g.visible) animateHound(this.friend, this.t + 1.3, 0);
+    if (this.flagG.visible) {
+      const pos = this.flag.geometry.attributes.position as THREE.BufferAttribute;
+      const b = this.flagBase;
+      for (let i = 0; i < pos.count; i++) {
+        const x = b[i * 3];
+        // Fixed at the pole, waving more toward the free end.
+        pos.setZ(i, Math.sin(x * 1.6 - this.t * 4) * 0.22 * (x / 4.2));
+      }
+      pos.needsUpdate = true;
+      this.flag.geometry.computeVertexNormals();
+    }
     // The ball glows while turns wait.
     const glow = f && f.turns > 0 ? 0.35 + Math.sin(this.t * 3) * 0.25 : 0;
     this.ballMat.emissive.setRGB(glow, glow * 0.45, 0);

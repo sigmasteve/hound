@@ -4325,7 +4325,7 @@ export function HomeScreen({
     const steps0 = snap?.stepsToday ?? 0;
     const target = stepG?.goal.target ?? 10000;
     const rings: YardRing[] = [
-      { label: 'STEPS', frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target.toLocaleString()}` },
+      { label: 'STEPS', frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target >= 10000 ? `${Math.round(target / 1000)}k` : target.toLocaleString()}` },
     ];
     const o = fasting?.open ?? null;
     if (o) {
@@ -4336,7 +4336,7 @@ export function HomeScreen({
     }
     if (movePts !== null) {
       const total = steps0 + movePts;
-      rings.push({ label: 'MOVE', frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'steps + workouts' });
+      rings.push({ label: 'MOVE', frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'with workouts' });
     }
     const done = (goalProgress ?? []).filter((g) => g.goal.period === 'day' && g.done).length;
     const daily = (goalProgress ?? []).filter((g) => g.goal.period === 'day').length;
@@ -4359,13 +4359,28 @@ export function HomeScreen({
         running={activeCount}
         nextGame={firstTurn ? (turnGroups.length > 1 ? `${firstTurn.challengeName}, then ${turnGroups.length - 1} more` : firstTurn.challengeName) : null}
         needs={needsRows}
+        heart={breathless.prefs?.enabled ? { minutes: breathless.today?.minutes ?? 0, goal: breathless.prefs.goal } : null}
+        water={
+          water.goal
+            ? { frac: water.todayMl / water.goal.targetMl, text: `${amountNumber(water.todayMl, water.goal.units)} of ${amountText(water.goal.targetMl, water.goal.units)}` }
+            : null
+        }
+        onWater={() => {
+          if (!water.goal) return setOpenTile('water');
+          water
+            .add()
+            .then((e) => e && waterAdded(e))
+            .catch(() => {});
+        }}
         focused={yardFocus}
         onOpen={(k) => {
           if (k === 'pair') return onOpenAction(['PairStreaks', undefined]);
           if (k === 'train') return onOpenAction(['Train', undefined]);
+          if (k === 'heart') return onOpenAction(['Breathless', undefined]);
           setYardFocus(k);
           setOpenTile('yard');
         }}
+        onRivalry={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
         onPlayTurns={playTurns}
         onRecord={() => onOpenAction(['Record', undefined])}
         onMoreNeeds={() => setOpenTile('needs')}
@@ -4555,22 +4570,20 @@ export function HomeScreen({
         {/* The optional sections come after the core four, so Your games
             stays on the first screen (Steve's staging review, Dec 2026); in
             the yard they sit under it, closed (0441). */}
-        {yardOn && (breathlessEl || water.goal) && (
-          <View style={styles.yardExtras}>
-            {breathlessEl}
-            {water.goal ? waterEl : null}
-          </View>
-        )}
         {/* Pair streaks (0439): you and a friend, only once you're in one. */}
-        <PairToday onOpen={() => onOpenAction(['PairStreaks', undefined])} open={sections.open('pair')} onToggle={() => sections.toggle('pair')} />
+        {/* In the yard, pairs and the rivalry are things in it (the friend's
+            dog at the gate, the flagpole), so their sections are Classic's. */}
+        {!yardOn && <PairToday onOpen={() => onOpenAction(['PairStreaks', undefined])} open={sections.open('pair')} onToggle={() => sections.toggle('pair')} />}
         {/* Ideas for Hound (0438): your idea shipping, else the monthly question. */}
         <IdeasToday hidden={freshStart} onOpenIdeas={(suggest) => onOpenAction(['Ideas', suggest ? { suggest: true } : undefined])} />
         {/* Rivalries (0411): your team against theirs, only while you're in one. */}
-        <RivalryToday
-          onOpen={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
-          open={sections.open('rivalry')}
-          onToggle={() => sections.toggle('rivalry')}
-        />
+        {!yardOn && (
+          <RivalryToday
+            onOpen={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
+            open={sections.open('rivalry')}
+            onToggle={() => sections.toggle('rivalry')}
+          />
+        )}
         {/* Training for a race (0404): the day's workout, only with a plan. */}
         <TrainingToday
           onOpen={() => onOpenAction(['Train', undefined])}
@@ -4655,7 +4668,7 @@ export function HomeScreen({
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
     {openTile === 'yard' && yardFocus && (
       <TileSheet
-        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training' }[yardFocus]}
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry' }[yardFocus]}
         onClose={closeTile}
       >
         {yardFocus === 'day'
@@ -6673,7 +6686,6 @@ function makeStyles(colors: Palette) {
     mutedBtnText: { fontFamily: font.headingSemibold, fontSize: 14, color: '#1b1d29' },
     challengesLoading: { paddingVertical: 18 },
     featuredLoading: { gap: 4 },
-  yardExtras: { gap: 8 },
   customizeLink: { alignSelf: 'center', paddingVertical: 10 },
     customizeText: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
     announcementBar: {

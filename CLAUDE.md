@@ -3040,7 +3040,17 @@ Move board an LED scoreboard on the fence (the league's pennant on it), Your
 games a hoop on the house (the ball glows with turns waiting), Your hound the
 doghouse and your hound in its Kennel look (asleep at night), a friend's dog at
 the gate while you're in a pair streak, running shoes on the patio on a training
-day; day, evening and night by the phone's clock. Labels on each, always (Steve:
+day; day, evening and night by the phone's clock. More in the yard (Steve, Dec
+2026, after staging: "Breathless minutes should be a heart that gets filled on
+the yard. Water, should be a water bowl that visually gets filled up and by
+clicking it, adds water", "I miss seeing the driveway", "the rivalry flag and
+pairs"): a heart on the fence that fills from the bottom with Breathless minutes
+(tap: Breathless), the steel water bowl that fills with today's water (tap adds a
+glass, no sheet), the driveway under the hoop, a flagpole in your side's colour
+during a rivalry (tap: the rivalry; its chip "UGA +420"), and the friend's dog by
+the doghouse for a pair streak or a pair ask. So under the yard there's no
+Breathless, Water, Pair streaks or Rivalry section; those are Classic's. Labels
+never go above the glass bar's bottom (`hudBottom`). Labels on each, always (Steve:
 "Labels always on start"). A tap moves the camera to it and opens that section in
 a sheet (the same cards Classic shows, opened), or Pair streaks / Train. Under
 the yard is one action (Steve: "the most urgent thing"): Needs you's first row
@@ -3052,9 +3062,8 @@ streak's turn, a hungry hound, the Move board. Each label points down at the
 top of its thing (`ANCHOR`), a fixed width, and says what the thing doesn't:
 the board's label names the board and league (the scoreboard shows the place),
 the games label has the turns in red (no badge to clip); the glass bar's rings
-are labelled STEPS, FASTING and MOVE. Under the yard: Breathless minutes and
-water (with a water goal), then the optional sections closed (Pair streaks,
-Ideas, Rivalry, Training), as in Classic, where they now come after the core
+are labelled STEPS, FASTING and MOVE. Under the yard: the optional sections
+that aren't in it, closed (Ideas, Training), as in Classic, where they now come after the core
 four so Your games stays on the first screen (Steve's staging review, Dec
 2026). Needs you's card, the tours that point at Classic's parts, and the core
 sections don't show in the yard; Customize Today's Order says it's for Classic.
