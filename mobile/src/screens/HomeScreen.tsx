@@ -293,7 +293,6 @@ import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/t
 import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
 import { TodayYard, type YardRing } from '../yard3d/TodayYard';
-import { streakPillText } from '../fasting/StreakLadder';
 import { YardTour } from '../yard3d/YardTour';
 import { setTodayView, useTodayView } from '../yard3d/todayView';
 import type { YardKey } from '../yard3d/yardWorld';
@@ -4356,16 +4355,11 @@ export function HomeScreen({
     } else if (fastingPillar(fasting, myUses)) {
       rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
     }
-    // The fasting streak's pill under its ring, as in Classic (0415).
+    // The fasting streak inside its ring (0415's pill in Classic; Steve, Dec
+    // 2026: "add the streak inside the ring for fasting").
     const fastRing = rings.find((r) => r.label === 'FASTING');
-    const streakPill = fasting ? streakPillText(fasting.numbers.streak, fasting.config) : null;
-    if (fastRing && streakPill) {
-      fastRing.pill = streakPill;
-      fastRing.onPill = () => {
-        noteStreak('pill_tap');
-        onOpenAction(['Fasting', { ladder: true }]);
-      };
-    }
+    const streak = fasting?.numbers.streak ?? 0;
+    if (fastRing && streak >= 2) fastRing.streak = streak;
     if (movePts !== null) {
       const total = steps0 + movePts;
       rings.push({ label: 'MOVE', onPress: ringTap.move, onHold: ringHoldOf('move'), frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'with workouts' });

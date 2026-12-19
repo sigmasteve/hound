@@ -50,6 +50,8 @@ export interface YardFacts {
 // Where the camera rests, and where it goes for each thing.
 // Closer and lower than at first (Steve's staging review, Dec 2026: half the
 // picture was empty grass and the hound was tiny).
+// Half the view across on a tall picture: 50 degrees high at 1:1.12.
+const HALF_ACROSS = Math.atan(Math.tan((25 * Math.PI) / 180) / 1.12);
 const REST = { pos: new THREE.Vector3(-1.5, 12.5, 34), look: new THREE.Vector3(-1.5, 5.5, -6) };
 const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   day: { pos: new THREE.Vector3(0, 8, 30), look: new THREE.Vector3(0, 20, -12) },
@@ -59,7 +61,7 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   pair: { pos: new THREE.Vector3(-8, 4.5, 12), look: new THREE.Vector3(-12, 1.8, -1) },
   train: { pos: new THREE.Vector3(5, 6, 18), look: new THREE.Vector3(8, 0.3, 8.5) },
   heart: { pos: new THREE.Vector3(-7, 4, 22), look: new THREE.Vector3(-9, 1.6, 13) },
-  water: { pos: new THREE.Vector3(2.5, 4, 11), look: new THREE.Vector3(3.6, 0.3, 3) },
+  water: { pos: new THREE.Vector3(3.6, 2.6, 7.6), look: new THREE.Vector3(3.6, 0.5, 3) },
   team: { pos: new THREE.Vector3(-10, 9, 6), look: new THREE.Vector3(-14, 9, -12) },
 };
 // The heart for Breathless minutes stands small on a stake at the lawn's
@@ -144,6 +146,10 @@ export class YardWorld {
   private waterTo = 0;
   private drop: THREE.Mesh;
   private dropT = -1;
+  // A cup poured: the camera goes in close on the bowl, the drop falls once
+  // it's there, and it comes back once the water has risen.
+  private pourWait = -1;
+  private pourHold = -1;
   // A rivalry's flag on its pole; the cloth waves (its vertices moved each frame).
   private flagG = new THREE.Group();
   private flag: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
@@ -379,8 +385,11 @@ export class YardWorld {
     const front = new THREE.Mesh(gable, dhWood);
     const door = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), std('#1b120c', 1));
     door.position.set(0, 1.3, 2.77);
-    this.sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.55), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-    this.sign.position.set(0, 4.5, 2.8);
+    // The hound's name over the door, big enough to read from the patio
+    // (Steve, Dec 2026: "see the name of the Hound, clearly"); its width
+    // follows the name (setFacts).
+    this.sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+    this.sign.position.set(0, 3.3, 2.79);
     dh.add(body, front, door, this.sign);
     dh.position.set(-10, 0, -7);
     dh.rotation.y = 0.35;
@@ -455,21 +464,12 @@ export class YardWorld {
       j.position.set(8.5, 0.125, z);
       this.root.add(j);
     }
-    const orange = std('#e8643a', 0.6);
-    const sole = std('#f4f4f4', 0.5);
-    for (const [x, z, r] of [[7, 8.4, 0.3], [8.3, 8.9, 0.1]] as const) {
-      const shoe = new THREE.Group();
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.2), sole);
-      s.position.y = 0.06;
-      const u = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.7, 4, 8), orange);
-      u.rotation.x = Math.PI / 2;
-      u.position.set(0, 0.3, 0);
-      u.scale.set(1, 1, 0.7);
-      shoe.add(s, u);
-      shoe.position.set(x, 0.15, z);
-      shoe.rotation.y = r;
-      this.shoes.add(shoe);
-    }
+    // A pair of running sneakers (Steve, Dec 2026: "need to look more like
+    // shoes/sneakers"): a side profile extruded and rounded, a white
+    // midsole thicker at the heel, a dark tread, the collar's opening, laces
+    // and a stripe down each side. Seen side on, toes pointing left.
+    const parts = sneakerParts();
+    for (const [x, z, r] of [[7.4, 8.1, -0.3], [7.7, 9.1, -0.22]] as const) this.shoes.add(sneaker(parts, x, z, r));
     this.shoes.traverse((o) => (o.castShadow = true));
     this.shoes.userData.key = 'train';
     this.things.set('train', this.shoes);
@@ -517,8 +517,13 @@ export class YardWorld {
     if (signKey !== this.signKey) {
       this.signKey = signKey;
       this.sign.material.map?.dispose();
-      this.sign.material.map = ledTexture(drawSign(signKey, '#3b2a1c', '#f4e6cc', true));
+      const px = drawSign(signKey, '#3b2a1c', '#f4e6cc', true);
+      this.sign.material.map = ledTexture(px);
       this.sign.material.needsUpdate = true;
+      // As tall as fits over the door (1.05), as wide as the name needs, at
+      // most the house's front.
+      const sw = Math.min(4.6, (1.05 * px.w) / px.h);
+      this.sign.scale.set(sw, (sw * px.h) / px.w, 1);
     }
     const hk = JSON.stringify(f.look);
     if (hk !== this.houndKey) {
@@ -586,8 +591,16 @@ export class YardWorld {
   // A tap on the bowl: a drop falls in, and the water rises to the new level
   // as it lands (setFacts brings the level).
   pour() {
-    this.dropT = 0;
-    this.drop.visible = true;
+    // Steve, Dec 2026: "after we push add, can we zoom in to the water going
+    // into the bowl".
+    this.focus('water');
+    this.pourWait = 0.75;
+    this.pourHold = -1;
+  }
+
+  // Busy with a pour: the screen hides the labels until it's back.
+  pouring() {
+    return this.pourWait >= 0 || this.dropT >= 0 || this.pourHold >= 0;
   }
 
   // Where the things labels mustn't cover are on the picture: the
@@ -595,7 +608,7 @@ export class YardWorld {
   keepOut(): { left: number; top: number; w: number; h: number }[] {
     const cam = this.camera;
     if (!cam || !this.w || !this.h) return [];
-    const objs: THREE.Object3D[] = [this.boardBox, this.bowlG];
+    const objs: THREE.Object3D[] = [this.boardBox, this.bowlG, this.sign];
     if (this.hound) objs.push(this.hound.g);
     if (this.shoes.visible) objs.push(this.shoes);
     if (this.friend.g.visible) objs.push(this.friend.g);
@@ -665,8 +678,12 @@ export class YardWorld {
       this.h = h;
       camera.aspect = w / h;
       // A narrow picture sees less across: widen the view to keep the
-      // house's hoop and the gate in.
-      camera.fov = w / h < 0.8 ? 56 : w / h < 1 ? 50 : 44;
+      // house's hoop and the gate in. Taller than square, it keeps the same
+      // view across (the 1:1.12 card's), and the extra height shows more sky
+      // under the glass bar and more lawn (Steve, Dec 2026: the yard grew to
+      // fill the screen).
+      const a = w / h;
+      camera.fov = a >= 1 ? 44 : (2 * Math.atan(Math.tan(HALF_ACROSS) / a) * 180) / Math.PI;
       camera.updateProjectionMatrix();
     }
     if (this.moveT < 1) {
@@ -692,6 +709,13 @@ export class YardWorld {
       pos.needsUpdate = true;
       this.flag.geometry.computeVertexNormals();
     }
+    if (this.pourWait >= 0) {
+      this.pourWait -= dt;
+      if (this.pourWait < 0) {
+        this.dropT = 0;
+        this.drop.visible = true;
+      }
+    }
     // The drop falls from over the bowl; the water rises as it lands.
     if (this.dropT >= 0) {
       this.dropT += dt;
@@ -701,7 +725,12 @@ export class YardWorld {
       if (y <= surface) {
         this.drop.visible = false;
         this.dropT = -1;
+        this.pourHold = 1.6;
       }
+    }
+    if (this.pourHold >= 0) {
+      this.pourHold -= dt;
+      if (this.pourHold < 0) this.focus(null);
     }
     if (this.dropT < 0 && Math.abs(this.waterLevel - this.waterTo) > 0.001) {
       const d = this.waterTo - this.waterLevel;
@@ -716,4 +745,73 @@ export class YardWorld {
   dispose() {
     disposeTree(this.root);
   }
+}
+
+// One running sneaker, its length along x (toe at +x), about 1.3 long, laid
+// on the driveway at (x, z) and turned r. The upper is a dome shaped like a
+// shoe (low and narrow at the toe, high at the heel), on an oval white
+// midsole and a dark tread, with the ankle's opening and laces on top. The
+// pair shares its shapes and materials (made once a world; disposeTree frees
+// them with the yard).
+const SHOE_L = 0.64;
+const shoeH = (u: number) => (u > 0 ? 0.36 - 0.2 * u * u : 0.36 + 0.06 * Math.min(1, -u * 1.6));
+const shoeW = (u: number) => 0.22 * (1 - 0.18 * u - 0.12 * u * u);
+// The heel half stands up rather than rounding off, like a shoe's back.
+const shoeFull = (u: number) => (u < 0 ? 1 / Math.sqrt(Math.max(0.2, 1 - u * u)) : 1);
+const shoeTop = (u: number) => 0.13 + shoeH(u) * Math.sqrt(Math.max(0, 1 - u * u)) * shoeFull(u);
+type SneakerParts = ReturnType<typeof sneakerParts>;
+function sneakerParts() {
+  const upper = new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+  const pos = upper.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i);
+    pos.setXYZ(i, u * SHOE_L, 0.13 + pos.getY(i) * shoeH(u) * shoeFull(u), pos.getZ(i) * shoeW(u));
+  }
+  upper.computeVertexNormals();
+  const oval = (h: number, sx: number, sz: number) => {
+    const g = new THREE.CylinderGeometry(1, 1, h, 40);
+    g.scale(sx, 1, sz);
+    return g;
+  };
+  return {
+    upper,
+    mid: oval(0.1, SHOE_L + 0.05, 0.25),
+    tread: oval(0.05, SHOE_L + 0.04, 0.24),
+    collar: oval(0.03, 0.17, 0.12),
+    mats: {
+      upper: std('#e8643a', 0.55),
+      mid: std('#f6f6f2', 0.5),
+      tread: std('#2b2b30', 0.95),
+      collar: std('#1d1d22', 1),
+      lace: std('#ffffff', 0.6),
+    },
+  };
+}
+function sneaker(P: SneakerParts, x: number, z: number, r: number): THREE.Group {
+  const g = new THREE.Group();
+  const tread = new THREE.Mesh(P.tread, P.mats.tread);
+  tread.position.y = 0.025;
+  const mid = new THREE.Mesh(P.mid, P.mats.mid);
+  mid.position.y = 0.09;
+  mid.rotation.z = 0.04; // a touch thicker under the heel
+  g.add(tread, mid, new THREE.Mesh(P.upper, P.mats.upper));
+  // The opening at the ankle, near the heel's top.
+  const uC = -0.55;
+  const collar = new THREE.Mesh(P.collar, P.mats.collar);
+  collar.position.set(uC * SHOE_L, shoeTop(uC) - 0.01, 0);
+  collar.rotation.z = 0.1;
+  g.add(collar);
+  // Laces across the top, from the opening down toward the toe.
+  for (let i = 0; i < 4; i++) {
+    const u = -0.32 + i * 0.17;
+    const top = shoeTop(u);
+    const lace = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, shoeW(u) * 1.1), P.mats.lace);
+    lace.position.set(u * SHOE_L, top, 0);
+    lace.rotation.z = -0.35;
+    g.add(lace);
+  }
+  g.scale.setScalar(1.35);
+  g.position.set(x, 0.12, z);
+  g.rotation.y = r;
+  return g;
 }

@@ -104,3 +104,35 @@ export async function getYardLast(): Promise<string | null> {
 export function setYardLast(key: string) {
   AsyncStorage.setItem(LAST, JSON.stringify({ day: localDayKey(new Date()), key })).catch(() => {});
 }
+
+// The yard's labels, on to start (Steve: "Labels always on start"), and a
+// button in the yard's corner to hide them (Steve, Dec 2026: "maybe give an
+// option to hide them"), kept on the phone.
+const LABELS = 'hound.yard.labels';
+let labelsOn: boolean | null = null;
+const labelListeners = new Set<(on: boolean) => void>();
+export function useYardLabels(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState<boolean>(labelsOn ?? true);
+  useEffect(() => {
+    const l = (v: boolean) => setOn(v);
+    labelListeners.add(l);
+    if (labelsOn === null) {
+      AsyncStorage.getItem(LABELS)
+        .then((v) => {
+          labelsOn = v !== 'off';
+          labelListeners.forEach((x) => x(labelsOn!));
+        })
+        .catch(() => {});
+    }
+    return () => {
+      labelListeners.delete(l);
+    };
+  }, []);
+  const set = (v: boolean) => {
+    labelsOn = v;
+    labelListeners.forEach((x) => x(v));
+    AsyncStorage.setItem(LABELS, v ? 'on' : 'off').catch(() => {});
+    noteTodayYard(v ? 'labels_on' : 'labels_off');
+  };
+  return [on, set];
+}

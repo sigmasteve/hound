@@ -82,14 +82,21 @@ export function layoutLabels(o: {
   for (const k of tagOrder.filter((k) => keys.includes(k) && !CHIPS.has(k))) {
     const at = o.at[k]!;
     const b0 = { left: at.x - TAG_W / 2, top: at.y - TAG_H - 8, w: TAG_W, h: TAG_H };
-    let b = clamp(b0);
-    for (const [dx, dy] of TAG_TRIES) {
-      const c = clamp({ ...b0, left: b0.left + dx, top: b0.top + dy });
-      if (!placed.some((p) => overlaps(p, c))) {
-        b = c;
-        break;
+    // Clear of the other tags and of the things (the doghouse's name
+    // too: Steve, Dec 2026, "see the name of the Hound, clearly"), else at
+    // least of the other tags.
+    let b: Box | null = null;
+    for (const clearOfThings of [true, false]) {
+      for (const [dx, dy] of TAG_TRIES) {
+        const c = clamp({ ...b0, left: b0.left + dx, top: b0.top + dy });
+        if (!placed.some((p) => overlaps(p, c)) && (!clearOfThings || !o.keepOut.some((p) => overlaps(p, c, 0)))) {
+          b = c;
+          break;
+        }
       }
+      if (b) break;
     }
+    if (!b) b = clamp(b0);
     out[k] = b;
     placed.push(b);
   }
