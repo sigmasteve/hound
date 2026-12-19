@@ -24,8 +24,8 @@ export const QUIET = new Set<LabelKey>(['heart']);
 export const overlaps = (a: Box, b: Box, m = 2) => a.left < b.left + b.w + m && b.left < a.left + a.w + m && a.top < b.top + b.h + m && b.top < a.top + a.h + m;
 
 export function chipWidth(k: LabelKey, line: string, w: number): number {
-  const per = QUIET.has(k) ? 6.4 : 7.4;
-  return Math.min(w * 0.55, 32 + line.length * per);
+  // The padding and the icon before the words, then the words.
+  return Math.min(w * 0.55, (QUIET.has(k) ? 40 : 34) + line.length * (QUIET.has(k) ? 7 : 7.4));
 }
 
 export function chipHeight(k: LabelKey): number {
@@ -56,6 +56,8 @@ const DY = [0, 8, -8, 16, -16, 24, -24, 34, -34, 46, -46, 60, -60];
 const DX = [0, -28, 28, -56, 56, -90, 90];
 const TRIES = DY.flatMap((dy) => DX.map((dx) => [dx, dy] as const)).sort((a, b) => Math.hypot(a[0] * 0.7, a[1]) - Math.hypot(b[0] * 0.7, b[1]));
 
+const TAG_TRIES = [0, -10, 10, -20, 20, -30, 30, -42, 42].flatMap((dy) => [0, -30, 30, -60, 60].map((dx) => [dx, dy] as const)).sort((a, b) => Math.hypot(a[0] * 0.8, a[1]) - Math.hypot(b[0] * 0.8, b[1]));
+
 export function layoutLabels(o: {
   at: Partial<Record<LabelKey, { x: number; y: number }>>;
   lines: Record<LabelKey, string>;
@@ -73,9 +75,21 @@ export function layoutLabels(o: {
     left: Math.max(6, Math.min(o.w - b.w - 6, b.left)),
     top: Math.max(min, Math.min(o.h - b.h - 6, b.top)),
   });
-  for (const k of keys.filter((k) => !CHIPS.has(k))) {
+  // The tags over their things, in this order, each moved to the nearest
+  // spot clear of the ones before it (production, Dec 2026: the pair streak's
+  // tag sat on Your hound's).
+  const tagOrder: LabelKey[] = ['board', 'games', 'hound', 'pair'];
+  for (const k of tagOrder.filter((k) => keys.includes(k) && !CHIPS.has(k))) {
     const at = o.at[k]!;
-    const b = clamp({ left: at.x - TAG_W / 2, top: at.y - TAG_H - 8, w: TAG_W, h: TAG_H });
+    const b0 = { left: at.x - TAG_W / 2, top: at.y - TAG_H - 8, w: TAG_W, h: TAG_H };
+    let b = clamp(b0);
+    for (const [dx, dy] of TAG_TRIES) {
+      const c = clamp({ ...b0, left: b0.left + dx, top: b0.top + dy });
+      if (!placed.some((p) => overlaps(p, c))) {
+        b = c;
+        break;
+      }
+    }
     out[k] = b;
     placed.push(b);
   }

@@ -3055,8 +3055,13 @@ every day of a race plan (Steve: "I like the training mockup of running shoes on
 the driveway"; its chip "✓ Long run 4 mi" or "Rest · next ...", tap: the plan).
 So under the yard there's no Breathless, Water, Pair streaks, Rivalry or Training
 section (only Training's ask to pick a race, `inYard`); those are Classic's.
+Each ring in the glass bar opens where it's done in one tap (Steps the Goals
+sheet, Fasting and Move their screens) and holds for its shortcuts, as Classic's
+rings do (Steve, Dec 2026: "there's 2 clicks when it can be 1 to get to the
+details"; `YardRing.onPress` / `onHold`); the bar between them opens Your day.
 Labels never go above the glass bar's bottom (`hudBottom`), and never cover
-another label or a thing (Steve, Dec 2026: "so they appear without overwritting,
+another label or a thing (the tags too: each moves to the nearest spot clear of
+the ones before it) (Steve, Dec 2026: "so they appear without overwritting,
 even if they're less characters"): `yard3d/yardLabels.ts` places the tags, then
 each chip in its own spot (water over the bowl, training under the shoes, the
 heart over its stake, the rivalry beside its flag) or the nearest one clear of

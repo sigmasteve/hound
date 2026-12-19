@@ -42,6 +42,9 @@ export interface YardRing {
   color: string;
   big: string;
   small: string;
+  // A tap opens where it's done (Goals, Fasting, Move); a hold its shortcuts.
+  onPress?: () => void;
+  onHold?: () => void;
 }
 
 export interface TodayYardProps {
@@ -367,7 +370,19 @@ export function TodayYard(p: TodayYardProps) {
           accessibilityLabel={`Your day: ${p.goalsLine}. ${p.rings.map((r) => `${r.big} ${r.small}`).join(', ')}. Open`}
         >
           {p.rings.map((r, i) => (
-            <View key={i} style={styles.hudItem}>
+            <Pressable
+              key={i}
+              style={styles.hudItem}
+              onPress={() => {
+                noteTodayYard('tap_day');
+                (r.onPress ?? (() => open('day')))();
+              }}
+              onLongPress={r.onHold}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.label}: ${r.big} ${r.small}. Open`}
+              accessibilityHint={r.onHold ? 'Hold for shortcuts' : undefined}
+            >
               <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} />
               <View style={{ flexShrink: 1 }}>
                 <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
@@ -380,7 +395,7 @@ export function TodayYard(p: TodayYardProps) {
                   {r.small}
                 </Text>
               </View>
-            </View>
+            </Pressable>
           ))}
         </Pressable>
       </View>
