@@ -2331,7 +2331,14 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   `race_plan_linkable` / `race_plan_link`, any distance, the race still 90%),
   and Add by hand (the Add miles look: distance, −/+ and quick picks, minutes;
   `race_plan_mark`). On Today's card, the plan's Today card and every open past
-  day.
+  day. A day takes more than one run (0442; Steve, Dec 2026: "I'm also going to
+  need to link multiple runs to one training day"): Link ticks one or several
+  (`race_plan_link_runs`, their miles added up, the race's 90% too), a done day
+  has its runs listed with ✕ to take one off and Link another run (`DayRuns` in
+  DoneWays.tsx, `race_plan_unlink`); `race_plan_day_runs` holds every synced run
+  on a day (`done_source` stays the longest, `done_mi` / `done_s` the totals, so
+  every read is as it was), and a run taken off is left alone by the ticking
+  (`race_plan_unlinked`). A day typed in takes no runs (undo it first).
 - Ticked by itself: a trigger on `workout_history` (`race_on_workout` →
   `race_tick_day`) ticks the week's run a walk, run or hike covers (80% of
   its miles, 60% for intervals and tempo, 90% for the race; today's first,
@@ -2341,7 +2348,10 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   Thursday: "it filled out the future races with my runs from earlier in the
   week"): its own day's, else one missed earlier that week, else the next one
   coming up, nearest first; a run from before the plan was made never ticks a
-  later day (nor a strength workout a later strength day). `race_plan_state` catches up as it's read: a missed long, intervals or
+  later day (nor a strength workout a later strength day). Two or more runs on
+  one day that are short alone tick that day's own run together (0442, in
+  `race_tick_day`), and a run that had ticked a later day early moves back to
+  them. `race_plan_state` catches up as it's read: a missed long, intervals or
   tempo run moves to a free day later that week, never beside another hard
   day (`race_catch_up`); anything else missed is missed.
 - Rewards: a week with 3 runs in 4 done, `race_config.week_bones` (50); the

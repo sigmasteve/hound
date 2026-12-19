@@ -12,7 +12,7 @@ import { CheckinCard, useCheckin } from './PlanCheck';
 import { useHoundProfile } from '../growth/useHoundProfile';
 import { endPlan, getRaceState, moveDay, noteRacePlan, onRaceState, pausePlan, cachedRaceState, setCoachWorkout, type PlanDay, type RacePlan, type RaceState } from './trainApi';
 import { KIND_COLOR, isRun, phasesOf, raceTitle, shortDay, todayTraining } from './trainView';
-import { DoneWays } from './DoneWays';
+import { DayRuns, DoneWays } from './DoneWays';
 
 // The plan (0404; Rt2 and Rt5 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY):
 // where you are in the weeks, this week's runs, what the runs so far say
@@ -361,7 +361,7 @@ function DayRow({
   const col = KIND_COLOR[w.kind];
   const how = w.done_source === 'hand' ? 'typed in' : w.done_source?.startsWith('hound:') ? 'recorded in Hound' : w.done_source === 'strength' ? 'a strength workout' : 'from your watch';
   const status = w.done
-    ? `✓ ${w.done_mi ? distText(w.done_mi, unit) : 'Done'}${w.done_source === 'hand' ? ' · typed in' : w.done_source?.startsWith('hound:') ? ' · Hound' : w.done_source && w.done_source !== 'strength' ? ' · watch' : ''}`
+    ? `✓ ${w.done_mi ? distText(w.done_mi, unit) : 'Done'}${w.runs.length > 1 ? ` · ${w.runs.length} runs` : w.done_source === 'hand' ? ' · typed in' : w.done_source?.startsWith('hound:') ? ' · Hound' : w.done_source && w.done_source !== 'strength' ? ' · watch' : ''}`
     : w.missed
       ? 'Missed'
       : w.moved_from
@@ -440,9 +440,10 @@ function DayRow({
               Done {shortDay(w.done_on ?? w.day, today).toLowerCase()}
               {w.done_mi ? ` · ${distText(w.done_mi, unit)}` : ''}
               {w.done_s ? ` in ${finishClock(w.done_s)}` : ''}
-              {w.done_mi && w.done_s ? ` (${paceClock(w.done_s / w.done_mi, unit)} /${unit})` : ''} · {how}
+              {w.done_mi && w.done_s ? ` (${paceClock(w.done_s / w.done_mi, unit)} /${unit})` : ''} · {w.runs.length > 1 ? `${w.runs.length} runs` : how}
             </Text>
           )}
+          {w.done && <DayRuns w={w} today={today} />}
 
           {targets.length > 0 && (
             <View style={{ gap: 6 }}>

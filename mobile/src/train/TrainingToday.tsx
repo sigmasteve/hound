@@ -150,7 +150,7 @@ export function TrainingToday({
         <View style={styles.row}>
           <CheckIcon size={18} color={colors.green} weight="bold" />
           <Text style={[styles.title, { flex: 1 }]}>
-            {w.title}: done{w.done_mi ? `, ${distText(w.done_mi, unit)}` : ''}
+            {w.title}: done{w.done_mi ? `, ${distText(w.done_mi, unit)}` : ''}{w.runs.length > 1 ? ` in ${w.runs.length} runs` : ''}
           </Text>
         </View>
       ) : w && p.status === 'active' ? (
