@@ -671,7 +671,7 @@ export class YardWorld {
   // Which thing is under (x, y) on the picture, if any.
   pick(x: number, y: number): YardKey | null {
     const cam = this.camera;
-    if (!cam || !this.w || !this.h) return null;
+    if (!cam || !this.w || !this.h || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     this.raycaster.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), cam);
     const objs = [...this.things.values(), ...(this.hound ? [this.hound.g] : [])].filter((o) => o.visible);
     const hits = this.raycaster.intersectObjects(objs, true);

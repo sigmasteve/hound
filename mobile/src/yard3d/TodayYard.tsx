@@ -234,7 +234,13 @@ export function TodayYard(p: TodayYardProps) {
     p.onOpen(key);
   };
   const tap = (e: GestureResponderEvent) => {
-    const k = world.current?.pick(e.nativeEvent.locationX, e.nativeEvent.locationY);
+    // On the web a press is a DOM click with no locationX: read offsetX (the
+    // tap inside this full-yard Pressable) instead, as H-O-R-S-E does. Without
+    // it every tap picked with NaN and hit the friend's dog (Steve, Dec 2026).
+    const ne = e.nativeEvent as GestureResponderEvent['nativeEvent'] & { offsetX?: number; offsetY?: number };
+    const x = Number.isFinite(ne.locationX) ? ne.locationX : ne.offsetX ?? NaN;
+    const y = Number.isFinite(ne.locationY) ? ne.locationY : ne.offsetY ?? NaN;
+    const k = world.current?.pick(x, y);
     if (k) open(k);
   };
 
