@@ -15,9 +15,13 @@ export interface Track {
   climbM: number;
   // The altitude climb is measured from (a 3 m dead band, as GPS altitude wobbles).
   altBase: number | null;
+  // The altitude smoothed over the last several fixes: GPS altitude jumps a
+  // few metres fix to fix, and with a fix a second the dead band alone let
+  // the wobble add up (Steve, Dec 2026: 344 ft of climb in a flat quarter mile).
+  altSmooth?: number | null;
 }
 
-export const emptyTrack = (): Track => ({ points: [], segStarts: [0], distanceM: 0, climbM: 0, altBase: null });
+export const emptyTrack = (): Track => ({ points: [], segStarts: [0], distanceM: 0, climbM: 0, altBase: null, altSmooth: null });
 
 const R = 6371000;
 export function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -51,14 +55,19 @@ export function addPoint(t: Track, p: RoutePoint, kind: RecordKind, newSegment =
     if (d < 2) return t;
     distanceM += d;
   }
-  if (p.alt != null && Number.isFinite(p.alt)) {
-    if (altBase == null) altBase = p.alt;
-    else if (p.alt - altBase > 3) {
-      climbM += p.alt - altBase;
-      altBase = p.alt;
-    } else if (altBase - p.alt > 3) altBase = p.alt;
+  let altSmooth = t.altSmooth ?? null;
+  // A fix whose altitude is wildly off (over 40 m from the smoothed one) is
+  // skipped for the climb; the rest move the smoothed altitude a fifth of the
+  // way, and the climb counts the smoothed altitude rising past a 3 m band.
+  if (p.alt != null && Number.isFinite(p.alt) && (altSmooth == null || Math.abs(p.alt - altSmooth) < 40)) {
+    altSmooth = altSmooth == null ? p.alt : altSmooth + 0.2 * (p.alt - altSmooth);
+    if (altBase == null) altBase = altSmooth;
+    else if (altSmooth - altBase > 3) {
+      climbM += altSmooth - altBase;
+      altBase = altSmooth;
+    } else if (altBase - altSmooth > 3) altBase = altSmooth;
   }
-  return { points: [...t.points, p], segStarts, distanceM, climbM, altBase };
+  return { points: [...t.points, p], segStarts, distanceM, climbM, altBase, altSmooth };
 }
 
 // At most n points for the server's copy, evenly kept, the ends always.

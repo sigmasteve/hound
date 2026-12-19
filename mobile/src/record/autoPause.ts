@@ -14,6 +14,12 @@ import { metersBetween, type RecordKind } from './track';
 // but for the prefs, so the background location task and Record agree.
 
 export const STOP_MS = 8000;
+// With no fix at all for this long, the screen shows a stop anyway (some phones
+// send nothing while you stand still). Short of it, a gap between fixes is
+// only a gap: a locked phone in a pocket can go 10-20 s between deliveries
+// while you run (Steve, Dec 2026: 10 minutes of running read 3:25 and a
+// quarter mile, every gap counted as a stop and its distance dropped).
+export const NOFIX_MS = 30000;
 // Under this (m/s) is stopped: a slow walk is about 1, a red light 0.
 export const MOVE_SPEED: Record<RecordKind, number> = { walk: 0.6, run: 0.8, hike: 0.6, ride: 0.9 };
 
@@ -31,20 +37,27 @@ export interface AutoState {
 }
 
 // When the stop going on now began, or null while moving (or paused by hand,
-// or with auto-pause off). With no fix for a while (nothing comes in while
-// you stand still on some phones), the stop still shows from STOP_MS after
-// the last moving fix.
+// or with auto-pause off). A stop is one a still fix noticed; with no fix at
+// all for NOFIX_MS, it shows from STOP_MS after the last moving fix.
 export function autoStopSince(r: AutoState, now = Date.now()): number | null {
   if (!r.autoPause || r.pausedAt != null) return null;
   if (r.autoPausedAt != null) return r.autoPausedAt;
-  if (r.lastMoveAt != null && now - r.lastMoveAt > STOP_MS) return r.lastMoveAt + STOP_MS;
+  if (r.lastMoveAt != null && now - r.lastMoveAt > NOFIX_MS) return r.lastMoveAt + STOP_MS;
   return null;
 }
 
-export function fixSpeed(prev: { at: number; lat: number; lng: number } | null | undefined, p: RoutePoint): number {
-  if (p.speed != null && Number.isFinite(p.speed) && p.speed >= 0) return p.speed;
-  if (!prev || p.at <= prev.at) return 0;
-  return metersBetween(prev, p) / ((p.at - prev.at) / 1000);
+// The speed a fix says. The GPS's own (Doppler) when it has one; but when it
+// reads slow while the fix has plainly moved on from the last (a phone in a
+// pocket can report 0), the distance over the time wins, over a few seconds so
+// GPS drift standing still doesn't count.
+export function fixSpeed(prev: { at: number; lat: number; lng: number } | null | undefined, p: RoutePoint, kind?: RecordKind): number {
+  const secs = prev && p.at > prev.at ? (p.at - prev.at) / 1000 : 0;
+  const moved = secs > 0 ? metersBetween(prev!, p) / secs : 0;
+  if (p.speed != null && Number.isFinite(p.speed) && p.speed >= 0) {
+    if (kind && p.speed < MOVE_SPEED[kind] && secs >= 4 && moved >= 2 * MOVE_SPEED[kind]) return moved;
+    return p.speed;
+  }
+  return moved;
 }
 
 export type AutoStep =
@@ -57,12 +70,23 @@ export type AutoStep =
 // `resumedFrom` is the stop's start when this fix ends one; `pausedFrom` the
 // stop's start when this fix is the one that notices it.
 export function autoStep(r: AutoState, p: RoutePoint): AutoStep {
-  const v = fixSpeed(r.lastFix, p);
+  const v = fixSpeed(r.lastFix, p, r.kind);
   if (v >= MOVE_SPEED[r.kind]) {
-    const since = autoStopSince(r, p.at);
-    return { kind: 'move', resumedFrom: since != null && p.at > since ? since : null };
+    if (r.autoPausedAt != null) {
+      // A stop a still fix noticed ends here.
+      return { kind: 'move', resumedFrom: p.at > r.autoPausedAt ? r.autoPausedAt : null };
+    }
+    // No still fix in between: only a gap between deliveries. It was a stop
+    // only if you covered the ground slower than moving pace (stood with a
+    // phone that sends nothing while still); else it's all time and distance.
+    if (r.lastMoveAt != null && p.at - r.lastMoveAt > STOP_MS && r.lastFix) {
+      const secs = (p.at - r.lastFix.at) / 1000;
+      const across = secs > 0 ? metersBetween(r.lastFix, p) / secs : 0;
+      if (across < MOVE_SPEED[r.kind]) return { kind: 'move', resumedFrom: r.lastMoveAt + STOP_MS };
+    }
+    return { kind: 'move', resumedFrom: null };
   }
-  const since = r.autoPausedAt == null ? autoStopSince(r, p.at) : null;
+  const since = r.autoPausedAt == null && r.lastMoveAt != null && p.at - r.lastMoveAt > STOP_MS ? r.lastMoveAt + STOP_MS : null;
   return { kind: 'still', pausedFrom: since };
 }
 

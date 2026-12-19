@@ -2277,7 +2277,17 @@ top of Move, which becomes "Your walk is recording" while one is going).
   the live view turns it off for that recording, Pause / Resume by hand still
   work (a pause during a stop starts at the stop), a wait before the first
   step isn't counted as a stop, and the summary says "Auto-paused 2 times ·
-  1:24" with the elapsed time. A two-note chime down and up and a buzz
+  1:24" with the elapsed time. A gap between fixes isn't a stop (Steve, Dec
+  2026: a 10-minute run read 3:25 and a quarter mile, with 344 ft of climb on
+  the flat: a locked phone can go 10-20 s between deliveries, and each gap was
+  counted as a stop and its distance dropped): only a still fix starts one, a
+  gap is a stop only if the ground across it was covered slower than moving
+  pace, and with no fix at all the screen calls it a stop after `NOFIX_MS` (30
+  s); a fix whose speed reads slow while it has plainly moved on (over 2x the
+  moving speed across 4 s or more) counts as moving (`fixSpeed`). The climb
+  counts a smoothed altitude (`altSmooth` in track.ts, a fifth of the way a fix,
+  jumps over 40 m skipped) past the 3 m band, so a fix a second's wobble
+  doesn't add up. A two-note chime down and up and a buzz
   (`autoPauseCue.ts`, `assets/sounds/auto_pause.m4a` / `auto_resume.m4a` from
   `make_pace_sounds.py`, muted with the pace pings), and from 1.4.0 the words
   too, "Run paused" / "Run resumed" (Walk, Hike, Ride), for a pause by hand as
