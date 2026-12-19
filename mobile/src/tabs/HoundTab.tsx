@@ -12,6 +12,7 @@ import {
   FlagBannerIcon,
   GearSixIcon,
   InstagramLogoIcon,
+  LightbulbIcon,
   LightningIcon,
   PersonSimpleHikeIcon,
   QuestionIcon,
@@ -378,6 +379,8 @@ export function HoundTab({
         rows={[
           { label: 'Settings', Icon: GearSixIcon, detail: 'Profile, notifications, look', onPress: () => nav.navigate('Settings') },
           { label: 'Help', Icon: QuestionIcon, detail: 'How Hound works', onPress: () => nav.navigate('Help') },
+          // Ideas for Hound (0438): suggest and heart what to build next.
+          { label: 'Ideas for Hound', Icon: LightbulbIcon, detail: 'Suggest and vote on what we build next', onPress: () => nav.navigate('Ideas') },
           // Hound's own accounts (Steve, Dec 2026).
           { label: 'Hound on Instagram', Icon: InstagramLogoIcon, detail: '@movewithhound', onPress: () => void Linking.openURL('https://www.instagram.com/movewithhound/').catch(() => {}) },
           { label: 'Hound on Facebook', Icon: FacebookLogoIcon, detail: 'News, games and videos', onPress: () => void Linking.openURL('https://www.facebook.com/profile.php?id=61597660013474').catch(() => {}) },

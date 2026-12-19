@@ -232,6 +232,9 @@ import { TryThisCard } from '../home/TryThisCard';
 import { StarterCard } from '../home/StarterCard';
 import { TrainingToday } from '../train/TrainingToday';
 import { RivalryToday } from '../rivalries/RivalryToday';
+import { IdeasToday } from '../ideas/IdeasToday';
+import { PairToday } from '../pairs/PairToday';
+import { cachedPairs, getPairs, goalLine, onPairs, respondPair, type Pair } from '../pairs/pairsApi';
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
 import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
@@ -1226,6 +1229,12 @@ export function HomeScreen({
   // Move together invites (0275), and keeping Movement snacks' nudges
   // filled in for the next days.
   const [moveInvites, setMoveInvites] = useState<MovePackInvite[]>([]);
+  // Asked to pair up (0439): a row in Needs you.
+  const [pairInvites, setPairInvites] = useState<Pair[]>(cachedPairs()?.invites ?? []);
+  useEffect(() => {
+    getPairs().catch(() => {});
+    return onPairs((p) => setPairInvites(p.invites));
+  }, []);
   // Today's Move points, for Your day.
   const [movePts, setMovePts] = useState<number | null>(null);
   const loadMoveInvites = useCallback(() => {
@@ -3413,7 +3422,8 @@ export function HomeScreen({
     | { key: string; type: 'friend'; friend: Friend }
     | { key: string; type: 'club'; club: ClubWaiting }
     | { key: string; type: 'fast'; fast: FastPackInvite }
-    | { key: string; type: 'move'; move: MovePackInvite };
+    | { key: string; type: 'move'; move: MovePackInvite }
+    | { key: string; type: 'pair'; pair: Pair };
   const needsYou: NeedsYouItem[] = [
     ...(liveInvites ?? []).map((invite) => ({ key: `invite-${invite.id}`, type: 'invite' as const, invite })),
     ...(friendRequests ?? []).map((friend) => ({ key: `friend-${friend.friendshipId}`, type: 'friend' as const, friend })),
@@ -3423,6 +3433,8 @@ export function HomeScreen({
       .map((club) => ({ key: `club-${club.challengeId}`, type: 'club' as const, club })),
     ...fastInvites.map((fast) => ({ key: `fast-${fast.packId}`, type: 'fast' as const, fast })),
     ...moveInvites.map((move) => ({ key: `move-${move.packId}`, type: 'move' as const, move })),
+    // Asked to pair up (0439).
+    ...pairInvites.map((pair) => ({ key: `pair-${pair.id}`, type: 'pair' as const, pair })),
   ];
   const shownNeedsYou = needsYouExpanded ? needsYou : needsYou.slice(0, NEEDS_YOU_LIMIT);
   // The Games tab's count reads the same lists (games/joinable.ts).
@@ -3483,6 +3495,24 @@ export function HomeScreen({
         busy: respondingFastId === item.fast.packId,
         onPress: () => onOpenAction(['FastingPack', { packId: item.fast.packId }]),
         onHold: () => holdAsk('Fast together', 'Not now', noFast),
+      };
+    }
+    if (item.type === 'pair') {
+      const noPair = () => {
+        respondPair(item.pair.id, false).catch(() => {});
+      };
+      return {
+        key: item.key,
+        icon: <NeedsIcon Icon={FireIcon} />,
+        title: `${item.pair.friend.name} wants a pair streak with you`,
+        sub: goalLine(item.pair),
+        label: 'Pair up',
+        onPress: () => {
+          respondPair(item.pair.id, true)
+            .then(() => onOpenAction(['PairStreaks', undefined]))
+            .catch((e) => Alert.alert('Couldn’t pair up', e instanceof Error ? e.message : 'Try again.'));
+        },
+        onHold: () => holdAsk('Pair streak', 'Not now', noPair),
       };
     }
     if (item.type === 'move') {
@@ -3801,7 +3831,9 @@ export function HomeScreen({
             ? `${item.fast.from.name}: fast together`
             : item.type === 'move'
               ? `${item.move.from.name}: move together`
-              : `${item.friend.name} wants to be friends`,
+              : item.type === 'pair'
+                ? `${item.pair.friend.name}: a pair streak`
+                : `${item.friend.name} wants to be friends`,
     ),
     ...(digReady ? ['Bone Dig is ready'] : []),
     ...visibleNudges.map((n) => `${n.name} nudged you`),
@@ -3845,6 +3877,8 @@ export function HomeScreen({
     if (fastsLeft > 0) parts.push(fastsLeft === 1 ? 'a pack fast' : `${fastsLeft} pack fasts`);
     const movesLeft = take(needsYou.filter((x) => x.type === 'move').length);
     if (movesLeft > 0) parts.push(movesLeft === 1 ? 'a Move together' : `${movesLeft} Move togethers`);
+    const pairsLeft = take(needsYou.filter((x) => x.type === 'pair').length);
+    if (pairsLeft > 0) parts.push(pairsLeft === 1 ? 'a pair streak' : `${pairsLeft} pair streaks`);
     if (take(digReady ? 1 : 0) > 0) parts.push('Bone Dig');
     const nudgesLeft = take(visibleNudges.length);
     if (nudgesLeft > 0) parts.push(nudgesLeft === 1 ? 'a nudge' : `${nudgesLeft} nudges`);
@@ -4387,6 +4421,10 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
+        {/* Pair streaks (0439): you and a friend, only once you're in one. */}
+        <PairToday onOpen={() => onOpenAction(['PairStreaks', undefined])} open={sections.open('pair')} onToggle={() => sections.toggle('pair')} />
+        {/* Ideas for Hound (0438): your idea shipping, else the monthly question. */}
+        <IdeasToday hidden={freshStart} onOpenIdeas={(suggest) => onOpenAction(['Ideas', suggest ? { suggest: true } : undefined])} />
         {/* Rivalries (0411): your team against theirs, only while you're in one. */}
         <RivalryToday
           onOpen={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
@@ -4716,6 +4754,30 @@ export function HomeScreen({
                             .finally(() => setRespondingFastId(null));
                         }}
                       />
+                    </View>
+                  </>
+                ) : item.type === 'pair' ? (
+                  <>
+                    <View style={styles.needsRowMain}>
+                      <FireIcon size={16} color={color.accent300} weight="fill" />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.inviteTitle}>{item.pair.friend.name} wants a pair streak with you</Text>
+                        <Text style={styles.inviteSub}>{goalLine(item.pair)}, every day</Text>
+                      </View>
+                    </View>
+                    <View style={styles.needsButtons}>
+                      <Button
+                        label="Pair up"
+                        variant="primary"
+                        small
+                        onPress={() => {
+                          setOpenTile(null);
+                          respondPair(item.pair.id, true)
+                            .then(() => onOpenAction(['PairStreaks', undefined]))
+                            .catch(() => {});
+                        }}
+                      />
+                      <Button label="Not now" small onPress={() => respondPair(item.pair.id, false).catch(() => {})} />
                     </View>
                   </>
                 ) : item.type === 'move' ? (

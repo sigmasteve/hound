@@ -10,6 +10,7 @@ import { noteBoardPushOpen } from '../rank/moveBoardApi';
 import { noteWorldPushOpen } from '../world/worldApi';
 import { noteStreak } from '../fasting/fastingApi';
 import { noteGameLevel } from '../challenges/gameLevels';
+import { noteIdea } from '../ideas/ideasApi';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -134,6 +135,10 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // Bone Pile (0390): passed, waved at, dared, given a Dig, or a friend's ask.
   // Rivalries (0413): the lead changing, the evening's standing, the result.
   if (data.type === 'rivalry' && typeof data.rivalryId === 'string') return () => ['Rivalry', { rivalryId: data.rivalryId }];
+  // Ideas for Hound (0438): an idea you hearted shipped; its card on the board.
+  if (data.type === 'ideas') return () => ['Ideas', typeof data.idea_id === 'string' ? { ideaId: data.idea_id } : undefined];
+  // Pair streaks (0439): asked to pair up, your turn, or a streak ending tonight.
+  if (data.type === 'pair') return () => ['PairStreaks', undefined];
   // A level that opened games (0421): New challenge, where they now show.
   if (data.type === 'game_levels') return () => ['Create', {}];
   if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
@@ -180,7 +185,8 @@ export function useNotificationTaps(
     const data = response.notification.request.content.data as Record<string, unknown> | undefined;
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if (data?.type === 'game_levels') noteGameLevel('push_open');
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if (data?.type === 'ideas') noteIdea('push_open');
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {

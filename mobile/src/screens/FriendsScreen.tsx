@@ -10,6 +10,7 @@ import {
   AndroidLogoIcon,
   AppleLogoIcon,
   CaretRightIcon,
+  FireIcon,
   ChatCircleDotsIcon,
   HourglassIcon,
   LinkIcon,
@@ -634,6 +635,23 @@ export function FriendsScreen({ onOpenFriend }: { onOpenFriend: (friend: Friend)
         </>
       )}
 
+      {/* Pair streaks (0439): a streak with one friend, started here. */}
+      {accepted.length > 0 && (
+        <Pressable
+          onPress={() => navigation.navigate('PairStreaks')}
+          style={({ pressed }) => [styles.pairRow, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Pair streaks: keep a streak going with one friend"
+        >
+          <FireIcon size={18} color="#f08a24" weight="fill" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pairTitle}>Pair streaks</Text>
+            <Text style={styles.footNote}>A goal you and a friend both hit each day</Text>
+          </View>
+          <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} />
+        </Pressable>
+      )}
+
       {/* Who's moving today: a face each, a ring once they've moved, red
           while they're recording. All N › opens every friend. */}
       {accepted.length > 0 && (
@@ -824,6 +842,8 @@ function makeStyles(colors: Palette) {
     qrWrap: { alignItems: 'center', paddingVertical: 4 },
     errorNote: { fontSize: 12.5, color: colors.amber },
     successNote: { fontSize: 12.5, color: colors.green },
+    pairRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: withAlpha('#f08a24', 0.45), backgroundColor: withAlpha('#f08a24', 0.08) },
+    pairTitle: { fontSize: 14.5, fontFamily: font.headingSemibold, color: colors.text },
     footNote: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     friendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
     friendName: { fontSize: 14.5, color: colors.text },

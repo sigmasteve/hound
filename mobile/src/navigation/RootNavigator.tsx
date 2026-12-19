@@ -107,6 +107,9 @@ import { useRivalryLinks } from '../rivalries/rivalryLinks';
 import { RivalryScreen } from '../rivalries/RivalryScreen';
 import { RivalryCreateScreen } from '../rivalries/RivalryCreateScreen';
 import { TeamCodeScreen } from '../rivalries/TeamCodeScreen';
+import { IdeasScreen } from '../ideas/IdeasScreen';
+import { PairStreaksScreen } from '../pairs/PairStreaksScreen';
+import { openDm } from '../together/socialApi';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 // A separate, untyped single-screen navigator just for the connect-gate
@@ -750,6 +753,31 @@ export function RootNavigator() {
                 <ChatScreen
                   chatId={route.params.chatId}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Chats'))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Ideas" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <IdeasScreen
+                  suggest={route.params?.suggest}
+                  topic={route.params?.topic}
+                  game={route.params?.game}
+                  ideaId={route.params?.ideaId}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="PairStreaks" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <PairStreaksScreen
+                  friendId={route.params?.friendId}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onRecord={() => navigation.navigate('Record')}
+                  onChat={(friendId) => {
+                    openDm(friendId)
+                      .then((chatId) => navigation.navigate('Chat', { chatId }))
+                      .catch(() => {});
+                  }}
                 />
               )}
             </Stack.Screen>

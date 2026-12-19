@@ -116,6 +116,11 @@ export type RootStackParamList = {
   // and joining a team with its code (also signed out, from the sign-in
   // screen or a /r/ link).
   Rivalry: { rivalryId: string };
+  // 0438: Ideas for Hound: the board (Suggest open, a topic or game picked,
+  // or one idea shown, from a push).
+  Ideas: { suggest?: boolean; topic?: 'game' | 'move' | 'fasting' | 'friends' | 'hound' | 'broken'; game?: string; ideaId?: string } | undefined;
+  // 0439: pair streaks (a friend already picked, from their row).
+  PairStreaks: { friendId?: string } | undefined;
   RivalryCreate: { clubId?: string } | undefined;
   TeamCode: { code?: string } | undefined;
   TrainSetup: { clubId?: string; clubName?: string; distance?: '5k' | '10k' | 'half' | 'marathon' | 'custom' } | undefined;
