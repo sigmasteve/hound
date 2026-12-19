@@ -203,6 +203,8 @@ import { claimDailyBonus, type DailyBonusResult } from '../bones/dailyBonusApi';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { DailyBonusModal } from '../components/DailyBonusModal';
 import { MoveBoardMorning, MoveBoardToday } from '../home/MoveBoardCard';
+import { getLeague, useLeague, type LeagueMoment } from '../leagues/leaguesApi';
+import { LeagueMomentModal } from '../leagues/LeagueMoment';
 import { NeedsYouCard, useNeedsHidden, useNeedsNotNow, type NeedsRow } from '../home/NeedsYouCard';
 import { GameIconBox, clubRowText, inviteRowText } from '../games/JoinRows';
 import { loadJoinable, noteJoin, shareJoinable } from '../games/joinable';
@@ -1658,6 +1660,11 @@ export function HomeScreen({
   const [lastClaim, setLastClaim] = useState<DailyBonusResult | null>(null);
   // The Move board check-in (0359): null while Admin has it off.
   const [checkin, setCheckin] = useState<MoveCheckin | null>(null);
+  // Weekly leagues (0440): your league on the Move board's line, and last
+  // week's result once, as this open's pop-up.
+  const league = useLeague();
+  const [leagueMoment, setLeagueMoment] = useState<LeagueMoment | null>(null);
+  const leagueMomentShown = useRef<string | null>(null);
   const [collecting, setCollecting] = useState(false);
   const collectCheckin = async () => {
     if (collecting) return;
@@ -1832,6 +1839,14 @@ export function HomeScreen({
       // While Admin has the Move board check-in on (0359), the daily bonus
       // waits for its Collect instead of paying on open. Off, or before
       // 0359 has run, it's claimed on open as before.
+      getLeague()
+        .then((l) => {
+          if (!l.on || !l.moment || leagueMomentShown.current === l.moment.week) return;
+          if (!takePopup()) return;
+          leagueMomentShown.current = l.moment.week;
+          setLeagueMoment(l.moment);
+        })
+        .catch(() => {});
       getMoveCheckin()
         .catch(() => null)
         .then((board) => {
@@ -4008,7 +4023,14 @@ export function HomeScreen({
   // engagement and it allows them hit collect and see a streak").
   const moveBoard = !checkin?.collected ? null : checkin.today ? (
     <View onLayout={tourMark('board', true)}>
-      <MoveBoardToday state={checkin} open={isOpen('move')} onToggle={() => sections.toggle('move')} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+      <MoveBoardToday
+        state={checkin}
+        open={isOpen('move')}
+        onToggle={() => sections.toggle('move')}
+        onOpen={() => onOpenAction(['MoveRank', undefined])}
+        league={league?.on ? league : null}
+        onLeague={() => onOpenAction(['League', { from: 'today' }])}
+      />
     </View>
   ) : null;
 
@@ -5367,6 +5389,16 @@ export function HomeScreen({
           notifyBonesChanged();
         }}
         onStartGame={() => onOpenAction(['Create', {}])}
+      />
+    )}
+    {leagueMoment && !dailyBonus && !levelUp && (
+      <LeagueMomentModal
+        m={leagueMoment}
+        onClose={() => setLeagueMoment(null)}
+        onSee={() => {
+          setLeagueMoment(null);
+          onOpenAction(['League', { from: 'today' }]);
+        }}
       />
     )}
     {stopMoment && !dailyBonus && unlocked.length === 0 && !levelUp && (

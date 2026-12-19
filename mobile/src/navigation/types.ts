@@ -121,6 +121,8 @@ export type RootStackParamList = {
   Ideas: { suggest?: boolean; topic?: 'game' | 'move' | 'fasting' | 'friends' | 'hound' | 'broken'; game?: string; ideaId?: string } | undefined;
   // 0439: pair streaks (a friend already picked, from their row).
   PairStreaks: { friendId?: string } | undefined;
+  // 0440: your weekly league (from Today, Move rank or a push).
+  League: { from?: 'today' | 'rank' | 'push' } | undefined;
   RivalryCreate: { clubId?: string } | undefined;
   TeamCode: { code?: string } | undefined;
   TrainSetup: { clubId?: string; clubName?: string; distance?: '5k' | '10k' | 'half' | 'marathon' | 'custom' } | undefined;

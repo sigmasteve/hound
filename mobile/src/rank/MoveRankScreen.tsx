@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PawPrintIcon } from 'phosphor-react-native';
+import { CaretRightIcon, PawPrintIcon } from 'phosphor-react-native';
+import { daysLeftLine, leagueLine, useLeague } from '../leagues/leaguesApi';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
 import { BackRow } from '../components/HomeButton';
@@ -34,8 +35,10 @@ function weekday(day: string, to: string): string {
   return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString(undefined, { weekday: 'long' });
 }
 
-export function MoveRankScreen({ onBack }: { onBack: () => void }) {
+export function MoveRankScreen({ onBack, onLeague }: { onBack: () => void; onLeague?: () => void }) {
   const { colors, text, mode } = useTheme();
+  // Weekly leagues (0440): your league this week, a row over the board.
+  const league = useLeague();
   const YOU = youColor(mode);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [period, setPeriod] = useState<MoveRankPeriod>('today');
@@ -127,6 +130,15 @@ export function MoveRankScreen({ onBack }: { onBack: () => void }) {
             />
           }
         >
+          {league?.on && onLeague ? (
+            <Pressable onPress={onLeague} accessibilityRole="button" accessibilityLabel={`Your league: ${leagueLine(league)}`}>
+              <Card style={styles.leagueRow} elevated={false}>
+                <Text style={styles.heroLine}>{leagueLine(league)} this week</Text>
+                <Text style={[styles.small, { flex: 1 }]}>{daysLeftLine(league.daysLeft)}</Text>
+                <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} />
+              </Card>
+            </Pressable>
+          ) : null}
           {/* You */}
           <Card style={{ gap: 10 }} elevated={false}>
             {b.me ? (
@@ -292,6 +304,7 @@ function Pill({ value, label, styles }: { value: string; label: string; styles: 
 type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
+    leagueRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     gapBox: { backgroundColor: withAlpha(colors.text, 0.05), borderRadius: 12, padding: 10, gap: 6 },
     gapHead: { flexDirection: 'row', justifyContent: 'space-between' },
     gapText: { fontSize: 15, fontFamily: font.heading, color: colors.text },

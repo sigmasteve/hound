@@ -7,6 +7,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf } from '../regional/countries';
 import type { BoardRow, MoveCheckin } from '../rank/moveBoardApi';
 import { SectionHead, SectionLabel, sectionCard, sectionColor } from './sections';
+import { daysLeftLine, leagueLine, type League } from '../leagues/leaguesApi';
 
 // The Move board on Today (0359; Steve, Dec 2026: "Build both", the mock-up
 // rows Daily1 and Daily2 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Two
@@ -122,9 +123,14 @@ export function MoveBoardToday({
   onOpen,
   open = true,
   onToggle,
+  league,
+  onLeague,
 }: {
   state: MoveCheckin;
   onOpen: () => void;
+  // Weekly leagues (0440): your league this week, one row that opens it.
+  league?: League | null;
+  onLeague?: () => void;
   // Opened and closed by its label on Today (sectionOpen.ts).
   open?: boolean;
   onToggle?: () => void;
@@ -138,7 +144,7 @@ export function MoveBoardToday({
   if (onToggle && !open)
     return (
       <View style={[styles.card, styles.slim, sectionCard('move', colors, mode)]}>
-        <SectionHead kind="move" text="Move board" open={false} onToggle={onToggle} summary={t.passed ? `${place} · ${t.passed.name} passed you` : place} />
+        <SectionHead kind="move" text="Move board" open={false} onToggle={onToggle} summary={t.passed ? `${place} · ${t.passed.name} passed you` : league ? `${place} · ${leagueLine(league)}` : place} />
       </View>
     );
   const toBoard = (
@@ -157,6 +163,14 @@ export function MoveBoardToday({
           {toBoard}
         </View>
       )}
+      {league && onLeague ? (
+        <Pressable onPress={onLeague} style={styles.league} accessibilityRole="button" accessibilityLabel={`Your league: ${leagueLine(league)}, ${daysLeftLine(league.daysLeft)}`}>
+          <Text style={styles.leagueText} numberOfLines={1}>
+            {leagueLine(league)} <Text style={styles.when}>· {daysLeftLine(league.daysLeft)}</Text>
+          </Text>
+          <CaretRightIcon size={13} color={withAlpha(colors.text, 0.5)} />
+        </Pressable>
+      ) : null}
       {t.passed && (
         <View style={styles.passed}>
           <ArrowUpIcon size={16} color={deepOrange(mode)} weight="bold" />
@@ -253,6 +267,8 @@ function makeStyles(colors: Palette, mode: string) {
     streak: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
     streakText: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     streakBold: { fontFamily: font.headingSemibold, color: ORANGE_DEEP },
+    league: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: withAlpha(MOVE, 0.1) },
+    leagueText: { flex: 1, fontSize: 14.5, fontFamily: font.headingSemibold, color: colors.text },
     passed: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: withAlpha(ORANGE, 0.14), borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
     passedText: { flex: 1, fontSize: 13.5, color: colors.text },
     gapRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
