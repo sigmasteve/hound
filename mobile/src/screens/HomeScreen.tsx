@@ -292,6 +292,14 @@ import { GoalsTile, SheetLink, Tile, TileSheet, TileValue, tileGrid, tileRow } f
 import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/todayPrefs';
 import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
+import { TodayYard, type YardRing } from '../yard3d/TodayYard';
+import { YardTour } from '../yard3d/YardTour';
+import { setTodayView, useTodayView } from '../yard3d/todayView';
+import type { YardKey } from '../yard3d/yardWorld';
+import { houndLookOf } from '../fetchTrail/houndLook';
+import { tierOf } from '../leagues/leaguesApi';
+import { hoursSince } from '../fasting/fastingApi';
+import { leftText } from '../fasting/fasting';
 import { CustomizeTodaySheet } from '../home/CustomizeTodaySheet';
 import { NoticeSlot, NoticeTurn } from '../components/NoticeSlot';
 import { TodayFastingCard, TodayTopPager } from '../home/TodayFastingCard';
@@ -1596,7 +1604,11 @@ export function HomeScreen({
   const [nudges, setNudges] = useState<ReceivedNudge[]>([]);
   const [nudgesDismissedAt, setNudgesDismissedAt] = useState<string | null>(null);
   // Which tile's sheet is open (TodayTiles.tsx).
-  const [openTile, setOpenTile] = useState<'goals' | 'water' | 'needs' | 'challenges' | 'week' | 'customize' | null>(null);
+  const [openTile, setOpenTile] = useState<'goals' | 'water' | 'needs' | 'challenges' | 'week' | 'customize' | 'yard' | null>(null);
+  // Today as your hound's yard (0441): what's open from the yard.
+  const [yardFocus, setYardFocus] = useState<YardKey | null>(null);
+  const todayView = useTodayView(user?.id);
+  const yardOn = HAS_3D && todayView.view === 'yard';
   // Goals or Fasting across the top, for people who fast (remembered on
   // this phone; swipe between them).
   const [topCard, setTopCard] = useTodayTopCard();
@@ -3667,6 +3679,10 @@ export function HomeScreen({
   const forcedOpen = new Set<CollapsibleSection>(
     tourOn ? ['hound', 'move', 'games'] : (wnCandidate?.steps ?? []).flatMap((st) => (st.key.startsWith('games') ? ['games' as const] : st.key === 'board' ? ['move' as const] : [])),
   );
+  // In the yard, the section a tap opened shows open in its sheet.
+  if (yardFocus === 'hound') forcedOpen.add('hound');
+  if (yardFocus === 'board') forcedOpen.add('move');
+  if (yardFocus === 'games') forcedOpen.add('games');
   const isOpen = (k: CollapsibleSection) => forcedOpen.has(k) || sections.open(k);
   const kennelTrail =
     kennel && trailState.open && trailState.st ? (
@@ -3808,7 +3824,10 @@ export function HomeScreen({
 
   // Leaving Today from inside a sheet closes the sheet first, so it isn't
   // still open on the way back.
-  const closeTile = useCallback(() => setOpenTile(null), []);
+  const closeTile = useCallback(() => {
+    setOpenTile(null);
+    setYardFocus(null);
+  }, []);
   const sheetGoTab: typeof onGoTab = (tab) => {
     setOpenTile(null);
     onGoTab(tab);
@@ -4165,149 +4184,8 @@ export function HomeScreen({
     </View>
   );
 
-  return (
-    <HolidayProvider enabled={extras.holiday} onHide={hideHoliday}>
-    <View style={{ flex: 1 }}>
-      {sharing && <ShareSheet content={sharing} onClose={() => setSharing(null)} />}
-      {kennel && <WidgetHound kennel={kennel} />}
-      {/* Offline mode (0271): no connection, or things waiting to sync. */}
-      {/* One notice at a time (the streamlining): the most important
-          that wants to show, then the next once it goes. */}
-      <NoticeSlot>
-      <OfflineStrip cacheKeys={['fasting:my', 'logged:mine', 'move:my']} />
-      <UpdateReadyBanner />
-      {/* Admin's maintenance window (0190), from a few hours before:
-          above the announcement banner. */}
-      <MaintenanceHeadsUp />
-      {/* Health has shown no steps for days: Hound probably can't read
-          them (Steps off for Hound in Health). Says how to fix it. */}
-      <HealthZeroBanner />
-      <NoticeTurn id="announcement" show={!!announcementBar}>
-        {announcementBar}
-      </NoticeTurn>
-      </NoticeSlot>
-      {/* The theme's snow, leaves or confetti, behind Today's cards so it
-          falls in the gaps and never over their words (Steve, Dec 2026: snow
-          over "0 of 2 goals" and Water's cups). */}
-      <View style={{ flex: 1 }}>
-      <HolidayParticles />
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.container}
-        // Today scrolls while a tour shows: the dimming and the tip are in
-        // the scroll with the part they point at, so they move together, and
-        // a tip that ends up off screen can always be scrolled to (a stuck
-        // tour, Dec 2026: Today wouldn't move and only a tab got away).
-        onContentSizeChange={(w, h) => setScrollSize({ w, h })}
-      >
-      {/* A holiday theme (0184), when one's on: its countdown and garland
-          across the top. Decoration only; nothing moves. */}
-      <HolidayHeader />
-      {/* The Move board's morning check-in (0359): first, until collected. */}
-      {checkin && !checkin.collected && !freshStart && (
-        <View onLayout={tourMark('board', false)}>
-          <MoveBoardMorning state={checkin} collecting={collecting} onCollect={collectCheckin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
-        </View>
-      )}
-      {/* The day in one sentence (version A), above everything. */}
-      {/* Not for a new account (Steve, Nov 2026: "totally confusing for
-          someone's first time"): the line waits until the first week's
-          seven days are over, even if its steps were done on day 1, and
-          while You're in shows. */}
-      {extras.one_line && starterChecked && !inFirstWeek && !youreIn?.show && (
-        <TodayLine input={lineInput} lead={houndLead} onLink={onLineLink} />
-      )}
-      {/* A new account's Global challenges (0222): "You're in", with
-          Leave and Undo, until Got it. Where the Global challenges sit. */}
-      {youreIn?.show && youreIn.challenges.length > 0 && (
-        <YoureInCard
-          card={youreIn}
-          waiting={new Map(pendingActions.map((a) => [a.challengeId, a.label.replace(` in ${a.challengeName}`, '').replace(/ in the [A-Z][\w’' -]+$/, '')]))}
-          onLeave={(c) => leaveYoureIn(c.id)}
-          onUndo={(c) => undoYoureIn(c.id)}
-          onGotIt={dismissYoureIn}
-          onOpen={(c) => onOpenChallenge(c.id)}
-        />
-      )}
-      {/* Try this (0281): Global challenges one at a time, as an
-          invitation, kinds you haven't played first. In You're in's
-          place once that's done; steps aside while you're in two Globals,
-          for the day after Not now, and for a week after three. The full
-          list is on Challenges → Join. */}
-      {showTryThis && (
-        <TryThisCard
-          starterStep={
-            starterGlobalNext && starter
-              ? { n: starter.steps.filter((x) => !x.skipped).findIndex((x) => x.id === 'global') + 1, of: starter.steps.filter((x) => !x.skipped).length }
-              : null
-          }
-          challenges={tryList}
-          joiningId={joiningGlobalId}
-          onJoin={(c) => {
-            noteTodayTap('try_join');
-            if (c.kind === 'slots') setSlotsPreview(c);
-            else joinGlobal(c);
-          }}
-          onOpen={(c) => {
-            noteTodayTap('try_open');
-            onOpenChallenge(c.id);
-          }}
-          onNotNow={tryNotNow}
-          onSeen={() => {
-            const day = localDayKey(new Date());
-            if (trySeen.current === day) return;
-            trySeen.current = day;
-            noteTodayTap('try_seen');
-          }}
-        />
-      )}
-      {slotsPreview && (
-        <SlotsJoinSheet
-          challengeId={slotsPreview.id}
-          name={slotsPreview.name}
-          when={globalTimingLine(slotsPreview)}
-          joining={joiningGlobalId === slotsPreview.id}
-          onJoin={() => {
-            const c = slotsPreview;
-            setSlotsPreview(null);
-            joinGlobal(c);
-          }}
-          onClose={() => setSlotsPreview(null)}
-        />
-      )}
-
-      {/* Needs you (Dec 2026, Inv1): above Your day while something waits. */}
-      {needsCardOn && <NeedsYouCard
-          rows={needsRows}
-          onNotNow={needsNotNow.notNow}
-          onHide={(key) => needsHidden.hide(key, needsYou.map((n) => n.key))}
-        />}
-
-      {setupOpen && (
-        <GoalSetupCard
-          canDismiss
-          onDone={() => setSetupOpen(false)}
-          onMoreOptions={() => {
-            setSetupOpen(false);
-            onGoTab('goals');
-          }}
-        />
-      )}
-
-      {/* Today as tiles (TodayTiles.tsx): goals across the top, then your
-          hound, what needs you, your challenges and last week. Each opens
-          a sheet with the full cards. Testers found the long stack of
-          cards too much at once. */}
-      <View
-        style={tileGrid}
-        onLayout={(e) => {
-          tourGrid.current = { x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y };
-          placeTour();
-        }}
-      >
-        {!setupOpen && goalProgress && (
-          <View onLayout={tourMark('day', true)}>
-          {(() => {
+  // Your day, in Classic's grid or the yard's sheet.
+  const yourDayBlock = !setupOpen && goalProgress ? (() => {
             // Your day (the streamlining): Steps & workouts, Fasting and
             // Move side by side, in place of the Goals tile and the Fasting
             // tile. Fasting shows for people who fast or ticked it; Move for
@@ -4435,7 +4313,216 @@ export function HomeScreen({
                 pages={pages.map((p) => p.node)}
               />
             );
-          })()}
+          })() : null;
+
+  // Today as your hound's yard (0441): the four parts as things in the yard,
+  // Your day over the sky and one action under it. 3D builds only, picked in
+  // Customize Today or from the tour.
+  const yardBlock = (() => {
+    if (!yardOn) return null;
+    const stepG = goalProgress?.find((g) => g.goal.metric === 'steps' && g.goal.period === 'day') ?? null;
+    const steps0 = snap?.stepsToday ?? 0;
+    const target = stepG?.goal.target ?? 10000;
+    const rings: YardRing[] = [
+      { frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target.toLocaleString()}` },
+    ];
+    const o = fasting?.open ?? null;
+    if (o) {
+      const fh = hoursSince(o.startedAt, fastNow);
+      rings.push({ frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh), small: fh >= o.goalHours ? 'fasted' : 'left' });
+    } else if (fastingPillar(fasting, myUses)) {
+      rings.push({ frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
+    }
+    if (movePts !== null) {
+      const total = steps0 + movePts;
+      rings.push({ frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'Move pts' });
+    }
+    const done = (goalProgress ?? []).filter((g) => g.goal.period === 'day' && g.done).length;
+    const daily = (goalProgress ?? []).filter((g) => g.goal.period === 'day').length;
+    const lg = league?.on ? tierOf(league.tier) : null;
+    const moodWord = kennel ? { happy: 'happy', okay: 'doing okay', hungry: 'hungry', sleepy: 'sleepy' }[kennel.mood] ?? null : null;
+    const firstTurn = turnGroups[0];
+    return (
+      <TodayYard
+        look={houndLookOf(kennel)}
+        name={kennel?.name ?? 'Your hound'}
+        mood={moodWord}
+        hungry={kennel?.mood === 'hungry'}
+        rings={rings}
+        goalsLine={daily ? `${done} of ${daily} goals today` : 'Your day'}
+        place={checkin?.today?.place ?? null}
+        people={checkin?.today?.people ?? null}
+        leagueName={lg?.name ?? null}
+        leagueColor={lg?.color ?? null}
+        turns={turnGroups.length}
+        running={activeCount}
+        nextGame={firstTurn ? (turnGroups.length > 1 ? `${firstTurn.challengeName}, then ${turnGroups.length - 1} more` : firstTurn.challengeName) : null}
+        needs={needsRows}
+        focused={yardFocus}
+        onOpen={(k) => {
+          if (k === 'pair') return onOpenAction(['PairStreaks', undefined]);
+          if (k === 'train') return onOpenAction(['Train', undefined]);
+          setYardFocus(k);
+          setOpenTile('yard');
+        }}
+        onPlayTurns={playTurns}
+        onRecord={() => onOpenAction(['Record', undefined])}
+        onMoreNeeds={() => setOpenTile('needs')}
+      />
+    );
+  })();
+  // The yard's tour (0441): on the next open once Admin's tour switch is on,
+  // one pop-up an open like What's new, never on the quiet first day.
+  const yardTourOn =
+    HAS_3D && todayView.tour && !yardOn && tourChecked && !tourOn && !wnCandidate && !freshStart && !youreIn?.show && openTile === null && whatsNewTurn('yard-tour');
+  useEffect(() => {
+    if (yardTourOn) markWhatsNewShown('yard-tour');
+  }, [yardTourOn]);
+
+  return (
+    <HolidayProvider enabled={extras.holiday} onHide={hideHoliday}>
+    <View style={{ flex: 1 }}>
+      {sharing && <ShareSheet content={sharing} onClose={() => setSharing(null)} />}
+      {kennel && <WidgetHound kennel={kennel} />}
+      {/* Offline mode (0271): no connection, or things waiting to sync. */}
+      {/* One notice at a time (the streamlining): the most important
+          that wants to show, then the next once it goes. */}
+      <NoticeSlot>
+      <OfflineStrip cacheKeys={['fasting:my', 'logged:mine', 'move:my']} />
+      <UpdateReadyBanner />
+      {/* Admin's maintenance window (0190), from a few hours before:
+          above the announcement banner. */}
+      <MaintenanceHeadsUp />
+      {/* Health has shown no steps for days: Hound probably can't read
+          them (Steps off for Hound in Health). Says how to fix it. */}
+      <HealthZeroBanner />
+      <NoticeTurn id="announcement" show={!!announcementBar}>
+        {announcementBar}
+      </NoticeTurn>
+      </NoticeSlot>
+      {/* The theme's snow, leaves or confetti, behind Today's cards so it
+          falls in the gaps and never over their words (Steve, Dec 2026: snow
+          over "0 of 2 goals" and Water's cups). */}
+      <View style={{ flex: 1 }}>
+      <HolidayParticles />
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.container}
+        // Today scrolls while a tour shows: the dimming and the tip are in
+        // the scroll with the part they point at, so they move together, and
+        // a tip that ends up off screen can always be scrolled to (a stuck
+        // tour, Dec 2026: Today wouldn't move and only a tab got away).
+        onContentSizeChange={(w, h) => setScrollSize({ w, h })}
+      >
+      {/* A holiday theme (0184), when one's on: its countdown and garland
+          across the top. Decoration only; nothing moves. */}
+      <HolidayHeader />
+      {/* The Move board's morning check-in (0359): first, until collected. */}
+      {checkin && !checkin.collected && !freshStart && (
+        <View onLayout={tourMark('board', false)}>
+          <MoveBoardMorning state={checkin} collecting={collecting} onCollect={collectCheckin} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+        </View>
+      )}
+      {/* The day in one sentence (version A), above everything. */}
+      {/* Not for a new account (Steve, Nov 2026: "totally confusing for
+          someone's first time"): the line waits until the first week's
+          seven days are over, even if its steps were done on day 1, and
+          while You're in shows. */}
+      {extras.one_line && starterChecked && !inFirstWeek && !youreIn?.show && (
+        <TodayLine input={lineInput} lead={houndLead} onLink={onLineLink} />
+      )}
+      {/* A new account's Global challenges (0222): "You're in", with
+          Leave and Undo, until Got it. Where the Global challenges sit. */}
+      {youreIn?.show && youreIn.challenges.length > 0 && (
+        <YoureInCard
+          card={youreIn}
+          waiting={new Map(pendingActions.map((a) => [a.challengeId, a.label.replace(` in ${a.challengeName}`, '').replace(/ in the [A-Z][\w’' -]+$/, '')]))}
+          onLeave={(c) => leaveYoureIn(c.id)}
+          onUndo={(c) => undoYoureIn(c.id)}
+          onGotIt={dismissYoureIn}
+          onOpen={(c) => onOpenChallenge(c.id)}
+        />
+      )}
+      {/* Try this (0281): Global challenges one at a time, as an
+          invitation, kinds you haven't played first. In You're in's
+          place once that's done; steps aside while you're in two Globals,
+          for the day after Not now, and for a week after three. The full
+          list is on Challenges → Join. */}
+      {showTryThis && (
+        <TryThisCard
+          starterStep={
+            starterGlobalNext && starter
+              ? { n: starter.steps.filter((x) => !x.skipped).findIndex((x) => x.id === 'global') + 1, of: starter.steps.filter((x) => !x.skipped).length }
+              : null
+          }
+          challenges={tryList}
+          joiningId={joiningGlobalId}
+          onJoin={(c) => {
+            noteTodayTap('try_join');
+            if (c.kind === 'slots') setSlotsPreview(c);
+            else joinGlobal(c);
+          }}
+          onOpen={(c) => {
+            noteTodayTap('try_open');
+            onOpenChallenge(c.id);
+          }}
+          onNotNow={tryNotNow}
+          onSeen={() => {
+            const day = localDayKey(new Date());
+            if (trySeen.current === day) return;
+            trySeen.current = day;
+            noteTodayTap('try_seen');
+          }}
+        />
+      )}
+      {slotsPreview && (
+        <SlotsJoinSheet
+          challengeId={slotsPreview.id}
+          name={slotsPreview.name}
+          when={globalTimingLine(slotsPreview)}
+          joining={joiningGlobalId === slotsPreview.id}
+          onJoin={() => {
+            const c = slotsPreview;
+            setSlotsPreview(null);
+            joinGlobal(c);
+          }}
+          onClose={() => setSlotsPreview(null)}
+        />
+      )}
+
+      {/* Needs you (Dec 2026, Inv1): above Your day while something waits. */}
+      {needsCardOn && !yardOn && <NeedsYouCard
+          rows={needsRows}
+          onNotNow={needsNotNow.notNow}
+          onHide={(key) => needsHidden.hide(key, needsYou.map((n) => n.key))}
+        />}
+
+      {setupOpen && (
+        <GoalSetupCard
+          canDismiss
+          onDone={() => setSetupOpen(false)}
+          onMoreOptions={() => {
+            setSetupOpen(false);
+            onGoTab('goals');
+          }}
+        />
+      )}
+
+      {/* Today as tiles (TodayTiles.tsx): goals across the top, then your
+          hound, what needs you, your challenges and last week. Each opens
+          a sheet with the full cards. Testers found the long stack of
+          cards too much at once. */}
+      <View
+        style={tileGrid}
+        onLayout={(e) => {
+          tourGrid.current = { x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y };
+          placeTour();
+        }}
+      >
+        {yardBlock}
+        {!yardOn && !setupOpen && goalProgress && (
+          <View onLayout={tourMark('day', true)}>
+          {yourDayBlock}
           </View>
         )}
         {starter?.show && (
@@ -4448,6 +4535,8 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
+        {/* In the yard, these are things in it (0441). */}
+        {!yardOn && (<>
         {/* Pair streaks (0439): you and a friend, only once you're in one. */}
         <PairToday onOpen={() => onOpenAction(['PairStreaks', undefined])} open={sections.open('pair')} onToggle={() => sections.toggle('pair')} />
         {/* Ideas for Hound (0438): your idea shipping, else the monthly question. */}
@@ -4481,6 +4570,7 @@ export function HomeScreen({
             <React.Fragment key="games">{gamesSection}</React.Fragment>
           ),
         )}
+        </>)}
         {/* Two to a row, in rows of their own: a wrapping row let a tile
             with long text take the whole width on some phones. */}
         {smallTiles
@@ -4516,7 +4606,7 @@ export function HomeScreen({
         />
       )}
 
-      {!kennelTrail && !houndOnTop && houndStrip && <View onLayout={tourMark('hound', false)}>{houndStrip}</View>}
+      {!yardOn && !kennelTrail && !houndOnTop && houndStrip && <View onLayout={tourMark('hound', false)}>{houndStrip}</View>}
 
       {/* Customize Today (0278): the extras, off until turned on. */}
       <Pressable
@@ -4531,13 +4621,13 @@ export function HomeScreen({
         <Text style={styles.customizeText}>Customize Today ›</Text>
       </Pressable>
 
-      {tourShowing && tourRect && (
+      {!yardOn && tourShowing && tourRect && (
         <TodayTour steps={tourSteps} at={tourAt} rect={tourRect} contentW={scrollSize.w} contentH={scrollSize.h} kennel={kennel} onNext={tourNext} onSkip={tourSkip} />
       )}
-      {wnShowing && wnRect && wnTour?.onTabs && (
+      {!yardOn && wnShowing && wnRect && wnTour?.onTabs && (
         <TabsTour steps={wnTour.steps} at={wnAt} rect={wnRect} kennel={kennel} onNext={wnNext} onSkip={() => wnFinish('skip')} />
       )}
-      {wnShowing && wnRect && !wnTour?.onTabs && (
+      {!yardOn && wnShowing && wnRect && !wnTour?.onTabs && (
         <TodayTour
           badge="New on Today"
           steps={wnSteps}
@@ -4554,6 +4644,29 @@ export function HomeScreen({
     </View>
     {/* Play your turns (0279): back from one game, the next. */}
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
+    {openTile === 'yard' && yardFocus && (
+      <TileSheet
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training' }[yardFocus]}
+        onClose={closeTile}
+      >
+        {yardFocus === 'day'
+          ? yourDayBlock
+          : yardFocus === 'board'
+            ? moveBoard ?? <Text style={{ color: colors.text }}>Collect this morning's check-in to see today's board.</Text>
+            : yardFocus === 'games'
+              ? gamesSection
+              : kennelTrail ?? houndStrip}
+      </TileSheet>
+    )}
+    {yardTourOn && (
+      <YardTour
+        name={kennel?.name ?? 'Your hound'}
+        look={houndLookOf(kennel)}
+        onAnswer={(a) => {
+          setTodayView(a === 'yes' ? 'yard' : 'classic', a).catch(() => {});
+        }}
+      />
+    )}
     {openTile === 'goals' && goalProgress && (
       <TileSheet title="Goals" onClose={closeTile}>
         <GoalsSheet

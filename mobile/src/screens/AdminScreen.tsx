@@ -112,6 +112,7 @@ import { ServerSpeedAdminCard } from '../components/ServerSpeedAdminCard';
 import { EmailAdminCard, emailSummary } from '../components/EmailAdminCard';
 import { IdeasAdminCard } from '../ideas/IdeasAdminCard';
 import { ideasSummary } from '../ideas/ideasApi';
+import { YardAdminCard, yardSummary } from '../yard3d/YardAdminCard';
 import { PairAdminCard } from '../pairs/PairAdminCard';
 import { pairsSummary } from '../pairs/pairsApi';
 import { LeagueAdminCard } from '../leagues/LeagueAdminCard';
@@ -469,6 +470,7 @@ export function AdminScreen({
   const [serverSpeedLine, setServerSpeedLine] = useState<string | null>(null);
   const [emailLine, setEmailLine] = useState<string | null>(null);
   const [ideasLine, setIdeasLine] = useState<string | null>(null);
+  const [yardLine, setYardLine] = useState<string | null>(null);
   const [pairsLine, setPairsLine] = useState<string | null>(null);
   const [leagueLine, setLeagueLine] = useState<string | null>(null);
   const [clubsTabLine, setClubsTabLine] = useState<string | null>(null);
@@ -1432,6 +1434,9 @@ export function AdminScreen({
                   <AdminFold title="Daily reasons to open Hound" summary={dailyReasonsLine ?? 'The Move board check-in and its pushes'}>
                     <DailyReasonsAdminCard onChanged={(o) => setDailyReasonsLine(dailyReasonsSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Today as your hound's yard" summary={yardLine ?? 'Who picks the yard, the tour, what they tap'}>
+                    <YardAdminCard onLoaded={(o) => setYardLine(yardSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Ideas for Hound" summary={ideasLine ?? 'What people suggest and heart; approve and label them on Publish → Ideas'}>
                     <IdeasAdminCard part="overview" onLoaded={(o) => setIdeasLine(ideasSummary(o))} />
                   </AdminFold>
@@ -1823,6 +1828,8 @@ export function AdminScreen({
                 />
                 {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
                 {publishTab === 'daily' && <DailyReasonsAdminCard editable />}
+                {/* Today as your hound's yard (0441): in Customize Today, and the tour on next open. */}
+                {publishTab === 'daily' && <YardAdminCard editable />}
                 {/* Ideas for Hound (0438): approve, label, reply, ship; the monthly question. */}
                 {publishTab === 'ideas' && <IdeasAdminCard part="publish" />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}

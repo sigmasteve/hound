@@ -16,6 +16,9 @@ import { HOLIDAY_THEMES } from '../holiday/holidays';
 import { reloadHolidayTheme } from '../holiday/HolidayContext';
 import { localDayKey } from '../water/water';
 import { audienceText } from '../regional/countries';
+import { useAuth } from '../auth/AuthContext';
+import { HAS_3D } from '../health/nativeBuild';
+import { setTodayView, useTodayView, type TodayView } from '../yard3d/todayView';
 
 // Customize Today (0278): the extras Today can show, each off until it's
 // turned on, saved for the account. The three parts of Your day follow
@@ -29,6 +32,9 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
   const [saving, setSaving] = useState<TodayExtra | null>(null);
   const tileStyle = useGoalsTileStyle();
   const water = useWater();
+  const { user } = useAuth();
+  const view = useTodayView(user?.id);
+  const [viewSaving, setViewSaving] = useState(false);
 
   const flip = (id: TodayExtra, on: boolean) => {
     setSaving(id);
@@ -39,6 +45,32 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
 
   return (
     <View style={{ gap: 12 }}>
+      {/* Today's view (0441): Classic or your hound's yard. First, so the yard
+          is easy to leave (Steve: "a switch at the top of Customize Today to
+          go back to the original view"). Shown on a 3D build once Admin opens
+          it, or to admins and test accounts before. */}
+      {HAS_3D && (view.canPick || view.view === 'yard') ? (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.label}>Today’s view</Text>
+          <SegmentedControl<TodayView>
+            options={[
+              { value: 'yard', label: 'Your hound’s yard' },
+              { value: 'classic', label: 'Classic' },
+            ]}
+            value={view.view}
+            onChange={(v) => {
+              if (viewSaving || v === view.view) return;
+              setViewSaving(true);
+              setTodayView(v)
+                .catch((e) => Alert.alert('Today’s view', e instanceof Error ? e.message : 'Couldn’t save that.'))
+                .finally(() => setViewSaving(false));
+            }}
+          />
+          <Text style={styles.detail}>
+            {view.view === 'yard' ? 'Everything on one screen: tap a thing in the yard to open it.' : 'Your day and the sections under it, as before.'}
+          </Text>
+        </View>
+      ) : null}
       <View style={{ gap: 6 }}>
         <Text style={styles.label}>Look</Text>
         <SegmentedControl<'dark' | 'light'>
