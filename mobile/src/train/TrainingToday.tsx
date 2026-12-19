@@ -32,6 +32,7 @@ export function TrainingToday({
   onSetup,
   open = true,
   onToggle,
+  inYard = false,
 }: {
   onOpen: () => void;
   onRecord: () => void;
@@ -42,6 +43,9 @@ export function TrainingToday({
   // it with a flag, red #1, or something indicating to open it up").
   open?: boolean;
   onToggle?: () => void;
+  // Under the yard, a running plan is the shoes on the driveway (Steve, Dec
+  // 2026), so only the ask to pick a race (and a finished plan) shows here.
+  inYard?: boolean;
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -94,6 +98,7 @@ export function TrainingToday({
     );
   }
   if (!s?.plan || !t) return null;
+  if (inYard && s.plan.status !== 'done') return null;
   const p = s.plan;
   const c = sectionColor('day', mode);
   const done = p.status === 'done';
