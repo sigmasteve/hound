@@ -1,6 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { reportLaunch } from './launchReport';
+import { touchLastActive } from '../notifications/supabaseNotifications';
+import { watchForegroundActive } from './foregroundActive';
 import { MisconfiguredScreen } from '../components/MisconfiguredScreen';
 import * as mockAuth from './mockAuth';
 import * as supabaseAuth from './supabaseAuth';
@@ -104,12 +107,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // per app launch. Never blocks or surfaces an error: a failed write
   // here shouldn't stop anyone from using the app, it just means today's
   // reminder job won't see this open.
+  // Only while Hound is on screen, never for a background launch (iOS's
+  // hourly sync, a location task), and again on every return to the front:
+  // see foregroundActive.ts.
   useEffect(() => {
     if (!isSupabaseConfigured || !user) return;
+    const id = user.id;
     // One profile update: last active, the app version and install
     // source for Admin, the push setting and the time zone. Then it
     // registers this phone for push once notifications are allowed.
-    reportLaunch(user.id);
+    return watchForegroundActive(
+      AppState,
+      () => reportLaunch(id),
+      () => touchLastActive(id).catch(() => {}),
+    );
   }, [user?.id]);
 
   // Every method re-throws whatever the backend rejects with, so screens
