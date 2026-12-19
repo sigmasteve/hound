@@ -4379,6 +4379,8 @@ export function HomeScreen({
         name={kennel?.name ?? 'Your hound'}
         mood={moodWord}
         hungry={kennel?.mood === 'hungry'}
+        steps={steps0}
+        movePts={movePts ?? 0}
         rings={rings}
         goalsLine={daily ? `${done} of ${daily} goals today` : 'Your day'}
         place={checkin?.today?.place ?? null}

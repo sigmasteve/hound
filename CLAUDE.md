@@ -3122,6 +3122,27 @@ board's blue.
   wearable or house gets its 3D shape there too. The rest of the Kennel's yard
   items stay in the Kennel for now (Steve: "Ideally speaking, B is the target":
   everything; the bowl and toy restyling the yard's own are next).
+- Your hound lives in the yard (Steve, Dec 2026: "make the yard feel alive,
+  since no Hound/Dog ever sits/stands in one place ... having the dog, hound/nag
+  the user is also a good thing"; option A, moments from your own day, plus
+  wandering): `yard3d/houndLife.ts` (`HoundLife`, a queue of go / do tasks over
+  the hound's rig, poses sit, lie, sniff, drink, bow, beg) and
+  `yard3d/useHoundLife.ts` (the facts, worked out on the phone). Any time it
+  wanders between the garden, the bowl, the ball and the doghouse door (sniff,
+  scratch, nap, sit and watch you; a weighted pick that never repeats). The
+  moments: hello on the day's first look (`hound.yard.hello`), zoomies at the
+  step goal once a day (`hound.yard.zoomies`), out of the yard while a walk
+  records and back with a stick, muddy with the tub out by the bath rule (0169:
+  muddy and not bathed), and the ball nosed toward the hoop with turns waiting.
+  Nags are body language only (Steve: "I like the nagging staying body language
+  only"): hungry begs, an afternoon short of steps sits with its leash, water
+  behind the day noses the bowl. At night it sleeps at its spot, and steps or
+  Move points going up (a workout done or synced) wake it for 40 s, then back to
+  sleep (Steve: "default asleep, but if a workout is done or sync'd, the hound
+  wakes up, moves around and goes back to sleep"). Its label stays at its spot by
+  the doghouse (Steve's pick) and its keep-out box is that spot; its line says
+  "out with you" or "muddy". Reduce Motion keeps it still. The opt-in tour's
+  second step shows it (zoomies). Only the picture: no server change.
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
   `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
   on the opt-in tour, and also a switch for just having it in customize today. I

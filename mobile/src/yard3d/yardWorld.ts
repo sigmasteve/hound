@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { drawSign } from '../components/lanes/ledBoard';
 import type { HoundLook } from '../fetchTrail/trailLooks';
+import { HoundLife, type LifeFacts, type LifeSpots } from './houndLife';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
 import { barkTint, boxMats, boxUV, brick, concrete, faceMat, groundTint, leafTint, tintTex, woodTint } from '../three/texKit';
 import { buildGarden, gardenKey, type GardenPlot3D } from './garden3d';
@@ -56,6 +57,9 @@ export interface YardFacts {
   outfit?: HoundOutfit | null;
   house?: string | null;
   garden?: (GardenPlot3D | null)[] | null;
+  // The hound's life in the yard (houndLife.ts): wandering, moments from your
+  // day and its nags. Missing: it stands at its spot as before.
+  life?: LifeFacts | null;
 }
 
 // Where the camera rests, and where it goes for each thing.
@@ -83,6 +87,24 @@ const HEART_AT: [number, number, number] = [-9, 1.6, 13];
 // The water bowl, out in front of your hound so its chip sits over it, clear
 // of Your hound's label.
 const BOWL_AT: [number, number, number] = [3.6, 0, 3];
+// The hound's own spot, and the tub that comes out when it's muddy.
+const HOME = new THREE.Vector3(-2.5, 0, 5);
+const TUB_AT: [number, number, number] = [-7.2, 0, 9];
+// Where the hound goes for each thing in the yard (houndLife.ts), all in view
+// of the resting camera.
+const SPOTS: LifeSpots = {
+  home: { p: HOME, face: 0.55 },
+  bowl: { p: new THREE.Vector3(BOWL_AT[0] - 2.7, 0, BOWL_AT[2] + 0.3), face: Math.PI / 2 },
+  garden: { p: new THREE.Vector3(3.4, 0, -9.3), face: Math.PI },
+  ball: { p: new THREE.Vector3(5.9, 0, 0.6), face: 1.9 },
+  door: { p: new THREE.Vector3(-8.7, 0, -3.6), face: 0.35 },
+  gate: { p: new THREE.Vector3(-8.5, 0, 3.5), face: 0.6 },
+  out: new THREE.Vector3(-23, 0, -9),
+  tub: { p: new THREE.Vector3(TUB_AT[0] + 2.8, 0, TUB_AT[2] + 0.4), face: 0 },
+  front: new THREE.Vector3(-1, 0, 13),
+  lawn: { x0: -7, x1: 6.5, z0: -7, z1: 12 },
+  cam: REST.pos,
+};
 // Where each thing's label points: the top of the thing, so the label sits
 // just over it.
 const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
@@ -146,6 +168,10 @@ export class YardWorld {
   private gardenKey = '';
   private hound: Hound3D | null = null;
   private houndKey = '';
+  private life: HoundLife | null = null;
+  private ball!: THREE.Mesh;
+  private ballX = 0;
+  private tub = new THREE.Group();
   private friend: Hound3D;
   private shoes = new THREE.Group();
   // The heart fills from the bottom (fill 0..1 of its height).
@@ -336,6 +362,8 @@ export class YardWorld {
     // staging review, Dec 2026: "a hoop on the wall with no pole").
     hoop.position.x = -1.4;
     ball.position.x += 1.4;
+    this.ball = ball;
+    this.ballX = ball.position.x;
     const steel = std('#5d646c', 0.5);
     for (const y of [11, 13]) {
       const strut = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.18), steel);
@@ -426,6 +454,43 @@ export class YardWorld {
     this.bowlG.userData.key = 'water';
     this.things.set('water', this.bowlG);
     this.root.add(this.bowlG);
+
+    // The tub: out by the hound's spot when it's come home muddy (the
+    // Kennel's bath day). A tap is your hound's (the bath is in the Kennel).
+    const enamel = new THREE.MeshStandardMaterial({ color: '#f3f1ec', roughness: 0.3, side: THREE.DoubleSide });
+    const tubBody = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.82, 1.1, 32, 1, true), enamel);
+    tubBody.scale.set(1.7, 1, 1);
+    tubBody.position.y = 0.95;
+    const tubRim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 8, 36), enamel);
+    tubRim.rotation.x = Math.PI / 2;
+    tubRim.scale.set(1.7, 1, 1);
+    tubRim.position.y = 1.5;
+    const tubBase = new THREE.Mesh(new THREE.CircleGeometry(0.82, 28), enamel);
+    tubBase.rotation.x = -Math.PI / 2;
+    tubBase.scale.set(1.7, 1, 1);
+    tubBase.position.y = 0.42;
+    const suds = new THREE.Mesh(new THREE.CircleGeometry(0.95, 28), new THREE.MeshStandardMaterial({ color: '#cfe8f7', roughness: 0.4 }));
+    suds.rotation.x = -Math.PI / 2;
+    suds.scale.set(1.68, 1, 1);
+    suds.position.y = 1.32;
+    this.tub.add(tubBody, tubRim, tubBase, suds);
+    const brass = std('#c9a24a', 0.35);
+    for (const [x, z] of [[-1.25, -0.5], [-1.25, 0.5], [1.25, -0.5], [1.25, 0.5]]) {
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), brass);
+      foot.position.set(x, 0.2, z);
+      this.tub.add(foot);
+    }
+    for (let i = 0; i < 7; i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.2 + (i % 3) * 0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, transparent: true, opacity: 0.9 }));
+      b.position.set(-1.1 + i * 0.36, 1.45 + (i % 2) * 0.15, Math.sin(i * 1.7) * 0.4);
+      this.tub.add(b);
+    }
+    this.tub.position.set(...TUB_AT);
+    this.tub.rotation.y = 0.2;
+    this.tub.traverse((o) => (o.castShadow = true));
+    this.tub.userData.key = 'hound';
+    this.tub.visible = false;
+    this.root.add(this.tub);
 
     // The heart on its stake at the front left: Breathless minutes.
     const hs = new THREE.Shape();
@@ -575,6 +640,16 @@ export class YardWorld {
       this.hound.g.rotation.y = 0.55;
       this.hound.g.userData.key = 'hound';
       this.root.add(this.hound.g);
+      this.life = new HoundLife(this.hound, SPOTS);
+    }
+    this.tub.visible = !!f.life?.muddy;
+    const lifeOn = !!f.life?.on;
+    if (this.life && f.life) this.life.set({ ...f.life, on: lifeOn, night: f.time === 'night' });
+    if (this.hound && !lifeOn) {
+      // Still (less motion, or asleep): back at its spot, seen as before.
+      this.hound.g.visible = true;
+      this.hound.g.position.copy(HOME);
+      this.hound.g.rotation.y = 0.55;
     }
     this.friend.g.visible = f.pair;
     this.shoes.visible = f.train;
@@ -646,15 +721,18 @@ export class YardWorld {
     const cam = this.camera;
     if (!cam || !this.w || !this.h) return [];
     const objs: THREE.Object3D[] = [this.boardBox, this.bowlG, this.sign];
-    if (this.hound) objs.push(this.hound.g);
+    if (this.tub.visible) objs.push(this.tub);
     if (this.shoes.visible) objs.push(this.shoes);
     if (this.friend.g.visible) objs.push(this.friend.g);
     if (this.heart.visible) objs.push(this.heart);
     const out: { left: number; top: number; w: number; h: number }[] = [];
     const box = new THREE.Box3();
     const v = new THREE.Vector3();
-    for (const o of objs) {
-      box.setFromObject(o);
+    // The hound by its spot, wherever it's wandered: the labels stay put.
+    const homeBox = new THREE.Box3(new THREE.Vector3(HOME.x - 1.6, 0, HOME.z - 1.6), new THREE.Vector3(HOME.x + 1.6, 4, HOME.z + 1.6));
+    for (const o of [...objs, null]) {
+      if (o) box.setFromObject(o);
+      else box.copy(homeBox);
       if (box.isEmpty()) continue;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let i = 0; i < 8; i++) {
@@ -673,7 +751,7 @@ export class YardWorld {
     const cam = this.camera;
     if (!cam || !this.w || !this.h || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     this.raycaster.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), cam);
-    const objs = [...this.things.values(), ...(this.hound ? [this.hound.g] : [])].filter((o) => o.visible);
+    const objs = [...this.things.values(), this.tub, ...(this.hound ? [this.hound.g] : [])].filter((o) => o.visible);
     const hits = this.raycaster.intersectObjects(objs, true);
     for (const hit of hits) {
       let o: THREE.Object3D | null = hit.object;
@@ -698,6 +776,8 @@ export class YardWorld {
   // Move the camera to a thing, or back (null).
   focus(key: YardKey | null) {
     const target = key ? FOCUS[key] : REST;
+    // The hound comes back to its spot to be looked at.
+    if (key === 'hound') this.life?.summon();
     this.from = { pos: this.camPos.clone(), look: this.camLook.clone() };
     this.to = { pos: target.pos.clone(), look: target.look.clone() };
     this.moveT = 0;
@@ -733,7 +813,15 @@ export class YardWorld {
     camera.position.copy(this.camPos);
     camera.lookAt(this.camLook);
     const f = this.facts;
-    if (this.hound && f && f.time !== 'night') animateHound(this.hound, this.t, 0);
+    if (this.hound && f) {
+      if (this.life && f.life?.on) this.life.step(dt);
+      else if (f.time !== 'night') animateHound(this.hound, this.t, 0);
+    }
+    // What the hound noses: the ball rolls a little toward the hoop, the bowl rocks.
+    const nudge = this.life?.ballNudge ?? 0;
+    this.ball.position.x = this.ballX + nudge;
+    this.ball.rotation.z = -nudge / 0.45;
+    this.bowlG.rotation.z = Math.sin(this.t * 18) * (this.life?.bowlNudge ?? 0) * 0.4;
     if (this.friend.g.visible) animateHound(this.friend, this.t + 1.3, 0);
     if (this.flagG.visible) {
       const pos = this.flag.geometry.attributes.position as THREE.BufferAttribute;
