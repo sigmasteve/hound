@@ -2624,6 +2624,41 @@ both at 7, 30 and 100 days (`pair_config.bones`), once a pair.
   streak lengths, days both did it, frozen, broken, Bones, pushes sent and
   opened, and the switches and numbers.
 
+## Weekly leagues
+
+The Move board in leagues (0440; Steve, Dec 2026: "start to build leagues";
+Back3-Back4 on the design canvas; `src/leagues/`): about 30 people a league
+(`league_config.size`), Monday to Sunday, scored on Move points (steps + Move
+points, `move_board_totals`, each person's own days). Five tiers, Bronze,
+Silver, Gold, Platinum, Diamond (`league_tier_name`, `TIERS` in
+`leaguesApi.ts`: change them together); everyone starts in Bronze. You join a
+league the first time Hound sees you in a week (`league_state`, or
+`league_tick` for anyone who moved lately): the first league of your tier with
+room, else a new one (`league_place`). A week settles on Monday at 12:00 UTC
+(`league_due`, `league_settle`): the top `up` (5) move up, the bottom `down`
+(5) and anyone with no Move points all week move down, never more than a third
+of a small league each way (`league_up_n` / `league_down_n`); Bones for moving
+up (`bones_up`, 150) and the top 3 (`bones_place`). Off until Admin turns it
+on (`league_config.enabled`).
+
+- The League screen (`LeagueScreen`, route `League`): the tier and the week,
+  the five tiers, the Move points to move up (or stay, or pass the next one),
+  the people with the moving-up and moving-down lines, How it works, your last
+  weeks, Record a walk pinned. From Today's Move board section (a row inside,
+  and "🥇 Gold · 6th" on its closed line; `MoveBoardToday`'s `league`) and Move
+  rank's row. Only where the Move board check-in is on does Today show it.
+- Last week's result is a moment once (`LeagueMomentModal`, as Today's one
+  pop-up an open, or at the top of the League screen; `league_seen`, Share).
+  Moving down is gentle.
+- Pushes through `board_push` (the Move board & Fetch Trail switch, 9 AM to
+  8 PM): 'league_line' on Sunday from `line_hour` (14) when one or two places
+  below moving up, or in the drop zone one or two from safety; 'league_result'
+  after it settles, for moving up or the top 3 (`league_members.pushed_at`).
+  Data type 'league' opens the League screen. pg_cron `hound-leagues` at :17
+  and :47.
+- Admin → Overview → Fitness → Weekly leagues (`admin_league_overview`,
+  `admin_set_league_config`; opens through `note_league`).
+
 ## Asking for notifications
 
 A push only reaches a phone that said yes (Dec 2026: 64 of 195 people had

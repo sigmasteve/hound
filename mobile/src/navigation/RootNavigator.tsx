@@ -109,6 +109,7 @@ import { RivalryCreateScreen } from '../rivalries/RivalryCreateScreen';
 import { TeamCodeScreen } from '../rivalries/TeamCodeScreen';
 import { IdeasScreen } from '../ideas/IdeasScreen';
 import { PairStreaksScreen } from '../pairs/PairStreaksScreen';
+import { LeagueScreen } from '../leagues/LeagueScreen';
 import { openDm } from '../together/socialApi';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -781,6 +782,15 @@ export function RootNavigator() {
                 />
               )}
             </Stack.Screen>
+            <Stack.Screen name="League" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <LeagueScreen
+                  from={route.params?.from}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onRecord={() => navigation.navigate('Record')}
+                />
+              )}
+            </Stack.Screen>
             <Stack.Screen name="Recordings" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (
                 <RecordingsScreen
@@ -840,7 +850,12 @@ export function RootNavigator() {
               )}
             </Stack.Screen>
             <Stack.Screen name="MoveRank" options={{ animation: 'slide_from_right' }}>
-              {({ navigation }) => <MoveRankScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
+              {({ navigation }) => (
+                <MoveRankScreen
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onLeague={() => navigation.navigate('League', { from: 'rank' })}
+                />
+              )}
             </Stack.Screen>
             <Stack.Screen name="Reps" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {({ navigation }) => <RepsScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}

@@ -139,6 +139,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   if (data.type === 'ideas') return () => ['Ideas', typeof data.idea_id === 'string' ? { ideaId: data.idea_id } : undefined];
   // Pair streaks (0439): asked to pair up, your turn, or a streak ending tonight.
   if (data.type === 'pair') return () => ['PairStreaks', undefined];
+  // Weekly leagues (0440): a step from the line on Sunday, or the week's result.
+  if (data.type === 'league') return () => ['League', { from: 'push' }];
   // A level that opened games (0421): New challenge, where they now show.
   if (data.type === 'game_levels') return () => ['Create', {}];
   if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
@@ -186,7 +188,7 @@ export function useNotificationTaps(
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if (data?.type === 'game_levels') noteGameLevel('push_open');
     if (data?.type === 'ideas') noteIdea('push_open');
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {

@@ -114,6 +114,8 @@ import { IdeasAdminCard } from '../ideas/IdeasAdminCard';
 import { ideasSummary } from '../ideas/ideasApi';
 import { PairAdminCard } from '../pairs/PairAdminCard';
 import { pairsSummary } from '../pairs/pairsApi';
+import { LeagueAdminCard } from '../leagues/LeagueAdminCard';
+import { leagueSummary } from '../leagues/leaguesApi';
 import { serverSpeedSummary } from '../admin/serverSpeedApi';
 import { ClubsTabAdminCard } from '../components/ClubsTabAdminCard';
 import { clubGamesSummary, clubsTabSummary } from '../clubs/clubsApi';
@@ -468,6 +470,7 @@ export function AdminScreen({
   const [emailLine, setEmailLine] = useState<string | null>(null);
   const [ideasLine, setIdeasLine] = useState<string | null>(null);
   const [pairsLine, setPairsLine] = useState<string | null>(null);
+  const [leagueLine, setLeagueLine] = useState<string | null>(null);
   const [clubsTabLine, setClubsTabLine] = useState<string | null>(null);
   const [moonLine, setMoonLine] = useState<string | null>(null);
   // The Not seeing steps fold's line (0205).
@@ -1620,6 +1623,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Pair streaks" summary={pairsLine ?? 'Two friends, one goal each a day: pairs, streaks, freezes, pushes'}>
                     <PairAdminCard onLoaded={(o) => setPairsLine(pairsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Weekly leagues" summary={leagueLine ?? 'Leagues of ~30 on Move points, Monday to Sunday: tiers, who moved, pushes'}>
+                    <LeagueAdminCard onLoaded={(o) => setLeagueLine(leagueSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Rivalries" summary={rivalriesLine ?? 'Teams against teams: codes, email invites, the fast lane'}>
                     <RivalriesAdminCard
