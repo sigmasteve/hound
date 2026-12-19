@@ -17,6 +17,8 @@ import { rivalrySummary } from '../rivalries/RivalryToday';
 import type { Yard3DProps } from './Yard3D';
 import { yardTimeNow, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
 import { getYardLast, noteTodayYard, setYardLast, useYardLabels } from './todayView';
+import { useKennelYard } from './kennelYard';
+import type { HoundOutfit } from './outfit';
 import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
 import { CHIPS, CHIP_H, QUIET, TAG_H, TAG_W, chipHeight, compact, layoutLabels, shortName, type Box } from './yardLabels';
 
@@ -54,6 +56,8 @@ export interface YardRing {
 
 export interface TodayYardProps {
   look: HoundLook;
+  // What the hound wears in the Kennel (outfitOf), drawn on it in the yard.
+  outfit: HoundOutfit | null;
   name: string;
   mood: string | null;
   hungry: boolean;
@@ -163,10 +167,14 @@ export function TodayYard(p: TodayYardProps) {
           ? `Rest · next ${plan.next.title}`
           : 'Rest day';
 
+  const kennelYard = useKennelYard();
   const facts: YardFacts = useMemo(
     () => ({
       name: p.name,
       look: p.look,
+      outfit: p.outfit,
+      house: kennelYard.house,
+      garden: kennelYard.garden,
       place: p.place,
       people: p.people,
       pennant: p.leagueColor,
@@ -178,7 +186,7 @@ export function TodayYard(p: TodayYardProps) {
       team: teamColor,
       time,
     }),
-    [p.name, p.look, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -366,7 +374,7 @@ export function TodayYard(p: TodayYardProps) {
               <Text style={[styles.kicker, { color: kickerColor[k] }]} numberOfLines={1}>
                 {tx.kicker}
               </Text>
-              <Text style={[styles.line, { color: tx.hot ? '#e5484d' : ink }]} numberOfLines={1}>
+              <Text style={[styles.line, { color: tx.hot ? '#e5484d' : ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                 {tx.line}
               </Text>
               {/* A pointer down to the thing it names. */}

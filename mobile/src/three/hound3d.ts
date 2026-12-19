@@ -20,6 +20,8 @@ export interface Hound3D {
   head: THREE.Group;
   // A keeper's gloves, when asked for.
   gloves: THREE.Mesh[];
+  // The shapes a dressed hound changes (yard3d/houndDress.ts).
+  parts: { body: THREE.Mesh; chest: THREE.Mesh; skull: THREE.Mesh; snout: THREE.Mesh; ears: THREE.Object3D[]; paws: THREE.Mesh[] };
 }
 
 const std = (c: string, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -73,12 +75,14 @@ export function makeHound3D(look: HoundLook, opts: { shirt?: string | null; glov
     brow.rotation.z = sx * -0.25;
     head.add(eye, pupil, brow);
   }
+  const ears: THREE.Object3D[] = [];
   if (look.ears === 'perky') {
     for (const sx of [-1, 1]) {
       const e = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.36, 8), dark);
       e.position.set(sx * 0.18, 0.34, -0.02);
       e.rotation.z = sx * -0.2;
       head.add(e);
+      ears.push(e);
     }
   } else {
     const len = look.ears === 'short' ? 0.24 : 0.42;
@@ -91,6 +95,7 @@ export function makeHound3D(look: HoundLook, opts: { shirt?: string | null; glov
       e.position.y = -len / 2;
       pivot.add(e);
       head.add(pivot);
+      ears.push(pivot);
     }
   }
   if (look.neck && !opts.shirt) {
@@ -101,6 +106,7 @@ export function makeHound3D(look: HoundLook, opts: { shirt?: string | null; glov
     rig.add(ring);
   }
   const legs: THREE.Group[] = [];
+  const paws: THREE.Mesh[] = [];
   for (const [x, z] of [
     [-0.2, 0.5],
     [0.2, 0.5],
@@ -115,6 +121,7 @@ export function makeHound3D(look: HoundLook, opts: { shirt?: string | null; glov
     paw.scale.set(1, 0.7, 1.3);
     paw.position.set(0, -0.8, 0.03);
     pivot.add(leg, paw);
+    paws.push(paw);
     legs.push(pivot);
     rig.add(pivot);
   }
@@ -142,7 +149,7 @@ export function makeHound3D(look: HoundLook, opts: { shirt?: string | null; glov
   g.traverse((m) => {
     if ((m as THREE.Mesh).isMesh) m.castShadow = true;
   });
-  return { g, rig, legs, tail, head, gloves };
+  return { g, rig, legs, tail, head, gloves, parts: { body, chest, skull, snout, ears, paws } };
 }
 
 // A trotting or idle step: the legs swing, the tail wags.

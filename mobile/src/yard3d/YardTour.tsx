@@ -8,6 +8,8 @@ import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { Yard3DProps } from './Yard3D';
 import { yardTimeNow, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
 import { noteTodayYard } from './todayView';
+import { useKennelYard } from './kennelYard';
+import type { HoundOutfit } from './outfit';
 
 // The yard's opt-in tour (0441; Steve: "Opt-in first with a guided tour that
 // will show what it looks like"). Shown on the next open once Admin's tour
@@ -24,7 +26,7 @@ const STEPS: { focus: YardKey | null; title: string; line: string }[] = [
   { focus: 'games', title: 'One thing to do, under it', line: 'The most urgent thing waits under the yard: a turn, a request, today’s run.' },
 ];
 
-export function YardTour({ name, look, onAnswer }: { name: string; look: HoundLook; onAnswer: (a: 'yes' | 'no') => void }) {
+export function YardTour({ name, look, outfit, onAnswer }: { name: string; look: HoundLook; outfit?: HoundOutfit | null; onAnswer: (a: 'yes' | 'no') => void }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const w = Math.min(420, width - 40);
@@ -40,9 +42,11 @@ export function YardTour({ name, look, onAnswer }: { name: string; look: HoundLo
     world?.focus(f === 'day' ? null : f);
   }, [at, world]);
 
+  // Their own hound, house and garden, as the yard will show them.
+  const ky = useKennelYard();
   const facts: YardFacts = useMemo(
-    () => ({ name, look, place: 6, people: 30, pennant: '#e0a92a', turns: 2, pair: true, train: true, time: yardTimeNow() }),
-    [name, look],
+    () => ({ name, look, outfit, house: ky.house, garden: ky.garden, place: 6, people: 30, pennant: '#e0a92a', turns: 2, pair: true, train: true, time: yardTimeNow() }),
+    [name, look, outfit, ky.house, ky.garden],
   );
   if (!Yard3DView) Yard3DView = require('./Yard3D').Yard3D as React.ComponentType<Yard3DProps>;
   const View3D = Yard3DView;
