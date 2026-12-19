@@ -52,6 +52,19 @@ export interface PlanDay {
   done_source: string | null;
   done_mi: number | null;
   done_s: number | null;
+  // The synced runs on the day (0442): one or several, their miles added up
+  // in done_mi. Empty for a day typed in, a strength day, or a server before 0442.
+  runs: DayRun[];
+}
+
+export interface DayRun {
+  sourceId: string;
+  miles: number;
+  seconds: number;
+  day: string;
+  name: string;
+  app: string | null;
+  occurredAt: string | null;
 }
 
 export interface RaceState {
@@ -78,6 +91,15 @@ function clean(d: any): RaceState {
       ...w,
       miles: Number(w.miles) || 0,
       done_mi: w.done_mi == null ? null : Number(w.done_mi),
+      runs: (Array.isArray(w.runs) ? w.runs : []).map((r: any) => ({
+        sourceId: String(r.source_id),
+        miles: Number(r.miles) || 0,
+        seconds: Number(r.s) || 0,
+        day: String(r.day),
+        name: String(r.name ?? 'Workout'),
+        app: r.app ?? null,
+        occurredAt: r.occurred_at ?? null,
+      })),
       steps: Array.isArray(w.steps) ? w.steps : [],
       target: w.target ?? {},
     })),
@@ -173,6 +195,11 @@ export async function getLinkable(id: number): Promise<LinkableRun[]> {
   }));
 }
 export const linkWorkout = async (id: number, sourceId: string) => publish(clean(await rpc('race_plan_link', { p_id: id, p_source: sourceId })));
+// Several runs onto one day, or more onto a day that's done (0442).
+export const linkWorkouts = async (id: number, sourceIds: string[]) =>
+  publish(clean(await rpc('race_plan_link_runs', { p_id: id, p_sources: sourceIds })));
+export const unlinkWorkout = async (id: number, sourceId: string) =>
+  publish(clean(await rpc('race_plan_unlink', { p_id: id, p_source: sourceId })));
 export const moveDay = async (id: number, day: string) => publish(clean(await rpc('race_plan_move', { p_id: id, p_day: day })));
 export const easeWeekOnServer = async (checkId: number, workouts: unknown[]) =>
   publish(clean(await rpc('race_plan_ease_week', { p_check: checkId, p_workouts: workouts })));
