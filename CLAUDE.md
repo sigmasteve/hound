@@ -3028,6 +3028,43 @@ for shortcuts). A tour about Your games waits for two games
 (`needsGames`); `FIRST_TOUR_EXTRAS` say which first-tour step they follow
 (`after`).
 
+## Today as your hound's yard
+
+A second look for Today (0441; Steve, Dec 2026, the design canvas's Four1-4 and
+Yard1-4: "I want to add the Hound's yard with each category there ... less
+child-like and more-realistic"; "Only 3D phones get this, no 2D"). Classic (the
+sections) stays everyone's default. The yard (`src/yard3d/`: `yardWorld.ts`,
+plain three.js behind `Yard3D.tsx`'s lazy require, `TodayYard.tsx` on Today) is
+a lawn behind a wooden fence: Your day is a glass bar of rings over the sky, the
+Move board an LED scoreboard on the fence (the league's pennant on it), Your
+games a hoop on the house (the ball glows with turns waiting), Your hound the
+doghouse and your hound in its Kennel look (asleep at night), a friend's dog at
+the gate while you're in a pair streak, running shoes on the patio on a training
+day; day, evening and night by the phone's clock. Labels on each, always (Steve:
+"Labels always on start"). A tap moves the camera to it and opens that section in
+a sheet (the same cards Classic shows, opened), or Pair streaks / Train. Under
+the yard is one action (Steve: "the most urgent thing"): Needs you's first row
+(a friend or pair request wins: "Urgent items ... can take precedent"), else the
+last thing tapped today (kept on the phone, `hound.yard.last`: "The last thing
+clicked can stay default for the rest of the day"), else turns, today's run, a
+pair streak's turn, a hungry hound, the Move board. Needs you's card, the tours
+that point at Classic's parts, and the sections don't show in the yard.
+
+- Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
+  `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
+  on the opt-in tour, and also a switch for just having it in customize today. I
+  want to have non-admins try it out before a tour"): In Customize Today
+  (`today_yard_config.customize`: everyone can pick it) and Opt-in tour on next
+  open (`tour`: `YardTour`, the yard with four steps, Try the yard / Keep
+  Classic, once a person, one pop-up an open like What's new, never on the quiet
+  first day). With both off only admins and test accounts can pick it.
+- Customize Today opens with Today's view: Your hound's yard / Classic
+  (`today_view`, `my_today_view`, `set_today_view`; a copy on the phone,
+  `hound.today.view`).
+- Admin → Overview → Status → Today as your hound's yard
+  (`admin_today_yard_overview`: on the yard, tried, back to Classic, the tour's
+  answers, each thing tapped and each action this week, `note_today_yard`).
+
 ## Actions are on screen without scrolling
 
 Steve's rule (Nov 2026): every action a user can take is seen when the

@@ -103,7 +103,11 @@ export function SectionHead({
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${text}${!open && summary ? `. ${summary}` : ''}. ${open ? 'Close' : 'Open'}`}
       >
-        <SectionLabel kind={kind} text={text} />
+        {/* The label keeps its whole width; the summary gives way
+            ("PAIR STREAK..." was cut off, Dec 2026). */}
+        <View style={{ flexShrink: 0 }}>
+          <SectionLabel kind={kind} text={text} />
+        </View>
         <View style={{ flex: 1 }} />
         {!open && summary ? (
           <Text style={[s.summary, { color: summaryColor ?? withAlpha(colors.text, 0.7) }]} numberOfLines={1}>
@@ -130,7 +134,7 @@ export function SectionHead({
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
-  summary: { fontSize: 13, fontFamily: font.body, flexShrink: 1, maxWidth: '55%' },
+  summary: { fontSize: 13, fontFamily: font.body, flexShrink: 1 },
   caret: { paddingLeft: 2 },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d' },
   badgeText: { color: '#fff', fontSize: 12, fontFamily: font.heading },

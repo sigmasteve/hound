@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../lib/supabase';
+import { HAS_3D } from '../health/nativeBuild';
+import { localDayKey } from '../challenges/challengeDays';
+
+// Today's view (0441): Classic (the sections) or the yard. Everyone starts on
+// Classic. Admin's two switches: the yard as a choice in Customize Today, and a
+// tour that offers it on the next open. Admins and test accounts can pick it
+// before either. Only 3D builds
+// (HAS_3D) ever see the yard. A copy is kept on the phone so Today doesn't wait.
+
+export type TodayView = 'classic' | 'yard';
+export interface TodayViewState {
+  view: TodayView;
+  canPick: boolean;
+  tour: boolean;
+}
+
+const CLASSIC: TodayViewState = { view: 'classic', canPick: false, tour: false };
+const KEY = 'hound.today.view';
+let cache: TodayViewState | null = null;
+const listeners = new Set<(s: TodayViewState) => void>();
+
+function publish(s: TodayViewState) {
+  cache = s;
+  listeners.forEach((l) => l(s));
+  AsyncStorage.setItem(KEY, JSON.stringify(s)).catch(() => {});
+}
+
+function parse(d: unknown): TodayViewState {
+  const r = (d ?? {}) as Record<string, unknown>;
+  return {
+    view: r.view === 'yard' ? 'yard' : 'classic',
+    canPick: r.can_pick === true || r.canPick === true,
+    tour: r.tour === true,
+  };
+}
+
+export async function loadTodayView(): Promise<TodayViewState> {
+  if (!HAS_3D || !supabase) return CLASSIC;
+  const { data, error } = await supabase.rpc('my_today_view');
+  // A server without 0441: Classic.
+  if (error) return cache ?? CLASSIC;
+  const s = parse(data);
+  publish(s);
+  return s;
+}
+
+export async function setTodayView(view: TodayView, tour?: 'yes' | 'no'): Promise<TodayViewState> {
+  if (!supabase) throw new Error('No connection.');
+  const { data, error } = await supabase.rpc('set_today_view', { p_view: view, p_tour: tour ?? null });
+  if (error) throw new Error(error.message);
+  const s = parse(data);
+  publish(s);
+  return s;
+}
+
+export function noteTodayYard(what: string): void {
+  if (!supabase) return;
+  supabase.rpc('note_today_yard', { p_what: what }).then(
+    () => {},
+    () => {},
+  );
+}
+
+// The view, from the phone's copy first, then the server.
+export function useTodayView(userId: string | null | undefined): TodayViewState {
+  const [s, setS] = useState<TodayViewState>(cache ?? CLASSIC);
+  useEffect(() => {
+    if (!HAS_3D || !userId) return;
+    let live = true;
+    if (!cache) {
+      AsyncStorage.getItem(KEY)
+        .then((raw) => {
+          if (live && raw && !cache) setS(parse(JSON.parse(raw)));
+        })
+        .catch(() => {});
+    }
+    loadTodayView().then((v) => live && setS(v)).catch(() => {});
+    listeners.add(setS);
+    return () => {
+      live = false;
+      listeners.delete(setS);
+    };
+  }, [userId]);
+  return HAS_3D ? s : CLASSIC;
+}
+
+// The last thing tapped in the yard stays the action's default for the rest of
+// the day (Steve, Dec 2026: "The last thing clicked can stay default for the
+// rest of the day"). Kept on the phone, by the day.
+const LAST = 'hound.yard.last';
+export async function getYardLast(): Promise<string | null> {
+  try {
+    const raw = await AsyncStorage.getItem(LAST);
+    if (!raw) return null;
+    const { day, key } = JSON.parse(raw) as { day: string; key: string };
+    return day === localDayKey(new Date()) ? key : null;
+  } catch {
+    return null;
+  }
+}
+export function setYardLast(key: string) {
+  AsyncStorage.setItem(LAST, JSON.stringify({ day: localDayKey(new Date()), key })).catch(() => {});
+}
