@@ -114,7 +114,7 @@ export function HoundGoalsLayout(props: WidgetData | undefined, env: WidgetEnvir
       <HStack>
         {hound(60)}
         <Spacer />
-        {props.stepsGoal !== null && (
+        {props.stepsGoal != null && (
           <Gauge value={props.stepsPct} min={0} max={100} modifiers={[gaugeStyle('circularCapacity'), tint(props.stepsPct >= 100 ? green : accent), frame({ width: 40, height: 40 })]}>
             <Text>{`${props.stepsPct}%`}</Text>
           </Gauge>
