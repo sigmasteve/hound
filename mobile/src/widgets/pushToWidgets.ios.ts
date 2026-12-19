@@ -1,5 +1,7 @@
 import { createWidget } from 'expo-widgets';
+import { weekStart } from '../goals/goals';
 import { forNow, type WidgetData } from './widgetModel';
+import { withoutNulls } from './withoutNulls';
 import { HoundFastingLayout, HoundGoalsLayout, HoundStepsLayout } from './ios/layouts';
 
 // Creating a widget hands its layout to the widget (it's kept in the app
@@ -17,15 +19,31 @@ function nextMidnight(now: Date): Date {
   return d;
 }
 
-// Now, and from midnight the same numbers with today's goals back at zero,
-// so the widget doesn't show yesterday's steps all night.
+function nextWeekStart(now: Date): Date {
+  const d = weekStart(now);
+  d.setDate(d.getDate() + 7);
+  return d;
+}
+
+// A widget's numbers as the widget can keep them. The timeline is saved in
+// the app group's UserDefaults, which only takes property-list values: a
+// null (no hound picture yet, no steps goal, no fast going) arrives there
+// as NSNull, and iOS refuses the whole timeline without an error, so the
+// widget kept the last one with no nulls in it, for weeks (Dec 2026).
+// The layouts read a missing value as they read null.
+function entry(data: WidgetData, date: Date) {
+  return { date, props: withoutNulls(forNow(data, date)) as WidgetData };
+}
+
+// Now, from midnight the same numbers with today's goals back at zero, so
+// the widget doesn't show yesterday's steps all night, and from the new
+// week the weekly goals at zero too.
 export async function pushToWidgets(data: WidgetData): Promise<void> {
   const now = new Date();
   const midnight = nextMidnight(now);
-  const entries = [
-    { date: now, props: forNow(data, now) },
-    { date: midnight, props: forNow(data, midnight) },
-  ];
+  const week = nextWeekStart(now);
+  const entries = [entry(data, now), entry(data, midnight)];
+  if (week.getTime() > midnight.getTime()) entries.push(entry(data, week));
   goalsWidget.updateTimeline(entries);
   stepsWidget.updateTimeline(entries);
   // The Fasting widget also changes when the goal's reached.
@@ -33,7 +51,7 @@ export async function pushToWidgets(data: WidgetData): Promise<void> {
   const goalAt = open ? new Date(new Date(open.startedAt).getTime() + open.goalHours * 3600000) : null;
   const fastEntries =
     goalAt && goalAt > now
-      ? [...entries, { date: goalAt, props: forNow(data, goalAt) }].sort((a, b) => a.date.getTime() - b.date.getTime())
+      ? [...entries, entry(data, goalAt)].sort((a, b) => a.date.getTime() - b.date.getTime())
       : entries;
   fastingWidget.updateTimeline(fastEntries);
 }
