@@ -40,7 +40,7 @@ export function RivalryToday({
   if (!list.length) return null;
   const live = list.filter((r) => r.phase === 'on');
   const first = live[0] ?? list[0];
-  const summary = summaryOf(first);
+  const summary = rivalrySummary(first);
 
   if (onToggle && !open) {
     return (
@@ -57,7 +57,7 @@ export function RivalryToday({
         const lead = Math.max(...r.sides.map((s) => s.total), 1);
         const mine = r.sides.find((s) => s.id === r.my_side);
         return (
-          <Pressable key={r.id} onPress={() => onOpen(r.id)} style={{ gap: 6 }} accessibilityRole="button" accessibilityLabel={`${r.name}. ${summaryOf(r)}`}>
+          <Pressable key={r.id} onPress={() => onOpen(r.id)} style={{ gap: 6 }} accessibilityRole="button" accessibilityLabel={`${r.name}. ${rivalrySummary(r)}`}>
             <View style={styles.row}>
               <Text style={styles.title} numberOfLines={1}>{r.name}</Text>
               <View style={{ flex: 1 }} />
@@ -88,7 +88,7 @@ export function RivalryToday({
   );
 }
 
-function summaryOf(r: RivalryRow): string {
+export function rivalrySummary(r: RivalryRow): string {
   if (r.phase === 'upcoming') return `${r.name} starts soon`;
   const sorted = [...r.sides].sort((a, b) => b.total - a.total);
   const [a, b] = sorted;

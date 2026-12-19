@@ -11,6 +11,8 @@ import { cachedPairs, firstName, getPairs, onPairs, pairLine, type PairState } f
 import { cachedRaceState, getRaceState, onRaceState, type RaceState } from '../train/trainApi';
 import { todayTraining } from '../train/trainView';
 import { onAppSynced } from '../challenges/appSync';
+import { cachedRivalries, myRivalries, onRivalries, rivalryHex, type RivalryRow } from '../rivalries/rivalriesApi';
+import { rivalrySummary } from '../rivalries/RivalryToday';
 import type { Yard3DProps } from './Yard3D';
 import { yardTimeNow, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
 import { getYardLast, noteTodayYard, setYardLast } from './todayView';
@@ -56,10 +58,20 @@ export interface TodayYardProps {
   running: number;
   nextGame: string | null;
   needs: NeedsRow[];
+  // A heart on the fence that fills with Breathless minutes (null: off), and
+  // the water bowl that fills with today's water (null: no goal). Steve, Dec
+  // 2026: "Breathless minutes should be a heart that gets filled on the yard.
+  // Water, should be a water bowl that visually gets filled up and by clicking
+  // it, adds water".
+  heart: { minutes: number; goal: number } | null;
+  water: { frac: number; text: string } | null;
+  onWater: () => void;
   // Open a thing: the screen shows its section (day, games, hound, board) or
   // its screen (pair, train). null: it's closed, back to the yard.
   focused: YardKey | null;
   onOpen: (key: YardKey) => void;
+  // The flag opens the rivalry's page.
+  onRivalry: (rivalryId: string) => void;
   onPlayTurns: () => void;
   onRecord: () => void;
   onMoreNeeds: () => void;
@@ -74,8 +86,11 @@ export function TodayYard(p: TodayYardProps) {
   const h = Math.round(w * 1.12);
   const world = useRef<YardWorld | null>(null);
   const [labels, setLabels] = useState<Partial<Record<Exclude<YardKey, 'day'>, { x: number; y: number }>>>({});
+  // The glass bar's bottom: labels stay under it (Your games hid under it).
+  const [hudBottom, setHudBottom] = useState(76);
   const [pairs, setPairs] = useState<PairState | null>(cachedPairs());
   const [race, setRace] = useState<RaceState | null>(cachedRaceState());
+  const [rivalries, setRivalries] = useState<RivalryRow[] | null>(cachedRivalries());
   const [last, setLast] = useState<string | null>(null);
   const [time, setTime] = useState(yardTimeNow());
 
@@ -83,6 +98,7 @@ export function TodayYard(p: TodayYardProps) {
     const load = () => {
       getPairs().catch(() => {});
       getRaceState().catch(() => {});
+      myRivalries().catch(() => {});
     };
     load();
     getYardLast().then(setLast);
@@ -90,16 +106,24 @@ export function TodayYard(p: TodayYardProps) {
     const off1 = onPairs(setPairs);
     const off2 = onRaceState(setRace);
     const off3 = onAppSynced(load);
+    const off4 = onRivalries(setRivalries);
     const tick = setInterval(() => setTime(yardTimeNow()), 60_000);
     return () => {
       off1();
       off2();
       off3();
+      off4();
       clearInterval(tick);
     };
   }, []);
 
-  const pair = (pairs?.pairs ?? []).find((x) => x.status === 'active') ?? null;
+  // The friend's dog comes to the gate for a pair streak, or one asked for.
+  const pair = (pairs?.pairs ?? []).find((x) => x.status === 'active') ?? (pairs?.pairs ?? [])[0] ?? null;
+  // A rivalry you're in (or captain): on now first.
+  const rivals = (rivalries ?? []).filter((r) => r.my_side || r.captain);
+  const rivalry = rivals.find((r) => r.phase === 'on') ?? rivals[0] ?? null;
+  const mySide = rivalry ? rivalry.sides.find((s) => s.id === rivalry.my_side) ?? null : null;
+  const teamColor = rivalry ? rivalryHex((mySide ?? rivalry.sides[0])?.color) : null;
   const pairTurn = (pairs?.pairs ?? []).find((x) => x.status === 'active' && x.them.done && !x.me.done) ?? null;
   const t = todayTraining(race);
   const run = t?.today && !t.today.done && t.today.kind !== 'strength' && t.plan.status === 'active' ? t.today : null;
@@ -114,9 +138,12 @@ export function TodayYard(p: TodayYardProps) {
       turns: p.turns,
       pair: !!pair,
       train: !!run,
+      heart: p.heart ? p.heart.minutes / Math.max(1, p.heart.goal) : null,
+      water: p.water ? p.water.frac : null,
+      team: teamColor,
       time,
     }),
-    [p.name, p.look, p.place, p.people, p.leagueColor, p.turns, pair, run, time],
+    [p.name, p.look, p.place, p.people, p.leagueColor, p.turns, pair, run, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -129,7 +156,7 @@ export function TodayYard(p: TodayYardProps) {
         return;
       }
       const next: typeof labels = {};
-      for (const k of ['board', 'games', 'hound', 'pair', 'train'] as const) {
+      for (const k of ['board', 'games', 'hound', 'pair', 'train', 'heart', 'water', 'team'] as const) {
         const at = wd.screenOf(k);
         if (at) next[k] = at;
       }
@@ -147,8 +174,15 @@ export function TodayYard(p: TodayYardProps) {
 
   const open = (key: YardKey) => {
     noteTodayYard(`tap_${key}`);
+    // The bowl adds a cup, it doesn't open anything (and isn't the day's
+    // last tap).
+    if (key === 'water') return p.onWater();
     setYardLast(key);
     setLast(key);
+    if (key === 'team') {
+      if (rivalry) p.onRivalry(rivalry.id);
+      return;
+    }
     p.onOpen(key);
   };
   const tap = (e: GestureResponderEvent) => {
@@ -162,8 +196,15 @@ export function TodayYard(p: TodayYardProps) {
     board: { kicker: 'MOVE BOARD', line: p.leagueName ? `${p.leagueName} league` : 'Today' },
     games: { kicker: 'YOUR GAMES', line: p.turns ? `${p.turns} ${p.turns === 1 ? 'turn' : 'turns'} waiting` : `${p.running} running`, hot: p.turns > 0 },
     hound: { kicker: 'YOUR HOUND', line: p.mood ? `${p.name} · ${p.mood}` : p.name },
-    pair: { kicker: 'PAIR STREAK', line: pair ? `${firstName(pair.friend.name)} · 🔥 ${pair.streak}` : '' },
+    pair: {
+      kicker: 'PAIR STREAK',
+      line: !pair ? '' : pair.status === 'invited' ? (pair.askedByMe ? `Asked ${firstName(pair.friend.name)}` : `${firstName(pair.friend.name)} asked you`) : `${firstName(pair.friend.name)} · 🔥 ${pair.streak}`,
+      hot: !!pair && pair.status === 'invited' && !pair.askedByMe,
+    },
+    team: { kicker: 'RIVALRY', line: rivalry ? rivalryShort(rivalry) : '' },
     train: { kicker: 'TRAINING', line: run ? run.title : '' },
+    heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes} of ${p.heart.goal} min` : '' },
+    water: { kicker: 'WATER', line: p.water ? `${p.water.text} · tap +1` : '' },
   };
   const kickerColor: Record<Exclude<YardKey, 'day'>, string> = {
     board: p.leagueColor ?? '#3b6fd8',
@@ -171,6 +212,9 @@ export function TodayYard(p: TodayYardProps) {
     hound: '#a87822',
     pair: '#2c8a5c',
     train: ACT_ORANGE,
+    heart: '#e5484d',
+    water: '#3d9be0',
+    team: teamColor ?? '#d64545',
   };
 
   // The one action.
@@ -194,6 +238,7 @@ export function TodayYard(p: TodayYardProps) {
       if (k === 'train' && run) return { key: k, title: `Today: ${run.title}`, sub: 'Your training run', label: 'Start', onPress: p.onRecord };
       if (k === 'pair' && (pairTurn || (forced && pair))) {
         const x = pairTurn ?? pair!;
+        if (x.status === 'invited') return { key: k, title: pairLine(x), sub: 'Pair streaks', label: 'Open', onPress: () => open('pair') };
         return { key: k, title: pairLine(x), sub: `Pair streak with ${firstName(x.friend.name)} · 🔥 ${x.streak}`, label: 'Record a walk', onPress: p.onRecord };
       }
       if (k === 'hound' && (p.hungry || forced))
@@ -232,6 +277,32 @@ export function TodayYard(p: TodayYardProps) {
           const at = labels[k]!;
           const tx = text[k];
           if (!tx.line) return null;
+          // The heart and the bowl get a one-line chip; the bowl's sits under
+          // it on the grass, so it doesn't run into Your hound's label.
+          // The flag's is just under the flagpole's top, beside the flag, so it
+          // stays clear of the scoreboard's label.
+          if (k === 'heart' || k === 'water' || k === 'team') {
+            const cw = Math.min(150, 26 + tx.line.length * 6.6);
+            const left = Math.max(6, Math.min(w - cw - 6, k === 'team' ? at.x - 36 : at.x - cw / 2));
+            const top = k === 'water' ? Math.min(h - 30, at.y + 12) : k === 'team' ? Math.max(hudBottom + 6, at.y + 4) : Math.max(hudBottom + 6, at.y - 30);
+            return (
+              <Pressable
+                key={k}
+                onPress={() => open(k)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : `Breathless minutes: ${tx.line}. Open`
+                }
+                style={[styles.chip, { left, top, width: cw, backgroundColor: glass }]}
+              >
+                <Text style={[styles.chipText, { color: ink }]} numberOfLines={1}>
+                  <Text style={{ color: kickerColor[k] }}>{k === 'heart' ? '♥ ' : k === 'team' ? '⚑ ' : '💧 '}</Text>
+                  {tx.line}
+                </Text>
+              </Pressable>
+            );
+          }
           return (
             <Pressable
               key={k}
@@ -239,7 +310,7 @@ export function TodayYard(p: TodayYardProps) {
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`${tx.kicker}: ${tx.line}. Open`}
-              style={[styles.tag, { left: Math.max(6, Math.min(w - TAG_W - 6, at.x - TAG_W / 2)), top: Math.max(64, at.y - TAG_H - 8), backgroundColor: glass }]}
+              style={[styles.tag, { left: Math.max(6, Math.min(w - TAG_W - 6, at.x - TAG_W / 2)), top: Math.max(hudBottom + 6, at.y - TAG_H - 8), backgroundColor: glass }]}
             >
               <Text style={[styles.kicker, { color: kickerColor[k] }]} numberOfLines={1}>
                 {tx.kicker}
@@ -260,6 +331,7 @@ export function TodayYard(p: TodayYardProps) {
         {/* Your day, over the sky. */}
         <Pressable
           onPress={() => open('day')}
+          onLayout={(e) => setHudBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
           style={[styles.hud, { backgroundColor: glass }]}
           accessibilityRole="button"
           accessibilityLabel={`Your day: ${p.goalsLine}. ${p.rings.map((r) => `${r.big} ${r.small}`).join(', ')}. Open`}
@@ -268,13 +340,13 @@ export function TodayYard(p: TodayYardProps) {
             <View key={i} style={styles.hudItem}>
               <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} />
               <View style={{ flexShrink: 1 }}>
-                <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1}>
+                <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {r.label}
                 </Text>
                 <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1}>
                   {r.big}
                 </Text>
-                <Text style={[styles.hudSmall, { color: sub }]} numberOfLines={1}>
+                <Text style={[styles.hudSmall, { color: sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {r.small}
                 </Text>
               </View>
@@ -347,6 +419,8 @@ const styles = StyleSheet.create({
   hudSmall: { fontSize: 11, fontFamily: font.body },
   tag: { position: 'absolute', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, width: TAG_W, height: TAG_H, justifyContent: 'center' },
   pointer: { position: 'absolute', bottom: -6, width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
+  chip: { position: 'absolute', borderRadius: 12, height: 24, paddingHorizontal: 8, justifyContent: 'center' },
+  chipText: { fontSize: 12, fontFamily: font.headingSemibold },
   hudLabel: { fontSize: 9, letterSpacing: 0.7, fontFamily: font.headingSemibold },
   kicker: { fontSize: 9.5, letterSpacing: 0.8, fontFamily: font.headingSemibold },
   line: { fontSize: 12.5, fontFamily: font.headingSemibold },
@@ -356,3 +430,13 @@ const styles = StyleSheet.create({
   actBtn: { backgroundColor: ACT_ORANGE, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   actBtnText: { color: '#fff', fontSize: 13.5, fontFamily: font.headingSemibold },
 });
+
+// The flag's chip, short: "UGA +420", "Level", "UGA won", "Starts soon".
+function rivalryShort(r: RivalryRow): string {
+  if (r.phase === 'upcoming') return 'Starts soon';
+  const [a, b] = [...r.sides].sort((x, y) => y.total - x.total);
+  if (!a || a.total === 0) return `Day ${r.day} of ${r.days}`;
+  const gap = a.total - (b?.total ?? 0);
+  if (r.phase === 'over') return gap === 0 ? 'A tie' : `${a.name} won`;
+  return gap === 0 ? 'Level' : `${a.name} +${gap.toLocaleString()}`;
+}
