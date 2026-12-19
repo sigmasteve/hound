@@ -246,6 +246,7 @@ import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { KennelTrailPair } from '../home/KennelTrailPair';
 import { useBonePileToday } from '../bonePile/useBonePileOpen';
+import { useDailyPlayBones, waitingBones } from '../home/dailyPlayBones';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
 import { SlotsJoinSheet } from '../components/SlotsJoinSheet';
@@ -3668,6 +3669,8 @@ export function HomeScreen({
   const trailState = useFetchTrailState();
   // Bone Pile (0390) joins them, three across, while it's open.
   const boneToday = useBonePileToday();
+  // The yard's stick and bone pile glow while each game's day's Bones wait.
+  const [dailyPlay] = useDailyPlayBones();
   // Today's sections open and close by their label, closed to start (Steve,
   // Dec 2026: "always show Your Day and make the other cards collapsible";
   // home/sectionOpen.ts). A tour that points inside one opens it while it
@@ -4404,6 +4407,28 @@ export function HomeScreen({
             .then((e) => e && waterAdded(e))
             .catch(() => {});
         }}
+        stick={
+          trailState.open
+            ? {
+                glow: waitingBones(dailyPlay, 'fetch') > 0,
+                onOpen: () => {
+                  noteTodayTap('fetch_trail');
+                  onGoTab('fetchTrail');
+                },
+              }
+            : null
+        }
+        pile={
+          boneToday
+            ? {
+                glow: waitingBones(dailyPlay, 'bone') > 0,
+                onOpen: () => {
+                  noteTodayTap('bone_pile');
+                  onGoTab('bonePile');
+                },
+              }
+            : null
+        }
         focused={yardFocus}
         onOpen={(k) => {
           if (k === 'pair') return onOpenAction(['PairStreaks', undefined]);
@@ -4701,7 +4726,7 @@ export function HomeScreen({
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
     {openTile === 'yard' && yardFocus && (
       <TileSheet
-        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry' }[yardFocus]}
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile' }[yardFocus]}
         onClose={closeTile}
       >
         {yardFocus === 'day'

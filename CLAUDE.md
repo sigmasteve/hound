@@ -3150,6 +3150,21 @@ board's blue.
   the doghouse (Steve's pick) and its keep-out box is that spot; its line says
   "out with you" or "muddy". Reduce Motion keeps it still. The opt-in tour's
   second step shows it (zoomies). Only the picture: no server change.
+- A stick and a bone pile (Steve's daughter's idea, Dec 2026; option A of the
+  mock-up, Steve: "half the size, so it's there and can be clicked on, but not
+  super obvious ... We don't need labels ... I like small glow"): a stick at
+  the lawn's front left opens Fetch Trail and a small pile of bones at the
+  front right, by the driveway, opens Bone Pile, each in one tap, only where
+  that game is open (`useFetchTrailState`, `useBonePileToday`), with no label
+  (`LabelKey` leaves them out) and a soft glow on the grass under it while that
+  game's daily play Bones wait (`waitingBones`, 0414). Your hound plays with
+  them (Steve: "the hound picking up the log and playing with it. Also, going
+  over to the bone pile and the pile dropping flat"): it takes up the stick,
+  prances a loop, shakes it, a play bow, and lays it back where it was, so a
+  tap still finds it (`HoundLife.hasYardStick`; an interruption puts it back
+  at once); and it noses the pile, which tumbles flat for the rest of the visit
+  (`HoundLife.knocks`, `pileFall` in yardWorld.ts). Taps count as `tap_stick`
+  and `tap_pile` on Admin's yard card. Only the picture: no server change.
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
   `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
   on the opt-in tour, and also a switch for just having it in customize today. I

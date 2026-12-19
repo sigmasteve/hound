@@ -29,7 +29,10 @@ import { outfitKey, type HoundOutfit } from './outfit';
 // the window lit, the hound asleep). A tap is read with pick(); the screen puts
 // its labels where screenOf() says; focus() moves the camera to a thing.
 
-export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team';
+export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile';
+// The things with a label. The stick and the bone pile have none (Steve, Dec
+// 2026: "We don't need labels on it, because it will add too many words").
+export type LabelKey = Exclude<YardKey, 'day' | 'stick' | 'pile'>;
 export type YardTime = 'day' | 'evening' | 'night';
 
 export interface YardFacts {
@@ -60,6 +63,12 @@ export interface YardFacts {
   // The hound's life in the yard (houndLife.ts): wandering, moments from your
   // day and its nags. Missing: it stands at its spot as before.
   life?: LifeFacts | null;
+  // A stick on the lawn (Fetch Trail) and a small pile of bones (Bone Pile),
+  // where each game is open; a soft glow while its day's Bones wait (0414).
+  // Steve's daughter's idea, Dec 2026; Steve: "half the size, so it's there and
+  // can be clicked on, but not super obvious ... I like small glow".
+  stick?: { glow: boolean } | null;
+  pile?: { glow: boolean } | null;
 }
 
 // Where the camera rests, and where it goes for each thing.
@@ -78,7 +87,15 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   heart: { pos: new THREE.Vector3(-7, 4, 22), look: new THREE.Vector3(-9, 1.6, 13) },
   water: { pos: new THREE.Vector3(3.6, 2.6, 7.6), look: new THREE.Vector3(3.6, 0.5, 3) },
   team: { pos: new THREE.Vector3(-10, 9, 6), look: new THREE.Vector3(-14, 9, -12) },
+  // A tap on these opens their game at once; the camera stays.
+  stick: REST,
+  pile: REST,
 };
+// The stick at the lawn's front left, the bone pile at the front right by the
+// driveway (option A of the mock-up), half the size they were drawn there.
+const STICK_AT: [number, number, number] = [-4.6, 0, 15.2];
+const PILE_AT: [number, number, number] = [2.4, 0, 14.4];
+const PROP_SCALE = 0.65;
 // The heart for Breathless minutes stands small on a stake at the lawn's
 // front left: there, not loud (Steve, Dec 2026: "Move the heart to the lower
 // left, since not everyone is going to use it. Make it present but not
@@ -102,12 +119,15 @@ const SPOTS: LifeSpots = {
   out: new THREE.Vector3(-23, 0, -9),
   tub: { p: new THREE.Vector3(TUB_AT[0] + 2.8, 0, TUB_AT[2] + 0.4), face: 0 },
   front: new THREE.Vector3(-1, 0, 13),
+  // Its mouth is about 2.5 ft ahead of where it stands.
+  stick: { p: new THREE.Vector3(STICK_AT[0], 0, STICK_AT[2] - 2.4), face: 0 },
+  pile: { p: new THREE.Vector3(PILE_AT[0], 0, PILE_AT[2] - 2.6), face: 0 },
   lawn: { x0: -7, x1: 6.5, z0: -7, z1: 12 },
   cam: REST.pos,
 };
 // Where each thing's label points: the top of the thing, so the label sits
 // just over it.
-const ANCHOR: Record<Exclude<YardKey, 'day'>, THREE.Vector3> = {
+const ANCHOR: Record<LabelKey, THREE.Vector3> = {
   board: new THREE.Vector3(-3, 10.4, -15.6),
   games: new THREE.Vector3(10.6, 14, -4),
   hound: new THREE.Vector3(-2.5, 3.7, 5),
@@ -198,6 +218,14 @@ export class YardWorld {
   private flagG = new THREE.Group();
   private flag: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   private flagBase: Float32Array;
+  // The stick and the bone pile, each with a soft glow on the grass under it.
+  private stickG = new THREE.Group();
+  private pileG = new THREE.Group();
+  private stickGlow: THREE.ShaderMaterial;
+  private pileGlow: THREE.ShaderMaterial;
+  // Each bone stacked and fallen flat; how far the pile has fallen (0..1).
+  private bones: { m: THREE.Mesh; up: THREE.Vector3; upR: number; flat: THREE.Vector3; flatR: number; d: number; tip: number }[] = [];
+  private pileFall = 0;
   private camera: THREE.PerspectiveCamera | null = null;
   private w = 0;
   private h = 0;
@@ -563,6 +591,99 @@ export class YardWorld {
     this.flagG.userData.key = 'team';
     this.things.set('team', this.flagG);
     this.root.add(this.flagG);
+
+    // The stick and the bone pile, small, unlabelled, at the front of the
+    // lawn; a tap opens Fetch Trail or Bone Pile.
+    const glowMat = () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { a: { value: 0 }, c: { value: new THREE.Color('#ffd25a') } },
+        vertexShader: 'varying vec2 vu; void main() { vu = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader:
+          'uniform float a; uniform vec3 c; varying vec2 vu; void main() { float r = length(vu - 0.5) * 2.0; float k = max(0.0, 1.0 - r); gl_FragColor = vec4(c, a * k * k); }',
+      });
+    const disc = (mat: THREE.ShaderMaterial, sx: number, sz: number) => {
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      d.rotation.x = -Math.PI / 2;
+      d.position.y = 0.04;
+      d.scale.set(sx, sz, 1);
+      d.renderOrder = 1;
+      return d;
+    };
+    this.stickGlow = glowMat();
+    this.pileGlow = glowMat();
+    const stickBark = std('#7a5532', 1);
+    stickBark.map = tintTex(barkTint().map, 1, 0.4);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 2.6, 8), stickBark);
+    stick.rotation.z = Math.PI / 2;
+    stick.position.y = 0.13;
+    const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.75, 6), stickBark);
+    twig.position.set(0.45, 0.12, 0.25);
+    twig.rotation.set(Math.PI / 2, 0, 0.9);
+    stick.castShadow = twig.castShadow = true;
+    this.stickG.add(disc(this.stickGlow, 2.1, 1.0), stick, twig);
+    this.stickG.position.set(...STICK_AT);
+    this.stickG.rotation.y = 0.35;
+    this.stickG.scale.setScalar(PROP_SCALE);
+    this.stickG.userData.key = 'stick';
+    this.stickG.visible = false;
+    this.things.set('stick', this.stickG);
+    this.root.add(this.stickG);
+
+    const boneMat = std('#f3e6c8', 0.6);
+    const shaft = new THREE.CylinderGeometry(0.1, 0.1, 0.9, 10);
+    shaft.rotateZ(Math.PI / 2);
+    const boneKnob = new THREE.SphereGeometry(0.15, 12, 8);
+    const boneGeo = (() => {
+      // One bone: the shaft and a knob pair at each end, as one mesh.
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(shaft));
+      for (const x of [-0.48, 0.48]) for (const z of [-0.1, 0.1]) {
+        const k = new THREE.Mesh(boneKnob);
+        k.position.set(x, 0, z);
+        g.add(k);
+      }
+      return g;
+    })();
+    // Stacked: four along, three across, two on top. Flat: scattered round.
+    const stack: [number, number, number, number][] = [
+      [0, 0.16, -0.45, 0], [0, 0.16, -0.15, 0], [0, 0.16, 0.15, 0], [0, 0.16, 0.45, 0],
+      [-0.33, 0.44, 0, Math.PI / 2], [0, 0.44, 0, Math.PI / 2], [0.33, 0.44, 0, Math.PI / 2],
+      [0, 0.72, -0.17, 0.1], [0, 0.72, 0.17, -0.1],
+    ];
+    stack.forEach(([x, y, z, r], i) => {
+      const b = new THREE.Group();
+      boneGeo.children.forEach((c) => {
+        const m = new THREE.Mesh((c as THREE.Mesh).geometry, boneMat);
+        m.position.copy(c.position);
+        m.castShadow = true;
+        b.add(m);
+      });
+      b.position.set(x, y, z);
+      b.rotation.y = r;
+      this.pileG.add(b);
+      const a = i * 2.39 + 0.4;
+      const rad = 0.75 + (i % 3) * 0.32;
+      this.bones.push({
+        m: b as unknown as THREE.Mesh,
+        up: new THREE.Vector3(x, y, z),
+        upR: r,
+        flat: new THREE.Vector3(Math.cos(a) * rad, 0.16, Math.sin(a) * rad * 0.8),
+        flatR: a * 1.7,
+        // The top ones go first.
+        d: (stack.length - 1 - i) * 0.06,
+        tip: i % 2 ? 1 : -1,
+      });
+    });
+    this.pileG.add(disc(this.pileGlow, 1.5, 1.3));
+    this.pileG.position.set(...PILE_AT);
+    this.pileG.rotation.y = -0.3;
+    this.pileG.scale.setScalar(PROP_SCALE);
+    this.pileG.userData.key = 'pile';
+    this.pileG.visible = false;
+    this.things.set('pile', this.pileG);
+    this.root.add(this.pileG);
   }
 
   // The Kennel's house in the doghouse's place, the name's sign on its front.
@@ -644,7 +765,8 @@ export class YardWorld {
     }
     this.tub.visible = !!f.life?.muddy;
     const lifeOn = !!f.life?.on;
-    if (this.life && f.life) this.life.set({ ...f.life, on: lifeOn, night: f.time === 'night' });
+    if (this.life && f.life) this.life.set({ ...f.life, on: lifeOn, night: f.time === 'night', stick: !!f.stick, pile: !!f.pile });
+    this.pileG.visible = !!f.pile;
     if (this.hound && !lifeOn) {
       // Still (less motion, or asleep): back at its spot, seen as before.
       this.hound.g.visible = true;
@@ -725,6 +847,8 @@ export class YardWorld {
     if (this.shoes.visible) objs.push(this.shoes);
     if (this.friend.g.visible) objs.push(this.friend.g);
     if (this.heart.visible) objs.push(this.heart);
+    if (this.stickG.visible) objs.push(this.stickG);
+    if (this.pileG.visible) objs.push(this.pileG);
     const out: { left: number; top: number; w: number; h: number }[] = [];
     const box = new THREE.Box3();
     const v = new THREE.Vector3();
@@ -763,7 +887,7 @@ export class YardWorld {
   }
 
   // Where each thing's label goes on the picture (null: hidden or off it).
-  screenOf(key: Exclude<YardKey, 'day'>): { x: number; y: number } | null {
+  screenOf(key: LabelKey): { x: number; y: number } | null {
     const cam = this.camera;
     if (!cam || !this.w || !this.h) return null;
     const t = this.things.get(key);
@@ -860,6 +984,24 @@ export class YardWorld {
     if (this.dropT < 0 && Math.abs(this.waterLevel - this.waterTo) > 0.001) {
       const d = this.waterTo - this.waterLevel;
       this.setWater(this.waterLevel + Math.sign(d) * Math.min(Math.abs(d), dt * 0.5));
+    }
+    // The stick lies on the lawn unless it's in the hound's mouth; each glows
+    // softly while its game's Bones wait today.
+    this.stickG.visible = !!f?.stick && !(this.life?.hasYardStick && f.life?.on);
+    const soft = 0.55 + Math.sin(this.t * 2.2) * 0.2;
+    this.stickGlow.uniforms.a.value = f?.stick?.glow ? soft : 0;
+    this.pileGlow.uniforms.a.value = f?.pile?.glow ? soft : 0;
+    // Nosed by the hound, the pile tumbles flat (the top bones first).
+    const fallTo = (this.life?.knocks ?? 0) > 0 ? 1 : 0;
+    if (this.pileFall !== fallTo) {
+      this.pileFall = fallTo ? Math.min(1, this.pileFall + dt / 1.1) : 0;
+      for (const b of this.bones) {
+        const k0 = Math.max(0, Math.min(1, (this.pileFall * 1.5 - b.d) / 0.55));
+        const k = k0 * k0 * (3 - 2 * k0);
+        b.m.position.lerpVectors(b.up, b.flat, k);
+        b.m.position.y += Math.sin(k * Math.PI) * 0.35;
+        b.m.rotation.set(0, b.upR + (b.flatR - b.upR) * k, Math.sin(k * Math.PI) * 1.1 * b.tip);
+      }
     }
     // The ball glows while turns wait.
     const glow = f && f.turns > 0 ? 0.35 + Math.sin(this.t * 3) * 0.25 : 0;
