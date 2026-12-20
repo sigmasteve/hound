@@ -211,6 +211,7 @@ export type TodayTap =
   // 0328: Fetch Trail on the Hound card.
   | 'fetch_trail'
   | 'bone_pile'
+  | 'pup_up'
   // 0356: Your games' hold menu, Unpin, and a drag in the sheet.
   | 'games_hold'
   | 'games_unpin'

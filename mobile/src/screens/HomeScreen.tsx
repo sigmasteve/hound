@@ -246,6 +246,7 @@ import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { KennelTrailPair } from '../home/KennelTrailPair';
 import { useBonePileToday } from '../bonePile/useBonePileOpen';
+import { usePupUpToday } from '../pupUp/usePupUpOpen';
 import { useDailyPlayBones, waitingBones } from '../home/dailyPlayBones';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
@@ -1017,7 +1018,7 @@ function takePopup(): boolean {
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
 // now opens from You.
-export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile';
+export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile' | 'pupUp';
 
 // The last day the Goals card was counted as showing (0287).
 let goalsCardSeenDay: string | null = null;
@@ -3681,6 +3682,7 @@ export function HomeScreen({
   const trailState = useFetchTrailState();
   // Bone Pile (0390) joins them, three across, while it's open.
   const boneToday = useBonePileToday();
+  const pupToday = usePupUpToday();
   // The yard's stick and bone pile glow while each game's day's Bones wait.
   const [dailyPlay] = useDailyPlayBones();
   // Today's sections open and close by their label, closed to start (Steve,
@@ -3723,6 +3725,17 @@ export function HomeScreen({
                 onOpen: () => {
                   noteTodayTap('bone_pile');
                   onGoTab('bonePile');
+                },
+              }
+            : null
+        }
+        pup={
+          pupToday
+            ? {
+                line: pupToday.line,
+                onOpen: () => {
+                  noteTodayTap('pup_up');
+                  onGoTab('pupUp');
                 },
               }
             : null
@@ -4462,6 +4475,17 @@ export function HomeScreen({
               }
             : null
         }
+        toys={
+          pupToday
+            ? {
+                glow: waitingBones(dailyPlay, 'pup') > 0,
+                onOpen: () => {
+                  noteTodayTap('pup_up');
+                  onGoTab('pupUp');
+                },
+              }
+            : null
+        }
         focused={yardFocus}
         onOpen={(k) => {
           if (k === 'pair') return onOpenAction(['PairStreaks', undefined]);
@@ -4775,7 +4799,7 @@ export function HomeScreen({
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
     {openTile === 'yard' && yardFocus && (
       <TileSheet
-        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', global: 'Global challenge' }[yardFocus]}
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', toys: 'Pup Up', global: 'Global challenge' }[yardFocus]}
         onClose={closeTile}
       >
         {yardFocus === 'day'

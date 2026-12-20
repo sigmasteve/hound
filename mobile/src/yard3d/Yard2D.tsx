@@ -110,6 +110,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     const boxes: [YardKey, Box][] = [];
     if (facts.stick) boxes.push(['stick', f.box(74, 488, 118, 512)]);
     if (facts.pile) boxes.push(['pile', f.box(256, 494, 298, 516)]);
+    if (facts.toys) boxes.push(['toys', f.box(160, 492, 194, 518)]);
     if (facts.heart != null) boxes.push(['heart', f.box(48, 452, 76, 500)]);
     if (facts.train) boxes.push(['train', f.box(262, 458, 302, 492)]);
     boxes.push(['water', f.box(214, 486, 244, 506)]);
@@ -139,7 +140,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.heart != null) keep.push(f.box(50, 455, 74, 480));
     if (facts.pair && time !== 'night') keep.push({ left: gx - houndW / 2, top: gTop + houndW * 0.2, w: houndW, h: houndW * 0.9 });
     return { boxes, anchors, keep };
-  }, [f, shown, mood, time, facts.stick, facts.pile, facts.heart, facts.train, facts.pair, facts.team]);
+  }, [f, shown, mood, time, facts.stick, facts.pile, facts.toys, facts.heart, facts.train, facts.pair, facts.team]);
 
   useEffect(() => {
     const surface: YardSurface = {
@@ -276,6 +277,16 @@ function YardThings({ facts }: { facts: YardFacts }) {
               <Circle cx={8} cy={2.5} r={2.6} />
             </G>
           ))}
+        </G>
+      ) : null}
+      {/* Pup Up's toy box (0449): a crate with a ball, a frisbee and a bone. */}
+      {facts.toys ? (
+        <G>
+          {facts.toys.glow && <Ellipse cx={177} cy={514} rx={22} ry={6} fill="url(#yard2dGlow)" />}
+          <Circle cx={170} cy={499} r={5} fill="#d1423a" stroke={INK} strokeWidth={1} />
+          <Ellipse cx={184} cy={498} rx={7} ry={3} fill="#6b5fd6" stroke={INK} strokeWidth={1} transform="rotate(-20 184 498)" />
+          <Rect x={163} y={502} width={28} height={14} rx={1.5} fill="#a8743f" stroke={INK} strokeWidth={1.2} />
+          <Path d="M163 509 H191" stroke="#7a5230" strokeWidth={1} />
         </G>
       ) : null}
       {/* Training: running shoes on the driveway. */}

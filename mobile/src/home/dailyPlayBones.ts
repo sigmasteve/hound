@@ -10,11 +10,13 @@ import { localDayKey } from '../challenges/challengeDays';
 // a "+25" on each game's tile on Today, a line before the first run, and a
 // note as it lands.
 
-export type DailyPlayGame = 'fetch' | 'bone';
+export type DailyPlayGame = 'fetch' | 'bone' | 'pup';
 export interface DailyPlay {
   enabled: boolean;
   fetch: { bones: number; paid: boolean };
   bone: { bones: number; paid: boolean };
+  // Pup Up (0449); paid (nothing waiting) on a server before it.
+  pup: { bones: number; paid: boolean };
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
@@ -29,6 +31,7 @@ export async function getDailyPlayBones(now = new Date()): Promise<DailyPlay | n
     enabled: d.enabled === true,
     fetch: { bones: num(d.fetch?.bones), paid: d.fetch?.paid === true },
     bone: { bones: num(d.bone?.bones), paid: d.bone?.paid === true },
+    pup: { bones: num(d.pup?.bones), paid: d.pup ? d.pup.paid === true : true },
   };
 }
 
