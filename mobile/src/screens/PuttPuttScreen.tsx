@@ -17,7 +17,21 @@ import { buzz, playSound } from '../celebrate/feedback';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { ordinal } from '../challenges/lanesApi';
-import { getPuttState, holeWord, puttDrop, puttStroke, THEME_NAMES, toParText, type PuttResult, type PuttState } from '../challenges/puttApi';
+import * as WebBrowser from 'expo-web-browser';
+import {
+  getPuttState,
+  holeWord,
+  NOVELTY_LINES,
+  puttDrop,
+  puttRedo,
+  puttStroke,
+  THEME_NAMES,
+  toParText,
+  type PuttResult,
+  type PuttState,
+} from '../challenges/puttApi';
+import { recordSponsorClick, recordSponsorViews } from '../challenges/globalChallenges';
+import { PUTT_PARTY_HOW_TO } from '../puttPutt/howTo';
 import type { PuttHandle, PuttPutt3DProps } from '../puttPutt/PuttPutt3D';
 import type { PuttView, PuttWorldEvent } from '../puttPutt/puttWorld';
 import { GolferPicker } from '../components/GolferPicker';
@@ -33,6 +47,10 @@ import { useGolfer } from '../three/golferPref';
 //
 // 3D only (HAS_3D, 1.3.0): Steve, Dec 2026, "I want this to be the
 // incentive to upgrade to 1.3.0". Older builds see how to get it.
+//
+// The Party course (0446): a novelty hole says what's special as you reach
+// it, and a sponsored Global has the sponsor on every hole and, after a putt
+// that didn't drop, "Do over" through their page (2 a course).
 
 type Phase = 'loading' | 'ready' | 'waiting' | 'rolling' | 'holed';
 
@@ -63,7 +81,8 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
   // How to play (0336's card): over the course until it's closed.
-  const howTo = useHowToPlay(PUTT_HOW_TO);
+  const howTo = useHowToPlay(s?.party ? PUTT_PARTY_HOW_TO : PUTT_HOW_TO);
+  const guide = s?.party ? PUTT_PARTY_HOW_TO : PUTT_HOW_TO;
   const [golfer] = useGolfer();
   const [message, setMessage] = useState<{ text: string; good?: boolean } | null>(null);
   const [power, setPower] = useState(0);
@@ -107,8 +126,15 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
     const key = `${st.hole.n}:${st.ball?.join(',')}`;
     if (shownHole.current === key) return;
     shownHole.current = key;
+    world.current.setSponsor(st.sponsor ? { name: st.sponsor.name, color: st.sponsor.color } : null);
     world.current.setHole(st.hole, st.ball ?? st.hole.tee);
+    // A novelty hole says what's special about it as you reach it.
+    if (st.hole.novelty && st.strokes === 0) setMessage({ text: NOVELTY_LINES[st.hole.novelty] });
   }, []);
+  // The sponsor's board on the course, counted once a minute at most.
+  useEffect(() => {
+    if (s?.sponsor && phase === 'ready') recordSponsorViews(challengeId, ['course']);
+  }, [s?.sponsor, s?.current, phase, challengeId]);
   useEffect(() => {
     if (phase === 'ready' && worldReady) showHole(s);
   }, [s, phase, worldReady, showHole]);
@@ -124,6 +150,12 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
     (e: PuttWorldEvent) => {
       if (e.type === 'hit') buzz('light');
       if (e.type === 'lip') setMessage({ text: 'Lipped it!' });
+      if (e.type === 'novelty') {
+        if (e.k === 'goalie' || e.k === 'kick') buzz('light');
+        if (e.k === 'goalie') setMessage({ text: 'Saved by the goalie!' });
+        if (e.k === 'tube_out') setMessage({ text: 'Too fast for the tube' });
+        if (e.k === 'jump') setMessage({ text: 'Up and over!' });
+      }
       if (e.type !== 'done') return;
       const r = pending.current;
       pending.current = null;
@@ -140,7 +172,14 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
           playSound('pop');
           if (r.strokes <= r.par) buzz('success');
         }
-        setMessage({ text: holeWord(r.strokes, r.par, r.pickedUp), good: !r.pickedUp && r.strokes <= r.par });
+        const word = holeWord(r.strokes, r.par, r.pickedUp);
+        const text =
+          r.via === 'tube'
+            ? `Down the tube! ${word}`
+            : r.via === 'bowl'
+              ? `${['A back', 'A middle', 'A front'][Math.min(2, r.add)]} bowl: ${1 + r.add}${r.strokes > 1 + r.add ? ' more' : ''} · ${word}`
+              : word;
+        setMessage({ text, good: !r.pickedUp && r.strokes <= r.par });
         setS(r.state);
         return;
       }
@@ -164,10 +203,11 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
       setPhase('waiting');
       setMessage(null);
       try {
-        const r = await puttStroke(challengeId, angle, pw, world.current.phase());
+        const at = world.current.phase();
+        const r = await puttStroke(challengeId, angle, pw, at);
         pending.current = r;
         setPhase('rolling');
-        world.current.play(r.path, r.events, r.outcome, r.ball);
+        world.current.play(r.path, r.events, r.outcome, r.ball, at);
       } catch (e) {
         world.current.aim(null);
         setPhase('ready');
@@ -267,6 +307,28 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
       setMessage({ text: e instanceof Error ? e.message : 'Could not go back to the tee.' });
     }
   };
+  // The sponsor's do-over: their page, then the last putt comes off.
+  const doOver = async () => {
+    const link = s?.sponsor?.link;
+    if (phase !== 'ready' || !link) return;
+    setPhase('waiting');
+    recordSponsorClick(challengeId, 'hole');
+    try {
+      await WebBrowser.openBrowserAsync(link);
+    } catch {
+      // Back from their page or not, the do-over is still given.
+    }
+    try {
+      const r = await puttRedo(challengeId);
+      setS(r.state);
+      shownHole.current = '';
+      setPhase('ready');
+      setMessage({ text: `Done over: putt it again${r.state.redosLeft ? ` · ${r.state.redosLeft} left` : ''}` });
+    } catch (e) {
+      setPhase('ready');
+      setMessage({ text: e instanceof Error ? e.message : 'Could not do that putt over.' });
+    }
+  };
   const nextHole = () => {
     setMessage(null);
     setLast(null);
@@ -335,7 +397,7 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
           </Text>
           <Text style={styles.small} numberOfLines={1}>
             Par {holePar} · stroke {strokesNow}
-            {hole ? ` · ${THEME_NAMES[hole.theme]}` : ''}
+            {s.sponsor ? ` · presented by ${s.sponsor.name}` : hole ? ` · ${THEME_NAMES[hole.theme]}` : ''}
           </Text>
         </View>
         <BoardButton onPress={() => setBoardOpen(true)}>
@@ -383,7 +445,7 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
         </View>
         {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, top: 10 }} />}
         {phase === 'ready' && !howTo.open && <GolferPicker game="puttputt" style={{ position: 'absolute', left: 10, top: 10 }} />}
-        {phase === 'ready' && howTo.open && <HowToPlayCard guide={PUTT_HOW_TO} onClose={howTo.close} />}
+        {phase === 'ready' && howTo.open && <HowToPlayCard guide={guide} onClose={howTo.close} />}
       </View>
 
       <View style={styles.bottom}>
@@ -416,6 +478,13 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
         ) : (
           <View style={{ gap: 8 }}>
             <Text style={styles.hint}>{phase === 'ready' ? 'Drag back from anywhere to putt: pull further for more' : phase === 'waiting' ? 'Putting…' : 'Rolling…'}</Text>
+            {s.canRedo && s.sponsor?.link && phase === 'ready' && (
+              <Pressable onPress={doOver} style={[styles.ghost, styles.redo, { borderColor: s.sponsor.color || colors.accent }]} accessibilityRole="button">
+                <Text style={styles.ghostText} numberOfLines={1}>
+                  Visit {s.sponsor.name} & do that putt over · {s.redosLeft} left
+                </Text>
+              </Pressable>
+            )}
             <View style={styles.row}>
               <Text style={[styles.small, { flex: 1 }]}>{todayLine}</Text>
               {s.strokes > 0 && (
@@ -520,6 +589,7 @@ function makeStyles(colors: Palette) {
     buttonText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 15.5 },
     ghost: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25) },
     ghostText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    redo: { alignItems: 'center', borderWidth: 1.5 },
     update: { padding: 24, gap: 14 },
     updateTitle: { fontFamily: font.heading, fontSize: 22, color: colors.text },
     updateText: { fontSize: 15, lineHeight: 21, color: withAlpha(colors.text, 0.8) },

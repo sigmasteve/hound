@@ -115,7 +115,7 @@ import { DEFAULT_SHOOTOUT_PRIZES, setupGlobalShootout } from '../challenges/shoo
 import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, type FootballEvent } from '../challenges/footballApi';
 import { DEFAULT_LANES_PRIZES, setupGlobalLanes } from '../challenges/lanesApi';
 import { DEFAULT_RAMP_PRIZES, setupGlobalRamp } from '../challenges/rampApi';
-import { DEFAULT_PUTT_PRIZES, setupGlobalPutt, setupPutt } from '../challenges/puttApi';
+import { DEFAULT_PUTT_PRIZES, setPuttParty, setupGlobalPutt, setupPutt } from '../challenges/puttApi';
 import { DEFAULT_PINBALL_PRIZES, pinballSetup, setupGlobalPinball, type DayScore } from '../challenges/pinballApi';
 import { DEFAULT_RANGE_PRIZES, GAME_LINE as RANGE_GAME_LINE, GAME_NAME as RANGE_GAME_NAME, GAMES as RANGE_GAMES, setupGlobalRange, setupRange, type RangeGame } from '../range/rangeApi';
 import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakawayApi';
@@ -627,6 +627,8 @@ export function CreateScreen({
   // Putt-Putt (0331): 3 holes a day or Unlimited, and Bones past the top
   // three and for every hole in one.
   const [puttUnlimited, setPuttUnlimited] = useState(false);
+  // Putt-Putt's course (0446): Classic, or the Party course with nine novelty holes.
+  const [puttParty, setPuttPartyOn] = useState(false);
   const [puttTop10Text, setPuttTop10Text] = useState(String(DEFAULT_PUTT_PRIZES.top10));
   const [puttAceText, setPuttAceText] = useState(String(DEFAULT_PUTT_PRIZES.ace));
   // Breakaway (0334): Bones past the top three and for every touchdown.
@@ -1264,6 +1266,9 @@ export function CreateScreen({
           await setupPutt(published.id, puttUnlimited || puttShort).catch((e: Error) =>
             Alert.alert('Published, but Unlimited didn’t save', e.message),
           );
+          if (puttParty) {
+            await setPuttParty(published.id, true).catch((e: Error) => Alert.alert('Published, but the Party course didn’t save', e.message));
+          }
         }
         if (draftType === 'checklist') {
           await addChecklistItems(published.id, checklistToSave).catch((e: Error) =>
@@ -1462,6 +1467,7 @@ export function CreateScreen({
               unlimited: puttUnlimited,
               prizes: { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(puttTop10Text, 500), ace: bonesOf(puttAceText, 500) },
             });
+            if (puttParty) await setPuttParty(globalId, true);
           } catch (e) {
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
@@ -1854,6 +1860,7 @@ export function CreateScreen({
       if (draftType === 'puttputt') {
         try {
           await setupPutt(created.id, puttUnlimited || puttShort);
+          if (puttParty) await setPuttParty(created.id, true);
         } catch (e) {
           await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
           throw e;
@@ -3190,6 +3197,28 @@ export function CreateScreen({
 
           {draftType === 'puttputt' && (
             <View style={styles.huntBlock}>
+              {/* The Party course (0446; Steve, Dec 2026: "Party course should be
+                  the option like Extreme and half the holes should be novelty
+                  items"). */}
+              <View style={styles.huntBlockHeader}>
+                <Text style={styles.huntBlockLabel}>Course</Text>
+                <Text style={styles.huntBlockValue}>{puttParty ? '9 party holes' : 'The 18 holes'}</Text>
+              </View>
+              <SegmentedControl
+                options={[
+                  { value: 'classic', label: 'Classic' },
+                  { value: 'party', label: '🎉 Party' },
+                ]}
+                value={puttParty ? 'party' : 'classic'}
+                onChange={(v) => setPuttPartyOn(v === 'party')}
+              />
+              {puttParty && (
+                <Text style={styles.huntBlockNote}>
+                  Every other hole is a party hole: doghouse doors, a goalie, a hydrant, water bowls you score in, a ski
+                  jump, a bone tube for a hole in one, a leash belt, pins and a pinball alley. Still par 51.
+                  {global ? ' With a sponsor, they’re on every hole, and a visit to their page gives a do-over, 2 a course.' : ''}
+                </Text>
+              )}
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.friendName}>Unlimited</Text>
@@ -4019,6 +4048,7 @@ export function CreateScreen({
                 else rows.push(['Also', 'Paw Coins come with Global games only']);
               }
               if (draftType === 'puttputt') {
+                rows.push(['Course', puttParty ? 'Party: 9 novelty holes' : 'Classic']);
                 rows.push(['Holes', puttUnlimited || puttShort ? 'Unlimited: 1 free a day, then 1 per 2,000 Move points' : '1 free a day, then 1 per 2,000 Move points, up to 3']);
                 if (global) rows.push(['Also', `4th–10th ${bonesOf(puttTop10Text, 500)} · ${bonesOf(puttAceText, 500)} a hole in one`]);
               }

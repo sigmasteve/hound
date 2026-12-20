@@ -1,4 +1,5 @@
-import { disposeTree as freeTree } from '../three/hound3d';
+import { disposeTree as freeTree, ledTexture } from '../three/hound3d';
+import { drawSign } from '../components/lanes/ledBoard';
 import { makeGolfer, type Golfer } from '../three/golfer3d';
 import type { GolferPref } from '../three/golferPref';
 import { boxUV, feltTint, groundTint, sandTint, tintTex, waterTint, woodTint, type Tint } from '../three/texKit';
@@ -20,15 +21,28 @@ import type { PuttEvent, PuttHole, PuttTheme } from '../challenges/puttApi';
 // 2026: "at this angle I cannot shoot"). The windmill's blades turn 1.6
 // rad/s; phase() is where they are, sent with the putt so the server shuts
 // the way in when a blade hangs across it, as it looked.
+//
+// The Party course (0446) runs on the same clock: phase() is where the hole's
+// clock is in the windmill's turn (CYCLE), and the goalie (movers) and the
+// hydrant (a slope on for part of each turn) are drawn from it, as putt_sim
+// works them out. While a putt plays back the clock follows the putt's own
+// phase, so what you see is what the server rolled. Also drawn: the doghouse
+// doors, the bowls, the ramps (the ball's flight between the jump and the
+// landing), the bone tube in the rail, the leash belt, pins, kickers, and a
+// Global's sponsor on a board past the far rail with the flag in their colour.
 
 export const BALL_R = 0.22;
 const FELT_Y = 0.1;
 const SAMPLE_HZ = 20;
+// One turn of the windmill, in seconds: the hole's clock goes round in it.
+export const CYCLE = (2 * Math.PI) / 1.6;
+const frac = (v: number) => v - Math.floor(v);
 
 export type PuttWorldEvent =
   | { type: 'hit'; k: 'wall' | 'bumper' }
   | { type: 'tunnel' }
   | { type: 'lip' }
+  | { type: 'novelty'; k: 'goalie' | 'kick' | 'jump' | 'land' | 'tube' | 'tube_out' | 'bowl' | 'bowl_out' }
   | { type: 'done'; outcome: 'holed' | 'stopped' | 'water' };
 
 interface Theme {
@@ -110,6 +124,17 @@ interface Playback {
   t: number;
   fired: number;
   ended: number;
+  // The hole's clock when it was putted (the phase sent with it).
+  clock0: number;
+  // In the air: from one sample to another, and how high at the top.
+  flights: { i0: number; i1: number; h: number }[];
+}
+
+interface Mover {
+  obj: THREE.Object3D;
+  a: [number, number];
+  b: [number, number];
+  off: number;
 }
 
 export type PuttView = 'ball' | 'top' | 'hole';
@@ -134,6 +159,14 @@ export class PuttWorld {
   private blades: THREE.Group | null = null;
   private flag: THREE.Object3D | null = null;
   private ducks: THREE.Object3D[] = [];
+  // The Party course's moving parts, all on the hole's clock.
+  private clock = 0;
+  private movers: Mover[] = [];
+  private sprays: { obj: THREE.Object3D; duty: number; off: number }[] = [];
+  private belts: { stripes: THREE.Object3D[]; r: [number, number, number, number]; a: [number, number] }[] = [];
+  private glows: THREE.Object3D[] = [];
+  private sponsor: { name: string; color: string | null } | null = null;
+  private texs: THREE.Texture[] = [];
   private water: THREE.MeshStandardMaterial[] = [];
   private blockers: Blocker[] = [];
   private walls: [[number, number], [number, number]][] = [];
@@ -246,6 +279,12 @@ export class PuttWorld {
     this.blades = null;
     this.ducks = [];
     this.water = [];
+    this.movers = [];
+    this.sprays = [];
+    this.belts = [];
+    this.glows = [];
+    for (const t of this.texs) t.dispose();
+    this.texs = [];
     const g = this.holeGroup;
     const add = <O extends THREE.Object3D>(o: O) => {
       g.add(o);
@@ -320,10 +359,16 @@ export class PuttWorld {
     }
     for (const sl of hole.slopes) {
       const [x0, z0, x1, z1] = sl.r;
+      if (sl.belt) {
+        this.belt(sl, add);
+        continue;
+      }
+      if (sl.duty < 1) this.spray(sl, add);
       const s = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), tex(feltTint(), T.slope, x1 - x0, z1 - z0)));
       s.rotation.x = -Math.PI / 2;
       s.position.set((x0 + x1) / 2, FELT_Y + 0.004, (z0 + z1) / 2);
       s.receiveShadow = true;
+      if (sl.duty < 1) continue;
       const dir = Math.atan2(sl.a[0], sl.a[1]);
       const chev = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 });
       for (let i = -1; i <= 1; i++) {
@@ -349,7 +394,15 @@ export class PuttWorld {
     // Bumpers: drawn as the hole's props say (snowmen, bones, a pig, a
     // castle), else posts in the theme's colours.
     const kinds = new Set(hole.props.map((p) => p.k));
-    hole.bumpers.forEach(([x, z, r], i) => {
+    hole.bumpers.forEach(([x, z, r, kick], i) => {
+      if (kinds.has('pins')) {
+        add(shadows(this.pin(x, z, r)));
+        return;
+      }
+      if (kick > 2.05) {
+        add(this.kicker(x, z, r));
+        return;
+      }
       if (kinds.has('snowmen')) {
         const snow = std('#ffffff', 0.9);
         const b = add(new THREE.Group());
@@ -403,21 +456,32 @@ export class PuttWorld {
       top.position.set(x, FELT_Y + 0.23, z);
     });
 
-    // The cup, its flag, and the tee.
-    const cup = add(new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: '#141414' })));
-    cup.rotation.x = -Math.PI / 2;
-    cup.position.set(hole.cup[0], FELT_Y + 0.012, hole.cup[1]);
-    const pole = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 8), std('#fbfbf7')));
-    pole.position.set(hole.cup[0], FELT_Y + 1.1, hole.cup[1]);
-    const flag = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.4, 0.6), std(T.night ? '#ffd24a' : '#f08a24', 0.6)));
-    flag.position.set(hole.cup[0], FELT_Y + 2.0, hole.cup[1] + 0.32);
-    this.flag = flag;
+    // The cup, its flag (in the sponsor's colour on a sponsored Global), and
+    // the tee. A bowls hole has no cup: the bowls are where it ends.
+    this.flag = null;
+    if (!hole.bowls.length) {
+      const cup = add(new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: '#141414' })));
+      cup.rotation.x = -Math.PI / 2;
+      cup.position.set(hole.cup[0], FELT_Y + 0.012, hole.cup[1]);
+      const pole = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 8), std('#fbfbf7')));
+      pole.position.set(hole.cup[0], FELT_Y + 1.1, hole.cup[1]);
+      const flagColor = this.sponsor?.color || (T.night ? '#ffd24a' : '#f08a24');
+      const flag = add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.4, 0.6), std(flagColor, 0.6)));
+      flag.position.set(hole.cup[0], FELT_Y + 2.0, hole.cup[1] + 0.32);
+      this.flag = flag;
+    }
     const tee = add(new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), std('#e9eef2', 0.6)));
     tee.rotation.x = -Math.PI / 2;
     tee.position.set(hole.tee[0], FELT_Y + 0.008, hole.tee[1]);
 
     if (hole.windmill) this.windmill(hole.windmill, add);
+    for (const m of hole.movers) this.goalie(m, add);
+    for (const j of hole.jumps) this.ramp(j, T, add);
+    for (const t of hole.tubes) this.tube(t, add);
+    hole.bowls.forEach((b) => this.bowl(b, add));
     for (const p of hole.props) this.prop(p, T, add);
+    if (hole.novelty === 'pinball') this.pinballLights(box, add);
+    if (this.sponsor) this.sponsorBoard(box, add);
     this.decorate(hole, T, box, add);
     if (T.night) this.light(box, add);
 
@@ -460,6 +524,221 @@ export class PuttWorld {
     this.blades = hub;
     // The house's middle, behind the gate.
     this.blockers.push({ obj: house, x: wm.x + Math.sin(wm.rot) * 0.7, z: wm.z + Math.cos(wm.rot) * 0.7, r: 2.2, op: 1 });
+  }
+
+  // ── The Party course's pieces (0446) ──
+
+  // A sign in the smooth font, its texture freed with the hole.
+  private sign(text: string, bg: string, fg: string, w: number) {
+    const t = ledTexture(drawSign(text, bg, fg, true));
+    this.texs.push(t);
+    const img = t.image as { width: number; height: number };
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, (w * img.height) / img.width), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
+  }
+
+  // The goalie: a hound in goal, sliding from a to b and back each turn.
+  private goalie(m: PuttHole['movers'][number], add: <O extends THREE.Object3D>(o: O) => O) {
+    const g = add(new THREE.Group());
+    const jersey = std(this.sponsor?.color || '#e5484d', 0.6);
+    const fur = std('#c98a4b', 0.85);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(m.r * 0.8, m.r, 0.7, 18), jersey);
+    body.position.y = 0.35;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), fur);
+    head.position.y = 0.92;
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), std('#f1d3b0', 0.85));
+    snout.position.set(0, 0.88, -0.24);
+    g.add(body, head, snout);
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 0.16), std('#7a4a26', 0.9));
+      ear.position.set(sx * 0.24, 0.92, 0);
+      ear.rotation.z = -sx * 0.3;
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), std('#ffd24a', 0.5));
+      glove.position.set(sx * (m.r + 0.12), 0.62, -0.05);
+      g.add(ear, glove);
+    }
+    shadows(g);
+    g.position.set(m.a[0], FELT_Y, m.a[1]);
+    this.movers.push({ obj: g, a: m.a, b: m.b, off: m.off });
+  }
+
+  // The hydrant's spray across a slope: on for part of each turn.
+  private spray(sl: PuttHole['slopes'][number], add: <O extends THREE.Object3D>(o: O) => O) {
+    const [x0, z0, x1, z1] = sl.r;
+    const g = add(new THREE.Group());
+    const drop = new THREE.MeshBasicMaterial({ color: '#e3f6ff', transparent: true, opacity: 0.8, depthWrite: false });
+    const from = sl.a[0] >= 0 ? x0 : x1;
+    const to = sl.a[0] >= 0 ? x1 : x0;
+    const geo = new THREE.SphereGeometry(0.13, 8, 6);
+    for (let j = 0; j < 3; j++) {
+      const z = z0 + ((j + 0.5) / 3) * (z1 - z0);
+      for (let i = 0; i <= 12; i++) {
+        const k = i / 12;
+        const d = new THREE.Mesh(geo, drop);
+        g.add(d);
+        d.position.set(from + (to - from) * k, FELT_Y + 0.15 + Math.sin(k * Math.PI) * 0.9, z);
+        d.scale.set(1.6, 1, 1);
+      }
+    }
+    const dir = Math.atan2(sl.a[0], sl.a[1]);
+    const chev = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 });
+    for (let i = -1; i <= 1; i++) {
+      const c = new THREE.Mesh(new THREE.CircleGeometry(0.42, 3), chev);
+      g.add(c);
+      c.rotation.x = -Math.PI / 2;
+      c.rotation.z = dir - Math.PI / 2;
+      c.position.set((x0 + x1) / 2 + Math.sin(dir) * i * 1.1, FELT_Y + 0.008, (z0 + z1) / 2 + Math.cos(dir) * i * 1.1);
+    }
+    this.sprays.push({ obj: g, duty: sl.duty, off: sl.off });
+  }
+
+  // The leash belt: dark rubber with stripes running the way it carries.
+  private belt(sl: PuttHole['slopes'][number], add: <O extends THREE.Object3D>(o: O) => O) {
+    const [x0, z0, x1, z1] = sl.r;
+    const rubber = add(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), std('#2b2f38', 0.9)));
+    rubber.rotation.x = -Math.PI / 2;
+    rubber.position.set((x0 + x1) / 2, FELT_Y + 0.004, (z0 + z1) / 2);
+    rubber.receiveShadow = true;
+    const across = Math.abs(sl.a[0]) >= Math.abs(sl.a[1]);
+    const stripeMat = new THREE.MeshBasicMaterial({ color: '#e5484d' });
+    const stripes: THREE.Object3D[] = [];
+    const n = Math.ceil((across ? x1 - x0 : z1 - z0) / 0.6);
+    for (let i = 0; i < n; i++) {
+      const st = add(new THREE.Mesh(new THREE.PlaneGeometry(across ? 0.12 : x1 - x0, across ? z1 - z0 : 0.12), stripeMat));
+      st.rotation.x = -Math.PI / 2;
+      stripes.push(st);
+    }
+    // Rollers at each end.
+    const roller = std('#9aa0ab', 0.4);
+    for (const e of across ? [x0, x1] : [z0, z1]) {
+      const r = add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, across ? z1 - z0 : x1 - x0, 12), roller));
+      r.rotation.set(across ? Math.PI / 2 : 0, 0, across ? 0 : Math.PI / 2);
+      r.position.set(across ? e : (x0 + x1) / 2, FELT_Y + 0.06, across ? (z0 + z1) / 2 : e);
+    }
+    this.belts.push({ stripes, r: sl.r, a: sl.a });
+  }
+
+  // A ramp up to the jump: rising across its rect, up the course.
+  private ramp(j: PuttHole['jumps'][number], T: Theme, add: <O extends THREE.Object3D>(o: O) => O) {
+    const [x0, z0, x1, z1] = j.r;
+    const len = z1 - z0;
+    const rise = 0.32;
+    const tilt = Math.atan2(rise, len);
+    const r = add(new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.06, Math.hypot(len, rise)), std(T.night ? '#8066e0' : '#f4efe6', 0.6)));
+    r.position.set((x0 + x1) / 2, FELT_Y + rise / 2, (z0 + z1) / 2);
+    r.rotation.x = -tilt;
+    r.castShadow = true;
+    for (const sx of [x0, x1]) {
+      const side = add(new THREE.Mesh(new THREE.BoxGeometry(0.08, rise, 0.08), std('#e5484d', 0.6)));
+      side.position.set(sx, FELT_Y + rise / 2, z1);
+    }
+    const stripe = add(new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.065, 0.12), std('#e5484d', 0.6)));
+    stripe.position.set((x0 + x1) / 2, FELT_Y + rise, z1 - 0.06);
+  }
+
+  // The bone tube: a tube out through the rail, glowing round its mouth.
+  private tube(t: PuttHole['tubes'][number], add: <O extends THREE.Object3D>(o: O) => O) {
+    const [x, z] = t.at;
+    const xs = this.hole?.outline.map((p) => p[0]) ?? [x];
+    const out = x >= 0 ? Math.max(...xs) : Math.min(...xs);
+    const s = Math.sign(out - x) || 1;
+    const bone = std('#f4efe6', 0.6);
+    const len = Math.abs(out - x) + 0.9;
+    const shaft = add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, len, 18, 1, true), bone));
+    shaft.rotation.z = Math.PI / 2;
+    shaft.position.set(x + (s * len) / 2, FELT_Y + 0.34, z);
+    for (const dz of [-0.32, 0.32]) {
+      const knob = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), bone));
+      knob.position.set(x + s * len, FELT_Y + 0.34, z + dz);
+    }
+    const mouth = add(new THREE.Mesh(new THREE.CircleGeometry(0.33, 20), new THREE.MeshBasicMaterial({ color: '#141414' })));
+    mouth.rotation.x = -Math.PI / 2;
+    mouth.position.set(x, FELT_Y + 0.012, z);
+    const glow = add(new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.9 })));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(x, FELT_Y + 0.03, z);
+    shadows(shaft);
+    this.glows.push(glow);
+  }
+
+  // A dog bowl the ball can stop in; its sign says what it scores.
+  private bowl(b: PuttHole['bowls'][number], add: <O extends THREE.Object3D>(o: O) => O) {
+    const rim = ['#ffd24a', '#c9ccd6', '#c98a4b'][Math.min(2, b.add)];
+    const ring = add(new THREE.Mesh(new THREE.TorusGeometry(b.r, 0.07, 10, 28), std(rim, 0.3)));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(b.x, FELT_Y + 0.07, b.z);
+    ring.castShadow = true;
+    const inside = add(new THREE.Mesh(new THREE.CircleGeometry(b.r - 0.04, 24), std('#3fa7e0', 0.15)));
+    inside.rotation.x = -Math.PI / 2;
+    inside.position.set(b.x, FELT_Y + 0.02, b.z);
+    const sg = add(this.sign(String(1 + b.add), rim, '#14181f', 0.42));
+    sg.position.set(b.x, FELT_Y + 0.38, b.z + b.r + 0.12);
+    sg.rotation.y = Math.PI;
+  }
+
+  // A bowling pin.
+  private pin(x: number, z: number, r: number) {
+    const pts = [
+      [0, 0], [r * 0.9, 0.02], [r * 1.25, 0.22], [r * 1.05, 0.42], [r * 0.55, 0.56], [r * 0.62, 0.7], [r * 0.55, 0.8], [0, 0.84],
+    ].map(([a, b]) => new THREE.Vector2(a, b));
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), std('#fbfbf7', 0.35));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.05, 14), std('#e5484d', 0.4));
+    band.position.y = 0.6;
+    g.add(body, band);
+    g.position.set(x, FELT_Y, z);
+    return g;
+  }
+
+  // A pinball kicker: a lit pop bumper.
+  private kicker(x: number, z: number, r: number) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 0.3, 20), std('#22222a', 0.5));
+    base.position.y = 0.15;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r * 0.85, 0.12, 20), new THREE.MeshBasicMaterial({ color: '#ff5d93' }));
+    cap.position.y = 0.36;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.95, 0.04, 8, 24), new THREE.MeshBasicMaterial({ color: '#ffd24a' }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.32;
+    g.add(base, cap, ring);
+    shadows(base);
+    g.position.set(x, FELT_Y, z);
+    this.glows.push(cap);
+    return g;
+  }
+
+  // Pinball Alley: bulbs along the rails that chase.
+  private pinballLights(box: { x0: number; x1: number; z0: number; z1: number }, add: <O extends THREE.Object3D>(o: O) => O) {
+    const geo = new THREE.SphereGeometry(0.07, 8, 6);
+    const colors = ['#ff5d93', '#ffd24a', '#5be3ff'];
+    for (const x of [box.x0, box.x1]) {
+      for (let z = box.z0 + 1, i = 0; z < box.z1; z += 0.8, i++) {
+        const b = add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colors[i % 3] })));
+        b.position.set(x, FELT_Y + 0.3, z);
+        b.userData.i = i;
+        this.glows.push(b);
+      }
+    }
+  }
+
+  // A Global's sponsor: a board past the far rail.
+  private sponsorBoard(box: { x0: number; x1: number; z0: number; z1: number }, add: <O extends THREE.Object3D>(o: O) => O) {
+    if (!this.sponsor) return;
+    const bg = this.sponsor.color || '#161826';
+    const w = Math.min(5, Math.max(3, box.x1 - box.x0));
+    const board = add(this.sign(this.sponsor.name.toUpperCase(), bg, '#ffffff', w));
+    const h = (board.geometry as THREE.PlaneGeometry).parameters.height;
+    board.position.set((box.x0 + box.x1) / 2, 0.5 + h / 2, box.z1 + 1.4);
+    board.rotation.y = Math.PI;
+    const post = std('#3a3a44', 0.6);
+    for (const s of [-1, 1]) {
+      const p = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5 + h, 8), post));
+      p.position.set((box.x0 + box.x1) / 2 + (s * w) / 2, (0.5 + h) / 2, box.z1 + 1.45);
+    }
+  }
+
+  // Set before setHole: the sponsor on every hole of a sponsored Global.
+  setSponsor(sp: { name: string; color: string | null } | null) {
+    this.sponsor = sp && sp.name ? { name: sp.name, color: sp.color } : null;
   }
 
   private pig(x: number, z: number, r: number) {
@@ -642,6 +921,52 @@ export class PuttWorld {
         g.add(trunk, crown, sq);
         break;
       }
+      case 'door': {
+        // A doghouse front on the wall, its door the way through.
+        const wood = std('#c0874f', 0.8);
+        const front = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.3), wood);
+        front.position.set(0, 0.55, -0.15);
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, 1.15, 0.6, 4, 1), std('#c4453a', 0.7));
+        roof.scale.set(1, 1, 0.3);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.set(0, 1.4, -0.15);
+        const hole = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#1a120c' }));
+        hole.position.set(0, 0.02, -0.31);
+        hole.rotation.y = Math.PI;
+        const below = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.02), new THREE.MeshBasicMaterial({ color: '#1a120c' }));
+        below.position.set(0, 0.01, -0.31);
+        below.rotation.y = Math.PI;
+        g.add(front, roof, hole, below);
+        block = 1;
+        break;
+      }
+      case 'net': {
+        const white = std('#fbfbf7', 0.5);
+        for (const sx of [-0.9, 0.9]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 8), white);
+          post.position.set(sx, 0.45, 0);
+          g.add(post);
+        }
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.84, 8), white);
+        bar.rotation.z = Math.PI / 2;
+        bar.position.y = 0.9;
+        const net = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.25, side: THREE.DoubleSide }));
+        net.position.set(0, 0.45, 0.2);
+        g.add(bar, net);
+        break;
+      }
+      case 'hydrant': {
+        const red = std('#e5484d', 0.5);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.8, 14), red);
+        body.position.y = 0.4;
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), red);
+        cap.position.y = 0.8;
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 10), std('#d9d9d9', 0.4));
+        nozzle.rotation.z = Math.PI / 2;
+        nozzle.position.set(0.25, 0.5, 0);
+        g.add(body, cap, nozzle);
+        break;
+      }
       case 'ball_toy': {
         const b = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), std('#e5484d', 0.4));
         b.position.y = 0.4;
@@ -791,11 +1116,10 @@ export class PuttWorld {
     return this.play != null || this.sinking > 0 || this.splash > 0;
   }
 
-  // Where the blades are, 0-1 of a turn: sent with the putt.
+  // Where the hole's clock is, 0-1 of the windmill's turn: sent with the
+  // putt (the blades, the goalie and the hydrant all run on it).
   phase() {
-    if (!this.blades) return 0;
-    const a = this.blades.rotation.z / (Math.PI * 2);
-    return a - Math.floor(a);
+    return frac(this.clock / CYCLE);
   }
 
   // Can the ball see this spot, with no rail in the way?
@@ -884,12 +1208,24 @@ export class PuttWorld {
 
   // Play back the server's roll. rest is where the ball ends up (back
   // where it was hit from after water).
-  playPutt(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number]) {
+  // phase is the one sent with the putt, so the goalie and the hydrant play
+  // back as the server rolled it.
+  playPutt(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number], phase?: number) {
     this.aim(null);
     this.swing = 0.25;
     this.strokeT = 0;
     this.rollYaw = this.view !== 'hole' ? this.viewYaw() : this.rollYaw;
-    this.play = { path: path.length ? path : [this.pos], events, outcome, rest, t: -0.15, fired: 0, ended: 0 };
+    // In the air from a jump to its landing, as high as that long a flight goes.
+    const flights: Playback['flights'] = [];
+    for (let i = 0; i < events.length; i++) {
+      if (events[i].k !== 'jump') continue;
+      const land = events.slice(i + 1).find((e) => e.k === 'land');
+      const i1 = land ? land.i : path.length - 1;
+      const T = (i1 - events[i].i) / SAMPLE_HZ;
+      flights.push({ i0: events[i].i, i1, h: Math.min(2.5, (9.8 * T * T) / 8) });
+    }
+    const clock0 = phase == null ? this.clock : phase * CYCLE;
+    this.play = { path: path.length ? path : [this.pos], events, outcome, rest, t: -0.15, fired: 0, ended: 0, clock0, flights };
   }
 
   // ── The screen to the course and back ──
@@ -942,7 +1278,31 @@ export class PuttWorld {
   step(dt: number, camera: THREE.Camera) {
     this.camera = camera;
     this.time += dt;
-    if (this.blades) this.blades.rotation.z += dt * 1.6;
+    // The hole's clock: on by itself, or the putt's own while it plays back.
+    this.clock = this.play && this.play.t >= 0 ? this.play.clock0 + this.play.t : this.clock + dt;
+    if (this.blades) this.blades.rotation.z = this.clock * 1.6;
+    const turn = this.clock / CYCLE;
+    for (const m of this.movers) {
+      const f = (1 - Math.cos(2 * Math.PI * (turn + m.off))) / 2;
+      m.obj.position.set(m.a[0] + (m.b[0] - m.a[0]) * f, FELT_Y, m.a[1] + (m.b[1] - m.a[1]) * f);
+    }
+    for (const sp of this.sprays) sp.obj.visible = frac(turn + sp.off) < sp.duty;
+    for (const b of this.belts) {
+      const [x0, z0, x1, z1] = b.r;
+      const across = Math.abs(b.a[0]) >= Math.abs(b.a[1]);
+      const lo = across ? x0 : z0;
+      const span = across ? x1 - x0 : z1 - z0;
+      const go = Math.sign(across ? b.a[0] : b.a[1]) * this.time * 0.8;
+      b.stripes.forEach((st, i) => {
+        const at = lo + ((((i * 0.6 + go) % span) + span) % span);
+        st.position.set(across ? at : (x0 + x1) / 2, FELT_Y + 0.006, across ? (z0 + z1) / 2 : at);
+      });
+    }
+    for (const gl of this.glows) {
+      const i = gl.userData.i as number | undefined;
+      gl.visible = i == null ? true : Math.floor(this.time * 6 - i) % 3 !== 0;
+      if (i == null) gl.scale.setScalar(1 + Math.sin(this.time * 4) * 0.06);
+    }
     if (this.flag) this.flag.rotation.y = Math.sin(this.time * 3) * 0.25;
     for (const [i, d] of this.ducks.entries()) d.position.y = FELT_Y + Math.sin(this.time * 2 + i) * 0.03;
     for (const m of this.water) {
@@ -1031,7 +1391,8 @@ export class PuttWorld {
       const e = p.events[p.fired++];
       if (e.k === 'tunnel') this.onEvent({ type: 'tunnel' });
       else if (e.k === 'lip') this.onEvent({ type: 'lip' });
-      else this.onEvent({ type: 'hit', k: e.k });
+      else if (e.k === 'wall' || e.k === 'bumper') this.onEvent({ type: 'hit', k: e.k });
+      else this.onEvent({ type: 'novelty', k: e.k });
     }
     if (f >= last) {
       const [x, z] = p.path[last];
@@ -1059,7 +1420,15 @@ export class PuttWorld {
     const x = inTunnel ? b[0] : a[0] + (b[0] - a[0]) * k;
     const z = inTunnel ? b[1] : a[1] + (b[1] - a[1]) * k;
     const moved = Math.hypot(x - this.ball.position.x, z - this.ball.position.z);
-    this.ball.position.set(x, FELT_Y + BALL_R, z);
+    // Off a jump: up and down again between the jump and the landing.
+    let up = 0;
+    for (const fl of p.flights) {
+      if (f > fl.i0 && f < fl.i1) {
+        const u = (f - fl.i0) / (fl.i1 - fl.i0);
+        up = 4 * fl.h * u * (1 - u);
+      }
+    }
+    this.ball.position.set(x, FELT_Y + BALL_R + up, z);
     if (!inTunnel && moved > 0) {
       this.ball.rotation.x += moved / BALL_R;
     }

@@ -20,7 +20,9 @@ export interface PuttHandle {
   toGround(nx: number, ny: number): [number, number] | null;
   ballAt(): [number, number];
   aim(angle: number | null, k?: number): void;
-  play(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number]): void;
+  play(path: [number, number][], events: PuttEvent[], outcome: 'holed' | 'stopped' | 'water', rest: [number, number], phase?: number): void;
+  // A sponsored Global's sponsor, on every hole (set before setHole).
+  setSponsor(sp: { name: string; color: string | null } | null): void;
   phase(): number;
   turn(d: number): void;
   setView(v: PuttView): void;
@@ -60,7 +62,8 @@ export const PuttPutt3D = forwardRef<PuttHandle, PuttPutt3DProps>(function PuttP
       toGround: (nx, ny) => world.toGround(nx, ny),
       ballAt: () => world.ballAt(),
       aim: (a, k) => world.aim(a, k),
-      play: (path, events, outcome, rest) => world.playPutt(path, events, outcome, rest),
+      play: (path, events, outcome, rest, phase) => world.playPutt(path, events, outcome, rest, phase),
+      setSponsor: (sp) => world.setSponsor(sp),
       phase: () => world.phase(),
       turn: (d) => world.turn(d),
       setView: (v) => world.setView(v),
