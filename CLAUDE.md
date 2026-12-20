@@ -3218,17 +3218,26 @@ board's blue.
   of both she liked): a 2D · 3D chip under the glass bar and the same choice
   under Customize Today's yard pick (`today_view.look`, '3d' to start,
   `set_today_yard_look`, `my_today_view`'s `look`; a copy on the phone). 2D is
-  `yard3d/Yard2D.tsx`: the Kennel's own `YardScene` (`extra` draws into its
-  world) at the Estate's view, wider than the card so its sides crop, on the
-  bottom with the sky above, and the yard's things drawn flat on a 358-wide
-  frame over it (the Move board, hoop and driveway, flag, heart, shoes, stick,
-  bone pile; the free house and bowl where none is placed, the pair friend's
-  dog as the Kennel's guest). It stands in for the 3D world behind
+  `yard3d/Yard2D.tsx`, in two parts so nothing sits on anything (Steve, Dec
+  2026, the first version on his phone: "Overlapping images", "Crowded
+  screens"): the Kennel's own `YardScene` at the Estate's view across the
+  middle, the card's width, its fence just under the glass bar and the chip
+  (the house, garden, trophies, bowl and your hound as the Kennel has them,
+  less the toy, the ground item and, by day, the bed), and a front lawn under
+  it, the rest of the card, where Today's things stand apart on a frame 362
+  wide laid out for a lawn 270 deep (`AT`; smaller and centred on a short
+  card): the friend's dog (a pair streak; not at night), the hoop at the
+  driveway's end, the Move Board a step in front with its label between
+  theirs, and along the front the heart, the stick, the bone pile, the
+  running shoes with their chip under them and the featured Global (0448) on
+  the driveway. Every thing is in `keepOut()`, so labels go round it; check a
+  change at 361 × 541 (a tall iPhone) and 361 × 404 with every thing on. A new
+  thing in the yard gets a spot on the front lawn there. It stands in for the
+  3D world behind
   `YardSurface` (pick, screenOf, keepOut), so labels, taps and the action are
   TodayYard's for both; three loads only once 3D is shown. Still 1.3.0 only:
   the web and older phones keep Classic (Steve: "Don't want to make any more
-  changes to devices that are no longer supported"). A new thing in the yard
-  gets a 2D drawing in Yard2D too. Admin's yard card counts on 2D, tried 2D
+  changes to devices that are no longer supported"). Admin's yard card counts on 2D, tried 2D
   and back to 3D (`note_today_yard` 'look_two_d' / 'look_three_d': letters
   only).
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
