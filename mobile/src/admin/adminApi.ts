@@ -150,7 +150,7 @@ export async function getUserActivityCounts(query: string): Promise<UserActivity
   };
 }
 
-interface AdminUserRow {
+export interface AdminUserRow {
   id: string;
   name: string;
   initials: string;
@@ -166,7 +166,7 @@ interface AdminUserRow {
   equipped_icon_id: string | null;
 }
 
-function rowToSummary(row: AdminUserRow): AdminUserSummary {
+export function rowToSummary(row: AdminUserRow): AdminUserSummary {
   const displayable = { name: row.name, username: row.username, useUsername: row.use_username };
   return {
     id: row.id,
