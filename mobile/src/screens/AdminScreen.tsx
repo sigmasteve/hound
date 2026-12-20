@@ -1372,7 +1372,7 @@ export function AdminScreen({
                       ))
                     )}
                   </Card>
-                  <EngagementAdminCard />
+                  <EngagementAdminCard onOpenUser={onOpenUser} />
                   <View onLayout={(e) => setVersionsY(e.nativeEvent.layout.y)}>
                   <AdminFold
                     title="App versions"

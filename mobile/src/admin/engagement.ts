@@ -1,8 +1,9 @@
 import { supabase } from '../lib/supabase';
+import { rowToSummary, type AdminUserRow, type AdminUserSummary } from './adminApi';
 
 // Admin → Engagement (0113_admin_engagement.sql): who's opening Hound,
 // how new members get set up, who comes back, and what got used this
-// week. "Opened the app" means the daily bonus was claimed that day.
+// week. "Opened the app" is any open on the person's own day (0311, 0445).
 export interface Engagement {
   members: number;
   active: { day: number; week: number; month: number };
@@ -85,4 +86,32 @@ export async function getEngagement(): Promise<Engagement> {
       breeds: ((k.breeds ?? []) as any[]).map((b) => ({ id: String(b.id), name: String(b.name), wearing: n(b.wearing), bought: n(b.bought) })),
     },
   };
+}
+
+// 0445: the people behind an "Opened the app" tile, latest open first, so
+// the count can be checked name by name.
+export type OpenedPeriod = 'day' | 'week' | 'month';
+export interface OpenedPerson extends AdminUserSummary {
+  username: string | null;
+  // Days in the period they opened Hound.
+  days: number;
+  appVersion: string | null;
+  platform: string | null;
+}
+
+export async function getEngagementPeople(period: OpenedPeriod): Promise<OpenedPerson[]> {
+  if (!supabase) throw new Error('Not connected to Hound.');
+  const { data, error } = await supabase.rpc('admin_engagement_people', { p_period: period });
+  if (error) {
+    if (/admin_engagement_people/.test(error.message)) throw new Error('Run 0445 in the SQL Editor to see who this is.');
+    throw new Error(error.message);
+  }
+  type Row = AdminUserRow & { days: number; app_version: string | null; platform: string | null };
+  return ((data ?? []) as Row[]).map((r) => ({
+    ...rowToSummary(r),
+    username: r.username ?? null,
+    days: Number(r.days ?? 0),
+    appVersion: r.app_version ?? null,
+    platform: r.platform ?? null,
+  }));
 }

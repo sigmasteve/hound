@@ -2541,6 +2541,14 @@ taken once by its id) into `app_visits` (90 days) and `app_time_days` (a
 person's day, kept). Admin → Overview → Status → Time in Hound
 (`admin_time_in_app_overview`) and a person's page
 (`admin_time_in_app_person`). A new screen shows up by its route name.
+Admin → Engagement's "Opened the app" (0445) counts these visits, the daily
+bonus for days before them, and `profiles.last_active_at`'s day, since a
+visit only reaches the server on the next open and last_active_at is written
+the moment Hound comes to the front (`engagement_opens`). Tap Today, Last 7
+days or Last 30 days for who it counted (`admin_engagement_people`, latest
+open first; Steve, Dec 2026: "I would like to truly validate numbers against
+usernames"). The User directory's Last 24 h is a rolling 24 hours, so it's
+always more than Today.
 The privacy policy says so (site/privacy.html, "How you use the app").
 
 ## Emails: fewer, to people who'll read them
