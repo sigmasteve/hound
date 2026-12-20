@@ -2348,7 +2348,12 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   DoneWays.tsx, `race_plan_unlink`); `race_plan_day_runs` holds every synced run
   on a day (`done_source` stays the longest, `done_mi` / `done_s` the totals, so
   every read is as it was), and a run taken off is left alone by the ticking
-  (`race_plan_unlinked`). A day typed in takes no runs (undo it first).
+  (`race_plan_unlinked`). A day typed in takes no runs (undo it first). A copy is never a day's run (0444, `race_run_copy` through
+  `race_run_claimed`; Steve, Dec 2026: "Why does the training shows the same
+  workout twice?"): Health's copy of a run recorded in Hound (Hound's own is
+  kept, its time is the moving time) or another app's copy of the same session (WHOOP writes one of
+  every workout, the same start and length, with no miles): Move's rule for
+  the same session (`move_dup_of`), but the copy with the miles is the run.
 - Ticked by itself: a trigger on `workout_history` (`race_on_workout` →
   `race_tick_day`) ticks the week's run a walk, run or hike covers (80% of
   its miles, 60% for intervals and tempo, 90% for the race; today's first,
