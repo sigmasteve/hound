@@ -21,6 +21,10 @@ import { useKennelYard } from './kennelYard';
 import { useHoundLife } from './useHoundLife';
 import type { HoundOutfit } from './outfit';
 import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
+import { cachedYardGlobals, getYardGlobals, markYardGlobalOpened, noteYardGlobal, onYardGlobals, pickYardGlobal, type YardGlobal } from './yardGlobals';
+import { GlobalYardSheet } from './GlobalYardSheet';
+import { kindShort } from '../data/challengeIcons';
+import type { ChallengeKind } from '../data/sampleData';
 import { CHIPS, CHIP_H, QUIET, TAG_H, TAG_W, chipHeight, compact, layoutLabels, shortName, type Box } from './yardLabels';
 
 // Today as your hound's yard (0441; the design canvas's Yard1-4). Your day is a
@@ -96,6 +100,10 @@ export interface TodayYardProps {
   onPlayTurns: () => void;
   onRecord: () => void;
   onMoreNeeds: () => void;
+  // A featured Global on the driveway (0447): one you're in opens straight
+  // away; one you aren't opens a sheet with Join (true once joined).
+  onOpenChallenge: (id: string) => void;
+  onJoinGlobal: (id: string) => Promise<boolean>;
 }
 
 type Action = { key: string; title: string; sub?: string | null; label: string; onPress: () => void };
@@ -123,12 +131,15 @@ export function TodayYard(p: TodayYardProps) {
   const [last, setLast] = useState<string | null>(null);
   const [time, setTime] = useState(yardTimeNow());
   const [labelsOn, setLabelsOn] = useYardLabels();
+  const [globals, setGlobals] = useState<YardGlobal[] | null>(cachedYardGlobals());
+  const [globalSheet, setGlobalSheet] = useState<YardGlobal | null>(null);
 
   useEffect(() => {
     const load = () => {
       getPairs().catch(() => {});
       getRaceState().catch(() => {});
       myRivalries().catch(() => {});
+      getYardGlobals().catch(() => {});
     };
     load();
     getYardLast().then(setLast);
@@ -137,12 +148,14 @@ export function TodayYard(p: TodayYardProps) {
     const off2 = onRaceState(setRace);
     const off3 = onAppSynced(load);
     const off4 = onRivalries(setRivalries);
+    const off5 = onYardGlobals(setGlobals);
     const tick = setInterval(() => setTime(yardTimeNow()), 60_000);
     return () => {
       off1();
       off2();
       off3();
       off4();
+      off5();
       clearInterval(tick);
     };
   }, []);
@@ -175,6 +188,17 @@ export function TodayYard(p: TodayYardProps) {
           ? `Rest · next ${plan.next.title}`
           : 'Rest day';
 
+  // The featured Global the yard shows today (Steve: "the prop HAS to show
+  // people already in it"): yours and never opened first, then one to join.
+  const featured = pickYardGlobal(globals ?? []);
+  const featuredNew = !!featured && (!featured.joined || !featured.opened);
+  const featuredName = featured ? kindShort(featured.kind as ChallengeKind, featured.name) : '';
+  useEffect(() => {
+    if (featured) noteYardGlobal(featured.id, 'seen');
+    // Once per Global an open is plenty: the server counts people a day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [featured?.id]);
+
   const kennelYard = useKennelYard();
   const life = useHoundLife({
     time,
@@ -206,8 +230,9 @@ export function TodayYard(p: TodayYardProps) {
       life,
       stick: p.stick ? { glow: p.stick.glow } : null,
       pile: p.pile ? { glow: p.pile.glow } : null,
+      global: featured ? { prop: featured.prop, name: featuredName, glow: featuredNew } : null,
     }),
-    [!!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [featured?.id, featured?.prop, featuredName, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -220,7 +245,7 @@ export function TodayYard(p: TodayYardProps) {
         return;
       }
       const next: typeof labels = {};
-      for (const k of ['board', 'games', 'hound', 'pair', 'train', 'heart', 'water', 'team'] as const) {
+      for (const k of ['board', 'games', 'hound', 'pair', 'global', 'train', 'heart', 'water', 'team'] as const) {
         const at = wd.screenOf(k);
         if (at) next[k] = at;
       }
@@ -249,6 +274,13 @@ export function TodayYard(p: TodayYardProps) {
     // The stick and the bone pile go straight to their game.
     if (key === 'stick') return p.stick?.onOpen();
     if (key === 'pile') return p.pile?.onOpen();
+    // The featured Global: yours opens at once, else its sheet with Join.
+    if (key === 'global') {
+      if (!featured) return;
+      noteYardGlobal(featured.id, 'tap');
+      if (featured.joined) return p.onOpenChallenge(featured.id);
+      return setGlobalSheet(featured);
+    }
     setYardLast(key);
     setLast(key);
     if (key === 'team') {
@@ -283,6 +315,12 @@ export function TodayYard(p: TodayYardProps) {
     train: { kicker: 'TRAINING', line: trainLine },
     heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes}/${p.heart.goal} min` : '' },
     water: { kicker: 'WATER', line: p.water ? `${p.water.text} +` : '' },
+    // "You're in!" until it's opened (Steve adds power users straight in).
+    global: {
+      kicker: !featured ? '' : featured.joined ? (featured.opened ? 'GLOBAL · YOURS' : "YOU'RE IN!") : 'GLOBAL · JOIN',
+      line: !featured ? '' : featured.joined && !featured.opened ? `${featuredName} · tap to see` : featured.name,
+      hot: !!featured && featured.joined && !featured.opened,
+    },
   };
   const kickerColor: Record<LabelKey, string> = {
     // Blue, like everything about moving with others (Steve, Dec 2026).
@@ -294,6 +332,7 @@ export function TodayYard(p: TodayYardProps) {
     heart: '#e5484d',
     water: '#3d9be0',
     team: teamColor ?? '#d64545',
+    global: '#7a5cc7',
   };
 
   // The one action.
@@ -468,6 +507,29 @@ export function TodayYard(p: TodayYardProps) {
           ))}
         </Pressable>
       </View>
+      {globalSheet ? (
+        <GlobalYardSheet
+          g={globalSheet}
+          onClose={() => setGlobalSheet(null)}
+          onSee={() => {
+            const id = globalSheet.id;
+            setGlobalSheet(null);
+            p.onOpenChallenge(id);
+          }}
+          onJoin={async () => {
+            const id = globalSheet.id;
+            const ok = await p.onJoinGlobal(id);
+            if (ok) {
+              noteYardGlobal(id, 'join');
+              markYardGlobalOpened(id);
+              setGlobalSheet(null);
+              getYardGlobals().catch(() => {});
+              p.onOpenChallenge(id);
+            }
+            return ok;
+          }}
+        />
+      ) : null}
       {action ? (
         <View style={[styles.action, { backgroundColor: colors.surface }]}>
           <View style={{ flex: 1 }}>

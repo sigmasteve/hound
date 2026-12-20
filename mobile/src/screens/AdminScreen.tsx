@@ -113,6 +113,7 @@ import { EmailAdminCard, emailSummary } from '../components/EmailAdminCard';
 import { IdeasAdminCard } from '../ideas/IdeasAdminCard';
 import { ideasSummary } from '../ideas/ideasApi';
 import { YardAdminCard, yardSummary } from '../yard3d/YardAdminCard';
+import { YardGlobalsAdminCard, yardGlobalsSummary } from '../yard3d/YardGlobalsAdminCard';
 import { PairAdminCard } from '../pairs/PairAdminCard';
 import { pairsSummary } from '../pairs/pairsApi';
 import { LeagueAdminCard } from '../leagues/LeagueAdminCard';
@@ -417,6 +418,7 @@ export function AdminScreen({
   const [golfLine, setGolfLine] = useState<string | null>(null);
   // Walk Around the World (0402).
   const [worldLine, setWorldLine] = useState<string | null>(null);
+  const [yardGlobalsLine, setYardGlobalsLine] = useState<string | null>(null);
   const [derbyLine, setDerbyLine] = useState<string | null>(null);
   const [shootoutLine, setShootoutLine] = useState<string | null>(null);
   const [footballLine, setFootballLine] = useState<string | null>(null);
@@ -1573,6 +1575,9 @@ export function AdminScreen({
                   <AdminFold title="Hound Craps" summary={crapsLine ?? 'Rolls, every bet won and lost, levels and where the chips came from'}>
                     <CrapsAdminCard onChanged={(o) => setCrapsLine(crapsSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Globals in the yard" summary={yardGlobalsLine ?? 'Featured Globals on the driveway: seen, tapped, joined'}>
+                    <YardGlobalsAdminCard onLoaded={(o) => setYardGlobalsLine(yardGlobalsSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Walk Around the World" summary={worldLine ?? 'The pack round the globe, laps and records'}>
                     <WorldAdminCard onChanged={(o) => setWorldLine(worldSummary(o))} />
                   </AdminFold>
@@ -1834,6 +1839,8 @@ export function AdminScreen({
                 {publishTab === 'ideas' && <IdeasAdminCard part="publish" />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}
                 {publishTab === 'sponsors' && <SponsorsCard editable />}
+                {/* Globals in the yard (0447): up to 3 featured on Today's driveway. */}
+                {publishTab === 'challenges' && <YardGlobalsAdminCard editable />}
                 {publishTab === 'challenges' && (
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>

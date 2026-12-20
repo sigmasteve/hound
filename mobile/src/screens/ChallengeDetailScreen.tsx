@@ -303,6 +303,7 @@ import {
 import { useHealthProvider } from '../health/HealthContext';
 import { useLabels } from '../labels/LabelsContext';
 import { getMyMove } from '../move/moveApi';
+import { noteYardGlobal } from '../yard3d/yardGlobals';
 import { fmtDist, unitLong, unitShort } from '../units/distance';
 
 // The generic detail view for a real, Supabase-backed challenge of any
@@ -830,6 +831,8 @@ export function ChallengeDetailScreen({
     isGlobalChallenge(challengeId).then((global) => {
       setIsGlobal(global);
       if (global) getChallengeSponsor(challengeId).then(setSponsor).catch(() => {});
+      // Seen now: the yard's "You're in!" goes (0447).
+      if (global) noteYardGlobal(challengeId, 'open');
     });
   }, [challengeId]);
 

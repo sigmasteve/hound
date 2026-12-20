@@ -10,7 +10,7 @@
 // label may cover (the scoreboard, your hound, the bowl, the shoes; the
 // world's keepOut()).
 
-export type LabelKey = 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team';
+export type LabelKey = 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'global';
 export type Box = { left: number; top: number; w: number; h: number };
 
 export const TAG_W = 124;
@@ -78,7 +78,7 @@ export function layoutLabels(o: {
   // The tags over their things, in this order, each moved to the nearest
   // spot clear of the ones before it (production, Dec 2026: the pair streak's
   // tag sat on Your hound's).
-  const tagOrder: LabelKey[] = ['board', 'games', 'hound', 'pair'];
+  const tagOrder: LabelKey[] = ['board', 'games', 'hound', 'pair', 'global'];
   for (const k of tagOrder.filter((k) => keys.includes(k) && !CHIPS.has(k))) {
     const at = o.at[k]!;
     const b0 = { left: at.x - TAG_W / 2, top: at.y - TAG_H - 8, w: TAG_W, h: TAG_H };

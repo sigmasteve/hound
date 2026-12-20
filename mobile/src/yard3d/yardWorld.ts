@@ -8,6 +8,8 @@ import { buildGarden, gardenKey, type GardenPlot3D } from './garden3d';
 import { buildHouse } from './houses';
 import { dressHound } from './houndDress';
 import { outfitKey, type HoundOutfit } from './outfit';
+import { buildGlobalProp } from './globalProps';
+import type { YardProp } from './yardGlobals';
 
 // Today as your hound's yard (0441; Steve, Dec 2026: "I want to add the Hound's
 // yard with each category there"; "The Yard will have to be less child-like and
@@ -29,7 +31,7 @@ import { outfitKey, type HoundOutfit } from './outfit';
 // the window lit, the hound asleep). A tap is read with pick(); the screen puts
 // its labels where screenOf() says; focus() moves the camera to a thing.
 
-export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile';
+export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile' | 'global';
 // The things with a label. The stick and the bone pile have none (Steve, Dec
 // 2026: "We don't need labels on it, because it will add too many words").
 export type LabelKey = Exclude<YardKey, 'day' | 'stick' | 'pile'>;
@@ -69,6 +71,10 @@ export interface YardFacts {
   // can be clicked on, but not super obvious ... I like small glow".
   stick?: { glow: boolean } | null;
   pile?: { glow: boolean } | null;
+  // A featured Global challenge on the driveway (0447): its prop and the
+  // game's short name (a yard sign shows it); a glow while it's new to you
+  // (yours and never opened, or one you could join). null: none.
+  global?: { prop: YardProp; name: string; glow: boolean } | null;
 }
 
 // Where the camera rests, and where it goes for each thing.
@@ -76,6 +82,10 @@ export interface YardFacts {
 // picture was empty grass and the hound was tiny).
 // Half the view across on a tall picture: 50 degrees high at 1:1.12.
 const HALF_ACROSS = Math.atan(Math.tan((25 * Math.PI) / 180) / 1.12);
+// The featured Global's spot: on the driveway, past the shoes, under the hoop's end, clear
+// of the hoop's ball and the labels' eye in the corner.
+const GLOBAL_X = 5.0;
+const GLOBAL_Z = 14.4;
 const REST = { pos: new THREE.Vector3(-1.5, 12.5, 34), look: new THREE.Vector3(-1.5, 5.5, -6) };
 const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   day: { pos: new THREE.Vector3(0, 8, 30), look: new THREE.Vector3(0, 20, -12) },
@@ -90,6 +100,7 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   // A tap on these opens their game at once; the camera stays.
   stick: REST,
   pile: REST,
+  global: { pos: new THREE.Vector3(GLOBAL_X - 2, 4.5, GLOBAL_Z + 8), look: new THREE.Vector3(GLOBAL_X, 1.4, GLOBAL_Z) },
 };
 // The stick at the lawn's front left, the bone pile at the front right by the
 // driveway (option A of the mock-up), half the size they were drawn there.
@@ -136,6 +147,7 @@ const ANCHOR: Record<LabelKey, THREE.Vector3> = {
   heart: new THREE.Vector3(HEART_AT[0], 2, HEART_AT[2]),
   water: new THREE.Vector3(BOWL_AT[0], 1.2, BOWL_AT[2]),
   team: new THREE.Vector3(-13.5, 12.4, -12),
+  global: new THREE.Vector3(GLOBAL_X, 3.2, GLOBAL_Z),
 };
 
 const LIGHT: Record<YardTime, { skyTop: string; sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunI: number; sunAt: [number, number, number]; grass: string; stripe: string; leaves: string }> = {
@@ -226,6 +238,12 @@ export class YardWorld {
   // Each bone stacked and fallen flat; how far the pile has fallen (0..1).
   private bones: { m: THREE.Mesh; up: THREE.Vector3; upR: number; flat: THREE.Vector3; flatR: number; d: number; tip: number }[] = [];
   private pileFall = 0;
+  // The featured Global's prop, rebuilt when the prop or its name changes.
+  private globalG = new THREE.Group();
+  private globalProp: THREE.Group | null = null;
+  private globalSpin: THREE.Object3D | null = null;
+  private globalKey = '';
+  private globalGlow!: THREE.ShaderMaterial;
   private camera: THREE.PerspectiveCamera | null = null;
   private w = 0;
   private h = 0;
@@ -684,6 +702,37 @@ export class YardWorld {
     this.pileG.visible = false;
     this.things.set('pile', this.pileG);
     this.root.add(this.pileG);
+
+    // The featured Global's spot on the driveway, with a purple glow under it
+    // while it's new to you.
+    this.globalGlow = glowMat();
+    this.globalGlow.uniforms.c.value.set('#b49cff');
+    this.globalG.add(disc(this.globalGlow, 2.3, 1.7));
+    this.globalG.position.set(GLOBAL_X, 0.12, GLOBAL_Z);
+    this.globalG.rotation.y = -0.35;
+    this.globalG.scale.setScalar(1.05);
+    this.globalG.userData.key = 'global';
+    this.globalG.visible = false;
+    this.things.set('global', this.globalG);
+    this.root.add(this.globalG);
+  }
+
+  private setGlobal(g: YardFacts['global']) {
+    const key = g ? `${g.prop}:${g.prop === 'sign' ? g.name : ''}` : '';
+    this.globalG.visible = !!g;
+    if (key === this.globalKey) return;
+    this.globalKey = key;
+    if (this.globalProp) {
+      this.globalG.remove(this.globalProp);
+      disposeTree(this.globalProp);
+      this.globalProp = null;
+      this.globalSpin = null;
+    }
+    if (!g) return;
+    const built = buildGlobalProp(g.prop, g.name);
+    this.globalProp = built.g;
+    this.globalSpin = built.spin;
+    this.globalG.add(built.g);
   }
 
   // The Kennel's house in the doghouse's place, the name's sign on its front.
@@ -767,6 +816,7 @@ export class YardWorld {
     const lifeOn = !!f.life?.on;
     if (this.life && f.life) this.life.set({ ...f.life, on: lifeOn, night: f.time === 'night', stick: !!f.stick, pile: !!f.pile });
     this.pileG.visible = !!f.pile;
+    this.setGlobal(f.global ?? null);
     if (this.hound && !lifeOn) {
       // Still (less motion, or asleep): back at its spot, seen as before.
       this.hound.g.visible = true;
@@ -849,6 +899,7 @@ export class YardWorld {
     if (this.heart.visible) objs.push(this.heart);
     if (this.stickG.visible) objs.push(this.stickG);
     if (this.pileG.visible) objs.push(this.pileG);
+    if (this.globalProp && this.globalG.visible) objs.push(this.globalProp);
     const out: { left: number; top: number; w: number; h: number }[] = [];
     const box = new THREE.Box3();
     const v = new THREE.Vector3();
@@ -997,6 +1048,10 @@ export class YardWorld {
     const soft = 0.55 + Math.sin(this.t * 2.2) * 0.2;
     this.stickGlow.uniforms.a.value = f?.stick?.glow ? soft : 0;
     this.pileGlow.uniforms.a.value = f?.pile?.glow ? soft : 0;
+    this.globalGlow.uniforms.a.value = f?.global?.glow ? 0.5 + Math.sin(this.t * 2.6) * 0.25 : 0;
+    // The globe turns slowly; the putting green's flag stirs.
+    if (this.globalSpin && f?.global?.prop === 'globe') this.globalSpin.rotation.y += dt * 0.35;
+    else if (this.globalSpin) this.globalSpin.rotation.y = Math.sin(this.t * 1.7) * 0.25;
     // Nosed by the hound, the pile tumbles flat (the top bones first).
     const fallTo = (this.life?.knocks ?? 0) > 0 ? 1 : 0;
     if (this.pileFall !== fallTo) {
