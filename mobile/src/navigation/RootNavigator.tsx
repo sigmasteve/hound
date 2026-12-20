@@ -38,6 +38,7 @@ import { BreathlessScreen } from '../screens/BreathlessScreen';
 import { RecordScreen } from '../record/RecordScreen';
 import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
 import { BonePileScreen } from '../bonePile/BonePileScreen';
+import { PupUpScreen } from '../pupUp/PupUpScreen';
 import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
 import { FriendsListScreen } from '../together/FriendsListScreen';
@@ -469,6 +470,11 @@ export function RootNavigator() {
                 />
               )}
             </Stack.Screen>
+            <Stack.Screen name="PupUp" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {({ navigation }) => (
+                <PupUpScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />
+              )}
+            </Stack.Screen>
             <Stack.Screen name="TrailShop" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => <TrailShopScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('FetchTrail'))} />}
             </Stack.Screen>
@@ -481,6 +487,7 @@ export function RootNavigator() {
                   onOpenLocker={() => navigation.navigate('Locker')}
                   onOpenFetchTrail={() => navigation.navigate('FetchTrail')}
                   onOpenBonePile={() => navigation.navigate('BonePile')}
+                  onOpenPupUp={() => navigation.navigate('PupUp')}
                   onOpenFriend={(h) =>
                     navigation.navigate('FriendDetail', {
                       friendshipId: h.friendshipId,
