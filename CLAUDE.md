@@ -3249,7 +3249,8 @@ board's blue.
   `admin_set_yard_global`: a switch each, the prop, the order;
   `challenges.yard_on` / `yard_prop` / `yard_order`), and the yard shows one a
   day as a prop at the near end of the driveway (`yard3d/globalProps.ts`,
-  `GLOBAL_X` / `GLOBAL_Z` in yardWorld.ts, key 'global'): a garden globe
+  `GLOBAL_X` / `GLOBAL_Z` in yardWorld.ts, key 'global'; in 2D `GlobalProp2D` in
+  Yard2D.tsx, beside the bone pile): a garden globe
   (Walk Around the World, distance), a putting green (Golf, Putt-Putt, Range),
   a ball cart (the ball games) or a yard sign with the game's name, by the kind
   (`propFor` in `yard3d/yardGlobals.ts`) unless Admin picked one; never loose

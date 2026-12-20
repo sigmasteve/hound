@@ -4,6 +4,7 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { GUEST_AT, SKY, YardScene, yardFocusPoint, type YardHound } from '../kennel/YardArt';
 import type { Yard } from '../kennel/yardApi';
 import type { Box } from './yardLabels';
+import type { YardProp } from './yardGlobals';
 import type { LabelKey, YardFacts, YardKey, YardTime } from './yardWorld';
 
 // Today's yard in 2D (0447; Steve's daughter, Dec 2026: "Can there be a way to
@@ -14,7 +15,8 @@ import type { LabelKey, YardFacts, YardKey, YardTime } from './yardWorld';
 // look, a friend's dog over for a pair streak) with the yard's other things
 // drawn into it in the same flat style: the Move board on the fence, the hoop
 // over the driveway, the rivalry's flag, the Breathless heart, the running
-// shoes, the stick and the bone pile.
+// shoes, the stick and the bone pile, and the featured Global's prop at the
+// near end of the driveway (0448).
 //
 // It stands in for the 3D world behind the same surface (pick, screenOf,
 // keepOut ...), so TodayYard's labels, taps and action work the same for both.
@@ -112,6 +114,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.pile) boxes.push(['pile', f.box(256, 494, 298, 516)]);
     if (facts.heart != null) boxes.push(['heart', f.box(48, 452, 76, 500)]);
     if (facts.train) boxes.push(['train', f.box(262, 458, 302, 492)]);
+    if (facts.global) boxes.push(['global', f.box(300, 484, 330, 520)]);
     boxes.push(['water', f.box(214, 486, 244, 506)]);
     if (facts.pair && time !== 'night') boxes.push(['pair', { left: gx - houndW / 2, top: gTop, w: houndW, h: houndW * 1.18 }]);
     boxes.push(['hound', { left: houndAt.x - houndW / 2, top: houndAt.y - 10, w: houndW, h: houndW * 1.1 }]);
@@ -127,6 +130,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
       water: f.at(229, 490),
       ...(facts.pair && time !== 'night' ? { pair: { x: gx, y: gTop + 6 } } : {}),
       ...(facts.train ? { train: f.at(282, 490) } : {}),
+      ...(facts.global ? { global: f.at(315, 486) } : {}),
       ...(facts.heart != null ? { heart: f.at(62, 455) } : {}),
       ...(facts.team ? { team: f.at(64, 328) } : {}),
     };
@@ -137,9 +141,10 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     keep.push({ left: houndAt.x - houndW * 0.4, top: houndAt.y, w: houndW * 0.8, h: houndW * 0.9 });
     if (facts.train) keep.push(f.box(264, 460, 300, 490));
     if (facts.heart != null) keep.push(f.box(50, 455, 74, 480));
+    if (facts.global) keep.push(f.box(302, 488, 328, 518));
     if (facts.pair && time !== 'night') keep.push({ left: gx - houndW / 2, top: gTop + houndW * 0.2, w: houndW, h: houndW * 0.9 });
     return { boxes, anchors, keep };
-  }, [f, shown, mood, time, facts.stick, facts.pile, facts.heart, facts.train, facts.pair, facts.team]);
+  }, [f, shown, mood, time, facts.stick, facts.pile, facts.heart, facts.train, facts.pair, facts.team, facts.global]);
 
   useEffect(() => {
     const surface: YardSurface = {
@@ -208,6 +213,10 @@ function YardThings({ facts }: { facts: YardFacts }) {
         <RadialGradient id="yard2dGlow">
           <Stop offset="0" stopColor="#ffd25a" stopOpacity={0.75} />
           <Stop offset="1" stopColor="#ffd25a" stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="yard2dGlobal">
+          <Stop offset="0" stopColor="#b49cff" stopOpacity={0.8} />
+          <Stop offset="1" stopColor="#b49cff" stopOpacity={0} />
         </RadialGradient>
         <ClipPath id="yard2dHeart">
           <Path d="M52 478 C42 470 40 460 47 457 C50 456 52 458 52 460 C52 458 54 456 57 457 C64 460 62 470 52 478 Z" />
@@ -287,6 +296,54 @@ function YardThings({ facts }: { facts: YardFacts }) {
           <Rect x={276} y={485} width={23} height={3} fill="#fff" />
         </G>
       ) : null}
+      {/* The featured Global at the near end of the driveway (0448), glowing
+          while it's new to you. */}
+      {facts.global ? <GlobalProp2D prop={facts.global.prop} name={facts.global.name} glow={facts.global.glow} /> : null}
+    </G>
+  );
+}
+
+// The Global's prop, drawn flat beside the bone pile: a garden globe, a
+// putting green, a ball cart or a yard sign (the 3D yard's globalProps.ts).
+function GlobalProp2D({ prop, name, glow }: { prop: YardProp; name: string; glow: boolean }) {
+  return (
+    <G>
+      {glow && <Ellipse cx={315} cy={512} rx={18} ry={7} fill="url(#yard2dGlobal)" />}
+      {prop === 'globe' ? (
+        <G stroke={INK} strokeWidth={1.1}>
+          <Path d="M310 516 L320 516 L318 504 L312 504 Z" fill="#cfc8bb" />
+          <Circle cx={315} cy={496} r={8} fill="#3d8fd6" />
+          <Path d="M310 491 q3 3 2 6 q-2 2 0 5 M316 489 q4 2 3 6 q3 3 1 7" fill="#58b368" strokeWidth={0.8} />
+          <Path d="M306 500 A10 10 0 0 0 324 492" fill="none" stroke="#c9a24a" strokeWidth={1.6} />
+        </G>
+      ) : prop === 'green' ? (
+        <G stroke={INK} strokeWidth={1.1}>
+          <Ellipse cx={315} cy={511} rx={13} ry={5} fill="#5fbf5a" />
+          <Ellipse cx={319} cy={511} rx={2} ry={0.9} fill={INK} strokeWidth={0} />
+          <Path d="M319 511 V492" strokeWidth={1} />
+          <Path d="M319 492 L327 495 L319 498 Z" fill="#ffd23c" strokeWidth={0.8} />
+          <Circle cx={309} cy={510} r={1.4} fill="#fff" strokeWidth={0.6} />
+        </G>
+      ) : prop === 'cart' ? (
+        <G stroke={INK} strokeWidth={1.1}>
+          <Path d="M304 500 L326 500 L324 512 L306 512 Z" fill="#d9dde3" />
+          <Path d="M309 500 V512 M315 500 V512 M321 500 V512" stroke="#8d949e" strokeWidth={0.7} />
+          <Circle cx={310} cy={497} r={4} fill="#e8812d" />
+          <Circle cx={318} cy={497} r={4} fill="#fff" />
+          <Ellipse cx={323} cy={498} rx={4} ry={2.5} fill="#8a4b25" />
+          <Circle cx={308} cy={515} r={2} fill="#333" />
+          <Circle cx={322} cy={515} r={2} fill="#333" />
+        </G>
+      ) : (
+        <G stroke={INK} strokeWidth={1.1}>
+          <Path d="M309 504 V517 M321 504 V517" stroke="#7a5a3a" strokeWidth={2} />
+          <Rect x={302} y={489} width={26} height={16} rx={2} fill="#fffaf0" />
+          <Rect x={302} y={489} width={26} height={4} fill="#7a5cc7" strokeWidth={0} />
+          <SvgText x={315} y={501} fill={INK} stroke="none" fontSize={name.length > 8 ? 40 / name.length : 5} fontWeight="bold" textAnchor="middle">
+            {name}
+          </SvgText>
+        </G>
+      )}
     </G>
   );
 }
