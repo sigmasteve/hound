@@ -18,14 +18,30 @@ export interface TodayViewState {
 }
 
 const CLASSIC: TodayViewState = { view: 'classic', canPick: false, tour: false };
+// The phone's copy is per account (Dec 2026: a new account made on Steve's
+// phone showed his yard for a second, from his copy, before the server said
+// Classic). The copy in memory belongs to `cacheUser` and is dropped when the
+// account changes.
 const KEY = 'hound.today.view';
+const keyFor = (userId: string) => `${KEY}.${userId}`;
 let cache: TodayViewState | null = null;
+let cacheUser: string | null = null;
 const listeners = new Set<(s: TodayViewState) => void>();
 
-function publish(s: TodayViewState) {
+function claimCacheFor(userId: string) {
+  if (cacheUser !== userId) {
+    cache = null;
+    cacheUser = userId;
+    // The old copy shared by every account on the phone.
+    AsyncStorage.removeItem(KEY).catch(() => {});
+  }
+}
+
+function publish(s: TodayViewState, userId: string) {
+  if (userId !== cacheUser) return;
   cache = s;
   listeners.forEach((l) => l(s));
-  AsyncStorage.setItem(KEY, JSON.stringify(s)).catch(() => {});
+  AsyncStorage.setItem(keyFor(userId), JSON.stringify(s)).catch(() => {});
 }
 
 function parse(d: unknown): TodayViewState {
@@ -37,13 +53,21 @@ function parse(d: unknown): TodayViewState {
   };
 }
 
+async function signedInUser(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.id ?? null;
+}
+
 export async function loadTodayView(): Promise<TodayViewState> {
   if (!HAS_3D || !supabase) return CLASSIC;
+  const userId = await signedInUser();
+  if (!userId) return CLASSIC;
   const { data, error } = await supabase.rpc('my_today_view');
   // A server without 0441: Classic.
-  if (error) return cache ?? CLASSIC;
+  if (error) return cacheUser === userId ? (cache ?? CLASSIC) : CLASSIC;
   const s = parse(data);
-  publish(s);
+  publish(s, userId);
   return s;
 }
 
@@ -52,7 +76,8 @@ export async function setTodayView(view: TodayView, tour?: 'yes' | 'no'): Promis
   const { data, error } = await supabase.rpc('set_today_view', { p_view: view, p_tour: tour ?? null });
   if (error) throw new Error(error.message);
   const s = parse(data);
-  publish(s);
+  const userId = await signedInUser();
+  if (userId) publish(s, userId);
   return s;
 }
 
@@ -64,20 +89,29 @@ export function noteTodayYard(what: string): void {
   );
 }
 
-// The view, from the phone's copy first, then the server.
+// The view, from this account's copy on the phone first, then the server.
 export function useTodayView(userId: string | null | undefined): TodayViewState {
-  const [s, setS] = useState<TodayViewState>(cache ?? CLASSIC);
+  const [s, setS] = useState<TodayViewState>(userId && cacheUser === userId && cache ? cache : CLASSIC);
   useEffect(() => {
-    if (!HAS_3D || !userId) return;
+    if (!HAS_3D || !userId) {
+      setS(CLASSIC);
+      return;
+    }
     let live = true;
+    claimCacheFor(userId);
+    setS(cache ?? CLASSIC);
     if (!cache) {
-      AsyncStorage.getItem(KEY)
+      AsyncStorage.getItem(keyFor(userId))
         .then((raw) => {
-          if (live && raw && !cache) setS(parse(JSON.parse(raw)));
+          if (live && raw && !cache && cacheUser === userId) setS(parse(JSON.parse(raw)));
         })
         .catch(() => {});
     }
-    loadTodayView().then((v) => live && setS(v)).catch(() => {});
+    loadTodayView()
+      .then((v) => {
+        if (live && cacheUser === userId) setS(v);
+      })
+      .catch(() => {});
     listeners.add(setS);
     return () => {
       live = false;
