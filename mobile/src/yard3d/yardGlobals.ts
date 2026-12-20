@@ -176,3 +176,24 @@ export async function adminSetYardGlobal(id: string, on: boolean, prop: YardProp
   if (error) throw new Error(error.message);
   return overview(data);
 }
+
+// The yard sign's words: the Global's own name (Steve, Dec 2026: the sign read
+// "STEPS", the kind's short name, for Christmas Movement), on one line, or on
+// two balanced at a space when it's long.
+export function signLines(name: string): string[] {
+  const n = name.trim().replace(/\s+/g, ' ').slice(0, 26);
+  if (n.length <= 11 || !n.includes(' ')) return [n];
+  const words = n.split(' ');
+  let best: [string, string] = [n, ''];
+  let worst = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
+    const m = Math.max(a.length, b.length);
+    if (m < worst) {
+      worst = m;
+      best = [a, b];
+    }
+  }
+  return best;
+}

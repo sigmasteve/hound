@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { drawSign } from '../components/lanes/ledBoard';
 import { ledTexture } from '../three/hound3d';
-import type { YardProp } from './yardGlobals';
+import { signLines, type YardProp } from './yardGlobals';
 
 // The featured Global's prop on the driveway (0448, the design canvas's FG2):
 // a garden globe on a pedestal, a putting green with its flag, a ball cart, or
@@ -160,13 +160,20 @@ function sign(name: string): GlobalProp {
   // A purple band across the top: games.
   const band = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.26, 0.12), std('#7a5cc7', 0.7));
   band.position.y = 2.2;
-  const px = drawSign(name.toUpperCase(), '#f6f1e6', '#2a2340', true);
-  const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.1, Math.min(0.75, (2.1 * px.h) / px.w)),
-    new THREE.MeshBasicMaterial({ map: ledTexture(px), toneMapped: false }),
-  );
-  face.position.set(0, 1.65, 0.056);
-  g.add(board, band, face);
+  // The Global's name, on two lines when it's long (signLines).
+  const lines = signLines(name);
+  const faces: THREE.Mesh[] = [];
+  const rowH = lines.length === 1 ? 0.75 : 0.4;
+  lines.forEach((line, i) => {
+    const px = drawSign(line.toUpperCase(), '#f6f1e6', '#2a2340', true);
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, Math.min(rowH, (2.1 * px.h) / px.w)),
+      new THREE.MeshBasicMaterial({ map: ledTexture(px), toneMapped: false }),
+    );
+    face.position.set(0, lines.length === 1 ? 1.65 : 1.84 - i * 0.4, 0.056);
+    faces.push(face);
+  });
+  g.add(board, band, ...faces);
   return { g, spin: null };
 }
 

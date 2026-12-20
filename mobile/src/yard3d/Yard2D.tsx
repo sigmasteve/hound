@@ -4,7 +4,7 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { GUEST_AT, SKY, YardScene, yardFocusPoint, type YardHound } from '../kennel/YardArt';
 import type { Yard } from '../kennel/yardApi';
 import type { Box } from './yardLabels';
-import type { YardProp } from './yardGlobals';
+import { signLines, type YardProp } from './yardGlobals';
 import type { LabelKey, YardFacts, YardKey, YardTime } from './yardWorld';
 
 // Today's yard in 2D (0447; Steve's daughter, Dec 2026: "Can there be a way to
@@ -339,9 +339,11 @@ function GlobalProp2D({ prop, name, glow }: { prop: YardProp; name: string; glow
           <Path d="M309 504 V517 M321 504 V517" stroke="#7a5a3a" strokeWidth={2} />
           <Rect x={302} y={489} width={26} height={16} rx={2} fill="#fffaf0" />
           <Rect x={302} y={489} width={26} height={4} fill="#7a5cc7" strokeWidth={0} />
-          <SvgText x={315} y={501} fill={INK} stroke="none" fontSize={name.length > 8 ? 40 / name.length : 5} fontWeight="bold" textAnchor="middle">
-            {name}
-          </SvgText>
+          {signLines(name).map((line, i, all) => (
+            <SvgText key={i} x={315} y={all.length === 1 ? 501 : 498.5 + i * 5} fill={INK} stroke="none" fontSize={Math.min(all.length === 1 ? 5 : 4.2, 44 / Math.max(4, line.length))} fontWeight="bold" textAnchor="middle">
+              {line}
+            </SvgText>
+          ))}
         </G>
       )}
     </G>
