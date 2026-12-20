@@ -294,6 +294,7 @@ import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/t
 import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../home/todayExtras';
 import { YourDayCard } from '../home/YourDayCard';
 import { TodayYard, type YardRing } from '../yard3d/TodayYard';
+import { cachedYardGlobals, getYardGlobals, onYardGlobals, type YardGlobal } from '../yard3d/yardGlobals';
 import { YardTour } from '../yard3d/YardTour';
 import { setTodayView, setYardLook, useTodayView } from '../yard3d/todayView';
 import type { YardKey } from '../yard3d/yardWorld';
@@ -1831,11 +1832,15 @@ export function HomeScreen({
     AsyncStorage.getItem(TRY_NOT_NOW_KEY).then(setTryNotNowDay).catch(() => {});
   }, []);
   const trySeen = useRef<string | null>(null);
+  // The Globals Admin features in the yard (0448): first in Try this too.
+  const [yardGlobals, setYardGlobals] = useState<YardGlobal[]>(cachedYardGlobals() ?? []);
+  useEffect(() => onYardGlobals(setYardGlobals), []);
   const loadGlobalChallenges = useCallback(() => {
     if (!isSupabaseConfigured || !user?.id) return;
     getTryThis()
       .then(setTryThis)
       .catch(() => {});
+    getYardGlobals().catch(() => {});
     listGlobalChallenges()
       .then((list) => setGlobalChallenges(list.filter((c) => c.joined || canJoin(c))))
       .catch(() => {
@@ -3588,8 +3593,15 @@ export function HomeScreen({
   // published in the last 3 days (Steve, Nov 2026: "how would folks know
   // to join it"): those still show, once, to people already playing.
   const tryCandidates = [...upcomingGlobals, ...joinableGlobals];
-  const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs));
-  const tryList = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
+  // A Global Admin features in the yard comes first and never steps aside
+  // (0448): Classic's way to the same Globals.
+  const featuredIds = new Set(yardGlobals.map((g) => g.id));
+  const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs) || featuredIds.has(c.id));
+  const tryOrdered = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
+  const tryList = [
+    ...yardGlobals.map((g) => tryOrdered.find((c) => c.id === g.id)).filter((c): c is GlobalChallenge => !!c),
+    ...tryOrdered.filter((c) => !featuredIds.has(c.id)),
+  ];
   // A new account's first day (freshStart.ts): the wizard just picked their
   // Globals, and nothing new comes in yet.
   const freshStart = quietDay;
@@ -4462,6 +4474,22 @@ export function HomeScreen({
         onPlayTurns={playTurns}
         onRecord={() => onOpenAction(['Record', undefined])}
         onMoreNeeds={() => setOpenTile('needs')}
+        onOpenChallenge={onOpenChallenge}
+        onJoinGlobal={(id) =>
+          joinGlobalChallenge(id)
+            .then(() => {
+              loadGlobalChallenges();
+              return true;
+            })
+            .catch((e) => {
+              const msg = e instanceof Error ? e.message : 'Try again in a moment.';
+              if (/username/i.test(msg)) {
+                const c = globalChallenges.find((x) => x.id === id);
+                if (c) askUsernameHere(COMMUNITY_USERNAME_WHY, () => joinGlobal(c));
+              } else Alert.alert('Couldn’t join', msg);
+              return false;
+            })
+        }
       />
     );
   })();
@@ -4747,7 +4775,7 @@ export function HomeScreen({
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
     {openTile === 'yard' && yardFocus && (
       <TileSheet
-        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile' }[yardFocus]}
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', global: 'Global challenge' }[yardFocus]}
         onClose={closeTile}
       >
         {yardFocus === 'day'

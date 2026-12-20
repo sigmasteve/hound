@@ -3242,6 +3242,29 @@ board's blue.
 - Customize Today opens with Today's view: Your hound's yard / Classic
   (`today_view`, `my_today_view`, `set_today_view`; a copy on the phone,
   `hound.today.view`).
+- Globals in the yard (0448; Steve, Dec 2026: "I want to be able to put a
+  different global challenge on the yard to make it easier to get to"; FG1-5 on
+  the design canvas, "Build it as mocked"): Admin features up to 3 Globals
+  (Publish → Challenges → In the yard, `YardGlobalsAdminCard editable`,
+  `admin_set_yard_global`: a switch each, the prop, the order;
+  `challenges.yard_on` / `yard_prop` / `yard_order`), and the yard shows one a
+  day as a prop at the near end of the driveway (`yard3d/globalProps.ts`,
+  `GLOBAL_X` / `GLOBAL_Z` in yardWorld.ts, key 'global'): a garden globe
+  (Walk Around the World, distance), a putting green (Golf, Putt-Putt, Range),
+  a ball cart (the ball games) or a yard sign with the game's name, by the kind
+  (`propFor` in `yard3d/yardGlobals.ts`) unless Admin picked one; never loose
+  balls (the hoop's ball means Your games) and no sponsor's name yet. Everyone
+  who can see it gets it, in it or not (Steve: "the prop HAS to show people
+  already in it, especially because I tend to add power users directly"):
+  `yard_globals()`, and `pickYardGlobal` takes one you're in and never opened
+  first ("YOU'RE IN!" on its tag, a purple glow), then one you could join, then
+  yours, a different one each day. A tap on yours opens it; on one you're not
+  in, `GlobalYardSheet` (Day x of y, players, friends in it, Join, See the
+  challenge). Opening any Global's page notes it opened
+  (`note_yard_global(..., 'open')` in ChallengeDetailScreen). Classic: the
+  featured ones go first in Try this and never step aside. Admin → Overview →
+  Games → Globals in the yard (`admin_yard_globals_overview`: seen, tapped,
+  joined from it, and who's in one and never opened it).
 - Admin → Overview → Status → Today as your hound's yard
   (`admin_today_yard_overview`: on the yard, tried, back to Classic, the tour's
   answers, each thing tapped and each action this week, `note_today_yard`).
