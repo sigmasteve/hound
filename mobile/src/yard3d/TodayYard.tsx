@@ -100,7 +100,7 @@ export interface TodayYardProps {
   onPlayTurns: () => void;
   onRecord: () => void;
   onMoreNeeds: () => void;
-  // A featured Global on the driveway (0447): one you're in opens straight
+  // A featured Global on the driveway (0448): one you're in opens straight
   // away; one you aren't opens a sheet with Join (true once joined).
   onOpenChallenge: (id: string) => void;
   onJoinGlobal: (id: string) => Promise<boolean>;

@@ -3,7 +3,7 @@ import { drawSign } from '../components/lanes/ledBoard';
 import { ledTexture } from '../three/hound3d';
 import type { YardProp } from './yardGlobals';
 
-// The featured Global's prop on the driveway (0447, the design canvas's FG2):
+// The featured Global's prop on the driveway (0448, the design canvas's FG2):
 // a garden globe on a pedestal, a putting green with its flag, a ball cart, or
 // a yard sign with the game's name. Feet, standing on the ground at the
 // group's origin, about the hound's height. No sponsor's name (Steve: "No

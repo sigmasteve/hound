@@ -71,7 +71,7 @@ export interface YardFacts {
   // can be clicked on, but not super obvious ... I like small glow".
   stick?: { glow: boolean } | null;
   pile?: { glow: boolean } | null;
-  // A featured Global challenge on the driveway (0447): its prop and the
+  // A featured Global challenge on the driveway (0448): its prop and the
   // game's short name (a yard sign shows it); a glow while it's new to you
   // (yours and never opened, or one you could join). null: none.
   global?: { prop: YardProp; name: string; glow: boolean } | null;

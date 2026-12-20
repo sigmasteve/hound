@@ -1839,7 +1839,7 @@ export function AdminScreen({
                 {publishTab === 'ideas' && <IdeasAdminCard part="publish" />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}
                 {publishTab === 'sponsors' && <SponsorsCard editable />}
-                {/* Globals in the yard (0447): up to 3 featured on Today's driveway. */}
+                {/* Globals in the yard (0448): up to 3 featured on Today's driveway. */}
                 {publishTab === 'challenges' && <YardGlobalsAdminCard editable />}
                 {publishTab === 'challenges' && (
                 <Card style={{ gap: 12 }} elevated={false}>

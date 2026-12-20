@@ -1,4 +1,4 @@
--- 0447: Global challenges in the yard (Steve, Dec 2026: "I'm not sure if people
+-- 0448: Global challenges in the yard (Steve, Dec 2026: "I'm not sure if people
 -- see certain global challenges, I want to be able to put a different global
 -- challenge on the yard to make it easier to get to"; the "Globals in the yard"
 -- row of the design canvas, FG1-5, "Build it as mocked").

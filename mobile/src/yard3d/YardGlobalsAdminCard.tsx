@@ -7,7 +7,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { PROP_NAMES, adminSetYardGlobal, adminYardGlobals, propFor, type YardGlobalAdmin, type YardGlobalsOverview, type YardProp } from './yardGlobals';
 
-// Global challenges in the yard (0447) on Admin. Publish → Challenges → In the
+// Global challenges in the yard (0448) on Admin. Publish → Challenges → In the
 // yard: a switch on each running or coming Global (up to 3 at once), its prop
 // (Auto, by the game's kind, or one picked) and the order the yard takes them
 // in. Overview → Games has the numbers: who saw it, tapped it, joined from it,
@@ -54,7 +54,7 @@ export function YardGlobalsAdminCard({ editable, onLoaded }: { editable?: boolea
     }
   };
 
-  if (err && !o) return <Text style={styles.err}>{err.includes('admin_yard_globals') ? 'Run 0447 first.' : err}</Text>;
+  if (err && !o) return <Text style={styles.err}>{err.includes('admin_yard_globals') ? 'Run 0448 first.' : err}</Text>;
   if (!o) return <ActivityIndicator color={colors.accent} />;
 
   const live = (g: YardGlobalAdmin) => new Date(g.endsAt).getTime() > Date.now();

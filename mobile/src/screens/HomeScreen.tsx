@@ -1832,7 +1832,7 @@ export function HomeScreen({
     AsyncStorage.getItem(TRY_NOT_NOW_KEY).then(setTryNotNowDay).catch(() => {});
   }, []);
   const trySeen = useRef<string | null>(null);
-  // The Globals Admin features in the yard (0447): first in Try this too.
+  // The Globals Admin features in the yard (0448): first in Try this too.
   const [yardGlobals, setYardGlobals] = useState<YardGlobal[]>(cachedYardGlobals() ?? []);
   useEffect(() => onYardGlobals(setYardGlobals), []);
   const loadGlobalChallenges = useCallback(() => {
@@ -3594,7 +3594,7 @@ export function HomeScreen({
   // to join it"): those still show, once, to people already playing.
   const tryCandidates = [...upcomingGlobals, ...joinableGlobals];
   // A Global Admin features in the yard comes first and never steps aside
-  // (0447): Classic's way to the same Globals.
+  // (0448): Classic's way to the same Globals.
   const featuredIds = new Set(yardGlobals.map((g) => g.id));
   const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs) || featuredIds.has(c.id));
   const tryOrdered = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);

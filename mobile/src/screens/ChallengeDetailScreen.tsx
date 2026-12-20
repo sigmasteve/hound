@@ -831,7 +831,7 @@ export function ChallengeDetailScreen({
     isGlobalChallenge(challengeId).then((global) => {
       setIsGlobal(global);
       if (global) getChallengeSponsor(challengeId).then(setSponsor).catch(() => {});
-      // Seen now: the yard's "You're in!" goes (0447).
+      // Seen now: the yard's "You're in!" goes (0448).
       if (global) noteYardGlobal(challengeId, 'open');
     });
   }, [challengeId]);

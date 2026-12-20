@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-// Global challenges in the yard (0447; Steve, Dec 2026: "I want to be able to
+// Global challenges in the yard (0448; Steve, Dec 2026: "I want to be able to
 // put a different global challenge on the yard to make it easier to get to";
 // the design canvas's FG1-5). An admin features up to 3; the yard shows one a
 // day as a prop at the driveway: a garden globe, a putting green, a ball cart
@@ -73,7 +73,7 @@ export function onYardGlobals(f: (s: YardGlobal[]) => void): () => void {
 export async function getYardGlobals(): Promise<YardGlobal[]> {
   if (!supabase) return [];
   const { data, error } = await supabase.rpc('yard_globals');
-  // A server before 0447 has no such call: nothing in the yard.
+  // A server before 0448 has no such call: nothing in the yard.
   if (error) return cache ?? [];
   cache = Array.isArray(data) ? (data as Row[]).map(row) : [];
   listeners.forEach((f) => f(cache!));

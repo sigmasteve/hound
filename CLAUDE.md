@@ -3223,7 +3223,7 @@ board's blue.
 - Customize Today opens with Today's view: Your hound's yard / Classic
   (`today_view`, `my_today_view`, `set_today_view`; a copy on the phone,
   `hound.today.view`).
-- Globals in the yard (0447; Steve, Dec 2026: "I want to be able to put a
+- Globals in the yard (0448; Steve, Dec 2026: "I want to be able to put a
   different global challenge on the yard to make it easier to get to"; FG1-5 on
   the design canvas, "Build it as mocked"): Admin features up to 3 Globals
   (Publish → Challenges → In the yard, `YardGlobalsAdminCard editable`,

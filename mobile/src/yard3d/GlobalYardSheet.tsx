@@ -9,7 +9,7 @@ import { kindIcon } from '../data/challengeIcons';
 import type { ChallengeKind } from '../data/sampleData';
 import { dayOf, type YardGlobal } from './yardGlobals';
 
-// A tap on the featured Global's prop when you aren't in it (0447, FG4): what
+// A tap on the featured Global's prop when you aren't in it (0448, FG4): what
 // it is in a few words, who's playing, and Join. One you're in opens straight
 // away instead, with no sheet.
 export function GlobalYardSheet({

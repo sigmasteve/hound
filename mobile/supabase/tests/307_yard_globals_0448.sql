@@ -1,4 +1,4 @@
--- 0447: Global challenges in the yard. An admin features up to 3; everyone
+-- 0448: Global challenges in the yard. An admin features up to 3; everyone
 -- who can see one gets it, in it or not; someone added to one who never
 -- opened it is told so; and Admin's numbers.
 select plan(20);
