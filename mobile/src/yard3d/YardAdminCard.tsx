@@ -18,6 +18,9 @@ export type YardOverview = {
   on_yard: number;
   tried: number;
   back_to_classic: number;
+  // The yard in 2D (0447): missing before it has run.
+  on_2d?: number;
+  tried_2d?: number;
   tour: { shown: number; yes: number; no: number };
   week: Record<string, { people: number; n: number }>;
 };
@@ -31,7 +34,7 @@ export async function getYardOverview(): Promise<YardOverview> {
 
 export function yardSummary(o: YardOverview): string {
   const sw = o.tour_on ? 'Tour on' : o.customize ? 'In Customize Today' : 'Admins only';
-  return `${sw} · ${o.on_yard} on the yard · ${o.tried} tried it`;
+  return `${sw} · ${o.on_yard} on the yard${o.on_2d ? ` (${o.on_2d} in 2D)` : ''} · ${o.tried} tried it`;
 }
 
 const TAPS: [string, string][] = [
@@ -134,6 +137,12 @@ export function YardAdminCard({ editable, onLoaded }: { editable?: boolean; onLo
         {stat(o.on_yard, 'on the yard now')}
         {stat(o.tried, 'ever tried it')}
         {stat(o.back_to_classic, 'went back to Classic')}
+      </View>
+      <Text style={styles.h}>2D or 3D</Text>
+      <View style={styles.stats}>
+        {stat(o.on_2d ?? 0, 'on the 2D yard now')}
+        {stat(o.tried_2d ?? 0, 'ever tried 2D')}
+        {stat(wk('look_three_d').people, 'back to 3D this week')}
       </View>
       <Text style={styles.h}>The tour</Text>
       <View style={styles.stats}>

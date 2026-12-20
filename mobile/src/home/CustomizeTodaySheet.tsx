@@ -18,7 +18,7 @@ import { localDayKey } from '../water/water';
 import { audienceText } from '../regional/countries';
 import { useAuth } from '../auth/AuthContext';
 import { HAS_3D } from '../health/nativeBuild';
-import { setTodayView, useTodayView, type TodayView } from '../yard3d/todayView';
+import { setTodayView, setYardLook, useTodayView, type TodayView, type YardLook } from '../yard3d/todayView';
 
 // Customize Today (0278): the extras Today can show, each off until it's
 // turned on, saved for the account. The three parts of Your day follow
@@ -69,6 +69,24 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
           <Text style={styles.detail}>
             {view.view === 'yard' ? 'Everything on one screen: tap a thing in the yard to open it.' : 'Your day and the sections under it, as before.'}
           </Text>
+          {/* The yard in 3D or 2D (0447; Steve's daughter: "I like the 2D a lot
+              and would want to have that version as my main view"). The same
+              as the chip in the yard. */}
+          {view.view === 'yard' ? (
+            <>
+              <SegmentedControl<YardLook>
+                options={[
+                  { value: '3d', label: '3D' },
+                  { value: '2d', label: '2D' },
+                ]}
+                value={view.look}
+                onChange={(v) => {
+                  if (v !== view.look) setYardLook(v).catch(() => {});
+                }}
+              />
+              <Text style={styles.detail}>{view.look === '2d' ? 'Drawn flat, in the Kennel’s style.' : 'Your hound’s yard in 3D.'}</Text>
+            </>
+          ) : null}
         </View>
       ) : null}
       <View style={{ gap: 6 }}>

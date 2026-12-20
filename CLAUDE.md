@@ -3212,6 +3212,25 @@ board's blue.
   at once); and it noses the pile, which tumbles flat for the rest of the visit
   (`HoundLife.knocks`, `pileFall` in yardWorld.ts). Taps count as `tap_stick`
   and `tap_pile` on Admin's yard card. Only the picture: no server change.
+- 2D or 3D (0447; Steve's daughter, Dec 2026: "Can there be a way to switch
+  between 2D and 3d view for it? I like the 2D a lot and would want to have
+  that version as my main view"; the mock "Today: the yard in 2D" and a video
+  of both she liked): a 2D · 3D chip under the glass bar and the same choice
+  under Customize Today's yard pick (`today_view.look`, '3d' to start,
+  `set_today_yard_look`, `my_today_view`'s `look`; a copy on the phone). 2D is
+  `yard3d/Yard2D.tsx`: the Kennel's own `YardScene` (`extra` draws into its
+  world) at the Estate's view, wider than the card so its sides crop, on the
+  bottom with the sky above, and the yard's things drawn flat on a 358-wide
+  frame over it (the Move board, hoop and driveway, flag, heart, shoes, stick,
+  bone pile; the free house and bowl where none is placed, the pair friend's
+  dog as the Kennel's guest). It stands in for the 3D world behind
+  `YardSurface` (pick, screenOf, keepOut), so labels, taps and the action are
+  TodayYard's for both; three loads only once 3D is shown. Still 1.3.0 only:
+  the web and older phones keep Classic (Steve: "Don't want to make any more
+  changes to devices that are no longer supported"). A new thing in the yard
+  gets a 2D drawing in Yard2D too. Admin's yard card counts on 2D, tried 2D
+  and back to 3D (`note_today_yard` 'look_two_d' / 'look_three_d': letters
+  only).
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
   `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
   on the opt-in tour, and also a switch for just having it in customize today. I

@@ -295,7 +295,7 @@ import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../h
 import { YourDayCard } from '../home/YourDayCard';
 import { TodayYard, type YardRing } from '../yard3d/TodayYard';
 import { YardTour } from '../yard3d/YardTour';
-import { setTodayView, useTodayView } from '../yard3d/todayView';
+import { setTodayView, setYardLook, useTodayView } from '../yard3d/todayView';
 import type { YardKey } from '../yard3d/yardWorld';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { outfitOf } from '../yard3d/outfit';
@@ -4377,6 +4377,27 @@ export function HomeScreen({
     const firstTurn = turnGroups[0];
     return (
       <TodayYard
+        view={todayView.look}
+        onView={(v) => setYardLook(v).catch(() => {})}
+        kennelHound={
+          kennel
+            ? {
+                name: kennel.name,
+                rank: rankForLevel(levelProgressForXp(kennel.xpTotal ?? 0).level).id,
+                mood: kennel.mood,
+                neckId: kennel.neckId,
+                headId: kennel.headId,
+                faceId: kennel.faceId,
+                coatId: kennel.coatId,
+                breedId: kennel.breedId,
+                bodyId: kennel.bodyId,
+                feetId: kennel.feetId,
+                ears: kennel.ears,
+                tail: kennel.tail,
+                markings: kennel.markings,
+              }
+            : null
+        }
         look={houndLookOf(kennel)}
         outfit={kennel ? outfitOf(kennel) : null}
         name={kennel?.name ?? 'Your hound'}
