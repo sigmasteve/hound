@@ -41,6 +41,7 @@ import { useMyUses } from '../onboarding/myUses';
 import { fastingPillar } from '../home/pillars';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { useBonePileOpen } from '../bonePile/useBonePileOpen';
+import { usePupUpOpen } from '../pupUp/usePupUpOpen';
 import { cachedRivalries, myRivalries, type RivalryRow } from '../rivalries/rivalriesApi';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import { useAuth } from '../auth/AuthContext';
@@ -81,6 +82,7 @@ export function HoundTab({
   const uses = useMyUses();
   const trailOpen = useFetchTrailState().open;
   const boneOpen = useBonePileOpen();
+  const pupOpen = usePupUpOpen();
 
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [score, setScore] = useState<HoundScore | null>(null);
@@ -224,6 +226,7 @@ export function HoundTab({
         { label: 'Yard', onPress: () => nav.navigate('Kennel') },
         ...(trailOpen ? [{ label: 'Fetch Trail', onPress: () => nav.navigate('FetchTrail') }] : []),
         ...(boneOpen ? [{ label: 'Bone Pile', onPress: () => nav.navigate('BonePile') }] : []),
+        ...(pupOpen ? [{ label: 'Pup Up', onPress: () => nav.navigate('PupUp') }] : []),
       ],
     },
   ];

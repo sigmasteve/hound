@@ -46,6 +46,7 @@ const TAPS: [string, string][] = [
   ['tap_train', 'Training'],
   ['tap_stick', 'The stick (Fetch Trail)'],
   ['tap_pile', 'The bone pile (Bone Pile)'],
+  ['tap_toys', 'The toy box (Pup Up)'],
   ['tap_global', 'The featured Global'],
   ['action_needs', 'Action: needs you'],
   ['action_games', 'Action: play your turns'],

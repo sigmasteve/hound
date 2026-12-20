@@ -19,9 +19,10 @@ import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ArrowLeftIcon, BoneIcon, CheckCircleIcon, GhostIcon,
-  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon, SquaresFourIcon } from 'phosphor-react-native';
+  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon, SquaresFourIcon, GridNineIcon } from 'phosphor-react-native';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { useBonePileOpen } from '../bonePile/useBonePileOpen';
+import { usePupUpOpen } from '../pupUp/usePupUpOpen';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -166,6 +167,7 @@ export function KennelScreen({
   onOpenFriend,
   onOpenFetchTrail,
   onOpenBonePile,
+  onOpenPupUp,
   initialTab,
 }: {
   // Open on a tab (Paw Slots' "Open the Prize Counter").
@@ -175,6 +177,7 @@ export function KennelScreen({
   // Fetch Trail (0325): your hound's 3D run, on staging and 1.3.0 for now.
   onOpenFetchTrail?: () => void;
   onOpenBonePile?: () => void;
+  onOpenPupUp?: () => void;
   // A friend's hound tapped at the dog park (0170): their page.
   onOpenFriend?: (h: ParkHound) => void;
 }) {
@@ -182,6 +185,7 @@ export function KennelScreen({
   // Fetch Trail's row: a 1.3.0 build while Admin's switch is on.
   const { open: fetchOpen } = useFetchTrailState();
   const boneOpen = useBonePileOpen();
+  const pupOpen = usePupUpOpen();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currencyName = useCurrencyName();
   const water = useWater();
@@ -913,6 +917,17 @@ export function KennelScreen({
             <View style={{ flex: 1 }}>
               <Text style={styles.fetchTitle}>Bone Pile</Text>
               <Text style={styles.fetchSub}>Match the tiles · friends race along · 3D</Text>
+            </View>
+            <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
+          </Pressable>
+        )}
+        {/* Pup Up (0449): swipe the yard's toys together, up the ladder. */}
+        {onOpenPupUp && pupOpen && (
+          <Pressable onPress={onOpenPupUp} style={styles.fetchRow} accessibilityRole="button" accessibilityLabel="Pup Up: merge the toys up to the Moon Hound">
+            <GridNineIcon size={20} color={colors.accentActive} weight="bold" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.fetchTitle}>Pup Up</Text>
+              <Text style={styles.fetchSub}>Swipe two the same together · today’s yard · friends</Text>
             </View>
             <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
           </Pressable>
