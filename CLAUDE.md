@@ -894,6 +894,38 @@ Unlimited, until a friend has putted. At the end
 `settle_challenge_score_core` ranks Putt-Putt by its board (35 / 25 / 15,
 5 for playing), and a non-Global's places and push come from `putt_pay`.
 Create's community picker now shows only `COMMUNITY_KINDS`, the server's list.
+The Party course (0446; Steve, Dec 2026, after Puttshack's holes: "Party
+course should be the option like Extreme and half the holes should be novelty
+items", "A tube ace should pay the same", "For global, sponsors should be on
+each hole. With maybe do-over by clicking their link", "Let's keep it 18 holes
+only", "One sponsor does all"; PS1-PS7 on the design canvas): Create's Course,
+Classic or Party (`putt_games.party`, `putt_set_party` right after it's made:
+its maker, an admin for a Global, before anyone else putts). Party swaps every
+even hole for a novelty hole of the same theme and par (`putt_party_holes()`,
+`putt_party_course()`, read through `putt_course_of` / `putt_hole_of`; still
+par 51, the odd holes Classic's): 2 Doghouse Doors (three tunnels), 4 The
+Goalie (`movers`), 6 Hydrant (a slope on for part of each turn: `duty`,
+`off`), 8 Water Bowls (a `jumps` ramp over water into `bowls`: the bowl is the
+score, back 1, middle 2, front 3, its `add`), 10 Ski Jump, 12 Bone Tube
+(`tubes`: in under `hi` m/s is a hole in one, an ace like any), 14 Leash Belt
+(a `belt` slope), 16 Pin Alley, 18 Pinball Alley (a bumper's 4th number, its
+kick, and a secret tunnel). `putt_sim` rolls them all (0331's for every Classic
+hole, test 206 holds it); the hole's clock is the windmill's phase sent with
+the putt, so the goalie and the hydrant are where the phone showed them
+(`puttWorld.ts`'s `clock` and `CYCLE`, and playback follows the putt's own
+phase). A new novelty is checked solvable like any hole. A Party game's putt
+needs this app (`putt_stroke`'s `p_v` 2, `PUTT_COURSE_V`): an older one is asked
+to update. A Global's sponsor is on every hole (`putt_state`'s `sponsor`: a
+board past the far rail, the flag and the goalie's shirt in their colour,
+"presented by" on the strip; seen counts as 'course'), and after a putt that
+didn't drop, "Visit <sponsor> & do that putt over" opens their page and takes it
+back (`putt_redo`: the stroke and water's penalty off, the ball where it was;
+`putt_config.redos`, 2 a course; never after it drops or is picked up; a tap
+counts as 'hole'). Each novelty hole says what it does as you reach it
+(`NOVELTY_LINES`), and the Party course has its own How to play
+(`PUTT_PARTY_HOW_TO`). Admin's Putt-Putt card: the holes table is Classic
+games', and the Party course has its own (games, players, each novelty hole,
+tube aces, jumps, bowls, do-overs).
 Create's "Pick the game" is found by search and filters, not scrolled
 (Steve, Dec 2026: "clicking New Challenge is a daunting task, there's over
 20 options ... only display ones that they search for and have enough

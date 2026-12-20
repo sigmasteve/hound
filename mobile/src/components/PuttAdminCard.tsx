@@ -11,7 +11,10 @@ import { getPuttOverview, type PuttOverview } from '../challenges/puttApi';
 // Admin → Overview → Games → Putt-Putt (0331): games running, who putted
 // this week, the holes played and finished, holes in one, the water and
 // the picked-up holes, the holes Move points opened, the prize Bones, and
-// each hole against its par so the hardest one stands out.
+// each hole against its par so the hardest one stands out. Since 0446 the
+// holes are Classic games', and the Party course has its own: games, who
+// played, each novelty hole, tube aces, jumps, the bowls landed in, and the
+// sponsors' do-overs.
 export function PuttAdminCard({ onChanged }: { onChanged?: (o: PuttOverview) => void }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -47,6 +50,7 @@ export function PuttAdminCard({ onChanged }: { onChanged?: (o: PuttOverview) => 
     <Card style={{ gap: 12 }} elevated={false}>
       <Text style={text.h4}>Putt-Putt</Text>
       <HowToPlayAdminLine game="puttputt" />
+      <HowToPlayAdminLine game="puttputt_party" />
       {data === undefined ? (
         <ActivityIndicator color={colors.accent} />
       ) : data === null ? (
@@ -78,6 +82,41 @@ export function PuttAdminCard({ onChanged }: { onChanged?: (o: PuttOverview) => 
             {stat('holes opened by Move points', String(data.moveHoles7d))}
             {stat('prize Bones paid, ever', data.prizeBonesAll.toLocaleString())}
           </View>
+          <Text style={styles.sub}>The Party course</Text>
+          <View style={styles.grid}>
+            {stat('party games live / all', `${data.party.gamesLive} / ${data.party.games}`)}
+            {stat('played the Party course', String(data.party.players))}
+            {stat('tube aces', String(data.party.tubeAces))}
+          </View>
+          <View style={styles.grid}>
+            {stat('jumps', String(data.party.jumps))}
+            {stat('Water Bowls in a 1 / 2 / 3', `${data.party.bowls.bowl_1 ?? 0} / ${data.party.bowls.bowl_2 ?? 0} / ${data.party.bowls.bowl_3 ?? 0}`)}
+            {stat(`sponsor do-overs (${data.redos.perCourse} a course)`, `${data.redos.used} · ${data.redos.people} people`)}
+          </View>
+          {data.party.holes.some((h) => h.played > 0) && (
+            <View style={{ gap: 2 }}>
+              <View style={[styles.tr, styles.th]}>
+                <Text style={[styles.cN, styles.thText]}>#</Text>
+                <Text style={[styles.cName, styles.thText]}>Party hole</Text>
+                <Text style={[styles.cNum, styles.thText]}>Par</Text>
+                <Text style={[styles.cNum, styles.thText]}>Played</Text>
+                <Text style={[styles.cNum, styles.thText]}>Avg</Text>
+                <Text style={[styles.cNum, styles.thText]}>Aces</Text>
+              </View>
+              {data.party.holes.map((h) => (
+                <View key={h.n} style={styles.tr}>
+                  <Text style={styles.cN}>{h.n}</Text>
+                  <Text style={styles.cName} numberOfLines={1}>
+                    {h.name}
+                  </Text>
+                  <Text style={styles.cNum}>{h.par}</Text>
+                  <Text style={styles.cNum}>{h.played}</Text>
+                  <Text style={[styles.cNum, h.avg != null && h.avg - h.par >= 1 && styles.over]}>{h.avg != null ? h.avg.toFixed(2) : '–'}</Text>
+                  <Text style={styles.cNum}>{h.aces}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           {data.holes.length > 0 && (
             <View style={{ gap: 2 }}>
               <Text style={styles.sub}>
