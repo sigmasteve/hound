@@ -49,7 +49,7 @@ const HOUND_AT: Record<'zoomies' | 'house' | 'bed' | 'bowl', { x: number; y: num
   bowl: { x: 318, y: 266 },
 };
 const HOUND_SIZE = [92, 100, 108, 116, 124];
-const GUEST_AT = { x: 358, y: 264 };
+export const GUEST_AT = { x: 358, y: 264 };
 // The garden bed's middle, on the ground between the house and the trophies.
 const GARDEN_AT = { x: 306, y: 228 };
 
@@ -77,7 +77,7 @@ export function yardTime(d: Date = new Date()): YardTime {
   return 'day';
 }
 
-const SKY: Record<YardTime, [string, string]> = {
+export const SKY: Record<YardTime, [string, string]> = {
   day: ['#8fc3f0', '#f6d7a8'],
   evening: ['#3d4a8f', '#f0a77a'],
   night: ['#151a3d', '#4a3f7a'],
@@ -162,7 +162,11 @@ export function YardScene({
   mud,
   fresh,
   bathN,
+  extra,
 }: {
+  // More drawn into the yard, in its world's numbers, over everything but the
+  // night's shade and the hounds (Today's yard in 2D adds its things: 0447).
+  extra?: React.ReactNode;
   // Bath day (0169): muddy after a long walk, or fresh from a bath. Each
   // time bathN goes up, the hound has a bath in a tub, with bubbles.
   mud?: boolean;
@@ -667,6 +671,7 @@ export function YardScene({
         {sn && <SeasonFront season={sn} left={left} width={W} top={top} time={t} hasHouse={!!spots.house} />}
         {birthday && <Party name={hound.name} left={left} width={W} />}
         {yard.pawprints > 0 && <Pawprints n={Math.min(6, yard.pawprints)} left={left} />}
+        {extra}
         {night && <Rect x={left} y={top} width={W} height={H} fill="#0b0d2a" opacity={0.28} />}
         {place('fence')}
       </Svg>

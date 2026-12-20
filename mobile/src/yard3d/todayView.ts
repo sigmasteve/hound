@@ -11,13 +11,16 @@ import { localDayKey } from '../challenges/challengeDays';
 // (HAS_3D) ever see the yard. A copy is kept on the phone so Today doesn't wait.
 
 export type TodayView = 'classic' | 'yard';
+// The yard drawn in 3D (the default) or 2D from the Kennel's art (0447).
+export type YardLook = '3d' | '2d';
 export interface TodayViewState {
   view: TodayView;
   canPick: boolean;
   tour: boolean;
+  look: YardLook;
 }
 
-const CLASSIC: TodayViewState = { view: 'classic', canPick: false, tour: false };
+const CLASSIC: TodayViewState = { view: 'classic', canPick: false, tour: false, look: '3d' };
 // The phone's copy is per account (Dec 2026: a new account made on Steve's
 // phone showed his yard for a second, from his copy, before the server said
 // Classic). The copy in memory belongs to `cacheUser` and is dropped when the
@@ -50,6 +53,7 @@ function parse(d: unknown): TodayViewState {
     view: r.view === 'yard' ? 'yard' : 'classic',
     canPick: r.can_pick === true || r.canPick === true,
     tour: r.tour === true,
+    look: r.look === '2d' ? '2d' : '3d',
   };
 }
 
@@ -79,6 +83,20 @@ export async function setTodayView(view: TodayView, tour?: 'yes' | 'no'): Promis
   const userId = await signedInUser();
   if (userId) publish(s, userId);
   return s;
+}
+
+// 3D or 2D (0447). The phone's copy changes at once so the yard swaps without
+// waiting; a server without 0447 keeps the pick on this phone only.
+export async function setYardLook(look: YardLook): Promise<void> {
+  const userId = await signedInUser();
+  if (userId && cache) publish({ ...cache, look }, userId);
+  if (!supabase) return;
+  const { data, error } = await supabase.rpc('set_today_yard_look', { p_look: look });
+  if (error) {
+    noteTodayYard(look === '2d' ? 'look_two_d' : 'look_three_d');
+    return;
+  }
+  if (userId) publish(parse(data), userId);
 }
 
 export function noteTodayYard(what: string): void {

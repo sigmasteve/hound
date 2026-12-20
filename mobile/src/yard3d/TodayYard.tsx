@@ -15,7 +15,10 @@ import { onAppSynced } from '../challenges/appSync';
 import { cachedRivalries, myRivalries, onRivalries, rivalryHex, type RivalryRow } from '../rivalries/rivalriesApi';
 import { rivalrySummary } from '../rivalries/RivalryToday';
 import type { Yard3DProps } from './Yard3D';
-import { yardTimeNow, type LabelKey, type YardFacts, type YardKey, type YardWorld } from './yardWorld';
+import { yardTimeNow, type LabelKey, type YardFacts, type YardKey } from './yardWorld';
+import { Yard2D, type YardSurface } from './Yard2D';
+import type { YardHound } from '../kennel/YardArt';
+import type { YardLook } from './todayView';
 import { getYardLast, noteTodayYard, setYardLast, useYardLabels } from './todayView';
 import { useKennelYard } from './kennelYard';
 import { useHoundLife } from './useHoundLife';
@@ -57,6 +60,11 @@ export interface YardRing {
 
 export interface TodayYardProps {
   look: HoundLook;
+  // The Kennel's hound for the 2D yard (null until read).
+  kennelHound: YardHound | null;
+  // The yard drawn in 3D or 2D (0447), and the chip that switches it.
+  view: YardLook;
+  onView: (v: YardLook) => void;
   // What the hound wears in the Kennel (outfitOf), drawn on it in the yard.
   outfit: HoundOutfit | null;
   name: string;
@@ -111,7 +119,8 @@ export function TodayYard(p: TodayYardProps) {
   // 1:1.12 card, never taller than 1:1.5. The camera keeps its view across,
   // so a taller yard shows more sky and lawn (yardWorld's fov).
   const h = Math.round(Math.max(w * 1.12, Math.min(w * 1.5, height - insets.top - insets.bottom - YARD_RESERVE)));
-  const world = useRef<YardWorld | null>(null);
+  // The yard it draws, 3D or 2D: taps, labels and the camera go through it.
+  const world = useRef<YardSurface | null>(null);
   const [labels, setLabels] = useState<Partial<Record<LabelKey, { x: number; y: number }>>>({});
   // Where the things no label may cover are (the scoreboard, your hound...).
   const [keepOut, setKeepOut] = useState<Box[]>([]);
@@ -235,8 +244,9 @@ export function TodayYard(p: TodayYardProps) {
     world.current?.focus(p.focused);
   }, [p.focused]);
 
-  if (!Yard3DView) Yard3DView = require('./Yard3D').Yard3D as React.ComponentType<Yard3DProps>;
-  const View3D = Yard3DView;
+  // three loads only once the 3D yard is shown.
+  if (!Yard3DView && p.view !== '2d') Yard3DView = require('./Yard3D').Yard3D as React.ComponentType<Yard3DProps>;
+  const View3D = Yard3DView ?? (() => null);
 
   const open = (key: YardKey) => {
     noteTodayYard(`tap_${key}`);
@@ -350,7 +360,12 @@ export function TodayYard(p: TodayYardProps) {
     at: labels,
     lines: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v.line])) as Record<LabelKey, string>,
     // The labels' switch in the corner is off limits too.
-    keepOut: [...keepOut, { left: w - LABEL_BTN - 18, top: h - LABEL_BTN - 18, w: LABEL_BTN + 18, h: LABEL_BTN + 18 }],
+    keepOut: [
+      ...keepOut,
+      { left: w - LABEL_BTN - 18, top: h - LABEL_BTN - 18, w: LABEL_BTN + 18, h: LABEL_BTN + 18 },
+      // The 2D · 3D chip under the glass bar.
+      { left: w - LOOK_W - 16, top: hudBottom, w: LOOK_W + 16, h: LOOK_H + 14 },
+    ],
     w,
     h,
     top: hudBottom,
@@ -363,7 +378,19 @@ export function TodayYard(p: TodayYardProps) {
   return (
     <View style={{ gap: 12 }}>
       <View style={[styles.box, { width: w, height: h }]}>
-        <View3D w={w} h={h} facts={facts} onWorld={(x) => (world.current = x)} />
+        {p.view === '2d' ? (
+          <Yard2D
+            w={w}
+            h={h}
+            facts={facts}
+            yard={kennelYard.yard}
+            hound={p.kennelHound}
+            guestName={pair ? firstName(pair.friend.name) : null}
+            onWorld={(x) => (world.current = x)}
+          />
+        ) : (
+          <View3D w={w} h={h} facts={facts} onWorld={(x) => (world.current = x)} />
+        )}
         <Pressable style={StyleSheet.absoluteFill} onPress={tap} accessibilityRole="button" accessibilityLabel="Your hound's yard. Tap something in it to open it" />
         {(labelsOn ? (Object.keys(labels) as LabelKey[]) : []).map((k) => {
           const at = labels[k]!;
@@ -428,6 +455,23 @@ export function TodayYard(p: TodayYardProps) {
         >
           {labelsOn ? <EyeIcon size={17} color={ink} weight="bold" /> : <EyeSlashIcon size={17} color={ink} weight="bold" />}
         </Pressable>
+        {/* 2D or 3D (0447; Steve's daughter: "I like the 2D a lot"), under the
+            glass bar on the right; Customize Today has the same choice. */}
+        <View style={[styles.lookChip, { top: hudBottom + 8, backgroundColor: glass }]}>
+          {(['2d', '3d'] as const).map((v) => (
+            <Pressable
+              key={v}
+              onPress={() => v !== p.view && p.onView(v)}
+              hitSlop={6}
+              style={[styles.lookOpt, p.view === v && styles.lookOn]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: p.view === v }}
+              accessibilityLabel={v === '2d' ? 'Show the yard in 2D' : 'Show the yard in 3D'}
+            >
+              <Text style={[styles.lookText, { color: p.view === v ? '#ffffff' : sub }]}>{v === '2d' ? '2D' : '3D'}</Text>
+            </Pressable>
+          ))}
+        </View>
         {/* Your day, over the sky. */}
         <Pressable
           onPress={() => open('day')}
@@ -535,9 +579,15 @@ function Ring({ frac, color, track, streak, ink }: { frac: number; color: string
 // What Today needs besides the yard: the top bar (about 49), the tab bar
 // (about 64), the margins and the action card under the yard.
 const LABEL_BTN = 30;
+const LOOK_W = 82;
+const LOOK_H = 28;
 const YARD_RESERVE = 49 + 64 + 16 + 12 + 72 + 12;
 
 const styles = StyleSheet.create({
+  lookChip: { position: 'absolute', right: 10, width: LOOK_W, height: LOOK_H, borderRadius: LOOK_H / 2, padding: 3, flexDirection: 'row' },
+  lookOpt: { flex: 1, borderRadius: (LOOK_H - 6) / 2, alignItems: 'center', justifyContent: 'center' },
+  lookOn: { backgroundColor: '#8371d1' },
+  lookText: { fontSize: 12, fontFamily: font.headingSemibold },
   labelBtn: { position: 'absolute', right: 10, bottom: 10, width: LABEL_BTN, height: LABEL_BTN, borderRadius: LABEL_BTN / 2, alignItems: 'center', justifyContent: 'center' },
   box: { borderRadius: 22, overflow: 'hidden', alignSelf: 'center' },
   hud: { position: 'absolute', left: 10, right: 10, top: 10, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
