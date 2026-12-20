@@ -1,6 +1,6 @@
 -- 0444: a run recorded in Hound and its copy from Apple Health are one run on
 -- a training day, and a copy already on a day comes off.
-select plan(6);
+select plan(10);
 
 select tests.new_user('Bob') as bob \gset
 update public.profiles set time_zone = 'Etc/UTC' where id = :'bob';
@@ -34,6 +34,16 @@ insert into public.workout_history (user_id, source_id, name, occurred_at, sourc
 select is((select array_agg(source_id order by source_id) from public.race_plan_day_runs where workout_id = :long_id),
   array['hk-peloton', 'hk-walk', 'hound-run'], 'The day has each run once');
 select is((select done_mi from public.race_plan_workouts where id = :long_id), 4.59::numeric(6,2), 'Its miles count the Hound run once');
+
+-- WHOOP writes its own copy of each, the same start and length and no miles;
+-- 'zz-' sorts last, so Move's tie-break would pick WHOOP's.
+insert into public.workout_history (user_id, source_id, name, occurred_at, source, duration_min, distance_mi, app) values
+  (:'bob', 'zz-whoop-peloton', 'Running', (:'today'::date + time '15:46') at time zone 'UTC', 'healthkit', 35, null, 'WHOOP'),
+  (:'bob', 'zz-whoop-walk', 'Walking', (:'today'::date + time '13:17') at time zone 'UTC', 'healthkit', 19, null, 'WHOOP');
+select ok(public.race_run_copy(:'bob', 'zz-whoop-peloton'), 'WHOOP''s copy of a Peloton run is a copy');
+select ok(not public.race_run_copy(:'bob', 'hk-peloton'), 'The Peloton run, with its miles, isn''t, whatever Move picks');
+select ok(public.race_run_copy(:'bob', 'zz-whoop-walk'), 'WHOOP''s copy of a watch walk is a copy');
+select is((select done_mi from public.race_plan_workouts where id = :long_id), 4.59::numeric(6,2), 'The day''s miles are the same with WHOOP''s copies');
 
 select tests.sign_in(:'bob');
 set local role authenticated;
