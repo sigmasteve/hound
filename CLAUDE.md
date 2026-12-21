@@ -2692,7 +2692,7 @@ one-time "Your idea shipped!" card.
 
 ## 2026 in Hound
 
-The year recap (0452; Steve, Dec 2026: "how can we make sure everyone sees it
+The year recap (0453; Steve, Dec 2026: "how can we make sure everyone sees it
 ... even if folks dont have 'week in review' enabled"; "I love the mockups and
 plan, let's do it"; Rc1-Rc7 on the design canvas; `src/yearRecap/`). Shown to
 everyone, not tied to Week in review. `year_recap_config` (Admin's) holds the

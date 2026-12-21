@@ -1,4 +1,4 @@
--- 0452: 2026 in Hound, a year recap everyone sees (Steve, Dec 2026: "I want
+-- 0453: 2026 in Hound, a year recap everyone sees (Steve, Dec 2026: "I want
 -- to show it, even if folks dont have 'week in review' enabled"; "I love the
 -- mockups and plan, let's do it"; Rc1-Rc7 on the design canvas).
 --

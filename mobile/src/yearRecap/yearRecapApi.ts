@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { localDayKey } from '../challenges/challengeDays';
 
-// 2026 in Hound (0452_year_recap.sql): the year in four pages, shown to
+// 2026 in Hound (0453_year_recap.sql): the year in four pages, shown to
 // everyone, not tied to Week in review. A pop-up once on the first open from
 // Dec 26 to Jan 1, then a gift box in the yard and a card in Classic until
 // Jan 7. The server works out the numbers once a day.

@@ -38,7 +38,7 @@ import {
   type YearRecap,
 } from './yearRecapApi';
 
-// 2026 in Hound (0452; Rc2-Rc5 on the design canvas): four pages you tap
+// 2026 in Hound (0453; Rc2-Rc5 on the design canvas): four pages you tap
 // through like a story. You moved, You played, You and your hound (with
 // everyone on Hound together), Your card. Tap the right of the screen for the
 // next page, the left for the one before.

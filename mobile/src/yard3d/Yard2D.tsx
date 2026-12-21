@@ -122,7 +122,7 @@ const AT = {
   stick: { x: 70, y: 258 / 270 },
   pile: { x: 122, y: 256 / 270 },
   toys: { x: 162, y: 258 / 270 },
-  // The year's gift (0452), between the shoes and the featured Global.
+  // The year's gift (0453), between the shoes and the featured Global.
   gift: { x: 252, y: 260 / 270 },
   train: { x: 204, y: 216 / 270 },
   global: { x: 302, y: 262 / 270 },
@@ -391,7 +391,7 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
           <Path d={`M${ty.x - 14} ${ty.y - 5} H${ty.x + 14}`} stroke="#7a5230" strokeWidth={1} />
         </G>
       ) : null}
-      {/* The year's gift (0452): lavender paper, a gold ribbon and bow. */}
+      {/* The year's gift (0453): lavender paper, a gold ribbon and bow. */}
       {facts.gift ? (
         <G>
           {facts.gift.glow && <Ellipse cx={gf.x} cy={gf.y - 2} rx={22} ry={6} fill="url(#yard2dGlow)" />}

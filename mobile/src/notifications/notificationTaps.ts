@@ -144,7 +144,7 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // A level that opened games (0421): New challenge, where they now show.
   if (data.type === 'game_levels') return () => ['Create', {}];
   if (data.type === 'pup_up') return () => ['PupUp', undefined];
-  // 2026 in Hound (0452): the one push on Dec 27 to people who hadn't opened Hound.
+  // 2026 in Hound (0453): the one push on Dec 27 to people who hadn't opened Hound.
   if (data.type === 'year_recap') return () => ['YearRecap', { from: 'push' }];
   if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {

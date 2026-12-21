@@ -1,4 +1,4 @@
--- 0452: 2026 in Hound. Who sees it and when (the pop-up once, the box and
+-- 0453: 2026 in Hound. Who sees it and when (the pop-up once, the box and
 -- the card until Jan 7, admins early), a year's numbers from what Hound keeps,
 -- under-16s without fasting, everyone together without test accounts, what
 -- people did with it, and Admin.

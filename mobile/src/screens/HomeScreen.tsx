@@ -1684,7 +1684,7 @@ export function HomeScreen({
   const league = useLeague();
   const [leagueMoment, setLeagueMoment] = useState<LeagueMoment | null>(null);
   const leagueMomentShown = useRef<string | null>(null);
-  // 2026 in Hound (0452): the recap's window, its one pop-up, the yard's gift
+  // 2026 in Hound (0453): the recap's window, its one pop-up, the yard's gift
   // and Classic's card.
   const [yearRecap, setYearRecap] = useState<YearRecapState | null>(null);
   const [yearPopup, setYearPopup] = useState(false);
@@ -4693,7 +4693,7 @@ export function HomeScreen({
           {yourDayBlock}
           </View>
         )}
-        {/* 2026 in Hound (0452): a small card under Your day until Jan 7. */}
+        {/* 2026 in Hound (0453): a small card under Your day until Jan 7. */}
         {!yardOn && yearRecap && !yearRecap.hidden && (
           <YearRecapCard
             year={yearRecap.year}

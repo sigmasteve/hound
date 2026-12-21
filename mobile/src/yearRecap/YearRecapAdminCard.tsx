@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getYearRecapOverview, resetMyYearRecap, setYearRecapConfig, type YearRecapConfig, type YearRecapOverview } from './yearRecapApi';
 
-// 2026 in Hound (0452) on Admin → Overview → Status: who saw the pop-up, who
+// 2026 in Hound (0453) on Admin → Overview → Status: who saw the pop-up, who
 // opened the recap and from where, how far they got, shares and saves, the
 // Dec 27 push, and the switches.
 
@@ -69,7 +69,7 @@ export function YearRecapAdminCard({ onLoaded }: { onLoaded?: (o: YearRecapOverv
     }
   };
 
-  if (err && !o) return <Text style={styles.err}>{err.includes('admin_year_recap') ? 'Run 0452 first.' : err}</Text>;
+  if (err && !o) return <Text style={styles.err}>{err.includes('admin_year_recap') ? 'Run 0453 first.' : err}</Text>;
   if (!o) return <ActivityIndicator color={colors.accent} />;
   const c = o.config;
 

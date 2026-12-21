@@ -101,7 +101,7 @@ export interface TodayYardProps {
   pile: { glow: boolean; onOpen: () => void } | null;
   // A toy box opens Pup Up (0449), where it's open to this person.
   toys?: { glow: boolean; onOpen: () => void } | null;
-  // The year's gift by the doghouse (0452): opens 2026 in Hound.
+  // The year's gift by the doghouse (0453): opens 2026 in Hound.
   gift?: { glow: boolean; onOpen: () => void } | null;
   // Open a thing: the screen shows its section (day, games, hound, board) or
   // its screen (pair, train). null: it's closed, back to the yard.

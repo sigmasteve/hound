@@ -65,7 +65,7 @@ export type ShareContent =
       code: string | null;
       line: string;
     }
-  // The year in Hound (0452): the four numbers picked on the recap's last
+  // The year in Hound (0453): the four numbers picked on the recap's last
   // page, and the months as bars.
   | { kind: 'year'; year: number; title: string; since: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
 

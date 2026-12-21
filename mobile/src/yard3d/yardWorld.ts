@@ -73,7 +73,7 @@ export interface YardFacts {
   pile?: { glow: boolean } | null;
   // A toy box between them (Pup Up, 0449), for the people it's open to.
   toys?: { glow: boolean } | null;
-  // 2026 in Hound (0452): a wrapped gift by the doghouse from Dec 26 to Jan 7,
+  // 2026 in Hound (0453): a wrapped gift by the doghouse from Dec 26 to Jan 7,
   // no label, glowing until the recap's been opened. null: none.
   gift?: { glow: boolean } | null;
   // A featured Global challenge on the driveway (0448): its prop and the
