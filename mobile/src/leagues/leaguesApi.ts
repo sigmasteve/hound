@@ -50,6 +50,19 @@ export type LeagueState = { on: false } | League;
 
 type Row = Record<string, any>;
 
+function parseRow(r: Row): LeagueRow {
+  return {
+    place: Number(r.place) || 0,
+    name: String(r.name ?? ''),
+    initial: String(r.initial ?? '?'),
+    hound: !!r.hound,
+    me: !!r.me,
+    country: r.country ?? null,
+    total: Number(r.total) || 0,
+    zone: r.zone === 'up' || r.zone === 'down' ? r.zone : null,
+  };
+}
+
 function parse(d: Row | null): LeagueState {
   if (!d || !d.on) return { on: false };
   const m = d.moment as Row | null;
@@ -63,16 +76,7 @@ function parse(d: Row | null): LeagueState {
     up: Number(d.up) || 0,
     down: Number(d.down) || 0,
     me: { place: Number(d.me?.place) || 0, total: Number(d.me?.total) || 0 },
-    rows: ((d.rows ?? []) as Row[]).map((r) => ({
-      place: Number(r.place) || 0,
-      name: String(r.name ?? ''),
-      initial: String(r.initial ?? '?'),
-      hound: !!r.hound,
-      me: !!r.me,
-      country: r.country ?? null,
-      total: Number(r.total) || 0,
-      zone: r.zone === 'up' || r.zone === 'down' ? r.zone : null,
-    })),
+    rows: ((d.rows ?? []) as Row[]).map(parseRow),
     gap: d.gap
       ? { kind: d.gap.kind, name: String(d.gap.name ?? ''), points: Number(d.gap.points) || 0, walk: d.gap.walk ?? null }
       : null,
@@ -197,6 +201,31 @@ export type LeagueOverview = {
   opens_7: Record<string, { taps: number; people: number }>;
   pushes_30: Record<string, { sent: number; opened: number }>;
 };
+
+// Admin: every league of a tier this week (0451), for the League screen's
+// tier chips. Each league's rows are the screen's own, with who moves.
+export type TierLeague = { id: string; people: number; up: number; down: number; settled: boolean; rows: LeagueRow[] };
+export type TierView = { tier: number; weekNo: number; people: number; leagues: TierLeague[] };
+
+export async function adminLeagueTier(tier: number): Promise<TierView> {
+  if (!supabase) throw new Error('No connection.');
+  const { data, error } = await supabase.rpc('admin_league_tier', { p_tier: tier });
+  if (error) throw new Error(/admin_league_tier/.test(error.message) ? 'Needs migration 0451.' : error.message);
+  const d = (data ?? {}) as Row;
+  return {
+    tier: Number(d.tier) || tier,
+    weekNo: Number(d.week_no) || 0,
+    people: Number(d.people) || 0,
+    leagues: ((d.leagues ?? []) as Row[]).map((l) => ({
+      id: String(l.id),
+      people: Number(l.people) || 0,
+      up: Number(l.up) || 0,
+      down: Number(l.down) || 0,
+      settled: !!l.settled,
+      rows: ((l.rows ?? []) as Row[]).map(parseRow),
+    })),
+  };
+}
 
 export async function getLeagueOverview(): Promise<LeagueOverview> {
   if (!supabase) throw new Error('No connection.');
