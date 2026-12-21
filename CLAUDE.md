@@ -2182,6 +2182,16 @@ permissions are on `next-build-watch-fasting`). Admin → Overview → Fitness
 
 ## Fasting streak
 
+A fast can start up to 24 hours back, and the fast you're on can move its
+start up to 24 hours before you pressed Start (0456; Steve, Dec 2026, a user's
+fast "forgotten" overnight couldn't be put back the next morning at 12 hours).
+Every fast started, ended, fixed or cancelled is logged (`fasting_log`, a
+trigger on `fasts`; a cancel deletes the fast, so the log is the only trace),
+with the app's failed starts, ends and cancels (`note_fasting_event`, from
+`startFast` / `endFast` / `cancelFast`). Read a person's with
+`admin_fasting_log(user)` in the SQL Editor.
+
+
 The fasting streak is the days you fasted in a row (0324, Steve, Dec 2026:
 "Streak should be the number of days fasted in a row - not just on
 plan"; "I did a 23 hour fast, so it skipped a day"): any fast at least

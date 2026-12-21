@@ -807,7 +807,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       steps: [
         'Tap Steps & workouts in Your day on Today and tap Try intermittent fasting, or tick Intermittent fasting in Settings → What you use Hound for. Fasting then shows in Your day, with the live clock while you fast.',
         'It’s for people 16 and older. Talk to your doctor first if you’re pregnant or breastfeeding, take insulin or diabetes medicine, or have had an eating disorder.',
-        'Pick a plan (12:12 up to one meal a day) and tap Start fast. Stopped eating a while ago? Tap “I stopped eating” and set the time, up to 12 hours back. Started by mistake? Cancel in the first 15 minutes.',
+        'Pick a plan (12:12 up to one meal a day) and tap Start fast. Stopped eating a while ago? Tap “I stopped eating” and set the time, up to 24 hours back. Started by mistake? Cancel in the first 15 minutes.',
         'The dial fills to your goal through the stages, each in its own colour, with a badge where each begins (Settling at 4 h, Fat burning at 12, Ketosis at 16) and Next up under it. What to drink lists what keeps a fast: water, black coffee, plain tea.',
         'Tap End fast when you eat. Forgot? Pick when you really ate, as far back as the start: the day, then the time (or “At my goal”). Ending early still counts as a fast, just not on plan.',
         'Wrong times? Tap Fix next to Started while you fast, or Fix on one of Your recent fasts (the last 7 days) to change when it started and ended. Its hours, your streak and the Bones follow the new times, up or down.',
