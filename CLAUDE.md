@@ -2690,6 +2690,42 @@ one-time "Your idea shipped!" card.
   hearts and answers this week, what's most wanted split by who's asking (all,
   active this week, new this month), the taps (`note_idea`), Bones paid.
 
+## 2026 in Hound
+
+The year recap (0452; Steve, Dec 2026: "how can we make sure everyone sees it
+... even if folks dont have 'week in review' enabled"; "I love the mockups and
+plan, let's do it"; Rc1-Rc7 on the design canvas; `src/yearRecap/`). Shown to
+everyone, not tied to Week in review. `year_recap_config` (Admin's) holds the
+dates: a pop-up once, on the first open from `pop_from` to `pop_to` (Dec 26 to
+Jan 1), in the yard and in Classic (`YearRecapPopup`, through Today's
+`takePopup`, so it's that open's one pop-up; never on the quiet first day, never
+for an account under `min_days` (7) old); then, until `show_until` (Jan 7), a
+wrapped gift by the doghouse in the yard (`gift` in yardWorld.ts, `GIFT_AT`, and
+on Yard2D's front lawn; no label, a glow until the recap's been opened; Admin's
+yard card counts `tap_gift`) and a small card under Your day in Classic
+(`YearRecapCard`, its ✕ hides it for good). `preview` lets admins and test
+accounts see it all early.
+
+The recap (`YearRecapScreen`, route `YearRecap` with `from`) is four tap-through
+pages: You moved (steps, Move points, miles on foot, active days, the months, the
+best day, the top workout, walks recorded in Hound), You played (games, medals
+from `global_final_places`, the favourite game, Fetch Trail, friends and who you
+passed), You and <hound> (fasting, never for anyone who told Fasting they're
+under 16; the hound's level and badges; everyone on Hound together, test
+accounts out) and Your card (pick 4 stats, ShareCard's 'year' kind, share or
+save; the site link with `?c=year-recap`). The server works it out once a day a
+person (`year_recap_build`, cached in `year_recaps`; `year_recap_together` in
+`year_recap_totals`) and serves it through `my_year_recap`; an account from this
+year's last weeks gets "Your first N weeks". `year_recap_state` says what Today
+shows. One push on `push_on` (Dec 27, `year_recap_push_due`, pg_cron
+`hound-year-recap`, `send-board-push`, kind 'year_recap' in `daily_push_log`,
+News and challenge invites' switch, their 11 AM to 8 PM) to people who haven't
+opened Hound since the pop-up began; a tap opens the recap. `note_year_recap`
+counts the pop-up, Later, each way in, pages, shares, saves and hides. Admin →
+Overview → Status → 2026 in Hound (`admin_year_recap_overview`,
+`admin_set_year_recap_config`, Show it to me again: `admin_year_recap_reset_me`).
+For 2027, move the config's year and dates on.
+
 ## Pair streaks
 
 Two friends, a goal each hits every day, and a streak that only grows on a day

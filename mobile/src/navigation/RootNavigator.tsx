@@ -39,6 +39,7 @@ import { RecordScreen } from '../record/RecordScreen';
 import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
 import { BonePileScreen } from '../bonePile/BonePileScreen';
 import { PupUpScreen } from '../pupUp/PupUpScreen';
+import { YearRecapScreen } from '../yearRecap/YearRecapScreen';
 import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
 import { FriendsListScreen } from '../together/FriendsListScreen';
@@ -467,6 +468,14 @@ export function RootNavigator() {
                 <BonePileScreen
                   askId={route.params?.ask}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="YearRecap" options={{ animation: 'fade', gestureEnabled: false }}>
+              {({ navigation, route }) => (
+                <YearRecapScreen
+                  from={route.params?.from ?? 'card'}
+                  onClose={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                 />
               )}
             </Stack.Screen>

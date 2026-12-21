@@ -64,7 +64,10 @@ export type ShareContent =
       side: string | null;
       code: string | null;
       line: string;
-    };
+    }
+  // The year in Hound (0452): the four numbers picked on the recap's last
+  // page, and the months as bars.
+  | { kind: 'year'; year: number; title: string; since: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
 
 // A finished challenge's share (the card's 'challenge' kind).
 export type ChallengeShare = Extract<ShareContent, { kind: 'challenge' }>;
@@ -102,6 +105,7 @@ const EYEBROW: Record<ShareContent['kind'], string> = {
   invite: 'JOIN MY CHALLENGE',
   route: 'MY ROUTE',
   rivalry: 'RIVALRY',
+  year: 'MY YEAR',
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -155,6 +159,8 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
       return content.code
         ? `${content.line} Join ${content.side ?? 'my team'} on Hound: ${rivalryLink(content.code)} (or tap "Got a team code?" and enter ${formatCode(content.code)})`
         : shareMessage(content.line, inviteUrl);
+    case 'year':
+      return shareMessage(content.line, inviteUrl);
     case 'invite':
       return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
     case 'badge':
@@ -284,6 +290,29 @@ export function ShareCard({
             </Text>
           </View>
         )}
+        {content.kind === 'year' && (
+          <View style={{ gap: 12 }}>
+            <View style={{ gap: 2 }}>
+              <Text style={styles.headline} numberOfLines={1}>
+                {content.title}
+              </Text>
+              {content.since ? <Text style={styles.line}>{content.since}</Text> : null}
+            </View>
+            <View style={styles.yearGrid}>
+              {content.stats.slice(0, 4).map((x) => (
+                <View key={x.l} style={styles.yearStat}>
+                  <Text style={styles.routeV} numberOfLines={1} adjustsFontSizeToFit>
+                    {x.v}
+                  </Text>
+                  <Text style={styles.routeL} numberOfLines={1}>
+                    {x.l}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <YearBars months={content.months} />
+          </View>
+        )}
         {content.kind === 'badge' && <BadgeBody name={content.name} description={content.description} earnedAt={content.earnedAt} />}
         {content.kind === 'invite' && (
           <View style={{ gap: 8 }}>
@@ -378,6 +407,27 @@ export function ShareCard({
         </View>
       </View>
       )}
+    </View>
+  );
+}
+
+// The year's months as bars, the biggest in gold; months before Hound faint.
+function YearBars({ months }: { months: number[] }) {
+  const max = Math.max(1, ...months);
+  const top = months.indexOf(Math.max(...months));
+  return (
+    <View style={styles.yearBars} accessibilityElementsHidden>
+      {months.map((m, i) => (
+        <View
+          key={i}
+          style={{
+            flex: 1,
+            height: `${Math.max(6, (m / max) * 100)}%`,
+            borderRadius: 3,
+            backgroundColor: m <= 0 ? withAlpha(C.text, 0.1) : i === top ? C.gold : C.accent300,
+          }}
+        />
+      ))}
     </View>
   );
 }
@@ -714,6 +764,9 @@ const styles = StyleSheet.create({
   headline: { fontFamily: font.headingSemibold, fontSize: 26, lineHeight: 31, color: C.text },
   line: { fontSize: 15, lineHeight: 21, color: withAlpha(C.text, 0.78) },
   statRow: { flexDirection: 'row', gap: 12 },
+  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
+  yearStat: { width: '50%', gap: 1, paddingRight: 8 },
+  yearBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 40 },
   stat: {
     flex: 1,
     gap: 3,

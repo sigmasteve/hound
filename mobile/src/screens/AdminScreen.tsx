@@ -113,6 +113,7 @@ import { EmailAdminCard, emailSummary } from '../components/EmailAdminCard';
 import { IdeasAdminCard } from '../ideas/IdeasAdminCard';
 import { ideasSummary } from '../ideas/ideasApi';
 import { YardAdminCard, yardSummary } from '../yard3d/YardAdminCard';
+import { YearRecapAdminCard, yearRecapSummary } from '../yearRecap/YearRecapAdminCard';
 import { YardGlobalsAdminCard, yardGlobalsSummary } from '../yard3d/YardGlobalsAdminCard';
 import { PairAdminCard } from '../pairs/PairAdminCard';
 import { pairsSummary } from '../pairs/pairsApi';
@@ -476,6 +477,7 @@ export function AdminScreen({
   const [emailLine, setEmailLine] = useState<string | null>(null);
   const [ideasLine, setIdeasLine] = useState<string | null>(null);
   const [yardLine, setYardLine] = useState<string | null>(null);
+  const [yearRecapLine, setYearRecapLine] = useState<string | null>(null);
   const [pairsLine, setPairsLine] = useState<string | null>(null);
   const [leagueLine, setLeagueLine] = useState<string | null>(null);
   const [clubsTabLine, setClubsTabLine] = useState<string | null>(null);
@@ -1441,6 +1443,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Today as your hound's yard" summary={yardLine ?? 'Who picks the yard, the tour, what they tap'}>
                     <YardAdminCard onLoaded={(o) => setYardLine(yardSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="2026 in Hound" summary={yearRecapLine ?? 'The year recap: the pop-up, the gift, the card, shares'}>
+                    <YearRecapAdminCard onLoaded={(o) => setYearRecapLine(yearRecapSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Ideas for Hound" summary={ideasLine ?? 'What people suggest and heart; approve and label them on Publish → Ideas'}>
                     <IdeasAdminCard part="overview" onLoaded={(o) => setIdeasLine(ideasSummary(o))} />

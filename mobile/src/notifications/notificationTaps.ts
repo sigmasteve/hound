@@ -144,6 +144,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // A level that opened games (0421): New challenge, where they now show.
   if (data.type === 'game_levels') return () => ['Create', {}];
   if (data.type === 'pup_up') return () => ['PupUp', undefined];
+  // 2026 in Hound (0452): the one push on Dec 27 to people who hadn't opened Hound.
+  if (data.type === 'year_recap') return () => ['YearRecap', { from: 'push' }];
   if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {
     if (typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
@@ -189,7 +191,7 @@ export function useNotificationTaps(
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if (data?.type === 'game_levels') noteGameLevel('push_open');
     if (data?.type === 'ideas') noteIdea('push_open');
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league' || data?.type === 'year_recap') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {
