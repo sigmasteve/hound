@@ -37,7 +37,7 @@ export function useDailySniff(): SniffToday | null {
             : 'Read today'
           : s.players > 0
             ? `${s.players} read it today`
-            : 'Today’s 10 questions';
+            : 'Today’s 10 trivia questions';
         setT({ unread: !s.read, line, streak: s.streak });
       })
       .catch(() => setT(null));
