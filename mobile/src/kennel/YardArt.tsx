@@ -92,6 +92,11 @@ const SNOW: Record<YardTime, [string, string]> = {
   evening: ['#c9d3e6', '#b7c2d8'],
   night: ['#4a5272', '#3f4663'],
 };
+// The lawn's colour where a picture runs on past the yard's front (Today's
+// yard in 2D): grass, or snow in winter.
+export function yardLawn(time: YardTime, season: YardSeason = yardSeason()): string {
+  return (season === 'winter' ? SNOW : GRASS)[time][0];
+}
 const FENCE: Record<YardTime, [string, string]> = {
   day: ['#e9dcc4', '#cdbb99'],
   evening: ['#c9b9a4', '#ab9a80'],
@@ -162,11 +167,11 @@ export function YardScene({
   mud,
   fresh,
   bathN,
-  extra,
+  sunInset,
 }: {
-  // More drawn into the yard, in its world's numbers, over everything but the
-  // night's shade and the hounds (Today's yard in 2D adds its things: 0447).
-  extra?: React.ReactNode;
+  // How far in from the right the sun or moon sits, in world units (52):
+  // Today's 2D yard moves it in clear of the card's corner.
+  sunInset?: number;
   // Bath day (0169): muddy after a long walk, or fresh from a bath. Each
   // time bathN goes up, the hound has a bath in a tub, with bubbles.
   mud?: boolean;
@@ -641,7 +646,7 @@ export function YardScene({
           </LinearGradient>
         </Defs>
         <Rect x={left} y={top} width={W} height={GROUND_Y - top + 4} fill="url(#yardSky)" />
-        <SkyThings time={t} left={left} top={top} width={W} />
+        <SkyThings time={t} left={left} top={top} width={W} inset={sunInset} />
 
         {place('tree')}
         <Fence time={t} left={left} width={W} />
@@ -671,7 +676,6 @@ export function YardScene({
         {sn && <SeasonFront season={sn} left={left} width={W} top={top} time={t} hasHouse={!!spots.house} />}
         {birthday && <Party name={hound.name} left={left} width={W} />}
         {yard.pawprints > 0 && <Pawprints n={Math.min(6, yard.pawprints)} left={left} />}
-        {extra}
         {night && <Rect x={left} y={top} width={W} height={H} fill="#0b0d2a" opacity={0.28} />}
         {place('fence')}
       </Svg>
@@ -1081,8 +1085,8 @@ function Pumpkin({ x, s }: { x: number; s: number }) {
   );
 }
 
-function SkyThings({ time, left, top, width }: { time: YardTime; left: number; top: number; width: number }) {
-  const sx = left + width - 52;
+function SkyThings({ time, left, top, width, inset = 52 }: { time: YardTime; left: number; top: number; width: number; inset?: number }) {
+  const sx = left + width - inset;
   const sy = top + 40;
   if (time === 'night') {
     const stars = [
