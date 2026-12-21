@@ -7,7 +7,8 @@ import { addPoint, emptyTrack, metersToFeet, metersToMiles, thin, type RecordKin
 import { cancelRecording, finishRecording, noteAutoPause, startRecording, type RecordFinish } from './recordApi';
 import { syncLiveRecording } from './liveRecording';
 import { announceSplit, newSplit, type Split } from './pacePings';
-import { autoStep, autoStopSince, getAutoPausePrefs } from './autoPause';
+import { autoStep, autoStopSince, getAutoPausePrefs, nextTrail, STOP_MS } from './autoPause';
+import { stepsSayMoving, stopRecordingSteps, walkedThrough, watchRecordingSteps } from './stepMotion';
 import { autoPauseCue } from './autoPauseCue';
 
 // A walk, run, hike or ride being recorded (0317). Kept on the phone so the
@@ -40,6 +41,7 @@ export interface ActiveRecording {
   lastMoveAt?: number;
   autoPausedAt?: number | null;
   lastFix?: { at: number; lat: number; lng: number } | null;
+  trail?: { at: number; lat: number; lng: number }[];
   autoCount?: number;
   autoMs?: number;
 }
@@ -123,6 +125,42 @@ function endStop(r: ActiveRecording, since: number, at: number): ActiveRecording
   };
 }
 
+// A stop the step counter says you walked right through wasn't one: it's
+// taken back, its time moving and no new segment, so the distance across it
+// counts too.
+function undoStop(r: ActiveRecording, at: number): ActiveRecording {
+  return { ...r, autoPausedAt: null, lastMoveAt: at };
+}
+
+// What the step counter says before a change to the recording: walking now,
+// and whether the stop going on (if any) was walked through. Read outside
+// update() (it's async), from the copy in memory.
+async function stepsNow(): Promise<{ stepping: boolean; walkedStop: number | null }> {
+  const r = await getActiveRecording();
+  if (!r || !r.autoPause || r.pausedAt != null || r.kind === 'ride') return { stepping: false, walkedStop: null };
+  const now = Date.now();
+  const stepping = (await stepsSayMoving(now)) === true;
+  const since = stepping ? autoStopSince(r, now) : null;
+  // From a little before the stop began: it's dated STOP_MS after the last moving fix.
+  const walked = since != null && (await walkedThrough(since - STOP_MS, now));
+  return { stepping, walkedStop: walked ? since : null };
+}
+
+// Record's clock, every few seconds while it's open: steps going up with no
+// GPS fix to say so still mean you're moving (the clock runs, a stop ends).
+export async function checkStepsMoving(): Promise<void> {
+  const { stepping, walkedStop } = await stepsNow();
+  if (!stepping) return;
+  await update((r) => {
+    if (!r.autoPause || r.pausedAt != null) return r;
+    const now = Date.now();
+    const since = autoStopSince(r, now);
+    if (since == null) return { ...r, lastMoveAt: now };
+    if (walkedStop != null && walkedStop === since) return undoStop(r, now);
+    return endStop(r, since, now);
+  });
+}
+
 export function canRecord(): boolean {
   return Platform.OS !== 'web' && !!packFunModules();
 }
@@ -192,15 +230,18 @@ export async function beginRecording(kind: RecordKind, saveToHealth: boolean, au
     autoPause: auto,
   };
   r.lastMoveAt = r.startedAt;
+  watchRecordingSteps();
   await AsyncStorage.setItem(KEY, JSON.stringify(r)).catch(() => {});
   emit(r);
   return r;
 }
 
 // From the location task (or the screen): new fixes.
-export function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> {
+export async function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> {
   let said: Split | null = null;
   let cue: 'down' | 'up' | null = null;
+  // The step counter (stepMotion.ts): walking now is moving, whatever the GPS says.
+  const { stepping, walkedStop } = await stepsNow().catch(() => ({ stepping: false, walkedStop: null }));
   const out = update((r0) => {
     if (r0.pausedAt != null) return r0;
     let r = r0;
@@ -210,21 +251,28 @@ export function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> 
       // Auto-pause (autoPause.ts): a stop pauses, moving again carries on,
       // and a still fix isn't distance.
       if (r.autoPause) {
-        const st = autoStep(r, p);
+        const st = autoStep(r, p, stepping);
+        const trail = nextTrail(r.trail, p);
         if (st.kind === 'still') {
           if (st.pausedFrom != null) {
             r = { ...r, autoPausedAt: st.pausedFrom };
             cue = 'down';
           }
-          r = { ...r, lastFix: { at: p.at, lat: p.lat, lng: p.lng } };
+          r = { ...r, lastFix: { at: p.at, lat: p.lat, lng: p.lng }, trail };
           continue;
         }
         if (st.resumedFrom != null) {
-          r = { ...endStop({ ...r, track }, st.resumedFrom, p.at) };
-          gap = true;
-          cue = cue === 'down' ? null : 'up';
+          if (walkedStop != null && r.autoPausedAt === walkedStop) {
+            // Walked right through it: no stop at all, no new segment.
+            r = undoStop(r, p.at);
+            cue = cue === 'down' ? null : 'up';
+          } else {
+            r = { ...endStop({ ...r, track }, st.resumedFrom, p.at) };
+            gap = true;
+            cue = cue === 'down' ? null : 'up';
+          }
         }
-        r = { ...r, lastMoveAt: p.at, lastFix: { at: p.at, lat: p.lat, lng: p.lng } };
+        r = { ...r, lastMoveAt: p.at, lastFix: { at: p.at, lat: p.lat, lng: p.lng }, trail };
       }
       const before = track.points.length;
       track = addPoint(track, p, r.kind, gap);
@@ -315,6 +363,7 @@ async function restartLocation(kind: RecordKind, autoPause: boolean): Promise<vo
 export async function discardRecording(): Promise<void> {
   const r = await getActiveRecording();
   await stopLocation();
+  stopRecordingSteps();
   if (r) cancelRecording(r.sessionId).catch(() => {});
   await update(() => null);
   await AsyncStorage.removeItem(KEY).catch(() => {});
@@ -346,6 +395,7 @@ export async function finishActiveRecording(health: HealthProvider): Promise<Fin
   if (!r0) throw new Error('Nothing is being recorded.');
   const r = r0.pausedAt != null ? ((await resumeRecording(true)) ?? r0) : r0;
   await stopLocation();
+  stopRecordingSteps();
   const endedAt = Date.now();
   const moving = movingMs(r, endedAt);
   // A stop going on at the finish is a stop too.
