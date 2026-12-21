@@ -206,6 +206,10 @@ export class YardWorld {
   private hound: Hound3D | null = null;
   private houndKey = '';
   private life: HoundLife | null = null;
+  // Where the hound last rested: its label and keep-out box follow it there
+  // (Steve, Dec 2026: the label sat over the fence while Alfie was at the
+  // doghouse). It stays put while the hound trots, so the label doesn't chase it.
+  private houndAt = HOME.clone();
   private ball!: THREE.Mesh;
   private ballX = 0;
   private tub = new THREE.Group();
@@ -946,10 +950,13 @@ export class YardWorld {
     const box = new THREE.Box3();
     const v = new THREE.Vector3();
     // The hound by its spot, wherever it's wandered: the labels stay put.
-    const homeBox = new THREE.Box3(new THREE.Vector3(HOME.x - 1.6, 0, HOME.z - 1.6), new THREE.Vector3(HOME.x + 1.6, 4, HOME.z + 1.6));
+    const at = this.houndSpot();
+    const homeBox = new THREE.Box3(new THREE.Vector3(at.x - 1.6, 0, at.z - 1.6), new THREE.Vector3(at.x + 1.6, 4, at.z + 1.6));
     for (const o of [...objs, null]) {
       if (o) box.setFromObject(o);
       else box.copy(homeBox);
+      // The putting green is the turf: a label may cross its thin flagstick.
+      if (o && o === this.globalProp && this.facts?.global?.prop === 'green') box.max.y = Math.min(box.max.y, 0.6);
       if (box.isEmpty()) continue;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let i = 0; i < 8; i++) {
@@ -985,9 +992,44 @@ export class YardWorld {
     if (!cam || !this.w || !this.h) return null;
     const t = this.things.get(key);
     if (!t || !t.visible) return null;
-    const v = ANCHOR[key].clone().project(cam);
+    let p = key === 'hound' ? new THREE.Vector3(0, ANCHOR.hound.y, 0).add(this.houndSpot()) : ANCHOR[key].clone();
+    // The featured Global's prop is a flat green or a tall sign: its label
+    // points at the top of the one that's there.
+    if (key === 'global' && this.globalProp) {
+      const b = new THREE.Box3().setFromObject(this.globalProp);
+      if (!b.isEmpty()) p = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y + 0.3, (b.min.z + b.max.z) / 2);
+    }
+    const v = p.project(cam);
     if (v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) return null;
     return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h };
+  }
+
+  // The front foot of a thing on the picture: a label that can't go over it
+  // may go under it, still pointing at it.
+  footOf(key: LabelKey): { x: number; y: number } | null {
+    const cam = this.camera;
+    if (!cam || !this.w || !this.h) return null;
+    const t = key === 'global' ? this.globalProp : this.things.get(key);
+    if (!t || !this.things.get(key)?.visible) return null;
+    // The hoop hangs on the house: its foot is under the net, not the pole's.
+    // The hound's is at its feet where it rests (its thing is the doghouse too).
+    if (key === 'games' || key === 'hound') {
+      const g = (key === 'games' ? new THREE.Vector3(ANCHOR.games.x, 10.2, ANCHOR.games.z) : this.houndSpot().clone().add(new THREE.Vector3(0, 0, 0.8))).project(cam);
+      return { x: ((g.x + 1) / 2) * this.w, y: ((1 - g.y) / 2) * this.h };
+    }
+    const b = new THREE.Box3().setFromObject(t);
+    if (b.isEmpty()) return null;
+    const v = new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y, b.max.z).project(cam);
+    if (v.z > 1) return null;
+    return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h };
+  }
+
+  // Where the hound rests now (its spot while it's away with you).
+  private houndSpot(): THREE.Vector3 {
+    const h = this.hound;
+    if (!h || !this.life || !this.facts?.life?.on || this.life.away) this.houndAt.copy(HOME);
+    else if (this.life.settled()) this.houndAt.set(h.g.position.x, 0, h.g.position.z);
+    return this.houndAt;
   }
 
   // Move the camera to a thing, or back (null).
