@@ -4,7 +4,11 @@ import { supabase } from '../lib/supabase';
 // that grows only on a day both do. One freeze a week each.
 
 export type PairGoal = 'own' | 'number' | 'fast';
-export type PairSide = { done: boolean; total: number; target: number | null };
+// One person's side of the pair's open day (0459): the earliest day that isn't
+// over for both, since each person's day is their own. `over` when their own
+// day has already rolled past it (a friend ahead in time), with `next` their
+// new day's total so far.
+export type PairSide = { done: boolean; total: number; target: number | null; day: string | null; over: boolean; next: number | null };
 export type Pair = {
   id: string;
   status: 'invited' | 'active';
@@ -30,7 +34,14 @@ type Row = Record<string, unknown>;
 
 const side = (r: unknown): PairSide => {
   const o = (r ?? {}) as Row;
-  return { done: o.done === true, total: Number(o.total ?? 0), target: o.target == null ? null : Number(o.target) };
+  return {
+    done: o.done === true,
+    total: Number(o.total ?? 0),
+    target: o.target == null ? null : Number(o.target),
+    day: typeof o.day === 'string' ? o.day : null,
+    over: o.over === true,
+    next: o.next == null ? null : Number(o.next),
+  };
 };
 
 function pair(r: Row): Pair {
@@ -107,11 +118,23 @@ export function goalLine(p: Pick<Pair, 'goalKind' | 'goalNumber'>): string {
   return 'Both hit your own Move goal';
 }
 
+// The weekday of a 'YYYY-MM-DD' day ("Monday"), read as a calendar date.
+export function weekday(day: string | null): string {
+  if (!day) return 'day';
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
+}
+
+// Your turn: the friend is done and your own day is still going.
+export const isTurn = (p: Pair) => p.status === 'active' && p.them.done && !p.me.done && !p.me.over;
+
 // One line for a pair today, from your side.
 export function pairLine(p: Pair): string {
   const fn = firstName(p.friend.name);
   if (p.status === 'invited') return p.askedByMe ? `Waiting for ${fn} to say yes` : `${fn} asked you to pair up`;
-  if (p.me.done && p.them.done) return 'Both done today';
+  if (p.me.done && p.them.done) return p.me.over || p.them.over ? `Both done ${weekday(p.me.day)}` : 'Both done today';
+  if (p.me.over && !p.me.done) return `Your ${weekday(p.me.day)} ended short. A freeze can cover it`;
+  if (p.them.over && !p.them.done) return `${fn}'s ${weekday(p.them.day)} ended short. A freeze can cover it`;
   if (p.them.done) {
     if (p.goalKind === 'fast') return `${fn}'s done. Your turn: finish your fast`;
     const left = Math.max(0, (p.me.target ?? 0) - p.me.total);

@@ -8,7 +8,7 @@ import { font, withAlpha } from '../theme/tokens';
 import { ACT_ORANGE } from '../games/JoinRows';
 import type { NeedsRow } from '../home/NeedsYouCard';
 import type { HoundLook } from '../fetchTrail/trailLooks';
-import { cachedPairs, firstName, getPairs, onPairs, pairLine, type PairState } from '../pairs/pairsApi';
+import { cachedPairs, firstName, getPairs, isTurn, onPairs, pairLine, type PairState } from '../pairs/pairsApi';
 import { cachedRaceState, getRaceState, onRaceState, type RaceState } from '../train/trainApi';
 import { todayTraining } from '../train/trainView';
 import { onAppSynced } from '../challenges/appSync';
@@ -202,7 +202,7 @@ export function TodayYard(p: TodayYardProps) {
   const rivalry = rivals.find((r) => r.phase === 'on') ?? rivals[0] ?? null;
   const mySide = rivalry ? rivalry.sides.find((s) => s.id === rivalry.my_side) ?? null : null;
   const teamColor = rivalry ? rivalryHex((mySide ?? rivalry.sides[0])?.color) : null;
-  const pairTurn = (pairs?.pairs ?? []).find((x) => x.status === 'active' && x.them.done && !x.me.done) ?? null;
+  const pairTurn = (pairs?.pairs ?? []).find(isTurn) ?? null;
   const t = todayTraining(race);
   const run = t?.today && !t.today.done && t.today.kind !== 'strength' && t.plan.status === 'active' ? t.today : null;
   // The shoes sit on the driveway every day of a plan (Steve, Dec 2026: "I
