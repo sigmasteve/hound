@@ -4,17 +4,20 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { adminSetPairConfig, getPairsOverview, type PairsOverview } from './pairsApi';
+import { adminSetPairConfig, getPairMatchesOverview, getPairsOverview, type PairMatchesOverview, type PairsOverview } from './pairsApi';
 
 // Admin → Overview → Fitness → Pair streaks (0439): pairs running, people in
 // them, asked / said yes / said no / ended in 30 days, the goals they picked,
 // how long the streaks are, the last 30 days' days (both did it, frozen,
 // broken), Bones paid, the pushes sent and opened, and the switches and numbers.
+// Fair match (0452): who saw a match, the taps, asks from a match against the
+// rest and how long their streaks last.
 
 export function PairAdminCard({ onLoaded }: { onLoaded?: (o: PairsOverview) => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [o, setO] = useState<PairsOverview | null>(null);
+  const [fm, setFm] = useState<PairMatchesOverview | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The parent hands a new callback each render: keep the latest without reloading.
@@ -27,6 +30,7 @@ export function PairAdminCard({ onLoaded }: { onLoaded?: (o: PairsOverview) => v
       setO(x);
       setErr(null);
       loaded.current?.(x);
+      setFm(await getPairMatchesOverview());
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t load.');
     }
@@ -104,6 +108,19 @@ export function PairAdminCard({ onLoaded }: { onLoaded?: (o: PairsOverview) => v
       <Text style={styles.sub}>
         {push('pair_turn', '"Your turn" pushes')}. {push('pair_risk', '"Ends tonight" pushes')}.
       </Text>
+      {fm && (
+        <>
+          <Text style={styles.h}>Fair match</Text>
+          <Text style={styles.sub}>
+            Last 30 days: {fm.shownPeople30} saw a match, {fm.pick30} tapped Pair with on it, {fm.next30} Next match, {fm.picker30} picked a match from the list.
+          </Text>
+          <Text style={styles.sub}>
+            Asks from a match: {fm.askedMatched30}, {fm.acceptedMatched30} said yes ({fm.askedMatched30 ? Math.round((fm.acceptedMatched30 / fm.askedMatched30) * 100) : 0}%). Other asks:{' '}
+            {fm.askedOther30}, {fm.acceptedOther30} said yes ({fm.askedOther30 ? Math.round((fm.acceptedOther30 / fm.askedOther30) * 100) : 0}%). {fm.activeMatched} matched pairs running; best
+            streak on average {fm.avgBestMatched} matched, {fm.avgBestOther} the rest.
+          </Text>
+        </>
+      )}
       <Text style={styles.h}>Settings</Text>
       {sw('Pair streaks are on', o.config.enabled, 'enabled')}
       {sw('"Sam’s done. Your turn" push', o.config.push_turn, 'push_turn')}

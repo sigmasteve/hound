@@ -236,7 +236,7 @@ import { TrainingToday } from '../train/TrainingToday';
 import { RivalryToday } from '../rivalries/RivalryToday';
 import { IdeasToday } from '../ideas/IdeasToday';
 import { PairToday } from '../pairs/PairToday';
-import { cachedPairs, getPairs, goalLine, onPairs, respondPair, type Pair } from '../pairs/pairsApi';
+import { cachedPairs, getPairs, goalLine, matchLine, onPairs, respondPair, type Pair } from '../pairs/pairsApi';
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
 import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
@@ -3540,7 +3540,7 @@ export function HomeScreen({
         key: item.key,
         icon: <NeedsIcon Icon={FireIcon} />,
         title: `${item.pair.friend.name} wants a pair streak with you`,
-        sub: goalLine(item.pair),
+        sub: item.pair.match ? `${goalLine(item.pair)} · ${matchLine(item.pair)?.replace('Hound matched you: ', '')}` : goalLine(item.pair),
         label: 'Pair up',
         onPress: () => {
           respondPair(item.pair.id, true)
@@ -5054,7 +5054,7 @@ export function HomeScreen({
                       <FireIcon size={16} color={color.accent300} weight="fill" />
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={styles.inviteTitle}>{item.pair.friend.name} wants a pair streak with you</Text>
-                        <Text style={styles.inviteSub}>{goalLine(item.pair)}, every day</Text>
+                        <Text style={styles.inviteSub}>{goalLine(item.pair)}, every day{item.pair.match ? `. ${matchLine(item.pair)}` : ''}</Text>
                       </View>
                     </View>
                     <View style={styles.needsButtons}>

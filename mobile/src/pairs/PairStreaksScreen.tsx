@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle } from 'react-native-svg';
@@ -10,19 +10,25 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { sectionColor } from '../home/sections';
 import { ACT_ORANGE } from '../games/JoinRows';
-import { getSocialFriends, type SocialFriend } from '../together/socialApi';
+import { getSocialFriends } from '../together/socialApi';
 import {
   endPair,
   firstName,
   fmt,
+  getPairMatches,
   getPairs,
   goalLine,
   invitePair,
+  kShort,
+  matchLine,
+  notePairMatch,
   pairLine,
   pct,
   respondPair,
   type Pair,
   type PairGoal,
+  type PairMatchFriend,
+  type PairMatches,
   type PairState,
 } from './pairsApi';
 
@@ -31,13 +37,48 @@ import {
 // on you, and a freeze a week each; the ones you've been asked into; and
 // Start one: a friend and a goal you both hit each day (each your own Move
 // goal, one number, or a fast on plan).
+//
+// Fair match (0452; FM1-FM3 on the design canvas; Steve: consistency first,
+// Move points the tie-break): the friend who hits their goal on as many of
+// the last 7 days as you do is suggested on top ("Good match for you", Next
+// match through the top 3), the friend list puts matches first with each
+// one's week as dots, and "the same number" offers the highest both passed
+// on most days.
 
-const GOALS: { kind: PairGoal; number?: number; label: string; sub: string }[] = [
+type GoalOption = { kind: PairGoal; number?: number; label: string; sub: string };
+
+const GOALS: GoalOption[] = [
   { kind: 'own', label: 'Both hit our own Move goal', sub: 'Fair for different levels: each your own daily goal.' },
   { kind: 'number', number: 5000, label: 'Both reach 5,000 Move points', sub: 'One number for both of you.' },
   { kind: 'number', number: 10000, label: 'Both reach 10,000 Move points', sub: 'One number for both of you.' },
   { kind: 'fast', label: 'Both finish a fast on plan', sub: 'A fasting pair: each finishes their fast.' },
 ];
+
+const goalKey = (g: { kind: PairGoal; number?: number }) => `${g.kind}:${g.number ?? ''}`;
+
+// The goals for a friend: the usual four, with "the same number" both of you
+// passed on most days of the last week added (or marked) when there is one.
+function goalsFor(m: PairMatchFriend | null): { goals: GoalOption[]; suggested: string | null } {
+  const n = m?.number;
+  if (!n) return { goals: GOALS, suggested: null };
+  const sub = `Suggested: you each passed it on ${n.days} of the last 7 days`;
+  const at = GOALS.findIndex((g) => g.kind === 'number' && g.number === n.number);
+  if (at >= 0) return { goals: GOALS.map((g, i) => (i === at ? { ...g, sub } : g)), suggested: goalKey(GOALS[at]) };
+  const opt: GoalOption = { kind: 'number', number: n.number, label: `Both reach ${fmt(n.number)} Move points`, sub };
+  return { goals: [GOALS[0], opt, ...GOALS.slice(1)], suggested: goalKey(opt) };
+}
+
+// A week as 7 dots, oldest first: filled on a day the goal was hit.
+export function WeekDots({ days, color, size = 9 }: { days: boolean[]; color: string; size?: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 3 }} accessibilityLabel={`${days.filter(Boolean).length} of the last ${days.length} days`}>
+      {days.map((d, i) => (
+        <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: d ? color : colors.divider }} />
+      ))}
+    </View>
+  );
+}
 
 export function PairRing({ initials, frac, done, color, size = 52 }: { initials: string; frac: number; done: boolean; color: string; size?: number }) {
   const { colors } = useTheme();
@@ -87,30 +128,69 @@ export function PairStreaksScreen({
   const [state, setState] = useState<PairState | null | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [friend, setFriend] = useState<{ id: string; name: string } | null>(null);
-  const [goal, setGoal] = useState(0);
+  const [goal, setGoal] = useState(goalKey(GOALS[0]));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [friends, setFriends] = useState<SocialFriend[] | null>(null);
+  const [matches, setMatches] = useState<PairMatches | null | undefined>(undefined);
+  const [matchAt, setMatchAt] = useState(0);
+  // Picked from a match (the card or the list's matches): the ask says so.
+  const [fromMatch, setFromMatch] = useState(false);
+  const scroller = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
+    let st: PairState | null = null;
     try {
-      setState(await getPairs());
+      st = await getPairs();
+      setState(st);
     } catch {
       setState((s) => (s === undefined ? null : s));
     }
+    try {
+      setMatches(await getPairMatches());
+    } catch {
+      // A server before 0452: the plain friend list, no matches.
+      const taken = new Set((st ? [...st.pairs, ...st.invites] : []).map((x) => x.friend.id));
+      getSocialFriends()
+        .then((fs) =>
+          setMatches({
+            me: { days: [], hits: 0, avg: 0 },
+            friends: fs.map((f) => ({
+              id: f.id,
+              name: f.name,
+              initials: f.name.slice(0, 1).toUpperCase(),
+              days: [],
+              hits: 0,
+              avg: f.total,
+              paired: taken.has(f.id),
+              moved: true,
+              match: false,
+              close: false,
+              number: null,
+            })),
+          }),
+        )
+        .catch(() => setMatches((m) => (m === undefined ? null : m)));
+    }
   }, []);
   useFocusEffect(useCallback(() => void load(), [load]));
-  React.useEffect(() => {
-    getSocialFriends()
-      .then(setFriends)
-      .catch(() => setFriends([]));
-  }, []);
+  const friends = matches ? matches.friends : null;
+  const top = useMemo(() => (friends ?? []).filter((f) => f.match), [friends]);
+  const shownMatch = top.length ? top[matchAt % top.length] : null;
   // Opened from a friend: start with them picked.
-  React.useEffect(() => {
+  useEffect(() => {
     if (!friendId || friend || !friends) return;
     const f = friends.find((x) => x.id === friendId);
     if (f) setFriend({ id: f.id, name: f.name });
   }, [friendId, friend, friends]);
+
+  const picked = useMemo(() => (friend && friends ? friends.find((f) => f.id === friend.id) ?? null : null), [friend, friends]);
+  const { goals, suggested } = useMemo(() => goalsFor(picked), [picked]);
+  const choose = (f: PairMatchFriend, viaMatch: boolean) => {
+    setFriend({ id: f.id, name: f.name });
+    setFromMatch(viaMatch);
+    setGoal(goalsFor(f).suggested ?? goalKey(GOALS[0]));
+    setErr(null);
+  };
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -129,10 +209,11 @@ export function PairStreaksScreen({
     setErr(null);
     setBusy(true);
     try {
-      const g = GOALS[goal];
-      await invitePair(friend.id, g.kind, g.number);
+      const g = goals.find((x) => goalKey(x) === goal) ?? goals[0];
+      await invitePair(friend.id, g.kind, g.number, fromMatch && !!picked?.match);
       Alert.alert('Asked!', `${firstName(friend.name)} gets a push. Your streak starts the day they say yes.`);
       setFriend(null);
+      setFromMatch(false);
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t ask.');
@@ -214,6 +295,116 @@ export function PairStreaksScreen({
   };
 
   const live = state ? state.pairs.length : 0;
+  const canStart = !!state && state.enabled && live < state.maxPairs;
+  const showMatch = canStart && !!shownMatch && friend?.id !== shownMatch.id;
+  const counted = useRef(false);
+  useEffect(() => {
+    if (showMatch && !counted.current) {
+      counted.current = true;
+      notePairMatch('shown');
+    }
+  }, [showMatch]);
+
+  const matchCard = (m: PairMatchFriend) => {
+    const fn = firstName(m.name);
+    const me = matches?.me;
+    const same = me && me.hits === m.hits;
+    return (
+      <View style={[styles.card, { borderColor: withAlpha(ACT_ORANGE, 0.55), backgroundColor: withAlpha(ACT_ORANGE, 0.08) }]}>
+        <View style={styles.headRow}>
+          <View style={[styles.chip, { backgroundColor: withAlpha(ACT_ORANGE, 0.18) }]}>
+            <Text style={[styles.chipText, { color: ACT_ORANGE }]}>Good match for you</Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          {top.length > 1 && (
+            <Text style={styles.meta}>
+              {(matchAt % top.length) + 1} of {top.length}
+            </Text>
+          )}
+        </View>
+        <View style={styles.headRow}>
+          <PairRing initials={m.initials} frac={m.hits / 7} done={false} color={green} size={48} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.pairTitle, { fontSize: 17 }]}>{m.name}</Text>
+            <Text style={styles.line}>
+              {same ? `You both hit your goal ${m.hits} of the last 7 days` : `You hit your goal ${me?.hits ?? 0} of the last 7 days, ${fn} ${m.hits}`}
+            </Text>
+          </View>
+        </View>
+        {me && (
+          <View style={{ gap: 6 }}>
+            <View style={styles.dotRow}>
+              <Text style={[styles.meta, { width: 44 }]}>You</Text>
+              <WeekDots days={me.days} color={ACT_ORANGE} />
+              <View style={{ flex: 1 }} />
+              <Text style={styles.meta}>{kShort(me.avg)} a day</Text>
+            </View>
+            <View style={styles.dotRow}>
+              <Text style={[styles.meta, { width: 44 }]} numberOfLines={1}>
+                {fn}
+              </Text>
+              <WeekDots days={m.days} color={green} />
+              <View style={{ flex: 1 }} />
+              <Text style={styles.meta}>{kShort(m.avg)} a day</Text>
+            </View>
+          </View>
+        )}
+        <View style={styles.btnRow}>
+          <Pressable
+            onPress={() => {
+              notePairMatch('pick');
+              choose(m, true);
+              setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 50);
+            }}
+            style={styles.solidBtn}
+            accessibilityRole="button"
+          >
+            <Text style={styles.solidText}>Pair with {fn}</Text>
+          </Pressable>
+          {top.length > 1 && (
+            <Pressable
+              onPress={() => {
+                notePairMatch('next');
+                setMatchAt((i) => i + 1);
+              }}
+              style={styles.ghostBtn}
+              accessibilityRole="button"
+            >
+              <Text style={styles.ghostText}>Next match ›</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  const friendRow = (f: PairMatchFriend) => (
+    <Pressable
+      key={f.id}
+      onPress={() => {
+        if (f.match) notePairMatch('picker');
+        choose(f, f.match);
+        setPicking(false);
+      }}
+      style={[styles.friendRow, !f.moved && { opacity: 0.55 }]}
+      accessibilityRole="button"
+    >
+      <PairRing initials={f.initials} frac={f.hits / 7} done={false} color={green} size={40} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.goalTitle}>{f.name}</Text>
+        <Text style={styles.meta}>
+          {!f.days.length
+            ? f.avg > 0
+              ? `${fmt(f.avg)} Move points today`
+              : 'Not moving yet today'
+            : f.moved
+              ? `${f.hits} of 7 days${matches && f.hits === matches.me.hits ? ', like you' : ''} · ${kShort(f.avg)} a day`
+              : 'Hasn’t moved this week'}
+        </Text>
+      </View>
+      {f.days.length > 0 && <WeekDots days={f.days} color={f.match ? ACT_ORANGE : withAlpha(colors.text, 0.55)} size={8} />}
+    </Pressable>
+  );
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -227,11 +418,12 @@ export function PairStreaksScreen({
       ) : state === null ? (
         <Text style={[styles.sub, { padding: 16 }]}>Couldn’t load your pairs. Check your connection and try again.</Text>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, gap: 12 }}>
+        <ScrollView ref={scroller} contentContainerStyle={{ padding: 12, paddingBottom: 40, gap: 12 }}>
           {state.invites.map((p) => (
             <View key={p.id} style={[styles.card, { borderColor: withAlpha(ACT_ORANGE, 0.6), backgroundColor: withAlpha(ACT_ORANGE, 0.08) }]}>
               <Text style={styles.pairTitle}>{p.friend.name} wants a pair streak with you</Text>
               <Text style={styles.meta}>{goalLine(p)}, every day. One freeze a week each.</Text>
+              {matchLine(p) && <Text style={styles.line}>{matchLine(p)}</Text>}
               <View style={styles.btnRow}>
                 <Pressable onPress={() => act(() => respondPair(p.id, true))} disabled={busy} style={styles.solidBtn} accessibilityRole="button">
                   <Text style={styles.solidText}>Pair up</Text>
@@ -243,6 +435,7 @@ export function PairStreaksScreen({
             </View>
           ))}
           {state.pairs.map(pairCard)}
+          {showMatch && shownMatch && matchCard(shownMatch)}
           {!state.enabled ? (
             <Text style={styles.sub}>Pair streaks are paused right now.</Text>
           ) : live < state.maxPairs ? (
@@ -252,18 +445,22 @@ export function PairStreaksScreen({
                 <PlusIcon size={16} color={colors.text} />
                 <Text style={styles.line}>{friend ? `With ${friend.name}` : 'Pick a friend'}</Text>
               </Pressable>
-              {GOALS.map((g, i) => (
-                <Pressable
-                  key={g.label}
-                  onPress={() => setGoal(i)}
-                  style={[styles.goal, goal === i && { borderColor: ACT_ORANGE, backgroundColor: withAlpha(ACT_ORANGE, 0.1) }]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: goal === i }}
-                >
-                  <Text style={styles.goalTitle}>{g.label}</Text>
-                  <Text style={styles.meta}>{g.sub}</Text>
-                </Pressable>
-              ))}
+              {goals.map((g) => {
+                const k = goalKey(g);
+                const on = goal === k;
+                return (
+                  <Pressable
+                    key={k}
+                    onPress={() => setGoal(k)}
+                    style={[styles.goal, on && { borderColor: ACT_ORANGE, backgroundColor: withAlpha(ACT_ORANGE, 0.1) }]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={styles.goalTitle}>{g.label}</Text>
+                    <Text style={[styles.meta, k === suggested && { color: ACT_ORANGE }]}>{g.sub}</Text>
+                  </Pressable>
+                );
+              })}
               {err && <Text style={{ color: colors.amber, fontSize: 13 }}>{err}</Text>}
               <Pressable onPress={ask} disabled={busy} style={[styles.solidBtn, { alignSelf: 'stretch' }, busy && { opacity: 0.6 }]} accessibilityRole="button">
                 <Text style={styles.solidText}>{friend ? `Ask ${firstName(friend.name)} to pair up` : 'Ask a friend to pair up'}</Text>
@@ -280,30 +477,21 @@ export function PairStreaksScreen({
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(false)} accessibilityLabel="Close" />
           <View style={styles.sheet}>
             <Text style={styles.pairTitle}>Pair up with</Text>
+            <Text style={styles.meta}>Dots: the days each hit their goal, the last 7</Text>
             {friends === null ? (
-              <ActivityIndicator color={green} />
+              matches === null ? (
+                <Text style={styles.sub}>Couldn’t load your friends. Try again.</Text>
+              ) : (
+                <ActivityIndicator color={green} />
+              )
             ) : (
-              <FlatList
-                data={friends.filter((f) => !(state ? [...state.pairs, ...state.invites].map((p) => p.friend.id) : []).includes(f.id))}
-                keyExtractor={(f) => f.id}
-                ListEmptyComponent={<Text style={styles.sub}>Add a friend first, on Together → Friends.</Text>}
-                renderItem={({ item }) => (
-                  <Pressable
-                    onPress={() => {
-                      setFriend({ id: item.id, name: item.name });
-                      setPicking(false);
-                    }}
-                    style={styles.friendRow}
-                    accessibilityRole="button"
-                  >
-                    <PairRing initials={item.name.slice(0, 1).toUpperCase()} frac={0} done={false} color={green} size={40} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.goalTitle}>{item.name}</Text>
-                      <Text style={styles.meta}>{item.total > 0 ? `${fmt(item.total)} Move points today` : 'Not moving yet today'}</Text>
-                    </View>
-                  </Pressable>
-                )}
-              />
+              <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
+                {friends.filter((f) => !f.paired).length === 0 && <Text style={styles.sub}>Add a friend first, on Together → Friends.</Text>}
+                {friends.some((f) => f.match) && <Text style={[styles.section, { color: ACT_ORANGE }]}>CLOSEST MATCHES</Text>}
+                {friends.filter((f) => f.match).map(friendRow)}
+                {friends.some((f) => f.match) && friends.some((f) => !f.match && !f.paired) && <Text style={styles.section}>EVERYONE ELSE</Text>}
+                {friends.filter((f) => !f.match && !f.paired).map(friendRow)}
+              </ScrollView>
             )}
           </View>
         </View>
@@ -337,6 +525,10 @@ function makeStyles(colors: Palette) {
     goalTitle: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.text },
     modalWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' },
     sheet: { maxHeight: '75%', backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: 28, gap: 10 },
-    friendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+    friendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 44 },
+    section: { fontSize: 11, letterSpacing: 0.6, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55), marginTop: 10, marginBottom: 2 },
+    chip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+    chipText: { fontSize: 12, fontFamily: font.headingSemibold },
+    dotRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   });
 }
