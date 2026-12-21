@@ -222,14 +222,14 @@ export function YourGamesCard({
               style={styles.cell}
               hitSlop={4}
               accessibilityRole="button"
-              accessibilityLabel="The Daily Sniff, today's 10 questions"
+              accessibilityLabel="Daily trivia, The Daily Sniff: today's 10 questions"
             >
               <View style={styles.circle}>
                 <NewspaperIcon size={21} color={colors.text} weight="bold" />
                 <View style={[styles.dot, { borderColor: ring }]} />
               </View>
               <Text style={styles.word} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                Sniff
+                Trivia
               </Text>
             </Pressable>
           ) : null}

@@ -358,7 +358,7 @@ export function TodayYard(p: TodayYardProps) {
     train: { kicker: 'TRAINING', line: trainLine },
     heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes}/${p.heart.goal} min` : '' },
     water: { kicker: 'WATER', line: p.water ? `${p.water.text} +` : '' },
-    paper: { kicker: 'THE DAILY SNIFF', line: p.paper ? 'Today’s 10' : '' },
+    paper: { kicker: 'DAILY TRIVIA', line: p.paper ? 'Daily trivia' : '' },
     // "You're in!" until it's opened (Steve adds power users straight in).
     global: {
       kicker: !featured ? '' : featured.joined ? (featured.opened ? 'YOUR GLOBAL' : "YOU'RE IN!") : 'GLOBAL · JOIN',
@@ -394,7 +394,7 @@ export function TodayYard(p: TodayYardProps) {
     }
     // Today's paper, until it's read: the day's one click (a friend's or a
     // pair request above still wins).
-    if (p.paper) return { key: 'paper', title: 'Today’s paper is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') };
+    if (p.paper) return { key: 'paper', title: 'Today’s trivia is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') };
     const cand = (k: string, forced: boolean): Action | null => {
       if (k === 'games') {
         if (p.turns > 0)
@@ -489,7 +489,7 @@ export function TodayYard(p: TodayYardProps) {
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : k === 'train' ? `Training: ${tx.line}. Open your plan` : k === 'paper' ? 'The Daily Sniff: today’s paper is here. Read it' : `Breathless minutes: ${tx.line}. Open`
+                  k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : k === 'train' ? `Training: ${tx.line}. Open your plan` : k === 'paper' ? 'Daily trivia, The Daily Sniff: today’s 10 questions. Read it' : `Breathless minutes: ${tx.line}. Open`
                 }
                 style={[styles.chip, { left, top, width: cw, height: chipHeight(k), backgroundColor: glass }, QUIET.has(k) && { opacity: 0.8 }]}
               >
