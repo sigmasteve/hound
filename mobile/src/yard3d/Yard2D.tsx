@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { GUEST_AT, SKY, YardScene, yardFocusPoint, type YardHound } from '../kennel/YardArt';
+import { SKY, YardScene, yardFocusPoint, yardLawn, yardSeason, type YardHound } from '../kennel/YardArt';
+import { HoundArt } from '../kennel/HoundArt';
+import { signLines, type YardProp } from './yardGlobals';
 import type { Yard } from '../kennel/yardApi';
 import type { Box } from './yardLabels';
-import { signLines, type YardProp } from './yardGlobals';
 import type { LabelKey, YardFacts, YardKey, YardTime } from './yardWorld';
 
 // Today's yard in 2D (0447; Steve's daughter, Dec 2026: "Can there be a way to
@@ -15,14 +16,10 @@ import type { LabelKey, YardFacts, YardKey, YardTime } from './yardWorld';
 // look, a friend's dog over for a pair streak) with the yard's other things
 // drawn into it in the same flat style: the Move board on the fence, the hoop
 // over the driveway, the rivalry's flag, the Breathless heart, the running
-// shoes, the stick and the bone pile, and the featured Global's prop at the
-// near end of the driveway (0448).
+// shoes, the stick, the bone pile and the featured Global.
 //
 // It stands in for the 3D world behind the same surface (pick, screenOf,
 // keepOut ...), so TodayYard's labels, taps and action work the same for both.
-// The scene is always the Estate's view (the whole lot), drawn wider than the
-// card so its sides crop, and sits on the bottom, with the sky above it for
-// the glass bar.
 
 // What TodayYard asks of the yard it draws, 3D or 2D.
 export interface YardSurface {
@@ -47,104 +44,181 @@ export interface Yard2DProps {
   onWorld: (s: YardSurface | null) => void;
 }
 
-// The yard's things are drawn on a frame 358 wide over the Estate's view (the
-// scene's own pixels at 358 wide; y from 251 at the scene's top), which is
-// where the mock-up drew them. In the Kennel's world that's x × S and
-// (y − 251) × S − 105.
-const FW = 358;
-const FTOP = 251;
-const S = 540 / FW;
-const ESTATE_TOP = 300 - 540 * 0.75;
-// How much wider than the card the scene is drawn.
-const WIDER = 1.285;
-// The sky above the scene, deeper at the top.
+// The layout (Steve, Dec 2026, his phone's 2D yard: "Overlapping images",
+// "Crowded screens"; the first one had the sky over half the card and every
+// Today thing wedged in among the Kennel's). The card is tall and the
+// Kennel's yard is wide, so the picture is two parts, nothing over anything:
+// the Kennel's yard across the middle (its house, garden, trophies, bowl and
+// your hound, as the Kennel has them), and in front of it more lawn, where
+// Today's own things stand apart: the rivalry's flag and the Breathless heart
+// at the left, your friend's dog, the Move Board, the stick and the bone pile,
+// and the driveway on the right with the shoes, the featured Global and the
+// hoop. The front lawn is laid out on a frame FW wide (u to a point) and as
+// deep as the lawn (Hx); things keep their size and spread with the depth.
+const FW = 362;
+// How much wider than the card the Kennel's yard is drawn (its sides crop).
+const WIDER = 1;
+const WORLD_W = 540;
+const WORLD_TOP = -105;
+const WORLD_H = 405;
+// The Kennel fence's top, in its world.
+const FENCE_TOP = 122;
+// The front lawn's depth the layout is drawn for (a tall phone's).
+const LAWN = 270;
+// The sky above the Kennel's yard, deeper at the top.
 const DEEP: Record<YardTime, string> = { day: '#5d9fe0', evening: '#2b2f66', night: '#0b0e26' };
 const HOUND_W = 124;
+// The Kennel's things Today leaves out, so the middle isn't crowded: the toy,
+// what's on the ground, and the bed by day (your hound sleeps on it at night).
+const LEAVE_OUT = ['toy', 'ground'] as const;
 
-// The frame for a card w × h: where the scene goes and how a frame point
-// lands on the card.
+// The frame for a card w × h: where the Kennel's yard goes, where the front
+// lawn starts, and how a point of each lands on the card.
 export function frame2D(w: number, h: number) {
   const sw = w * WIDER;
-  const sh = sw * 0.75;
+  const k = sw / WORLD_W;
   const left = (w - sw) / 2;
-  const top = h - sh;
-  const q = sw / FW;
-  const at = (x: number, y: number) => ({ x: left + x * q, y: top + (y - FTOP) * q });
-  const box = (x0: number, y0: number, x1: number, y1: number): Box => {
-    const a = at(x0, y0);
-    const b = at(x1, y1);
+  // The Kennel's fence starts under the glass bar and the 2D · 3D chip; the
+  // front lawn is the rest.
+  const front = Math.min(h - 120, (130 * w) / FW + (300 - FENCE_TOP) * k);
+  const lawn = h - front;
+  const top = front - WORLD_H * k;
+  // The front lawn's things keep their layout: on a short card they're
+  // smaller, centred across.
+  const u = Math.min(w / FW, lawn / LAWN);
+  const ox = (w - FW * u) / 2;
+  const hx = lawn / u;
+  // A point of the Kennel's world.
+  const world = (x: number, y: number) => ({ x: left + x * k, y: top + (y - WORLD_TOP) * k });
+  // A point on the front lawn: x across the frame, y a share of its depth.
+  const at = (x: number, fy: number) => ({ x: ox + x * u, y: front + fy * lawn });
+  const box = (x0: number, fy0: number, x1: number, fy1: number): Box => {
+    const a = at(x0, fy0);
+    const b = at(x1, fy1);
     return { left: a.x, top: a.y, w: b.x - a.x, h: b.y - a.y };
   };
-  return { sw, sh, left, top, q, at, box };
+  // A box in points around a front-lawn point (sizes don't change with depth).
+  const around = (x: number, fy: number, l: number, t: number, r: number, b: number): Box => {
+    const a = at(x, fy);
+    return { left: a.x - l * u, top: a.y - t * u, w: (l + r) * u, h: (t + b) * u };
+  };
+  return { u, ox, sw, k, left, top, front, lawn, hx, world, at, box, around };
 }
 
+// Where each of Today's things stands on the front lawn: x on the frame, y a
+// share of the lawn's depth (its feet).
+// Laid out for a lawn LAWN deep (a tall phone) and spread with its depth: the
+// friend's dog and the hoop at the back with their labels over them, the
+// board a step in front with its label between theirs, and the heart, the
+// stick, the bone pile, the running shoes and the featured Global at the
+// front, the shoes' chip under them.
+const AT = {
+  team: { x: 12, y: 150 / 270 },
+  heart: { x: 24, y: 254 / 270 },
+  pair: { x: 80, y: 145 / 270 },
+  board: { x: 182, y: 170 / 270 },
+  stick: { x: 70, y: 258 / 270 },
+  pile: { x: 122, y: 256 / 270 },
+  toys: { x: 162, y: 258 / 270 },
+  train: { x: 204, y: 216 / 270 },
+  global: { x: 302, y: 262 / 270 },
+  hoop: { x: 348, y: 152 / 270 },
+  ball: { x: 330, y: 158 / 270 },
+};
+// How far the board's top is over its feet.
+const BOARD_UP = 70;
+const BOARD_W = 78;
+const BOARD_H = 40;
+const PAIR_W = 84;
+
 // The Kennel's yard as Today draws it: the whole lot, its trophies as many as
-// it has room for, and the free house and bowl where none is placed (the bowl
-// holds today's water).
-export function todayYard(y: Yard | null): Yard {
+// it has room for, the free house and bowl where none is placed (the bowl
+// holds today's water), and without the clutter Today leaves out.
+export function todayYard(y: Yard | null, time: YardTime): Yard {
   const base: Yard = y ?? { size: 0, spots: {}, trophies: [], shown: [], pawprints: 0, visitors: [], guest: null, mine: null, porch: null, tricks: [], room: [] };
+  const spots = { ...base.spots, house: base.spots.house ?? 'house_classic', bowl: base.spots.bowl ?? 'bowl_classic' };
+  for (const s of LEAVE_OUT) delete spots[s];
+  if (time !== 'night') delete spots.bed;
   return {
     ...base,
     size: 4,
     shown: base.shown.slice(0, base.size + 1),
     pawprints: 0,
     guest: null,
-    spots: { ...base.spots, house: base.spots.house ?? 'house_classic', bowl: base.spots.bowl ?? 'bowl_classic' },
+    spots,
   };
 }
 
 export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DProps) {
   const f = useMemo(() => frame2D(w, h), [w, h]);
-  const shown = useMemo(() => todayYard(yard), [yard]);
+  const time = facts.time;
+  const shown = useMemo(() => todayYard(yard, time), [yard, time]);
   const dog: YardHound = hound ?? { name: facts.name, rank: 'pup', mood: 'happy' };
   const mood = dog.mood;
-  const time = facts.time;
+  const season = yardSeason();
+  const showPair = !!facts.pair && time !== 'night';
 
   // Where everything is on the card, for taps and labels.
   const places = useMemo(() => {
-    const k = f.sw / 540;
-    const houndW = HOUND_W * k;
+    const houndW = HOUND_W * f.k;
     const hp = yardFocusPoint(shown, f.sw, 'hound', mood, time);
     const houndAt = { x: f.left + hp.x, y: f.top + hp.y };
-    const gx = f.left + GUEST_AT.x * k;
-    const gFeet = f.top + (GUEST_AT.y - ESTATE_TOP) * k;
-    const gTop = gFeet - houndW * 1.18;
+    const houndBox: Box = { left: houndAt.x - houndW / 2, top: houndAt.y - 10, w: houndW, h: houndW * 1.1 };
+    const bowl = f.world(346, 270);
+    const house = f.world(175, 212);
     const boxes: [YardKey, Box][] = [];
-    if (facts.stick) boxes.push(['stick', f.box(74, 488, 118, 512)]);
-    if (facts.pile) boxes.push(['pile', f.box(256, 494, 298, 516)]);
-    if (facts.heart != null) boxes.push(['heart', f.box(48, 452, 76, 500)]);
-    if (facts.train) boxes.push(['train', f.box(262, 458, 302, 492)]);
-    if (facts.global) boxes.push(['global', f.box(300, 484, 330, 520)]);
-    boxes.push(['water', f.box(214, 486, 244, 506)]);
-    if (facts.pair && time !== 'night') boxes.push(['pair', { left: gx - houndW / 2, top: gTop, w: houndW, h: houndW * 1.18 }]);
-    boxes.push(['hound', { left: houndAt.x - houndW / 2, top: houndAt.y - 10, w: houndW, h: houndW * 1.1 }]);
-    boxes.push(['hound', f.box(84, 400, 150, 470)]);
-    boxes.push(['games', f.box(274, 300, 316, 440)]);
-    boxes.push(['games', f.box(250, 434, 330, 520)]);
-    boxes.push(['board', f.box(224, 348, 300, 436)]);
-    if (facts.team) boxes.push(['team', f.box(44, 326, 82, 436)]);
-    const anchors: Partial<Record<LabelKey, { x: number; y: number }>> = {
-      board: f.at(256, 348),
-      games: f.at(295, 302),
-      hound: f.at(116, 404),
-      water: f.at(229, 490),
-      ...(facts.pair && time !== 'night' ? { pair: { x: gx, y: gTop + 6 } } : {}),
-      ...(facts.train ? { train: f.at(282, 490) } : {}),
-      ...(facts.global ? { global: f.at(315, 486) } : {}),
-      ...(facts.heart != null ? { heart: f.at(62, 455) } : {}),
-      ...(facts.team ? { team: f.at(64, 328) } : {}),
+    // Front first: the front lawn's things, then the Kennel's yard.
+    if (facts.stick) boxes.push(['stick', f.around(AT.stick.x, AT.stick.y, 26, 16, 26, 8)]);
+    if (facts.pile) boxes.push(['pile', f.around(AT.pile.x, AT.pile.y, 22, 18, 22, 8)]);
+    if (facts.toys) boxes.push(['toys', f.around(AT.toys.x, AT.toys.y, 18, 24, 18, 6)]);
+    if (facts.global) boxes.push(['global', f.around(AT.global.x, AT.global.y, 20, 40, 20, 6)]);
+    if (facts.heart != null) boxes.push(['heart', f.around(AT.heart.x, AT.heart.y, 16, 44, 16, 4)]);
+    if (facts.train) boxes.push(['train', f.around(AT.train.x, AT.train.y, 24, 20, 24, 6)]);
+    if (showPair) boxes.push(['pair', f.around(AT.pair.x, AT.pair.y, PAIR_W / 2, PAIR_W * 1.1, PAIR_W / 2, 4)]);
+    if (facts.team) boxes.push(['team', f.around(AT.team.x, AT.team.y, 8, 96, 30, 4)]);
+    boxes.push(['board', f.around(AT.board.x, AT.board.y, BOARD_W / 2 + 4, BOARD_UP + 4, BOARD_W / 2 + 4, 4)]);
+    boxes.push(['games', f.around(AT.hoop.x, AT.hoop.y, 44, 108, 14, 10)]);
+    boxes.push(['games', { ...f.box(232, 0, FW, 1), w: w }]);
+    boxes.push(['water', { left: bowl.x - 18 * f.k, top: bowl.y - 16 * f.k, w: 36 * f.k, h: 22 * f.k }]);
+    boxes.push(['hound', houndBox]);
+    boxes.push(['hound', { left: house.x - 48 * f.k, top: house.y - 100 * f.k, w: 96 * f.k, h: 100 * f.k }]);
+    const top = (x: number, fy: number, up: number) => {
+      const a = f.at(x, fy);
+      return { x: a.x, y: a.y - up * f.u };
     };
-    // What no label may cover: the scoreboard, the house's name, the bowl,
-    // your hound, the shoes, the heart, the friend's dog.
-    const keep: Box[] = [f.box(226, 350, 298, 384), f.box(90, 420, 142, 450), f.box(216, 488, 242, 504)];
-    // Your hound where its mood puts it (it wanders a little from there).
-    keep.push({ left: houndAt.x - houndW * 0.4, top: houndAt.y, w: houndW * 0.8, h: houndW * 0.9 });
-    if (facts.train) keep.push(f.box(264, 460, 300, 490));
-    if (facts.heart != null) keep.push(f.box(50, 455, 74, 480));
-    if (facts.global) keep.push(f.box(302, 488, 328, 518));
-    if (facts.pair && time !== 'night') keep.push({ left: gx - houndW / 2, top: gTop + houndW * 0.2, w: houndW, h: houndW * 0.9 });
+    const anchors: Partial<Record<LabelKey, { x: number; y: number }>> = {
+      board: top(AT.board.x, AT.board.y, BOARD_UP),
+      games: top(AT.hoop.x - 12, AT.hoop.y, 100),
+      hound: { x: house.x, y: house.y - 118 * f.k },
+      water: { x: bowl.x, y: bowl.y - 12 * f.k },
+      ...(showPair ? { pair: top(AT.pair.x, AT.pair.y, PAIR_W * 1.05) } : {}),
+      ...(facts.train ? { train: top(AT.train.x, AT.train.y, 0) } : {}),
+      ...(facts.heart != null ? { heart: top(AT.heart.x, AT.heart.y, 42) } : {}),
+      ...(facts.team ? { team: top(AT.team.x + 8, AT.team.y, 94) } : {}),
+      ...(facts.global ? { global: top(AT.global.x, AT.global.y, 38) } : {}),
+    };
+    // What no label may cover: every thing in the picture.
+    const keep: Box[] = [
+      f.around(AT.board.x, AT.board.y, BOARD_W / 2, BOARD_UP, BOARD_W / 2 + 14, 0),
+      { left: house.x - 48 * f.k, top: house.y - 110 * f.k, w: 96 * f.k, h: 110 * f.k },
+      // The trophies along the fence, the pond and the plants.
+      { left: f.world(340, 0).x, top: f.world(0, 150).y, w: 170 * f.k, h: 48 * f.k },
+      { left: f.world(470, 0).x, top: f.world(0, 270).y, w: 70 * f.k, h: 30 * f.k },
+      { left: bowl.x - 16 * f.k, top: bowl.y - 14 * f.k, w: 32 * f.k, h: 18 * f.k },
+      { left: houndAt.x - houndW * 0.4, top: houndAt.y, w: houndW * 0.8, h: houndW * 0.9 },
+      f.around(AT.hoop.x, AT.hoop.y, 42, 108, 8, 0),
+      f.around(AT.ball.x, AT.ball.y, 10, 18, 10, 2),
+    ];
+    if (facts.train) keep.push(f.around(AT.train.x, AT.train.y, 22, 16, 22, 0));
+    if (facts.team) keep.push(f.around(AT.team.x, AT.team.y, 4, 96, 30, 0));
+    if (facts.heart != null) keep.push(f.around(AT.heart.x, AT.heart.y, 12, 40, 12, 0));
+    if (showPair) keep.push(f.around(AT.pair.x, AT.pair.y, PAIR_W * 0.4, PAIR_W * 0.95, PAIR_W * 0.4, 0));
+    if (facts.global) keep.push(f.around(AT.global.x, AT.global.y, 18, 36, 18, 0));
+    if (facts.stick) keep.push(f.around(AT.stick.x, AT.stick.y, 22, 12, 22, 4));
+    if (facts.pile) keep.push(f.around(AT.pile.x, AT.pile.y, 18, 14, 18, 4));
+    if (facts.toys) keep.push(f.around(AT.toys.x, AT.toys.y, 16, 22, 16, 2));
     return { boxes, anchors, keep };
-  }, [f, shown, mood, time, facts.stick, facts.pile, facts.heart, facts.train, facts.pair, facts.team, facts.global]);
+  }, [f, shown, mood, time, showPair, facts.stick, facts.pile, facts.toys, facts.heart, facts.train, facts.team, facts.global]);
 
   useEffect(() => {
     const surface: YardSurface = {
@@ -154,7 +228,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
       pour: () => {},
       focus: () => {},
       pick: (x, y) => {
-        const pad = 6;
+        const pad = 4;
         for (const [key, b] of places.boxes) {
           if (x >= b.left - pad && x <= b.left + b.w + pad && y >= b.top - pad && y <= b.top + b.h + pad) return key;
         }
@@ -168,45 +242,64 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places]);
 
-  const extra = (
-    <G transform={`translate(0 ${ESTATE_TOP}) scale(${S}) translate(0 ${-FTOP})`}>
-      <YardThings facts={facts} />
-    </G>
-  );
+  const pairAt = f.at(AT.pair.x, AT.pair.y);
+  const pw = PAIR_W * f.u;
 
   return (
     <View style={{ width: w, height: h, overflow: 'hidden' }} pointerEvents="none">
-      <Svg width={w} height={Math.max(1, f.top + 4)} style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Defs>
-          <LinearGradient id="yard2dSky" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={DEEP[time]} />
-            <Stop offset="1" stopColor={SKY[time][0]} />
-          </LinearGradient>
-        </Defs>
-        <Rect x={0} y={0} width={w} height={f.top + 4} fill="url(#yard2dSky)" />
-      </Svg>
+      {f.top > 0 && (
+        <Svg width={w} height={f.top + 4} style={{ position: 'absolute', left: 0, top: 0 }}>
+          <Defs>
+            <LinearGradient id="yard2dSky" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={DEEP[time]} />
+              <Stop offset="1" stopColor={SKY[time][0]} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={w} height={f.top + 4} fill="url(#yard2dSky)" />
+        </Svg>
+      )}
+      {/* The front lawn runs on from the Kennel's yard (under its corners too). */}
+      <View style={{ position: 'absolute', left: 0, top: f.front - 24, width: w, height: h - f.front + 24, backgroundColor: yardLawn(time, season) }} />
       <View style={{ position: 'absolute', left: f.left, top: f.top }}>
-        <YardScene
-          yard={shown}
-          hound={dog}
-          width={f.sw}
-          time={time}
-          water={facts.water ?? null}
-          garden={facts.garden ?? null}
-          guest={facts.pair && guestName ? { hound: { name: guestName, rank: 'pup', mood: 'happy' }, label: guestName } : null}
-          extra={extra}
-        />
+        <YardScene yard={shown} hound={dog} width={f.sw} time={time} season={season} water={facts.water ?? null} garden={facts.garden ?? null} sunInset={52 + (f.sw - w) / 2 / f.k + 6} />
       </View>
+      <Svg width={w} height={h - f.front} style={{ position: 'absolute', left: 0, top: f.front }}>
+        <G transform={`translate(${f.ox} 0) scale(${f.u})`}>
+          <FrontLawn facts={facts} hx={f.hx} time={time} />
+        </G>
+      </Svg>
+      {showPair && guestName ? (
+        <View style={{ position: 'absolute', left: pairAt.x - pw / 2, top: pairAt.y - pw * 1.18, width: pw, height: pw * 1.2 }}>
+          <HoundArt rank="pup" mood="happy" size={pw} animate={false} />
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const INK = '#2b1d14';
 
-// The yard's things, on the 358-wide frame.
-function YardThings({ facts }: { facts: YardFacts }) {
+
+// Today's things on the front lawn, on the frame (FW wide, hx deep).
+function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: YardTime }) {
+  const P = (a: { x: number; y: number }) => ({ x: a.x, y: a.y * hx });
   const score = facts.place && facts.people ? `${facts.place}/${facts.people}` : '–';
   const heart = facts.heart == null ? null : Math.max(0, Math.min(1, facts.heart));
+  const board = P(AT.board);
+  const hoop = P(AT.hoop);
+  const ball = P(AT.ball);
+  const hp = P(AT.heart);
+  const st = P(AT.stick);
+  const pl = P(AT.pile);
+  const ty = P(AT.toys);
+  const tr = P(AT.train);
+  const gl = P(AT.global);
+  const tm = P(AT.team);
+  const night = time === 'night';
+  const heartPath = (x: number, y: number) =>
+    `M${x} ${y} C${x - 13} ${y - 10} ${x - 15} ${y - 24} ${x - 6} ${y - 27} C${x - 2} ${y - 28} ${x} ${y - 25} ${x} ${y - 23} C${x} ${y - 25} ${x + 2} ${y - 28} ${x + 6} ${y - 27} C${x + 15} ${y - 24} ${x + 13} ${y - 10} ${x} ${y} Z`;
+  // Board posts and the board itself: its feet on the lawn, the board above.
+  const bTop = board.y - BOARD_UP;
   return (
     <G>
       <Defs>
@@ -214,70 +307,101 @@ function YardThings({ facts }: { facts: YardFacts }) {
           <Stop offset="0" stopColor="#ffd25a" stopOpacity={0.75} />
           <Stop offset="1" stopColor="#ffd25a" stopOpacity={0} />
         </RadialGradient>
-        <RadialGradient id="yard2dGlobal">
+        <RadialGradient id="yard2dGlowG">
           <Stop offset="0" stopColor="#b49cff" stopOpacity={0.8} />
           <Stop offset="1" stopColor="#b49cff" stopOpacity={0} />
         </RadialGradient>
-        <ClipPath id="yard2dHeart">
-          <Path d="M52 478 C42 470 40 460 47 457 C50 456 52 458 52 460 C52 458 54 456 57 457 C64 460 62 470 52 478 Z" />
-        </ClipPath>
+        {heart != null && (
+          <ClipPath id="yard2dHeart">
+            <Path d={heartPath(hp.x, hp.y - 14)} />
+          </ClipPath>
+        )}
       </Defs>
-      {/* The driveway and the hoop: Your games. The ball glows with turns. */}
-      <Path d="M286 434 L330 434 L330 520 L250 520 Z" fill="#c9c4bb" stroke={INK} strokeWidth={1.5} />
-      <Path d="M282 458 L330 458 M272 484 L330 484" stroke="#a9a397" strokeWidth={1} />
-      <Rect x={294} y={318} width={5} height={120} fill="#5b6470" stroke={INK} strokeWidth={1.5} />
-      <Rect x={278} y={304} width={34} height={26} rx={3} fill="#fff" stroke={INK} strokeWidth={1.5} />
-      <Rect x={288} y={313} width={14} height={10} fill="none" stroke="#e4572e" strokeWidth={2} />
-      <Ellipse cx={295} cy={333} rx={8} ry={3} fill="none" stroke="#e4572e" strokeWidth={2.5} />
-      <Path d="M287 334 L290 344 L300 344 L303 334" fill="none" stroke="#fff" strokeWidth={1.2} />
-      {facts.turns > 0 && <Ellipse cx={292} cy={428} rx={14} ry={12} fill="url(#yard2dGlow)" />}
-      <Circle cx={292} cy={428} r={6} fill="#e8812d" stroke={INK} strokeWidth={1.5} />
-      <Path d="M286 428 H298 M292 422 V434" stroke={INK} strokeWidth={1} />
-      {/* The Move board on the fence, your place on it, the league's pennant. */}
-      <Rect x={238} y={380} width={4} height={56} fill="#4a3a2c" stroke={INK} strokeWidth={1.2} />
-      <Rect x={270} y={380} width={4} height={40} fill="#4a3a2c" stroke={INK} strokeWidth={1.2} />
-      <Rect x={228} y={352} width={56} height={30} rx={4} fill="#1b1c22" stroke={INK} strokeWidth={2} />
-      <SvgText x={256} y={361} fill="#ffd25a" fontFamily="monospace" fontSize={5.5} textAnchor="middle">
+      {/* The driveway: Your games, the shoes and the featured Global on it. */}
+      <Path d={`M262 0 L${FW + 400} 0 L${FW + 400} ${hx} L222 ${hx} Z`} fill={night ? '#6f6c74' : '#cdc8bf'} />
+      <Path d={`M262 0 L222 ${hx}`} stroke={INK} strokeWidth={1.5} opacity={0.6} />
+      <Path d={`M${252} ${hx * 0.3} L${FW + 400} ${hx * 0.3} M${238} ${hx * 0.66} L${FW + 400} ${hx * 0.66}`} stroke={night ? '#5d5a62' : '#aea89d'} strokeWidth={1} />
+      {/* The hoop at the driveway's end, the ball at its foot. */}
+      <Rect x={hoop.x - 2.5} y={hoop.y - 96} width={5} height={96} fill="#5b6470" stroke={INK} strokeWidth={1.5} />
+      <Rect x={hoop.x - 40} y={hoop.y - 106} width={36} height={26} rx={3} fill="#fff" stroke={INK} strokeWidth={1.5} />
+      <Rect x={hoop.x - 29} y={hoop.y - 98} width={14} height={10} fill="none" stroke="#e4572e" strokeWidth={2} />
+      <Rect x={hoop.x - 6} y={hoop.y - 98} width={6} height={4} fill="#5b6470" />
+      <Ellipse cx={hoop.x - 22} cy={hoop.y - 78} rx={9} ry={3} fill="none" stroke="#e4572e" strokeWidth={2.5} />
+      <Path d={`M${hoop.x - 31} ${hoop.y - 77} L${hoop.x - 28} ${hoop.y - 66} L${hoop.x - 16} ${hoop.y - 66} L${hoop.x - 13} ${hoop.y - 77}`} fill="none" stroke="#fff" strokeWidth={1.2} />
+      {facts.turns > 0 && <Ellipse cx={ball.x} cy={ball.y - 7} rx={16} ry={14} fill="url(#yard2dGlow)" />}
+      <Circle cx={ball.x} cy={ball.y - 7} r={7} fill="#e8812d" stroke={INK} strokeWidth={1.5} />
+      <Path d={`M${ball.x - 7} ${ball.y - 7} H${ball.x + 7} M${ball.x} ${ball.y - 14} V${ball.y}`} stroke={INK} strokeWidth={1} />
+      {/* Training: running shoes on the driveway. */}
+      {facts.train ? (
+        <G stroke={INK} strokeWidth={1.2}>
+          <Path d={`M${tr.x - 22} ${tr.y - 8} q0 -9 9 -9 l5 3 q6 2 9 6 v4 h-23 z`} fill="#ff6b3d" />
+          <Rect x={tr.x - 22} y={tr.y - 5} width={23} height={3} fill="#fff" />
+          <Path d={`M${tr.x - 2} ${tr.y - 3} q0 -9 9 -9 l5 3 q6 2 9 6 v4 h-23 z`} fill="#ff6b3d" />
+          <Rect x={tr.x - 2} y={tr.y} width={23} height={3} fill="#fff" />
+        </G>
+      ) : null}
+      {/* The featured Global (0448): its prop, glowing while it's new to you. */}
+      {facts.global ? (
+        <G>
+          {facts.global.glow && <Ellipse cx={gl.x} cy={gl.y - 2} rx={26} ry={9} fill="url(#yard2dGlowG)" />}
+          <GlobalProp2D prop={facts.global.prop} name={facts.global.name} x={gl.x} y={gl.y} />
+        </G>
+      ) : null}
+      {/* The Move board on its posts, your place on it, the league's pennant. */}
+      <Rect x={board.x - 24} y={bTop + BOARD_H - 2} width={4} height={board.y - bTop - BOARD_H + 2} fill="#4a3a2c" stroke={INK} strokeWidth={1.2} />
+      <Rect x={board.x + 20} y={bTop + BOARD_H - 2} width={4} height={board.y - bTop - BOARD_H + 2} fill="#4a3a2c" stroke={INK} strokeWidth={1.2} />
+      <Rect x={board.x - BOARD_W / 2} y={bTop} width={BOARD_W} height={BOARD_H} rx={5} fill="#1b1c22" stroke={INK} strokeWidth={2} />
+      <SvgText x={board.x} y={bTop + 12} fill="#ffd25a" fontFamily="monospace" fontSize={7} textAnchor="middle">
         MOVE BOARD
       </SvgText>
-      <SvgText x={256} y={377} fill="#ffd25a" fontFamily="monospace" fontWeight="bold" fontSize={score.length > 5 ? (13 * 5) / score.length : 13} textAnchor="middle">
+      <SvgText x={board.x} y={bTop + 32} fill="#ffd25a" fontFamily="monospace" fontWeight="bold" fontSize={score.length > 5 ? (18 * 5) / score.length : 18} textAnchor="middle">
         {score}
       </SvgText>
-      <Path d="M284 354 L296 358 L284 362 Z" fill={facts.pennant ?? '#d9a441'} stroke={INK} strokeWidth={1} />
+      <Path d={`M${board.x + BOARD_W / 2} ${bTop + 3} L${board.x + BOARD_W / 2 + 13} ${bTop + 8} L${board.x + BOARD_W / 2} ${bTop + 13} Z`} fill={facts.pennant ?? '#d9a441'} stroke={INK} strokeWidth={1} />
       {/* A rivalry: the flag in your side's colour. */}
       {facts.team ? (
         <G>
-          <Rect x={50} y={330} width={3} height={104} fill="#d7d7d7" stroke={INK} strokeWidth={1} />
-          <Path d="M53 333 Q66 328 78 335 Q66 342 53 341 Z" fill={facts.team} stroke={INK} strokeWidth={1.2} />
+          <Rect x={tm.x - 1.5} y={tm.y - 96} width={3} height={96} fill="#d7d7d7" stroke={INK} strokeWidth={1} />
+          <Path d={`M${tm.x + 1.5} ${tm.y - 93} Q${tm.x + 15} ${tm.y - 98} ${tm.x + 28} ${tm.y - 90} Q${tm.x + 15} ${tm.y - 82} ${tm.x + 1.5} ${tm.y - 83} Z`} fill={facts.team} stroke={INK} strokeWidth={1.2} />
         </G>
       ) : null}
       {/* Breathless minutes: a heart on a stake that fills from the bottom. */}
       {heart != null ? (
-        <G opacity={0.9} transform="translate(10 0)">
-          <Rect x={51} y={476} width={2.5} height={22} fill="#7a5a3a" />
-          <Path d="M52 478 C42 470 40 460 47 457 C50 456 52 458 52 460 C52 458 54 456 57 457 C64 460 62 470 52 478 Z" fill="#fff" />
-          <Rect x={40} y={478 - heart * 22} width={24} height={heart * 22} fill="#e0245e" clipPath="url(#yard2dHeart)" />
-          <Path d="M52 478 C42 470 40 460 47 457 C50 456 52 458 52 460 C52 458 54 456 57 457 C64 460 62 470 52 478 Z" fill="none" stroke={INK} strokeWidth={1.3} />
+        <G opacity={0.9}>
+          <Rect x={hp.x - 1.25} y={hp.y - 16} width={2.5} height={16} fill="#7a5a3a" />
+          <Path d={heartPath(hp.x, hp.y - 14)} fill="#fff" />
+          <Rect x={hp.x - 16} y={hp.y - 14 - heart * 28} width={32} height={heart * 28} fill="#e0245e" clipPath="url(#yard2dHeart)" />
+          <Path d={heartPath(hp.x, hp.y - 14)} fill="none" stroke={INK} strokeWidth={1.3} />
+        </G>
+      ) : null}
+      {/* Pup Up's toy box (0449): a crate with a ball, a frisbee and a bone. */}
+      {facts.toys ? (
+        <G>
+          {facts.toys.glow && <Ellipse cx={ty.x} cy={ty.y - 2} rx={22} ry={6} fill="url(#yard2dGlow)" />}
+          <Circle cx={ty.x - 7} cy={ty.y - 15} r={5} fill="#d1423a" stroke={INK} strokeWidth={1} />
+          <Ellipse cx={ty.x + 7} cy={ty.y - 16} rx={7} ry={3} fill="#6b5fd6" stroke={INK} strokeWidth={1} transform={`rotate(-20 ${ty.x + 7} ${ty.y - 16})`} />
+          <Rect x={ty.x - 14} y={ty.y - 12} width={28} height={14} rx={1.5} fill="#a8743f" stroke={INK} strokeWidth={1.2} />
+          <Path d={`M${ty.x - 14} ${ty.y - 5} H${ty.x + 14}`} stroke="#7a5230" strokeWidth={1} />
         </G>
       ) : null}
       {/* The stick (Fetch Trail) and the bone pile (Bone Pile), with a glow
           while their day's Bones wait. */}
       {facts.stick ? (
-        <G transform="translate(8 0)">
-          {facts.stick.glow && <Ellipse cx={88} cy={505} rx={26} ry={6} fill="url(#yard2dGlow)" />}
-          <Path d="M70 506 L106 500" stroke="#7a5230" strokeWidth={5} strokeLinecap="round" />
-          <Path d="M94 502 L100 494" stroke="#7a5230" strokeWidth={2.5} strokeLinecap="round" />
+        <G>
+          {facts.stick.glow && <Ellipse cx={st.x} cy={st.y - 2} rx={28} ry={7} fill="url(#yard2dGlow)" />}
+          <Path d={`M${st.x - 20} ${st.y} L${st.x + 20} ${st.y - 7}`} stroke="#7a5230" strokeWidth={5} strokeLinecap="round" />
+          <Path d={`M${st.x + 6} ${st.y - 4} L${st.x + 12} ${st.y - 12}`} stroke="#7a5230" strokeWidth={2.5} strokeLinecap="round" />
         </G>
       ) : null}
       {facts.pile ? (
         <G>
-          {facts.pile.glow && <Ellipse cx={277} cy={508} rx={24} ry={7} fill="url(#yard2dGlow)" />}
+          {facts.pile.glow && <Ellipse cx={pl.x} cy={pl.y - 3} rx={24} ry={7} fill="url(#yard2dGlow)" />}
           {[
-            [268, 509, -8],
-            [286, 508, 12],
-            [277, 502, -20],
-          ].map(([x, y, r], i) => (
-            <G key={i} transform={`translate(${x} ${y}) rotate(${r})`} fill="#f3e6c8" stroke={INK} strokeWidth={1}>
+            [-9, -2, -8],
+            [9, -3, 12],
+            [0, -9, -20],
+          ].map(([dx, dy, r], i) => (
+            <G key={i} transform={`translate(${pl.x + dx} ${pl.y + dy}) rotate(${r})`} fill="#f3e6c8" stroke={INK} strokeWidth={1}>
               <Rect x={-8} y={-2} width={16} height={4} />
               <Circle cx={-8} cy={-2.5} r={2.6} />
               <Circle cx={-8} cy={2.5} r={2.6} />
@@ -287,65 +411,66 @@ function YardThings({ facts }: { facts: YardFacts }) {
           ))}
         </G>
       ) : null}
-      {/* Training: running shoes on the driveway. */}
-      {facts.train ? (
-        <G stroke={INK} strokeWidth={1.2}>
-          <Path d="M266 470 q0 -9 9 -9 l5 3 q6 2 9 6 v4 h-23 z" fill="#ff6b3d" />
-          <Rect x={266} y={473} width={23} height={3} fill="#fff" />
-          <Path d="M276 482 q0 -9 9 -9 l5 3 q6 2 9 6 v4 h-23 z" fill="#ff6b3d" />
-          <Rect x={276} y={485} width={23} height={3} fill="#fff" />
-        </G>
-      ) : null}
-      {/* The featured Global at the near end of the driveway (0448), glowing
-          while it's new to you. */}
-      {facts.global ? <GlobalProp2D prop={facts.global.prop} name={facts.global.name} glow={facts.global.glow} /> : null}
     </G>
   );
 }
 
-// The Global's prop, drawn flat beside the bone pile: a garden globe, a
-// putting green, a ball cart or a yard sign (the 3D yard's globalProps.ts).
-function GlobalProp2D({ prop, name, glow }: { prop: YardProp; name: string; glow: boolean }) {
+// The featured Global's prop drawn flat (globalProps.ts in 3D): a garden
+// globe, a putting green with its flag, a ball cart, or a yard sign with the
+// game's short name. Feet at (x, y), about 36 tall.
+function GlobalProp2D({ prop, name, x, y }: { prop: YardProp; name: string; x: number; y: number }) {
+  if (prop === 'globe')
+    return (
+      <G stroke={INK} strokeWidth={1.2}>
+        <Path d={`M${x - 8} ${y} L${x - 5} ${y - 14} L${x + 5} ${y - 14} L${x + 8} ${y} Z`} fill="#d8d0c2" />
+        <Circle cx={x} cy={y - 25} r={12} fill="#2f7fd6" />
+        <Path d={`M${x - 9} ${y - 30} q5 -4 9 0 q3 4 -2 7 q-5 1 -7 -7 Z M${x + 3} ${y - 20} q5 -2 6 3 q-4 3 -6 -3 Z`} fill="#58b25a" strokeWidth={0.8} />
+        <Circle cx={x - 4} cy={y - 29} r={2.5} fill="#fff" opacity={0.6} stroke="none" />
+      </G>
+    );
+  if (prop === 'green')
+    return (
+      <G stroke={INK} strokeWidth={1.2}>
+        <Ellipse cx={x} cy={y - 4} rx={22} ry={7} fill="#7fd07a" />
+        <Ellipse cx={x + 6} cy={y - 4} rx={3} ry={1.4} fill="#1b1c22" />
+        <Rect x={x + 5.5} y={y - 36} width={1.5} height={32} fill="#eee" />
+        <Path d={`M${x + 7} ${y - 36} L${x + 20} ${y - 31} L${x + 7} ${y - 26} Z`} fill="#e4572e" />
+        <Circle cx={x - 8} cy={y - 5} r={2} fill="#fff" />
+      </G>
+    );
+  if (prop === 'cart')
+    return (
+      <G stroke={INK} strokeWidth={1.2}>
+        <Rect x={x - 16} y={y - 24} width={32} height={16} rx={2} fill="#3a6fc4" />
+        {[-10, -4, 2, 8].map((d) => (
+          <Circle key={d} cx={x + d + 1} cy={y - 26} r={3} fill="#fff" strokeWidth={0.8} />
+        ))}
+        <Path d={`M${x + 16} ${y - 22} L${x + 24} ${y - 34}`} fill="none" strokeWidth={2} />
+        <Circle cx={x - 10} cy={y - 4} r={4} fill="#333" />
+        <Circle cx={x + 10} cy={y - 4} r={4} fill="#333" />
+      </G>
+    );
+  // The Global's own name, on two lines when it's long (signLines).
+  const lines = signLines(name);
   return (
-    <G>
-      {glow && <Ellipse cx={315} cy={512} rx={18} ry={7} fill="url(#yard2dGlobal)" />}
-      {prop === 'globe' ? (
-        <G stroke={INK} strokeWidth={1.1}>
-          <Path d="M310 516 L320 516 L318 504 L312 504 Z" fill="#cfc8bb" />
-          <Circle cx={315} cy={496} r={8} fill="#3d8fd6" />
-          <Path d="M310 491 q3 3 2 6 q-2 2 0 5 M316 489 q4 2 3 6 q3 3 1 7" fill="#58b368" strokeWidth={0.8} />
-          <Path d="M306 500 A10 10 0 0 0 324 492" fill="none" stroke="#c9a24a" strokeWidth={1.6} />
-        </G>
-      ) : prop === 'green' ? (
-        <G stroke={INK} strokeWidth={1.1}>
-          <Ellipse cx={315} cy={511} rx={13} ry={5} fill="#5fbf5a" />
-          <Ellipse cx={319} cy={511} rx={2} ry={0.9} fill={INK} strokeWidth={0} />
-          <Path d="M319 511 V492" strokeWidth={1} />
-          <Path d="M319 492 L327 495 L319 498 Z" fill="#ffd23c" strokeWidth={0.8} />
-          <Circle cx={309} cy={510} r={1.4} fill="#fff" strokeWidth={0.6} />
-        </G>
-      ) : prop === 'cart' ? (
-        <G stroke={INK} strokeWidth={1.1}>
-          <Path d="M304 500 L326 500 L324 512 L306 512 Z" fill="#d9dde3" />
-          <Path d="M309 500 V512 M315 500 V512 M321 500 V512" stroke="#8d949e" strokeWidth={0.7} />
-          <Circle cx={310} cy={497} r={4} fill="#e8812d" />
-          <Circle cx={318} cy={497} r={4} fill="#fff" />
-          <Ellipse cx={323} cy={498} rx={4} ry={2.5} fill="#8a4b25" />
-          <Circle cx={308} cy={515} r={2} fill="#333" />
-          <Circle cx={322} cy={515} r={2} fill="#333" />
-        </G>
-      ) : (
-        <G stroke={INK} strokeWidth={1.1}>
-          <Path d="M309 504 V517 M321 504 V517" stroke="#7a5a3a" strokeWidth={2} />
-          <Rect x={302} y={489} width={26} height={16} rx={2} fill="#fffaf0" />
-          <Rect x={302} y={489} width={26} height={4} fill="#7a5cc7" strokeWidth={0} />
-          {signLines(name).map((line, i, all) => (
-            <SvgText key={i} x={315} y={all.length === 1 ? 501 : 498.5 + i * 5} fill={INK} stroke="none" fontSize={Math.min(all.length === 1 ? 5 : 4.2, 44 / Math.max(4, line.length))} fontWeight="bold" textAnchor="middle">
-              {line}
-            </SvgText>
-          ))}
-        </G>
-      )}
+    <G stroke={INK} strokeWidth={1.2}>
+      <Rect x={x - 12} y={y - 14} width={2.5} height={14} fill="#7a5a3a" />
+      <Rect x={x + 9.5} y={y - 14} width={2.5} height={14} fill="#7a5a3a" />
+      <Rect x={x - 24} y={y - 36} width={48} height={22} rx={3} fill="#fff" />
+      {lines.map((line, k) => (
+        <SvgText
+          key={k}
+          x={x}
+          y={lines.length === 1 ? y - 21 : y - 26 + k * 8}
+          fill="#5a3fc0"
+          stroke="none"
+          fontSize={Math.min(lines.length === 1 ? 9.5 : 7.5, 64 / Math.max(6, line.length))}
+          fontWeight="bold"
+          textAnchor="middle"
+        >
+          {line.toUpperCase()}
+        </SvgText>
+      ))}
     </G>
   );
 }

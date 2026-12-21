@@ -31,10 +31,10 @@ import type { YardProp } from './yardGlobals';
 // the window lit, the hound asleep). A tap is read with pick(); the screen puts
 // its labels where screenOf() says; focus() moves the camera to a thing.
 
-export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile' | 'global';
+export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile' | 'toys' | 'global';
 // The things with a label. The stick and the bone pile have none (Steve, Dec
 // 2026: "We don't need labels on it, because it will add too many words").
-export type LabelKey = Exclude<YardKey, 'day' | 'stick' | 'pile'>;
+export type LabelKey = Exclude<YardKey, 'day' | 'stick' | 'pile' | 'toys'>;
 export type YardTime = 'day' | 'evening' | 'night';
 
 export interface YardFacts {
@@ -71,6 +71,8 @@ export interface YardFacts {
   // can be clicked on, but not super obvious ... I like small glow".
   stick?: { glow: boolean } | null;
   pile?: { glow: boolean } | null;
+  // A toy box between them (Pup Up, 0449), for the people it's open to.
+  toys?: { glow: boolean } | null;
   // A featured Global challenge on the driveway (0448): its prop and the
   // game's short name (a yard sign shows it); a glow while it's new to you
   // (yours and never opened, or one you could join). null: none.
@@ -100,6 +102,7 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   // A tap on these opens their game at once; the camera stays.
   stick: REST,
   pile: REST,
+  toys: REST,
   global: { pos: new THREE.Vector3(GLOBAL_X - 2, 4.5, GLOBAL_Z + 8), look: new THREE.Vector3(GLOBAL_X, 1.4, GLOBAL_Z) },
 };
 // The stick at the lawn's front left, the bone pile at the front right by the
@@ -107,6 +110,8 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
 const STICK_AT: [number, number, number] = [-4.6, 0, 15.2];
 const PILE_AT: [number, number, number] = [2.4, 0, 14.4];
 const PROP_SCALE = 0.65;
+// Pup Up's toy box, between the stick and the pile at the front of the lawn.
+const TOYS_AT: [number, number, number] = [-1.2, 0, 16.0];
 // The heart for Breathless minutes stands small on a stake at the lawn's
 // front left: there, not loud (Steve, Dec 2026: "Move the heart to the lower
 // left, since not everyone is going to use it. Make it present but not
@@ -235,6 +240,8 @@ export class YardWorld {
   private pileG = new THREE.Group();
   private stickGlow: THREE.ShaderMaterial;
   private pileGlow: THREE.ShaderMaterial;
+  private toysG = new THREE.Group();
+  private toysGlow: THREE.ShaderMaterial;
   // Each bone stacked and fallen flat; how far the pile has fallen (0..1).
   private bones: { m: THREE.Mesh; up: THREE.Vector3; upR: number; flat: THREE.Vector3; flatR: number; d: number; tip: number }[] = [];
   private pileFall = 0;
@@ -703,6 +710,39 @@ export class YardWorld {
     this.things.set('pile', this.pileG);
     this.root.add(this.pileG);
 
+    // Pup Up's toy box: a little wooden crate with the game's toys poking
+    // out (a ball, a frisbee, a bone), unlabelled like the stick and the pile.
+    this.toysGlow = glowMat();
+    const crateWood = std('#a8743f', 0.9);
+    crateWood.map = tintTex(woodTint().map, 1, 0.6);
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 1.0), crateWood);
+    crate.position.y = 0.38;
+    const crateRim = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 1.1), std('#7a5230', 0.9));
+    crateRim.position.y = 0.78;
+    const toyBall = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), std('#d1423a', 0.5));
+    toyBall.position.set(-0.38, 0.92, 0.05);
+    const frisbee = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 18), std('#6b5fd6', 0.5));
+    frisbee.position.set(0.3, 0.98, -0.12);
+    frisbee.rotation.set(0.9, 0, 0.4);
+    const toyBone = new THREE.Group();
+    boneGeo.children.forEach((c) => {
+      const m = new THREE.Mesh((c as THREE.Mesh).geometry, boneMat);
+      m.position.copy(c.position);
+      toyBone.add(m);
+    });
+    toyBone.position.set(0.2, 0.86, 0.3);
+    toyBone.rotation.set(0, 0.5, 0.35);
+    toyBone.scale.setScalar(0.8);
+    crate.castShadow = toyBall.castShadow = frisbee.castShadow = true;
+    this.toysG.add(disc(this.toysGlow, 1.6, 1.2), crate, crateRim, toyBall, frisbee, toyBone);
+    this.toysG.position.set(...TOYS_AT);
+    this.toysG.rotation.y = 0.15;
+    this.toysG.scale.setScalar(PROP_SCALE);
+    this.toysG.userData.key = 'toys';
+    this.toysG.visible = false;
+    this.things.set('toys', this.toysG);
+    this.root.add(this.toysG);
+
     // The featured Global's spot on the driveway, with a purple glow under it
     // while it's new to you.
     this.globalGlow = glowMat();
@@ -816,6 +856,7 @@ export class YardWorld {
     const lifeOn = !!f.life?.on;
     if (this.life && f.life) this.life.set({ ...f.life, on: lifeOn, night: f.time === 'night', stick: !!f.stick, pile: !!f.pile });
     this.pileG.visible = !!f.pile;
+    this.toysG.visible = !!f.toys;
     this.setGlobal(f.global ?? null);
     if (this.hound && !lifeOn) {
       // Still (less motion, or asleep): back at its spot, seen as before.
@@ -899,6 +940,7 @@ export class YardWorld {
     if (this.heart.visible) objs.push(this.heart);
     if (this.stickG.visible) objs.push(this.stickG);
     if (this.pileG.visible) objs.push(this.pileG);
+    if (this.toysG.visible) objs.push(this.toysG);
     if (this.globalProp && this.globalG.visible) objs.push(this.globalProp);
     const out: { left: number; top: number; w: number; h: number }[] = [];
     const box = new THREE.Box3();
@@ -1048,6 +1090,7 @@ export class YardWorld {
     const soft = 0.55 + Math.sin(this.t * 2.2) * 0.2;
     this.stickGlow.uniforms.a.value = f?.stick?.glow ? soft : 0;
     this.pileGlow.uniforms.a.value = f?.pile?.glow ? soft : 0;
+    this.toysGlow.uniforms.a.value = f?.toys?.glow ? soft : 0;
     this.globalGlow.uniforms.a.value = f?.global?.glow ? 0.5 + Math.sin(this.t * 2.6) * 0.25 : 0;
     // The globe turns slowly; the putting green's flag stirs.
     if (this.globalSpin && f?.global?.prop === 'globe') this.globalSpin.rotation.y += dt * 0.35;

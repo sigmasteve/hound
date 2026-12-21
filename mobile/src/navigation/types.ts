@@ -68,6 +68,7 @@ export type RootStackParamList = {
   FetchTrail: { ghost?: string } | undefined;
   // Bone Pile (0390): a friend's ask for a Dig opens it with the ask to give.
   BonePile: { ask?: number } | undefined;
+  PupUp: undefined;
   TrailShop: undefined;
   // Journeys: yours (from the You tab), and the course picker.
   Journey: undefined;

@@ -1429,6 +1429,39 @@ No screenshots or screen recordings of a pile from 1.4.0
 is on screen, behind `HAS_SCREEN_GUARD`, a lazy require): iPhone from iOS 13,
 Android's secure flag.
 
+## Pup Up
+
+Pup Up (0449; Steve's youngest daughter, Dec 2026: "a 2048-style game inside of
+Hound and keep the theme"; the Pup Up row PU1-PU5 of the design canvas; Steve:
+"Build all your recommendations. One exception is I want to add pup up Directly
+to people to test it before enabling it for everyone"; `src/pupUp/`) is your
+hound's own merge game, like Bone Pile: never "2048" or its look. A 4x4 yard;
+swipe and every toy slides, two the same merge one rung up the ladder (Kibble,
+Treat, Biscuit, Bone, Ball, Frisbee, Squeaky, Leash, Collar, Doghouse, Golden
+Bone, Moon Hound; `LADDER` in `rules.ts`), 2^level points a merge. A squirrel
+drops in now and then and is a wall until a merge beside it chases it off
+(`chase_pts`) or it leaves after `squirrel_stay` swipes. The rules are
+`pupUp/rules.ts` and the server's `pup_slide` / `pup_replay` (the drop's LCG,
+the squirrel, the bag): change them together; test 308 replays fixtures made
+from rules.ts. Each day's yard is seeded the same for everyone
+(`pup_day_seed(day, try)`); one counted try free, +1 per 2,000 Move points up to
+3 (`pup_tries`); free play any time, never counted. The bag (Rewind per 500
+strength, Fetch a tile per 1,000 cardio, Swap per 2,000; 5 of each a day; never
+sold) is checked when the run's move log is replayed (`pup_finish`, `pup_save`
+every 15 moves; a run left open closes the next day or after 12 quiet hours).
+The day's first Golden Bone in a counted try pays `golden_bones` (100), and the
+day's first try pays daily play Bones (0414's system, game 'pup'). Friends:
+today's board, who you passed (`pup_pass` push), Wave, Dare (`board_push` kinds
+`pup_*`, data type 'pup_up'). Who sees it: a 1.3.0 build (`HAS_3D`), and either
+`pup_config.enabled` (off to start) or the person on `pup_testers` (admins
+always); the server's `pup_state.can_play` decides (`usePupUpOpen`). Ways in:
+the Kennel's row, the Hound tab, a fourth tile in Today's "Your hound" row, and
+a toy box at the front of the yard (3D and 2D, no label, a glow while its daily
+Bones wait; key 'toys'). Admin → Overview → Hound → Pup Up (`PupUpAdminCard`,
+`admin_pup_overview`, `admin_set_pup_tester`, `admin_set_pup_config`): testers
+(search, Add, Remove), Open to everyone, the numbers and the counts. How to play
+is `pupUp/howTo.tsx`. No Global yet (PU5 is later).
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
@@ -3218,17 +3251,26 @@ board's blue.
   of both she liked): a 2D · 3D chip under the glass bar and the same choice
   under Customize Today's yard pick (`today_view.look`, '3d' to start,
   `set_today_yard_look`, `my_today_view`'s `look`; a copy on the phone). 2D is
-  `yard3d/Yard2D.tsx`: the Kennel's own `YardScene` (`extra` draws into its
-  world) at the Estate's view, wider than the card so its sides crop, on the
-  bottom with the sky above, and the yard's things drawn flat on a 358-wide
-  frame over it (the Move board, hoop and driveway, flag, heart, shoes, stick,
-  bone pile; the free house and bowl where none is placed, the pair friend's
-  dog as the Kennel's guest). It stands in for the 3D world behind
+  `yard3d/Yard2D.tsx`, in two parts so nothing sits on anything (Steve, Dec
+  2026, the first version on his phone: "Overlapping images", "Crowded
+  screens"): the Kennel's own `YardScene` at the Estate's view across the
+  middle, the card's width, its fence just under the glass bar and the chip
+  (the house, garden, trophies, bowl and your hound as the Kennel has them,
+  less the toy, the ground item and, by day, the bed), and a front lawn under
+  it, the rest of the card, where Today's things stand apart on a frame 362
+  wide laid out for a lawn 270 deep (`AT`; smaller and centred on a short
+  card): the friend's dog (a pair streak; not at night), the hoop at the
+  driveway's end, the Move Board a step in front with its label between
+  theirs, and along the front the heart, the stick, the bone pile, Pup Up's toy box, the
+  running shoes with their chip under them and the featured Global (0448) on
+  the driveway. Every thing is in `keepOut()`, so labels go round it; check a
+  change at 361 × 541 (a tall iPhone) and 361 × 404 with every thing on. A new
+  thing in the yard gets a spot on the front lawn there. It stands in for the
+  3D world behind
   `YardSurface` (pick, screenOf, keepOut), so labels, taps and the action are
   TodayYard's for both; three loads only once 3D is shown. Still 1.3.0 only:
   the web and older phones keep Classic (Steve: "Don't want to make any more
-  changes to devices that are no longer supported"). A new thing in the yard
-  gets a 2D drawing in Yard2D too. Admin's yard card counts on 2D, tried 2D
+  changes to devices that are no longer supported"). Admin's yard card counts on 2D, tried 2D
   and back to 3D (`note_today_yard` 'look_two_d' / 'look_three_d': letters
   only).
 - Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
@@ -3249,8 +3291,7 @@ board's blue.
   `admin_set_yard_global`: a switch each, the prop, the order;
   `challenges.yard_on` / `yard_prop` / `yard_order`), and the yard shows one a
   day as a prop at the near end of the driveway (`yard3d/globalProps.ts`,
-  `GLOBAL_X` / `GLOBAL_Z` in yardWorld.ts, key 'global'; in 2D `GlobalProp2D` in
-  Yard2D.tsx, beside the bone pile): a garden globe
+  `GLOBAL_X` / `GLOBAL_Z` in yardWorld.ts, key 'global'): a garden globe
   (Walk Around the World, distance), a putting green (Golf, Putt-Putt, Range),
   a ball cart (the ball games) or a yard sign with the game's name, by the kind
   (`propFor` in `yard3d/yardGlobals.ts`) unless Admin picked one; never loose

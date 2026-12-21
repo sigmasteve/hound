@@ -105,6 +105,7 @@ export function MainScreen({ route, navigation }: Props) {
     else if (dest === 'settings') navigation.navigate('Settings');
     else if (dest === 'fetchTrail') navigation.navigate('FetchTrail');
     else if (dest === 'bonePile') navigation.navigate('BonePile');
+    else if (dest === 'pupUp') navigation.navigate('PupUp');
     else go(dest);
   };
 
