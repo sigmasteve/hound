@@ -24,7 +24,7 @@ insert into public.daily_step_totals (user_id, day, steps) values
   (:'ann', '2025-12-31', 99999), (:'tess', '2026-12-02', 50000), (:'bob', '2026-12-02', 3000);
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, distance_mi, duration_min) values
   (:'ann', 'run-1', 'Running', '2026-12-02 14:00+00', 'apple', 3.10, 30),
-  (:'ann', 'ride-1', 'Cycling', '2026-12-20 14:00+00', 'apple', 12.00, 45);
+  (:'ann', 'ride-1', 'Cycling', '2026-12-20 14:00+00', 'apple', 12.00, 15);
 insert into public.fasts (user_id, goal_hours, started_at, ended_at, hours, on_plan, local_day) values
   (:'ann', 16, '2026-12-01 20:00+00', '2026-12-02 12:00+00', 16, true, '2026-12-02'),
   (:'kit', 16, '2026-12-01 20:00+00', '2026-12-02 12:00+00', 16, true, '2026-12-02');
