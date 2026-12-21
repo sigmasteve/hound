@@ -2758,6 +2758,11 @@ on (`league_config.enabled`).
   and :47.
 - Admin → Overview → Fitness → Weekly leagues (`admin_league_overview`,
   `admin_set_league_config`; opens through `note_league`).
+- A week settles at 12:00 UTC Monday, after people are already in the next
+  week's leagues (placed at their midnight), so settling moves each mover's
+  next-week row onto the tier they earned (0450, `league_move`; Week 51's
+  first rollover left everyone in Bronze). An admin taps a tier on the League
+  screen to see every league of it this week (0451, `admin_league_tier`).
 
 ## Asking for notifications
 
