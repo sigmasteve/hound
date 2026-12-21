@@ -35,6 +35,7 @@ import {
   PlusIcon,
   ProhibitIcon,
   SignOutIcon,
+  TranslateIcon,
   TrashIcon,
   UserPlusIcon,
   UsersThreeIcon,
@@ -56,6 +57,8 @@ import { kindIcon } from '../data/challengeIcons';
 import { fmtDist, paceText as unitPace } from '../units/distance';
 import { ACT_ORANGE } from '../games/JoinRows';
 import { refreshUnreadChats } from './chatBadge';
+import { phoneLang, pickedLang, setReaderLang, noteTranslate, useChatTranslate } from './chatTranslate';
+import { langName, nativeName, PICKABLE, uiWords } from './langDetect';
 import { ActButton, ChatAvatar, firstName, FriendPickerSheet, PersonAvatar, useTogetherBlue } from './chatPieces';
 import {
   addToGroup,
@@ -88,6 +91,9 @@ import {
 // leaderboard's chips on the bubble's corner (tap to add or take back yours,
 // hold for who; double-tap for a quick 👏), Reply and Copy in the hold menu,
 // and Delete leaving a line with Undo.
+// Since 0460 (Tr1-Tr5): Translate under a message that isn't in your language,
+// shown in place with See original, and Always translate for a chat
+// (chatTranslate.ts).
 
 const PAGE = 40;
 const POLL_MS = 4000;
@@ -135,6 +141,8 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
   const [loadError, setLoadError] = useState<string | null>(null);
   // Oldest first.
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const tr = useChatTranslate(chatId, msgs);
+  const words = uiWords(tr.lang);
   const [more, setMore] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [draft, setDraft] = useState('');
@@ -149,6 +157,7 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTap = useRef<{ id: string; t: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -358,6 +367,22 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
         onPress: () => run(() => setChatMuted(chatId, !thread.muted)),
       },
     ];
+    if (tr.on) {
+      items.push({
+        label: tr.auto ? 'Always translate: on' : 'Always translate: off',
+        sub: tr.auto
+          ? `Messages in other languages show in ${langName(tr.lang, 'en')}. Tap to turn off.`
+          : `Show messages in other languages in ${langName(tr.lang, 'en')} as they arrive`,
+        icon: <TranslateIcon size={20} color={colors.text} />,
+        onPress: () => tr.setAuto(!tr.auto),
+      });
+      items.push({
+        label: `Translate into: ${langName(tr.lang, 'en')}`,
+        sub: pickedLang() ? 'Your pick, for every chat' : 'Your phone’s language',
+        icon: <TranslateIcon size={20} color={colors.text} />,
+        onPress: () => setLangOpen(true),
+      });
+    }
     if (thread.kind === 'club' && thread.clubId) {
       const clubId = thread.clubId;
       items.push({ label: 'Open the club', icon: <UsersThreeIcon size={20} color={colors.text} />, onPress: () => navigation.navigate('Club', { clubId }) });
@@ -447,6 +472,12 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
     return { id: last.id, readers, label, tap: true };
   }, [thread, seen, msgs]);
 
+  // A message's words as you see them: translated, unless you asked for the original.
+  const shownBody = (m: ChatMessage): string | null => {
+    const t = tr.shown[m.id];
+    return t?.status === 'done' && !t.original ? t.text : m.body;
+  };
+
   const renderMessage = (m: ChatMessage, showWho: boolean) => {
     const mine = m.mine;
     const who = many && !mine;
@@ -476,7 +507,7 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
     } else if (m.kind === 'nudge') {
       body = (
         <View style={[styles.nudge, { borderColor: blue, backgroundColor: withAlpha(blue, mine ? 0.18 : 0.08) }]}>
-          <Text style={styles.nudgeText}>👋 {m.body ?? 'Walk later?'}</Text>
+          <Text style={styles.nudgeText}>👋 {shownBody(m) ?? 'Walk later?'}</Text>
         </View>
       );
     } else if (m.kind === 'recording') {
@@ -535,14 +566,48 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
         );
       }
     } else {
+      const t = tr.shown[m.id];
+      const translated = t?.status === 'done' && !t.original;
       body = (
-        <View style={[styles.bubble, mine ? { backgroundColor: blue, borderBottomRightRadius: 6 } : [styles.theirs, { borderBottomLeftRadius: 6 }]]}>
+        <View
+          style={[
+            styles.bubble,
+            mine ? { backgroundColor: blue, borderBottomRightRadius: 6 } : [styles.theirs, { borderBottomLeftRadius: 6 }],
+            translated && { backgroundColor: withAlpha(colors.accent, 0.14) },
+          ]}
+        >
           <Text style={[styles.msgText, mine && { color: '#fff' }]} selectable>
-            {m.body}
+            {shownBody(m)}
           </Text>
         </View>
       );
     }
+    // Translate (0460): under someone else's message in another language.
+    const from = tr.candidates.get(m.id);
+    const tShown = tr.shown[m.id];
+    const translateLine =
+      !from || mine ? null : tShown?.status === 'loading' ? (
+        <View style={styles.trRow}>
+          <ActivityIndicator size="small" color={withAlpha(colors.text, 0.5)} />
+          <Text style={styles.trNote}>{words.working}</Text>
+        </View>
+      ) : tShown?.status === 'done' ? (
+        <View style={styles.trRow}>
+          <Text style={styles.trNote}>
+            {tShown.original ? langName(tShown.from ?? from, tr.lang) : `${words.translated} ${langName(tShown.from ?? from, tr.lang)}`} ·
+          </Text>
+          <Pressable onPress={() => tr.toggleOriginal(m)} hitSlop={8} accessibilityRole="button">
+            <Text style={[styles.trLink, { color: colors.accent }]}>{tShown.original ? words.translate : words.original}</Text>
+          </Pressable>
+        </View>
+      ) : tr.limitHit && tShown?.status === 'failed' ? (
+        <Text style={styles.trNote}>That’s today’s translations. More tomorrow.</Text>
+      ) : (
+        <Pressable onPress={() => tr.tap(m)} hitSlop={8} style={styles.trRow} accessibilityRole="button" accessibilityLabel={words.translate}>
+          <TranslateIcon size={14} color={colors.accent} weight="bold" />
+          <Text style={[styles.trLink, { color: colors.accent }]}>{words.translate}</Text>
+        </Pressable>
+      );
     return (
       <View style={[styles.msgRow, mine ? { justifyContent: 'flex-end' } : null, showWho ? { marginTop: 10 } : null]}>
         {who && <View style={{ width: 30 }}>{showWho && <PersonAvatar p={m.user} size={28} />}</View>}
@@ -566,6 +631,7 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
             )}
             {body}
           </Pressable>
+          {translateLine}
           {reactions.length > 0 && (
             // The leaderboard's chips (PersonActions), on the bubble's corner.
             <View style={[styles.reactions, mine ? { justifyContent: 'flex-end', marginRight: 6 } : { marginLeft: 6 }]}>
@@ -650,6 +716,27 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {tr.offer && thread && (
+          // After your second Translate in a chat (Tr3): once, for this chat.
+          <View style={styles.trOffer}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TranslateIcon size={18} color={colors.accent} weight="bold" />
+              <Text style={styles.trOfferText}>
+                {thread.kind === 'dm'
+                  ? `Show ${firstName(thread.name)}’s messages in ${langName(tr.lang, 'en')}?`
+                  : `Show messages in other languages in ${langName(tr.lang, 'en')}?`}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button label="Always translate" small onPress={() => tr.answerOffer(true)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label="Not now" small variant="secondary" onPress={() => tr.answerOffer(false)} />
+              </View>
+            </View>
+          </View>
+        )}
         {!thread && loadError ? (
           <View style={{ flex: 1, padding: 24, gap: 12 }}>
             <Text style={styles.faint}>{loadError}</Text>
@@ -871,6 +958,7 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
 
       {reactorsFor && <ReactorsSheet m={reactorsFor} onClose={() => setReactorsFor(null)} />}
 
+      {langOpen && <LangSheet current={tr.lang} onClose={() => setLangOpen(false)} />}
       {menuOpen && thread && (
         <HoldMenu icon={<ChatAvatar chat={thread} kind={thread.kind} size={40} />} title={thread.name} sub={subline || undefined} items={menuItems()} onClose={() => setMenuOpen(false)} />
       )}
@@ -907,6 +995,41 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
 
 // Who's seen your message (Rd3): who read it and when, who hasn't yet, and a
 // Nudge for them in a group.
+// Translate into (0460): the phone's language, or one you pick, for every
+// chat on this phone.
+function LangSheet({ current, onClose }: { current: string; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const phone = phoneLang();
+  const pick = (l: string | null) => {
+    noteTranslate('lang_pick');
+    setReaderLang(l);
+    onClose();
+  };
+  const row = (label: string, on: boolean, l: string | null) => (
+    <Pressable key={l ?? 'phone'} onPress={() => pick(l)} style={({ pressed }) => [styles.langRow, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text style={[styles.langText, on && { color: colors.accent }]}>{label}</Text>
+      {on && <Text style={[styles.langText, { color: colors.accent }]}>✓</Text>}
+    </Pressable>
+  );
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
+      <Pressable style={styles.langDim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable style={styles.langCard} onPress={() => {}}>
+          <Text style={styles.langTitle}>Translate into</Text>
+          <Text style={styles.faint}>Messages in other languages, in every chat on this phone.</Text>
+          <ScrollView style={{ maxHeight: 420 }}>
+            {row(`Your phone’s language · ${langName(phone, 'en')}`, !pickedLang(), null)}
+            {PICKABLE.filter((l) => l !== phone).map((l) =>
+              row(`${langName(l, 'en')}${nativeName(l) !== langName(l, 'en') ? ` · ${nativeName(l)}` : ''}`, pickedLang() === l, l),
+            )}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 function SeenSheet({
   m,
   people,
@@ -1242,6 +1365,16 @@ function makeStyles(colors: Palette) {
     },
     chipEmoji: { fontSize: 13 },
     chipCount: { fontSize: 12, fontFamily: font.heading, color: withAlpha(colors.text, 0.7) },
+    langDim: { flex: 1, backgroundColor: 'rgba(8,8,16,0.45)', justifyContent: 'center', padding: 28 },
+    langCard: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 8 },
+    langTitle: { fontSize: 16.5, fontFamily: font.headingSemibold, color: colors.text },
+    langRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.12) },
+    langText: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
+    trRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, marginLeft: 4 },
+    trNote: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
+    trLink: { fontSize: 12.5, fontFamily: font.headingSemibold },
+    trOffer: { marginHorizontal: 12, marginTop: 8, padding: 12, gap: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface },
+    trOfferText: { flex: 1, fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.text },
     seenRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginTop: 2, marginRight: 4 },
     seenText: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
     gone: {
