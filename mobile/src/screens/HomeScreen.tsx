@@ -205,6 +205,9 @@ import { DailyBonusModal } from '../components/DailyBonusModal';
 import { MoveBoardMorning, MoveBoardToday } from '../home/MoveBoardCard';
 import { getLeague, useLeague, type LeagueMoment } from '../leagues/leaguesApi';
 import { LeagueMomentModal } from '../leagues/LeagueMoment';
+import { getYearRecapState, noteYearRecap, type YearRecapState } from '../yearRecap/yearRecapApi';
+import { YearRecapPopup } from '../yearRecap/YearRecapPopup';
+import { YearRecapCard } from '../yearRecap/YearRecapCard';
 import { NeedsYouCard, useNeedsHidden, useNeedsNotNow, type NeedsRow } from '../home/NeedsYouCard';
 import { GameIconBox, clubRowText, inviteRowText } from '../games/JoinRows';
 import { loadJoinable, noteJoin, shareJoinable } from '../games/joinable';
@@ -1681,6 +1684,11 @@ export function HomeScreen({
   const league = useLeague();
   const [leagueMoment, setLeagueMoment] = useState<LeagueMoment | null>(null);
   const leagueMomentShown = useRef<string | null>(null);
+  // 2026 in Hound (0453): the recap's window, its one pop-up, the yard's gift
+  // and Classic's card.
+  const [yearRecap, setYearRecap] = useState<YearRecapState | null>(null);
+  const [yearPopup, setYearPopup] = useState(false);
+  const yearPopupShown = useRef(false);
   const [collecting, setCollecting] = useState(false);
   const collectCheckin = async () => {
     if (collecting) return;
@@ -1865,6 +1873,15 @@ export function HomeScreen({
           if (!takePopup()) return;
           leagueMomentShown.current = l.moment.week;
           setLeagueMoment(l.moment);
+        })
+        .catch(() => {});
+      getYearRecapState()
+        .then((y) => {
+          setYearRecap(y.on ? y : null);
+          if (!y.on || !y.popup || yearPopupShown.current) return;
+          if (!takePopup()) return;
+          yearPopupShown.current = true;
+          setYearPopup(true);
         })
         .catch(() => {});
       getMoveCheckin()
@@ -4486,6 +4503,11 @@ export function HomeScreen({
               }
             : null
         }
+        gift={
+          yearRecap && !yearRecap.hidden
+            ? { glow: !yearRecap.opened, onOpen: () => onOpenAction(['YearRecap', { from: 'box' }]) }
+            : null
+        }
         focused={yardFocus}
         onOpen={(k) => {
           if (k === 'pair') return onOpenAction(['PairStreaks', undefined]);
@@ -4671,6 +4693,18 @@ export function HomeScreen({
           {yourDayBlock}
           </View>
         )}
+        {/* 2026 in Hound (0453): a small card under Your day until Jan 7. */}
+        {!yardOn && yearRecap && !yearRecap.hidden && (
+          <YearRecapCard
+            year={yearRecap.year}
+            houndName={kennel?.name ?? 'Your hound'}
+            onOpen={() => onOpenAction(['YearRecap', { from: 'card' }])}
+            onHide={() => {
+              noteYearRecap('hide');
+              setYearRecap((y) => (y ? { ...y, hidden: true } : y));
+            }}
+          />
+        )}
         {starter?.show && (
           <StarterCard
             path={starter}
@@ -4799,7 +4833,7 @@ export function HomeScreen({
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
     {openTile === 'yard' && yardFocus && (
       <TileSheet
-        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', toys: 'Pup Up', global: 'Global challenge' }[yardFocus]}
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', toys: 'Pup Up', gift: '2026 in Hound', global: 'Global challenge' }[yardFocus]}
         onClose={closeTile}
       >
         {yardFocus === 'day'
@@ -5659,6 +5693,17 @@ export function HomeScreen({
           notifyBonesChanged();
         }}
         onStartGame={() => onOpenAction(['Create', {}])}
+      />
+    )}
+    {yearPopup && yearRecap && !dailyBonus && !levelUp && (
+      <YearRecapPopup
+        year={yearRecap.year}
+        yard={yardOn}
+        onClose={() => setYearPopup(false)}
+        onOpen={() => {
+          setYearPopup(false);
+          onOpenAction(['YearRecap', { from: 'popup' }]);
+        }}
       />
     )}
     {leagueMoment && !dailyBonus && !levelUp && (

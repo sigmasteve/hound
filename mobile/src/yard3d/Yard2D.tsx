@@ -122,6 +122,8 @@ const AT = {
   stick: { x: 70, y: 258 / 270 },
   pile: { x: 122, y: 256 / 270 },
   toys: { x: 162, y: 258 / 270 },
+  // The year's gift (0453), between the shoes and the featured Global.
+  gift: { x: 252, y: 260 / 270 },
   train: { x: 204, y: 216 / 270 },
   global: { x: 302, y: 262 / 270 },
   hoop: { x: 348, y: 152 / 270 },
@@ -173,6 +175,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.stick) boxes.push(['stick', f.around(AT.stick.x, AT.stick.y, 26, 16, 26, 8)]);
     if (facts.pile) boxes.push(['pile', f.around(AT.pile.x, AT.pile.y, 22, 18, 22, 8)]);
     if (facts.toys) boxes.push(['toys', f.around(AT.toys.x, AT.toys.y, 18, 24, 18, 6)]);
+    if (facts.gift) boxes.push(['gift', f.around(AT.gift.x, AT.gift.y, 18, 30, 18, 6)]);
     if (facts.global) boxes.push(['global', f.around(AT.global.x, AT.global.y, 20, 40, 20, 6)]);
     if (facts.heart != null) boxes.push(['heart', f.around(AT.heart.x, AT.heart.y, 16, 44, 16, 4)]);
     if (facts.train) boxes.push(['train', f.around(AT.train.x, AT.train.y, 24, 20, 24, 6)]);
@@ -219,8 +222,9 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.stick) keep.push(f.around(AT.stick.x, AT.stick.y, 22, 12, 22, 4));
     if (facts.pile) keep.push(f.around(AT.pile.x, AT.pile.y, 18, 14, 18, 4));
     if (facts.toys) keep.push(f.around(AT.toys.x, AT.toys.y, 16, 22, 16, 2));
+    if (facts.gift) keep.push(f.around(AT.gift.x, AT.gift.y, 15, 28, 15, 2));
     return { boxes, anchors, keep };
-  }, [f, shown, mood, time, showPair, facts.stick, facts.pile, facts.toys, facts.heart, facts.train, facts.team, facts.global]);
+  }, [f, shown, mood, time, showPair, facts.stick, facts.pile, facts.toys, facts.gift, facts.heart, facts.train, facts.team, facts.global]);
 
   useEffect(() => {
     const surface: YardSurface = {
@@ -294,6 +298,7 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
   const st = P(AT.stick);
   const pl = P(AT.pile);
   const ty = P(AT.toys);
+  const gf = P(AT.gift);
   const tr = P(AT.train);
   const gl = P(AT.global);
   const tm = P(AT.team);
@@ -384,6 +389,17 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
           <Ellipse cx={ty.x + 7} cy={ty.y - 16} rx={7} ry={3} fill="#6b5fd6" stroke={INK} strokeWidth={1} transform={`rotate(-20 ${ty.x + 7} ${ty.y - 16})`} />
           <Rect x={ty.x - 14} y={ty.y - 12} width={28} height={14} rx={1.5} fill="#a8743f" stroke={INK} strokeWidth={1.2} />
           <Path d={`M${ty.x - 14} ${ty.y - 5} H${ty.x + 14}`} stroke="#7a5230" strokeWidth={1} />
+        </G>
+      ) : null}
+      {/* The year's gift (0453): lavender paper, a gold ribbon and bow. */}
+      {facts.gift ? (
+        <G>
+          {facts.gift.glow && <Ellipse cx={gf.x} cy={gf.y - 2} rx={22} ry={6} fill="url(#yard2dGlow)" />}
+          <Rect x={gf.x - 12} y={gf.y - 18} width={24} height={18} rx={1.5} fill="#9a8ae0" stroke={INK} strokeWidth={1.2} />
+          <Rect x={gf.x - 13.5} y={gf.y - 22} width={27} height={5} rx={1} fill="#8371d1" stroke={INK} strokeWidth={1.2} />
+          <Rect x={gf.x - 2} y={gf.y - 22} width={4} height={22} fill="#e8b84a" />
+          <Ellipse cx={gf.x - 5} cy={gf.y - 25} rx={5} ry={3} fill="none" stroke="#e8b84a" strokeWidth={2} />
+          <Ellipse cx={gf.x + 5} cy={gf.y - 25} rx={5} ry={3} fill="none" stroke="#e8b84a" strokeWidth={2} />
         </G>
       ) : null}
       {/* The stick (Fetch Trail) and the bone pile (Bone Pile), with a glow

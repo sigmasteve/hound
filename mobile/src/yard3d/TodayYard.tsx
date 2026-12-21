@@ -101,6 +101,8 @@ export interface TodayYardProps {
   pile: { glow: boolean; onOpen: () => void } | null;
   // A toy box opens Pup Up (0449), where it's open to this person.
   toys?: { glow: boolean; onOpen: () => void } | null;
+  // The year's gift by the doghouse (0453): opens 2026 in Hound.
+  gift?: { glow: boolean; onOpen: () => void } | null;
   // Open a thing: the screen shows its section (day, games, hound, board) or
   // its screen (pair, train). null: it's closed, back to the yard.
   focused: YardKey | null;
@@ -250,9 +252,10 @@ export function TodayYard(p: TodayYardProps) {
       stick: p.stick ? { glow: p.stick.glow } : null,
       pile: p.pile ? { glow: p.pile.glow } : null,
       toys: p.toys ? { glow: p.toys.glow } : null,
+      gift: p.gift ? { glow: p.gift.glow } : null,
       global: featured ? { prop: featured.prop, name: featured.name, glow: featuredNew } : null,
     }),
-    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, !!p.gift, p.gift?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -293,7 +296,7 @@ export function TodayYard(p: TodayYardProps) {
 
   const open = (key: YardKey) => {
     noteTodayYard(`tap_${key}`);
-    if (key !== 'day' && key !== 'stick' && key !== 'pile' && key !== 'toys') {
+    if (key !== 'day' && key !== 'stick' && key !== 'pile' && key !== 'toys' && key !== 'gift') {
       setPeek(key);
       peekUntil.current = Date.now() + PEEK_MS;
     }
@@ -307,6 +310,7 @@ export function TodayYard(p: TodayYardProps) {
     if (key === 'stick') return p.stick?.onOpen();
     if (key === 'pile') return p.pile?.onOpen();
     if (key === 'toys') return p.toys?.onOpen();
+    if (key === 'gift') return p.gift?.onOpen();
     // The featured Global: yours opens at once, else its sheet with Join.
     if (key === 'global') {
       if (!featured) return;
