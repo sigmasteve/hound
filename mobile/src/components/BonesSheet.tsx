@@ -25,7 +25,7 @@ export function BonesSheet({
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const earn = [
-    'Hit your daily goals. Streaks pay more.',
+    'Hit your daily goals, and keep your Hound streak: its stops pay Bones.',
     'Finish challenges. Top places pay more.',
     'Dig for bones on Today.',
     'Win a challenge pot or a bounty.',
@@ -34,7 +34,6 @@ export function BonesSheet({
   const spend = [
     'Kennel: outfits and treats for your hound.',
     'Your look: avatar frames, backgrounds and icons.',
-    'Streak Shields on Today, to cover a missed goal day.',
     'Challenge pots and bounties.',
   ];
 

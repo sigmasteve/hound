@@ -5,7 +5,6 @@ import { BoneIcon } from 'phosphor-react-native';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { color, font, withAlpha, type Palette } from '../theme/tokens';
-import { DAILY_BONUS_CYCLE, dayInCycle } from '../bones/dailyBonus';
 import {
   getLocalRemindersEnabled,
   getReminderPermission,
@@ -22,7 +21,6 @@ export function DailyBonusModal({
   bonesAwarded,
   streak,
   nextBonus,
-  weeklyBonus,
   currencyName,
   onClose,
 }: {
@@ -31,16 +29,14 @@ export function DailyBonusModal({
   // Both straight from claim_daily_bonus — the amounts are
   // admin-configurable (daily_bonus_config), never hardcoded here.
   nextBonus: number;
-  weeklyBonus: number;
+  // Kept for callers; the 7th-day bonus is retired (0458).
+  weeklyBonus?: number;
   currencyName: string;
   onClose: () => void;
 }) {
   const { colors, text } = useTheme();
   const { user } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const today = dayInCycle(streak);
-  // Tomorrow is the 7th day of the cycle — worth calling out by name.
-  const tomorrowIsWeekly = dayInCycle(streak + 1) === DAILY_BONUS_CYCLE;
 
   // The contextual moment to ask for notification permission: someone who
   // just got a streak reward is the most likely to want tomorrow's nudge.
@@ -82,29 +78,10 @@ export function DailyBonusModal({
           <Text style={styles.amount}>
             +{bonesAwarded} {currencyName}
           </Text>
-          <Text style={styles.streakLine}>
-            {streak > 1 ? `${streak}-day streak — keep it going!` : 'Come back tomorrow to start a streak.'}
-          </Text>
-
-          <View style={styles.dotsRow}>
-            {Array.from({ length: DAILY_BONUS_CYCLE }, (_, i) => {
-              const day = i + 1;
-              const filled = day <= today;
-              const weekly = day === DAILY_BONUS_CYCLE;
-              return (
-                <View key={day} style={styles.dotSlot}>
-                  <View style={[styles.dot, weekly && styles.dotWeekly, filled && styles.dotFilled]}>
-                    {weekly && <BoneIcon size={11} color={filled ? '#fff' : color.accent} weight="fill" />}
-                  </View>
-                  <Text style={styles.dotLabel}>{weekly ? `+${weeklyBonus}` : day}</Text>
-                </View>
-              );
-            })}
-          </View>
-
+          {/* The login streak is part of the Hound streak now (0458): the
+              bonus is the same every day and the streak lives in the top bar. */}
           <Text style={styles.footNote}>
             Tomorrow: +{nextBonus} {currencyName}
-            {tomorrowIsWeekly ? ' — the weekly bonus!' : ''}
           </Text>
 
           <View style={styles.buttons}>

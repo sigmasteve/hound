@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { ArrowUpIcon, CaretRightIcon, FireIcon } from 'phosphor-react-native';
+import { ArrowUpIcon, CaretRightIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -61,7 +61,6 @@ export function MoveBoardMorning({
   const bones = y.bones + state.daily.bones;
   const moved = y.place != null && y.total > 0;
   const change = moved && y.before != null ? y.before - (y.place as number) : null;
-  const streak = state.daily.streak;
   return (
     <View style={[styles.card, sectionCard('move', colors, mode)]}>
       <Pressable onPress={onOpen} style={styles.head} accessibilityRole="button" accessibilityLabel="Open the Move board">
@@ -100,14 +99,6 @@ export function MoveBoardMorning({
       >
         {collecting ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.collectText}>{bones > 0 ? `Collect +${bones} Bones` : 'Check in'}</Text>}
       </Pressable>
-      {streak >= 2 && (
-        <View style={styles.streak}>
-          <FireIcon size={15} color={ORANGE} weight="fill" />
-          <Text style={styles.streakText}>
-            Collecting keeps your <Text style={styles.streakBold}>{streak}-day streak</Text>
-          </Text>
-        </View>
-      )}
     </View>
   );
 }

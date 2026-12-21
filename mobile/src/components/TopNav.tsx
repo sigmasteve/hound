@@ -14,6 +14,9 @@ import { levelProgressForXp } from '../challenges/leveling';
 import { rankForLevel } from '../challenges/ranks';
 import { onBonesChanged } from '../bones/bonesChanged';
 import { useCurrencyName } from '../organizations/useCurrencyName';
+import { PawFlame } from '../houndStreak/PawFlame';
+import { HoundStreakSheet, type StreakGo } from '../houndStreak/HoundStreakSheet';
+import { onOpenStreakSheet, useHoundStreak } from '../houndStreak/useHoundStreak';
 
 // 980, 1,240, then 12.4k so the chip stays small.
 function shortCount(n: number): string {
@@ -41,6 +44,7 @@ export function TopNav({
   onOpenBones,
   onAdmin,
   onOrgManagement,
+  onStreakGo,
 }: {
   // Re-reads your level whenever the tab changes, so a level-up shows.
   tab: string;
@@ -53,6 +57,8 @@ export function TopNav({
   // OrgDetailScreen for their one org. Omitted (undefined) for a
   // platform admin, who lands on the OrgManagementScreen hub instead.
   onOrgManagement: (organizationId?: string) => void;
+  // The Hound streak's sheet sends you to keep today: a walk, a game, a fast.
+  onStreakGo: (to: StreakGo) => void;
 }) {
   const { user } = useAuth();
   const { colors } = useTheme();
@@ -63,6 +69,13 @@ export function TopNav({
   const [bones, setBones] = useState<number | null>(null);
   const lastBones = useRef<number | null>(null);
   const pop = useRef(new Animated.Value(0)).current;
+  // The Hound streak (0458): the third part of the chip, on every tab.
+  const { streak } = useHoundStreak(user?.id);
+  const [streakSheet, setStreakSheet] = useState<'streak' | 'freeze' | null>(null);
+  useEffect(() => onOpenStreakSheet(() => setStreakSheet('streak')), []);
+  const showStreak = !!streak?.enabled;
+  // Evening and today not kept: the chip turns orange (HS2).
+  const hot = !!streak?.atRisk && new Date().getHours() >= (streak?.riskHour ?? 18);
 
   const refreshLevel = useCallback(() => {
     if (!isSupabaseConfigured || !user?.id) return;
@@ -143,6 +156,21 @@ export function TopNav({
                 </Pressable>
               </Animated.View>
             )}
+            {showStreak && streak && (
+              <>
+                <View style={styles.chipLine} />
+                <Pressable
+                  style={({ pressed }) => [styles.chipPart, styles.streakPart, hot && styles.streakHot, pressed && { opacity: 0.6 }]}
+                  onPress={() => setStreakSheet('streak')}
+                  hitSlop={{ top: 6, bottom: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hound streak, ${streak.streak} ${streak.streak === 1 ? 'day' : 'days'}${streak.keptToday ? ', kept today' : ', not kept yet today'}`}
+                >
+                  <PawFlame size={17} solid={streak.keptToday} ink={colors.surface} />
+                  <Text style={[styles.bonesCount, { color: '#ffb067' }]}>{streak.streak}</Text>
+                </Pressable>
+              </>
+            )}
           </View>
         )}
         {canManageOrgs && (
@@ -160,6 +188,9 @@ export function TopNav({
           </Pressable>
         )}
       </View>
+      {streakSheet && streak?.enabled && (
+        <HoundStreakSheet s={streak} startOnFreeze={streakSheet === 'freeze'} onClose={() => setStreakSheet(null)} onGo={onStreakGo} />
+      )}
     </SafeAreaView>
   );
 }
@@ -193,6 +224,9 @@ function makeStyles(colors: Palette) {
       backgroundColor: colors.surface,
     },
     chipPart: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 11 },
+    // A little tighter, so three parts and an admin's icons fit a phone.
+    streakPart: { paddingHorizontal: 9, gap: 3, borderTopRightRadius: 16, borderBottomRightRadius: 16 },
+    streakHot: { backgroundColor: 'rgba(255,138,61,0.16)' },
     chipLine: { width: StyleSheet.hairlineWidth * 2, height: 14, backgroundColor: colors.divider },
     levelNumber: { fontFamily: font.headingSemibold, fontSize: 13.5 },
     bonesCount: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.text },

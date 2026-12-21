@@ -107,6 +107,9 @@ export interface TodayYardProps {
   // with its chip and, as the action, "Read it" (Steve, Dec 2026: "a prompt on
   // the Yard ... once the turn is done, it goes away").
   paper?: { onOpen: () => void } | null;
+  // The Hound streak not kept yet, in the evening (0458, HS2): the action
+  // after a request, before everything else.
+  streakRisk?: { title: string; sub: string; label: string; onPress: () => void } | null;
   // Open a thing: the screen shows its section (day, games, hound, board) or
   // its screen (pair, train). null: it's closed, back to the yard.
   focused: YardKey | null;
@@ -392,6 +395,7 @@ export function TodayYard(p: TodayYardProps) {
         onPress: n.onPress,
       };
     }
+    if (p.streakRisk) return { key: 'streak', ...p.streakRisk };
     // Today's paper, until it's read: the day's one click (a friend's or a
     // pair request above still wins).
     if (p.paper) return { key: 'paper', title: 'Today’s trivia is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') };

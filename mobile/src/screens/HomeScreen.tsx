@@ -13,7 +13,6 @@ import {
   CrosshairIcon,
   EnvelopeOpenIcon,
   FireIcon,
-  ShieldCheckIcon,
   FlagCheckeredIcon,
   GlobeHemisphereWestIcon,
   MedalIcon,
@@ -207,6 +206,10 @@ import { getLeague, useLeague, type LeagueMoment } from '../leagues/leaguesApi';
 import { LeagueMomentModal } from '../leagues/LeagueMoment';
 import { getYearRecapState, noteYearRecap, type YearRecapState } from '../yearRecap/yearRecapApi';
 import { YearRecapPopup } from '../yearRecap/YearRecapPopup';
+import { currentHoundStreak, openStreakSheet, patchHoundStreak, refreshHoundStreak, useHoundStreak } from '../houndStreak/useHoundStreak';
+import { noteHoundStreak } from '../houndStreak/houndStreakApi';
+import { HoundStreakMoment } from '../houndStreak/HoundStreakMoment';
+import { PawFlame } from '../houndStreak/PawFlame';
 import { YearRecapCard } from '../yearRecap/YearRecapCard';
 import { NeedsYouCard, useNeedsHidden, useNeedsNotNow, type NeedsRow } from '../home/NeedsYouCard';
 import { GameIconBox, clubRowText, inviteRowText } from '../games/JoinRows';
@@ -277,7 +280,6 @@ import type { Challenge, ChallengeInvite, TagRound } from '../challenges/types';
 import { useLabels } from '../labels/LabelsContext';
 import { useGoalProgress, useYesterdayGoalsEarned } from '../goals/useGoalProgress';
 import { useGoalStreak } from '../goals/useGoalStreak';
-import { buyStreakShield } from '../goals/goalStreakApi';
 import { updateHound } from '../goals/hound';
 import { GoalsSheet } from '../home/GoalsSheet';
 import { WaterRow, WaterSheet } from '../water/WaterCards';
@@ -1460,35 +1462,6 @@ export function HomeScreen({
 
   // Goal days in a row, and the Bones for hitting every daily (or
   // weekly) goal, claimed as soon as the card shows them done.
-  // Streak Shield (0101_streak_shield.sql): asks, spends the Bones,
-  // then shows the new count on the goals card.
-  const buyShield = () => {
-    if (!goalStreak) return;
-    const cost = goalStreak.shieldCost;
-    const currency = currencyNameRef.current;
-    Alert.alert(
-      'Get a Streak Shield?',
-      `It costs ${cost} ${currency}. Miss a day and it covers it, so your goal streak keeps going. You can hold 2, and one covers a miss each week.`,
-      [
-        { text: 'Not now', style: 'cancel' },
-        {
-          text: `Spend ${cost}`,
-          onPress: () => {
-            buyStreakShield()
-              .then(() => {
-                refreshGoalStreak();
-                pushToast({
-                  id: `shield-${Date.now()}`,
-                  text: 'Shield ready: your streak is covered for one missed day',
-                  Icon: ShieldCheckIcon,
-                });
-              })
-              .catch((e) => Alert.alert('Couldn’t get a shield', e instanceof Error ? e.message : 'Try again in a moment.'));
-          },
-        },
-      ],
-    );
-  };
 
   const { streak: goalStreak, refresh: refreshGoalStreak } = useGoalStreak(user?.id, goalProgress, (award) => {
     const bones = `+${award.bones} ${currencyNameRef.current}`;
@@ -1690,6 +1663,10 @@ export function HomeScreen({
   const [yearRecap, setYearRecap] = useState<YearRecapState | null>(null);
   const [yearPopup, setYearPopup] = useState(false);
   const yearPopupShown = useRef(false);
+  // The Hound streak (0458): the top bar has its number; Today has its
+  // moments (a stop, the launch), its evening action and Needs you's row.
+  const { streak: houndStreak } = useHoundStreak(user?.id);
+  const [streakMoment, setStreakMoment] = useState<'stop' | 'launch' | null>(null);
   const [collecting, setCollecting] = useState(false);
   const collectCheckin = async () => {
     if (collecting) return;
@@ -1702,7 +1679,7 @@ export function HomeScreen({
       if (got > 0) {
         pushToast({
           id: `checkin-${Date.now()}`,
-          text: `+${got} ${currencyNameRef.current}${s.collected && s.collected.streak > 1 ? ` · ${s.collected.streak}-day streak` : ''}`,
+          text: `+${got} ${currencyNameRef.current}`,
           Icon: BoneIcon,
         });
       }
@@ -1874,6 +1851,15 @@ export function HomeScreen({
           if (!takePopup()) return;
           leagueMomentShown.current = l.moment.week;
           setLeagueMoment(l.moment);
+        })
+        .catch(() => {});
+      refreshHoundStreak(true)
+        .then(() => {
+          const hs = currentHoundStreak();
+          if (!hs?.enabled) return;
+          const kind = hs.launch ? 'launch' : hs.moment ? 'stop' : null;
+          if (!kind || !takePopup()) return;
+          setStreakMoment(kind);
         })
         .catch(() => {});
       getYearRecapState()
@@ -3983,7 +3969,30 @@ export function HomeScreen({
     // Nothing to open (the turns changed under it): the list instead.
     if (first) onOpenAction(actionRoute(first));
     else setOpenTile('needs');
-  };
+  };  // The Hound streak not kept yet, from Admin's hour (HS2): the yard's action
+  // after a request, and first in Classic's Needs you. A turn waiting is the
+  // quickest way to keep it, else a walk.
+  const streakRisk: { title: string; sub: string; label: string; onPress: () => void } | null =
+    houndStreak?.enabled && houndStreak.atRisk && houndStreak.streak > 0 && new Date().getHours() >= houndStreak.riskHour
+      ? {
+          title: `Keep your ${houndStreak.streak}-day streak`,
+          sub:
+            turnGroups.length > 0
+              ? `Play a turn, or ${houndStreak.moveLeft.toLocaleString()} Move points`
+              : `${houndStreak.moveLeft.toLocaleString()} Move points. ${houndStreak.walk}`,
+          label: turnGroups.length > 0 ? 'Play' : 'Walk',
+          onPress: () => {
+            noteHoundStreak('action');
+            if (turnGroups.length > 0) playTurns();
+            else onOpenAction(['Record', undefined]);
+          },
+        }
+      : null;
+  const streakRow: NeedsRow | null =
+    streakRisk && !(needsHidden.hidden?.has('streak') ?? false)
+      ? { key: 'streak', icon: <PawFlame size={30} solid={false} />, title: streakRisk.title, sub: streakRisk.sub, label: streakRisk.label, onPress: streakRisk.onPress, onHold: openStreakSheet }
+      : null;
+
   const quietOne = (challengeId: string, quiet: boolean) => {
     setChallengeQuiet(challengeId, quiet).catch((e) => Alert.alert('Up next', e instanceof Error ? e.message : 'Couldn’t save that.'));
   };
@@ -3999,7 +4008,7 @@ export function HomeScreen({
     fastDoneToday: !fasting?.open && !!fasting?.days.some((d) => d.day === todayKey && d.hours > 0),
     games: turnGroups.length,
     topGame: upNext ? `your turn in ${upNext.challengeName}` : null,
-    streak: goalStreak?.streak ?? 0,
+    streak: houndStreak?.streak ?? 0,
     houndName: kennel?.name ?? null,
     houndMood: kennel ? { happy: 'happy', okay: 'doing okay', hungry: 'hungry', sleepy: 'sleepy' }[kennel.mood] : null,
   };
@@ -4287,7 +4296,8 @@ export function HomeScreen({
             const yourDay = (
               <YourDayCard
                 progress={goalProgress}
-                streak={goalStreak}
+                // The goal streak is retired (0458): the Hound streak is in the top bar.
+                streak={null}
                 steps={snap ? snap.stepsToday : null}
                 workouts={workoutsToday}
                 fasting={fasting}
@@ -4338,7 +4348,7 @@ export function HomeScreen({
                   <GoalsTile
                     key="classic"
                     progress={goalProgress}
-                    streak={goalStreak}
+                    streak={null}
                     tileStyle={goalsTileStyle}
                     avatar={{ initials: user?.initials ?? '', frameId: myLook?.frameId, backgroundId: myLook?.backgroundId, iconId: myLook?.iconId }}
                     needsSetup={!goalsSet}
@@ -4466,6 +4476,7 @@ export function HomeScreen({
         running={activeCount}
         nextGame={firstTurn ? (turnGroups.length > 1 ? `${firstTurn.challengeName}, then ${turnGroups.length - 1} more` : firstTurn.challengeName) : null}
         needs={needsRows}
+        streakRisk={streakRisk}
         heart={breathless.prefs?.enabled ? { minutes: breathless.today?.minutes ?? 0, goal: breathless.prefs.goal } : null}
         water={
           water.goal
@@ -4669,8 +4680,8 @@ export function HomeScreen({
       )}
 
       {/* Needs you (Dec 2026, Inv1): above Your day while something waits. */}
-      {needsCardOn && !yardOn && <NeedsYouCard
-          rows={needsRows}
+      {(needsCardOn || (!!streakRow && needsNotNow.hidden === false)) && !yardOn && <NeedsYouCard
+          rows={streakRow ? [streakRow, ...needsRows] : needsRows}
           onNotNow={needsNotNow.notNow}
           onHide={(key) => needsHidden.hide(key, needsYou.map((n) => n.key))}
         />}
@@ -4883,9 +4894,10 @@ export function HomeScreen({
               : undefined
           }
           progress={goalProgress}
-          streak={goalStreak}
+          // The goal streak and its shields are retired (0458): freezes are earned.
+          streak={null}
           currencyName={currencyName}
-          onBuyShield={isSupabaseConfigured ? buyShield : null}
+          onBuyShield={null}
           avatar={{
             initials: user?.initials ?? '',
             frameId: myLook?.frameId,
@@ -5703,6 +5715,21 @@ export function HomeScreen({
           notifyBonesChanged();
         }}
         onStartGame={() => onOpenAction(['Create', {}])}
+      />
+    )}
+    {streakMoment && houndStreak?.enabled && !dailyBonus && !levelUp && (
+      <HoundStreakMoment
+        s={houndStreak}
+        kind={streakMoment}
+        houndName={kennel?.name ?? 'Your hound'}
+        onClose={() => {
+          noteHoundStreak(streakMoment === 'launch' ? 'launch' : 'moment');
+          // The launch covers any stop the count-back passed.
+          patchHoundStreak(streakMoment === 'launch' ? { launch: null, moment: null } : { moment: null });
+          if (streakMoment === 'launch' && houndStreak.moment) noteHoundStreak('moment');
+          setStreakMoment(null);
+          notifyBonesChanged();
+        }}
       />
     )}
     {yearPopup && yearRecap && !dailyBonus && !levelUp && (
