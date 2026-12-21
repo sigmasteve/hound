@@ -414,11 +414,6 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
       >
         {size.w > 0 && <Course ref={onWorld} w={size.w} h={size.h} look={look} golfer={golfer} onEvent={onEvent} />}
         <View style={StyleSheet.absoluteFill} {...(canPutt ? pan.panHandlers : {})} />
-        {message && (
-          <View style={styles.banner} pointerEvents="none">
-            <Text style={[styles.bannerText, message.good && { color: '#ffd24a' }]}>{message.text}</Text>
-          </View>
-        )}
         {power > 0 && (
           <View style={styles.powerWrap} pointerEvents="none">
             <View style={[styles.powerFill, { width: `${Math.round(power * 100)}%`, backgroundColor: power > 0.85 ? '#e5484d' : power > 0.55 ? '#ffd24a' : '#8fe36b' }]} />
@@ -451,6 +446,9 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
       <View style={styles.bottom}>
         {phase === 'holed' ? (
           <View style={{ gap: 8 }}>
+            {message && message.text !== holeWord(strokesNow, holePar, !!last?.pickedUp) && (
+              <Text style={[styles.say, message.good && styles.sayGood]}>{message.text}</Text>
+            )}
             <Text style={styles.result}>
               {holeWord(strokesNow, holePar, !!last?.pickedUp)} · {strokesNow} on a par {holePar}
               {last?.ace && s.prizes?.ace ? ` · +${s.prizes.ace} Bones at the end` : ''}
@@ -477,7 +475,10 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
           </View>
         ) : (
           <View style={{ gap: 8 }}>
-            <Text style={styles.hint}>{phase === 'ready' ? 'Drag back from anywhere to putt: pull further for more' : phase === 'waiting' ? 'Putting…' : 'Rolling…'}</Text>
+            {message && <Text style={[styles.say, message.good && styles.sayGood]}>{message.text}</Text>}
+            {!(message && (phase === 'rolling' || message.text.startsWith('Drag back'))) && (
+              <Text style={styles.hint}>{phase === 'ready' ? 'Drag back from anywhere to putt: pull further for more' : phase === 'waiting' ? 'Putting…' : 'Rolling…'}</Text>
+            )}
             {s.canRedo && s.sponsor?.link && phase === 'ready' && (
               <Pressable onPress={doOver} style={[styles.ghost, styles.redo, { borderColor: s.sponsor.color || colors.accent }]} accessibilityRole="button">
                 <Text style={styles.ghostText} numberOfLines={1}>
@@ -500,22 +501,31 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   );
 }
 
-// The 18 holes: each one's score against its par, the one being played ringed.
+// The 18 holes like a real scorecard: the hole numbers along the top and
+// each one's strokes under it, coloured against its par, the one being
+// played ringed. (It showed the strokes in the hole number's place, so hole
+// 1 done in 2 read "2, 2, 3": Steve, Dec 2026.)
 function Scorecard({ s, styles }: { s: PuttState; styles: Styles }) {
   return (
     <View style={styles.card} accessible accessibilityLabel={`Scorecard: ${s.holesDone} of 18 holes, ${toParText(s.toPar)}`}>
       {s.card.map((c) => {
         const d = c.done && c.strokes != null ? c.strokes - c.par : null;
         return (
-          <View
-            key={c.n}
-            style={[
-              styles.cell,
-              c.n === s.current && styles.cellNow,
-              d != null && (c.strokes === 1 && !c.pickedUp ? styles.cellAce : d < 0 ? styles.cellUnder : d > 0 ? styles.cellOver : styles.cellPar),
-            ]}
-          >
-            <Text style={styles.cellText}>{c.done ? c.strokes : c.n}</Text>
+          <View key={c.n} style={styles.col}>
+            <Text style={[styles.colNo, c.n === s.current && styles.colNoNow]} maxFontSizeMultiplier={1}>
+              {c.n}
+            </Text>
+            <View
+              style={[
+                styles.cell,
+                c.n === s.current && styles.cellNow,
+                d != null && (c.strokes === 1 && !c.pickedUp ? styles.cellAce : d < 0 ? styles.cellUnder : d > 0 ? styles.cellOver : styles.cellPar),
+              ]}
+            >
+              <Text style={styles.cellText} maxFontSizeMultiplier={1}>
+                {c.done ? c.strokes : ''}
+              </Text>
+            </View>
           </View>
         );
       })}
@@ -556,7 +566,10 @@ function makeStyles(colors: Palette) {
     note: { fontSize: 13, color: withAlpha(colors.text, 0.75), textAlign: 'center' },
     hint: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.text, textAlign: 'center' },
     card: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: 12, marginTop: 6, marginBottom: 6 },
-    cell: { width: 17, height: 20, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
+    col: { alignItems: 'center', gap: 2 },
+    colNo: { fontSize: 10, color: withAlpha(colors.text, 0.6) },
+    colNoNow: { fontFamily: font.headingSemibold, color: colors.text },
+    cell: { width: 17, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
     cellNow: { borderWidth: 1.5, borderColor: colors.amber },
     cellPar: { backgroundColor: withAlpha(colors.text, 0.2) },
     cellUnder: { backgroundColor: '#2f9a5a' },
@@ -564,17 +577,12 @@ function makeStyles(colors: Palette) {
     cellAce: { backgroundColor: '#e0a92e' },
     cellText: { fontSize: 10.5, fontFamily: font.headingSemibold, color: colors.text },
     course: { flex: 1, marginHorizontal: 12, borderRadius: 16, overflow: 'hidden', backgroundColor: '#9fd3ff' },
-    banner: { position: 'absolute', top: 10, left: 12, right: 12, alignItems: 'center' },
-    bannerText: {
-      fontFamily: font.heading,
-      fontSize: 19,
-      color: '#fff',
-      textAlign: 'center',
-      textShadowColor: 'rgba(0,0,0,0.55)',
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 4,
-    },
-    powerWrap: { position: 'absolute', top: 48, left: 40, right: 40, height: 10, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.35)', overflow: 'hidden' },
+    // What the course says, under it: over the course it ran under the
+    // Who swings pill and the ?, and anywhere on it covered the cup, the
+    // ball or whoever putts (Steve, Dec 2026, hole 2's line cut off).
+    say: { fontFamily: font.heading, fontSize: 16, color: colors.text, textAlign: 'center' },
+    sayGood: { color: colors.amber },
+    powerWrap: { position: 'absolute', top: 60, left: 40, right: 40, height: 10, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.35)', overflow: 'hidden' },
     powerFill: { height: 10, borderRadius: 5 },
     spinner: { position: 'absolute', top: '45%', alignSelf: 'center' },
     camRow: { position: 'absolute', bottom: 10, left: 10, right: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -32,6 +32,11 @@ import type { PuttEvent, PuttHole, PuttTheme } from '../challenges/puttApi';
 // Global's sponsor on a board past the far rail with the flag in their colour.
 
 export const BALL_R = 0.22;
+// The ball as drawn: smaller than the server's 0.22 (which the rails and the
+// cup are judged by), so it sits by a person's foot, not at their knee, and
+// the cup is about two and a half balls across, like a real one (Steve, Dec
+// 2026). Only the picture.
+const DRAW_R = 0.14;
 const FELT_Y = 0.1;
 const SAMPLE_HZ = 20;
 // One turn of the windmill, in seconds: the hole's clock goes round in it.
@@ -193,7 +198,7 @@ export class PuttWorld {
     this.sun.shadow.mapSize.set(1024, 1024);
     Object.assign(this.sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 60 });
     this.root.add(this.hemi, this.sun, this.sun.target, this.holeGroup);
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 18, 12), std('#fbfbf7', 0.35));
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(DRAW_R, 18, 12), std('#fbfbf7', 0.35));
     this.ball.castShadow = true;
     this.root.add(this.ball);
     this.buildHound(look);
@@ -379,16 +384,19 @@ export class PuttWorld {
       }
     }
 
-    // Tunnels: a dark mouth at each end with a log's rim.
+    // Tunnels: a dark mouth with a log's rim where the ball goes in, and
+    // where it comes out the end of a log pipe lying on the felt, pointing
+    // the way it comes out. (A mouth on the felt at both ends read as a
+    // second cup: Steve, Dec 2026, hole 2's Doghouse Doors.)
     for (const t of hole.tunnels) {
-      for (const [x, z] of [t.in, t.out]) {
-        const m = add(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: '#1a120c' })));
-        m.rotation.x = -Math.PI / 2;
-        m.position.set(x, FELT_Y + 0.01, z);
-        const rim = add(new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 8, 20), std('#7a5230', 0.9)));
-        rim.rotation.x = -Math.PI / 2;
-        rim.position.set(x, FELT_Y + 0.04, z);
-      }
+      const [ix, iz] = t.in;
+      const m = add(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: '#1a120c' })));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(ix, FELT_Y + 0.01, iz);
+      const rim = add(new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 8, 20), std('#7a5230', 0.9)));
+      rim.rotation.x = -Math.PI / 2;
+      rim.position.set(ix, FELT_Y + 0.04, iz);
+      add(this.tunnelEnd(t.out, t.dir ?? 0));
     }
 
     // Bumpers: drawn as the hole's props say (snowmen, bones, a pig, a
@@ -470,7 +478,7 @@ export class PuttWorld {
       flag.position.set(hole.cup[0], FELT_Y + 2.0, hole.cup[1] + 0.32);
       this.flag = flag;
     }
-    const tee = add(new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), std('#e9eef2', 0.6)));
+    const tee = add(new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), std('#e9eef2', 0.6)));
     tee.rotation.x = -Math.PI / 2;
     tee.position.set(hole.tee[0], FELT_Y + 0.008, hole.tee[1]);
 
@@ -1104,7 +1112,7 @@ export class PuttWorld {
     this.pos = [p[0], p[1]];
     this.strokeT = null;
     this.ball.visible = true;
-    this.ball.position.set(p[0], FELT_Y + BALL_R, p[1]);
+    this.ball.position.set(p[0], FELT_Y + DRAW_R, p[1]);
     this.placeHound();
   }
 
@@ -1120,6 +1128,28 @@ export class PuttWorld {
   // putt (the blades, the goalie and the hydrant all run on it).
   phase() {
     return frac(this.clock / CYCLE);
+  }
+
+  // A tunnel's way out: the end of a hollow log, open toward dir (radians,
+  // atan2(x, z) like every angle here), the ball's spot at its mouth.
+  private tunnelEnd([x, z]: [number, number], dir: number) {
+    const g = new THREE.Group();
+    const len = 0.8;
+    const r = 0.36;
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 18, 1, true, Math.PI / 2, Math.PI), std('#7a5230', 0.9));
+    log.material.side = THREE.DoubleSide;
+    log.rotation.x = Math.PI / 2;
+    log.position.z = -len / 2;
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 8, 18, Math.PI), std('#5b3b20', 0.9));
+    const back = new THREE.Mesh(new THREE.CircleGeometry(r, 18, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#1a120c' }));
+    back.position.z = -len + 0.02;
+    g.add(log, lip, back);
+    g.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+    });
+    g.position.set(x, FELT_Y, z);
+    g.rotation.y = dir;
+    return g;
   }
 
   // Can the ball see this spot, with no rail in the way?
@@ -1242,7 +1272,7 @@ export class PuttWorld {
 
   toScreen(x: number, z: number): [number, number] | null {
     if (!this.camera) return null;
-    const v = new THREE.Vector3(x, FELT_Y + BALL_R, z).project(this.camera);
+    const v = new THREE.Vector3(x, FELT_Y + DRAW_R, z).project(this.camera);
     return [v.x, v.y];
   }
 
@@ -1364,7 +1394,7 @@ export class PuttWorld {
     const p = this.play;
     if (this.sinking > 0) {
       this.sinking = Math.max(0, this.sinking - dt);
-      this.ball.position.y = FELT_Y + BALL_R - (1 - this.sinking / 0.4) * 0.5;
+      this.ball.position.y = FELT_Y + DRAW_R - (1 - this.sinking / 0.4) * 0.5;
       if (this.sinking === 0) {
         this.ball.visible = false;
         this.onEvent({ type: 'done', outcome: 'holed' });
@@ -1373,7 +1403,7 @@ export class PuttWorld {
     }
     if (this.splash > 0) {
       this.splash = Math.max(0, this.splash - dt);
-      this.ball.position.y = FELT_Y + BALL_R - Math.min(1, (0.9 - this.splash) / 0.3) * 0.4;
+      this.ball.position.y = FELT_Y + DRAW_R - Math.min(1, (0.9 - this.splash) / 0.3) * 0.4;
       if (this.splash === 0) {
         // Back where it was hit from.
         this.setBall(this.pos);
@@ -1396,7 +1426,7 @@ export class PuttWorld {
     }
     if (f >= last) {
       const [x, z] = p.path[last];
-      this.ball.position.set(x, FELT_Y + BALL_R, z);
+      this.ball.position.set(x, FELT_Y + DRAW_R, z);
       this.play = null;
       if (p.outcome === 'holed') {
         this.pos = [x, z];
@@ -1428,9 +1458,9 @@ export class PuttWorld {
         up = 4 * fl.h * u * (1 - u);
       }
     }
-    this.ball.position.set(x, FELT_Y + BALL_R + up, z);
+    this.ball.position.set(x, FELT_Y + DRAW_R + up, z);
     if (!inTunnel && moved > 0) {
-      this.ball.rotation.x += moved / BALL_R;
+      this.ball.rotation.x += moved / DRAW_R;
     }
   }
 
