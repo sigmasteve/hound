@@ -26,6 +26,7 @@ import type { HoundOutfit } from './outfit';
 import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
 import { cachedYardGlobals, getYardGlobals, markYardGlobalOpened, noteYardGlobal, onYardGlobals, pickYardGlobal, type YardGlobal } from './yardGlobals';
 import { GlobalYardSheet } from './GlobalYardSheet';
+import { useSniffLeads } from '../dailySniff/sniffLead';
 import { kindShort } from '../data/challengeIcons';
 import type { ChallengeKind } from '../data/sampleData';
 import { CHIPS, CHIP_H, QUIET, TAG_H, chipHeight, compact, layoutLabels, shortName, standingLabels, type Box } from './yardLabels';
@@ -57,8 +58,9 @@ export interface YardRing {
   // A tap opens where it's done (Goals, Fasting, Move); a hold its shortcuts.
   onPress?: () => void;
   onHold?: () => void;
-  // A streak inside the ring (fasting's, from 2 days), a flame over the
-  // number: the bar stays one row so the trees show (Steve, Dec 2026).
+  // A streak inside the ring (fasting's, from 2 days), a moon over the
+  // number: the bar stays one row so the trees show (Steve, Dec 2026). Not a
+  // flame: the top bar's 🔥 is the Hound streak, and two flames read as one.
   streak?: number;
 }
 
@@ -384,6 +386,10 @@ export function TodayYard(p: TodayYardProps) {
   };
 
   // The one action.
+  const paperLeads = useSniffLeads(!!p.paper);
+  const paperAction: Action | null = p.paper
+    ? { key: 'paper', title: 'Today’s trivia is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') }
+    : null;
   const action: Action | null = (() => {
     const n = p.needs[0];
     if (n) {
@@ -396,9 +402,10 @@ export function TodayYard(p: TodayYardProps) {
       };
     }
     if (p.streakRisk) return { key: 'streak', ...p.streakRisk };
-    // Today's paper, until it's read: the day's one click (a friend's or a
-    // pair request above still wins).
-    if (p.paper) return { key: 'paper', title: 'Today’s trivia is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') };
+    // Today's paper, until it's read, leads for the day's first two loads of
+    // Today (a friend's or a pair request above still wins); after that it
+    // waits behind whatever is pressing (`useSniffLeads`).
+    if (paperAction && paperLeads) return paperAction;
     const cand = (k: string, forced: boolean): Action | null => {
       if (k === 'games') {
         if (p.turns > 0)
@@ -428,10 +435,13 @@ export function TodayYard(p: TodayYardProps) {
       const a = cand(last, true);
       if (a) return a;
     }
-    for (const k of ['pair', 'hound', 'board']) {
+    for (const k of ['pair', 'hound']) {
       const a = cand(k, false);
       if (a) return a;
     }
+    if (paperAction) return paperAction;
+    const a = cand('board', false);
+    if (a) return a;
     return null;
   })();
 
@@ -679,7 +689,7 @@ function Ring({ frac, color, track, streak, ink }: { frac: number; color: string
       {streak ? (
         <>
           <SvgText x={s / 2} y={14} fontSize={8} textAnchor="middle">
-            🔥
+            🌙
           </SvgText>
           <SvgText x={s / 2} y={23.5} fontSize={streak >= 100 ? 7.5 : 9} fontWeight="700" fill={ink} textAnchor="middle">
             {streak}

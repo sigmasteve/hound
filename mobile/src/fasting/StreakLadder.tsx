@@ -318,7 +318,8 @@ export function shareStreakMoment(m: StreakMoment): void {
 export function streakPillText(streak: number, c: FastingConfig): string | null {
   if (streak < 2) return null;
   const next = nextStreakBonus(streak, c);
-  return next ? `🔥 ${streak} · ${next.at - streak} to +${next.bones.toLocaleString()}` : `🔥 ${streak}`;
+  // A moon, not a flame: the top bar's flame is the Hound streak (0458).
+  return next ? `🌙 ${streak} · ${next.at - streak} to +${next.bones.toLocaleString()}` : `🌙 ${streak}`;
 }
 
 export function StreakPill({ text, onPress }: { text: string; onPress: () => void }) {

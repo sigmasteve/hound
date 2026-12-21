@@ -30,7 +30,9 @@ export function freezeEarnLine(s: HoundStreak): string {
   const parts: string[] = [];
   if (s.freezeDays > 0) parts.push(`every ${s.freezeDays} days you keep your streak`);
   if (s.freezeMove > 0) parts.push(`every ${n(s.freezeMove)} Move points`);
-  return parts.length ? `Earn one ${parts.join(', and ')}.` : 'Freezes are off right now.';
+  // Every number is Admin's (hound_streak_config), so the words follow it.
+  const hold = s.freezeMax > 0 ? ` You can hold ${s.freezeMax}.` : '';
+  return parts.length ? `Earn one ${parts.join(', and one ')}.${hold}` : 'Freezes are off right now.';
 }
 
 export function HoundStreakSheet({

@@ -1501,7 +1501,11 @@ habit"). All `sniff_config`, Admin's; `enabled` is on.
 - Where it shows: a rolled newspaper on the yard's front lawn by the heart
   (`PAPER_AT`, 2D `AT.paper`, key 'paper'), its label always on while unread,
   outside the 4-label cap, and "Read it" as the action under the yard (a friend
-  or pair request still wins); first in Classic's Your games row (`paper` on
+  or pair request still wins) for the day's first two loads of Today
+  (`dailySniff/sniffLead.ts`, `SNIFF_LEAD_LOADS`, kept on the phone; Steve, Dec
+  2026: "only the first or second time Today loads up, after that it should be
+  whatever is pressing"), then after turns, training, a pair's turn and a
+  hungry hound; first in Classic's Your games row (`paper` on
   YourGamesCard, an orange dot); the Hound tab's Kennel chips. Read, it's gone
   till tomorrow (`useDailySniff`'s `unread`, `sniffChanged`); never a pile of
   old papers. Push data type 'daily_sniff' opens it.
@@ -2219,7 +2223,8 @@ passed, the next lit, what's left; a free miss that held it), "Today's fast:
 23 Bones at 16 h" under it, All › for every stop and the multiplier, and a
 milestone reached is a moment over Fasting once (`fasting_milestones`,
 `my_fasting_streak`'s `moment`, Share). Today: a pill under Your day's
-Fasting ring from a 2-day streak ("🔥 5 · 2 to +100", `streakPillText`),
+Fasting ring from a 2-day streak ("🌙 5 · 2 to +100", `streakPillText`; a moon, since
+the top bar's flame is the Hound streak),
 opening the ladder (`Fasting: { ladder: true }`). The night-before nudge is a
 phone notification with the fasting reminders (`fasting-streak`, 30 minutes
 before your usual start, only when the next fast reaches a stop that pays).
@@ -2810,7 +2815,7 @@ play table, `hound_streak_on_play`: a new game's play table gets the trigger
 too). Opening the app or feeding the hound doesn't count. Days are marked in
 `hound_streak_days` and settled day by day (`hound_streak_settle`, as
 `hound_streak_state` is read): a miss uses a freeze by itself, else the streak
-breaks. Freezes are earned, never bought: one every `freeze_days` (7) days kept
+breaks. Freezes are earned, never bought (the welcome and the sheet say how, from Admin's numbers, as every streak line does): one every `freeze_days` (7) days kept
 and one every `freeze_move` (50,000) Move points, up to `freeze_max` (2).
 Stops (`stops`, then every `stop_every` days) pay Bones once each, with a moment
 over Today. It replaces the goal streak (0099) and the login streak (0070): their
@@ -3341,7 +3346,7 @@ section (only Training's ask to pick a race, `inYard`); those are Classic's.
 Each ring in the glass bar opens where it's done in one tap (Steps the Goals
 sheet, Fasting and Move their screens) and holds for its shortcuts, as Classic's
 rings do (Steve, Dec 2026: "there's 2 clicks when it can be 1 to get to the
-details"; `YardRing.onPress` / `onHold`; the Fasting ring holds the fasting streak inside it, a flame over the number, so the bar stays one row and the trees show, `YardRing.streak`); the bar between them opens Your day.
+details"; `YardRing.onPress` / `onHold`; the Fasting ring holds the fasting streak inside it, a moon over the number (not a flame: that's the Hound streak's), so the bar stays one row and the trees show, `YardRing.streak`); the bar between them opens Your day.
 Labels never go above the glass bar's bottom (`hudBottom`), and never cover
 another label or a thing (the tags too: each moves to the nearest spot clear of
 the ones before it) (Steve, Dec 2026: "so they appear without overwritting,
