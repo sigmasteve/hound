@@ -34,6 +34,28 @@ export interface AutoState {
   autoPausedAt?: number | null;
   // The last fix seen, for a speed when the GPS gives none.
   lastFix?: { at: number; lat: number; lng: number } | null;
+  // The fixes of the last several seconds, to tell ground covered from GPS
+  // drift when the GPS's own speed reads slow (a fix a second is too close to
+  // the last to tell).
+  trail?: { at: number; lat: number; lng: number }[];
+}
+
+// How far back the trail goes, and how far back a fix must be to measure from.
+export const TRAIL_MS = 12000;
+const MEASURE_MS = 4000;
+
+// The trail with this fix added and old ones dropped.
+export function nextTrail(trail: AutoState['trail'], p: { at: number; lat: number; lng: number }): { at: number; lat: number; lng: number }[] {
+  const out = (trail ?? []).filter((f) => p.at - f.at <= TRAIL_MS && f.at < p.at);
+  out.push({ at: p.at, lat: p.lat, lng: p.lng });
+  return out;
+}
+
+// The fix to measure ground covered from: the latest at least MEASURE_MS
+// before this one, else the last fix.
+function measureFrom(r: AutoState, at: number): { at: number; lat: number; lng: number } | null | undefined {
+  const old = (r.trail ?? []).filter((f) => at - f.at >= MEASURE_MS);
+  return old.length ? old[old.length - 1] : r.lastFix;
 }
 
 // When the stop going on now began, or null while moving (or paused by hand,
@@ -69,9 +91,12 @@ export type AutoStep =
 // One fix: whether it's moving, and whether it starts or ends a stop.
 // `resumedFrom` is the stop's start when this fix ends one; `pausedFrom` the
 // stop's start when this fix is the one that notices it.
-export function autoStep(r: AutoState, p: RoutePoint): AutoStep {
-  const v = fixSpeed(r.lastFix, p, r.kind);
-  if (v >= MOVE_SPEED[r.kind]) {
+// `stepping` is the step counter saying you're walking (stepMotion.ts): then
+// it's moving whatever the GPS says (Steve, Dec 2026: auto-paused for a
+// minute of walking while the steps went up).
+export function autoStep(r: AutoState, p: RoutePoint, stepping = false): AutoStep {
+  const v = fixSpeed(measureFrom(r, p.at), p, r.kind);
+  if (v >= MOVE_SPEED[r.kind] || stepping) {
     if (r.autoPausedAt != null) {
       // A stop a still fix noticed ends here.
       return { kind: 'move', resumedFrom: p.at > r.autoPausedAt ? r.autoPausedAt : null };
@@ -79,7 +104,7 @@ export function autoStep(r: AutoState, p: RoutePoint): AutoStep {
     // No still fix in between: only a gap between deliveries. It was a stop
     // only if you covered the ground slower than moving pace (stood with a
     // phone that sends nothing while still); else it's all time and distance.
-    if (r.lastMoveAt != null && p.at - r.lastMoveAt > STOP_MS && r.lastFix) {
+    if (!stepping && r.lastMoveAt != null && p.at - r.lastMoveAt > STOP_MS && r.lastFix) {
       const secs = (p.at - r.lastFix.at) / 1000;
       const across = secs > 0 ? metersBetween(r.lastFix, p) / secs : 0;
       if (across < MOVE_SPEED[r.kind]) return { kind: 'move', resumedFrom: r.lastMoveAt + STOP_MS };

@@ -2428,7 +2428,7 @@ top of Move, which becomes "Your walk is recording" while one is going).
   moving speed across 4 s or more) counts as moving (`fixSpeed`). The climb
   counts a smoothed altitude (`altSmooth` in track.ts, a fifth of the way a fix,
   jumps over 40 m skipped) past the 3 m band, so a fix a second's wobble
-  doesn't add up. A two-note chime down and up and a buzz
+  doesn't add up. The step counter decides too (`record/stepMotion.ts`; Steve, Dec 2026, a recording of a walk stuck on Auto-paused while its steps rose): 8 steps in the last 10 s is moving whatever the GPS says, a stop walked right through is taken back (time and distance), and Record checks it every 4 s, so no fix at all still keeps the clock running; a slow GPS speed is checked against ground covered over 4 s or more (`trail`), not the last fix. A two-note chime down and up and a buzz
   (`autoPauseCue.ts`, `assets/sounds/auto_pause.m4a` / `auto_resume.m4a` from
   `make_pace_sounds.py`, muted with the pace pings), and from 1.4.0 the words
   too, "Run paused" / "Run resumed" (Walk, Hike, Ride), for a pause by hand as

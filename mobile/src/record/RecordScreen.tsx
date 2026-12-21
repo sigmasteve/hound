@@ -11,6 +11,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
 import { HAS_HEALTH_WRITE } from '../health/nativeBuild';
 import { packFunModules, pedometerStepsSince } from '../packFun/packFunSensors';
+import { watchRecordingSteps } from './stepMotion';
 import { RouteMap } from './RouteMap';
 import { useRouteHound } from './RecordingCard';
 import { climbText, clock, metersToMiles, mileSplits, paceText, type RecordKind } from './track';
@@ -25,6 +26,7 @@ import {
   pauseRecording,
   resumeRecording,
   setRecordingAutoPause,
+  checkStepsMoving,
   type ActiveRecording,
   type FinishedRecording,
 } from './recorder';
@@ -248,6 +250,16 @@ function Recording({
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  // Auto-pause asks the step counter too (stepMotion.ts): steps going up mean
+  // you're moving even when the GPS sends nothing or reads still.
+  useEffect(() => {
+    if (r.kind === 'ride' || !r.autoPause) return;
+    watchRecordingSteps();
+    const t = setInterval(() => {
+      checkStepsMoving().catch(() => {});
+    }, 4000);
+    return () => clearInterval(t);
+  }, [r.kind, r.autoPause]);
   // Steps so far (iPhone's step counter keeps them for the whole walk).
   useEffect(() => {
     if (r.kind === 'ride') return;
