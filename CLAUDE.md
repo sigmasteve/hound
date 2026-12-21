@@ -1264,8 +1264,8 @@ surface.
 
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
-own 3D runner, not a challenge: always open, from the Kennel (a row under
-its header) on a 1.3.0 build (`HAS_3D`) while Admin's "Fetch Trail is open" is on (`fetch_config.enabled`, `useFetchTrailState`; staging and production alike, Steve, Dec 2026: "use the admin switch"; off hides it and `fetch_run_start` refuses). Three lanes seen from
+own 3D runner, not a challenge: always open, from the Kennel (a tile in the
+games row under its scene) on a 1.3.0 build (`HAS_3D`) while Admin's "Fetch Trail is open" is on (`fetch_config.enabled`, `useFetchTrailState`; staging and production alike, Steve, Dec 2026: "use the admin switch"; off hides it and `fetch_run_start` refuses). Three lanes seen from
 behind your hound in its Kennel look (`houndLookOf`; the model, `buildHound`, is slim with a chest, haunches, its head up on a neck so it shows over the back, hanging or perky ears, a curled tail, and eyes, nose and brows for the shop's preview: a tester found it "too round" with "no eyes", Dec 2026): swipe for a lane (or
 tilt, `expo-sensors`; its Tilt switch shows before and after a run, hidden while running: Steve's daughter's arm kept touching it on an iPad), up or tap to jump logs (birch, pale with dark marks, moss and an outline, so they don't vanish into a brown trail behind a brown hound: Steve, Dec 2026; `logObj`; tap again in the air for a double jump, with a twirl: one a jump, up to about 1.56 m, so bushes, now 1.6 m to match how they're drawn, still need going round or Spring paws; a tap just before landing jumps on landing; Steve's daughter, Dec 2026: "you can't double jump and she crashes"), go round bushes, grab
 treats (gold bones that glow and bob, half as big again, so they read at speed), a stick every 200 m. While running, the trail takes most of the screen (the camera a little higher and further back, looking further ahead), the gear you have is buttons on it, and messages fade after about 2 s; at a crash the Golden Bone card sits under the trail, so what tripped you stays in view (a tester's video, Dec 2026). A pause button (bottom left; Steve: "Can we add a pause button?") holds the world still (`TrailWorld.pause`: no time, gear, chase or input), with Resume (a 3-2-1) and End run; leaving Hound mid-run pauses it. `trailWorld.ts` is the plain three.js world
@@ -1350,7 +1350,7 @@ passed. This is a social/fitness with friends app - so each thing needs to add
 community based elements throughout"; the "Bone Pile in 3D" row of
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "build it as drawn"; `src/bonePile/`)
 is your hound's own tile game, like Fetch Trail: always open from the Kennel (a
-row under Fetch Trail's) on a 1.3.0 build (`HAS_3D`) while Admin's "Bone Pile is
+tile beside Fetch Trail's) on a 1.3.0 build (`HAS_3D`) while Admin's "Bone Pile is
 open" is on (`bone_config.enabled`, `useBonePileOpen`). 144 tiles in a hound
 shape (`bone_layout`: the doghouse, the bone, the paw, a new one each day); tap
 two free tiles that match (free: nothing on it and one side open; `isFree` in
@@ -1429,6 +1429,19 @@ No screenshots or screen recordings of a pile from 1.4.0
 is on screen, behind `HAS_SCREEN_GUARD`, a lazy require): iPhone from iOS 13,
 Android's secure flag.
 
+## The Kennel's page
+
+Your hound first (Steve, Dec 2026: "the games pushes the view down"; Ken1-3 on
+the design canvas): the header (back, the hound's name and rank, Bones, the
+house; your own avatar is in the hound's sheet and Hound → Your look, not the
+header), then the scene, then the games as one row of tiles under it (Fetch
+Trail, Bone Pile, Pup Up where each is open: an icon and a name, a gold +25
+while its daily play Bones wait), then the sticky tabs. On the scene the place
+switch (Yard, Park, Porch, Room) is a small pill top left, in the sky, the mood
+chip bottom left and Fed / Feed a small chip bottom right, so none sit on the
+sun, the hound or the props along the bottom. A new hound game joins the games
+row.
+
 ## Pup Up
 
 Pup Up (0449; Steve's youngest daughter, Dec 2026: "a 2048-style game inside of
@@ -1455,7 +1468,7 @@ today's board, who you passed (`pup_pass` push), Wave, Dare (`board_push` kinds
 `pup_*`, data type 'pup_up'). Who sees it: a 1.3.0 build (`HAS_3D`), and either
 `pup_config.enabled` (off to start) or the person on `pup_testers` (admins
 always); the server's `pup_state.can_play` decides (`usePupUpOpen`). Ways in:
-the Kennel's row, the Hound tab, a fourth tile in Today's "Your hound" row, and
+the Kennel's games row, the Hound tab, a fourth tile in Today's "Your hound" row, and
 a toy box at the front of the yard (3D and 2D, no label, a glow while its daily
 Bones wait; key 'toys'). Admin → Overview → Hound → Pup Up (`PupUpAdminCard`,
 `admin_pup_overview`, `admin_set_pup_tester`, `admin_set_pup_config`): testers
