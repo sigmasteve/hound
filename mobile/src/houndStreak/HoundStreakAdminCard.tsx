@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getStreakAdmin, setStreakAdmin, type StreakAdmin } from './houndStreakApi';
 
-// One Hound streak (0457) on Admin → Overview → Status: who has one and how
+// One Hound streak (0458) on Admin → Overview → Status: who has one and how
 // long, how days are kept, freezes earned and used, the launch's count-back,
 // the 7 PM push, the Bones paid, and the numbers to change.
 
@@ -67,7 +67,7 @@ export function HoundStreakAdminCard({ onLoaded }: { onLoaded?: (o: StreakAdmin)
     }
   };
 
-  if (err && !o) return <Text style={styles.err}>{err.includes('admin_hound_streak') ? 'Run 0457 first.' : err}</Text>;
+  if (err && !o) return <Text style={styles.err}>{err.includes('admin_hound_streak') ? 'Run 0458 first.' : err}</Text>;
   if (!o) return <ActivityIndicator color={colors.accent} />;
   const c = o.config;
 

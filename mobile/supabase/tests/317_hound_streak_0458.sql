@@ -1,4 +1,4 @@
--- 0457: one Hound streak. Counting back at the first read, today kept by Move
+-- 0458: one Hound streak. Counting back at the first read, today kept by Move
 -- points or a game, a stop paid once, a missed day covered by a freeze or
 -- breaking it, freezes earned by days and by Move points, the goal streak
 -- carried over with its shields, the moments cleared, the push job, and Admin

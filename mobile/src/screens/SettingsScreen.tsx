@@ -454,7 +454,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       setSavingRivalryPush(false);
     }
   };
-  // The Hound streak (0457): the 7 PM reminder while today isn't kept.
+  // The Hound streak (0458): the 7 PM reminder while today isn't kept.
   const [streakPushEnabled, setStreakPushEnabledState] = useState<boolean | null>(null);
   const [savingStreakPush, setSavingStreakPush] = useState(false);
   useFocusEffect(

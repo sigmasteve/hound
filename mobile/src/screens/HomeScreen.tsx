@@ -1663,7 +1663,7 @@ export function HomeScreen({
   const [yearRecap, setYearRecap] = useState<YearRecapState | null>(null);
   const [yearPopup, setYearPopup] = useState(false);
   const yearPopupShown = useRef(false);
-  // The Hound streak (0457): the top bar has its number; Today has its
+  // The Hound streak (0458): the top bar has its number; Today has its
   // moments (a stop, the launch), its evening action and Needs you's row.
   const { streak: houndStreak } = useHoundStreak(user?.id);
   const [streakMoment, setStreakMoment] = useState<'stop' | 'launch' | null>(null);
@@ -4296,7 +4296,7 @@ export function HomeScreen({
             const yourDay = (
               <YourDayCard
                 progress={goalProgress}
-                // The goal streak is retired (0457): the Hound streak is in the top bar.
+                // The goal streak is retired (0458): the Hound streak is in the top bar.
                 streak={null}
                 steps={snap ? snap.stepsToday : null}
                 workouts={workoutsToday}
@@ -4894,7 +4894,7 @@ export function HomeScreen({
               : undefined
           }
           progress={goalProgress}
-          // The goal streak and its shields are retired (0457): freezes are earned.
+          // The goal streak and its shields are retired (0458): freezes are earned.
           streak={null}
           currencyName={currencyName}
           onBuyShield={null}

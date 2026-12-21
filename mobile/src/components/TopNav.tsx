@@ -69,7 +69,7 @@ export function TopNav({
   const [bones, setBones] = useState<number | null>(null);
   const lastBones = useRef<number | null>(null);
   const pop = useRef(new Animated.Value(0)).current;
-  // The Hound streak (0457): the third part of the chip, on every tab.
+  // The Hound streak (0458): the third part of the chip, on every tab.
   const { streak } = useHoundStreak(user?.id);
   const [streakSheet, setStreakSheet] = useState<'streak' | 'freeze' | null>(null);
   useEffect(() => onOpenStreakSheet(() => setStreakSheet('streak')), []);

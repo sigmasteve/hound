@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-// One Hound streak (0457): a day counts with any one of the day's Move points
+// One Hound streak (0458): a day counts with any one of the day's Move points
 // floor, a fast finished or a play in any game; freezes are earned, never
 // bought. The server marks, settles and pays; the phone only shows it.
 
@@ -49,7 +49,7 @@ const OFF: HoundStreak = {
 export async function getHoundStreak(): Promise<HoundStreak> {
   const { data, error } = await client().rpc('hound_streak_state');
   if (error) {
-    // A server without 0457 has no streak: the bar just goes without it.
+    // A server without 0458 has no streak: the bar just goes without it.
     if (/hound_streak_state/.test(error.message)) return OFF;
     throw new Error(error.message);
   }
@@ -123,7 +123,7 @@ export async function setStreakAdmin(p: Partial<StreakAdmin['config']>): Promise
   return data as StreakAdmin;
 }
 
-// Settings → Notifications → Hound streak (0457): the 7 PM reminder.
+// Settings → Notifications → Hound streak (0458): the 7 PM reminder.
 export async function getStreakPushEnabled(userId: string): Promise<boolean | null> {
   if (!supabase) return null;
   const { data, error } = await supabase

@@ -138,7 +138,7 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   if (data.type === 'rivalry' && typeof data.rivalryId === 'string') return () => ['Rivalry', { rivalryId: data.rivalryId }];
   // Ideas for Hound (0438): an idea you hearted shipped; its card on the board.
   if (data.type === 'ideas') return () => ['Ideas', typeof data.idea_id === 'string' ? { ideaId: data.idea_id } : undefined];
-  // The Hound streak (0457): today isn't kept yet. Today, with the streak's sheet open.
+  // The Hound streak (0458): today isn't kept yet. Today, with the streak's sheet open.
   if (data.type === 'hound_streak') return () => ['Main', { tab: 'home' }];
   // Pair streaks (0439): asked to pair up, your turn, or a streak ending tonight.
   if (data.type === 'pair') return () => ['PairStreaks', undefined];

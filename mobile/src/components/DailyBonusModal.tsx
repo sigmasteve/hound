@@ -29,7 +29,7 @@ export function DailyBonusModal({
   // Both straight from claim_daily_bonus — the amounts are
   // admin-configurable (daily_bonus_config), never hardcoded here.
   nextBonus: number;
-  // Kept for callers; the 7th-day bonus is retired (0457).
+  // Kept for callers; the 7th-day bonus is retired (0458).
   weeklyBonus?: number;
   currencyName: string;
   onClose: () => void;
@@ -78,7 +78,7 @@ export function DailyBonusModal({
           <Text style={styles.amount}>
             +{bonesAwarded} {currencyName}
           </Text>
-          {/* The login streak is part of the Hound streak now (0457): the
+          {/* The login streak is part of the Hound streak now (0458): the
               bonus is the same every day and the streak lives in the top bar. */}
           <Text style={styles.footNote}>
             Tomorrow: +{nextBonus} {currencyName}

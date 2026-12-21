@@ -754,7 +754,7 @@ begin
   if caller is null then
     raise exception 'Sign in to do that.';
   end if;
-  -- Retired with the goal streak (0457): the Hound streak earns its freezes.
+  -- Retired with the goal streak (0458): the Hound streak earns its freezes.
   if coalesce((select c.enabled from public.hound_streak_config c where c.id), false) then
     raise exception 'Streak Shields are retired: your Hound streak earns freezes on its own. Update Hound to see it.';
   end if;

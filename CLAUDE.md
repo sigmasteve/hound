@@ -2799,7 +2799,7 @@ For 2027, move the config's year and dates on.
 
 ## One Hound streak
 
-The Hound streak (0457; Steve, Dec 2026: "I like what is mocked up, including a
+The Hound streak (0458; Steve, Dec 2026: "I like what is mocked up, including a
 turn in any game. Retire goal and login streak, and migrate it to new Hound
 streak. Have to explain what a freeze is ... every 7 days to start and
 admin-configurable ... 50,000 move points"; HS1-HS7 on the design canvas;

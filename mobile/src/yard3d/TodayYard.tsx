@@ -107,7 +107,7 @@ export interface TodayYardProps {
   // with its chip and, as the action, "Read it" (Steve, Dec 2026: "a prompt on
   // the Yard ... once the turn is done, it goes away").
   paper?: { onOpen: () => void } | null;
-  // The Hound streak not kept yet, in the evening (0457, HS2): the action
+  // The Hound streak not kept yet, in the evening (0458, HS2): the action
   // after a request, before everything else.
   streakRisk?: { title: string; sub: string; label: string; onPress: () => void } | null;
   // Open a thing: the screen shows its section (day, games, hound, board) or
