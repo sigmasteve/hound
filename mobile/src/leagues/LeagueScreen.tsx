@@ -10,9 +10,11 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { sectionColor } from '../home/sections';
 import { ACT_ORANGE } from '../games/JoinRows';
 import { flagOf } from '../regional/countries';
+import { useAuth } from '../auth/AuthContext';
 import { LeagueMomentBody } from './LeagueMoment';
 import {
   TIERS,
+  adminLeagueTier,
   daysLeftLine,
   gapLine,
   getLeague,
@@ -23,12 +25,15 @@ import {
   type League,
   type LeagueRow,
   type LeagueState,
+  type TierView,
 } from './leaguesApi';
 
 // Your league this week (0440; Back3 on the design canvas): the tier, the
 // week and the days left, the people moving up and down, you among them, and
 // the Move points to the next thing worth reaching. Then the five tiers, how
 // it works and your last weeks. Record a walk is pinned at the bottom.
+// An admin can tap a tier (0451) to see every league of it this week, its
+// people and who's moving; "Your league" goes back.
 
 export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'rank' | 'push'; onBack: () => void; onRecord: () => void }) {
   const { colors, mode, text } = useTheme();
@@ -37,6 +42,17 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
   const [err, setErr] = useState<string | null>(null);
   const [how, setHow] = useState(false);
   const [moment, setMoment] = useState<League['moment']>(null);
+  const { user } = useAuth();
+  const isAdmin = !!user?.isAdmin;
+  const [viewTier, setViewTier] = useState<number | null>(null);
+  const [tierView, setTierView] = useState<TierView | null | 'error'>(null);
+  const openTier = useCallback((tier: number) => {
+    setViewTier(tier);
+    setTierView(null);
+    adminLeagueTier(tier)
+      .then(setTierView)
+      .catch(() => setTierView('error'));
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -85,16 +101,31 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
               </View>
             </View>
 
-            <Ladder tier={state.tier} styles={styles} colors={colors} />
+            <Ladder tier={viewTier ?? state.tier} mine={state.tier} onTap={isAdmin ? openTier : undefined} styles={styles} colors={colors} />
 
-            {state.gap && (
-              <View style={[styles.gap, { borderColor: withAlpha(ACT_ORANGE, 0.5) }]}>
-                <Text style={styles.gapText}>{gapLine(state)}</Text>
-                {state.gap.walk ? <Text style={styles.sub}>{state.gap.walk}</Text> : null}
-              </View>
+            {viewTier !== null ? (
+              <TierPanel
+                tier={viewTier}
+                view={tierView}
+                onBack={() => {
+                  setViewTier(null);
+                  setTierView(null);
+                }}
+                styles={styles}
+                colors={colors}
+              />
+            ) : (
+              <>
+                {state.gap && (
+                  <View style={[styles.gap, { borderColor: withAlpha(ACT_ORANGE, 0.5) }]}>
+                    <Text style={styles.gapText}>{gapLine(state)}</Text>
+                    {state.gap.walk ? <Text style={styles.sub}>{state.gap.walk}</Text> : null}
+                  </View>
+                )}
+
+                <Standings l={state} styles={styles} colors={colors} />
+              </>
             )}
-
-            <Standings l={state} styles={styles} colors={colors} />
 
             <Pressable
               onPress={() => {
@@ -160,22 +191,99 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
   );
 }
 
-function Ladder({ tier, styles, colors }: { tier: number; styles: ReturnType<typeof makeStyles>; colors: Palette }) {
+// The five tiers. For an admin each one is a button that shows that tier's
+// leagues (onTap); yours keeps a dot under it while another is showing.
+function Ladder({
+  tier,
+  mine,
+  onTap,
+  styles,
+  colors,
+}: {
+  tier: number;
+  mine: number;
+  onTap?: (tier: number) => void;
+  styles: ReturnType<typeof makeStyles>;
+  colors: Palette;
+}) {
   return (
-    <View style={styles.ladder} accessibilityLabel={`Tier ${tier} of 5`}>
-      {TIERS.map((t) => (
-        <View key={t.tier} style={[styles.rung, t.tier === tier && { backgroundColor: withAlpha(t.color, 0.2), borderColor: t.color }]}>
-          <Text style={{ fontSize: 16, opacity: t.tier === tier ? 1 : 0.55 }}>{t.emoji}</Text>
-          <Text style={[styles.rungText, { color: t.tier === tier ? colors.text : withAlpha(colors.text, 0.5) }]} numberOfLines={1}>
-            {t.name}
-          </Text>
-        </View>
-      ))}
+    <View style={styles.ladder} accessibilityLabel={`Tier ${mine} of 5`}>
+      {TIERS.map((t) => {
+        const on = t.tier === tier;
+        const inner = (
+          <>
+            <Text style={{ fontSize: 16, opacity: on ? 1 : 0.55 }}>{t.emoji}</Text>
+            <Text style={[styles.rungText, { color: on ? colors.text : withAlpha(colors.text, 0.5) }]} numberOfLines={1}>
+              {t.name}
+            </Text>
+            {onTap && t.tier === mine && tier !== mine ? <View style={[styles.mineDot, { backgroundColor: t.color }]} /> : null}
+          </>
+        );
+        const style = [styles.rung, on && { backgroundColor: withAlpha(t.color, 0.2), borderColor: t.color }];
+        return onTap ? (
+          <Pressable key={t.tier} onPress={() => onTap(t.tier)} style={style} accessibilityRole="button" accessibilityLabel={`See ${t.name}`}>
+            {inner}
+          </Pressable>
+        ) : (
+          <View key={t.tier} style={style}>
+            {inner}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-function Standings({ l, styles, colors }: { l: League; styles: ReturnType<typeof makeStyles>; colors: Palette }) {
+// Admin: a tier's leagues this week, each in the same rows as your own.
+function TierPanel({
+  tier,
+  view,
+  onBack,
+  styles,
+  colors,
+}: {
+  tier: number;
+  view: TierView | null | 'error';
+  onBack: () => void;
+  styles: ReturnType<typeof makeStyles>;
+  colors: Palette;
+}) {
+  const t = tierOf(tier);
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={styles.adminHead}>
+        <Text style={[styles.foldTitle, { flex: 1 }]}>
+          {t.emoji} {t.name} this week
+          {view && view !== 'error' ? ` · ${view.people} ${view.people === 1 ? 'person' : 'people'}` : ''}
+        </Text>
+        <Pressable onPress={onBack} style={styles.backChip} accessibilityRole="button">
+          <Text style={styles.backChipText}>Your league</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.sub}>Admin view</Text>
+      {view === null ? (
+        <ActivityIndicator color={colors.accent} />
+      ) : view === 'error' ? (
+        <Text style={styles.err}>Couldn’t load this tier.</Text>
+      ) : view.leagues.length === 0 ? (
+        <Text style={styles.sub}>Nobody in {t.name} this week.</Text>
+      ) : (
+        view.leagues.map((l, i) => (
+          <View key={l.id} style={{ gap: 4 }}>
+            {view.leagues.length > 1 && (
+              <Text style={styles.foldTitle}>
+                League {i + 1} · {l.people} {l.people === 1 ? 'person' : 'people'}
+              </Text>
+            )}
+            <Standings l={l} styles={styles} colors={colors} />
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+function Standings({ l, styles, colors }: { l: Pick<League, 'rows' | 'people'>; styles: ReturnType<typeof makeStyles>; colors: Palette }) {
   const up = l.rows.filter((r) => r.zone === 'up');
   const mid = l.rows.filter((r) => r.zone === null);
   const down = l.rows.filter((r) => r.zone === 'down');
@@ -221,6 +329,10 @@ function makeStyles(colors: Palette, mode: string) {
     ladder: { flexDirection: 'row', gap: 6 },
     rung: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 6, borderRadius: 12, borderWidth: 1.5, borderColor: colors.divider },
     rungText: { fontSize: 10.5, fontFamily: font.headingSemibold },
+    mineDot: { width: 5, height: 5, borderRadius: 2.5, marginTop: 1 },
+    adminHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    backChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1.5, borderColor: colors.divider },
+    backChipText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     gap: { borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 4, backgroundColor: withAlpha(ACT_ORANGE, 0.08) },
     gapText: { fontSize: 15.5, lineHeight: 21, fontFamily: font.heading, color: colors.text },
     zone: { fontSize: 11.5, letterSpacing: 1, fontFamily: font.headingSemibold, marginTop: 4 },
