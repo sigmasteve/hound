@@ -93,6 +93,41 @@ end;
 $$;
 revoke execute on function public.league_settle(uuid) from public, anon, authenticated;
 
+-- Once: the first week settled moves its top 10 up, not 5 (Steve, Dec 2026:
+-- "Yes, update 0450 to 10", so Silver starts with 10; he raises Admin's "Move
+-- up each week" to 10 for the weeks after). Places 6 to 10 of each league of
+-- that week who moved and stayed are moving up, with the move-up Bones like
+-- the top 5 (the moment says so), and see the moment again. Never more than a
+-- third of a league, as league_up_n.
+do $$
+declare
+  c public.league_config;
+  wk date;
+  r record;
+begin
+  select * into c from public.league_config;
+  select min(week) into wk from public.leagues where settled_at is not null;
+  if wk is null then return; end if;
+  for r in
+    select m.user_id, m.week, m.league_id
+    from public.league_members m
+    join public.leagues l on l.id = m.league_id
+    where m.week = wk and m.result = 'stay' and m.total > 0 and l.tier < 5
+      and m.place <= least(10, greatest(1, m.people / 3))
+  loop
+    update public.league_members
+      set result = 'up', seen_at = null, pushed_at = null,
+          bones = bones + case when public.is_test_account(r.user_id) then 0 else c.bones_up end
+      where user_id = r.user_id and week = r.week;
+    if not public.is_test_account(r.user_id) and c.bones_up > 0 then
+      update public.profiles set bones_balance = bones_balance + c.bones_up where id = r.user_id;
+      insert into public.activity_events (user_id, kind, score_points, xp_points, bones_points)
+        values (r.user_id, 'league_week', 0, 0, c.bones_up);
+    end if;
+  end loop;
+end;
+$$;
+
 -- Once: the weeks already placed on the wrong tier (Week 52's first Monday).
 do $$
 declare
