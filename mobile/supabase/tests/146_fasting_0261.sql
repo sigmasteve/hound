@@ -27,7 +27,7 @@ set local role authenticated;
 select public.fasting_set_age(true);
 select is((public.my_fasting(:'today'::date) ->> 'started_any')::boolean, false, 'Before the first fast, started_any is false (no Today tile)');
 select throws_ok($$select public.fasting_start(30)$$, 'A plan is 12 to 24 hours.', 'Plans are 12 to 24 hours');
-select throws_ok($$select public.fasting_start(16, now() - interval '13 hours')$$, 'You can start a fast up to 12 hours back.', '"I stopped eating at" goes back 12 hours at most');
+select throws_ok($$select public.fasting_start(16, now() - interval '25 hours')$$, 'You can start a fast up to 24 hours back.', '"I stopped eating at" goes back 24 hours at most (0456)');
 select ok(public.fasting_start(16) ? 'fast_id', 'Ann starts a 16:8 fast');
 select throws_ok($$select public.fasting_start(16)$$, 'You''re already fasting.', 'One fast at a time');
 select is((public.my_fasting(:'today'::date) -> 'open' ->> 'goal_hours')::int, 16, 'The open fast shows with its goal');

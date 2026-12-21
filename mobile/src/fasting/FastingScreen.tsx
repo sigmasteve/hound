@@ -91,8 +91,10 @@ interface Fixing {
 
 // How far back a fast can start ("I stopped eating at…"), as the server
 // allows (fasting_begin), and the quick picks under the time.
-const MAX_BACK_MIN = 12 * 60;
-const QUICK_BACK = [0, 60, 120, 180, 240, 360, 480, 720];
+// Up to a day back (0456): a fast forgotten last night can still go in
+// the next morning.
+const MAX_BACK_MIN = 24 * 60;
+const QUICK_BACK = [0, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
 
 function agoLabel(min: number): string {
   if (min === 0) return 'Now';
@@ -103,7 +105,10 @@ function agoLabel(min: number): string {
 }
 
 function timeAgo(min: number): string {
-  return new Date(Date.now() - min * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const at = new Date(Date.now() - min * 60000);
+  const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // Past midnight back: say which day.
+  return at.toDateString() === new Date().toDateString() ? time : `${at.toLocaleDateString([], { weekday: 'short' })} ${time}`;
 }
 
 export function FastingScreen({
@@ -987,7 +992,7 @@ export function FastingScreen({
       {sheet === 'start-when' && (
         <TileSheet title="When did you stop eating?" onClose={() => setSheet(null)}>
           <TimeBack minutes={backMin} max={MAX_BACK_MIN} onChange={setBackMin} />
-          <Text style={styles.small}>Your fast counts from then, up to 12 hours back.</Text>
+          <Text style={styles.small}>Your fast counts from then, up to 24 hours back.</Text>
           <Button label={backMin === 0 ? 'Start from now' : `Start from ${timeAgo(backMin)}`} variant="primary" block onPress={() => setSheet(null)} />
         </TileSheet>
       )}
@@ -1023,7 +1028,7 @@ export function FastingScreen({
           <Text style={styles.label}>STARTED</Text>
           <FastTimePicker
             value={fixing.start}
-            min={new Date(fixing.wasStart.getTime() - 12 * 3600000)}
+            min={new Date(fixing.wasStart.getTime() - 24 * 3600000)}
             max={fixing.end ? new Date(fixing.end.getTime() - 60000) : new Date()}
             onChange={(d) => setFixing({ ...fixing, start: d })}
           />
@@ -1045,7 +1050,7 @@ export function FastingScreen({
               <Text style={styles.small}>
                 {fixing.end ? `That’s ${clockText(h)}` : `${clockText(h)} so far`}
                 {h >= fixing.goalHours ? `, past your ${fixing.goalHours} h goal.` : `, ${leftText(fixing.goalHours - h)} short of your ${fixing.goalHours} h goal.`}
-                {fixing.end ? ' Bones and your streak follow the new times.' : ' The start can go back up to 12 hours before you pressed Start.'}
+                {fixing.end ? ' Bones and your streak follow the new times.' : ' The start can go back up to 24 hours before you pressed Start.'}
               </Text>
             );
           })()}

@@ -4,6 +4,8 @@ import { fastingAt, type WidgetFasting } from '../widgets/widgetModel';
 import { DEFAULT_CONFIG, localDayKey, planLabel, type FastingConfig } from './fasting';
 import { cachedRead } from '../offline/cache';
 import { pendingItems, runOrQueue } from '../offline/outbox';
+import { Platform } from 'react-native';
+import { APP_VERSION } from '../lib/appVersion';
 
 // The client half of Fasting (0261_fasting.sql). The server keeps the
 // fasts, works out the streak and pays the Bones; the phone only asks.
@@ -209,7 +211,24 @@ export async function saveFastingSettings(s: { planHours?: number; restDays?: nu
   });
 }
 
+// A start, end or cancel that failed goes in the fasting log (0456), so
+// a fast someone says went missing can be traced. Best effort: with no
+// connection it's lost like the start was.
+function noteFailure(kind: 'start_failed' | 'end_failed' | 'cancel_failed', e: unknown): void {
+  const detail = e instanceof Error ? e.message : String(e);
+  rpc('note_fasting_event', { p_kind: kind, p_detail: detail, p_platform: Platform.OS, p_version: APP_VERSION }).catch(() => {});
+}
+
 export async function startFast(planHours: number, startedAt: Date | null, invite: string[] = []): Promise<{ fastId: string; packId: string | null }> {
+  try {
+    return await startFastNow(planHours, startedAt, invite);
+  } catch (e) {
+    noteFailure('start_failed', e);
+    throw e;
+  }
+}
+
+async function startFastNow(planHours: number, startedAt: Date | null, invite: string[]): Promise<{ fastId: string; packId: string | null }> {
   const direct = async () => {
     const d = await rpc<any>('fasting_start', {
       p_plan_hours: planHours,
@@ -247,6 +266,15 @@ export interface FastResult {
 }
 
 export async function endFast(endedAt: Date | null, now = new Date(), me: MyFasting | null = null): Promise<FastResult> {
+  try {
+    return await endFastNow(endedAt, now, me);
+  } catch (e) {
+    noteFailure('end_failed', e);
+    throw e;
+  }
+}
+
+async function endFastNow(endedAt: Date | null, now: Date, me: MyFasting | null): Promise<FastResult> {
   const end = endedAt ?? now;
   const r = await runOrQueue('fasting_end', { local_date: localDayKey(now), ended_at: end.toISOString() }, 'Your fast’s end', () =>
     rpc<any>('fasting_end', { p_local_date: localDayKey(now), p_ended_at: endedAt ? endedAt.toISOString() : null }),
@@ -295,7 +323,12 @@ export async function setFastGoal(hours: number): Promise<void> {
 }
 
 export async function cancelFast(): Promise<void> {
-  await rpc('fasting_cancel');
+  try {
+    await rpc('fasting_cancel');
+  } catch (e) {
+    noteFailure('cancel_failed', e);
+    throw e;
+  }
 }
 
 export async function setFastFeel(fastId: string, feel: string): Promise<void> {
