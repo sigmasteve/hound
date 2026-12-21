@@ -242,9 +242,9 @@ export function TodayYard(p: TodayYardProps) {
       stick: p.stick ? { glow: p.stick.glow } : null,
       pile: p.pile ? { glow: p.pile.glow } : null,
       toys: p.toys ? { glow: p.toys.glow } : null,
-      global: featured ? { prop: featured.prop, name: featuredName, glow: featuredNew } : null,
+      global: featured ? { prop: featured.prop, name: featured.name, glow: featuredNew } : null,
     }),
-    [featured?.id, featured?.prop, featuredName, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.

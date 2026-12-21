@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { SKY, YardScene, yardFocusPoint, yardLawn, yardSeason, type YardHound } from '../kennel/YardArt';
 import { HoundArt } from '../kennel/HoundArt';
-import type { YardProp } from './yardGlobals';
+import { signLines, type YardProp } from './yardGlobals';
 import type { Yard } from '../kennel/yardApi';
 import type { Box } from './yardLabels';
 import type { LabelKey, YardFacts, YardKey, YardTime } from './yardWorld';
@@ -450,15 +450,27 @@ function GlobalProp2D({ prop, name, x, y }: { prop: YardProp; name: string; x: n
         <Circle cx={x + 10} cy={y - 4} r={4} fill="#333" />
       </G>
     );
-  const label = name.length > 9 ? `${name.slice(0, 8)}…` : name;
+  // The Global's own name, on two lines when it's long (signLines).
+  const lines = signLines(name);
   return (
     <G stroke={INK} strokeWidth={1.2}>
       <Rect x={x - 12} y={y - 14} width={2.5} height={14} fill="#7a5a3a" />
       <Rect x={x + 9.5} y={y - 14} width={2.5} height={14} fill="#7a5a3a" />
       <Rect x={x - 24} y={y - 36} width={48} height={22} rx={3} fill="#fff" />
-      <SvgText x={x} y={y - 21} fill="#5a3fc0" stroke="none" fontSize={label.length > 7 ? 8 : 9.5} fontWeight="bold" textAnchor="middle">
-        {label.toUpperCase()}
-      </SvgText>
+      {lines.map((line, k) => (
+        <SvgText
+          key={k}
+          x={x}
+          y={lines.length === 1 ? y - 21 : y - 26 + k * 8}
+          fill="#5a3fc0"
+          stroke="none"
+          fontSize={Math.min(lines.length === 1 ? 9.5 : 7.5, 64 / Math.max(6, line.length))}
+          fontWeight="bold"
+          textAnchor="middle"
+        >
+          {line.toUpperCase()}
+        </SvgText>
+      ))}
     </G>
   );
 }
