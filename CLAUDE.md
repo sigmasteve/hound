@@ -3039,6 +3039,24 @@ the sample provider on a phone. Screens that show steps listen with
 page). With Hound closed, `background/backgroundSync.ts` does the same
 when the phone allows.
 
+Android reads (Dec 2026; Steve: "I have the hardest times getting syncs from
+there"): a range's days are one Health Connect call a kind
+(`aggregateGroupByPeriod` in `dayTotalsBack`, androidProvider.ts), never a call
+a day: Health Connect limits an app's calls a period and a day, and three a day
+on every sync ran a long challenge into the limit, read as 0. A refused steps
+read throws, as on iPhone, so the day isn't saved as 0; a range past Health
+Connect's 30 days is asked again for the last 30. Background reads need
+READ_HEALTH_DATA_IN_BACKGROUND (and READ_HEALTH_DATA_HISTORY for older than 30
+days): in app.json for the build after 1.4.0 (`HAS_HEALTH_BACKGROUND`, 1.4.1 or
+later), asked with the rest on connecting and once after a sync for anyone
+connected before (`backgroundAccessCheck` in appSync.ts); without it Android's
+background sync never read anything. Both need adding to the Play Console's
+Health Connect declaration. What phones' reads and background syncs did is
+counted on the phone and sent after each sync (`health/syncLog.ts`,
+`note_health_sync`, 0457): Admin → Overview → Status → Health syncs
+(`admin_health_sync_overview`). A new Health read whose refusal matters calls
+`noteReadFailed`.
+
 Writes on every open and sync stay cheap (0408, from Steve's Query
 Performance export, Dec 2026): an unchanged `profiles.time_zone` isn't
 checked, and a new one is checked with `now() at time zone` (never

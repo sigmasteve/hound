@@ -15,6 +15,9 @@ import { localDayKey } from '../goals/goals';
 import { isSupabaseConfigured, signedInUserId } from '../lib/supabase';
 import type { Challenge } from './types';
 import type { HealthProvider } from '../health/types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { flushHealthSync, noteOncePerDay } from '../health/syncLog';
+import { isFreshStart } from '../onboarding/freshStart';
 
 // Steps to every running challenge, from wherever Hound is (Steve, Nov
 // 2026). This used to run only on Today, and Main draws only the tab
@@ -90,11 +93,36 @@ export function syncAllChallenges(health: HealthProvider, opts: { challenges?: C
         .catch(() => {}),
     );
     await Promise.allSettled(work);
+    await backgroundAccessCheck(health).catch(() => {});
+    // What Health refused or failed since the last time, for Admin (0457).
+    await flushHealthSync();
   })().finally(() => {
     running = null;
     listeners.forEach((l) => l());
   });
   return running;
+}
+
+// Android, from the build after 1.4.0: whether Health Connect lets Hound read
+// with Hound closed, once a day for Admin, and for someone who connected
+// before Hound asked for it, Health Connect's own ask once (with the history
+// permission), never on the account's quiet first day.
+const BG_ASKED_KEY = 'hound.healthConnect.bgAsked';
+let bgAskedThisRun = false;
+async function backgroundAccessCheck(health: HealthProvider): Promise<void> {
+  if (!health.backgroundAccess) return;
+  const state = await health.backgroundAccess();
+  if (state === 'no_build') return;
+  if (state === 'missing' && health.requestBackgroundAccess && !bgAskedThisRun && !isFreshStart()) {
+    bgAskedThisRun = true;
+    if (!(await AsyncStorage.getItem(BG_ASKED_KEY).catch(() => '1'))) {
+      await AsyncStorage.setItem(BG_ASKED_KEY, new Date().toISOString()).catch(() => {});
+      const ok = await health.requestBackgroundAccess();
+      await noteOncePerDay('bg_access', ok ? 'granted' : 'missing');
+      return;
+    }
+  }
+  await noteOncePerDay('bg_access', state);
 }
 
 // Called after each sync, so a screen showing steps can read them again.

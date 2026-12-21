@@ -24,8 +24,9 @@ import type {
 import { appLabel, pickSessions } from './dedupeWorkouts';
 import { cleanValue, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
-import { HAS_CALORIES_WRITE, HAS_HEALTH_1_1, HAS_HEALTH_WRITE, HAS_HEART_RATE } from './nativeBuild';
+import { HAS_CALORIES_WRITE, HAS_HEALTH_1_1, HAS_HEALTH_BACKGROUND, HAS_HEALTH_WRITE, HAS_HEART_RATE } from './nativeBuild';
 import { activeKcal } from '../record/calories';
+import { noteHealthSync, noteReadFailed } from './syncLog';
 import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSourceSummary } from './dataSources';
 
 // Real Health Connect integration. Requires a custom dev client or a
@@ -48,6 +49,17 @@ const PERMISSIONS = [
   { accessType: 'read' as const, recordType: 'Distance' as const },
   { accessType: 'read' as const, recordType: 'ExerciseSession' as const },
 ];
+
+// Reading with Hound closed, and past Health Connect's 30 days (the build
+// after 1.4.0, HAS_HEALTH_BACKGROUND): asked with the rest when someone
+// connects, and once on its own for anyone connected before.
+const BACKGROUND_PERMISSIONS = [
+  { accessType: 'read' as const, recordType: 'BackgroundAccessPermission' as const },
+  { accessType: 'read' as const, recordType: 'ReadHealthDataHistory' as const },
+];
+function hasBackground(granted: readonly object[]): boolean {
+  return (granted as { recordType?: string }[]).some((g) => g.recordType === 'BackgroundAccessPermission');
+}
 
 let initialized = false;
 // Connected once Steps is allowed: Distance and Exercise are asked for too,
@@ -86,8 +98,14 @@ function daysAgoIso(days: number): string {
 // mount, before the user necessarily visited the Connect screen), not a
 // bug to crash over. Every read below falls back to an empty result
 // instead of rejecting.
-function orEmpty<T>(promise: Promise<{ records: T[] }>): Promise<{ records: T[] }> {
-  return promise.catch(() => ({ records: [] as T[] }));
+// `what` names the read for Admin's Health syncs card (0457) when a refusal
+// there matters; reads someone may never have allowed (heart rate, weight)
+// leave it out, so they don't fill the log.
+function orEmpty<T>(promise: Promise<{ records: T[] }>, what?: string): Promise<{ records: T[] }> {
+  return promise.catch((e) => {
+    if (what) noteReadFailed(what, e);
+    return { records: [] as T[] };
+  });
 }
 
 // Steps (and Distance) totals go through Health Connect's own
@@ -106,7 +124,8 @@ async function healthConnectSteps(timeRangeFilter: BetweenFilter, dataOriginFilt
   try {
     const result = await aggregateRecord({ recordType: 'Steps', timeRangeFilter, dataOriginFilter });
     return result.COUNT_TOTAL ?? 0;
-  } catch {
+  } catch (e) {
+    noteReadFailed(dataOriginFilter ? 'Steps (Samsung Health)' : 'Steps', e);
     return 0;
   }
 }
@@ -133,7 +152,8 @@ async function aggregateDistanceMi(timeRangeFilter: BetweenFilter): Promise<numb
   try {
     const result = await aggregateRecord({ recordType: 'Distance', timeRangeFilter });
     return metersToMiles(result.DISTANCE?.inMeters ?? 0);
-  } catch {
+  } catch (e) {
+    noteReadFailed('Distance', e);
     return 0;
   }
 }
@@ -151,6 +171,70 @@ const STEPS_PER_MILE = 2112;
 async function distanceMiForRange(timeRangeFilter: BetweenFilter, steps: number): Promise<number> {
   const recorded = await aggregateDistanceMi(timeRangeFilter);
   return Math.max(recorded, steps / STEPS_PER_MILE);
+}
+
+// A day's total for each local day from `start` to `end`, in one Health
+// Connect call (days sliced at local midnight, aggregated source-aware like
+// aggregateRecord). Health Connect refuses a read reaching more than 30 days
+// before Hound was first allowed in, unless it has the history permission
+// (READ_HEALTH_DATA_HISTORY, the next build), and refuses the whole range,
+// so a refused long range is asked again for the last 30 days: the days
+// before stay out (callers skip a day with nothing), the recent ones count.
+type DayTotalKind = 'Steps' | 'Distance' | 'Hydration';
+function stepsOf(r: unknown): number {
+  return Number((r as { COUNT_TOTAL?: number }).COUNT_TOTAL ?? 0);
+}
+function metersOf(r: unknown): number {
+  return Number((r as { DISTANCE?: { inMeters?: number } }).DISTANCE?.inMeters ?? 0);
+}
+async function dayTotals(
+  recordType: DayTotalKind,
+  start: Date,
+  end: string,
+  value: (result: unknown) => number,
+  dataOriginFilter?: string[],
+): Promise<Map<string, number>> {
+  const groups = await aggregateGroupByPeriod({
+    recordType,
+    timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end },
+    timeRangeSlicer: { period: 'DAYS', length: 1 },
+    dataOriginFilter,
+  });
+  const out = new Map<string, number>();
+  // A day's slice starts at local midnight ("2026-12-03T00:00").
+  for (const g of groups) {
+    const day = String(g.startTime).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) out.set(day, value(g.result));
+  }
+  return out;
+}
+const HISTORY_DAYS = 30;
+async function dayTotalsBack(
+  recordType: DayTotalKind,
+  start: Date,
+  end: string,
+  value: (result: unknown) => number,
+  dataOriginFilter?: string[],
+): Promise<Map<string, number>> {
+  const what = `${recordType} by day${dataOriginFilter ? ' (Samsung Health)' : ''}`;
+  try {
+    return await dayTotals(recordType, start, end, value, dataOriginFilter);
+  } catch (e) {
+    const recent = new Date(daysAgoIso(HISTORY_DAYS - 1));
+    if (start.getTime() >= recent.getTime()) {
+      noteReadFailed(what, e);
+      throw e;
+    }
+    try {
+      const out = await dayTotals(recordType, recent, end, value, dataOriginFilter);
+      // The days before were refused: older than Health Connect allows.
+      noteHealthSync('read_failed', 'history', what, e);
+      return out;
+    } catch (e2) {
+      noteReadFailed(what, e2);
+      throw e2;
+    }
+  }
 }
 
 export const androidHealthProvider: HealthProvider = {
@@ -191,7 +275,7 @@ export const androidHealthProvider: HealthProvider = {
   async requestAuthorization(): Promise<HealthAuthStatus> {
     try {
       if (!(await ensureInitialized())) return 'unavailable';
-      const granted = await requestPermission(PERMISSIONS);
+      const granted = await requestPermission(HAS_HEALTH_BACKGROUND ? [...PERMISSIONS, ...BACKGROUND_PERMISSIONS] : PERMISSIONS);
       return hasSteps(granted) ? 'authorized' : 'denied';
     } catch {
       return 'denied';
@@ -225,21 +309,18 @@ export const androidHealthProvider: HealthProvider = {
   },
 
   async getWeeklySteps(): Promise<DailySteps[]> {
-    await ensureInitialized();
+    const days = await androidHealthProvider.getDailyStepsSince(new Date(daysAgoIso(6))).catch(() => [] as DailyStepsWithDate[]);
+    const byDay = new Map(days.map((d) => [d.date, d.steps]));
     const out: DailySteps[] = [];
     for (let i = 6; i >= 0; i--) {
-      const start = daysAgoIso(i);
-      const endDate = new Date(start);
-      endDate.setDate(endDate.getDate() + 1);
-      const total = await aggregateStepsTotal({ operator: 'between', startTime: start, endTime: endDate.toISOString() });
+      const start = new Date(daysAgoIso(i));
       out.push({
-        date: new Date(start).toLocaleDateString(undefined, { weekday: 'short' }),
-        steps: Math.round(total),
+        date: start.toLocaleDateString(undefined, { weekday: 'short' }),
+        steps: byDay.get(dateKey(start)) ?? 0,
       });
     }
     return out;
   },
-
   async getHeartRateSeries(days: number): Promise<number[]> {
     await ensureInitialized();
     const { records } = await orEmpty(readRecords('HeartRate', {
@@ -295,7 +376,7 @@ export const androidHealthProvider: HealthProvider = {
       timeRangeFilter: { operator: 'between', startTime: daysAgoIso(30), endTime: new Date().toISOString() },
       ascendingOrder: false,
       pageSize: limit,
-    }));
+    }), 'Workouts');
     const sessions = records.slice(0, limit);
     // ExerciseSession has no distance of its own (unlike HealthKit's
     // HKWorkout, which carries its own distance statistic) — Health
@@ -353,30 +434,37 @@ export const androidHealthProvider: HealthProvider = {
     }));
   },
 
+  // One Health Connect call a kind for the whole range (Dec 2026): it was
+  // three a day (steps, Samsung's steps, distance), one after another, on
+  // every open and every 10 minutes, so a 30-day challenge was about 90 and
+  // a year's Extended distance over 1,000. Health Connect limits an app's
+  // calls in a period and a day, and a refused call read as 0 steps. Now a
+  // refused steps read throws, as an iPhone read does, so the day isn't
+  // saved as 0; Samsung's alone and distance fall back as before.
   async getDailyStepsSince(since: Date): Promise<DailyStepsWithDate[]> {
-    await ensureInitialized();
+    if (!(await ensureInitialized())) throw new Error('Health Connect is not available');
     const start = dateOnly(since);
     const today = dateOnly(new Date());
+    const end = new Date().toISOString();
+    const [steps, samsung, distance] = await Promise.all([
+      dayTotalsBack('Steps', start, end, stepsOf),
+      dayTotalsBack('Steps', start, end, stepsOf, SAMSUNG_HEALTH_PACKAGES).catch(() => new Map<string, number>()),
+      dayTotalsBack('Distance', start, end, metersOf).catch(() => new Map<string, number>()),
+    ]);
+
     const out: DailyStepsWithDate[] = [];
-
     for (let cursor = start; cursor.getTime() <= today.getTime(); cursor.setDate(cursor.getDate() + 1)) {
-      const dayStart = cursor.toISOString();
-      const dayEnd = new Date(cursor);
-      dayEnd.setDate(dayEnd.getDate() + 1);
-      const filter = { operator: 'between' as const, startTime: dayStart, endTime: dayEnd.toISOString() };
-
-      const totalSteps = await aggregateStepsTotal(filter);
-      const totalDistanceMi = await distanceMiForRange(filter, totalSteps);
-
+      const key = dateKey(cursor);
+      const totalSteps = Math.max(steps.get(key) ?? 0, samsung.get(key) ?? 0);
+      const totalDistanceMi = Math.max(metersToMiles(distance.get(key) ?? 0), totalSteps / STEPS_PER_MILE);
       out.push({
-        date: dateKey(cursor),
+        date: key,
         steps: Math.round(totalSteps),
         distanceMi: Math.round(totalDistanceMi * 10) / 10,
       });
     }
     return out;
   },
-
   // Water (0153): read only once Health Connect has allowed it, which
   // needs READ_HYDRATION in the app's manifest: from the 1.1.0 build.
   // Asked for when a water goal is first set (WaterContext), and once
@@ -396,6 +484,27 @@ export const androidHealthProvider: HealthProvider = {
   // from the 1.3.0 build, which declares READ_HEART_RATE and
   // READ_RESTING_HEART_RATE again. Asked for when breathless minutes are
   // turned on.
+  async backgroundAccess(): Promise<'granted' | 'missing' | 'no_build'> {
+    if (!HAS_HEALTH_BACKGROUND) return 'no_build';
+    try {
+      if (!(await ensureInitialized())) return 'missing';
+      return hasBackground(await getGrantedPermissions()) ? 'granted' : 'missing';
+    } catch {
+      return 'missing';
+    }
+  },
+
+  async requestBackgroundAccess(): Promise<boolean> {
+    if (!HAS_HEALTH_BACKGROUND) return false;
+    try {
+      if (!(await ensureInitialized())) return false;
+      return hasBackground(await requestPermission(BACKGROUND_PERMISSIONS));
+    } catch (e) {
+      noteReadFailed('Asking for background access', e);
+      return false;
+    }
+  },
+
   async requestHeartRateAccess(): Promise<boolean> {
     if (!HAS_HEART_RATE) return false;
     try {
@@ -591,23 +700,15 @@ export const androidHealthProvider: HealthProvider = {
       if (!(await ensureInitialized())) return out;
       const granted = await getGrantedPermissions();
       if (!granted.some((g) => 'recordType' in g && g.recordType === 'Hydration' && g.accessType === 'read')) return out;
-      const today = dateOnly(new Date());
-      for (let cursor = dateOnly(since); cursor.getTime() <= today.getTime(); cursor.setDate(cursor.getDate() + 1)) {
-        const end = new Date(cursor);
-        end.setDate(end.getDate() + 1);
-        const result = await aggregateRecord({
-          recordType: 'Hydration',
-          timeRangeFilter: { operator: 'between', startTime: cursor.toISOString(), endTime: end.toISOString() },
-        });
-        const ml = (result as any)?.VOLUME_TOTAL?.inMilliliters ?? 0;
-        if (ml > 0) out.set(dateKey(cursor), ml);
-      }
+      const ml = await dayTotalsBack('Hydration', dateOnly(since), new Date().toISOString(), (r) =>
+        Number((r as { VOLUME_TOTAL?: { inMilliliters?: number } }).VOLUME_TOTAL?.inMilliliters ?? 0),
+      );
+      for (const [day, v] of ml) if (v > 0) out.set(day, v);
     } catch {
       // Same as every read here: nothing rather than an error.
     }
     return out;
   },
-
   async canReadNow(): Promise<boolean> {
     try {
       if (!(await ensureInitialized())) return false;
@@ -616,7 +717,8 @@ export const androidHealthProvider: HealthProvider = {
         timeRangeFilter: { operator: 'between', startTime: startOfDayIso(), endTime: new Date().toISOString() },
       });
       return true;
-    } catch {
+    } catch (e) {
+      noteReadFailed('Steps (can read now)', e);
       return false;
     }
   },

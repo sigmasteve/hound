@@ -24,6 +24,7 @@ import type {
 import { HAS_HEALTH_WRITE } from './nativeBuild';
 import { activeKcal } from '../record/calories';
 import { appLabel, pickSessions } from './dedupeWorkouts';
+import { noteReadFailed } from './syncLog';
 import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
 
@@ -439,7 +440,10 @@ export const iosHealthProvider: HealthProvider = {
     const now = new Date();
     const today = startOfDay(now);
     const start = startOfDay(since);
-    const [steps, distance] = await Promise.all([dailyStepTotals(start, now), dailyDistanceTotalsMi(start, now)]);
+    const [steps, distance] = await Promise.all([dailyStepTotals(start, now), dailyDistanceTotalsMi(start, now)]).catch((e) => {
+      noteReadFailed('Steps by day', e);
+      throw e;
+    });
 
     const out: DailyStepsWithDate[] = [];
     for (const d = new Date(start); d.getTime() <= today.getTime(); d.setDate(d.getDate() + 1)) {
@@ -462,7 +466,8 @@ export const iosHealthProvider: HealthProvider = {
         unit: 'count',
       });
       return true;
-    } catch {
+    } catch (e) {
+      noteReadFailed('Steps (can read now)', e);
       return false;
     }
   },
