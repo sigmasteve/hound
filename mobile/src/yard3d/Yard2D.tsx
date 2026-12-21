@@ -29,6 +29,8 @@ export interface YardSurface {
   focus(key: YardKey | null): void;
   pick(x: number, y: number): YardKey | null;
   screenOf(key: LabelKey): { x: number; y: number } | null;
+  // Where a thing's front foot is, for a label that goes under it (optional).
+  footOf?(key: LabelKey): { x: number; y: number } | null;
   keepOut(): Box[];
 }
 

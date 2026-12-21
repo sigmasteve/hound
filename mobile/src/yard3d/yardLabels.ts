@@ -12,6 +12,10 @@
 
 export type LabelKey = 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'global';
 export type Box = { left: number; top: number; w: number; h: number };
+// A placed label: `below` when it went under its thing (its pointer points up).
+// `side` when it sits beside it, the thing to that side (a short card has no
+// room under the driveway).
+export type Placed = Box & { below?: boolean; side?: 'left' | 'right' };
 
 export const TAG_W = 124;
 export const TAG_H = 38;
@@ -20,6 +24,38 @@ export const CHIP_H = 24;
 export const CHIPS = new Set<LabelKey>(['heart', 'water', 'team', 'train']);
 // The heart's chip is small and quiet (Steve: "present but not obvious").
 export const QUIET = new Set<LabelKey>(['heart']);
+
+// A tag's width: wide enough for its words, so nothing's cut off (Steve, Dec
+// 2026: "GLOBAL · YO..."). The kicker is 9.5 pt capitals spaced out, the line
+// 12.5 pt; 8 a side of padding.
+export function tagWidth(kicker: string, line: string, w: number): number {
+  const need = Math.max(kicker.length * 7.6, line.length * 7.5) + 20;
+  return Math.round(Math.max(96, Math.min(w * 0.62, need)));
+}
+
+// Which labels stand in the yard (Steve, Dec 2026, a crowded screenshot: "fewer
+// labels, not just moved ones"): four at most. Your hound, Your games and the
+// featured Global always, and one of the day's goals: today's training run while
+// it's still to do, else the water or the Breathless minutes, whichever is
+// nearer done and not done yet. The rest (the Move Board, whose scoreboard says
+// the place; a pair streak, the rivalry's flag, the other goals) show their
+// label for a while after they're tapped (`peek`).
+export function standingLabels(o: {
+  run: boolean;
+  water: number | null;
+  heart: number | null;
+  peek?: LabelKey | null;
+}): Set<LabelKey> {
+  const out = new Set<LabelKey>(['hound', 'games', 'global']);
+  const goals: [LabelKey, number][] = [];
+  if (o.water != null && o.water < 1) goals.push(['water', o.water]);
+  if (o.heart != null && o.heart < 1) goals.push(['heart', o.heart]);
+  goals.sort((a, b) => b[1] - a[1]);
+  const goal: LabelKey | null = o.run ? 'train' : goals[0]?.[0] ?? null;
+  if (goal) out.add(goal);
+  if (o.peek) out.add(o.peek);
+  return out;
+}
 
 export const overlaps = (a: Box, b: Box, m = 2) => a.left < b.left + b.w + m && b.left < a.left + a.w + m && a.top < b.top + b.h + m && b.top < a.top + a.h + m;
 
@@ -53,20 +89,32 @@ function home(k: LabelKey, at: { x: number; y: number }, cw: number, ch: number)
 
 // Steps tried around a chip's spot, nearest first.
 const DY = [0, 8, -8, 16, -16, 24, -24, 34, -34, 46, -46, 60, -60];
-const DX = [0, -28, 28, -56, 56, -90, 90];
+const DX = [0, -28, 28, -56, 56, -90, 90, -120, 120];
 const TRIES = DY.flatMap((dy) => DX.map((dx) => [dx, dy] as const)).sort((a, b) => Math.hypot(a[0] * 0.7, a[1]) - Math.hypot(b[0] * 0.7, b[1]));
 
-const TAG_TRIES = [0, -10, 10, -20, 20, -30, 30, -42, 42].flatMap((dy) => [0, -30, 30, -60, 60].map((dx) => [dx, dy] as const)).sort((a, b) => Math.hypot(a[0] * 0.8, a[1]) - Math.hypot(b[0] * 0.8, b[1]));
+// A tag stays by its thing (its pointer still reaches it), never across the
+// yard: just over it, else just under it (when the yard says where its foot
+// is), else a little higher.
+const DX_TAG = [0, -24, 24, -48, 48];
+const rows = (dys: number[]) => dys.flatMap((dy) => DX_TAG.map((dx) => [dx, dy] as const));
+const TAG_NEAR = rows([0, -10, 10]);
+// Under a thing on the driveway there's the labels' switch in the corner, so
+// further sideways there.
+const TAG_UNDER = [0, 10, 20].flatMap((dy) => [0, -24, 24, -48, 48, -72, -96, -120, -144].map((dx) => [dx, dy] as const));
+const TAG_HIGHER = rows([-20, -30, -42]);
 
 export function layoutLabels(o: {
   at: Partial<Record<LabelKey, { x: number; y: number }>>;
   lines: Record<LabelKey, string>;
+  kickers?: Partial<Record<LabelKey, string>>;
+  // Each thing's front foot on the picture, where the yard knows it.
+  foot?: Partial<Record<LabelKey, { x: number; y: number }>>;
   keepOut: Box[];
   w: number;
   h: number;
   top: number;
-}): Partial<Record<LabelKey, Box>> {
-  const out: Partial<Record<LabelKey, Box>> = {};
+}): Partial<Record<LabelKey, Placed>> {
+  const out: Partial<Record<LabelKey, Placed>> = {};
   const placed: Box[] = [];
   const keys = (Object.keys(o.at) as LabelKey[]).filter((k) => o.lines[k]);
   const min = o.top + 6;
@@ -81,16 +129,34 @@ export function layoutLabels(o: {
   const tagOrder: LabelKey[] = ['board', 'games', 'hound', 'pair', 'global'];
   for (const k of tagOrder.filter((k) => keys.includes(k) && !CHIPS.has(k))) {
     const at = o.at[k]!;
-    const b0 = { left: at.x - TAG_W / 2, top: at.y - TAG_H - 8, w: TAG_W, h: TAG_H };
+    const tw = tagWidth(o.kickers?.[k] ?? '', o.lines[k], o.w);
+    const b0 = { left: at.x - tw / 2, top: at.y - TAG_H - 8, w: tw, h: TAG_H };
     // Clear of the other tags and of the things (the doghouse's name
     // too: Steve, Dec 2026, "see the name of the Hound, clearly"), else at
     // least of the other tags.
-    let b: Box | null = null;
+    const ft = o.foot?.[k];
+    const under = ft ? { ...b0, left: ft.x - tw / 2, top: ft.y + 8 } : null;
+    const tries: [Box, number, number, boolean][] = [
+      ...TAG_NEAR.map(([dx, dy]) => [b0, dx, dy, false] as [Box, number, number, boolean]),
+      ...(under ? TAG_UNDER.map(([dx, dy]) => [under, dx, dy, true] as [Box, number, number, boolean]) : []),
+      ...TAG_HIGHER.map(([dx, dy]) => [b0, dx, dy, false] as [Box, number, number, boolean]),
+    ];
+    let b: Placed | null = null;
     for (const clearOfThings of [true, false]) {
-      for (const [dx, dy] of TAG_TRIES) {
-        const c = clamp({ ...b0, left: b0.left + dx, top: b0.top + dy });
+      for (const [base, dx, dy, below] of tries) {
+        const c = clamp({ ...base, left: base.left + dx, top: base.top + dy });
+        let place: Placed = c;
+        if (below && ft) {
+          // Under its thing where it really is under it; clamped up by the
+          // card's foot, beside it (lower than its top) with the thing clear
+          // to one side; else not here.
+          if (c.top >= ft.y) place = { ...c, below: true };
+          else if (c.top >= at.y && ft.x >= c.left + c.w) place = { ...c, side: 'right' };
+          else if (c.top >= at.y && ft.x <= c.left) place = { ...c, side: 'left' };
+          else continue;
+        }
         if (!placed.some((p) => overlaps(p, c)) && (!clearOfThings || !o.keepOut.some((p) => overlaps(p, c, 0)))) {
-          b = c;
+          b = place;
           break;
         }
       }

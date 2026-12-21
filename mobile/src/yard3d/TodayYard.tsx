@@ -28,7 +28,7 @@ import { cachedYardGlobals, getYardGlobals, markYardGlobalOpened, noteYardGlobal
 import { GlobalYardSheet } from './GlobalYardSheet';
 import { kindShort } from '../data/challengeIcons';
 import type { ChallengeKind } from '../data/sampleData';
-import { CHIPS, CHIP_H, QUIET, TAG_H, TAG_W, chipHeight, compact, layoutLabels, shortName, type Box } from './yardLabels';
+import { CHIPS, CHIP_H, QUIET, TAG_H, chipHeight, compact, layoutLabels, shortName, standingLabels, type Box } from './yardLabels';
 
 // Today as your hound's yard (0441; the design canvas's Yard1-4). Your day is a
 // glass bar over the sky; the Move board, Your games and Your hound are things
@@ -132,6 +132,8 @@ export function TodayYard(p: TodayYardProps) {
   // The yard it draws, 3D or 2D: taps, labels and the camera go through it.
   const world = useRef<YardSurface | null>(null);
   const [labels, setLabels] = useState<Partial<Record<LabelKey, { x: number; y: number }>>>({});
+  // Each thing's front foot, for a label that goes under it.
+  const [feet, setFeet] = useState<Partial<Record<LabelKey, { x: number; y: number }>>>({});
   // Where the things no label may cover are (the scoreboard, your hound...).
   const [keepOut, setKeepOut] = useState<Box[]>([]);
   // The glass bar's bottom: labels stay under it (Your games hid under it).
@@ -144,6 +146,12 @@ export function TodayYard(p: TodayYardProps) {
   const [labelsOn, setLabelsOn] = useYardLabels();
   const [globals, setGlobals] = useState<YardGlobal[] | null>(cachedYardGlobals());
   const [globalSheet, setGlobalSheet] = useState<YardGlobal | null>(null);
+  // A thing tapped that has no standing label shows its label for a while once
+  // the camera is back (standingLabels in yardLabels.ts).
+  const [peek, setPeek] = useState<LabelKey | null>(null);
+  const peekUntil = useRef(0);
+  const peekRef = useRef<LabelKey | null>(null);
+  peekRef.current = peek;
 
   useEffect(() => {
     const load = () => {
@@ -254,14 +262,21 @@ export function TodayYard(p: TodayYardProps) {
       if (!wd) return;
       if (wd.moving() || wd.pouring() || p.focused) {
         setLabels((l) => (Object.keys(l).length ? {} : l));
+        // The tapped thing's label waits for the camera to come back.
+        if (peekRef.current) peekUntil.current = Date.now() + PEEK_MS;
         return;
       }
+      if (peekRef.current && Date.now() > peekUntil.current) setPeek(null);
       const next: typeof labels = {};
+      const nextFeet: typeof feet = {};
       for (const k of ['board', 'games', 'hound', 'pair', 'global', 'train', 'heart', 'water', 'team'] as const) {
         const at = wd.screenOf(k);
         if (at) next[k] = at;
+        const ft = wd.footOf?.(k);
+        if (ft) nextFeet[k] = ft;
       }
       setLabels((l) => (JSON.stringify(l) === JSON.stringify(next) ? l : next));
+      setFeet((l) => (JSON.stringify(l) === JSON.stringify(nextFeet) ? l : nextFeet));
       const ko = wd.keepOut().map((b) => ({ left: Math.round(b.left), top: Math.round(b.top), w: Math.round(b.w), h: Math.round(b.h) }));
       setKeepOut((o) => (JSON.stringify(o) === JSON.stringify(ko) ? o : ko));
     }, 250);
@@ -278,6 +293,10 @@ export function TodayYard(p: TodayYardProps) {
 
   const open = (key: YardKey) => {
     noteTodayYard(`tap_${key}`);
+    if (key !== 'day' && key !== 'stick' && key !== 'pile' && key !== 'toys') {
+      setPeek(key);
+      peekUntil.current = Date.now() + PEEK_MS;
+    }
     // The bowl adds a cup, it doesn't open anything (and isn't the day's
     // last tap).
     if (key === 'water') {
@@ -331,8 +350,8 @@ export function TodayYard(p: TodayYardProps) {
     water: { kicker: 'WATER', line: p.water ? `${p.water.text} +` : '' },
     // "You're in!" until it's opened (Steve adds power users straight in).
     global: {
-      kicker: !featured ? '' : featured.joined ? (featured.opened ? 'GLOBAL · YOURS' : "YOU'RE IN!") : 'GLOBAL · JOIN',
-      line: !featured ? '' : featured.joined && !featured.opened ? `${featuredName} · tap to see` : featured.name,
+      kicker: !featured ? '' : featured.joined ? (featured.opened ? 'YOUR GLOBAL' : "YOU'RE IN!") : 'GLOBAL · JOIN',
+      line: !featured ? '' : featured.joined && !featured.opened ? `${featuredName} · tap to see` : featured.name.length > 22 ? featuredName : featured.name,
       hot: !!featured && featured.joined && !featured.opened,
     },
   };
@@ -399,9 +418,13 @@ export function TodayYard(p: TodayYardProps) {
 
   // Where each label goes (yardLabels.ts): the tags over their things, then
   // the chips, each in its own spot or the nearest clear one.
+  const shown = standingLabels({ run: !!run, water: p.water ? p.water.frac : null, heart: p.heart ? p.heart.minutes / Math.max(1, p.heart.goal) : null, peek });
+  const standing = Object.fromEntries((Object.keys(labels) as LabelKey[]).filter((k) => shown.has(k)).map((k) => [k, labels[k]!])) as typeof labels;
   const layout = layoutLabels({
-    at: labels,
+    at: standing,
     lines: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v.line])) as Record<LabelKey, string>,
+    kickers: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v.kicker])),
+    foot: feet,
     // The labels' switch in the corner is off limits too.
     keepOut: [
       ...keepOut,
@@ -435,8 +458,8 @@ export function TodayYard(p: TodayYardProps) {
           <View3D w={w} h={h} facts={facts} onWorld={(x) => (world.current = x)} />
         )}
         <Pressable style={StyleSheet.absoluteFill} onPress={tap} accessibilityRole="button" accessibilityLabel="Your hound's yard. Tap something in it to open it" />
-        {(labelsOn ? (Object.keys(labels) as LabelKey[]) : []).map((k) => {
-          const at = labels[k]!;
+        {(labelsOn ? (Object.keys(standing) as LabelKey[]) : []).map((k) => {
+          const at = standing[k]!;
           const tx = text[k];
           const box = layout[k];
           if (!tx.line || !box) return null;
@@ -469,7 +492,7 @@ export function TodayYard(p: TodayYardProps) {
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`${tx.kicker}: ${tx.line}. Open`}
-              style={[styles.tag, { left: box.left, top: box.top, backgroundColor: glass }]}
+              style={[styles.tag, { left: box.left, top: box.top, width: box.w, backgroundColor: glass }]}
             >
               <Text style={[styles.kicker, { color: kickerColor[k] }]} numberOfLines={1}>
                 {tx.kicker}
@@ -477,13 +500,19 @@ export function TodayYard(p: TodayYardProps) {
               <Text style={[styles.line, { color: tx.hot ? '#e5484d' : ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                 {tx.line}
               </Text>
-              {/* A pointer down to the thing it names. */}
-              <View
-                style={[
-                  styles.pointer,
-                  { borderTopColor: glass, left: Math.max(8, Math.min(TAG_W - 20, at.x - box.left - 6)) },
-                ]}
-              />
+              {/* A pointer to the thing it names: down to it, up from under
+                  it, or sideways beside it. */}
+              {box.side ? (
+                <View style={[box.side === 'right' ? styles.pointerRight : styles.pointerLeft, box.side === 'right' ? { borderLeftColor: glass } : { borderRightColor: glass }]} />
+              ) : (
+                <View
+                  style={[
+                    box.below ? styles.pointerUp : styles.pointer,
+                    box.below ? { borderBottomColor: glass } : { borderTopColor: glass },
+                    { left: Math.max(8, Math.min(box.w - 20, (box.below ? feet[k]?.x ?? at.x : at.x) - box.left - 6)) },
+                  ]}
+                />
+              )}
             </Pressable>
           );
         })}
@@ -645,6 +674,8 @@ function Ring({ frac, color, track, streak, ink }: { frac: number; color: string
 // What Today needs besides the yard: the top bar (about 49), the tab bar
 // (about 64), the margins and the action card under the yard.
 const LABEL_BTN = 30;
+// How long a tapped thing's label stays once the camera is back.
+const PEEK_MS = 5000;
 const LOOK_W = 82;
 const LOOK_H = 28;
 const YARD_RESERVE = 49 + 64 + 16 + 12 + 72 + 12;
@@ -661,7 +692,10 @@ const styles = StyleSheet.create({
   hudRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hudBig: { fontSize: 13.5, fontFamily: font.headingSemibold },
   hudSmall: { fontSize: 11, fontFamily: font.body },
-  tag: { position: 'absolute', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, width: TAG_W, height: TAG_H, justifyContent: 'center' },
+  tag: { position: 'absolute', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, height: TAG_H, justifyContent: 'center' },
+  pointerRight: { position: 'absolute', right: -6, top: TAG_H / 2 - 6, width: 0, height: 0, borderTopWidth: 6, borderBottomWidth: 6, borderLeftWidth: 6, borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+  pointerLeft: { position: 'absolute', left: -6, top: TAG_H / 2 - 6, width: 0, height: 0, borderTopWidth: 6, borderBottomWidth: 6, borderRightWidth: 6, borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+  pointerUp: { position: 'absolute', top: -6, width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderBottomWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
   pointer: { position: 'absolute', bottom: -6, width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
   chip: { position: 'absolute', borderRadius: 12, height: CHIP_H, paddingHorizontal: 8, justifyContent: 'center' },
   chipText: { fontSize: 12, fontFamily: font.headingSemibold },
