@@ -16,7 +16,7 @@ update public.profiles set time_zone = 'UTC', created_at = '2026-12-24 12:00+00'
 update public.profiles set is_test = true where id = :'tess';
 update public.year_recap_config set year = 2026, pop_from = '2026-12-26', pop_to = '2027-01-01',
   show_until = '2027-01-07', preview = true, min_days = 7, enabled = true where id;
-delete from public.year_recap_totals;
+delete from public.year_recap_totals where true;
 insert into public.friendships (requester_id, recipient_id, status) values (:'ann', :'bob', 'accepted');
 
 insert into public.daily_step_totals (user_id, day, steps) values
