@@ -3,7 +3,7 @@ import { updateWidgets } from '../widgets/widgetData';
 import { fastingAt, type WidgetFasting } from '../widgets/widgetModel';
 import { DEFAULT_CONFIG, localDayKey, planLabel, type FastingConfig } from './fasting';
 import { cachedRead } from '../offline/cache';
-import { pendingItems, runOrQueue } from '../offline/outbox';
+import { pendingItemsLoaded, runOrQueue, type OutboxItem } from '../offline/outbox';
 
 // The client half of Fasting (0261_fasting.sql). The server keeps the
 // fasts, works out the streak and pays the Bones; the phone only asks.
@@ -136,8 +136,11 @@ export interface MyFasting {
 
 export async function getMyFasting(now = new Date()): Promise<MyFasting> {
   // A kept copy when offline, with what's waiting to sync on top (0271).
-  const d = await cachedRead('fasting:my', () => rpc<any>('my_fasting', { p_local_date: localDayKey(now) }));
-  const me = withPending({
+  const [d, pending] = await Promise.all([
+    cachedRead('fasting:my', () => rpc<any>('my_fasting', { p_local_date: localDayKey(now) })),
+    pendingItemsLoaded(),
+  ]);
+  const me = withPending(pending, {
     age: d?.age === 'ok' || d?.age === 'under' ? d.age : null,
     planHours: num(d?.plan_hours) || 16,
     restDays: Array.isArray(d?.rest_days) ? d.rest_days.map(num) : [],
@@ -181,9 +184,9 @@ function widgetFasting(m: MyFasting): WidgetFasting {
 
 // A start or end saved on the phone while offline (0271) shows as if it
 // had happened: a fast running, or ended.
-function withPending(m: MyFasting): MyFasting {
+function withPending(pending: OutboxItem[], m: MyFasting): MyFasting {
   let out = m;
-  for (const it of pendingItems()) {
+  for (const it of pending) {
     if (it.op === 'fasting_start') {
       out = {
         ...out,

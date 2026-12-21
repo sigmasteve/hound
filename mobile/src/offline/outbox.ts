@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { getNetState, isNetworkError, onNetState, reportNetworkFailure, reportReachable } from './network';
+import { checkReachableNow, getNetState, isNetworkError, onNetState, reportNetworkFailure, reportReachable } from './network';
 import { offlineEnabled } from './offlineConfig';
 
 // The outbox (0271): what you did while the server couldn't be reached
@@ -76,6 +76,14 @@ function notify() {
 }
 
 export function pendingItems(): OutboxItem[] {
+  return items;
+}
+
+// What's waiting, once the phone's copy has been read: on a cold start
+// pendingItems() is empty until then, and a fast started offline last night
+// would look forgotten.
+export async function pendingItemsLoaded(): Promise<OutboxItem[]> {
+  await load();
   return items;
 }
 
@@ -163,6 +171,10 @@ export async function runOrQueue<T>(
 ): Promise<{ queued: true; item: OutboxItem } | { queued: false; value: T }> {
   if (!offlineEnabled()) return { queued: false, value: await direct() };
   await load();
+  // "Offline" can be left over from Hound's last time in front (a phone
+  // asleep in the background can't reach anything): ask the server once
+  // before keeping it, so a fast started at night goes straight in.
+  if (items.length === 0 && getNetState() === 'offline') await checkReachableNow();
   if (items.length > 0 || getNetState() === 'offline') {
     return { queued: true, item: await enqueue(op, args, label) };
   }

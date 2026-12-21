@@ -93,6 +93,13 @@ export function reportNetworkFailure(): void {
   })();
 }
 
+// Ask the server now (5 seconds at most); an answer brings it back online.
+export async function checkReachableNow(): Promise<boolean> {
+  const ok = await reachable();
+  if (ok) set('online');
+  return ok;
+}
+
 // A request got an answer: the network's fine.
 export function reportReachable(): void {
   set('online');

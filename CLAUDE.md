@@ -3154,7 +3154,13 @@ be offline, `cachedRead` and `offlineOr` don't try the network at all
 A game card's own read that has a board (the Shootout, the Derby, the
 Open) keeps a copy too, and a card's load error says "No connection" in
 plain words (`errorText`). A new action that should work offline joins `offline_apply`'s
-ops and uses `runOrQueue`. With offline mode on, the "Hound can't reach its
+ops and uses `runOrQueue`. A queued item is judged by when it was tapped (`p_done_at`), not when
+it syncs (0454; Dec 2026, an Android user's fast started at night was turned
+down the next morning by fasting_start's "up to 12 hours back" and vanished:
+`fasting_start_offline`). Reads that show what's waiting use
+`pendingItemsLoaded()` (on a cold start `pendingItems()` is empty until the
+outbox is read), and `runOrQueue` asks the server once before queueing on an
+"offline" left over from the background (`checkReachableNow`). With offline mode on, the "Hound can't reach its
 server" screen (MaintenanceGate) lets people in instead of blocking
 (planned maintenance still blocks), and sign-in uses the profile kept on
 the phone (`auth/userCache.ts`) when it can't read it or refresh the
