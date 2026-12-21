@@ -195,6 +195,7 @@ import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { BonePileAdminCard } from '../components/BonePileAdminCard';
 import { PupUpAdminCard } from '../pupUp/PupUpAdminCard';
+import { DailySniffAdminCard, sniffSummary } from '../dailySniff/DailySniffAdminCard';
 import { pupSummary } from '../pupUp/pupApi';
 import { DailyPlayAdminCard, dailyPlaySummary } from '../components/DailyPlayAdminCard';
 import { boneSummary, getBoneOverview } from '../bonePile/bonePileApi';
@@ -299,8 +300,8 @@ const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound'];
 const OVERVIEW_TAB_KEY = 'hound:admin-overview-tab';
 // Publish's own tabs, like Overview's (Steve, Dec 2026: "make this cleaner
 // ... create sub-tabs for challenges, sponsors, etc."), kept on the phone.
-type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'ideas' | 'banner';
-const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'ideas', 'banner'];
+type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'quiz' | 'ideas' | 'banner';
+const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'quiz', 'ideas', 'banner'];
 const PUBLISH_TAB_KEY = 'hound:admin-publish-tab';
 // Admin opens on the tab you last used.
 const TAB_KEY = 'admin:tab';
@@ -439,6 +440,7 @@ export function AdminScreen({
   const [fetchLine, setFetchLine] = useState<string | null>(null);
   const [boneLine, setBoneLine] = useState<string | null>(null);
   const [pupLine, setPupLine] = useState<string | null>(null);
+  const [sniffLine, setSniffLine] = useState<string | null>(null);
   const [dailyPlayLine, setDailyPlayLine] = useState<string | null>(null);
   const [ghostLine, setGhostLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
@@ -1695,6 +1697,9 @@ export function AdminScreen({
                   <AdminFold title="Pup Up" summary={pupLine ?? 'The merge-tile game: testers, the switch, players'}>
                     <PupUpAdminCard onLoaded={(o) => setPupLine(pupSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="The Daily Sniff" summary={sniffLine ?? 'The daily quiz: who reads the paper, scores, the question store'}>
+                    <DailySniffAdminCard part="overview" onLoaded={(o) => setSniffLine(sniffSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Daily play Bones" summary={dailyPlayLine ?? 'Bones for the day’s first Fetch Trail run and Bone Pile pile'}>
                     <DailyPlayAdminCard onLoaded={(o) => setDailyPlayLine(dailyPlaySummary(o))} />
                   </AdminFold>
@@ -1836,6 +1841,7 @@ export function AdminScreen({
                     { id: 'challenges', label: 'Challenges' },
                     { id: 'sponsors', label: 'Sponsors' },
                     { id: 'daily', label: 'Daily' },
+                    { id: 'quiz', label: 'Quiz' },
                     { id: 'ideas', label: 'Ideas' },
                     { id: 'banner', label: 'Banner' },
                   ]}
@@ -1846,6 +1852,8 @@ export function AdminScreen({
                 {publishTab === 'daily' && <DailyReasonsAdminCard editable />}
                 {/* Today as your hound's yard (0441): in Customize Today, and the tour on next open. */}
                 {publishTab === 'daily' && <YardAdminCard editable />}
+                {/* The Daily Sniff (0455): the switch, the question store, the next papers. */}
+                {publishTab === 'quiz' && <DailySniffAdminCard part="publish" />}
                 {/* Ideas for Hound (0438): approve, label, reply, ship; the monthly question. */}
                 {publishTab === 'ideas' && <IdeasAdminCard part="publish" />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}

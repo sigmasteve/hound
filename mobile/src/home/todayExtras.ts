@@ -212,6 +212,7 @@ export type TodayTap =
   | 'fetch_trail'
   | 'bone_pile'
   | 'pup_up'
+  | 'daily_sniff'
   // 0356: Your games' hold menu, Unpin, and a drag in the sheet.
   | 'games_hold'
   | 'games_unpin'

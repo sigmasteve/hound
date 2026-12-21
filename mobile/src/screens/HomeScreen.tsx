@@ -250,6 +250,7 @@ import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { KennelTrailPair } from '../home/KennelTrailPair';
 import { useBonePileToday } from '../bonePile/useBonePileOpen';
 import { usePupUpToday } from '../pupUp/usePupUpOpen';
+import { useDailySniff } from '../dailySniff/useDailySniff';
 import { useDailyPlayBones, waitingBones } from '../home/dailyPlayBones';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
@@ -3700,6 +3701,13 @@ export function HomeScreen({
   // Bone Pile (0390) joins them, three across, while it's open.
   const boneToday = useBonePileToday();
   const pupToday = usePupUpToday();
+  // The Daily Sniff (0455): today's paper, in the yard and first in Classic's
+  // Your games until it's read.
+  const sniff = useDailySniff();
+  const openSniff = (from: 'yard' | 'classic') => {
+    noteTodayTap('daily_sniff');
+    onOpenAction(['DailySniff', { from }]);
+  };
   // The yard's stick and bone pile glow while each game's day's Bones wait.
   const [dailyPlay] = useDailyPlayBones();
   // Today's sections open and close by their label, closed to start (Steve,
@@ -4132,6 +4140,7 @@ export function HomeScreen({
         setHoldGame(g);
       }}
       onMark={markGamesPart}
+      paper={sniff?.unread ? { onOpen: () => openSniff('classic') } : null}
     />
     </View>
   );
@@ -4503,6 +4512,7 @@ export function HomeScreen({
               }
             : null
         }
+        paper={sniff?.unread ? { onOpen: () => openSniff('yard') } : null}
         gift={
           yearRecap && !yearRecap.hidden
             ? { glow: !yearRecap.opened, onOpen: () => onOpenAction(['YearRecap', { from: 'box' }]) }
@@ -4833,7 +4843,7 @@ export function HomeScreen({
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
     {openTile === 'yard' && yardFocus && (
       <TileSheet
-        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', toys: 'Pup Up', gift: '2026 in Hound', global: 'Global challenge' }[yardFocus]}
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', toys: 'Pup Up', paper: 'The Daily Sniff', gift: '2026 in Hound', global: 'Global challenge' }[yardFocus]}
         onClose={closeTile}
       >
         {yardFocus === 'day'

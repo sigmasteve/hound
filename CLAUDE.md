@@ -1475,6 +1475,54 @@ Bones wait; key 'toys'). Admin → Overview → Hound → Pup Up (`PupUpAdminCar
 (search, Add, Remove), Open to everyone, the numbers and the counts. How to play
 is `pupUp/howTo.tsx`. No Global yet (PU5 is later).
 
+## The Daily Sniff
+
+The Daily Sniff (0455; Steve, Dec 2026: "Mock trivia as something that be a
+daily game, but create it in a way that move to sponsor or global challenge in
+the future"; "we will need to not replicate questions too frequently ... a
+question store ... populated with AI calls on a schedule"; "a prompt on the
+Yard ... once the turn is done, it goes away"; "I want to build it now and have
+all users see it today"; Tq1-Tq11 on the design canvas; `src/dailySniff/`) is a
+daily 10-question quiz, the same paper for everyone, on every phone and the web
+(no 3D). One counted go a day (answers are known after, so no Move-point
+retries). The server times every question (`sniff_question` starts the clock,
+`sniff_secs`, 20 s down to 8 s, `grace_ms` for the trip) and scores each answer
+(`sniff_answer`: `base_pts` + up to `speed_pts` for what's left, the 10th
+×`last_mult`); the phone only shows. Move points give Sniff (a 50/50, per
+`sniff_per` cardio) and Paws (+`paws_s` s, per `paws_per` strength), `max_each`
+a day, and the Bonus 5 at `bonus_at` (five more, added to the day's score).
+25 daily play Bones (0414's system, game 'sniff') and `perfect_bones` for all
+10. Boards Today / Friends / This week / All time (`sniff_board`), who you
+passed (`sniff_pass` push), Wave and Dare (`sniff_nudge`), what friends picked
+after you've answered, a streak, and the morning push only for people who've
+read `morning_after` (10) papers (`sniff_morning_due`; Steve: "it builds the
+habit"). All `sniff_config`, Admin's; `enabled` is on.
+
+- Where it shows: a rolled newspaper on the yard's front lawn by the heart
+  (`PAPER_AT`, 2D `AT.paper`, key 'paper'), its label always on while unread,
+  outside the 4-label cap, and "Read it" as the action under the yard (a friend
+  or pair request still wins); first in Classic's Your games row (`paper` on
+  YourGamesCard, an orange dot); the Hound tab's Kennel chips. Read, it's gone
+  till tomorrow (`useDailySniff`'s `unread`, `sniffChanged`); never a pile of
+  old papers. Push data type 'daily_sniff' opens it.
+- The store (`sniff_questions`): five categories (dogs, fitness, food, world,
+  hound; `mix` a paper), a level, a fact and a source each; facts, never health
+  advice. A question isn't asked again for `reuse_days` (365) and never twice to
+  one person; past that the least recently used come back. Near-duplicates are
+  refused (`sniff_norm` unique, trigram similarity). The paper is made ahead
+  each night (`sniff_make_ahead`, pg_cron `hound-sniff-sets`). Sunday the
+  `sniff-topup` Edge Function asks Claude (`model`, Haiku to start; deploy with
+  `supabase functions deploy sniff-topup`, `ANTHROPIC_API_KEY`) for `topup_n`
+  drafts, which wait for Admin unless `auto_approve`; Claude never writes Hound
+  questions (Admin types those in). A reported question voided re-scores
+  everyone who answered it.
+- Later: a set belongs to a day or a challenge (`sniff_sets.kind`,
+  `challenge_id`), so a Global week, a club game or a sponsor's question plugs in.
+- Admin → Publish → Quiz (`DailySniffAdminCard part="publish"`: the switches,
+  the model, the store, drafts, reported, the next papers with Swap, Add a Hound
+  question, the numbers) and Overview → Hound → The Daily Sniff
+  (`admin_sniff_overview`). How to play is `dailySniff/howTo.tsx`.
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:

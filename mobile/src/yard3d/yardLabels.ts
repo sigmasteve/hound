@@ -10,7 +10,7 @@
 // label may cover (the scoreboard, your hound, the bowl, the shoes; the
 // world's keepOut()).
 
-export type LabelKey = 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'global';
+export type LabelKey = 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'global' | 'paper';
 export type Box = { left: number; top: number; w: number; h: number };
 // A placed label: `below` when it went under its thing (its pointer points up).
 // `side` when it sits beside it, the thing to that side (a short card has no
@@ -21,7 +21,7 @@ export const TAG_W = 124;
 export const TAG_H = 38;
 export const CHIP_H = 24;
 // The things labelled with a one-line chip rather than a tag.
-export const CHIPS = new Set<LabelKey>(['heart', 'water', 'team', 'train']);
+export const CHIPS = new Set<LabelKey>(['heart', 'water', 'team', 'train', 'paper']);
 // The heart's chip is small and quiet (Steve: "present but not obvious").
 export const QUIET = new Set<LabelKey>(['heart']);
 
@@ -39,9 +39,12 @@ export function tagWidth(kicker: string, line: string, w: number): number {
 // it's still to do, else the water or the Breathless minutes, whichever is
 // nearer done and not done yet. The rest (the Move Board, whose scoreboard says
 // the place; a pair streak, the rivalry's flag, the other goals) show their
-// label for a while after they're tapped (`peek`).
+// label for a while after they're tapped (`peek`). The Daily Sniff's paper
+// (0455) stands besides, outside the four, while it's unread: it's the
+// day's one thing to tap, and it goes once it's read.
 export function standingLabels(o: {
   run: boolean;
+  paper?: boolean;
   water: number | null;
   heart: number | null;
   peek?: LabelKey | null;
@@ -53,6 +56,7 @@ export function standingLabels(o: {
   goals.sort((a, b) => b[1] - a[1]);
   const goal: LabelKey | null = o.run ? 'train' : goals[0]?.[0] ?? null;
   if (goal) out.add(goal);
+  if (o.paper) out.add('paper');
   if (o.peek) out.add(o.peek);
   return out;
 }
@@ -81,6 +85,9 @@ function home(k: LabelKey, at: { x: number; y: number }, cw: number, ch: number)
     case 'team':
       // Beside the flag, under the pole's top.
       return { left: at.x - 30, top: at.y + 30, w: cw, h: ch };
+    case 'paper':
+      // Over the paper, nudged right, off the heart.
+      return { left: at.x - cw / 2 + 10, top: at.y - ch - 6, w: cw, h: ch };
     default:
       // The heart: over its stake.
       return { left: at.x - cw / 2, top: at.y - ch - 4, w: cw, h: ch };
@@ -167,7 +174,7 @@ export function layoutLabels(o: {
     placed.push(b);
   }
   // The training's and the water's chips first: they say what to do today.
-  const order: LabelKey[] = ['train', 'water', 'team', 'heart'];
+  const order: LabelKey[] = ['paper', 'train', 'water', 'team', 'heart'];
   for (const k of order.filter((k) => keys.includes(k))) {
     const at = o.at[k]!;
     const cw = chipWidth(k, o.lines[k], o.w);

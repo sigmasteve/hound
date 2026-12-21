@@ -1,6 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { BellSlashIcon, CaretRightIcon, PlayIcon } from 'phosphor-react-native';
+import { BellSlashIcon, CaretRightIcon, NewspaperIcon, PlayIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -60,6 +60,7 @@ export function YourGamesCard({
   onMark,
   open = true,
   onToggle,
+  paper,
 }: {
   games: YourGame[];
   // How many challenges are running (the title's count).
@@ -86,6 +87,9 @@ export function YourGamesCard({
   // it opens the list (unpin, hide, drag).
   open?: boolean;
   onToggle?: () => void;
+  // The Daily Sniff (0455): first in the row while today's paper is unread,
+  // gone once it's read (Classic's twin of the yard's newspaper).
+  paper?: { onOpen: () => void } | null;
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -198,7 +202,7 @@ export function YourGamesCard({
         </Pressable>
       ) : null}
 
-      {games.length === 0 ? (
+      {games.length === 0 && !paper ? (
         <Pressable onPress={onStart} accessibilityRole="button">
           <Text style={styles.mutedText}>No games yet. Start one with friends ›</Text>
         </Pressable>
@@ -211,6 +215,24 @@ export function YourGamesCard({
           // Inside Today's own scroll: a sideways swipe is this row's.
           nestedScrollEnabled
         >
+          {paper ? (
+            <Pressable
+              key="daily-sniff"
+              onPress={paper.onOpen}
+              style={styles.cell}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel="The Daily Sniff, today's 10 questions"
+            >
+              <View style={styles.circle}>
+                <NewspaperIcon size={21} color={colors.text} weight="bold" />
+                <View style={[styles.dot, { borderColor: ring }]} />
+              </View>
+              <Text style={styles.word} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                Sniff
+              </Text>
+            </Pressable>
+          ) : null}
           {games.map((g, i) => {
             const Icon = kindIcon(g.kind);
             const word = g.vs ? firstName(g.vs.name) : g.place ?? kindShort(g.kind, g.name);

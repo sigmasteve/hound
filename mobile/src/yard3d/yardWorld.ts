@@ -31,7 +31,7 @@ import type { YardProp } from './yardGlobals';
 // the window lit, the hound asleep). A tap is read with pick(); the screen puts
 // its labels where screenOf() says; focus() moves the camera to a thing.
 
-export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile' | 'toys' | 'global' | 'gift';
+export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile' | 'toys' | 'global' | 'gift' | 'paper';
 // The things with a label. The stick and the bone pile have none (Steve, Dec
 // 2026: "We don't need labels on it, because it will add too many words").
 export type LabelKey = Exclude<YardKey, 'day' | 'stick' | 'pile' | 'toys' | 'gift'>;
@@ -76,6 +76,9 @@ export interface YardFacts {
   // 2026 in Hound (0453): a wrapped gift by the doghouse from Dec 26 to Jan 7,
   // no label, glowing until the recap's been opened. null: none.
   gift?: { glow: boolean } | null;
+  // The Daily Sniff (0455): today's paper, rolled on the front lawn by the
+  // heart, until it's been read. null: read (or not out).
+  paper?: { glow: boolean } | null;
   // A featured Global challenge on the driveway (0448): its prop and the
   // game's short name (a yard sign shows it); a glow while it's new to you
   // (yours and never opened, or one you could join). null: none.
@@ -107,6 +110,7 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   pile: REST,
   toys: REST,
   gift: REST,
+  paper: REST,
   global: { pos: new THREE.Vector3(GLOBAL_X - 2, 4.5, GLOBAL_Z + 8), look: new THREE.Vector3(GLOBAL_X, 1.4, GLOBAL_Z) },
 };
 // The stick at the lawn's front left, the bone pile at the front right by the
@@ -119,6 +123,10 @@ const TOYS_AT: [number, number, number] = [-1.2, 0, 16.0];
 // The year's gift, on the lawn to the right of the doghouse's door, clear of
 // the hound's spot by the door and of the friend's dog on the other side.
 const GIFT_AT: [number, number, number] = [-6.0, 0, -3.4];
+// The Daily Sniff's paper, on the front lawn between the heart and the stick
+// (Steve, Dec 2026: "I like the location of the newspaper because most people
+// don't use the heart today").
+const PAPER_AT: [number, number, number] = [-7.3, 0, 15.6];
 // The heart for Breathless minutes stands small on a stake at the lawn's
 // front left: there, not loud (Steve, Dec 2026: "Move the heart to the lower
 // left, since not everyone is going to use it. Make it present but not
@@ -160,6 +168,7 @@ const ANCHOR: Record<LabelKey, THREE.Vector3> = {
   water: new THREE.Vector3(BOWL_AT[0], 1.2, BOWL_AT[2]),
   team: new THREE.Vector3(-13.5, 12.4, -12),
   global: new THREE.Vector3(GLOBAL_X, 3.2, GLOBAL_Z),
+  paper: new THREE.Vector3(PAPER_AT[0], 0.9, PAPER_AT[2]),
 };
 
 const LIGHT: Record<YardTime, { skyTop: string; sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunI: number; sunAt: [number, number, number]; grass: string; stripe: string; leaves: string }> = {
@@ -253,6 +262,8 @@ export class YardWorld {
   private pileGlow: THREE.ShaderMaterial;
   private toysG = new THREE.Group();
   private toysGlow: THREE.ShaderMaterial;
+  private paperG = new THREE.Group();
+  private paperGlow: THREE.ShaderMaterial;
   private giftG = new THREE.Group();
   private giftGlow: THREE.ShaderMaterial;
   private giftLid = new THREE.Group();
@@ -757,6 +768,35 @@ export class YardWorld {
     this.things.set('toys', this.toysG);
     this.root.add(this.toysG);
 
+    // The Daily Sniff: a rolled newspaper with a red band, its masthead
+    // showing, lying on the grass with a soft glow until it's read.
+    this.paperGlow = glowMat();
+    this.paperGlow.uniforms.c.value.set('#fff1c2');
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.7, 18), std('#f2ecdc', 0.95));
+    roll.rotation.z = Math.PI / 2;
+    roll.position.y = 0.34;
+    const print = std('#6f6a60', 0.95);
+    const lines = [-0.45, -0.15, 0.15, 0.45].map((x) => {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.08, 18, 1, true, -0.9, 1.4), print);
+      l.rotation.z = Math.PI / 2;
+      l.position.set(x, 0.34, 0);
+      return l;
+    });
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.12, 18), std('#d1423a', 0.6));
+    band.rotation.z = Math.PI / 2;
+    band.position.set(0.62, 0.34, 0);
+    const masthead = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.34, 18, 1, true, -0.9, 1.6), std('#161826', 0.9));
+    masthead.rotation.z = Math.PI / 2;
+    masthead.position.set(-0.72, 0.34, 0);
+    roll.castShadow = true;
+    this.paperG.add(disc(this.paperGlow, 1.9, 1.3), roll, band, masthead, ...lines);
+    this.paperG.position.set(...PAPER_AT);
+    this.paperG.rotation.y = -0.35;
+    this.paperG.userData.key = 'paper';
+    this.paperG.visible = false;
+    this.things.set('paper', this.paperG);
+    this.root.add(this.paperG);
+
     // The year's gift: a lavender giftBox with a gold ribbon and bow, its lid
     // a separate piece that lifts a touch while it glows.
     this.giftGlow = glowMat();
@@ -907,6 +947,7 @@ export class YardWorld {
     this.pileG.visible = !!f.pile;
     this.toysG.visible = !!f.toys;
     this.giftG.visible = !!f.gift;
+    this.paperG.visible = !!f.paper;
     this.setGlobal(f.global ?? null);
     if (this.hound && !lifeOn) {
       // Still (less motion, or asleep): back at its spot, seen as before.
@@ -992,6 +1033,7 @@ export class YardWorld {
     if (this.pileG.visible) objs.push(this.pileG);
     if (this.toysG.visible) objs.push(this.toysG);
     if (this.giftG.visible) objs.push(this.giftG);
+    if (this.paperG.visible) objs.push(this.paperG);
     if (this.globalProp && this.globalG.visible) objs.push(this.globalProp);
     const out: { left: number; top: number; w: number; h: number }[] = [];
     const box = new THREE.Box3();
@@ -1181,6 +1223,7 @@ export class YardWorld {
     this.pileGlow.uniforms.a.value = f?.pile?.glow ? soft : 0;
     this.toysGlow.uniforms.a.value = f?.toys?.glow ? soft : 0;
     this.giftGlow.uniforms.a.value = f?.gift?.glow ? soft : 0;
+    this.paperGlow.uniforms.a.value = f?.paper?.glow ? soft : 0;
     this.giftLid.position.y = 1.18 + (f?.gift?.glow ? Math.max(0, Math.sin(this.t * 2.2)) * 0.08 : 0);
     this.globalGlow.uniforms.a.value = f?.global?.glow ? 0.5 + Math.sin(this.t * 2.6) * 0.25 : 0;
     // The globe turns slowly; the putting green's flag stirs.

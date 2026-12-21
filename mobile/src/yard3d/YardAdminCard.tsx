@@ -48,6 +48,7 @@ const TAPS: [string, string][] = [
   ['tap_pile', 'The bone pile (Bone Pile)'],
   ['tap_toys', 'The toy box (Pup Up)'],
   ['tap_gift', 'The year\'s gift (2026 in Hound)'],
+  ['tap_paper', 'The paper (The Daily Sniff)'],
   ['tap_global', 'The featured Global'],
   ['action_needs', 'Action: needs you'],
   ['action_games', 'Action: play your turns'],

@@ -122,6 +122,8 @@ const AT = {
   stick: { x: 70, y: 258 / 270 },
   pile: { x: 122, y: 256 / 270 },
   toys: { x: 162, y: 258 / 270 },
+  // The Daily Sniff's paper (0455): by the heart, a row behind the stick.
+  paper: { x: 44, y: 214 / 270 },
   // The year's gift (0453), between the shoes and the featured Global.
   gift: { x: 252, y: 260 / 270 },
   train: { x: 204, y: 216 / 270 },
@@ -175,6 +177,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.stick) boxes.push(['stick', f.around(AT.stick.x, AT.stick.y, 26, 16, 26, 8)]);
     if (facts.pile) boxes.push(['pile', f.around(AT.pile.x, AT.pile.y, 22, 18, 22, 8)]);
     if (facts.toys) boxes.push(['toys', f.around(AT.toys.x, AT.toys.y, 18, 24, 18, 6)]);
+    if (facts.paper) boxes.push(['paper', f.around(AT.paper.x, AT.paper.y, 22, 16, 22, 6)]);
     if (facts.gift) boxes.push(['gift', f.around(AT.gift.x, AT.gift.y, 18, 30, 18, 6)]);
     if (facts.global) boxes.push(['global', f.around(AT.global.x, AT.global.y, 20, 40, 20, 6)]);
     if (facts.heart != null) boxes.push(['heart', f.around(AT.heart.x, AT.heart.y, 16, 44, 16, 4)]);
@@ -201,6 +204,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
       ...(facts.heart != null ? { heart: top(AT.heart.x, AT.heart.y, 42) } : {}),
       ...(facts.team ? { team: top(AT.team.x + 8, AT.team.y, 94) } : {}),
       ...(facts.global ? { global: top(AT.global.x, AT.global.y, 38) } : {}),
+      ...(facts.paper ? { paper: top(AT.paper.x, AT.paper.y, 14) } : {}),
     };
     // What no label may cover: every thing in the picture.
     const keep: Box[] = [
@@ -222,9 +226,10 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.stick) keep.push(f.around(AT.stick.x, AT.stick.y, 22, 12, 22, 4));
     if (facts.pile) keep.push(f.around(AT.pile.x, AT.pile.y, 18, 14, 18, 4));
     if (facts.toys) keep.push(f.around(AT.toys.x, AT.toys.y, 16, 22, 16, 2));
+    if (facts.paper) keep.push(f.around(AT.paper.x, AT.paper.y, 20, 13, 20, 2));
     if (facts.gift) keep.push(f.around(AT.gift.x, AT.gift.y, 15, 28, 15, 2));
     return { boxes, anchors, keep };
-  }, [f, shown, mood, time, showPair, facts.stick, facts.pile, facts.toys, facts.gift, facts.heart, facts.train, facts.team, facts.global]);
+  }, [f, shown, mood, time, showPair, facts.stick, facts.pile, facts.toys, facts.gift, facts.paper, facts.heart, facts.train, facts.team, facts.global]);
 
   useEffect(() => {
     const surface: YardSurface = {
@@ -299,6 +304,7 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
   const pl = P(AT.pile);
   const ty = P(AT.toys);
   const gf = P(AT.gift);
+  const pp = P(AT.paper);
   const tr = P(AT.train);
   const gl = P(AT.global);
   const tm = P(AT.team);
@@ -389,6 +395,18 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
           <Ellipse cx={ty.x + 7} cy={ty.y - 16} rx={7} ry={3} fill="#6b5fd6" stroke={INK} strokeWidth={1} transform={`rotate(-20 ${ty.x + 7} ${ty.y - 16})`} />
           <Rect x={ty.x - 14} y={ty.y - 12} width={28} height={14} rx={1.5} fill="#a8743f" stroke={INK} strokeWidth={1.2} />
           <Path d={`M${ty.x - 14} ${ty.y - 5} H${ty.x + 14}`} stroke="#7a5230" strokeWidth={1} />
+        </G>
+      ) : null}
+      {/* The Daily Sniff (0455): today's paper, rolled with a red band. */}
+      {facts.paper ? (
+        <G>
+          <Ellipse cx={pp.x} cy={pp.y - 2} rx={26} ry={7} fill="url(#yard2dGlow)" />
+          <G transform={`rotate(-12 ${pp.x} ${pp.y - 6})`}>
+            <Rect x={pp.x - 18} y={pp.y - 12} width={36} height={11} rx={5.5} fill="#f2ecdc" stroke={INK} strokeWidth={1.2} />
+            <Rect x={pp.x - 17} y={pp.y - 11} width={8} height={9} rx={4} fill="#161826" />
+            <Path d={`M${pp.x - 6} ${pp.y - 9} H${pp.x + 6} M${pp.x - 6} ${pp.y - 6} H${pp.x + 4} M${pp.x - 6} ${pp.y - 3.5} H${pp.x + 6}`} stroke="#8a857a" strokeWidth={1} />
+            <Rect x={pp.x + 9} y={pp.y - 12.5} width={3} height={12} fill="#d1423a" />
+          </G>
         </G>
       ) : null}
       {/* The year's gift (0453): lavender paper, a gold ribbon and bow. */}
