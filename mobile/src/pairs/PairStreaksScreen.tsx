@@ -19,6 +19,7 @@ import {
   getPairs,
   goalLine,
   invitePair,
+  isTurn,
   kShort,
   matchLine,
   notePairMatch,
@@ -30,6 +31,7 @@ import {
   type PairMatchFriend,
   type PairMatches,
   type PairState,
+  weekday,
 } from './pairsApi';
 
 // Pair streaks (0439; Back1-Back2 on the design canvas): your pairs, each
@@ -79,6 +81,12 @@ export function WeekDots({ days, color, size = 9 }: { days: boolean[]; color: st
     </View>
   );
 }
+
+const addDay = (day: string | null) => {
+  if (!day) return null;
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+};
 
 export function PairRing({ initials, frac, done, color, size = 52 }: { initials: string; frac: number; done: boolean; color: string; size?: number }) {
   const { colors } = useTheme();
@@ -224,7 +232,13 @@ export function PairStreaksScreen({
 
   const pairCard = (p: Pair) => {
     const fn = firstName(p.friend.name);
-    const turn = p.status === 'active' && p.them.done && !p.me.done;
+    const turn = isTurn(p);
+    // Under a ring: done, how far, and for a day already over (their clock is
+    // past midnight) which day it was.
+    const ringText = (s: Pair['me']) =>
+      s.done ? (s.over ? `Done ${weekday(s.day).slice(0, 3)}` : 'Done') : p.goalKind === 'fast' ? 'Not yet' : fmt(s.total);
+    // Whose day has rolled over: the day shown is the one you share, and their new day so far.
+    const over = p.me.over ? { who: 'Your', s: p.me } : p.them.over ? { who: `${fn}'s`, s: p.them } : null;
     return (
       <View key={p.id} style={[styles.card, { borderColor: withAlpha(turn ? ACT_ORANGE : green, 0.5), backgroundColor: withAlpha(turn ? ACT_ORANGE : green, 0.07) }]}>
         <View style={styles.headRow}>
@@ -241,20 +255,26 @@ export function PairStreaksScreen({
           <View style={styles.ringsRow}>
             <View style={styles.ringCol}>
               <PairRing initials="You" frac={pct(p.me) / 100} done={p.me.done} color={ACT_ORANGE} />
-              <Text style={styles.ringLabel}>{p.me.done ? 'Done' : p.goalKind === 'fast' ? 'Not yet' : `${fmt(p.me.total)}`}</Text>
+              <Text style={styles.ringLabel}>{ringText(p.me)}</Text>
             </View>
             <Text style={[styles.line, { flex: 1 }]}>{pairLine(p)}</Text>
             <View style={styles.ringCol}>
               <PairRing initials={p.friend.initials} frac={pct(p.them) / 100} done={p.them.done} color={green} />
-              <Text style={styles.ringLabel}>{p.them.done ? 'Done' : p.goalKind === 'fast' ? 'Not yet' : `${fmt(p.them.total)}`}</Text>
+              <Text style={styles.ringLabel}>{ringText(p.them)}</Text>
             </View>
           </View>
         ) : (
           <Text style={styles.line}>{pairLine(p)}</Text>
         )}
+        {p.status === 'active' && over && (
+          <Text style={styles.meta}>
+            {over.who} {weekday(over.s.day)} is over, so this is the day you share.
+            {p.goalKind !== 'fast' && over.s.next != null ? ` ${weekday(addDay(over.s.day))} so far: ${fmt(over.s.next)}` : ''}
+          </Text>
+        )}
         {p.status === 'active' && (
           <View style={styles.btnRow}>
-            {!p.me.done && p.goalKind !== 'fast' && (
+            {!p.me.done && !p.me.over && p.goalKind !== 'fast' && (
               <Pressable onPress={onRecord} style={styles.solidBtn} accessibilityRole="button">
                 <PersonSimpleWalkIcon size={16} color="#1d1405" weight="bold" />
                 <Text style={styles.solidText}>Record a walk</Text>

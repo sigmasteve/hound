@@ -8,7 +8,7 @@ import { onAppSynced } from '../challenges/appSync';
 import { SectionHead, sectionCard, sectionColor } from '../home/sections';
 import { ACT_ORANGE } from '../games/JoinRows';
 import { PairRing } from './PairStreaksScreen';
-import { cachedPairs, firstName, getPairs, onPairs, pairLine, pct, type Pair, type PairState } from './pairsApi';
+import { cachedPairs, firstName, getPairs, isTurn, onPairs, pairLine, pct, type Pair, type PairState } from './pairsApi';
 
 // Pair streaks on Today (0439; Back1 on the design canvas), under Your day,
 // only once you're in one. It opens and closes like Today's other sections:
@@ -16,7 +16,7 @@ import { cachedPairs, firstName, getPairs, onPairs, pairLine, pct, type Pair, ty
 // count when a friend is done and you aren't. Invites to pair up are in
 // Needs you.
 
-const urgency = (p: Pair) => (p.them.done && !p.me.done ? 0 : !p.me.done ? 1 : 2);
+const urgency = (p: Pair) => (isTurn(p) ? 0 : !p.me.done ? 1 : 2);
 
 export function PairToday({ onOpen, open = true, onToggle }: { onOpen: () => void; open?: boolean; onToggle?: () => void }) {
   const { colors, mode } = useTheme();
@@ -38,10 +38,10 @@ export function PairToday({ onOpen, open = true, onToggle }: { onOpen: () => voi
   const pairs = (state?.pairs ?? []).filter((p) => p.status === 'active').sort((a, b) => urgency(a) - urgency(b) || b.streak - a.streak);
   if (!pairs.length) return null;
   const top = pairs[0];
-  const turns = pairs.filter((p) => p.them.done && !p.me.done).length;
+  const turns = pairs.filter(isTurn).length;
   const label = pairs.length > 1 ? `Pair streaks · ${pairs.length}` : 'Pair streak';
   // Short, so it fits beside the label on one line (the full line is inside).
-  const where = top.me.done && top.them.done ? 'both done' : top.them.done ? 'your turn' : top.me.done ? 'waiting' : `you ${pct(top.me)}%`;
+  const where = top.me.done && top.them.done ? 'both done' : isTurn(top) ? 'your turn' : top.me.done ? 'waiting' : `you ${pct(top.me)}%`;
   const summary = `${firstName(top.friend.name)} 🔥 ${top.streak} · ${where}`;
 
   if (onToggle && !open) {
@@ -56,7 +56,7 @@ export function PairToday({ onOpen, open = true, onToggle }: { onOpen: () => voi
     <View style={[styles.card, sectionCard('day', colors, mode)]}>
       {onToggle ? <SectionHead kind="day" text={label} open onToggle={onToggle} /> : null}
       {pairs.slice(0, 3).map((p, i) => {
-        const turn = p.them.done && !p.me.done;
+        const turn = isTurn(p);
         return (
           <Pressable key={p.id} onPress={onOpen} style={[styles.row, i > 0 && styles.rowLine]} accessibilityRole="button" accessibilityLabel={`You and ${p.friend.name}, ${p.streak} days. ${pairLine(p)}`}>
             <PairRing initials={p.friend.initials} frac={pct(p.them) / 100} done={p.them.done} color={green} size={42} />
