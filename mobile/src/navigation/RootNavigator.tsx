@@ -39,6 +39,7 @@ import { RecordScreen } from '../record/RecordScreen';
 import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
 import { BonePileScreen } from '../bonePile/BonePileScreen';
 import { PupUpScreen } from '../pupUp/PupUpScreen';
+import { DailySniffScreen } from '../dailySniff/DailySniffScreen';
 import { YearRecapScreen } from '../yearRecap/YearRecapScreen';
 import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
@@ -482,6 +483,14 @@ export function RootNavigator() {
             <Stack.Screen name="PupUp" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {({ navigation }) => (
                 <PupUpScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="DailySniff" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {({ navigation, route }) => (
+                <DailySniffScreen
+                  from={route.params?.from ?? 'other'}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                />
               )}
             </Stack.Screen>
             <Stack.Screen name="TrailShop" options={{ animation: 'slide_from_right' }}>

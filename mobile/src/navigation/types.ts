@@ -69,6 +69,8 @@ export type RootStackParamList = {
   // Bone Pile (0390): a friend's ask for a Dig opens it with the ask to give.
   BonePile: { ask?: number } | undefined;
   PupUp: undefined;
+  // The Daily Sniff (0455): today's paper; `from` says where it was opened.
+  DailySniff: { from?: 'yard' | 'classic' | 'games' | 'hound' | 'push' } | undefined;
   YearRecap: { from?: 'popup' | 'box' | 'card' | 'push' } | undefined;
   TrailShop: undefined;
   // Journeys: yours (from the You tab), and the course picker.

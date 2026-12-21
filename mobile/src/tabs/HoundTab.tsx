@@ -227,6 +227,7 @@ export function HoundTab({
         ...(trailOpen ? [{ label: 'Fetch Trail', onPress: () => nav.navigate('FetchTrail') }] : []),
         ...(boneOpen ? [{ label: 'Bone Pile', onPress: () => nav.navigate('BonePile') }] : []),
         ...(pupOpen ? [{ label: 'Pup Up', onPress: () => nav.navigate('PupUp') }] : []),
+        { label: 'The Daily Sniff', onPress: () => nav.navigate('DailySniff', { from: 'hound' }) },
       ],
     },
   ];

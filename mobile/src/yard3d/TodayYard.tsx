@@ -103,6 +103,10 @@ export interface TodayYardProps {
   toys?: { glow: boolean; onOpen: () => void } | null;
   // The year's gift by the doghouse (0453): opens 2026 in Hound.
   gift?: { glow: boolean; onOpen: () => void } | null;
+  // The Daily Sniff (0455): today's paper on the front lawn until it's read,
+  // with its chip and, as the action, "Read it" (Steve, Dec 2026: "a prompt on
+  // the Yard ... once the turn is done, it goes away").
+  paper?: { onOpen: () => void } | null;
   // Open a thing: the screen shows its section (day, games, hound, board) or
   // its screen (pair, train). null: it's closed, back to the yard.
   focused: YardKey | null;
@@ -253,9 +257,10 @@ export function TodayYard(p: TodayYardProps) {
       pile: p.pile ? { glow: p.pile.glow } : null,
       toys: p.toys ? { glow: p.toys.glow } : null,
       gift: p.gift ? { glow: p.gift.glow } : null,
+      paper: p.paper ? { glow: true } : null,
       global: featured ? { prop: featured.prop, name: featured.name, glow: featuredNew } : null,
     }),
-    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, !!p.gift, p.gift?.glow, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, !!p.gift, p.gift?.glow, !!p.paper, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -272,7 +277,7 @@ export function TodayYard(p: TodayYardProps) {
       if (peekRef.current && Date.now() > peekUntil.current) setPeek(null);
       const next: typeof labels = {};
       const nextFeet: typeof feet = {};
-      for (const k of ['board', 'games', 'hound', 'pair', 'global', 'train', 'heart', 'water', 'team'] as const) {
+      for (const k of ['board', 'games', 'hound', 'pair', 'global', 'train', 'heart', 'water', 'team', 'paper'] as const) {
         const at = wd.screenOf(k);
         if (at) next[k] = at;
         const ft = wd.footOf?.(k);
@@ -296,7 +301,7 @@ export function TodayYard(p: TodayYardProps) {
 
   const open = (key: YardKey) => {
     noteTodayYard(`tap_${key}`);
-    if (key !== 'day' && key !== 'stick' && key !== 'pile' && key !== 'toys' && key !== 'gift') {
+    if (key !== 'day' && key !== 'stick' && key !== 'pile' && key !== 'toys' && key !== 'gift' && key !== 'paper') {
       setPeek(key);
       peekUntil.current = Date.now() + PEEK_MS;
     }
@@ -311,6 +316,7 @@ export function TodayYard(p: TodayYardProps) {
     if (key === 'pile') return p.pile?.onOpen();
     if (key === 'toys') return p.toys?.onOpen();
     if (key === 'gift') return p.gift?.onOpen();
+    if (key === 'paper') return p.paper?.onOpen();
     // The featured Global: yours opens at once, else its sheet with Join.
     if (key === 'global') {
       if (!featured) return;
@@ -352,6 +358,7 @@ export function TodayYard(p: TodayYardProps) {
     train: { kicker: 'TRAINING', line: trainLine },
     heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes}/${p.heart.goal} min` : '' },
     water: { kicker: 'WATER', line: p.water ? `${p.water.text} +` : '' },
+    paper: { kicker: 'THE DAILY SNIFF', line: p.paper ? 'Today’s 10' : '' },
     // "You're in!" until it's opened (Steve adds power users straight in).
     global: {
       kicker: !featured ? '' : featured.joined ? (featured.opened ? 'YOUR GLOBAL' : "YOU'RE IN!") : 'GLOBAL · JOIN',
@@ -370,6 +377,7 @@ export function TodayYard(p: TodayYardProps) {
     water: '#3d9be0',
     team: teamColor ?? '#d64545',
     global: '#7a5cc7',
+    paper: '#c98a3a',
   };
 
   // The one action.
@@ -384,6 +392,9 @@ export function TodayYard(p: TodayYardProps) {
         onPress: n.onPress,
       };
     }
+    // Today's paper, until it's read: the day's one click (a friend's or a
+    // pair request above still wins).
+    if (p.paper) return { key: 'paper', title: 'Today’s paper is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') };
     const cand = (k: string, forced: boolean): Action | null => {
       if (k === 'games') {
         if (p.turns > 0)
@@ -422,7 +433,7 @@ export function TodayYard(p: TodayYardProps) {
 
   // Where each label goes (yardLabels.ts): the tags over their things, then
   // the chips, each in its own spot or the nearest clear one.
-  const shown = standingLabels({ run: !!run, water: p.water ? p.water.frac : null, heart: p.heart ? p.heart.minutes / Math.max(1, p.heart.goal) : null, peek });
+  const shown = standingLabels({ run: !!run, paper: !!p.paper, water: p.water ? p.water.frac : null, heart: p.heart ? p.heart.minutes / Math.max(1, p.heart.goal) : null, peek });
   const standing = Object.fromEntries((Object.keys(labels) as LabelKey[]).filter((k) => shown.has(k)).map((k) => [k, labels[k]!])) as typeof labels;
   const layout = layoutLabels({
     at: standing,
@@ -478,12 +489,12 @@ export function TodayYard(p: TodayYardProps) {
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : k === 'train' ? `Training: ${tx.line}. Open your plan` : `Breathless minutes: ${tx.line}. Open`
+                  k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : k === 'train' ? `Training: ${tx.line}. Open your plan` : k === 'paper' ? 'The Daily Sniff: today’s paper is here. Read it' : `Breathless minutes: ${tx.line}. Open`
                 }
                 style={[styles.chip, { left, top, width: cw, height: chipHeight(k), backgroundColor: glass }, QUIET.has(k) && { opacity: 0.8 }]}
               >
                 <Text style={[styles.chipText, { color: ink }, QUIET.has(k) && styles.chipQuiet]} numberOfLines={1}>
-                  <Text style={{ color: kickerColor[k] }}>{k === 'heart' ? '♥ ' : k === 'team' ? '⚑ ' : k === 'train' ? '👟 ' : '💧 '}</Text>
+                  <Text style={{ color: kickerColor[k] }}>{k === 'heart' ? '♥ ' : k === 'team' ? '⚑ ' : k === 'train' ? '👟 ' : k === 'paper' ? '📰 ' : '💧 '}</Text>
                   {tx.line}
                 </Text>
               </Pressable>
