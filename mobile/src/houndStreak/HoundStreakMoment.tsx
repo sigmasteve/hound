@@ -73,7 +73,7 @@ export function HoundStreakMoment({
   const lines = [
     `Any one a day keeps it: ${s.moveFloor.toLocaleString()} Move points, a fast, or a turn in a game.`,
     s.freezes > 0
-      ? `You start with ${s.freezes} ${s.freezes === 1 ? 'freeze' : 'freezes'} (your Streak Shields). A missed day uses one by itself.`
+      ? `You start with ${s.freezes} ${s.freezes === 1 ? 'freeze' : 'freezes'} (your Streak Shields). A missed day uses one by itself. ${freezeEarnLine(s)}`
       : `Freezes save a missed day by themselves. ${freezeEarnLine(s)}`,
     'Your fasting streak and pair streaks stay just as they are.',
   ];
