@@ -2759,6 +2759,24 @@ both at 7, 30 and 100 days (`pair_config.bones`), once a pair.
   `admin_set_pair_config`): pairs, people, asked / yes / no / ended, goals,
   streak lengths, days both did it, frozen, broken, Bones, pushes sent and
   opened, and the switches and numbers.
+- Fair match (0452; Steve, Dec 2026, from the competitor brief: "I like the
+  Fair match in Pair streaks"; FM1-FM3 on the design canvas; he picked
+  "Consistency, Move points tie-break" over Strava's within-30% alone): a pair
+  streak breaks on whoever misses, so the best match is the friend who hit their
+  own goal on as many of the last 7 finished days as you (`pair_match_stats`:
+  each person's own days, `move_board_totals` against their step goal), the
+  closer average Move points breaking ties ("close" within 30%). `pair_matches`
+  ranks every friend; the top 3 not paired, moved this week and within 2 goal
+  days are matches (never a test account). Pair streaks shows "Good match for
+  you" over Start one (Pair with, Next match), the friend list has Closest
+  matches first and each friend's week as 7 dots (`WeekDots`), and "the same
+  number" offers the highest 500 both passed on 4 of 7 days
+  (`pair_match_number`). An ask from a match is `pair_streaks.matched`
+  (`pair_invite`'s `p_matched`, sent only when true), and its push, Needs you
+  and the invite card say why (`pair_json`'s `match`, `matchLine`). Nothing on
+  Today. Taps through `note_pair_match`; Admin's Pair streaks card has a Fair
+  match part (`admin_pair_matches_overview`: who saw one, asks and yeses from a
+  match against the rest, best streaks).
 
 ## Weekly leagues
 
