@@ -2,6 +2,9 @@
 -- and nobody can write their own streak.
 select plan(15);
 
+-- 0457 retired the 7th day's extra (streak_bones = day_bones); the rule itself still works.
+update public.goal_reward_config set streak_bones = 25 where id;
+
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob', true) as bob \gset
 select (now() at time zone 'utc')::date as today \gset

@@ -47,6 +47,7 @@ import {
 } from '../notifications/pushPermission';
 import { getBoardPushEnabled, setBoardPushEnabled } from '../rank/moveBoardApi';
 import { getRivalryPushEnabled, setRivalryPushEnabled } from '../rivalries/rivalriesApi';
+import { getStreakPushEnabled, setStreakPushEnabled } from '../houndStreak/houndStreakApi';
 import { ChatPushSwitch, TogetherPrivacySettings } from '../together/chatPieces';
 
 
@@ -453,6 +454,26 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       setSavingRivalryPush(false);
     }
   };
+  // The Hound streak (0457): the 7 PM reminder while today isn't kept.
+  const [streakPushEnabled, setStreakPushEnabledState] = useState<boolean | null>(null);
+  const [savingStreakPush, setSavingStreakPush] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSupabaseConfigured || !user?.id) return;
+      getStreakPushEnabled(user.id).then(setStreakPushEnabledState);
+    }, [user?.id]),
+  );
+  const toggleStreakPush = async (next: boolean) => {
+    setSavingStreakPush(true);
+    try {
+      await setStreakPushEnabled(next);
+      setStreakPushEnabledState(next);
+    } catch (err) {
+      Alert.alert('Hound streak', err instanceof Error ? err.message : 'Something went wrong.');
+    } finally {
+      setSavingStreakPush(false);
+    }
+  };
   const toggleBoardPush = async (next: boolean) => {
     if (!user?.id) return;
     setSavingBoardPush(true);
@@ -570,7 +591,8 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
     socialPushEnabled !== false &&
     newsPushEnabled !== false &&
     boardPushEnabled !== false &&
-    rivalryPushEnabled !== false;
+    rivalryPushEnabled !== false &&
+    streakPushEnabled !== false;
   const allEmailEnabled =
     emailEnabled === true && staleDataEmailEnabled === true && dailyStandingsEmailEnabled === true;
 
@@ -584,6 +606,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       newsPushEnabled !== null ? toggleNewsPush(next) : Promise.resolve(),
       boardPushEnabled !== null ? toggleBoardPush(next) : Promise.resolve(),
       rivalryPushEnabled !== null ? toggleRivalryPush(next) : Promise.resolve(),
+      streakPushEnabled !== null ? toggleStreakPush(next) : Promise.resolve(),
     ]);
     setMasterToggling(null);
   };
@@ -953,6 +976,17 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
                           title: 'Move board & Fetch Trail',
                           sub: 'When someone passes you, and yesterday’s place at 10 AM: at most one of each a day',
                           push: { on: boardPushEnabled, saving: savingBoardPush, toggle: toggleBoardPush },
+                          email: null,
+                        },
+                      ]
+                    : []),
+                  ...(streakPushEnabled !== null
+                    ? [
+                        {
+                          key: 'hound_streak',
+                          title: 'Hound streak',
+                          sub: 'At 7 PM if today isn’t kept yet, for streaks of 3 days or more',
+                          push: { on: streakPushEnabled, saving: savingStreakPush, toggle: toggleStreakPush },
                           email: null,
                         },
                       ]

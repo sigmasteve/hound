@@ -7,6 +7,7 @@ import { openOverToday } from '../navigation/openOverToday';
 import { markBroadcastOpened } from '../admin/broadcastApi';
 import { noteRecordingLive } from '../record/recordApi';
 import { noteBoardPushOpen } from '../rank/moveBoardApi';
+import { openStreakSheet } from '../houndStreak/useHoundStreak';
 import { noteWorldPushOpen } from '../world/worldApi';
 import { noteStreak } from '../fasting/fastingApi';
 import { noteGameLevel } from '../challenges/gameLevels';
@@ -137,6 +138,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   if (data.type === 'rivalry' && typeof data.rivalryId === 'string') return () => ['Rivalry', { rivalryId: data.rivalryId }];
   // Ideas for Hound (0438): an idea you hearted shipped; its card on the board.
   if (data.type === 'ideas') return () => ['Ideas', typeof data.idea_id === 'string' ? { ideaId: data.idea_id } : undefined];
+  // The Hound streak (0457): today isn't kept yet. Today, with the streak's sheet open.
+  if (data.type === 'hound_streak') return () => ['Main', { tab: 'home' }];
   // Pair streaks (0439): asked to pair up, your turn, or a streak ending tonight.
   if (data.type === 'pair') return () => ['PairStreaks', undefined];
   // Weekly leagues (0440): a step from the line on Sunday, or the week's result.
@@ -193,12 +196,13 @@ export function useNotificationTaps(
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if (data?.type === 'game_levels') noteGameLevel('push_open');
     if (data?.type === 'ideas') noteIdea('push_open');
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league' || data?.type === 'year_recap') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league' || data?.type === 'year_recap' || data?.type === 'hound_streak') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {
       noteWorldPushOpen(data.challengeId, typeof data.lap === 'number' ? data.lap : 1, data.stop);
     }
+    if (data?.type === 'hound_streak') setTimeout(openStreakSheet, 700);
     const route = routeFor(data);
     try {
       Notifications.clearLastNotificationResponse();

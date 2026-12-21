@@ -2797,6 +2797,41 @@ Overview → Status → 2026 in Hound (`admin_year_recap_overview`,
 `admin_set_year_recap_config`, Show it to me again: `admin_year_recap_reset_me`).
 For 2027, move the config's year and dates on.
 
+## One Hound streak
+
+The Hound streak (0457; Steve, Dec 2026: "I like what is mocked up, including a
+turn in any game. Retire goal and login streak, and migrate it to new Hound
+streak. Have to explain what a freeze is ... every 7 days to start and
+admin-configurable ... 50,000 move points"; HS1-HS7 on the design canvas;
+`src/houndStreak/`). One streak for the whole app: a day counts with any one of
+`hound_streak_config.move_floor` (2,000) Move points (`move_board_totals`), a
+fast finished (12:12 or longer), or a play in any game (a trigger on each game's
+play table, `hound_streak_on_play`: a new game's play table gets the trigger
+too). Opening the app or feeding the hound doesn't count. Days are marked in
+`hound_streak_days` and settled day by day (`hound_streak_settle`, as
+`hound_streak_state` is read): a miss uses a freeze by itself, else the streak
+breaks. Freezes are earned, never bought: one every `freeze_days` (7) days kept
+and one every `freeze_move` (50,000) Move points, up to `freeze_max` (2).
+Stops (`stops`, then every `stop_every` days) pay Bones once each, with a moment
+over Today. It replaces the goal streak (0099) and the login streak (0070): their
+streak Bones are retired (the 7th goal day and the 7th bonus day pay the plain
+amount), the goal card and the daily bonus no longer show a streak, and Streak
+Shields can't be bought. At the start each person's streak counts back from
+their history (`backfill_days`, 90) and takes the longer of that, a live goal
+streak and a live login streak; shields become freezes (`hound_streak_start`).
+On screen: a paw-in-a-flame part of the top bar's chip (Lv | Bones | streak;
+orange from `risk_hour` while today isn't kept), opening the sheet
+(`HoundStreakSheet`: the week, what keeps today, the freezes and "What's a
+freeze?"); from `risk_hour`, if not kept, the action under the yard and a row
+in Classic's Needs you. Nothing new on Today. One push at `push_hour` (7 PM) for
+streaks of 3+ (`hound_streak_tick`, pg_cron `hound-streak`, not on a day a pair
+streak's push went; Settings → Notifications → Hound streak,
+`profiles.alert_hound_streak_push_enabled`; data type 'hound_streak' opens Today
+with the sheet). Fasting, pair and Sniff streaks stay their own. Admin →
+Overview → Status → Hound streak (`admin_hound_streak_overview`,
+`admin_set_hound_streak_config`). Not built yet: the hound streak tag from 30
+days and a share card.
+
 ## Pair streaks
 
 Two friends, a goal each hits every day, and a streak that only grows on a day

@@ -1,6 +1,8 @@
 -- 0101: Streak Shields cost Bones, cover one missed day (one a week),
 -- and can't be written directly.
 select plan(11);
+-- 0457 retires buying shields while the Hound streak is on.
+update public.hound_streak_config set enabled = false where id;
 
 select tests.new_user('Ann') as ann \gset
 select (now() at time zone 'utc')::date as today \gset

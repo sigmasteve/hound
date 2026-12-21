@@ -122,6 +122,11 @@ export function MainScreen({ route, navigation }: Props) {
             ? navigation.navigate('OrgDetail', { organizationId })
             : navigation.navigate('OrgManagement')
         }
+        onStreakGo={(to) => {
+          if (to === 'record') navigation.navigate('Record');
+          else if (to === 'fasting') navigation.navigate('Fasting', undefined);
+          else setTab('games');
+        }}
       />
       <View style={styles.content}>
         {tab === 'home' && (
