@@ -145,6 +145,12 @@ export interface HealthProvider {
   // can't read Health Connect in the background without its own
   // permission.
   canReadNow?(): Promise<boolean>;
+  // Android: whether Health Connect lets Hound read with Hound closed
+  // (READ_HEALTH_DATA_IN_BACKGROUND), and asking for it with the 30-day
+  // history permission (READ_HEALTH_DATA_HISTORY). Both from the build after
+  // 1.4.0 (HAS_HEALTH_BACKGROUND); 'no_build' before it.
+  backgroundAccess?(): Promise<'granted' | 'missing' | 'no_build'>;
+  requestBackgroundAccess?(): Promise<boolean>;
   // Android only (see dataSources.ts): which apps wrote steps and
   // workouts to Health Connect over the last `days` days.
   getDataSources?(days: number): Promise<DataSourcesReport>;

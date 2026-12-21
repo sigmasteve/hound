@@ -380,6 +380,84 @@ export function healthZeroSummary(o: HealthZeroOverview): string {
   return o.count === 0 ? 'Everyone’s steps are coming through' : `${o.count} syncing 0 steps for 3+ days`;
 }
 
+// Admin → Status → Health syncs (0457): what phones' Health reads and
+// background syncs did, counted on the phone.
+export interface HealthSyncRow {
+  platform: string;
+  reason: string;
+  count: number;
+  people: number;
+  inBackground?: number;
+}
+export interface HealthSyncPerson {
+  userId: string;
+  name: string;
+  platform: string;
+  version: string | null;
+  refused: number;
+  bgOk: number;
+  bgSkipped: number;
+  topReason: string | null;
+  lastAt: string | null;
+  lastDetail: string | null;
+  bgAccess: string | null;
+}
+export interface HealthSyncOverview {
+  days: number;
+  reporting: number;
+  byPlatform: { platform: string; people: number }[];
+  bgRuns: HealthSyncRow[];
+  bgAccess: { granted: number; missing: number; unsupported: number };
+  refused: HealthSyncRow[];
+  people: HealthSyncPerson[];
+}
+
+export async function getHealthSyncOverview(days = 7): Promise<HealthSyncOverview> {
+  const { data, error } = await requireClient().rpc('admin_health_sync_overview', { p_days: days });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as any;
+  const rows = (list: any[], countKey: string): HealthSyncRow[] =>
+    (list ?? []).map((r) => ({
+      platform: String(r.platform ?? ''),
+      reason: String(r.reason ?? ''),
+      count: Number(r[countKey] ?? 0),
+      people: Number(r.people ?? 0),
+      inBackground: r.in_bg != null ? Number(r.in_bg) : undefined,
+    }));
+  return {
+    days: Number(d.days ?? days),
+    reporting: Number(d.reporting ?? 0),
+    byPlatform: ((d.by_platform ?? []) as any[]).map((p) => ({ platform: String(p.platform), people: Number(p.people ?? 0) })),
+    bgRuns: rows(d.bg_runs, 'runs'),
+    bgAccess: {
+      granted: Number(d.bg_access?.granted ?? 0),
+      missing: Number(d.bg_access?.missing ?? 0),
+      unsupported: Number(d.bg_access?.unsupported ?? 0),
+    },
+    refused: rows(d.refused, 'times'),
+    people: ((d.people ?? []) as any[]).map((p) => ({
+      userId: p.user_id,
+      name: p.name ?? 'Someone',
+      platform: String(p.platform ?? ''),
+      version: p.version ?? null,
+      refused: Number(p.refused ?? 0),
+      bgOk: Number(p.bg_ok ?? 0),
+      bgSkipped: Number(p.bg_skipped ?? 0),
+      topReason: p.top_reason ?? null,
+      lastAt: p.last_at ?? null,
+      lastDetail: p.last_detail ?? null,
+      bgAccess: p.bg_access ?? null,
+    })),
+  };
+}
+
+export function healthSyncSummary(o: HealthSyncOverview): string {
+  if (o.reporting === 0) return 'Refused Health reads and skipped background syncs';
+  const refused = new Set(o.people.filter((p) => p.refused > 0).map((p) => p.userId)).size;
+  const skipped = o.people.filter((p) => p.bgSkipped > 0).length;
+  return `${refused} with refused reads · ${skipped} with skipped background syncs`;
+}
+
 export interface UserStepsRecent {
   days: { day: string; steps: number }[];
   zeroStreak: number;

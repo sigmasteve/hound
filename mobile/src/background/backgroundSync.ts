@@ -1,6 +1,7 @@
 import * as BackgroundTask from 'expo-background-task';
 import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
 import * as TaskManager from 'expo-task-manager';
+import { flushHealthSync, noteHealthSync } from '../health/syncLog';
 import { supabase } from '../lib/supabase';
 import { resolveHealthProvider } from '../health';
 import { supabaseChallengesProvider } from '../challenges/supabaseChallenges';
@@ -40,29 +41,34 @@ import { syncJourney } from '../journeys/journeySync';
 const TASK_NAME = 'hound-background-sync';
 const MINIMUM_INTERVAL_MIN = 30;
 
+// Each run is counted for Admin's Health syncs card (0457): ok, or why it
+// stopped, so a phone whose background runs never read anything shows.
 TaskManager.defineTask(TASK_NAME, async () => {
   try {
-    await syncNow();
+    noteHealthSync('bg_run', await syncNow());
+    await flushHealthSync();
     return BackgroundTask.BackgroundTaskResult.Success;
-  } catch {
+  } catch (e) {
+    noteHealthSync('bg_run', 'failed', undefined, e);
+    await flushHealthSync().catch(() => {});
     return BackgroundTask.BackgroundTaskResult.Failed;
   }
 });
 
-async function syncNow(): Promise<void> {
-  if (!supabase) return;
+async function syncNow(): Promise<string> {
+  if (!supabase) return 'no_session';
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
-  if (!userId) return;
+  if (!userId) return 'no_session';
 
   const health = await resolveHealthProvider();
   // Sample data isn't real activity: nothing to sync.
-  if (health.platform === 'mock') return;
+  if (health.platform === 'mock') return 'no_health';
   // When the phone can't read its health data (locked, or no background
   // access), every read comes back as 0 steps. Syncing that would put 0
   // on the leaderboards (0115_keep_synced_steps.sql) and the widgets, so
   // leave it to the next run.
-  if (health.canReadNow && !(await health.canReadNow())) return;
+  if (health.canReadNow && !(await health.canReadNow())) return 'cant_read';
 
   const [snap, workouts] = await Promise.all([health.getSnapshot(), health.getRecentWorkouts(50)]);
   await recordDailyStepTotal(userId, snap.stepsToday).catch(() => {});
@@ -133,6 +139,7 @@ async function syncNow(): Promise<void> {
     level: settings.level,
     progress,
   });
+  return 'ok';
 }
 
 // Safe to call on every launch: registering again just keeps the one
@@ -140,10 +147,16 @@ async function syncNow(): Promise<void> {
 export async function registerBackgroundSync(): Promise<void> {
   try {
     const status = await BackgroundTask.getStatusAsync();
-    if (status !== BackgroundTask.BackgroundTaskStatus.Available) return;
+    if (status !== BackgroundTask.BackgroundTaskStatus.Available) {
+      // The phone won't run it (Low Power Mode, Background App Refresh off,
+      // or Android's battery saving for Hound): counted, so Admin can see it.
+      noteHealthSync('bg_setup', status === BackgroundTask.BackgroundTaskStatus.Restricted ? 'restricted' : 'unavailable');
+      return;
+    }
     if (await TaskManager.isTaskRegisteredAsync(TASK_NAME)) return;
     await BackgroundTask.registerTaskAsync(TASK_NAME, { minimumInterval: MINIMUM_INTERVAL_MIN });
-  } catch {
+  } catch (e) {
     // Background sync is a bonus: the app works the same without it.
+    noteHealthSync('bg_setup', 'failed', undefined, e);
   }
 }

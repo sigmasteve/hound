@@ -209,6 +209,7 @@ import { getTitleBoutOverview, titleBoutSummary } from '../challenges/titleBoutA
 import { SportBonusAdminCard } from '../components/SportBonusAdminCard';
 import { LoggedWorkoutsAdminCard } from '../components/LoggedWorkoutsAdminCard';
 import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
+import { HealthSyncAdminCard } from '../components/HealthSyncAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
 import { WhereAdminCard } from '../components/WhereAdminCard';
 import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
@@ -228,7 +229,7 @@ import { AnnounceGlobalPanel, announceLine } from '../components/AnnounceGlobalP
 import { PowerUsersAdminCard } from '../components/PowerUsersAdminCard';
 import { getPowerOverview, powerSummary } from '../admin/powerUsers';
 import { autoJoinSummary, getAutoJoinOverview } from '../challenges/autoJoinApi';
-import { getBonesGrantsOverview, healthZeroSummary } from '../admin/adminApi';
+import { getBonesGrantsOverview, healthSyncSummary, healthZeroSummary } from '../admin/adminApi';
 import { getWorkoutLogOverview, workoutLogSummary } from '../workouts/loggedWorkouts';
 import { getSportBonusOverview, sportBonusSummary } from '../challenges/sportBonusApi';
 import { DoorsAdminCard } from '../components/DoorsAdminCard';
@@ -486,6 +487,7 @@ export function AdminScreen({
   const [moonLine, setMoonLine] = useState<string | null>(null);
   // The Not seeing steps fold's line (0205).
   const [healthZeroLine, setHealthZeroLine] = useState<string | null>(null);
+  const [healthSyncLine, setHealthSyncLine] = useState<string | null>(null);
   const [autoJoinLine, setAutoJoinLine] = useState<string | null>(null);
   const [whereLine, setWhereLine] = useState<string | null>(null);
   const [moveRankLine, setMoveRankLine] = useState<string | null>(null);
@@ -1475,6 +1477,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Not seeing steps" summary={healthZeroLine ?? 'Phones sending 0 steps for days'}>
                     <HealthZeroAdminCard onChanged={(o) => setHealthZeroLine(healthZeroSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Health syncs" summary={healthSyncLine ?? 'Refused Health reads and skipped background syncs'}>
+                    <HealthSyncAdminCard onChanged={(o) => setHealthSyncLine(healthSyncSummary(o))} />
                   </AdminFold>
                   <AdminFold title="New users in Global challenges" summary={autoJoinLine ?? 'Auto-joined, played, left'}>
                     <AutoJoinAdminCard onChanged={(o) => setAutoJoinLine(autoJoinSummary(o))} />

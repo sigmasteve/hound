@@ -49,3 +49,13 @@ export const HAS_SCREEN_GUARD = HAS_SPEECH;
 // calories (record/calories.ts), as on iPhone. Asking for a permission the
 // manifest doesn't declare fails, so 1.3.0 never asks.
 export const HAS_CALORIES_WRITE = HAS_SPEECH;
+
+// Health Connect's READ_HEALTH_DATA_IN_BACKGROUND and READ_HEALTH_DATA_HISTORY
+// (Dec 2026): in app.json from the build after 1.4.0, so build it as 1.4.1 or
+// later. Without the first, Health Connect refuses every read while Hound is
+// in the background, so the background sync (backgroundSync.ts) never got
+// Android's steps; without the second, reads stop 30 days before Hound was
+// first allowed in. Asking for a permission the manifest doesn't declare
+// fails, so 1.4.0 and older never ask.
+export const HAS_HEALTH_BACKGROUND =
+  Platform.OS === 'android' && APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.1') >= 0;
