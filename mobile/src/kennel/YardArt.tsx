@@ -72,7 +72,8 @@ export function yardSeason(d: Date = new Date()): YardSeason {
 
 export function yardTime(d: Date = new Date()): YardTime {
   const h = d.getHours();
-  if (h >= 21 || h < 6) return 'night';
+  // Bedtime at 8, as on Today's yard (yardTimeNow).
+  if (h >= 20 || h < 6) return 'night';
   if (h >= 18 || h < 7) return 'evening';
   return 'day';
 }

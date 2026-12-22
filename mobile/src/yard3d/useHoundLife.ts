@@ -19,13 +19,26 @@ import type { YardTime } from './yardWorld';
 // - nags, body language only (Steve: "I like the nagging staying body language
 //   only"): hungry begs, an afternoon short of steps sits with its leash, water
 //   behind the day noses the bowl;
-// - night: asleep, but a workout or steps synced at night wake it for a while
-//   (Steve: "if a workout is done or sync'd, the hound wakes up, moves around
-//   and goes back to sleep").
+// - night (8 PM to 6 AM): asleep inside the doghouse, its head out of the
+//   door (Steve, Dec 2026: "it should be in it's doghouse sleeping for the
+//   majority of the time"). A workout that reaches Hound at night (Move points
+//   going up, or a walk's worth of steps, 1,000 or more since the last look)
+//   brings it out to move round the yard for 30 minutes, then back to bed
+//   (Steve: "If I do a workout at 10pm, I would want my hound to come out and
+//   move around some, within x amount of time of the workout"). What was last
+//   seen and when it's up till are kept on the phone, so a workout synced
+//   while Hound was closed counts when it opens.
 // Off when the phone asks for less motion: the hound stays at its spot.
 
 const HELLO = 'hound.yard.hello';
 const ZOOMIES = 'hound.yard.zoomies';
+const SEEN = 'hound.yard.seen';
+const AWAKE = 'hound.yard.awakeUntil';
+// Up this long after a workout at night.
+export const AWAKE_MS = 30 * 60 * 1000;
+// A walk's worth of steps since the last look wakes it too (a walk's Move
+// points are its steps); a few steps round the house don't.
+const WAKE_STEPS = 1000;
 
 export function useHoundLife(o: {
   time: YardTime;
@@ -41,6 +54,7 @@ export function useHoundLife(o: {
   const [hello, setHello] = useState(0);
   const [zoomies, setZoomies] = useState(0);
   const [wake, setWake] = useState(0);
+  const [awakeUntil, setAwakeUntil] = useState(0);
   const [muddy, setMuddy] = useState(false);
   const rec = useActiveRecording();
   const out = !!rec;
@@ -87,14 +101,45 @@ export function useHoundLife(o: {
     return onAppSynced(load);
   }, [out]);
 
-  // Night: steps or Move points that go up (a workout done, a sync) wake it.
-  const seen = useRef<number | null>(null);
-  const moved = o.steps + o.movePts;
+  // Still up from a workout before Hound was last closed.
   useEffect(() => {
-    const was = seen.current;
-    seen.current = moved;
-    if (o.time === 'night' && was !== null && moved > was) setWake((n) => n + 1);
-  }, [moved, o.time]);
+    AsyncStorage.getItem(AWAKE)
+      .then((v) => {
+        const t = Number(v);
+        if (t > Date.now()) setAwakeUntil(t);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Night: a workout (Move points up) or a walk's steps since the last look
+  // bring it out for AWAKE_MS. The day's numbers last seen are kept on the
+  // phone, day and night, only ever going up (a screen still loading reads 0).
+  const seen = useRef<{ day: string; steps: number; move: number } | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    const check = (was: { day: string; steps: number; move: number } | null) => {
+      if (!live) return;
+      const now = { day, steps: Math.max(o.steps, was?.day === day ? was.steps : 0), move: Math.max(o.movePts, was?.day === day ? was.move : 0) };
+      const came = was?.day === day && (o.movePts > was.move || o.steps >= was.steps + WAKE_STEPS);
+      seen.current = now;
+      if (!was || now.steps !== was.steps || now.move !== was.move || now.day !== was.day) AsyncStorage.setItem(SEEN, JSON.stringify(now)).catch(() => {});
+      if (came && o.time === 'night') {
+        const until = Date.now() + AWAKE_MS;
+        setAwakeUntil(until);
+        setWake((n) => n + 1);
+        AsyncStorage.setItem(AWAKE, String(until)).catch(() => {});
+      }
+    };
+    if (seen.current !== undefined) check(seen.current);
+    else
+      AsyncStorage.getItem(SEEN)
+        .then((v) => check(v ? JSON.parse(v) : null))
+        .catch(() => check(null));
+    return () => {
+      live = false;
+    };
+  }, [o.steps, o.movePts, o.time, day]);
+
 
   const h = new Date().getHours();
   let nag: LifeNag = null;
@@ -105,7 +150,7 @@ export function useHoundLife(o: {
   const evening = o.time === 'evening';
   const night = o.time === 'night';
   return useMemo(
-    () => ({ on: !reduce, out, muddy, nag, turns: o.turns, garden: o.garden, evening, night, hello, zoomies, wake }),
-    [reduce, out, muddy, nag, o.turns, o.garden, evening, night, hello, zoomies, wake],
+    () => ({ on: !reduce, out, muddy, nag, turns: o.turns, garden: o.garden, evening, night, hello, zoomies, wake, awakeUntil }),
+    [reduce, out, muddy, nag, o.turns, o.garden, evening, night, hello, zoomies, wake, awakeUntil],
   );
 }

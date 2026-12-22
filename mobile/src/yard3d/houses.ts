@@ -14,7 +14,15 @@ export interface House {
   g: THREE.Group;
   // Where the name sign goes on the front, and how wide it may be.
   sign: { y: number; z: number; max: number };
+  // Where the hound sleeps at night, in the house's own space: bed is where
+  // it lies (z, and y for a raised floor), its nose just out of the door so
+  // its head shows; step is the doorstep on the ground it goes in from.
+  bed: { z: number; y: number; step: number };
 }
+
+// In by a door whose front is at z (its floor at y): lying there, its head
+// and front paws are out of the door and the rest is inside.
+const inDoor = (z: number, y = 0, step = z + 2.4) => ({ z: z - 1.0, y, step });
 
 const std = (c: string, r = 0.85, metal = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: metal });
 const box = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) => {
@@ -59,6 +67,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
   const g = new THREE.Group();
   const woodMat = (c: string, rx = 2, ry = 4) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, map: tintTex(wood, rx, ry) });
   let sign = { y: 3.3, z: 2.79, max: 4.6 };
+  let bed = inDoor(2.77);
   switch (id) {
     case 'house_barn': {
       const red = woodMat('#b8392e');
@@ -77,6 +86,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       }
       g.add(box(2.3, 0.14, 0.06, trim, 0, 2.45, 2.82));
       sign = { y: 4.25, z: 2.82, max: 3 };
+      bed = inDoor(2.78);
       break;
     }
     case 'house_cabin': {
@@ -101,6 +111,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       roof(g, 5.4, 5.6, 3.6, 2, std('#3f4a33', 0.9));
       door(g, 1.7, 2.4, 2.97);
       sign = { y: 2.95, z: 3.0, max: 4 };
+      bed = inDoor(2.97);
       break;
     }
     case 'house_bungalow': {
@@ -115,6 +126,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       g.add(thatch);
       door(g, 1.6, 2.3, 2.52, 1.22);
       sign = { y: 3.2, z: 2.55, max: 3.6 };
+      bed = inDoor(2.52, 0.62); // the chin on the sill, under the sign
       break;
     }
     case 'house_glass': {
@@ -128,6 +140,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       // A cushion inside, seen through the glass.
       g.add(box(2.6, 0.4, 2, std('#e07b5a', 0.9), 0, 0.6, -0.8));
       sign = { y: 3.75, z: 3.32, max: 4.4 };
+      bed = { z: -0.4, y: 0.8, step: 3.6 };
       break;
     }
     case 'house_treehouse': {
@@ -149,6 +162,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       }
       for (let i = 0; i < 5; i++) g.add(box(1.0, 0.1, 0.1, rung, 0, 0.5 + i * 0.65, 3.62 - i * 0.12));
       sign = { y: 5.75, z: 2.04, max: 3.4 };
+      bed = inDoor(2.02, 2.85, 3.9); // the chin on the sill, under the sign
       break;
     }
     case 'house_castle': {
@@ -167,6 +181,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       }
       door(g, 1.6, 1.8, 2.52, 0, true);
       sign = { y: 3.05, z: 2.53, max: 3.2 };
+      bed = inDoor(2.52);
       break;
     }
     case 'house_mansion': {
@@ -181,6 +196,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       for (const x of [-2.6, 2.6]) for (const y of [1.4, 3.3]) g.add(box(0.9, 1.0, 0.05, win, x, y, 2.78));
       door(g, 1.4, 2.4, 2.78);
       sign = { y: 3.45, z: 2.8, max: 3 };
+      bed = inDoor(2.78);
       break;
     }
     case 'house_arcade': {
@@ -191,6 +207,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       g.add(box(5.4, 0.1, 0.62, neon('#3fe6ff'), 0, 4.05, 2.4));
       door(g, 1.8, 2.5, 2.78);
       sign = { y: 4.6, z: 2.72, max: 4.8 };
+      bed = inDoor(2.78);
       break;
     }
     case 'house_gingerbread': {
@@ -209,6 +226,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       for (let i = 0; i < 6; i++) g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), std(candy[i % 3], 0.4)).translateX(-2.1 + i * 0.84).translateY(3.35).translateZ(2.82));
       door(g, 1.6, 2.3, 2.78, 0, true);
       sign = { y: 4.2, z: 2.82, max: 2.4 };
+      bed = inDoor(2.78);
       break;
     }
     case 'house_igloo': {
@@ -232,6 +250,7 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
       hole.position.set(0, 0, 3.91);
       g.add(hole);
       sign = { y: 2.05, z: 2.25, max: 3.2 };
+      bed = { z: 0.4, y: 0, step: 5.4 };
       break;
     }
     default: {
@@ -249,5 +268,5 @@ export function buildHouse(id: string | null | undefined, wood: THREE.Texture): 
     o.castShadow = true;
     o.receiveShadow = true;
   });
-  return { g, sign };
+  return { g, sign, bed };
 }

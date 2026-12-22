@@ -113,6 +113,8 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   paper: REST,
   global: { pos: new THREE.Vector3(GLOBAL_X - 2, 4.5, GLOBAL_Z + 8), look: new THREE.Vector3(GLOBAL_X, 1.4, GLOBAL_Z) },
 };
+// A tap on the hound while it sleeps: in close on the doghouse's door.
+const HOUND_ASLEEP = { pos: new THREE.Vector3(-3.5, 5.5, 9), look: new THREE.Vector3(-9.4, 1.8, -5.2) };
 // The stick at the lawn's front left, the bone pile at the front right by the
 // driveway (option A of the mock-up), half the size they were drawn there.
 const STICK_AT: [number, number, number] = [-4.6, 0, 15.2];
@@ -146,6 +148,9 @@ const SPOTS: LifeSpots = {
   garden: { p: new THREE.Vector3(3.4, 0, -9.3), face: Math.PI },
   ball: { p: new THREE.Vector3(5.9, 0, 0.6), face: 1.9 },
   door: { p: new THREE.Vector3(-8.7, 0, -3.6), face: 0.35 },
+  // Set from the Kennel house by setHouse (houses.ts's bed).
+  bed: { p: new THREE.Vector3(-9.8, 0, -6.4), face: 0.35 },
+  doorstep: { p: new THREE.Vector3(-8.2, 0, -2.2), face: 0.35 + Math.PI },
   gate: { p: new THREE.Vector3(-8.5, 0, 3.5), face: 0.6 },
   out: new THREE.Vector3(-23, 0, -9),
   tub: { p: new THREE.Vector3(TUB_AT[0] + 2.8, 0, TUB_AT[2] + 0.4), face: 0 },
@@ -181,7 +186,9 @@ const std = (c: string, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, 
 
 export function yardTimeNow(d = new Date()): YardTime {
   const h = d.getHours() + d.getMinutes() / 60;
-  if (h >= 21 || h < 6) return 'night';
+  // Bedtime at 8 (Steve, Dec 2026: at night the hound "should be in it's
+  // doghouse sleeping for the majority of the time").
+  if (h >= 20 || h < 6) return 'night';
   if (h >= 17.5) return 'evening';
   return 'day';
 }
@@ -499,10 +506,10 @@ export class YardWorld {
     // clearly").
     this.sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
     this.dh = dh;
-    this.setHouse(null);
-    dh.add(this.sign);
     dh.position.set(-10, 0, -7);
     dh.rotation.y = 0.35;
+    this.setHouse(null);
+    dh.add(this.sign);
     dh.userData.key = 'hound';
     this.root.add(dh);
     this.things.set('hound', dh);
@@ -876,6 +883,16 @@ export class YardWorld {
     this.dh.add(h.g);
     this.sign.position.set(0, h.sign.y, h.sign.z);
     this.signMax = h.sign.max;
+    // Its bed for the night and the doorstep, in the yard's space.
+    this.dh.updateMatrixWorld(true);
+    const face = this.dh.rotation.y;
+    const toYard = (v: THREE.Vector3) => this.root.worldToLocal(this.dh.localToWorld(v));
+    SPOTS.bed.p.copy(toYard(new THREE.Vector3(0, h.bed.y, h.bed.z)));
+    SPOTS.bed.face = face;
+    SPOTS.doorstep.p.copy(toYard(new THREE.Vector3(0, 0, h.bed.step)));
+    SPOTS.doorstep.p.y = 0;
+    SPOTS.doorstep.face = face + Math.PI;
+    if (this.life && this.facts?.time === 'night' && !this.facts.life?.on) this.life.toBed();
   }
 
   // What the yard shows. Cheap to call often: textures change only when
@@ -950,10 +967,13 @@ export class YardWorld {
     this.paperG.visible = !!f.paper;
     this.setGlobal(f.global ?? null);
     if (this.hound && !lifeOn) {
-      // Still (less motion, or asleep): back at its spot, seen as before.
+      // Still (less motion): at its spot, or in bed at night.
       this.hound.g.visible = true;
-      this.hound.g.position.copy(HOME);
-      this.hound.g.rotation.y = 0.55;
+      if (f.time === 'night' && this.life) this.life.toBed();
+      else {
+        this.hound.g.position.copy(HOME);
+        this.hound.g.rotation.y = 0.55;
+      }
     }
     this.friend.g.visible = f.pair;
     this.shoes.visible = f.train;
@@ -986,12 +1006,13 @@ export class YardWorld {
     this.windowMat.emissive.set(night ? '#ffb84a' : time === 'evening' ? '#5a3a10' : '#000000');
     this.lamp.intensity = night ? 4 : 0;
     this.heartMat.uniforms.light.value = night ? 0.75 : 1;
-    if (this.hound) {
-      // Asleep at night, by the doghouse.
+    if (this.hound && !this.facts?.life?.on) {
+      // Still at night (less motion): asleep in the doghouse, its chin down.
       const h = this.hound;
-      h.rig.position.y = night ? -0.55 : (h.rig.userData.baseY ?? 0);
+      h.rig.position.y = night ? -0.58 : (h.rig.userData.baseY ?? 0);
       h.rig.rotation.x = 0;
-      h.head.position.y = night ? 1.25 : 1.72;
+      h.head.position.y = night ? 1.17 : 1.72;
+      h.head.rotation.x = night ? 0.42 : 0;
       h.legs.forEach((l) => (l.rotation.x = night ? -1.35 : 0));
     }
   }
@@ -1123,7 +1144,8 @@ export class YardWorld {
 
   // Move the camera to a thing, or back (null).
   focus(key: YardKey | null) {
-    const target = key ? FOCUS[key] : REST;
+    // Asleep in the doghouse at night: the camera goes to its door.
+    const target = key === 'hound' && this.life?.sleeping() ? HOUND_ASLEEP : key ? FOCUS[key] : REST;
     // The hound comes back to its spot to be looked at.
     if (key === 'hound') this.life?.summon();
     this.from = { pos: this.camPos.clone(), look: this.camLook.clone() };
