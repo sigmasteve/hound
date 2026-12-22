@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FilePdfIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { BackRow } from '../components/HomeButton';
+import { useWideWeb } from '../web/wideFrame';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { kindName } from '../discover/discoverCatalog';
@@ -54,6 +55,7 @@ function datesFor(r: Range): { from: string | null; to: string | null } {
 export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; onBack: () => void }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { wide } = useWideWeb();
   const [range, setRange] = useState<Range>('all');
   const [r, setR] = useState<SponsorFullReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +180,7 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <BackRow label="Back" onBack={onBack} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, wide && styles.scrollWide]}>
         {r && (
           <View style={[styles.hero, { backgroundColor: r.sponsor.color }]}>
             {r.sponsor.logo ? <Image source={{ uri: r.sponsor.logo }} style={styles.logo} /> : null}
@@ -284,8 +286,11 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
               </View>
             )}
 
+            {/* On a computer (the web frame widens for this report), the games and Globals two across. */}
+            <View style={wide ? styles.cols : styles.stack}>
             {r.games.map((g) => (
-              <View key={g.id} style={styles.card}>
+              <View key={g.id} style={wide ? styles.col : undefined}>
+              <View style={[styles.card, wide && { flex: 1 }]}>
                 <View style={styles.rowBetween}>
                   <Text style={text.h4}>{surfaceName(g.surface)}</Text>
                   <Text style={styles.small}>{STATUS_WORD[g.status] ?? g.status}</Text>
@@ -310,10 +315,12 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
                   </Text>
                 )}
               </View>
+              </View>
             ))}
 
             {r.globals.map((g) => (
-              <View key={g.id} style={styles.card}>
+              <View key={g.id} style={wide ? styles.col : undefined}>
+              <View style={[styles.card, wide && { flex: 1 }]}>
                 <View style={styles.rowBetween}>
                   <Text style={[text.h4, { flex: 1 }]} numberOfLines={1}>
                     {g.name}
@@ -338,7 +345,9 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
                 {g.prizeNote ? <Text style={styles.extra}>Prize: {g.prizeNote}</Text> : null}
                 {prizes.some((p) => p.id === g.id) && <Text style={styles.extra}>{prizeLine(prizes.find((p) => p.id === g.id)!)}</Text>}
               </View>
+              </View>
             ))}
+            </View>
 
             {r.games.length === 0 && r.globals.length === 0 && <Text style={styles.small}>Nothing of theirs ran in these dates.</Text>}
             <Text style={styles.small}>Counts only: nothing about who played goes to a sponsor. Test accounts are left out.</Text>
@@ -346,7 +355,7 @@ export function SponsorReportScreen({ sponsorId, onBack }: { sponsorId: string; 
         )}
       </ScrollView>
       <SponsorDealSheet target={deal} onClose={() => setDeal(null)} onSaved={loadValue} />
-      <View style={styles.bottom}>
+      <View style={[styles.bottom, wide && styles.bottomWide]}>
         <Pressable
           onPress={() => void share()}
           disabled={!r || sharing}
@@ -366,6 +375,11 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
     scroll: { padding: 16, gap: 12, paddingBottom: 30 },
+    scrollWide: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: 24 },
+    stack: { gap: 12 },
+    cols: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    col: { flexGrow: 1, flexBasis: 440, flexDirection: 'row' },
+    bottomWide: { width: '100%', maxWidth: 480, alignSelf: 'center' },
     hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16 },
     logo: { width: 48, height: 48, borderRadius: 10, backgroundColor: '#fff' },
     heroName: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 22 },

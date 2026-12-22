@@ -8,6 +8,13 @@ import { Platform } from 'react-native';
 // the frame (index.ts then doesn't start the app in this page).
 const WIDE = 760;
 const FRAME_W = 440;
+// Admin, the sponsor reports and a challenge's page use the room (Steve, Dec
+// 2026: "If there's a way to make it roomier on the web ... The entire admin
+// can be refactored for web"; W1-W2 on the design canvas): while one is
+// showing, the app inside asks for a wider frame (wideFrame.ts), and the
+// frame narrows back to a phone when it's gone.
+const MEDIUM_W = 860;
+const WIDE_W = 1480;
 
 export function frameOnWideScreen(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') return false;
@@ -22,7 +29,10 @@ export function frameOnWideScreen(): boolean {
     html, body { margin: 0; height: 100%; background: #0f0e17; }
     body { display: flex; align-items: center; justify-content: center; gap: 36px; font-family: Inter, system-ui, -apple-system, sans-serif; }
     .hound-frame { width: ${FRAME_W}px; height: min(940px, calc(100vh - 32px)); border: 0; border-radius: 28px; background: #16151f;
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 24px 60px rgba(0,0,0,0.5); }
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 24px 60px rgba(0,0,0,0.5); transition: width 0.22s ease, height 0.22s ease, border-radius 0.22s ease; }
+    .hound-frame.medium { width: min(${MEDIUM_W}px, calc(100vw - 32px)); height: calc(100vh - 32px); border-radius: 18px; }
+    .hound-frame.wide { width: min(${WIDE_W}px, calc(100vw - 32px)); height: calc(100vh - 32px); border-radius: 18px; }
+    body.frame-roomy .hound-side { display: none; }
     .hound-side { width: 240px; color: #c9c5e6; font-size: 14px; line-height: 1.5; }
     .hound-side b { display: block; color: #f2f1f8; font-size: 20px; margin-bottom: 8px; }
     .hound-side a { color: #a99cff; }
@@ -43,5 +53,14 @@ export function frameOnWideScreen(): boolean {
     '<a href="https://houndchallenge.net/get" target="_blank" rel="noopener">get it here</a>.';
   document.body.appendChild(frame);
   document.body.appendChild(side);
+  window.addEventListener('message', (e) => {
+    if (e.origin !== window.location.origin || e.source !== frame.contentWindow) return;
+    const d = e.data as { type?: string; size?: string } | null;
+    if (!d || d.type !== 'hound-frame') return;
+    const size = d.size === 'wide' || d.size === 'medium' ? d.size : 'phone';
+    frame.classList.toggle('wide', size === 'wide');
+    frame.classList.toggle('medium', size === 'medium');
+    document.body.classList.toggle('frame-roomy', size !== 'phone');
+  });
   return true;
 }

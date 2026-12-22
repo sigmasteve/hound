@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { CaretRightIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { BackRow } from '../components/HomeButton';
+import { useWideWeb } from '../web/wideFrame';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { DEAL_STATUS_WORD, getSponsorFinance, money, valueLines, type SponsorFinance } from '../sponsors/sponsorMoney';
@@ -22,6 +23,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function SponsorFinanceScreen({ onBack, onOpenSponsor }: { onBack: () => void; onOpenSponsor: (id: string) => void }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // The web frame widens for this screen on a computer (wideFrame.ts).
+  const { wide } = useWideWeb();
   const [f, setF] = useState<SponsorFinance | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +51,7 @@ export function SponsorFinanceScreen({ onBack, onOpenSponsor }: { onBack: () => 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <BackRow label="Back" onBack={onBack} />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, wide && { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: 24 }]}>
         <Text style={text.h2}>Sponsor finances</Text>
         <Text style={styles.small}>What sponsors paid, what’s still owed, and what their money brought. Prices are set on each sponsor’s report.</Text>
         {error ? (
