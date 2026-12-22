@@ -1527,7 +1527,9 @@ retries). The server times every question (`sniff_question` starts the clock,
 `sniff_per` cardio) and Paws (+`paws_s` s, per `paws_per` strength), `max_each`
 a day, and the Bonus 5 at `bonus_at` (five more, added to the day's score).
 25 daily play Bones (0414's system, game 'sniff') and `perfect_bones` for all
-10. Boards Today / Friends / This week / All time (`sniff_board`), who you
+10. Boards Today / Friends / This week / All time (`sniff_board`; each row, and
+Friends today, says its Bonus 5, 0463's `bonus` from `sniff_bonus_json`: "1,410 ·
+6/10 · 🦴 2/5", Steve: "I'm supposed to see ... bonus questions for others"), who you
 passed (`sniff_pass` push), Wave and Dare (`sniff_nudge`), what friends picked
 after you've answered, a streak, and the morning push only for people who've
 read `morning_after` (10) papers (`sniff_morning_due`; Steve: "it builds the

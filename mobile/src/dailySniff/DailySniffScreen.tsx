@@ -17,6 +17,7 @@ import {
   CAT_NAME,
   answerSniff,
   finishSniff,
+  bonusTag,
   getSniffBoard,
   getSniffQuestion,
   getSniffReview,
@@ -468,6 +469,22 @@ export function DailySniffScreen({ onBack, from = 'other' }: { onBack: () => voi
   );
 }
 
+// A row's score with its Bonus 5 beside it ("1,410 · 🦴 2/5"), so it's clear
+// who unlocked it with Move points (Steve, Dec 2026).
+function withBonus(text: string, p: SniffPerson): string {
+  const tag = bonusTag(p);
+  return tag ? `${text} · ${tag}` : text;
+}
+
+// Friends today: the score, the paper's right answers out of its questions,
+// then the Bonus 5 ("1,410 · 6/10 · 🦴 2/5"). A server before 0463 gives only
+// the day's total, so that's "N right".
+function friendLine(f: SniffPerson, n: number): string {
+  const score = (f.score ?? 0).toLocaleString();
+  if (f.bonus === undefined) return `${score} · ${f.right ?? 0} right`;
+  return withBonus(`${score} · ${(f.right ?? 0) - (f.bonus?.right ?? 0)}/${n}`, f);
+}
+
 function PerkButton(p: { icon: React.ReactNode; label: string; sub: string; n: number; tint: string; disabled: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={p.onPress} disabled={p.disabled} style={[s.perk, { backgroundColor: p.tint }, p.disabled && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={`${p.label}, ${p.sub}, ${p.n} left`}>
@@ -509,7 +526,7 @@ function FriendsList({ st }: { st: SniffState }) {
           <Text style={[s.friendName, f.me && { fontFamily: font.headingSemibold }]} numberOfLines={1}>
             {f.me ? 'You' : f.name}
           </Text>
-          <Text style={s.friendScore}>{f.played ? `${(f.score ?? 0).toLocaleString()} · ${f.right} right` : 'Not yet'}</Text>
+          <Text style={s.friendScore}>{f.played ? friendLine(f, st.n) : 'Not yet'}</Text>
           {!f.me && (
             <Pressable onPress={() => send(f)} disabled={sent.has(f.userId)} hitSlop={6} style={[s.nudge, sent.has(f.userId) && { opacity: 0.4 }]} accessibilityRole="button">
               {f.played ? <HandWavingIcon size={14} color={NAVY} /> : <Text style={s.nudgeText}>Dare</Text>}
@@ -562,14 +579,14 @@ function BoardSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
                   <Text style={s.friendName} numberOfLines={1}>
                     {r.me ? 'You' : r.name}
                   </Text>
-                  <Text style={s.friendScore}>{tab === 'alltime' || tab === 'week' ? `${r.days} ${r.days === 1 ? 'day' : 'days'} · ${(r.score ?? 0).toLocaleString()}` : (r.score ?? 0).toLocaleString()}</Text>
+                  <Text style={s.friendScore}>{withBonus(tab === 'alltime' || tab === 'week' ? `${r.days} ${r.days === 1 ? 'day' : 'days'} · ${(r.score ?? 0).toLocaleString()}` : (r.score ?? 0).toLocaleString(), r)}</Text>
                 </View>
               ))}
               {b.me && !b.rows.some((r) => r.me) && (
                 <View style={[s.boardRow, s.boardMe]}>
                   <Text style={s.boardPlace}>{b.me.place}</Text>
                   <Text style={s.friendName}>You</Text>
-                  <Text style={s.friendScore}>{(b.me.score ?? 0).toLocaleString()}</Text>
+                  <Text style={s.friendScore}>{withBonus((b.me.score ?? 0).toLocaleString(), b.me)}</Text>
                 </View>
               )}
               <Text style={s.softSmall}>{b.players} on this board</Text>

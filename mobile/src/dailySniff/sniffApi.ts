@@ -27,6 +27,9 @@ export interface SniffPerson {
   right: number | null;
   place?: number | null;
   days?: number;
+  // Their Bonus 5 (0463): right answers out of n, over `runs` runs; null when
+  // they played none, undefined from a server before 0463.
+  bonus?: { right: number; n: number; runs: number } | null;
 }
 const person = (r: any): SniffPerson => ({
   userId: String(r.user_id),
@@ -37,7 +40,14 @@ const person = (r: any): SniffPerson => ({
   right: r.right == null ? null : num(r.right),
   place: r.place == null ? null : num(r.place),
   days: r.days == null ? undefined : num(r.days),
+  bonus: r.bonus === undefined ? undefined : r.bonus == null ? null : { right: num(r.bonus.right), n: num(r.bonus.n), runs: num(r.bonus.runs) },
 });
+
+// "🦴 2/5" for a day's Bonus 5, "🦴 7" over several days; empty when none.
+export function bonusTag(p: SniffPerson): string {
+  if (!p.bonus) return '';
+  return p.bonus.runs > 1 ? `🦴 ${p.bonus.right}` : `🦴 ${p.bonus.right}/${p.bonus.n}`;
+}
 
 export interface SniffPerks {
   sniff: number;
