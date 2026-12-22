@@ -179,9 +179,19 @@ import {
   setChallengeSponsorV2,
   deleteGlobalChallenge,
   startsLabel,
+  listGlobalChallenges,
+  matchesTemplate,
+  recentGlobals,
+  globalAgainFrom,
+  globalDayLine,
+  TEMPLATE_GROUPS,
+  type GlobalAgain,
+  type GlobalChallenge,
   type GlobalTemplate,
+  type TemplateGroup,
   type JoinWindow,
 } from '../challenges/globalChallenges';
+import { globalGroup } from '../home/tryThis';
 import {
   confirmCommunityAge,
   getCommunityStatus,
@@ -286,6 +296,7 @@ export function CreateScreen({
   onFinish,
   rematch,
   global = false,
+  again,
   kind,
   inviteUserIds,
   clubId,
@@ -324,6 +335,9 @@ export function CreateScreen({
   // field below starts from it instead of the usual defaults, and the
   // wizard opens on "Set the rules" since the game's already picked.
   rematch?: RematchDraft;
+  // Admin's Run it again (Dec 2026, GA3): a past Global's setup, the
+  // sponsor left out; opens on Set the rules.
+  again?: GlobalAgain;
   // The kind to start with (the setup wizard's suggestion).
   kind?: ChallengeKind;
 }) {
@@ -1035,6 +1049,40 @@ export function CreateScreen({
     setNameError(null);
     setStep(2);
   };
+
+  // Run it again (GA3): the template's fields, then what's the Global's own:
+  // its prizes, who sees it and Move points. The sponsor starts empty
+  // (Steve, Dec 2026: "Run it again starts with an empty slate for sponsor").
+  const appliedAgain = useRef(false);
+  const [againSource, setAgainSource] = useState<string | null>(null);
+  const applyAgain = (a: GlobalAgain) => {
+    applyTemplate(a);
+    if (a.prizes) setPrizeText(a.prizes.map(String) as [string, string, string]);
+    setAudience(a.audienceCountries);
+    setStepCountsMove(a.countsMove);
+  };
+  useEffect(() => {
+    if (!again || appliedAgain.current) return;
+    appliedAgain.current = true;
+    applyAgain(again);
+    setAgainSource(again.sourceName);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [again]);
+  // New Global's step 1 (GA4): your last Globals to run again, and the
+  // templates' chip.
+  const [pastGlobals, setPastGlobals] = useState<GlobalChallenge[]>([]);
+  useEffect(() => {
+    if (!global || again) return;
+    let live = true;
+    listGlobalChallenges(true)
+      .then((list) => live && setPastGlobals(recentGlobals(list)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [global, again]);
+  const [templateGroup, setTemplateGroup] = useState<TemplateGroup | null>(null);
+  const groupOfTemplate = (t: GlobalTemplate): TemplateGroup => (t.seasonal ? 'seasonal' : globalGroup(t.kind));
 
   // "At start" closes joining before anyone could have — only offered
   // for a challenge that starts on a later day.
@@ -2173,30 +2221,103 @@ export function CreateScreen({
                   closes.
                 </Text>
               </View>
+              {/* New Global (Dec 2026, GA4): one search for templates and games, your last Globals
+                  to run again, then the templates a kind at a time. */}
+              <TextField
+                label=""
+                icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+                placeholder="Search templates and games"
+                value={pick.query}
+                onChangeText={(query) => setPick((f) => ({ ...f, query }))}
+                returnKeyType="search"
+                autoCorrect={false}
+                accessibilityLabel="Search templates and games"
+              />
+              {pastGlobals.length > 0 && !filtering && (
+                <View style={{ gap: 8 }}>
+                  <Text style={styles.groupLabel}>Run one again</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                    {pastGlobals.map((c) => {
+                      const PastIcon = CHALLENGE_KIND_ICON[c.kind];
+                      const type = CHALLENGE_TYPES.find((ct) => ct.id === c.kind);
+                      return (
+                        <Pressable
+                          key={c.id}
+                          onPress={() => {
+                            applyAgain(globalAgainFrom(c));
+                            setAgainSource(c.name);
+                          }}
+                          style={styles.againCard}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Run ${c.name} again`}
+                        >
+                          <View style={[styles.againIcon, { backgroundColor: type?.tint }]}>
+                            <PastIcon size={16} color={type?.iconColor} />
+                          </View>
+                          <View style={{ gap: 1, maxWidth: 170 }}>
+                            <Text style={styles.typeName} numberOfLines={1}>
+                              {c.name}
+                            </Text>
+                            <Text style={styles.againLast} numberOfLines={1}>
+                              {c.durationDays} days · {globalDayLine(c)} · {c.participantCount} played
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
               <Text style={text.h2}>Start from a template</Text>
-              {GLOBAL_TEMPLATES.map((t, i) => {
-                const TypeIcon = CHALLENGE_KIND_ICON[t.kind];
-                const type = CHALLENGE_TYPES.find((ct) => ct.id === t.kind);
-                // Seasonal ones come last, under their own heading.
-                const firstSeasonal = !!t.seasonal && !GLOBAL_TEMPLATES[i - 1]?.seasonal;
-                return (
-                  <React.Fragment key={t.id}>
-                    {firstSeasonal && <Text style={styles.groupLabel}>Seasonal</Text>}
-                    <Pressable onPress={() => applyTemplate(t)} style={styles.typeRow}>
-                      <View style={[styles.typeIcon, { backgroundColor: type?.tint }]}>
-                        <TypeIcon size={19} color={type?.iconColor} />
+              {!filtering && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {TEMPLATE_GROUPS.map((g) => {
+                    const n = GLOBAL_TEMPLATES.filter((t) => groupOfTemplate(t) === g.id).length;
+                    if (n === 0) return null;
+                    const on = templateGroup === g.id;
+                    return (
+                      <Pressable
+                        key={g.id}
+                        onPress={() => setTemplateGroup(on ? null : g.id)}
+                        style={[styles.chip, styles.pickChip, on && styles.chip3DOn]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                      >
+                        <Text style={[styles.chipText, on && { color: '#fff' }]}>
+                          {g.title} · {n}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
+              {(() => {
+                const shown = GLOBAL_TEMPLATES.filter(
+                  (t) => matchesTemplate(t, pick.query) && (filtering || templateGroup === null || groupOfTemplate(t) === templateGroup),
+                );
+                if (shown.length === 0) return <Text style={styles.typeDesc}>No template matches that. The games below do.</Text>;
+                return shown.map((t) => {
+                  const TypeIcon = CHALLENGE_KIND_ICON[t.kind];
+                  const type = CHALLENGE_TYPES.find((ct) => ct.id === t.kind);
+                  return (
+                    <Pressable key={t.id} onPress={() => applyTemplate(t)} style={styles.templateRow} accessibilityRole="button" accessibilityLabel={`${t.name}. ${t.blurb} ${t.durationDays} days.`}>
+                      <View style={[styles.templateIcon, { backgroundColor: type?.tint }]}>
+                        <TypeIcon size={16} color={type?.iconColor} />
                       </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.typeName}>{t.name}</Text>
-                        <Text style={styles.typeDesc}>
-                          {t.blurb} {t.durationDays} days.
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Text style={styles.typeName} numberOfLines={1}>
+                          {t.name}
+                          <Text style={styles.typeDesc}> · {t.durationDays} days</Text>
+                        </Text>
+                        <Text style={styles.typeDesc} numberOfLines={1}>
+                          {t.blurb}
                         </Text>
                       </View>
-                      <ArrowRightIcon size={15} color={withAlpha(colors.text, 0.5)} />
+                      <ArrowRightIcon size={14} color={withAlpha(colors.text, 0.45)} />
                     </Pressable>
-                  </React.Fragment>
-                );
-              })}
+                  );
+                });
+              })()}
             </View>
           )}
           {!picker && <Text style={text.h2}>{global ? 'Or pick the game' : 'Pick the game'}</Text>}
@@ -2236,6 +2357,7 @@ export function CreateScreen({
           )}
           {/* Find a game: search, who, what kind, and only what you can start. */}
           <View style={{ gap: 10 }}>
+            {!global && (
             <TextField
               label=""
               icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
@@ -2246,6 +2368,7 @@ export function CreateScreen({
               autoCorrect={false}
               accessibilityLabel="Search games"
             />
+            )}
             <PickChips label="Who’s playing" options={WHO_NAMES} value={pick.who} onChange={(who) => setPick((f) => ({ ...f, who }))} styles={styles} />
             <PickChips label="What kind" options={WHAT_NAMES} value={pick.what} onChange={(what) => setPick((f) => ({ ...f, what }))} styles={styles} />
             <View style={styles.pickCountRow}>
@@ -2405,6 +2528,15 @@ export function CreateScreen({
 
       {step === 2 && (
         <View style={{ gap: 16 }}>
+          {global && againSource && (
+            <View style={styles.rematchNote}>
+              <ArrowsClockwiseIcon size={15} color={colors.accentActive} />
+              <Text style={[styles.typeDesc, { flex: 1 }]}>
+                Again: {againSource}, with its game, length, prizes and who sees it. Pick the start day, and a sponsor if
+                there is one.
+              </Text>
+            </View>
+          )}
           {rematch && (
             <View style={styles.rematchNote}>
               <ArrowsClockwiseIcon size={15} color={colors.accentActive} />
@@ -4954,6 +5086,9 @@ function makeStyles(colors: Palette) {
       backgroundColor: colors.surface,
     },
     typeRowOn: { borderWidth: 1, borderColor: colors.accent },
+    // New Global's templates, one line each (GA4).
+    templateRow: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.surface, minHeight: 52 },
+    templateIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
     typeRowLocked: { opacity: 0.5 },
     typeNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     threeDTag: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(colors.accent, 0.14) },

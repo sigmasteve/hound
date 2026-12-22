@@ -928,3 +928,125 @@ export async function isGlobalChallenge(challengeId: string): Promise<boolean> {
   if (error || !data) return false;
   return !!(data as { is_global?: boolean }).is_global;
 }
+
+// ---- Running Globals from Admin (Dec 2026, GA1-GA5 on the design canvas) ----
+
+// Where a Global is in its run, for Admin's list: live, starting soon or ended.
+export type GlobalPhase = 'live' | 'soon' | 'ended';
+
+export function globalPhase(c: GlobalChallenge, now: number = Date.now()): GlobalPhase {
+  if (now >= new Date(c.endsAt).getTime()) return 'ended';
+  if (now < new Date(c.startsAt).getTime()) return 'soon';
+  return 'live';
+}
+
+// "Day 3 of 7" for a live one, "Starts Dec 26" for one coming up, "Ended Dec 7".
+export function globalDayLine(c: GlobalChallenge, now: number = Date.now()): string {
+  const starts = new Date(c.startsAt).getTime();
+  const ends = new Date(c.endsAt).getTime();
+  const fmt = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (now >= ends) return `Ended ${fmt(ends - 1)}`;
+  if (now < starts) return `Starts ${fmt(starts)}`;
+  if (ends - now < 86_400_000) return `Ends in ${dayCountLabel(ends - now)}`;
+  const day = Math.min(c.durationDays, Math.floor((now - starts) / 86_400_000) + 1);
+  return `Day ${day} of ${c.durationDays}`;
+}
+
+// Admin's list in its order: live ending soonest first, then the ones
+// coming up starting soonest, then ended ones newest first.
+export function sortForAdmin(list: GlobalChallenge[], now: number = Date.now()): GlobalChallenge[] {
+  const rank: Record<GlobalPhase, number> = { live: 0, soon: 1, ended: 2 };
+  return [...list].sort((a, b) => {
+    const pa = globalPhase(a, now);
+    const pb = globalPhase(b, now);
+    if (pa !== pb) return rank[pa] - rank[pb];
+    if (pa === 'live') return new Date(a.endsAt).getTime() - new Date(b.endsAt).getTime();
+    if (pa === 'soon') return new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
+    return new Date(b.endsAt).getTime() - new Date(a.endsAt).getTime();
+  });
+}
+
+// Search over names, the game, and the sponsor.
+export function matchesGlobal(c: GlobalChallenge, query: string, gameName?: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [c.name, gameName ?? '', c.kind, c.sponsor?.name ?? ''].join(' ').toLowerCase();
+  return q.split(/\s+/).every((w) => hay.includes(w));
+}
+
+// Run it again: a past Global's setup as a starting point for a new one
+// (Steve, Dec 2026). The game, length, goals, course, join window,
+// prizes, who sees it and Move points carry over; the sponsor doesn't
+// (Steve: "Run it again starts with an empty slate for sponsor").
+export interface GlobalAgain extends GlobalTemplate {
+  sourceName: string;
+  prizes: [number, number, number] | null;
+  audienceCountries: string[];
+  countsMove: boolean;
+}
+
+function joinWindowOf(c: GlobalChallenge): JoinWindow {
+  const starts = new Date(c.startsAt).getTime();
+  const closes = new Date(c.joinClosesAt).getTime();
+  const ends = new Date(c.endsAt).getTime();
+  if (closes >= ends - 60_000) return 'end';
+  const days = Math.round((closes - starts) / 86_400_000);
+  if (days <= 0) return 'start';
+  if (days <= 1) return '1';
+  if (days <= 3) return '3';
+  return '7';
+}
+
+export function globalAgainFrom(c: GlobalChallenge): GlobalAgain {
+  const t = GLOBAL_TEMPLATES.find((g) => g.name === c.name && g.kind === c.kind);
+  return {
+    id: `again-${c.id}`,
+    name: c.name,
+    kind: c.kind,
+    durationDays: c.durationDays,
+    blurb: t?.blurb ?? '',
+    joinWindow: joinWindowOf(c),
+    dailyGoalSteps: c.dailyGoalSteps ?? undefined,
+    distanceGoalUnit: c.distanceGoalUnit ?? undefined,
+    distanceGoalMi: c.distanceGoalMi ?? undefined,
+    distanceGoalSteps: c.distanceGoalSteps ?? undefined,
+    distanceSource: c.distanceSource ?? undefined,
+    bingoCardType: c.bingoCardType ?? undefined,
+    courseId: c.courseId ?? undefined,
+    sourceName: c.name,
+    prizes: c.prizes,
+    audienceCountries: c.audienceCountries ?? [],
+    countsMove: !!c.countsMove,
+  };
+}
+
+// Your last Globals, one per name, newest first: New Global's "Run one again".
+export function recentGlobals(list: GlobalChallenge[], max = 6): GlobalChallenge[] {
+  const seen = new Set<string>();
+  const out: GlobalChallenge[] = [];
+  for (const c of [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())) {
+    const key = c.name.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+// New Global's template chips: the kinds of Global, and Seasonal.
+export type TemplateGroup = 'seasonal' | 'races' | 'sports' | 'games' | 'habits';
+export const TEMPLATE_GROUPS: { id: TemplateGroup; title: string }[] = [
+  { id: 'races', title: 'Step races' },
+  { id: 'sports', title: 'Sports' },
+  { id: 'games', title: 'Board & casino' },
+  { id: 'habits', title: 'Habits' },
+  { id: 'seasonal', title: 'Seasonal' },
+];
+
+export function matchesTemplate(t: GlobalTemplate, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const hay = `${t.name} ${t.blurb} ${t.kind}`.toLowerCase();
+  return q.split(/\s+/).every((w) => hay.includes(w));
+}

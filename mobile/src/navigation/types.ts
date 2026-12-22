@@ -1,5 +1,6 @@
 import type { HorseLiveShot } from '../challenges/horseApi';
 import type { RematchDraft } from '../challenges/rematch';
+import type { GlobalAgain } from '../challenges/globalChallenges';
 import type { ChallengeKind } from '../data/sampleData';
 
 // The five tabs (Steve, Dec 2026: "Build the recommended tab bar with layout
@@ -28,12 +29,13 @@ export type RootStackParamList = {
   // rematch: set by a finished challenge's Rematch button (see
   // src/challenges/rematch.ts) to prefill the wizard.
   // global: an admin publishing a Global Hound Challenge from Admin.
+  // again: Admin's Run it again, a past Global's setup to start from.
   // kind: picks that kind to start with; fromSetup: opened from the
   // setup wizard, so it returns there.
   // inviteUserIds: friends already picked on step 3 (a friend's page's
   // "Start a challenge").
   Create:
-    | { rematch?: RematchDraft; global?: boolean; kind?: ChallengeKind; fromSetup?: boolean; inviteUserIds?: string[]; clubId?: string; community?: boolean; startAtRules?: boolean; pinballDuel?: boolean }
+    | { rematch?: RematchDraft; global?: boolean; again?: GlobalAgain; kind?: ChallengeKind; fromSetup?: boolean; inviteUserIds?: string[]; clubId?: string; community?: boolean; startAtRules?: boolean; pinballDuel?: boolean }
     | undefined;
   // tab: which part of the challenge to open on (Board by default).
   ChallengeDetail: { challengeId: string; tab?: ChallengeTab };
