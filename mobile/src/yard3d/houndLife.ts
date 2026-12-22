@@ -33,13 +33,18 @@ export interface LifeFacts {
   turns: boolean;
   garden: boolean;
   evening: boolean;
-  // Night: asleep by the doghouse, unless a workout just came in (wake).
+  // Night (8 PM to 6 AM): asleep inside the doghouse, its head out of the
+  // door, unless a workout just came in (awakeUntil).
   night: boolean;
   // Bump to play a moment once.
   hello: number;
   zoomies: number;
-  // A workout done or synced at night: up for a while, then back to sleep.
+  // A workout done or synced at night: bumped to come out (a stretch, a wag),
+  // and out moving round the yard until awakeUntil (ms since 1970), 30
+  // minutes after Hound saw it (Steve, Dec 2026: "If I do a workout at 10pm,
+  // I would want my hound to come out and move around some").
   wake: number;
+  awakeUntil?: number;
   // The stick (Fetch Trail) and the bone pile (Bone Pile) are in the yard:
   // the hound plays with the stick, and noses the pile flat.
   stick?: boolean;
@@ -58,6 +63,10 @@ export interface LifeSpots {
   garden: Spot;
   ball: Spot;
   door: Spot;
+  // Inside the doghouse for the night, and the doorstep it goes in from
+  // (the world sets them from the Kennel house it has).
+  bed: Spot;
+  doorstep: Spot;
   gate: Spot;
   out: THREE.Vector3;
   tub: Spot;
@@ -89,6 +98,10 @@ const P = (p: Partial<Pose>): Pose => ({ y: 0, pitch: 0, roll: 0, legs: [0, 0, 0
 
 const POSES = {
   stand: P({}),
+  // Asleep: lying, the chin down on its paws.
+  sleep: P({ y: -0.58, legs: [-1.4, -1.4, -1.35, -1.35], hx: 0.42, hdy: -0.55, wag: 0 }),
+  // Peeking out: still lying, the head up to look at you.
+  peek: P({ y: -0.55, legs: [-1.35, -1.35, -1.35, -1.35], hx: -0.1, hdy: -0.25, wag: 0.3 }),
   sit: P({ y: -0.32, pitch: -0.5, legs: [0.5, 0.5, -1.15, -1.15], hx: 0.35, wag: 0.25 }),
   lie: P({ y: -0.55, legs: [-1.35, -1.35, -1.35, -1.35], hdy: -0.42, wag: 0.12 }),
   flop: P({ y: -0.58, legs: [-1.4, -1.4, -1.35, -1.35], hx: 0.35, hdy: -0.6, wag: 0.05 }),
@@ -105,6 +118,8 @@ type Act =
   | 'sniff'
   | 'paw' // the ball
   | 'nap'
+  | 'sleep' // the night, inside the doghouse
+  | 'peek' // at night, tapped: the head up out of the door, a yawn, back down
   | 'scratch'
   | 'stretch'
   | 'leash'
@@ -121,6 +136,8 @@ const ACT_POSE: Record<Act, PoseName> = {
   sniff: 'sniff',
   paw: 'stand',
   nap: 'lie',
+  sleep: 'sleep',
+  peek: 'peek',
   scratch: 'sit',
   stretch: 'bow',
   leash: 'sit',
@@ -158,7 +175,6 @@ export class HoundLife {
   private hello = 0;
   private zoomies = 0;
   private wake = 0;
-  private awakeUntil = 0;
   // Props the hound carries or wears.
   private leash: THREE.Group;
   private stick: THREE.Mesh;
@@ -244,7 +260,7 @@ export class HoundLife {
     }
     // Out with you: off through the gate. Back: in through it with a stick.
     if (f.out && !this.wasOut) {
-      this.tasks = [{ kind: 'go', to: this.spots.gate.p.clone(), speed: 6 }, { kind: 'go', to: this.spots.out.clone(), speed: 6 }, { kind: 'hide' }];
+      this.tasks = [...this.outOfBed(), { kind: 'go', to: this.spots.gate.p.clone(), speed: 6 }, { kind: 'go', to: this.spots.out.clone(), speed: 6 }, { kind: 'hide' }];
     } else if (!f.out && this.wasOut) {
       this.carrying = true;
       this.tasks = [
@@ -259,17 +275,18 @@ export class HoundLife {
     if (f.out) return;
     if (f.hello > this.hello && prev) this.playHello();
     if (f.zoomies > this.zoomies && prev) this.playZoomies();
-    // Night: asleep. A workout that comes in wakes it for a while.
+    // Night: asleep inside. A workout that comes in brings it out for a while.
     if (f.night && f.wake > this.wake && prev) {
-      this.awakeUntil = this.t + 40;
       this.tasks = [
+        ...this.outOfBed(),
         { kind: 'do', act: 'stretch', secs: 1.8, face: 'cam' },
         { kind: 'do', act: 'wag', secs: 2.2, face: 'cam' },
       ];
-    } else if (f.night && !prev?.night) {
-      this.awakeUntil = 0;
-      this.tasks = prev ? [] : [{ kind: 'do', act: 'nap', secs: 1e6, face: this.spots.home.face }];
-    }
+    } else if (this.asleep() && !prev) {
+      // Opened at night: already in bed.
+      this.toBed();
+      this.tasks = [];
+    } else if (f.night && !prev?.night) this.tasks = [];
     this.wake = f.wake;
     this.hello = f.hello;
     this.zoomies = f.zoomies;
@@ -283,7 +300,13 @@ export class HoundLife {
   // Back to its spot and look at you (a tap on the hound opens its card).
   summon() {
     if (!this.facts?.on || this.away) return;
-    this.tasks = [{ kind: 'go', to: this.spots.home.p.clone(), speed: 8 }, { kind: 'do', act: 'watch', secs: 6, face: 'cam' }];
+    // Asleep: only a peek out of the door, then back to sleep.
+    if (this.asleep()) {
+      if (!this.inBed()) return;
+      this.tasks = [{ kind: 'do', act: 'peek', secs: 4.5, face: this.spots.bed.face }];
+      return;
+    }
+    this.tasks = [...this.outOfBed(), { kind: 'go', to: this.spots.home.p.clone(), speed: 8 }, { kind: 'do', act: 'watch', secs: 6, face: 'cam' }];
   }
 
   private playHello() {
@@ -307,10 +330,15 @@ export class HoundLife {
   // The world's spot for each plan, and what's done there.
   private plan(): Task[] {
     const f = this.facts!;
-    if (f.night && this.t >= this.awakeUntil) {
+    if (this.asleep()) {
+      const sleep: Task = { kind: 'do', act: 'sleep', secs: 1e6, face: this.spots.bed.face };
+      if (this.inBed()) return [sleep];
+      const step = this.spots.doorstep;
       return [
-        { kind: 'go', to: this.spots.home.p.clone(), speed: 3.4 },
-        { kind: 'do', act: 'nap', secs: 1e6, face: this.spots.home.face },
+        { kind: 'go', to: step.p.clone(), speed: 3.4 },
+        { kind: 'do', act: 'sniff', secs: 1.2, face: step.face },
+        { kind: 'go', to: this.spots.bed.p.clone(), speed: 2.4 },
+        sleep,
       ];
     }
     const S = this.spots;
@@ -340,7 +368,39 @@ export class HoundLife {
       }
     }
     this.last = pick;
-    return this.planOf(pick);
+    return [...this.outOfBed(), ...this.planOf(pick)];
+  }
+
+  // In bed for the night (a tap there peeks rather than comes over).
+  sleeping() {
+    return this.asleep() && this.inBed();
+  }
+
+  // Asleep for the night: night, and no workout keeping it up.
+  private asleep() {
+    const f = this.facts;
+    return !!f?.night && Date.now() >= (f.awakeUntil ?? 0);
+  }
+
+  // In the doghouse (or near enough that it's there).
+  private inBed() {
+    const g = this.h.g.position;
+    const b = this.spots.bed.p;
+    return Math.hypot(g.x - b.x, g.z - b.z) < 0.6;
+  }
+
+  // Straight to bed (opened at night, or the phone asks for less motion).
+  toBed() {
+    const b = this.spots.bed;
+    this.h.g.visible = true;
+    this.h.g.position.copy(b.p);
+    this.h.g.rotation.y = b.face;
+    this.pose = { ...POSES.sleep, legs: [...POSES.sleep.legs] };
+  }
+
+  // Out of the door first, when it's inside: walks forward onto the doorstep.
+  private outOfBed(): Task[] {
+    return this.inBed() ? [{ kind: 'go', to: this.spots.doorstep.p.clone(), speed: 3 }] : [];
   }
 
   private planOf(pick: Plan): Task[] {
@@ -478,7 +538,11 @@ export class HoundLife {
           task.pts.shift();
           if (!task.pts.length) next();
         } else next();
-      } else g.position.addScaledVector(d, step / dist);
+      } else {
+        // Up or down into a raised doorway (the treehouse, the bungalow) as it goes.
+        g.position.y += (to.y - g.position.y) * Math.min(1, step / dist);
+        g.position.addScaledVector(d, step / dist);
+      }
       trot = Math.min(1, task.speed / 8) * go;
     } else {
       const face = task.face === 'cam' ? Math.atan2(this.spots.cam.x - g.position.x, this.spots.cam.z - g.position.z) : task.face;
@@ -501,6 +565,7 @@ export class HoundLife {
 
     // What each act adds on top of its pose.
     const act = task.kind === 'do' ? task.act : null;
+    const secs = task.kind === 'do' ? task.secs : 0;
     const t = this.t;
     let hx = p.hx;
     let hy = p.hy;
@@ -542,6 +607,21 @@ export class HoundLife {
       wag = 0.05;
       hz = 0;
     }
+    let breathe = 0;
+    if (act === 'sleep') {
+      wag = 0;
+      hz = 0.12;
+      // Slow breaths.
+      breathe = Math.sin(t * 1.6) * 0.025;
+    }
+    if (act === 'peek') {
+      const k = this.taskT;
+      // Up and looking at you, a yawn (the head back), then down again.
+      hy = Math.sin(k * 1.1) * 0.3;
+      if (k > 1.6 && k < 2.6) hx -= Math.sin(((k - 1.6) / 1.0) * Math.PI) * 0.35;
+      if (k > secs - 0.9) hx += ((k - (secs - 0.9)) / 0.9) * 0.5;
+      wagSpeed = 6;
+    }
     if (act === 'stretch') wagSpeed = 12;
     if (act === 'shake') {
       hy = Math.sin(t * 15) * 0.55;
@@ -566,7 +646,7 @@ export class HoundLife {
 
     // The rig: the pose, a bob while trotting.
     const bob = Math.abs(Math.sin(t * 14)) * 0.06 * this.moving + (act === 'pounce' ? Math.abs(Math.sin(t * 6)) * 0.12 : 0);
-    h.rig.position.y = this.baseY + p.y * (1 - this.moving) + bob;
+    h.rig.position.y = this.baseY + p.y * (1 - this.moving) + bob + breathe;
     h.rig.rotation.x = p.pitch * (1 - this.moving);
     h.rig.rotation.z = p.roll;
     h.legs.forEach((l, i) => {

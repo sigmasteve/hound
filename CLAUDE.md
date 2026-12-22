@@ -3411,10 +3411,16 @@ board's blue.
   muddy and not bathed), and the ball nosed toward the hoop with turns waiting.
   Nags are body language only (Steve: "I like the nagging staying body language
   only"): hungry begs, an afternoon short of steps sits with its leash, water
-  behind the day noses the bowl. At night it sleeps at its spot, and steps or
-  Move points going up (a workout done or synced) wake it for 40 s, then back to
-  sleep (Steve: "default asleep, but if a workout is done or sync'd, the hound
-  wakes up, moves around and goes back to sleep"). Its label stays at its spot by
+  behind the day noses the bowl. Night is 8 PM to 6 AM (`yardTimeNow`, and the
+  Kennel's `yardTime`): it sleeps inside its doghouse, its head and front paws out
+  of the door (each Kennel house's `bed` in houses.ts; the igloo's is all inside),
+  and a tap only makes it peek out and yawn, the camera in close on the door
+  (Steve, Dec 2026: "it should be in it's doghouse sleeping for the majority of
+  the time"). A workout that reaches Hound at night (Move points up, or 1,000
+  steps since the last look) brings it out to move round the yard for 30 minutes
+  (`AWAKE_MS` in useHoundLife.ts, kept on the phone so a workout synced while
+  Hound was closed counts), then it goes back in (Steve: "If I do a workout at
+  10pm, I would want my hound to come out and move around some"). Its label stays at its spot by
   the doghouse (Steve's pick) and its keep-out box is that spot; its line says
   "out with you" or "muddy". Reduce Motion keeps it still. The opt-in tour's
   second step shows it (zoomies). Only the picture: no server change.
