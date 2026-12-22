@@ -49,6 +49,8 @@ const WORDS: Record<string, string> = {
   ro: 'și în nu pe la cu de eu tu este sunt foarte bine mulțumesc azi mâine da ce cum',
   cs: 'a v ne na se je to že s do jak co já ty mi dnes zítra díky dobře moc taky ale',
   hu: 'és a az nem van egy hogy de én te is jó köszönöm ma holnap igen mi',
+  // Vietnamese, with its accents and without (many type it without).
+  vi: 'em anh chị chi tôi toi bạn mình minh không khong có co là và của cua này nay được duoc rồi roi nhé nhe gì gi đi làm lam thích thich viết viet tiếng tieng việt dấu dau chào chao cảm cam ơn rất rat với voi hôm hom nay mai đâu sao vậy vay thế nào nao cũng cung đã sẽ đang dang chưa chua ạ nhiều nhieu chạy chay bộ ngày ngay tuần tuan vui khỏe khoe',
   fi: 'ja on ei se minä sinä että kiitos hyvä tänään huomenna mutta myös kyllä mitä',
 };
 
@@ -111,7 +113,9 @@ export function detectLang(text: string | null | undefined): string | null {
   const lower = clean.toLowerCase();
   for (const [re, codes] of MARKS) {
     const n = (lower.match(re) ?? []).length;
-    if (n) for (const c of codes) score[c] = (score[c] ?? 0) + Math.min(n, 2) * 0.75;
+    // Vietnamese's own letters are certain enough to count each.
+    const cap = codes[0] === 'vi' ? 4 : 2;
+    if (n) for (const c of codes) score[c] = (score[c] ?? 0) + Math.min(n, cap) * 0.75;
   }
   const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
   if (ranked.length === 0) return null;
