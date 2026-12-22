@@ -410,6 +410,20 @@ export async function setCrapsOptions(challengeId: string, o: CrapsOptions): Pro
   });
 }
 
+// 0462: whether you can open this running game's whole table (its creator,
+// or an admin), and opening it: every bet, for everyone, from the next roll.
+export async function canOpenCrapsTable(challengeId: string): Promise<boolean> {
+  try {
+    return !!(await rpc<boolean>('craps_can_open', { p_challenge: challengeId }));
+  } catch {
+    return false; // a server before 0462
+  }
+}
+
+export async function openCrapsTable(challengeId: string): Promise<void> {
+  await rpc('craps_open_table', { p_challenge: challengeId });
+}
+
 // An admin, right after publishing a Global: the Bones prizes.
 export async function setupGlobalCraps(challengeId: string, prizes: CrapsPrizes | null): Promise<void> {
   await rpc('craps_setup_global', { p_challenge: challengeId, p_prizes: prizes ? { places: prizes.places, top10: prizes.top10 } : null });
