@@ -4416,7 +4416,7 @@ export function HomeScreen({
     const o = fasting?.open ?? null;
     if (o) {
       const fh = hoursSince(o.startedAt, fastNow);
-      rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh), small: fh >= o.goalHours ? 'fasted' : 'left' });
+      rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh).replace(/ ([hm])/g, '$1'), small: fh >= o.goalHours ? 'fasted' : 'left' });
     } else if (fastingPillar(fasting, myUses)) {
       rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
     }
