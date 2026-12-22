@@ -1,11 +1,13 @@
-import React, { forwardRef, useEffect, useMemo, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { PaperPlaneRightIcon, XIcon } from 'phosphor-react-native';
+import { PaperPlaneRightIcon, TranslateIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { ACT_ORANGE, PersonAvatar } from './FeedCards';
 import { addComment, agoText, deleteComment, getComments, report, type SocialComment } from './socialApi';
+import { noteTranslate, translate, useReaderLang, type Shown } from './chatTranslate';
+import { detectLang, langName, uiWords } from './langDetect';
 
 // Comments on anything in the Friends feed (0433): a sheet over the feed
 // for a win or a record, and the same list and composer under a recording
@@ -40,9 +42,52 @@ export function commentActions(c: SocialComment, onDeleted: (id: string) => void
   Alert.alert(c.mine ? 'Your comment' : `${c.user.name}'s comment`, c.body, buttons);
 }
 
+// Translate on comments (0464), the chats' Translate: someone else's comment
+// in another language gets a small Translate under it; a tap shows it in
+// your language in place, with "See original". No Always translate here.
+function useCommentTranslate(comments: SocialComment[]) {
+  const lang = useReaderLang();
+  const [shown, setShown] = useState<Record<string, Shown>>({});
+  const [limitHit, setLimitHit] = useState(false);
+  const candidates = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of comments) {
+      if (c.mine || !c.body) continue;
+      const from = detectLang(c.body);
+      if (from && from !== lang) m.set(c.id, from);
+    }
+    return m;
+  }, [comments, lang]);
+  const tap = useCallback(
+    async (c: SocialComment) => {
+      noteTranslate('comment_tap');
+      setShown((s) => ({ ...s, [c.id]: { status: 'loading' } }));
+      const r = await translate([c.id], lang, 'comment');
+      const got = r.items.find((x) => x.id === c.id);
+      if (got) setShown((s) => ({ ...s, [c.id]: { status: 'done', text: got.text, from: got.from, original: false } }));
+      else {
+        if (r.short) setLimitHit(true);
+        setShown((s) => ({ ...s, [c.id]: { status: 'failed' } }));
+      }
+    },
+    [lang],
+  );
+  const toggleOriginal = useCallback((c: SocialComment) => {
+    setShown((s) => {
+      const cur = s[c.id];
+      if (cur?.status !== 'done') return s;
+      if (!cur.original) noteTranslate('comment_original');
+      return { ...s, [c.id]: { ...cur, original: !cur.original } };
+    });
+  }, []);
+  return { lang, shown, candidates, tap, toggleOriginal, limitHit };
+}
+
 export function CommentList({ comments, onDeleted }: { comments: SocialComment[]; onDeleted: (id: string) => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const tr = useCommentTranslate(comments);
+  const words = uiWords(tr.lang);
   return (
     <View style={{ gap: 12 }}>
       {comments.map((c) => (
@@ -61,7 +106,43 @@ export function CommentList({ comments, onDeleted }: { comments: SocialComment[]
               </Text>
               <Text style={styles.commentAt}>{agoText(c.at)}</Text>
             </View>
-            <Text style={styles.commentBody}>{c.body}</Text>
+            {(() => {
+              const t = tr.shown[c.id];
+              const translated = t?.status === 'done' && !t.original;
+              return (
+                <Text style={[styles.commentBody, translated && { color: colors.text }]}>{translated ? t.text : c.body}</Text>
+              );
+            })()}
+            {(() => {
+              const from = tr.candidates.get(c.id);
+              if (!from) return null;
+              const t = tr.shown[c.id];
+              if (t?.status === 'loading')
+                return (
+                  <View style={styles.trRow}>
+                    <ActivityIndicator size="small" color={withAlpha(colors.text, 0.5)} />
+                    <Text style={styles.trNote}>{words.working}</Text>
+                  </View>
+                );
+              if (t?.status === 'done')
+                return (
+                  <View style={styles.trRow}>
+                    <Text style={styles.trNote}>
+                      {t.original ? langName(t.from ?? from, tr.lang) : `${words.translated} ${langName(t.from ?? from, tr.lang)}`} ·
+                    </Text>
+                    <Pressable onPress={() => tr.toggleOriginal(c)} hitSlop={8} accessibilityRole="button">
+                      <Text style={[styles.trLink, { color: colors.accent }]}>{t.original ? words.translate : words.original}</Text>
+                    </Pressable>
+                  </View>
+                );
+              if (t?.status === 'failed' && tr.limitHit) return <Text style={styles.trNote}>That’s today’s translations. More tomorrow.</Text>;
+              return (
+                <Pressable onPress={() => tr.tap(c)} hitSlop={8} style={styles.trRow} accessibilityRole="button" accessibilityLabel={words.translate}>
+                  <TranslateIcon size={14} color={colors.accent} weight="bold" />
+                  <Text style={[styles.trLink, { color: colors.accent }]}>{words.translate}</Text>
+                </Pressable>
+              );
+            })()}
           </View>
         </Pressable>
       ))}
@@ -204,6 +285,9 @@ function makeStyles(colors: Palette) {
     commentName: { fontFamily: font.headingSemibold, fontSize: 13.5, color: colors.text, flexShrink: 1 },
     commentAt: { fontSize: 12, color: withAlpha(colors.text, 0.5) },
     commentBody: { fontSize: 14, lineHeight: 19, color: withAlpha(colors.text, 0.9) },
+    trRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3, alignSelf: 'flex-start' },
+    trNote: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
+    trLink: { fontSize: 12.5, fontFamily: font.headingSemibold },
     composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
     input: {
       flex: 1,

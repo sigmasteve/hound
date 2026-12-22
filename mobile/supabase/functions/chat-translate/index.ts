@@ -1,6 +1,6 @@
 // Translate in chats (0460_chat_translate.sql; Tr1-Tr5 on the design canvas).
 //
-//   { ids: [message id, ...], lang: 'en' }
+//   { ids: [message id, ...], lang: 'en', kind?: 'comment' }   (comments: 0464)
 //     → { ok: true, items: [{ id, from, text }], left, short }
 //       or { ok: false, reason }
 //
@@ -62,8 +62,10 @@ Deno.serve(async (req) => {
     const ids = Array.isArray(body?.ids) ? body.ids.filter((x: unknown) => typeof x === 'string').slice(0, 40) : [];
     if (!/^[a-z]{2,3}$/.test(lang) || ids.length === 0) return json({ ok: false, reason: 'bad' });
 
+    // 'comment': comments under a feed item (0464), else chat messages.
+    const kind = body?.kind === 'comment' ? 'comment' : 'chat';
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const { data: need, error: needError } = await admin.rpc('chat_translate_need', { p_user: user.id, p_ids: ids, p_lang: lang });
+    const { data: need, error: needError } = await admin.rpc(`${kind}_translate_need`, { p_user: user.id, p_ids: ids, p_lang: lang });
     if (needError || !need?.ok) return json({ ok: false, reason: need?.reason ?? 'off' });
 
     const items: { id: string; from: string | null; text: string }[] = (need.kept ?? []).map((k: any) => ({
@@ -125,7 +127,7 @@ Deno.serve(async (req) => {
             from: typeof x.from === 'string' && /^[a-z]{2,3}$/.test(x.from.toLowerCase()) ? x.from.toLowerCase() : null,
             text: x.text.trim().slice(0, 4000),
           }));
-        const { data: saved } = await admin.rpc('chat_translate_save', {
+        const { data: saved } = await admin.rpc(`${kind}_translate_save`, {
           p_user: user.id,
           p_lang: lang,
           p_model: String(need.model),

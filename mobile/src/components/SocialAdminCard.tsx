@@ -388,7 +388,7 @@ export function SocialAdminCard({ onLoaded }: { onLoaded?: (o: SocialOverview) =
           )}
           <Text style={styles.sub}>
             Taps (7 days): Translate {t.taps.tap ?? 0} · See original {t.taps.original ?? 0} · offer shown {t.taps.offer_shown ?? 0}, yes {t.taps.offer_yes ?? 0}, not now{' '}
-            {t.taps.offer_no ?? 0} · Always on {t.taps.auto_on ?? 0}, off {t.taps.auto_off ?? 0} · picked a language {t.taps.lang_pick ?? 0}
+            {t.taps.offer_no ?? 0} · Always on {t.taps.auto_on ?? 0}, off {t.taps.auto_off ?? 0} · picked a language {t.taps.lang_pick ?? 0} · on comments: Translate {t.taps.comment_tap ?? 0}, See original {t.taps.comment_original ?? 0}
           </Text>
         </View>
       )}
