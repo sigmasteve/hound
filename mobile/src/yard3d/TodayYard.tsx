@@ -108,7 +108,8 @@ export interface TodayYardProps {
   // The Daily Sniff (0455): today's paper on the front lawn until it's read,
   // with its chip and, as the action, "Read it" (Steve, Dec 2026: "a prompt on
   // the Yard ... once the turn is done, it goes away").
-  paper?: { onOpen: () => void } | null;
+  // `bonus`: the paper's read and the Bonus 5 is open, so it's back for that.
+  paper?: { onOpen: () => void; bonus?: boolean } | null;
   // The Hound streak not kept yet, in the evening (0458, HS2): the action
   // after a request, before everything else.
   streakRisk?: { title: string; sub: string; label: string; onPress: () => void } | null;
@@ -363,7 +364,7 @@ export function TodayYard(p: TodayYardProps) {
     train: { kicker: 'TRAINING', line: trainLine },
     heart: { kicker: 'BREATHLESS', line: p.heart ? `${p.heart.minutes}/${p.heart.goal} min` : '' },
     water: { kicker: 'WATER', line: p.water ? `${p.water.text} +` : '' },
-    paper: { kicker: 'DAILY TRIVIA', line: p.paper ? 'Daily trivia' : '' },
+    paper: { kicker: 'DAILY TRIVIA', line: p.paper ? (p.paper.bonus ? 'Bonus 5 open' : 'Daily trivia') : '' },
     // "You're in!" until it's opened (Steve adds power users straight in).
     global: {
       kicker: !featured ? '' : featured.joined ? (featured.opened ? 'YOUR GLOBAL' : "YOU'RE IN!") : 'GLOBAL · JOIN',
@@ -386,9 +387,11 @@ export function TodayYard(p: TodayYardProps) {
   };
 
   // The one action.
-  const paperLeads = useSniffLeads(!!p.paper);
+  const paperLeads = useSniffLeads(!!p.paper && !p.paper.bonus);
   const paperAction: Action | null = p.paper
-    ? { key: 'paper', title: 'Today’s trivia is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') }
+    ? p.paper.bonus
+      ? { key: 'paper', title: 'Your Bonus 5 is open', sub: 'The Daily Sniff · 5 more questions', label: 'Read it', onPress: () => open('paper') }
+      : { key: 'paper', title: 'Today’s trivia is here', sub: 'The Daily Sniff · 10 questions', label: 'Read it', onPress: () => open('paper') }
     : null;
   const action: Action | null = (() => {
     const n = p.needs[0];
@@ -503,7 +506,7 @@ export function TodayYard(p: TodayYardProps) {
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : k === 'train' ? `Training: ${tx.line}. Open your plan` : k === 'paper' ? 'Daily trivia, The Daily Sniff: today’s 10 questions. Read it' : `Breathless minutes: ${tx.line}. Open`
+                  k === 'water' ? `Water: ${p.water?.text}. Add a glass` : k === 'team' ? `Rivalry: ${rivalry ? rivalrySummary(rivalry) : ''}. Open` : k === 'train' ? `Training: ${tx.line}. Open your plan` : k === 'paper' ? (p.paper?.bonus ? 'Daily trivia, The Daily Sniff: your Bonus 5 is open. Read it' : 'Daily trivia, The Daily Sniff: today’s 10 questions. Read it') : `Breathless minutes: ${tx.line}. Open`
                 }
                 style={[styles.chip, { left, top, width: cw, height: chipHeight(k), backgroundColor: glass }, QUIET.has(k) && { opacity: 0.8 }]}
               >

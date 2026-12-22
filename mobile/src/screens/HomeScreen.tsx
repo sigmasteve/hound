@@ -4149,7 +4149,7 @@ export function HomeScreen({
         setHoldGame(g);
       }}
       onMark={markGamesPart}
-      paper={sniff?.unread ? { onOpen: () => openSniff('classic') } : null}
+      paper={sniff?.unread || sniff?.bonus ? { onOpen: () => openSniff('classic'), bonus: !sniff.unread } : null}
     />
     </View>
   );
@@ -4523,7 +4523,7 @@ export function HomeScreen({
               }
             : null
         }
-        paper={sniff?.unread ? { onOpen: () => openSniff('yard') } : null}
+        paper={sniff?.unread || sniff?.bonus ? { onOpen: () => openSniff('yard'), bonus: !sniff.unread } : null}
         gift={
           yearRecap && !yearRecap.hidden
             ? { glow: !yearRecap.opened, onOpen: () => onOpenAction(['YearRecap', { from: 'box' }]) }

@@ -1511,7 +1511,11 @@ habit"). All `sniff_config`, Admin's; `enabled` is on.
   a tap opens the results and Leaderboard; Steve, Dec 2026: "Where do I find
   the daily sniff - leaderboard"). Read, it's gone
   till tomorrow (`useDailySniff`'s `unread`, `sniffChanged`); never a pile of
-  old papers. Push data type 'daily_sniff' opens it.
+  old papers, except that once the Bonus 5 opens (Move points) the paper comes
+  back for it until it's played (`useDailySniff`'s `bonus`: "Bonus 5 open" on
+  the yard's chip, "Your Bonus 5 is open" as the action, which never leads like
+  the unread paper; "Bonus 5" in Classic's Your games; the Playing row's dot; no
+  push; Steve, Dec 2026). Push data type 'daily_sniff' opens it.
 - The store (`sniff_questions`): five categories (dogs, fitness, food, world,
   hound; `mix` a paper), a level, a fact and a source each; facts, never health
   advice. A question isn't asked again for `reuse_days` (365) and never twice to

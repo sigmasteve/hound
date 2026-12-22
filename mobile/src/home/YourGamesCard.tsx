@@ -89,7 +89,7 @@ export function YourGamesCard({
   onToggle?: () => void;
   // The Daily Sniff (0455): first in the row while today's paper is unread,
   // gone once it's read (Classic's twin of the yard's newspaper).
-  paper?: { onOpen: () => void } | null;
+  paper?: { onOpen: () => void; bonus?: boolean } | null;
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -222,14 +222,14 @@ export function YourGamesCard({
               style={styles.cell}
               hitSlop={4}
               accessibilityRole="button"
-              accessibilityLabel="Daily trivia, The Daily Sniff: today's 10 questions"
+              accessibilityLabel={paper.bonus ? "Daily trivia, The Daily Sniff: your Bonus 5 is open" : "Daily trivia, The Daily Sniff: today's 10 questions"}
             >
               <View style={styles.circle}>
                 <NewspaperIcon size={21} color={colors.text} weight="bold" />
                 <View style={[styles.dot, { borderColor: ring }]} />
               </View>
               <Text style={styles.word} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                Trivia
+                {paper.bonus ? 'Bonus 5' : 'Trivia'}
               </Text>
             </Pressable>
           ) : null}
