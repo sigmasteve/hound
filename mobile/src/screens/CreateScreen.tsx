@@ -271,7 +271,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   pinball: 'A pinball table in 3D: 3 free balls a day, Move points add more. Spell H-O-U-N-D for multiball.',
   range: 'A target driving range: a bucket of balls a day, Move points add more. A new game each day.',
   puttputt: '18 holes of mini golf in 3D, opened by Move points. Lowest to par wins.',
-  breakaway: 'Run back the kickoff through 12 tacklers. Your best run a day counts.',
+  breakaway: 'Run back the kickoff through 16 tacklers in 7 lanes, and pitch it to your trailer. Your best run a day counts.',
   nets: 'Learn cricket an over a day: a lesson, then 6 balls to face. Best over a day counts.',
   threept: 'Five racks round the arc in 60 seconds, money balls worth 2. Best round a day counts.',
   dunk: 'A dunk contest in 3D: swipe on the beat, five judges score it. Best two of three dunks a round.',
