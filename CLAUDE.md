@@ -1506,7 +1506,10 @@ habit"). All `sniff_config`, Admin's; `enabled` is on.
   2026: "only the first or second time Today loads up, after that it should be
   whatever is pressing"), then after turns, training, a pair's turn and a
   hungry hound; first in Classic's Your games row (`paper` on
-  YourGamesCard, an orange dot); the Hound tab's Kennel chips. Read, it's gone
+  YourGamesCard, an orange dot); the Hound tab's Kennel chips; and a row at
+  the top of Games → Playing, always there, read or not (your place today,
+  a tap opens the results and Leaderboard; Steve, Dec 2026: "Where do I find
+  the daily sniff - leaderboard"). Read, it's gone
   till tomorrow (`useDailySniff`'s `unread`, `sniffChanged`); never a pile of
   old papers. Push data type 'daily_sniff' opens it.
 - The store (`sniff_questions`): five categories (dogs, fitness, food, world,

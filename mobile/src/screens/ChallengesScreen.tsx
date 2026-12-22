@@ -10,6 +10,7 @@ import { onAppSynced } from '../challenges/appSync';
 import {
   CaretLeftIcon,
   CaretRightIcon,
+  NewspaperIcon,
   EnvelopeOpenIcon,
   HouseIcon,
   MedalIcon,
@@ -49,8 +50,9 @@ import { getOrganization } from '../organizations/supabaseOrganizations';
 import { useAuth } from '../auth/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CreateScreen } from './CreateScreen';
-import { InvitedCard, useJoinable } from '../games/JoinRows';
+import { ACT_ORANGE, InvitedCard, useJoinable } from '../games/JoinRows';
 import { JoinTab } from '../games/JoinTab';
+import { ord, useDailySniff } from '../dailySniff/useDailySniff';
 import { loadJoinable } from '../games/joinable';
 
 // A minimal, fetch-free stand-in for a challenge whose schedule has
@@ -133,7 +135,11 @@ export function ChallengesScreen({
   openJoin,
   onJoinOpened,
   onMakeCommunity,
+  onOpenSniff,
 }: {
+  // The Daily Sniff (Steve, Dec 2026: "Where do I find the daily sniff -
+  // leaderboard"): a row at the top of Playing, always there, read or not.
+  onOpenSniff?: () => void;
   // Open Join on its Community chip (an old Together → Community link, 0434).
   openJoin?: 'community' | null;
   onJoinOpened?: () => void;
@@ -159,6 +165,7 @@ export function ChallengesScreen({
       .catch(() => setCodesOn(false));
   }, []);
   const { user } = useAuth();
+  const sniff = useDailySniff();
   const { colors, text } = useTheme();
   const { labelsForOrg } = useLabels();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -588,6 +595,38 @@ export function ChallengesScreen({
               onOpenChallenge(id);
             }}
           />
+          {sniff && onOpenSniff ? (
+            <Card style={styles.listCard} elevated={false}>
+              <Pressable
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+                onPress={onOpenSniff}
+                accessibilityRole="button"
+                accessibilityLabel={`Daily trivia, The Daily Sniff. ${sniff.unread ? 'Today’s 10 questions are waiting' : sniff.place ? `${ord(sniff.place)} of ${sniff.players} today. See the leaderboard` : 'Read today. See the leaderboard'}`}
+              >
+                <View style={[styles.rowIcon, { backgroundColor: withAlpha('#c98a3a', 0.2) }]}>
+                  <NewspaperIcon size={18} color="#c98a3a" weight="bold" />
+                  {sniff.unread ? <View style={[styles.sniffDot, { borderColor: colors.surface }]} /> : null}
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    The Daily Sniff
+                  </Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    {sniff.unread ? 'Daily trivia · 10 questions' : `Daily trivia · Leaderboard${sniff.streak > 1 ? ` · 🔥 ${sniff.streak}` : ''}`}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 1, maxWidth: '30%' }}>
+                  <Text style={styles.rowStat} numberOfLines={1}>
+                    {sniff.unread ? 'Read' : sniff.place ? ord(sniff.place) : '✓'}
+                  </Text>
+                  <Text style={styles.rowStatLabel} numberOfLines={1}>
+                    {sniff.unread ? 'today' : sniff.place ? `of ${sniff.players}` : 'done'}
+                  </Text>
+                </View>
+                <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
+              </Pressable>
+            </Card>
+          ) : null}
           {challengesLoading ? (
             <View style={styles.loadingRow}>
               <LoadingView />
@@ -953,6 +992,7 @@ function makeStyles(colors: Palette) {
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     rowIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    sniffDot: { position: 'absolute', top: -3, right: -3, width: 11, height: 11, borderRadius: 6, backgroundColor: ACT_ORANGE, borderWidth: 2 },
     rowName: { fontFamily: font.heading, fontSize: 15.5, color: colors.text },
     rowSub: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     rowStat: { fontFamily: font.heading, fontSize: 16, color: colors.text },

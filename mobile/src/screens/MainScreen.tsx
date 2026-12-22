@@ -152,6 +152,7 @@ export function MainScreen({ route, navigation }: Props) {
             onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
             onOpenPack={(packId) => navigation.navigate('PackFun', { packId })}
             onTeamCode={() => navigation.navigate('TeamCode')}
+            onOpenSniff={() => navigation.navigate('DailySniff', { from: 'games' })}
           />
         )}
         {tab === 'together' && <TogetherTab nav={navigation} part={together} onPart={setTogether} />}
