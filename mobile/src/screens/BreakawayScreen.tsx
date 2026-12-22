@@ -7,7 +7,9 @@ import { ArrowLeftIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
-import { BREAKAWAY_HOW_TO } from '../breakaway/howTo';
+import { BREAKAWAY_HOW_TO, BREAKAWAY_HOW_TO_V2 } from '../breakaway/howTo';
+import { GolferPicker } from '../components/GolferPicker';
+import { useGolfer, type GolferPref } from '../three/golferPref';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
@@ -23,6 +25,7 @@ import { bkRun, getBkState, type BkRunResult, type BkState } from '../challenges
 import { useBkRun, type BkView } from '../breakaway/useBkRun';
 import { BkField2D, BottleIcon } from '../breakaway/BkField2D';
 import type { Breakaway3DProps } from '../breakaway/Breakaway3D';
+import type { BkLook } from '../breakaway/bkWorld';
 
 // Breakaway (0334), the Global of its own: field the kick and run it back
 // through 12 tacklers, behind two blockers, picking up water bottles for
@@ -61,6 +64,8 @@ export function BreakawayScreen({ challengeId, onBack }: { challengeId: string; 
   const [error, setError] = useState<string | null>(null);
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [in3D, setIn3D] = useState(HAS_3D);
+  // Who runs it back in 3D (0366's pick, Breakaway from 0465).
+  const [golfer] = useGolfer();
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BkRunResult | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -111,7 +116,8 @@ export function BreakawayScreen({ challengeId, onBack }: { challengeId: string; 
 
   const Three = in3D ? field3D() : null;
   const can3D = !!field3D();
-  const look = { coat: houndLookOf(kennel).coat, jersey: ME };
+  const hl = houndLookOf(kennel);
+  const look = { coat: hl.coat, jersey: ME, hound: hl };
 
   const onSent = (r: BkRunResult) => {
     setResult(r);
@@ -150,6 +156,7 @@ export function BreakawayScreen({ challengeId, onBack }: { challengeId: string; 
           colors={colors}
           Three={Three}
           look={look}
+          golfer={golfer}
           sw={sw}
           onDone={(ins) => send(ins)}
           onBoard={() => setBoardOpen(true)}
@@ -177,6 +184,7 @@ function Run({
   colors,
   Three,
   look,
+  golfer,
   sw,
   onDone,
   sending,
@@ -187,7 +195,8 @@ function Run({
   styles: Styles;
   colors: Palette;
   Three: React.ComponentType<Breakaway3DProps> | null;
-  look: { coat: string; jersey: string };
+  look: BkLook;
+  golfer: GolferPref;
   sw: string;
   onDone: (inputs: BkInput[], local: BkResult) => void;
   sending: boolean;
@@ -198,15 +207,26 @@ function Run({
   const field = s.field!;
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [sent, setSent] = useState<BkInput[] | null>(null);
-  const { phase, go, act, view } = useBkRun(field, s.kit, `${s.day}:${s.runNo}`, (ins, local) => {
-    setSent(ins);
-    onDone(ins, local);
-  });
+  const v2 = s.v === 2;
+  const { phase, go, act, view } = useBkRun(
+    field,
+    s.kit,
+    `${s.day}:${s.runNo}`,
+    (ins, local) => {
+      setSent(ins);
+      onDone(ins, local);
+    },
+    false,
+    s.v,
+  );
   const v: BkView = view();
   // How to play (0336's card): over the field before a run until it's closed.
-  const howTo = useHowToPlay(BREAKAWAY_HOW_TO);
+  const guide = v2 ? BREAKAWAY_HOW_TO_V2 : BREAKAWAY_HOW_TO;
+  const howTo = useHowToPlay(guide);
   const actRef = React.useRef(act);
   actRef.current = act;
+  const v2Ref = React.useRef(v2);
+  v2Ref.current = v2;
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -216,6 +236,8 @@ function Run({
             if (g.dx > 24) actRef.current('R');
             else if (g.dx < -24) actRef.current('L');
           } else if (g.dy < -28) actRef.current('H');
+          // Rules v2: swipe down to pitch it back to your trailer.
+          else if (g.dy > 28 && v2Ref.current) actRef.current('P');
         },
       }),
     [],
@@ -225,6 +247,7 @@ function Run({
   const juiceShare = Math.min(1, v.juiceLeft / Math.max(1, LENGTH - Math.min(v.pos, LENGTH)));
   const spinsLeft = v.end ? v.s.spinsLeft : v.pending.spinsLeft;
   const hurdlesLeft = v.end ? v.s.hurdlesLeft : v.pending.hurdlesLeft;
+  const pitchesLeft = v.end ? v.s.pitchesLeft : v.pending.pitchesLeft;
   const needed = Math.max(0, LENGTH - v.pos);
   const enough = v.juiceLeft >= needed;
 
@@ -255,7 +278,7 @@ function Run({
       </View>
 
       <View style={styles.field} onLayout={(e) => setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}>
-        {size.w > 0 && (Three ? <Three w={size.w} h={size.h} look={look} view={view} /> : <BkField2D w={size.w} h={size.h} v={v} />)}
+        {size.w > 0 && (Three ? <Three w={size.w} h={size.h} look={look} golfer={golfer} view={view} /> : <BkField2D w={size.w} h={size.h} v={v} />)}
         <View style={StyleSheet.absoluteFill} {...(playing ? pan.panHandlers : {})} />
         {v.word && !v.end && (
           <View pointerEvents="none" style={styles.word}>
@@ -263,11 +286,17 @@ function Run({
           </View>
         )}
         {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', left: 10, top: 10 }} />}
-        {phase === 'ready' && howTo.open && <HowToPlayCard guide={BREAKAWAY_HOW_TO} onClose={howTo.close} />}
+        {phase === 'ready' && !howTo.open && Three && (
+          <View style={{ position: 'absolute', right: 10, top: 10 }}>
+            <GolferPicker game="breakaway" />
+          </View>
+        )}
+        {phase === 'ready' && howTo.open && <HowToPlayCard guide={guide} onClose={howTo.close} />}
         {phase === 'ready' && !howTo.open && (
           <View pointerEvents="none" style={styles.hint}>
             <Text style={styles.hintText}>
               Run through the blue bottles for +{s.kit.bottleYards} juice. Every tackler you beat is +{s.kit.beatYards}. Stay behind a gold blocker and he takes the first one. Hurdle the ones with a ring: they dive low.
+              {v2 ? ` Boxed in? Swipe down to pitch it back to your trailer (−${s.kit.pitchYards ?? 0} juice).` : ''}
             </Text>
           </View>
         )}
@@ -310,15 +339,25 @@ function Run({
           </View>
         ) : (
           <View style={styles.row}>
-            <Btn label="◀ Juke" onPress={() => act('L')} enabled={playing} styles={styles} a11y="Juke left" />
+            <Btn label={v2 ? '◀' : '◀ Juke'} onPress={() => act('L')} enabled={playing} styles={styles} a11y="Juke left" />
             <Btn label={`Spin ${spinsLeft}`} onPress={() => act('S')} enabled={playing && spinsLeft > 0} styles={styles} a11y={`Spin, ${spinsLeft} left`} accent />
             <Btn label={`Hurdle ${hurdlesLeft}`} onPress={() => act('H')} enabled={playing && hurdlesLeft > 0} styles={styles} a11y={`Hurdle, ${hurdlesLeft} left`} blue />
-            <Btn label="Juke ▶" onPress={() => act('R')} enabled={playing} styles={styles} a11y="Juke right" />
+            {v2 && (
+              <Btn
+                label={`Pitch ${pitchesLeft}`}
+                onPress={() => act('P')}
+                enabled={playing && pitchesLeft > 0 && v.trailer !== 0}
+                styles={styles}
+                a11y={`Pitch it back to your trailer, ${pitchesLeft} left`}
+                pitch
+              />
+            )}
+            <Btn label={v2 ? '▶' : 'Juke ▶'} onPress={() => act('R')} enabled={playing} styles={styles} a11y="Juke right" />
           </View>
         )}
         {phase === 'run' && (
           <Text style={styles.under}>
-            Stiff-arms: {v.s.stiffLeft} · swipe to juke, up to hurdle
+            Stiff-arms: {v.s.stiffLeft} · swipe to juke, up to hurdle{v2 ? ', down to pitch' : ''}
           </Text>
         )}
       </View>
@@ -336,9 +375,10 @@ function Kit({ s, styles, sw }: { s: BkState; styles: Styles; sw: string }) {
         <Chip styles={styles} n={k.spins} label={k.spins === 1 ? 'spin' : 'spins'} />
         <Chip styles={styles} n={k.hurdles} label={k.hurdles === 1 ? 'hurdle' : 'hurdles'} />
         <Chip styles={styles} n={k.stiffArms} label={k.stiffArms === 1 ? 'stiff-arm' : 'stiff-arms'} />
+        {s.v === 2 && <Chip styles={styles} n={k.pitches ?? 0} label={k.pitches === 1 ? 'pitch' : 'pitches'} />}
       </View>
       <Text style={styles.small}>
-        Juice: {s.juiceBase} + 1 a {s.juicePer.toLocaleString()} {sw} · <BottleIcon size={11} /> +{k.bottleYards} · beat one +{k.beatYards}. Spins from cardio, stiff-arms from strength.
+        Juice: {s.juiceBase} + 1 a {s.juicePer.toLocaleString()} {sw} · <BottleIcon size={11} /> +{k.bottleYards} · beat one +{k.beatYards}. Spins from cardio, stiff-arms from strength.{s.v === 2 ? ` Pitches: ${s.pitchFree}, +1 at ${s.pitchPer.toLocaleString()} ${sw} (−${k.pitchYards ?? 0} juice each).` : ''}
       </Text>
     </View>
   );
@@ -457,6 +497,7 @@ function Btn({
   a11y,
   accent = false,
   blue = false,
+  pitch = false,
 }: {
   label: string;
   onPress: () => void;
@@ -465,6 +506,7 @@ function Btn({
   a11y: string;
   accent?: boolean;
   blue?: boolean;
+  pitch?: boolean;
 }) {
   return (
     <Pressable
@@ -475,9 +517,9 @@ function Btn({
       disabled={!enabled}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      style={({ pressed }) => [styles.btn, accent ? styles.btnAccent : blue ? styles.btnBlue : styles.btnPlain, !enabled && styles.off, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.btn, accent ? styles.btnAccent : blue ? styles.btnBlue : pitch ? styles.btnPitch : styles.btnPlain, !enabled && styles.off, pressed && { opacity: 0.8 }]}
     >
-      <Text style={[styles.btnText, (accent || blue) && { color: '#161826' }]}>{label}</Text>
+      <Text style={[styles.btnText, (accent || blue || pitch) && { color: '#161826' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -538,6 +580,7 @@ function makeStyles(colors: Palette) {
     btnPlain: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider },
     btnAccent: { backgroundColor: '#ffd24a' },
     btnBlue: { backgroundColor: '#8fe3ff' },
+    btnPitch: { backgroundColor: '#b3a9f3' },
     btnText: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
     off: { opacity: 0.45 },
     go: { minHeight: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },

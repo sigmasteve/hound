@@ -34,9 +34,16 @@ export interface BkTodayRun {
   score: number;
   bottles: number;
   broken: number;
+  pitched: number;
 }
 
 export interface BkState {
+  // The game's rules version (0465): 1 for games made before it (5 lanes),
+  // 2 after (7 lanes, the lateral). A server without 0465 sends none: 1.
+  v: 1 | 2;
+  pitchFree: number;
+  pitchPer: number;
+  pitchMax: number;
   day: string;
   dayNo: number;
   days: number;
@@ -87,6 +94,10 @@ export function toField(f: any): BkField | null {
 export function toBkState(d: any): BkState {
   const k = d?.kit ?? {};
   return {
+    v: Number(d?.v) === 2 ? 2 : 1,
+    pitchFree: num(d?.pitch_free ?? 1),
+    pitchPer: num(d?.pitch_per ?? 5000),
+    pitchMax: num(d?.pitch_max ?? 2),
     day: String(d?.day ?? ''),
     dayNo: num(d?.day_no),
     days: num(d?.days),
@@ -110,6 +121,8 @@ export function toBkState(d: any): BkState {
       hurdles: num(k.hurdles),
       bottleYards: num(k.bottle_yards ?? 8),
       beatYards: num(k.beat_yards ?? 4),
+      pitches: num(k.pitches ?? 0),
+      pitchYards: num(k.pitch_yards ?? 0),
     },
     juiceBase: num(d?.juice_base ?? 30),
     juicePer: num(d?.juice_per ?? 250),
@@ -123,6 +136,7 @@ export function toBkState(d: any): BkState {
       score: num(r.score),
       bottles: num(r.bottles),
       broken: num(r.broken),
+      pitched: num(r.pitched),
     })),
     todayBest: numOrNull(d?.today_best),
     tdToday: !!d?.td_today,
@@ -152,6 +166,7 @@ export interface BkRunResult {
   score: number;
   broken: { y: number; lane: number; how: BkHow }[];
   bottles: number;
+  pitched: number;
   runNo: number;
   state: BkState;
 }
@@ -164,6 +179,7 @@ export async function bkRun(challengeId: string, inputs: BkInput[]): Promise<BkR
     score: num(d?.score),
     broken: (d?.broken ?? []).map((b: any) => ({ y: num(b.y), lane: num(b.lane), how: b.how as BkHow })),
     bottles: num(d?.bottles),
+    pitched: num(d?.pitched),
     runNo: num(d?.run_no),
     state: toBkState(d?.state),
   };
@@ -263,6 +279,12 @@ export interface BkConfig {
   runsFree: number;
   runsPer: number;
   runsMax: number;
+  // Rules v2 (0465): a pitch's juice, the free ones, Move points for one
+  // more and the most a run.
+  pitchYards: number;
+  pitchFree: number;
+  pitchPer: number;
+  pitchMax: number;
 }
 
 export interface BkOverview {
@@ -282,6 +304,13 @@ export interface BkOverview {
   moveRuns7d: number;
   lowPointTds7d: number;
   prizeBonesAll: number;
+  // Rules v2 (0465): games on it, its runs this week, pitches thrown, the
+  // runs with one and their touchdowns.
+  gamesV2: number;
+  runsV27d: number;
+  pitched7d: number;
+  pitchRuns7d: number;
+  pitchTds7d: number;
   config: BkConfig;
 }
 
@@ -294,6 +323,10 @@ function toConfig(c: any): BkConfig {
     runsFree: num(c?.runs_free ?? 2),
     runsPer: num(c?.runs_per ?? 5000),
     runsMax: num(c?.runs_max ?? 4),
+    pitchYards: num(c?.pitch_yards ?? 3),
+    pitchFree: num(c?.pitch_free ?? 1),
+    pitchPer: num(c?.pitch_per ?? 5000),
+    pitchMax: num(c?.pitch_max ?? 2),
   };
 }
 
@@ -318,6 +351,11 @@ export async function getBkOverview(): Promise<BkOverview | null> {
     moveRuns7d: num(d.move_runs_7d),
     lowPointTds7d: num(d.low_point_tds_7d),
     prizeBonesAll: num(d.prize_bones_all),
+    gamesV2: num(d.games_v2),
+    runsV27d: num(d.runs_v2_7d),
+    pitched7d: num(d.pitched_7d),
+    pitchRuns7d: num(d.pitch_runs_7d),
+    pitchTds7d: num(d.pitch_tds_7d),
     config: toConfig(d.config),
   };
 }
@@ -331,6 +369,10 @@ export async function setBkConfig(c: Partial<BkConfig>): Promise<BkConfig> {
     p_runs_free: c.runsFree ?? null,
     p_runs_per: c.runsPer ?? null,
     p_runs_max: c.runsMax ?? null,
+    p_pitch_yards: c.pitchYards ?? null,
+    p_pitch_free: c.pitchFree ?? null,
+    p_pitch_per: c.pitchPer ?? null,
+    p_pitch_max: c.pitchMax ?? null,
   });
   return toConfig(d);
 }
