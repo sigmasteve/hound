@@ -105,6 +105,38 @@ function parseExtras(d: any): ChatExtras {
   };
 }
 
+// Translate in chats (0460, Tr1-Tr5).
+export interface TranslateOverview {
+  enabled: boolean;
+  perDay: number;
+  model: string;
+  today: { made: number; reused: number; people: number };
+  week: { made: number; reused: number; people: number; atLimit: number };
+  autoChats: number;
+  pairs: { from: string; to: string; n: number }[];
+  taps: Record<string, number>;
+  cost30d: number;
+}
+function parseTranslate(d: any): TranslateOverview {
+  const part = (x: any) => ({ made: n(x?.made), reused: n(x?.reused), people: n(x?.people) });
+  return {
+    enabled: d?.config?.enabled !== false,
+    perDay: n(d?.config?.per_day),
+    model: String(d?.config?.model ?? 'claude-haiku-5-5'),
+    today: part(d?.today),
+    week: { ...part(d?.week), atLimit: n(d?.week?.at_limit) },
+    autoChats: n(d?.auto_chats),
+    pairs: ((d?.pairs_7d ?? []) as any[]).map((p) => ({ from: String(p.from), to: String(p.to), n: n(p.n) })),
+    taps: (d?.taps_7d ?? {}) as Record<string, number>,
+    cost30d: Number(d?.cost_30d ?? 0),
+  };
+}
+const MODELS: [string, string][] = [
+  ['claude-haiku-5-5', 'Haiku'],
+  ['claude-sonnet-5-5', 'Sonnet'],
+  ['claude-opus-5-5', 'Opus'],
+];
+
 // The fold's line, shown without opening it.
 export function socialSummary(o: SocialOverview): string {
   const flag = o.safety.reportsOpen > 0 ? ` · ${o.safety.reportsOpen} to review` : '';
@@ -118,12 +150,17 @@ export function SocialAdminCard({ onLoaded }: { onLoaded?: (o: SocialOverview) =
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [x, setX] = useState<ChatExtras | null>(null);
+  const [t, setT] = useState<TranslateOverview | null>(null);
 
   const load = useCallback(() => {
     // A server before 0435 has no extras: the card shows without them.
     call('admin_chat_extras_overview')
       .then((d) => setX(parseExtras(d)))
       .catch(() => setX(null));
+    // A server before 0460 has no Translate: the card shows without it.
+    call('admin_chat_translate_overview')
+      .then((d) => setT(parseTranslate(d)))
+      .catch(() => setT(null));
     getSocialOverview()
       .then((d) => {
         setO(d);
@@ -150,6 +187,16 @@ export function SocialAdminCard({ onLoaded }: { onLoaded?: (o: SocialOverview) =
     setBusy(true);
     try {
       setX(parseExtras(await call('admin_set_receipts_default', { p_on: on })));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not save.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setTranslate = async (patch: Record<string, unknown>) => {
+    setBusy(true);
+    try {
+      setT(parseTranslate(await call('admin_set_chat_translate_config', { p: patch })));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not save.');
     } finally {
@@ -286,6 +333,65 @@ export function SocialAdminCard({ onLoaded }: { onLoaded?: (o: SocialOverview) =
         )}
         <Text style={styles.sub}>Messages are stored encrypted (AES-256, the key in Supabase Vault). Only a reported message shows here.</Text>
       </View>
+
+      {t && (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.h}>Translate in chats</Text>
+          <View style={styles.swRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Translate in chats</Text>
+              <Text style={styles.sub}>Translate under messages in another language, and Always translate a chat. Claude translates on the server.</Text>
+            </View>
+            <Switch
+              value={t.enabled}
+              disabled={busy}
+              onValueChange={(v) => setTranslate({ enabled: v })}
+              trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+              ios_backgroundColor={withAlpha(colors.text, 0.3)}
+            />
+          </View>
+          <View style={styles.swRow}>
+            <Text style={[styles.label, { flex: 1 }]}>A person a day</Text>
+            <Pressable disabled={busy || t.perDay - 50 < 0} onPress={() => setTranslate({ per_day: t.perDay - 50 })} style={styles.stepBtn}>
+              <Text style={styles.stepTxt}>−</Text>
+            </Pressable>
+            <Text style={styles.stepVal}>{t.perDay}</Text>
+            <Pressable disabled={busy || t.perDay + 50 > 5000} onPress={() => setTranslate({ per_day: t.perDay + 50 })} style={styles.stepBtn}>
+              <Text style={styles.stepTxt}>+</Text>
+            </Pressable>
+          </View>
+          <View style={styles.swRow}>
+            <Text style={[styles.label, { flex: 1 }]}>Model</Text>
+            {MODELS.map(([id, label]) => (
+              <Pressable
+                key={id}
+                disabled={busy}
+                onPress={() => setTranslate({ model: id })}
+                style={[styles.btn, { borderWidth: 1, borderColor: t.model === id ? colors.accent : colors.divider }]}
+              >
+                <Text style={[styles.btnTxt, { color: t.model === id ? colors.accent : colors.text }]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.stats}>
+            {stat(t.today.made + t.today.reused, `today by ${t.today.people}`)}
+            {stat(t.week.made + t.week.reused, `7 days by ${t.week.people}`)}
+            {stat(`${t.week.made + t.week.reused ? Math.round((100 * t.week.reused) / (t.week.made + t.week.reused)) : 0}%`, 'kept and reused')}
+          </View>
+          <View style={styles.stats}>
+            {stat(t.autoChats, 'chats on Always')}
+            {stat(t.week.atLimit, 'hit the day’s limit (7 days)')}
+            {stat(`$${t.cost30d.toFixed(2)}`, 'cost, 30 days')}
+          </View>
+          {t.pairs.length > 0 && (
+            <Text style={styles.sub}>Languages (7 days): {t.pairs.map((p) => `${p.from} → ${p.to} ${p.n}`).join(' · ')}</Text>
+          )}
+          <Text style={styles.sub}>
+            Taps (7 days): Translate {t.taps.tap ?? 0} · See original {t.taps.original ?? 0} · offer shown {t.taps.offer_shown ?? 0}, yes {t.taps.offer_yes ?? 0}, not now{' '}
+            {t.taps.offer_no ?? 0} · Always on {t.taps.auto_on ?? 0}, off {t.taps.auto_off ?? 0} · picked a language {t.taps.lang_pick ?? 0}
+          </Text>
+        </View>
+      )}
 
       <View style={{ gap: 6 }}>
         <Text style={styles.h}>

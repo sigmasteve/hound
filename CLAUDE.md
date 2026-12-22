@@ -3704,6 +3704,30 @@ design canvas; `src/together/`):
   tapbacks and double-taps, replies, deletes and undos, removals
   (`admin_chat_extras_overview`, `admin_set_receipts_default`; taps through
   `note_social`).
+- Translate in chats (0460; Steve, Dec 2026: "if there is a way for folks to
+  write in their native and we can translate to English, that would be great";
+  Tr1-Tr5 on the design canvas). A message from someone else that isn't in your
+  language gets a small Translate under it: the phone guesses each message's
+  language (`together/langDetect.ts`: the script, else common words and
+  letters; null when unsure, so short ones get none), never by the friend's
+  country. A tap shows it in your language in place, tinted, with "Translated
+  from German · See original"; after your second tap in a chat a one-time card
+  offers Always translate for that chat (`chat_members.auto_translate`,
+  `chat_set_auto_translate`, a person's own), and then each one arrives
+  translated (`together/chatTranslate.ts`, `useChatTranslate`). Your language
+  is the phone's (`phoneLang`), or one picked in the chat's ⋯ menu (Translate
+  into, kept on the phone); the link's few words are in your language
+  (`uiWords`). One-on-one, groups and club chats; text and nudges. What's sent
+  is never changed. The `chat-translate` Edge Function (`ANTHROPIC_API_KEY`,
+  Admin's model, Haiku to start; deploy with `supabase functions deploy
+  chat-translate`) reads only the caller's chats (`chat_translate_need`,
+  service only), keeps each translation encrypted like the message
+  (`chat_translations`, `chat_translate_save`), so the next reader in that
+  language gets it free, and counts what it makes to the person's day
+  (`chat_translate_config.per_day`, 200). Admin's Together card has its part
+  (`admin_chat_translate_overview`, `admin_set_chat_translate_config`: the
+  switch, the limit, the model, how many, reused, languages, the taps, cost).
+  The privacy policy says so.
 - Admin → Overview → Fitness → Together: feed and chats (`admin_social_overview`,
   `admin_set_social_config`: the switches, the privacy zone, a group's size;
   sharing, feed opens (`note_social`), cheers, comments, chats, reports and
