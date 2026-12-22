@@ -1,4 +1,5 @@
 import { noteRoute, useTimeInApp } from '../usage/timeInApp';
+import { frameForRoute } from '../web/wideFrame';
 import { markFreshStart } from '../onboarding/freshStart';
 import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -300,8 +301,13 @@ export function RootNavigator() {
       onReady={() => {
         setNavReady(true);
         noteRoute(navigationRef.getCurrentRoute()?.name);
+        frameForRoute(navigationRef.getCurrentRoute()?.name);
       }}
-      onStateChange={() => noteRoute(navigationRef.getCurrentRoute()?.name)}
+      onStateChange={() => {
+        noteRoute(navigationRef.getCurrentRoute()?.name);
+        // On a computer, Admin and a few screens widen the web frame (wideFrame.ts).
+        frameForRoute(navigationRef.getCurrentRoute()?.name);
+      }}
     >
       <Stack.Navigator
         screenOptions={{ headerShown: false }}

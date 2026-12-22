@@ -1,4 +1,5 @@
 import { BackRow } from '../components/HomeButton';
+import { useWideWeb } from '../web/wideFrame';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -88,6 +89,8 @@ export function AdminUserDetailScreen({
   const { user: currentUser } = useAuth();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // The web frame widens for Admin's screens on a computer (wideFrame.ts).
+  const { wide } = useWideWeb();
   const isSelf = currentUser?.id === userId;
 
   const [overview, setOverview] = useState<AdminUserOverview | null>(null);
@@ -238,7 +241,7 @@ export function AdminUserDetailScreen({
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, wide && { width: '100%', maxWidth: 980, alignSelf: 'center', paddingHorizontal: 24 }]}>
         <BackRow label="Admin" onBack={onBack} />
 
         <View style={styles.headerRow}>

@@ -63,6 +63,20 @@ now, and how. Build it in the same PR as the feature:
   water, logged workouts, Pack Activities, clubs) or Hound (the Kennel's
   walks, garden, growth, care, the house, together, dog photos, the shop).
 
+Admin on a computer (Steve, Dec 2026: "Widen admin, sponsor reports and
+challenge page", "Sidebar as drawn", "Search across all of Admin now"; W1-W2
+on the design canvas): the web frame widens to the window while Admin, a
+person's page, the sponsor reports or finances are showing, and to 860 for a
+challenge's page (`web/wideFrame.ts`'s `ROUTE_SIZE`, sent to `webFrame.ts`
+from RootNavigator's route changes). There (`useWideWeb`, the web at 900+),
+Admin's tabs are a sidebar, each Overview subtab's folds are cards across
+(`AdminGrid`), and an opened fold or Global is drawn in a pane beside them
+(`AdminFold` portals into it, `adminPortal.web.tsx`). One search over all of
+Admin, phone too: every fold inside an `AdminGrid` by its title, line and
+`words`, the other cards (`SEARCH_PLACES`), Globals, sponsors and people. A
+new fold goes inside its subtab's `AdminGrid`; a new card that isn't a fold
+joins `SEARCH_PLACES`. Phone Admin is otherwise as it was.
+
 Publish has subtabs the same way (Steve, Dec 2026: "make this cleaner ...
 create sub-tabs for challenges, sponsors, etc."; `PublishTab` in
 AdminScreen, kept on the phone): Challenges (Global challenges, Chase

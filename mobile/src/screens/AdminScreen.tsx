@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   ArrowCounterClockwiseIcon,
+  XIcon,
   ArrowLeftIcon,
   CaretDownIcon,
   CaretRightIcon,
@@ -263,7 +264,9 @@ import { SignupAlertsCard } from '../components/SignupAlertsCard';
 import { FindPeopleAdminCard } from '../components/FindPeopleAdminCard';
 import { TrashTalkAdminCard } from '../components/TrashTalkAdminCard';
 import { CommunityAdminCard } from '../components/CommunityAdminCard';
-import { AdminFold, AdminNote, AdminTabs } from '../components/AdminParts';
+import { AdminFold, AdminGrid, AdminLayoutProvider, AdminNote, AdminTabs, adminMatches, type AdminLayout } from '../components/AdminParts';
+import { useWideWeb } from '../web/wideFrame';
+import { listSponsors, type Sponsor } from '../sponsors/sponsorApi';
 import { listTrashTalkReports } from '../social/trashTalk';
 import { groupApps, listActiveApps } from '../admin/appVersions';
 import {
@@ -317,6 +320,47 @@ const PUBLISH_TAB_KEY = 'hound:admin-publish-tab';
 // Admin opens on the tab you last used.
 const TAB_KEY = 'admin:tab';
 
+// Admin's search (Steve, Dec 2026: "Search across all of Admin now"): besides
+// every fold, which AdminGrid finds by its title and line, the cards and
+// sections that aren't folds, by name and a few words, each opening its tab.
+const TAB_LABEL: Record<AdminTab, string> = { overview: 'Overview', people: 'People', publish: 'Publish', social: 'Social', bones: 'Bones' };
+const OVERVIEW_LABEL: Record<OverviewTab, string> = { status: 'Status', games: 'Games', fitness: 'Fitness', hound: 'Hound' };
+const PUBLISH_LABEL: Record<PublishTab, string> = {
+  challenges: 'Challenges',
+  sponsors: 'Sponsors',
+  daily: 'Daily',
+  quiz: 'Quiz',
+  ideas: 'Ideas',
+  banner: 'Banner',
+};
+type SearchPlace = { label: string; words?: string; tab: AdminTab; overview?: OverviewTab; publish?: PublishTab };
+const SEARCH_PLACES: SearchPlace[] = [
+  { label: 'Needs you', words: 'waiting to do', tab: 'overview', overview: 'status' },
+  { label: 'Engagement', words: 'opened the app active users today 7 days 30 days', tab: 'overview', overview: 'status' },
+  { label: 'User directory', words: 'people search name email person account', tab: 'people' },
+  { label: 'Organizations', words: 'orgs members roles labels company', tab: 'people' },
+  { label: 'Signup alerts', words: 'new user sign up push', tab: 'people' },
+  { label: 'Global challenges', words: 'new global run it again calendar live ended starting soon announce power users', tab: 'publish', publish: 'challenges' },
+  { label: 'Globals in the yard', words: 'featured driveway prop today', tab: 'publish', publish: 'challenges' },
+  { label: 'Chase labels', words: 'hunt chaser fox out zombie', tab: 'publish', publish: 'challenges' },
+  { label: 'Sponsors', words: 'campaign put on game report price', tab: 'publish', publish: 'sponsors' },
+  { label: 'Daily reasons to open Hound', words: 'move board check-in collect pushes', tab: 'publish', publish: 'daily' },
+  { label: "Today as your hound's yard", words: 'yard customize today tour switch', tab: 'publish', publish: 'daily' },
+  { label: 'The Daily Sniff', words: 'quiz trivia questions papers drafts', tab: 'publish', publish: 'quiz' },
+  { label: 'Ideas for Hound', words: 'approve merge label ship reply monthly question', tab: 'publish', publish: 'ideas' },
+  { label: 'Home banner', words: 'banner announcement new version update', tab: 'publish', publish: 'banner' },
+  { label: 'Reported messages', words: 'trash talk reports chat', tab: 'social' },
+  { label: 'Trash talk', words: 'filter words settings', tab: 'social' },
+  { label: 'Community challenges', words: 'feature queue paused reported popular', tab: 'social' },
+  { label: 'Find people', words: 'people you may know suggestions', tab: 'social' },
+  { label: 'Developer tools', words: 'debug test', tab: 'bones' },
+  { label: 'Daily bonus', words: 'bones each day weekly', tab: 'bones' },
+  { label: 'Goal rewards', words: 'bones goal streak', tab: 'bones' },
+];
+function placeWhere(p: SearchPlace): string {
+  return [TAB_LABEL[p.tab], p.overview && OVERVIEW_LABEL[p.overview], p.publish && PUBLISH_LABEL[p.publish]].filter(Boolean).join(' · ');
+}
+
 // Admin, in five tabs: Overview (what needs you, and the numbers),
 // People (the directory, organizations, signup alerts), Publish (global
 // challenges, the Home banner, Chase labels), Social (reported messages,
@@ -350,6 +394,7 @@ export function AdminScreen({
   }, []);
   const chooseTab = (t: AdminTab) => {
     setTab(t);
+    setOpenKey(null);
     AsyncStorage.setItem(TAB_KEY, t).catch(() => {});
   };
   const [overviewTab, setOverviewTab] = useState<OverviewTab>('status');
@@ -362,6 +407,7 @@ export function AdminScreen({
   }, []);
   const chooseOverviewTab = (t: OverviewTab) => {
     setOverviewTab(t);
+    setOpenKey(null);
     AsyncStorage.setItem(OVERVIEW_TAB_KEY, t).catch(() => {});
   };
   const [publishTab, setPublishTab] = useState<PublishTab>('challenges');
@@ -374,8 +420,51 @@ export function AdminScreen({
   }, []);
   const choosePublishTab = (t: PublishTab) => {
     setPublishTab(t);
+    setOpenKey(null);
     AsyncStorage.setItem(PUBLISH_TAB_KEY, t).catch(() => {});
   };
+
+  // On a computer (W1-W2): a sidebar for the tabs, Overview's folds as cards,
+  // and what's opened in a pane beside them. A phone keeps Admin as it was.
+  const { wide } = useWideWeb();
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [detailNode, setDetailNode] = useState<unknown>(null);
+  // One search across all of Admin: the folds (AdminGrid), the other cards,
+  // Globals, sponsors and people.
+  const [adminQuery, setAdminQuery] = useState('');
+  const searching = adminQuery.trim().length > 0;
+  const [matchCounts, setMatchCounts] = useState<Record<string, number>>({});
+  const noteMatches = useCallback((group: string, n: number) => {
+    setMatchCounts((m) => (m[group] === n ? m : { ...m, [group]: n }));
+  }, []);
+  const layout: AdminLayout = useMemo(
+    () => ({ wide, query: adminQuery, openKey, setOpenKey, detail: detailNode, noteMatches }),
+    [wide, adminQuery, openKey, detailNode, noteMatches],
+  );
+  // People for the search: a few, once typing stops.
+  const [searchPeople, setSearchPeople] = useState<AdminUserSummary[]>([]);
+  useEffect(() => {
+    const q = adminQuery.trim();
+    if (q.length < 2) {
+      setSearchPeople([]);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      searchUsers(q, 0, 6, 'all')
+        .then((rows) => live && setSearchPeople(rows.slice(0, 6)))
+        .catch(() => live && setSearchPeople([]));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [adminQuery]);
+  // Sponsors for the search, read the first time it's used.
+  const [searchSponsors, setSearchSponsors] = useState<Sponsor[] | null>(null);
+  useEffect(() => {
+    if (searching && searchSponsors === null) listSponsors().then(setSearchSponsors).catch(() => setSearchSponsors([]));
+  }, [searching, searchSponsors]);
 
   // For "Needs you" and the Social tab's badge: reported messages waiting,
   // and who isn't on the latest code.
@@ -760,7 +849,7 @@ export function AdminScreen({
   const [totalUsers, setTotalUsers] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AdminUserSummary[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [dirSearching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   // Activity filters (0267): who's opened the app lately, with counts that
   // follow the search. Tap a tile to filter, tap it again for everyone.
@@ -1018,9 +1107,11 @@ export function AdminScreen({
         const p = globalPhase(c);
         return globalView === 'live' ? p === 'live' : p === globalView;
       });
-  // A computer's window (Hound on the web, once Admin can use the room): two columns.
+  // A computer's window (Hound on the web, once Admin can use the room): two columns,
+  // or one while the open Global is in the pane beside the list (W1).
   const { width: windowWidth } = useWindowDimensions();
   const wideAdmin = windowWidth >= 900;
+  const globalTwoCol = wideAdmin && !(wide && openGlobal);
   // Run it again (GA3): New Global filled in from this one, the sponsor left out.
   const runGlobalAgain = (c: GlobalChallenge) => navigation.navigate('Create', { global: true, again: globalAgainFrom(c) });
 
@@ -1033,6 +1124,14 @@ export function AdminScreen({
       {right ?? <CaretRightIcon size={15} color={withAlpha(colors.text, 0.45)} />}
     </Pressable>
   );
+
+  const closeGlobal = () => {
+    setOpenGlobal(null);
+    setMembersFor(null);
+    setAnnounceFor(null);
+    setPowerFor(null);
+    setSponsorFor(null);
+  };
 
   const renderGlobal = (c: GlobalChallenge) => {
     const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
@@ -1048,13 +1147,7 @@ export function AdminScreen({
     if (c.sponsor) tags.push({ label: 'Sponsor', tone: 'accent' });
     if (c.audienceCountries && c.audienceCountries.length > 0) tags.push({ label: c.audienceCountries.join(' · '), tone: 'accent' });
     const toneColor = { accent: colors.accentActive, amber: colors.amber, green: colors.green };
-    const close = () => {
-      setOpenGlobal(null);
-      setMembersFor(null);
-      setAnnounceFor(null);
-      setPowerFor(null);
-      setSponsorFor(null);
-    };
+    const close = closeGlobal;
     return (
       <View style={[styles.globalItem, open && styles.globalItemOpen]}>
         <Pressable
@@ -1091,8 +1184,19 @@ export function AdminScreen({
             <Button label="Results" variant="ghost" small onPress={() => navigation.navigate('ChallengeDetail', { challengeId: c.id })} />
           </View>
         )}
-        {open && (
-          <View style={styles.globalPanel}>
+        {open && !wide && globalPanel(c)}
+      </View>
+    );
+  };
+
+  // A Global's actions (GA2): under its row on a phone, in the pane beside
+  // the list on a computer (W1).
+  const globalPanel = (c: GlobalChallenge) => {
+    const phase = globalPhase(c);
+    const ended = phase === 'ended';
+    const joinOpen = !ended && Date.now() < new Date(c.joinClosesAt).getTime();
+    return (
+          <View style={[styles.globalPanel, wide && styles.globalPanelPane]}>
             <Text style={styles.globalSection}>PEOPLE</Text>
             {globalAction('members', `Members · ${c.participantCount}`, 'Who’s in, what they’ve synced, add or take someone out', () =>
               setMembersFor(membersFor === c.id ? null : c.id),
@@ -1183,8 +1287,6 @@ export function AdminScreen({
               </View>
             </View>
           </View>
-        )}
-      </View>
     );
   };
 
@@ -1542,24 +1644,212 @@ export function AdminScreen({
           .map((t) => `${t.id === 'hunt' ? huntKindName() : t.name} at ${savedGates[t.id]}`)
           .join(', ');
 
-  return (
-    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      {/* Lifts the fields above the keyboard (the Find people links sat
-          under it), and lets a drag put the keyboard away. */}
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.container}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <BackRow label="Back" onBack={onBack} />
-        <Text style={text.h2}>Admin</Text>
+  // The pane beside the list on a computer: the open Global (W1), or a fold
+  // opened from the grid (W2), drawn into `detailNode` by AdminFold.
+  const paneGlobal =
+    wide && !searching && tab === 'publish' && publishTab === 'challenges' && openGlobal
+      ? (globalChallenges ?? []).find((c) => c.id === openGlobal) ?? null
+      : null;
+  const paneOpen = !!paneGlobal || !!openKey;
 
+  const sectionTitle =
+    tab === 'overview'
+      ? `Overview · ${OVERVIEW_LABEL[overviewTab]}`
+      : tab === 'publish'
+        ? `Publish · ${PUBLISH_LABEL[publishTab]}`
+        : TAB_LABEL[tab];
+
+  const clearSearch = () => {
+    setAdminQuery('');
+    setOpenKey(null);
+  };
+  const goPlace = (p: SearchPlace) => {
+    clearSearch();
+    chooseTab(p.tab);
+    if (p.overview) chooseOverviewTab(p.overview);
+    if (p.publish) choosePublishTab(p.publish);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const adminSearchBox = user?.isAdmin ? (
+    <TextField
+      label=""
+      icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+      placeholder="Search Admin: a card, a game, a person"
+      value={adminQuery}
+      onChangeText={(v) => {
+        setAdminQuery(v);
+        setOpenKey(null);
+      }}
+      autoCorrect={false}
+      autoCapitalize="none"
+      returnKeyType="search"
+      accessibilityLabel="Search all of Admin"
+    />
+  ) : null;
+
+  const resultRow = (key: string, title: string, line: string, onPress: () => void, icon?: React.ReactNode) => (
+    <Pressable key={key} onPress={onPress} style={styles.resultRow} accessibilityRole="button" accessibilityLabel={`${title}. ${line}`}>
+      {icon ?? null}
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={styles.globalName} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={styles.footNote} numberOfLines={1}>
+          {line}
+        </Text>
+      </View>
+      <CaretRightIcon size={14} color={withAlpha(colors.text, 0.45)} />
+    </Pressable>
+  );
+
+  const searchResults = (() => {
+    if (!searching) return null;
+    const q = adminQuery;
+    const places = SEARCH_PLACES.filter((p) => adminMatches(q, p.label, p.words, placeWhere(p)));
+    const tabs: { label: string; go: () => void; where: string }[] = [];
+    for (const t of ADMIN_TABS)
+      if (adminMatches(q, TAB_LABEL[t])) tabs.push({ label: TAB_LABEL[t], where: 'Admin tab', go: () => goPlace({ label: '', tab: t }) });
+    for (const o of OVERVIEW_TABS)
+      if (adminMatches(q, OVERVIEW_LABEL[o]))
+        tabs.push({ label: OVERVIEW_LABEL[o], where: 'Overview', go: () => goPlace({ label: '', tab: 'overview', overview: o }) });
+    for (const pt of PUBLISH_TABS)
+      if (adminMatches(q, PUBLISH_LABEL[pt]))
+        tabs.push({ label: PUBLISH_LABEL[pt], where: 'Publish', go: () => goPlace({ label: '', tab: 'publish', publish: pt }) });
+    // A subtab and a card of the same name (Sponsors) show once.
+    const placeNames = new Set(places.map((p) => p.label));
+    const tabsShown = tabs.filter((t) => !placeNames.has(t.label));
+    const globals = globalSorted.filter((c) => matchesGlobal(c, q, gameName(c.kind))).slice(0, 8);
+    const sponsors = (searchSponsors ?? []).filter((x) => adminMatches(q, x.name)).slice(0, 6);
+    const cards = Object.values(matchCounts).reduce((a, b) => a + b, 0);
+    const nothing = !places.length && !tabsShown.length && !globals.length && !sponsors.length && !searchPeople.length && cards === 0;
+    return (
+      <View style={{ gap: 12 }}>
+        {(places.length > 0 || tabsShown.length > 0) && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>IN ADMIN</Text>
+            {tabsShown.map((t) => resultRow(`tab:${t.where}:${t.label}`, t.label, t.where, t.go))}
+            {places.map((p) => resultRow(`place:${p.label}`, p.label, placeWhere(p), () => goPlace(p)))}
+          </Card>
+        )}
+        {globals.length > 0 && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>GLOBAL CHALLENGES</Text>
+            {globals.map((c) => {
+              const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
+              const phase = globalPhase(c);
+              return resultRow(
+                `g:${c.id}`,
+                c.name,
+                `${phase === 'live' ? 'Live' : phase === 'soon' ? 'Starting soon' : 'Ended'} · ${globalDayLine(c)} · ${c.participantCount} ${phase === 'ended' ? 'played' : 'in'}`,
+                () => {
+                  clearSearch();
+                  chooseTab('publish');
+                  choosePublishTab('challenges');
+                  setGlobalQuery('');
+                  setGlobalView(phase);
+                  setOpenGlobal(c.id);
+                },
+                <View style={styles.globalIcon}>
+                  <KindIcon size={16} color={withAlpha(colors.text, 0.8)} />
+                </View>,
+              );
+            })}
+          </Card>
+        )}
+        {sponsors.length > 0 && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>SPONSORS</Text>
+            {sponsors.map((x) => resultRow(`s:${x.id}`, x.name, 'Their report: every game and Global, and what they paid', () => openSponsorReport(x.id)))}
+          </Card>
+        )}
+        {searchPeople.length > 0 && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>PEOPLE</Text>
+            {searchPeople.map((u) =>
+              resultRow(`u:${u.id}`, u.displayName + (u.isAdmin ? ' · Admin' : ''), u.email ?? activeAgo(u.lastActiveAt), () => onOpenUser(u)),
+            )}
+          </Card>
+        )}
+        {cards > 0 && <Text style={styles.globalSection}>CARDS</Text>}
+        {nothing && <Text style={styles.footNote}>Nothing in Admin matches that.</Text>}
+      </View>
+    );
+  })();
+
+  // The sidebar on a computer (W1): the five tabs, and the one you're on's own.
+  const sideItem = (key: string, label: string, on: boolean, onPress: () => void, sub?: boolean, badge?: number) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      style={[sub ? styles.sideSub : styles.sideItem, on && !sub && styles.sideItemOn]}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+    >
+      <Text style={[sub ? styles.sideSubText : styles.sideText, on && (sub ? styles.sideSubTextOn : styles.sideTextOn)]} numberOfLines={1}>
+        {label}
+      </Text>
+      {!!badge && (
+        <View style={styles.sideBadge}>
+          <Text style={styles.sideBadgeText}>{badge}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+  const statusBadge = needs.filter((n) => !n.good).length;
+  const sidebar = (
+    <View style={styles.sidebar}>
+      <Text style={styles.sideBrand}>Hound Admin</Text>
+      {ADMIN_TABS.map((t) => (
+        <React.Fragment key={t}>
+          {sideItem(
+            t,
+            TAB_LABEL[t],
+            !searching && tab === t,
+            () => {
+              clearSearch();
+              chooseTab(t);
+            },
+            false,
+            t === 'social' ? reportCount + communityQueue : t === 'overview' ? statusBadge : undefined,
+          )}
+          {!searching && tab === t && t === 'overview' && (
+            <View style={styles.sideSubs}>
+              {OVERVIEW_TABS.map((o) =>
+                sideItem(`o:${o}`, OVERVIEW_LABEL[o], overviewTab === o, () => chooseOverviewTab(o), true, o === 'status' ? statusBadge : undefined),
+              )}
+            </View>
+          )}
+          {!searching && tab === t && t === 'publish' && (
+            <View style={styles.sideSubs}>
+              {PUBLISH_TABS.map((pt) => sideItem(`p:${pt}`, PUBLISH_LABEL[pt], publishTab === pt, () => choosePublishTab(pt), true))}
+            </View>
+          )}
+        </React.Fragment>
+      ))}
+      <View style={{ flex: 1 }} />
+      <Pressable onPress={onBack} style={styles.sideBack} accessibilityRole="button">
+        <Text style={styles.sideSubText}>← Back to Hound</Text>
+      </Pressable>
+    </View>
+  );
+
+  const body = (
+  <>
         {!user?.isAdmin ? (
           <Text style={styles.footNote}>This page is for admins only.</Text>
         ) : (
           <>
+            {wide && (
+              <View style={styles.wideHead}>
+                <Text style={[text.h2, { flex: 1 }]} numberOfLines={1}>
+                  {searching ? 'Search' : sectionTitle}
+                </Text>
+              </View>
+            )}
+            {adminSearchBox}
+            {searching && searchResults}
+            {!wide && !searching && (
             <AdminTabs
               tabs={[
                 { id: 'overview', label: 'Overview' },
@@ -1571,9 +1861,11 @@ export function AdminScreen({
               value={tab}
               onChange={chooseTab}
             />
+            )}
 
-            {tab === 'overview' && (
+            {(tab === 'overview' || searching) && (
               <>
+                {!wide && !searching && (
                 <AdminTabs
                   tabs={[
                     { id: 'status', label: 'Status', badge: needs.filter((n) => !n.good).length },
@@ -1584,8 +1876,9 @@ export function AdminScreen({
                   value={overviewTab}
                   onChange={chooseOverviewTab}
                 />
-                {overviewTab === 'status' && (
-                  <>
+                )}
+                {(searching || overviewTab === 'status') && (
+                  <AdminGrid group="Overview · Status">
                   <Card style={{ gap: 6 }} elevated={false}>
                     <Text style={text.h4}>Needs you</Text>
                     {needs.length === 0 ? (
@@ -1718,10 +2011,10 @@ export function AdminScreen({
                   <AdminFold title="Your games and ring shortcuts" summary={todayGamesLine ?? 'Hide, pin, your own order, hold menus, tours'}>
                     <TodayGamesAdminCard onChanged={(o) => setTodayGamesLine(todayGamesSummary(o))} />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
-                {overviewTab === 'games' && (
-                  <>
+                {(searching || overviewTab === 'games') && (
+                  <AdminGrid group="Overview · Games">
                   <AdminFold title="Challenges" summary={challengesSummary ?? 'What’s running, by game'}>
                     <ChallengesAdminCard />
                   </AdminFold>
@@ -1843,10 +2136,10 @@ export function AdminScreen({
                   <AdminFold title="Sponsor prizes" summary={prizesSummary(sponsorPrizes)}>
                     <SponsorPrizesAdminCard onChanged={setSponsorPrizes} />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
-                {overviewTab === 'fitness' && (
-                  <>
+                {(searching || overviewTab === 'fitness') && (
+                  <AdminGrid group="Overview · Fitness">
                   <AdminFold title="Goals" summary="Who sets goals and hits them">
                     <GoalsAdminCard />
                   </AdminFold>
@@ -1914,10 +2207,10 @@ export function AdminScreen({
                   <AdminFold title="Together tab" summary={clubsTabLine ?? 'Pinned clubs, Something new, Your clubs and new public clubs'}>
                     <ClubsTabAdminCard onChanged={(o) => setClubsTabLine(clubsTabSummary(o))} />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
-                {overviewTab === 'hound' && (
-                  <>
+                {(searching || overviewTab === 'hound') && (
+                  <AdminGrid group="Overview · Hound">
                   <AdminFold title="Fetch Trail" summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
                     <FetchTrailAdminCard onLoaded={(o) => setFetchLine(fetchSummary(o))} />
                   </AdminFold>
@@ -1975,12 +2268,12 @@ export function AdminScreen({
                   <AdminFold title="Bones given" summary={bonesGivenLine ?? 'Bones admins gave members'}>
                     <BonesGivenAdminCard />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
               </>
             )}
 
-            {tab === 'people' && (
+            {tab === 'people' && !searching && (
               <>
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>
@@ -1997,7 +2290,7 @@ export function AdminScreen({
                   />
                   <UserActivityTiles counts={activityCounts} active={activeFilter} onPick={pickActive} searching={!!query.trim()} />
                   {searchError && <Text style={styles.loadError}>{searchError}</Text>}
-                  {searching && results.length === 0 ? (
+                  {dirSearching && results.length === 0 ? (
                     <ActivityIndicator color={colors.accent} />
                   ) : results.length === 0 ? (
                     <Text style={styles.footNote}>
@@ -2064,8 +2357,9 @@ export function AdminScreen({
               </>
             )}
 
-            {tab === 'publish' && (
+            {tab === 'publish' && !searching && (
               <>
+                {!wide && (
                 <AdminTabs
                   tabs={[
                     { id: 'challenges', label: 'Challenges' },
@@ -2078,6 +2372,7 @@ export function AdminScreen({
                   value={publishTab}
                   onChange={choosePublishTab}
                 />
+                )}
                 {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
                 {publishTab === 'daily' && <DailyReasonsAdminCard editable />}
                 {/* Today as your hound's yard (0441): in Customize Today, and the tour on next open. */}
@@ -2144,9 +2439,9 @@ export function AdminScreen({
                       onRunAgain={runGlobalAgain}
                     />
                   ) : (
-                    <View style={wideAdmin ? styles.globalGrid : undefined}>
+                    <View style={globalTwoCol ? styles.globalGrid : undefined}>
                       {globalShown.map((c) => (
-                        <View key={c.id} style={wideAdmin ? styles.globalGridCell : undefined}>
+                        <View key={c.id} style={globalTwoCol ? styles.globalGridCell : undefined}>
                           {renderGlobal(c)}
                         </View>
                       ))}
@@ -2261,7 +2556,7 @@ export function AdminScreen({
               </>
             )}
 
-            {tab === 'social' && (
+            {tab === 'social' && !searching && (
               <>
                 <TrashTalkAdminCard part="reports" onReportsChange={setReportCount} />
                 <TrashTalkAdminCard part="settings" />
@@ -2270,8 +2565,8 @@ export function AdminScreen({
               </>
             )}
 
-            {tab === 'bones' && (
-              <>
+            {(tab === 'bones' || searching) && (
+              <AdminGrid group="Bones" grid={false}>
                 <DeveloperToolsCard />
                 <Card style={{ gap: 12 }} elevated={false}>
                   <Text style={text.h4}>Daily bonus</Text>
@@ -2390,18 +2685,124 @@ export function AdminScreen({
                   </Card>
 
                 </AdminFold>
-              </>
+              </AdminGrid>
             )}
           </>
         )}
+  </>
+  );
+  // On a computer (W1-W2): the sidebar, the page, and the pane beside it.
+  if (wide) {
+    return (
+      <AdminLayoutProvider value={layout}>
+        <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+          <View style={styles.wideRow}>
+            {user?.isAdmin ? sidebar : null}
+            <ScrollView
+              ref={scrollRef}
+              style={{ flex: 1 }}
+              contentContainerStyle={[styles.container, styles.wideMain]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {!user?.isAdmin && <BackRow label="Back" onBack={onBack} />}
+              {body}
+            </ScrollView>
+            <View style={[styles.pane, !paneOpen && styles.paneHidden]}>
+              <ScrollView contentContainerStyle={styles.paneInner} keyboardShouldPersistTaps="handled">
+                {paneGlobal && (
+                  <View style={{ gap: 12 }}>
+                    <View style={styles.paneHead}>
+                      <Text style={[text.h4, { flex: 1 }]} numberOfLines={2}>
+                        {paneGlobal.name}
+                      </Text>
+                      <Pressable onPress={closeGlobal} hitSlop={8} style={styles.paneClose} accessibilityRole="button" accessibilityLabel="Close">
+                        <XIcon size={16} color={withAlpha(colors.text, 0.7)} />
+                      </Pressable>
+                    </View>
+                    <Text style={styles.footNote}>
+                      {globalDayLine(paneGlobal)} · {paneGlobal.participantCount} {globalPhase(paneGlobal) === 'ended' ? 'played' : 'in'}
+                      {paneGlobal.countsMove ? ' · Move points' : ''}
+                    </Text>
+                    {globalPanel(paneGlobal)}
+                  </View>
+                )}
+                <View ref={(n) => setDetailNode(n)} style={{ gap: 12 }} />
+              </ScrollView>
+            </View>
+          </View>
+        </SafeAreaView>
+      </AdminLayoutProvider>
+    );
+  }
+  return (
+    <AdminLayoutProvider value={layout}>
+    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      {/* Lifts the fields above the keyboard (the Find people links sat
+          under it), and lets a drag put the keyboard away. */}
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.container}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <BackRow label="Back" onBack={onBack} />
+        <Text style={text.h2}>Admin</Text>
+        {body}
       </ScrollView>
     </SafeAreaView>
+    </AdminLayoutProvider>
   );
 }
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     container: { padding: 16, gap: 14, paddingBottom: 48 },
+    // On a computer (W1-W2).
+    wideRow: { flex: 1, flexDirection: 'row' },
+    wideMain: { padding: 22, gap: 14 },
+    wideHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    sidebar: {
+      width: 212,
+      paddingVertical: 18,
+      paddingHorizontal: 12,
+      gap: 3,
+      backgroundColor: colors.surface,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: withAlpha(colors.text, 0.12),
+    },
+    sideBrand: { fontSize: 19, fontFamily: font.headingSemibold, color: colors.text, paddingHorizontal: 8, paddingBottom: 12 },
+    sideItem: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10 },
+    sideItemOn: { backgroundColor: withAlpha(colors.accent, 0.16) },
+    sideText: { flex: 1, fontSize: 14, fontFamily: font.heading, color: colors.text },
+    sideTextOn: { fontFamily: font.headingSemibold, color: colors.accent400 },
+    sideSubs: { paddingBottom: 6, gap: 1 },
+    sideSub: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 20, paddingRight: 10 },
+    sideSubText: { flex: 1, fontSize: 13, color: withAlpha(colors.text, 0.6) },
+    sideSubTextOn: { fontFamily: font.headingSemibold, color: colors.accent400 },
+    sideBadge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' },
+    sideBadgeText: { fontSize: 11, fontFamily: font.headingSemibold, color: '#1b1d29' },
+    sideBack: { paddingVertical: 8, paddingHorizontal: 10 },
+    pane: {
+      width: 480,
+      backgroundColor: colors.surface,
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: withAlpha(colors.text, 0.12),
+    },
+    paneHidden: { display: 'none' },
+    paneInner: { padding: 20, gap: 12, paddingBottom: 48 },
+    paneHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    paneClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
+    resultCard: { gap: 2 },
+    resultRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minHeight: 48,
+      paddingVertical: 6,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: withAlpha(colors.text, 0.08),
+    },
     footNote: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     loadError: { fontSize: 12.5, color: colors.amber },
     successNote: { fontSize: 12.5, color: colors.green },
@@ -2430,6 +2831,7 @@ function makeStyles(colors: Palette) {
     globalTagText: { fontFamily: font.headingSemibold, fontSize: 10.5 },
     globalEndedButtons: { flexDirection: 'row', gap: 8, paddingLeft: 48, paddingBottom: 10 },
     globalPanel: { paddingHorizontal: 8, paddingBottom: 10, gap: 2 },
+    globalPanelPane: { paddingHorizontal: 0 },
     globalSection: { fontFamily: font.headingSemibold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.text, 0.5), paddingTop: 8, paddingBottom: 2 },
     globalAction: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.07) },
     globalActionTitle: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
