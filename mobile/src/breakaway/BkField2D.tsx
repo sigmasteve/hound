@@ -4,7 +4,7 @@ import Svg, { Ellipse, G, Line, Path, Rect } from 'react-native-svg';
 import { perspective } from '../components/perspective';
 import { at, FieldArt, ME, THEM, type FieldView } from '../components/football/FootballArt';
 import { Burst, Player, Swirl } from '../components/football/BreakawayRun';
-import { LANES, LENGTH } from '../challenges/breakawayRun';
+import { LENGTH } from '../challenges/breakawayRun';
 import type { BkView } from './useBkRun';
 
 // Breakaway's field in 2D, for builds before 1.3.0 (and anyone who turns
@@ -20,12 +20,14 @@ const BURST_MS = 800;
 export const BLOCKER = '#e0b04a';
 export const BOTTLE = '#3fa9f5';
 
-const laneX = (lane: number) => (lane + 0.5) / LANES;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export function BkField2D({ w, h, v: view }: { w: number; h: number; v: BkView }) {
   const p0 = useMemo(() => perspective(w, h, { stand: h * 0.15, gap: h * 0.012, near: 0, botW: w * 1.1, a: 0.3, b: 0.3 }), [w, h]);
   const { pos, s, end, now, phase } = view;
+  // 5 lanes, or 7 on rules v2 (0465).
+  const LANES = view.rules.lanes;
+  const laneX = (lane: number) => (lane + 0.5) / LANES;
   const cam = Math.min(pos, LENGTH + 13 - AHEAD);
   const f: FieldView = { v: p0, from: FIELD0 + cam - BEHIND, to: FIELD0 + cam + AHEAD };
   const unit = h / 230;
@@ -163,7 +165,7 @@ export function BkField2D({ w, h, v: view }: { w: number; h: number; v: BkView }
   });
   items.sort((a, b) => b.yard - a.yard);
 
-  const guides = [1, 2, 3, 4].map((l) => {
+  const guides = Array.from({ length: LANES - 1 }, (_, i) => i + 1).map((l) => {
     const a = at(f, Math.max(f.from, FIELD0 - 10), l / LANES);
     const b = at(f, Math.min(f.to, FIELD0 + LENGTH), l / LANES);
     return <Line key={l} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ffffff" strokeWidth={1} strokeDasharray="2 6" opacity={0.22} />;

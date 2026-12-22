@@ -64,6 +64,8 @@ set local role authenticated;
 select lives_ok(format($q$select public.breakaway_setup_global(%L)$q$, :'g'), 'The admin sets it up');
 reset role;
 select is((select counts from public.challenges where id = :'g'), 'move', 'Breakaway counts Move points');
+-- 0465: games made before it keep rules 1 (5 lanes); this one is played so.
+update public.breakaway_games set v = 1 where challenge_id = :'g';
 
 select tests.sign_in(:'ann');
 set local role authenticated;
@@ -81,17 +83,17 @@ set local role authenticated;
 select public.breakaway_state(:'g', 0) as st \gset
 select is(array[((:'st'::jsonb) ->> 'runs_total')::int, ((:'st'::jsonb) ->> 'next_run_at')::int], array[2, 5000],
   'No Move points: 2 runs, the next at 5,000');
-select is((:'st'::jsonb) -> 'kit', '{"juice": 30, "spins": 1, "hurdles": 1, "stiff_arms": 0, "beat_yards": 4, "bottle_yards": 8}'::jsonb,
+select is((:'st'::jsonb) -> 'kit', '{"juice": 30, "spins": 1, "hurdles": 1, "stiff_arms": 0, "beat_yards": 4, "bottle_yards": 8, "pitches": 0, "pitch_yards": 0}'::jsonb,
   '... 30 yards of juice, a spin and a hurdle');
 select is(jsonb_array_length((:'st'::jsonb) -> 'field' -> 'tacklers'), 12, '... and the field for run 1');
 select public.breakaway_state(:'g', 5200) as st2 \gset
 select is(array[((:'st2'::jsonb) ->> 'runs_total')::int, ((:'st2'::jsonb) -> 'kit' ->> 'juice')::int, ((:'st2'::jsonb) -> 'kit' ->> 'hurdles')::int],
   array[3, 50, 2], '5,200 Move points: 3 runs, 50 yards, 2 hurdles');
 select throws_ok(format($q$select public.breakaway_run(%L, '[{"y": 80, "a": "L"}]')$q$, :'g'),
-  'Each move is a juke left, a juke right, a spin or a hurdle, on a yard from 0 to 69.', 'Moves on the field only');
+  'Each move is a juke left, a juke right, a spin, a hurdle or a pitch, on a yard from 0 to 69.', 'Moves on the field only');
 select public.breakaway_run(:'g', '[{"y": 1, "a": "R"}]') as r1 \gset
 reset role;
-select is((:'r1'::jsonb) - 'state' - 'run_no',
+select is((:'r1'::jsonb) - 'state' - 'run_no' - 'pitched',
   public.breakaway_sim(public.breakaway_field(:'g', :'today', 1), '[{"y": 1, "a": "R"}]', 50, 1, 0, 2, 8, 4)
     - 'juice' || jsonb_build_object('score', ((:'r1'::jsonb) ->> 'yards')::int + case when (:'r1'::jsonb) ->> 'end' = 'td' then 20 else 0 end),
   'The server plays the run again from the moves');

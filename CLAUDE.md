@@ -1019,6 +1019,27 @@ switch kept on the phone; `breakaway/bkWorld.ts`, plain three.js behind
 The 3D stadium has texture (texKit's tinted surfaces): grass grain on the
 striped turf, rows of seats in the stands (`boxUV`) and a padded wall along
 each sideline; only the picture.
+Rules v2 (0465; Steve, Dec 2026: "make the characters more realistic
+(similar to the man/woman in craps/dunk/3pt) ... widen the field a bit and
+maybe a lateral pass"; Bk1-Bk5 on the design canvas): a game keeps the rules
+it was made with (`breakaway_games.v`: games before 0465 are 1, new ones 2),
+and `rulesFor(v)` in breakawayRun.ts / `breakaway_field2` and
+`breakaway_sim2` on the server are v2's: 7 lanes (start in lane 3, blockers
+in 2 and 4), 16 tacklers and 7 bottles (a bot's touchdowns at 0 Move points
+stay about v1's), and the pitch ('P', swipe down or Pitch): the ball goes
+two lanes over to your trailer, toward the side with fewer tacklers in the
+next 6 yards (`pitchSide`, the server's the same: change them together),
+for `pitch_yards` (3) of juice; `pitch_free` (1) a run, +1 per `pitch_per`
+(5,000) Move points up to `pitch_max` (2), all Admin's. Each run keeps its v,
+pitches and pitch yards. The phone must have the v2 rules before a v2 game
+is made (publish the update before running 0465). The players are people
+(bkWorld.ts: golfer3d.ts's `makeDunker` in a helmet, face mask and pads;
+tacklers red, blockers gold, the trailer in your colour, who has the ball
+after a pitch), the runner by the golfer pick (`GolferPicker
+game="breakaway"`: your hound with the ball in its mouth, or a man or a
+woman). To keep the draws down the crowd's heads are instanced (7 draws),
+only the runner casts a real shadow (the rest a blob), and players over 30
+yards ahead are hidden; How to play is version 2 for a v2 game.
 
 Hound Pinball (0352/0353, `PinballScreen.tsx`, kind `pinball`, Global-first,
 then anyone's game like Ramp Roll; Steve, Dec 2026: "a 3D interactive
