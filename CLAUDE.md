@@ -3423,7 +3423,11 @@ board's blue.
   steps since the last look) brings it out to move round the yard for 30 minutes
   (`AWAKE_MS` in useHoundLife.ts, kept on the phone so a workout synced while
   Hound was closed counts), then it goes back in (Steve: "If I do a workout at
-  10pm, I would want my hound to come out and move around some"). Its label stays at its spot by
+  10pm, I would want my hound to come out and move around some"). At night the
+  front of the lawn has a soft warm wash, fading at its edges, and a faint warm
+  pool under each thing you can tap (Steve, Dec 2026: "like a flashlight is on
+  them, but not a spotlight"; he picked the soft one: `torch`, `pools`, `TORCH`,
+  `POOL` in yardWorld.ts); a new tappable thing on the lawn gets a pool. Its label stays at its spot by
   the doghouse (Steve's pick) and its keep-out box is that spot; its line says
   "out with you" or "muddy". Reduce Motion keeps it still. The opt-in tour's
   second step shows it (zoomies). Only the picture: no server change.

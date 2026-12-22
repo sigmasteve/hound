@@ -176,6 +176,10 @@ const ANCHOR: Record<LabelKey, THREE.Vector3> = {
   paper: new THREE.Vector3(PAPER_AT[0], 0.9, PAPER_AT[2]),
 };
 
+// How bright the night's wash and pools are.
+const TORCH = 90;
+const POOL = 0.35;
+
 const LIGHT: Record<YardTime, { skyTop: string; sky: string; hemiSky: string; hemiGround: string; hemi: number; sun: string; sunI: number; sunAt: [number, number, number]; grass: string; stripe: string; leaves: string }> = {
   day: { skyTop: '#4f93d8', sky: '#cfe6f7', hemiSky: '#d8ecff', hemiGround: '#5b7a43', hemi: 0.95, sun: '#fff4e0', sunI: 1.7, sunAt: [-18, 30, 14], grass: '#6aa253', stripe: '#86bb68', leaves: '#4f7d3c' },
   evening: { skyTop: '#5b6aa8', sky: '#f6bd8a', hemiSky: '#ffd9b0', hemiGround: '#4d5a32', hemi: 0.7, sun: '#ffb070', sunI: 1.2, sunAt: [-30, 10, 6], grass: '#5f8a45', stripe: '#759c55', leaves: '#4a6334' },
@@ -208,6 +212,13 @@ export class YardWorld {
   private skyDome = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 12), this.skyMat);
   private sun = new THREE.DirectionalLight('#ffffff', 1.5);
   private lamp = new THREE.PointLight('#ffcf80', 0, 40, 1.6);
+  // At night a soft warm wash over the front of the lawn, from over your
+  // shoulder, wide and fading at its edges (Steve, Dec 2026: "make it seem
+  // like a flashlight is on them, but not a spotlight"), and a faint warm pool
+  // on the ground under each thing you can tap there.
+  private torch = new THREE.SpotLight('#ffe2b0', 0, 45, 0.55, 1, 1.2);
+  private poolMat!: THREE.ShaderMaterial;
+  private pools: { m: THREE.Mesh; of: THREE.Object3D }[] = [];
   private grassMat: THREE.MeshStandardMaterial;
   private stripeMat: THREE.MeshStandardMaterial;
   private leafMat: THREE.MeshStandardMaterial;
@@ -307,6 +318,9 @@ export class YardWorld {
     sc.bottom = -40;
     sc.far = 120;
     this.lamp.position.set(11.5, 9, 8);
+    this.torch.position.set(-1.5, 20, 26);
+    this.torch.target.position.set(-1, 0, 13.5);
+    this.root.add(this.torch, this.torch.target);
 
     // The sky: a dome shading from the horizon up, not one flat colour.
     this.skyDome.renderOrder = -1;
@@ -851,6 +865,25 @@ export class YardWorld {
     this.globalG.visible = false;
     this.things.set('global', this.globalG);
     this.root.add(this.globalG);
+
+    // The night's pools of light, each shown with its thing.
+    this.poolMat = glowMat();
+    this.poolMat.uniforms.c.value.set('#ffc979');
+    const pool = (of: THREE.Object3D, x: number, z: number, sx: number, sz: number) => {
+      const m = disc(this.poolMat, sx, sz);
+      m.position.set(x, 0.03, z);
+      m.visible = false;
+      this.pools.push({ m, of });
+      this.root.add(m);
+    };
+    pool(this.stickG, STICK_AT[0], STICK_AT[2], 1.9, 1.3);
+    pool(this.pileG, PILE_AT[0], PILE_AT[2], 1.6, 1.3);
+    pool(this.toysG, TOYS_AT[0], TOYS_AT[2], 1.6, 1.3);
+    pool(this.paperG, PAPER_AT[0], PAPER_AT[2], 1.8, 1.3);
+    pool(this.giftG, GIFT_AT[0], GIFT_AT[2], 1.8, 1.6);
+    pool(this.heart, HEART_AT[0], HEART_AT[2], 1.4, 1.1);
+    pool(this.shoes, 7.6, 8.6, 1.7, 1.5);
+    pool(this.globalG, GLOBAL_X, GLOBAL_Z, 3.0, 2.3);
   }
 
   private setGlobal(g: YardFacts['global']) {
@@ -1005,7 +1038,9 @@ export class YardWorld {
     this.windowMat.color.set(night || time === 'evening' ? '#ffd98a' : '#9cc3dd');
     this.windowMat.emissive.set(night ? '#ffb84a' : time === 'evening' ? '#5a3a10' : '#000000');
     this.lamp.intensity = night ? 4 : 0;
-    this.heartMat.uniforms.light.value = night ? 0.75 : 1;
+    this.torch.intensity = night ? TORCH : 0;
+    this.poolMat.uniforms.a.value = night ? POOL : 0;
+    this.heartMat.uniforms.light.value = night ? 0.95 : 1;
     if (this.hound && !this.facts?.life?.on) {
       // Still at night (less motion): asleep in the doghouse, its chin down.
       const h = this.hound;
@@ -1248,6 +1283,7 @@ export class YardWorld {
     this.paperGlow.uniforms.a.value = f?.paper?.glow ? soft : 0;
     this.giftLid.position.y = 1.18 + (f?.gift?.glow ? Math.max(0, Math.sin(this.t * 2.2)) * 0.08 : 0);
     this.globalGlow.uniforms.a.value = f?.global?.glow ? 0.5 + Math.sin(this.t * 2.6) * 0.25 : 0;
+    for (const p of this.pools) p.m.visible = p.of.visible && f?.time === 'night';
     // The globe turns slowly; the putting green's flag stirs.
     if (this.globalSpin && f?.global?.prop === 'globe') this.globalSpin.rotation.y += dt * 0.35;
     else if (this.globalSpin) this.globalSpin.rotation.y = Math.sin(this.t * 1.7) * 0.25;
