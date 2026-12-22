@@ -401,8 +401,10 @@ export function DailySniffScreen({ onBack, from = 'other' }: { onBack: () => voi
               <Text style={s.bigScore}>{(st.myScore ?? st.run?.score ?? 0).toLocaleString()}</Text>
               <Text style={s.soft}>
                 {st.run?.right ?? 0} of {st.n} right
-                {st.myPlace ? ` · ${ordinal(st.myPlace)} of ${st.players} today` : ''}
+                {/* The day's score counts the Bonus 5 too, so say what it added. */}
+                {st.bonusRun?.done ? ` + ${st.bonusRun.right} in the Bonus 5` : ''}
               </Text>
+              {st.myPlace ? <Text style={s.soft}>{`${ordinal(st.myPlace)} of ${st.players} today`}</Text> : null}
               {st.streak > 1 && <Text style={s.line}>🔥 {st.streak} days in a row</Text>}
             </>
           ) : (
@@ -449,7 +451,7 @@ export function DailySniffScreen({ onBack, from = 'other' }: { onBack: () => voi
             {st.perks.pawsNeed ? ` · next at ${st.perks.pawsNeed.toLocaleString()} more strength` : ''}
           </Text>
           <Text style={s.perkLine}>
-            {st.perks.bonus ? 'Bonus 5: open today' : `Bonus 5 opens in ${st.perks.bonusNeed.toLocaleString()} Move points`}
+            {st.bonusRun?.done ? `Bonus 5: read · ${st.bonusRun.right} right` : st.perks.bonus ? 'Bonus 5: open today' : `Bonus 5 opens in ${st.perks.bonusNeed.toLocaleString()} Move points`}
           </Text>
         </View>
 
@@ -507,7 +509,7 @@ function FriendsList({ st }: { st: SniffState }) {
           <Text style={[s.friendName, f.me && { fontFamily: font.headingSemibold }]} numberOfLines={1}>
             {f.me ? 'You' : f.name}
           </Text>
-          <Text style={s.friendScore}>{f.played ? `${(f.score ?? 0).toLocaleString()} · ${f.right}/10` : 'Not yet'}</Text>
+          <Text style={s.friendScore}>{f.played ? `${(f.score ?? 0).toLocaleString()} · ${f.right} right` : 'Not yet'}</Text>
           {!f.me && (
             <Pressable onPress={() => send(f)} disabled={sent.has(f.userId)} hitSlop={6} style={[s.nudge, sent.has(f.userId) && { opacity: 0.4 }]} accessibilityRole="button">
               {f.played ? <HandWavingIcon size={14} color={NAVY} /> : <Text style={s.nudgeText}>Dare</Text>}

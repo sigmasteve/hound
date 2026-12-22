@@ -9,6 +9,9 @@ import { getSniffState } from './sniffApi';
 // once the turn is done, it goes away".
 export interface SniffToday {
   unread: boolean;
+  // The paper's read and the Bonus 5 has opened (Move points) but isn't
+  // finished: the paper comes back for it (Steve, Dec 2026).
+  bonus: boolean;
   line: string;
   streak: number;
   // Your place today once read, and how many have read it (Games → Playing).
@@ -41,7 +44,8 @@ export function useDailySniff(): SniffToday | null {
           : s.players > 0
             ? `${s.players} read it today`
             : 'Today’s 10 trivia questions';
-        setT({ unread: !s.read, line, streak: s.streak, place: s.read ? s.myPlace : null, players: s.players });
+        const bonus = s.read && s.perks.bonus && !s.bonusRun?.done;
+        setT({ unread: !s.read, bonus, line, streak: s.streak, place: s.read ? s.myPlace : null, players: s.players });
       })
       .catch(() => setT(null));
   }, []);

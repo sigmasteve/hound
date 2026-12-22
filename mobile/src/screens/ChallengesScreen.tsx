@@ -601,18 +601,18 @@ export function ChallengesScreen({
                 style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
                 onPress={onOpenSniff}
                 accessibilityRole="button"
-                accessibilityLabel={`Daily trivia, The Daily Sniff. ${sniff.unread ? 'Today’s 10 questions are waiting' : sniff.place ? `${ord(sniff.place)} of ${sniff.players} today. See the leaderboard` : 'Read today. See the leaderboard'}`}
+                accessibilityLabel={`Daily trivia, The Daily Sniff. ${sniff.unread ? 'Today’s 10 questions are waiting' : sniff.bonus ? 'Your Bonus 5 is open' : sniff.place ? `${ord(sniff.place)} of ${sniff.players} today. See the leaderboard` : 'Read today. See the leaderboard'}`}
               >
                 <View style={[styles.rowIcon, { backgroundColor: withAlpha('#c98a3a', 0.2) }]}>
                   <NewspaperIcon size={18} color="#c98a3a" weight="bold" />
-                  {sniff.unread ? <View style={[styles.sniffDot, { borderColor: colors.surface }]} /> : null}
+                  {sniff.unread || sniff.bonus ? <View style={[styles.sniffDot, { borderColor: colors.surface }]} /> : null}
                 </View>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text style={styles.rowName} numberOfLines={1}>
                     The Daily Sniff
                   </Text>
                   <Text style={styles.rowSub} numberOfLines={1}>
-                    {sniff.unread ? 'Daily trivia · 10 questions' : `Daily trivia · Leaderboard${sniff.streak > 1 ? ` · 🔥 ${sniff.streak}` : ''}`}
+                    {sniff.unread ? 'Daily trivia · 10 questions' : sniff.bonus ? 'Daily trivia · Your Bonus 5 is open' : `Daily trivia · Leaderboard${sniff.streak > 1 ? ` · 🔥 ${sniff.streak}` : ''}`}
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 1, maxWidth: '30%' }}>
