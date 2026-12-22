@@ -173,7 +173,7 @@ export function BreakawayCard({
           )}
           {!state.over && (
             <RulesFold>
-              {`Run back the kickoff through 12 tacklers. Juice is how far you can run: ${state.juiceBase} yards plus 1 a ${state.juicePer.toLocaleString()} ${sw}, and every water bottle adds ${state.kit.bottleYards} and every tackler you beat ${state.kit.beatYards}. Cardio ${sw} add spins, strength ${sw} stiff-arms, and every 4,000 ${sw} a hurdle. ${state.runsFree} runs a day are free, and every ${state.runsPer.toLocaleString()} ${sw} opens another, up to ${state.runsMax}. Your best run each day adds up (yards, +20 a touchdown).`}
+              {`Run back the kickoff through ${state.v === 2 ? '16 tacklers in 7 lanes' : '12 tacklers in 5 lanes'}.${state.v === 2 ? ` Swipe down or tap Pitch to toss it two lanes over to your trailer: ${state.pitchFree} a run, +1 a ${state.pitchPer.toLocaleString()} ${sw}, up to ${state.pitchMax}, and each costs ${state.kit.pitchYards} yards of juice.` : ''} Juice is how far you can run: ${state.juiceBase} yards plus 1 a ${state.juicePer.toLocaleString()} ${sw}, and every water bottle adds ${state.kit.bottleYards} and every tackler you beat ${state.kit.beatYards}. Cardio ${sw} add spins, strength ${sw} stiff-arms, and every 4,000 ${sw} a hurdle. ${state.runsFree} runs a day are free, and every ${state.runsPer.toLocaleString()} ${sw} opens another, up to ${state.runsMax}. Your best run each day adds up (yards, +20 a touchdown).`}
             </RulesFold>
           )}
         </>

@@ -552,10 +552,11 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       id: 'breakaway',
       section: 'challenges',
       title: 'Breakaway',
-      summary: 'Run back the kickoff through 12 tacklers. Move points open more runs and more juice; your best run each day counts.',
+      summary: 'Run back the kickoff through a field of tacklers, and pitch it to your trailer. Move points open more runs and more juice; your best run each day counts.',
       steps: [
         'A Global Hound Challenge, usually a week. Join in its first 3 days. It plays on every version of Hound: in 3D on 1.3.0 or later, and in 2D before that.',
-        'A run is a kickoff return: 70 yards, 5 lanes and 12 tacklers, the same field for everyone that day and run. You start in the middle lane and run on your own; swipe left or right to juke a lane.',
+        'A run is a kickoff return: 70 yards, 7 lanes and 16 tacklers, the same field for everyone that day and run (games that started before the pitch came in keep 5 lanes, 12 tacklers and no pitch). You start in the middle lane and run on your own; swipe left or right to juke a lane.',
+        'The pitch: a teammate trails you two lanes over. Swipe down or tap Pitch and the ball goes to them, toward the side with fewer tacklers ahead, and you run on from their lane. It costs 3 yards of juice. One pitch a run, plus 1 for 5,000 Move points, up to 2.',
         'Two blockers in gold lead you out. A tackler who meets you in a blocker’s lane while that blocker is still fresh is taken out for you, so follow them.',
         'Spin to beat anything you meet in the next 2 yards. Hurdle to clear a tackler diving at your ankles in the next yard. A stiff-arm beats one standing tackler on its own when you have one left. Meet a tackler with none of these and you’re down.',
         'Tacklers react: a few yards out, one slides a lane toward you, once. Juke late.',

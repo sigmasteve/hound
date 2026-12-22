@@ -204,7 +204,7 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
     name: 'Breakaway',
     kind: 'breakaway',
     durationDays: 7,
-    blurb: 'A week of kickoff returns for everyone: juke, spin, hurdle and stiff-arm through 12 tacklers behind your blockers. Two runs a day are free, every 5,000 Move points opens another, and your best run each day counts. Most yards wins.',
+    blurb: 'A week of kickoff returns for everyone: juke, spin, hurdle, stiff-arm and pitch it to your trailer through 16 tacklers in 7 lanes, behind your blockers. Two runs a day are free, every 5,000 Move points opens another, and your best run each day counts. Most yards wins.',
     joinWindow: '3',
   },
   {
