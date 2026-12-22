@@ -352,6 +352,7 @@ export function RootNavigator() {
                 <CreateScreen
                   rematch={route.params?.rematch}
                   global={route.params?.global}
+                  again={route.params?.again}
                   inviteUserIds={route.params?.inviteUserIds}
                   clubId={route.params?.clubId}
                   // Clubs → Community challenges → Publish your own.

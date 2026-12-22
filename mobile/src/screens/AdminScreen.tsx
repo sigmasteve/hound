@@ -1,13 +1,15 @@
 import { BackRow } from '../components/HomeButton';
 import { canCountMove } from '../challenges/scoring';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import {
+  ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
+  CaretDownIcon,
   CaretRightIcon,
   FlagCheckeredIcon,
   GlobeHemisphereWestIcon,
@@ -274,16 +276,21 @@ import { getDailyBonusConfig, setDailyBonusConfig } from '../bones/dailyBonusApi
 import { getGoalRewardConfig, setGoalRewardConfig } from '../goals/goalStreakApi';
 import {
   deleteGlobalChallenge,
-  globalTimingLine,
   getSponsorClickCounts,
   listGlobalChallenges,
   setChallengeSponsor,
   getChallengeSponsor,
   setChallengeSponsorV2,
   setGlobalCountsMove,
+  globalAgainFrom,
+  globalDayLine,
+  globalPhase,
+  matchesGlobal,
+  sortForAdmin,
   type GlobalChallenge,
   type SponsorClicks,
 } from '../challenges/globalChallenges';
+import { GlobalsCalendar } from '../components/GlobalsCalendar';
 import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIcons';
 
 // Reachable only via TopNav's own admin icon, which is itself only
@@ -302,6 +309,8 @@ const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound'];
 const OVERVIEW_TAB_KEY = 'hound:admin-overview-tab';
 // Publish's own tabs, like Overview's (Steve, Dec 2026: "make this cleaner
 // ... create sub-tabs for challenges, sponsors, etc."), kept on the phone.
+// Admin's Global challenges list (GA1): which chip is showing.
+type GlobalView = 'live' | 'soon' | 'ended' | 'calendar';
 type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'quiz' | 'ideas' | 'banner';
 const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'quiz', 'ideas', 'banner'];
 const PUBLISH_TAB_KEY = 'hound:admin-publish-tab';
@@ -965,6 +974,217 @@ export function AdminScreen({
           },
         },
       ],
+    );
+  };
+
+  // Count Move points (0289): a switch until it starts, or (0299) until anyone joins.
+  const canToggleMove = (c: GlobalChallenge) =>
+    (Date.now() < new Date(c.startsAt).getTime() || c.participantCount === 0) && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit });
+  const toggleCountsMove = (c: GlobalChallenge) => {
+    const on = !c.countsMove;
+    Alert.alert(
+      on ? `Count Move points in ${c.name}?` : `Back to steps only in ${c.name}?`,
+      on
+        ? 'Steps plus every workout, by how hard it is. You can change it until it starts or anyone joins.'
+        : 'Only steps will count. You can change it until it starts or anyone joins.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: on ? 'Count Move points' : 'Steps only',
+          onPress: () =>
+            setGlobalCountsMove(c.id, on)
+              .then(loadGlobal)
+              .catch((e) => Alert.alert('Couldn’t change it', e instanceof Error ? e.message : 'Try again.')),
+        },
+      ],
+    );
+  };
+
+  // The list's search, its chip (GA1) and the Global that's open (GA2).
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [globalView, setGlobalView] = useState<GlobalView>('live');
+  const [openGlobal, setOpenGlobal] = useState<string | null>(null);
+  const globalSearching = globalQuery.trim().length > 0;
+  const gameName = (k: ChallengeKind) => CHALLENGE_TYPES.find((t) => t.id === k)?.name ?? '';
+  const globalSorted = useMemo(() => sortForAdmin(globalChallenges ?? []), [globalChallenges]);
+  const globalCounts = useMemo(() => {
+    const n = { live: 0, soon: 0, ended: 0 };
+    for (const c of globalSorted) n[globalPhase(c)] += 1;
+    return n;
+  }, [globalSorted]);
+  const globalShown = globalSearching
+    ? globalSorted.filter((c) => matchesGlobal(c, globalQuery, gameName(c.kind)))
+    : globalSorted.filter((c) => {
+        const p = globalPhase(c);
+        return globalView === 'live' ? p === 'live' : p === globalView;
+      });
+  // A computer's window (Hound on the web, once Admin can use the room): two columns.
+  const { width: windowWidth } = useWindowDimensions();
+  const wideAdmin = windowWidth >= 900;
+  // Run it again (GA3): New Global filled in from this one, the sponsor left out.
+  const runGlobalAgain = (c: GlobalChallenge) => navigation.navigate('Create', { global: true, again: globalAgainFrom(c) });
+
+  const globalAction = (key: string, title: string, line: string | null, onPress: () => void, right?: React.ReactNode) => (
+    <Pressable key={key} onPress={onPress} style={styles.globalAction} accessibilityRole="button" accessibilityLabel={line ? `${title}. ${line}` : title}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={styles.globalActionTitle}>{title}</Text>
+        {line ? <Text style={styles.footNote}>{line}</Text> : null}
+      </View>
+      {right ?? <CaretRightIcon size={15} color={withAlpha(colors.text, 0.45)} />}
+    </Pressable>
+  );
+
+  const renderGlobal = (c: GlobalChallenge) => {
+    const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
+    const phase = globalPhase(c);
+    const ended = phase === 'ended';
+    const open = openGlobal === c.id;
+    const endsToday = phase === 'live' && new Date(c.endsAt).getTime() - Date.now() < 86_400_000;
+    const joinOpen = !ended && Date.now() < new Date(c.joinClosesAt).getTime();
+    const tags: { label: string; tone: 'accent' | 'amber' | 'green' }[] = [];
+    if (globalSearching && phase === 'live') tags.push({ label: 'Live', tone: 'green' });
+    if (phase === 'soon') tags.push({ label: 'Starting soon', tone: 'accent' });
+    if (endsToday) tags.push({ label: 'Ends today', tone: 'amber' });
+    if (c.sponsor) tags.push({ label: 'Sponsor', tone: 'accent' });
+    if (c.audienceCountries && c.audienceCountries.length > 0) tags.push({ label: c.audienceCountries.join(' · '), tone: 'accent' });
+    const toneColor = { accent: colors.accentActive, amber: colors.amber, green: colors.green };
+    const close = () => {
+      setOpenGlobal(null);
+      setMembersFor(null);
+      setAnnounceFor(null);
+      setPowerFor(null);
+      setSponsorFor(null);
+    };
+    return (
+      <View style={[styles.globalItem, open && styles.globalItemOpen]}>
+        <Pressable
+          onPress={() => (open ? close() : setOpenGlobal(c.id))}
+          style={styles.globalRow}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${c.name}. ${globalDayLine(c)}. ${c.participantCount} in.`}
+        >
+          <View style={styles.globalIcon}>
+            <KindIcon size={18} color={withAlpha(colors.text, ended ? 0.45 : 0.85)} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Text style={[styles.globalName, ended && { color: withAlpha(colors.text, 0.6) }]} numberOfLines={1}>
+                {c.name}
+              </Text>
+              {tags.map((t) => (
+                <View key={t.label} style={[styles.globalTag, { backgroundColor: withAlpha(toneColor[t.tone], 0.15) }]}>
+                  <Text style={[styles.globalTagText, { color: toneColor[t.tone] }]}>{t.label}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.footNote}>
+              {globalDayLine(c)} · {c.participantCount} {ended ? 'played' : 'in'}
+              {c.countsMove ? ' · Move points' : ''}
+            </Text>
+          </View>
+          {open ? <CaretDownIcon size={15} color={colors.accent} /> : <CaretRightIcon size={15} color={withAlpha(colors.text, 0.45)} />}
+        </Pressable>
+        {ended && !open && (
+          <View style={styles.globalEndedButtons}>
+            <Button label="Run it again" variant="secondary" small onPress={() => runGlobalAgain(c)} />
+            <Button label="Results" variant="ghost" small onPress={() => navigation.navigate('ChallengeDetail', { challengeId: c.id })} />
+          </View>
+        )}
+        {open && (
+          <View style={styles.globalPanel}>
+            <Text style={styles.globalSection}>PEOPLE</Text>
+            {globalAction('members', `Members · ${c.participantCount}`, 'Who’s in, what they’ve synced, add or take someone out', () =>
+              setMembersFor(membersFor === c.id ? null : c.id),
+            )}
+            {membersFor === c.id && (
+              <GlobalMembersPanel
+                challengeId={c.id}
+                word={c.countsMove ? 'Move points' : 'steps'}
+                open={!ended}
+                onOpenUser={onOpenUser}
+                onChanged={loadGlobal}
+              />
+            )}
+            {joinOpen &&
+              globalAction(
+                'announce',
+                'Announce it',
+                announced.get(c.id) ? announceLine(announced.get(c.id)!) : 'A push to everyone not in it · not sent yet',
+                () => setAnnounceFor(announceFor === c.id ? null : c.id),
+              )}
+            {announceFor === c.id && joinOpen && (
+              <AnnounceGlobalPanel
+                challenge={c}
+                onSent={() => {
+                  setAnnounceFor(null);
+                  loadGlobal();
+                }}
+              />
+            )}
+            {!ended && globalAction('power', 'Add power users', 'Put people straight in', () => setPowerFor(powerFor === c.id ? null : c.id))}
+            {powerFor === c.id && !ended && (
+              <PowerUsersPanel
+                challengeId={c.id}
+                challengeName={c.name}
+                onAdded={() => {
+                  setPowerFor(null);
+                  loadGlobal();
+                }}
+              />
+            )}
+            <Text style={styles.globalSection}>SETUP</Text>
+            {!ended &&
+              globalAction(
+                'sponsor',
+                'Sponsor and price',
+                c.sponsor ? c.sponsor.name : 'None · pick a sponsor, prizes, what they pay',
+                () => (sponsorFor === c.id ? setSponsorFor(null) : editSponsor(c)),
+              )}
+            {sponsorFor === c.id && (
+              <View style={{ gap: 8 }}>
+                <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={c.kind === 'golf'} withPrice />
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                  <Button label="Cancel" variant="ghost" small onPress={() => setSponsorFor(null)} />
+                  <Button
+                    label={savingSponsor ? 'Saving…' : 'Save sponsor'}
+                    variant="primary"
+                    small
+                    disabled={savingSponsor}
+                    onPress={() => saveSponsor(c)}
+                  />
+                </View>
+              </View>
+            )}
+            {c.sponsor?.sponsorId &&
+              globalAction('report', `${c.sponsor.name}’s report`, c.sponsor.url ? sponsorClicksLine(sponsorClicks.get(c.id)) : null, () =>
+                openSponsorReport(c.sponsor!.sponsorId!),
+              )}
+            {canToggleMove(c)
+              ? globalAction(
+                  'move',
+                  c.countsMove ? 'Counts Move points' : 'Steps only',
+                  c.countsMove ? 'Change to steps only' : 'Change to Move points',
+                  () => toggleCountsMove(c),
+                )
+              : globalAction('move', c.countsMove ? 'Counts Move points' : 'Steps only', 'Locked: people have joined', () => {}, <View />)}
+            {globalAction('page', 'Open the challenge page', ended ? 'The results, as players see them' : 'What players see', () =>
+              navigation.navigate('ChallengeDetail', { challengeId: c.id }),
+            )}
+            {globalAction('again', 'Run it again', 'New Global filled in from this one, no sponsor', () => runGlobalAgain(c))}
+            <View style={styles.globalDanger}>
+              {phase === 'live' && (
+                <View style={{ flex: 1 }}>
+                  <Button label="End it today" variant="secondary" small onPress={() => confirmEndEarly(c)} />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Button label="Take it down" variant="secondary" small onPress={() => confirmTakeDown(c)} />
+              </View>
+            </View>
+          </View>
+        )}
+      </View>
     );
   };
 
@@ -1868,196 +2088,98 @@ export function AdminScreen({
                 {publishTab === 'ideas' && <IdeasAdminCard part="publish" />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}
                 {publishTab === 'sponsors' && <SponsorsCard editable />}
-                {/* Globals in the yard (0448): up to 3 featured on Today's driveway. */}
-                {publishTab === 'challenges' && <YardGlobalsAdminCard editable />}
                 {publishTab === 'challenges' && (
                 <Card style={{ gap: 12 }} elevated={false}>
+                  {/* Global challenges (Dec 2026, GA1-GA5 on the design canvas; Steve: "Search functionality, Create
+                      new challenge should be on top of the admin screen, not scrolling past 30-40 challenges"):
+                      New Global and the search first, then only what's on; ended ones are a chip of their own. */}
                   <View style={styles.directoryHeader}>
                     <Text style={text.h4}>Global challenges</Text>
-                    <GlobeHemisphereWestIcon size={18} color={colors.accent} />
+                    <Button
+                      label="New Global"
+                      variant="primary"
+                      small
+                      icon={<PlusIcon size={13} color={colors.accent} />}
+                      onPress={onNewGlobalChallenge}
+                    />
                   </View>
-                  <Text style={styles.footNote}>
-                    Challenges open to everyone, shown on Today under Global Hound Challenges. Anyone can join until
-                    joining closes.
-                  </Text>
+                  <TextField
+                    label=""
+                    icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+                    placeholder="Search Globals, live or ended"
+                    value={globalQuery}
+                    onChangeText={setGlobalQuery}
+                    autoCorrect={false}
+                    returnKeyType="search"
+                    accessibilityLabel="Search Global challenges"
+                  />
+                  {!globalSearching && (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                      {(
+                        [
+                          ['live', `Live ${globalCounts.live}`],
+                          ['soon', `Starting soon ${globalCounts.soon}`],
+                          ['ended', `Ended ${globalCounts.ended}`],
+                          ['calendar', 'Calendar'],
+                        ] as [GlobalView, string][]
+                      ).map(([v, label]) => (
+                        <RadioPill key={v} label={label} selected={globalView === v} onPress={() => setGlobalView(v)} />
+                      ))}
+                    </ScrollView>
+                  )}
                   {globalChallenges === null && !globalError ? (
                     <ActivityIndicator color={colors.accent} />
+                  ) : globalView === 'calendar' && !globalSearching ? (
+                    <GlobalsCalendar
+                      list={globalChallenges ?? []}
+                      wide={wideAdmin}
+                      kindIcon={(c) => {
+                        const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
+                        return <KindIcon size={14} color={withAlpha(colors.text, 0.7)} />;
+                      }}
+                      onOpen={(c) => {
+                        setGlobalView(globalPhase(c) === 'soon' ? 'soon' : 'live');
+                        setOpenGlobal(c.id);
+                      }}
+                      onRunAgain={runGlobalAgain}
+                    />
                   ) : (
-                    (globalChallenges ?? []).map((c) => {
-                      const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
-                      const ended = Date.now() >= new Date(c.endsAt).getTime();
-                      return (
-                        <View key={c.id} style={{ gap: 8 }}>
-                          <View style={styles.userRow}>
-                            <KindIcon size={18} color={withAlpha(colors.text, ended ? 0.4 : 0.8)} />
-                            <View style={{ flex: 1, gap: 1 }}>
-                              <Text style={[styles.userName, ended && { color: withAlpha(colors.text, 0.5) }]} numberOfLines={1}>
-                                {c.name}
-                              </Text>
-                              <Text style={styles.footNote}>
-                                {globalTimingLine(c)} · {c.durationDays} days{c.countsMove ? ' · Move points' : ''}
-                              </Text>
-                              {/* Who's in it (0296): tap to see the members. */}
-                              <Pressable
-                                onPress={() => setMembersFor(membersFor === c.id ? null : c.id)}
-                                hitSlop={6}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${c.participantCount} joined ${c.name}. ${membersFor === c.id ? 'Hide' : 'See'} the members`}
-                              >
-                                <Text style={[styles.footNote, { color: colors.accentActive }]}>
-                                  {c.participantCount} joined · {membersFor === c.id ? 'hide members' : 'see members'}
-                                </Text>
-                              </Pressable>
-                              {announced.get(c.id) && <Text style={styles.footNote}>{announceLine(announced.get(c.id)!)}</Text>}
-                              {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
-                              {/* Count Move points (0289): a switch until it starts, or (0299) until anyone joins. */}
-                              {(Date.now() < new Date(c.startsAt).getTime() || c.participantCount === 0) && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
-                                <Pressable
-                                  onPress={() => {
-                                    const on = !c.countsMove;
-                                    Alert.alert(
-                                      on ? `Count Move points in ${c.name}?` : `Back to steps only in ${c.name}?`,
-                                      on
-                                        ? 'Steps plus every workout, by how hard it is. You can change it until it starts or anyone joins.'
-                                        : 'Only steps will count. You can change it until it starts or anyone joins.',
-                                      [
-                                        { text: 'Cancel', style: 'cancel' },
-                                        {
-                                          text: on ? 'Count Move points' : 'Steps only',
-                                          onPress: () =>
-                                            setGlobalCountsMove(c.id, on)
-                                              .then(loadGlobal)
-                                              .catch((e) => Alert.alert('Couldn’t change it', e instanceof Error ? e.message : 'Try again.')),
-                                        },
-                                      ],
-                                    );
-                                  }}
-                                  hitSlop={6}
-                                  accessibilityRole="button"
-                                >
-                                  <Text style={[styles.footNote, { color: colors.accentActive }]}>
-                                    {c.countsMove ? 'Counts Move points · change' : 'Steps only · count Move points'}
-                                  </Text>
-                                </Pressable>
-                              )}
-                              {c.sponsor?.url && <Text style={styles.footNote}>{sponsorClicksLine(sponsorClicks.get(c.id))}</Text>}
-                            </View>
-                            {!ended && Date.now() < new Date(c.joinClosesAt).getTime() && (
-                              <Pressable
-                                onPress={() => setAnnounceFor(announceFor === c.id ? null : c.id)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Announce ${c.name}: a push to everyone not in it`}
-                              >
-                                <MegaphoneIcon size={17} color={announceFor === c.id || announced.has(c.id) ? colors.accent : withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            {!ended && (
-                              <Pressable
-                                onPress={() => setPowerFor(powerFor === c.id ? null : c.id)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Add power users to ${c.name}`}
-                              >
-                                <UserPlusIcon size={17} color={powerFor === c.id ? colors.accent : withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            {!ended && (
-                              <Pressable
-                                onPress={() => (sponsorFor === c.id ? setSponsorFor(null) : editSponsor(c))}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Sponsor for ${c.name}`}
-                              >
-                                <HandshakeIcon size={17} color={c.sponsor ? colors.accent : withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            {c.sponsor?.sponsorId && (
-                              <Pressable
-                                onPress={() => openSponsorReport(c.sponsor!.sponsorId!)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${c.sponsor.name}'s report`}
-                              >
-                                <ChartBarIcon size={17} color={colors.accent} />
-                              </Pressable>
-                            )}
-                            {!ended && Date.now() >= new Date(c.startsAt).getTime() && (
-                              <Pressable
-                                onPress={() => confirmEndEarly(c)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`End ${c.name} today`}
-                              >
-                                <FlagCheckeredIcon size={17} color={withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            <Pressable
-                              onPress={() => confirmTakeDown(c)}
-                              hitSlop={8}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Take down ${c.name}`}
-                            >
-                              <TrashIcon size={17} color={withAlpha(colors.text, 0.5)} />
-                            </Pressable>
-                          </View>
-                          {membersFor === c.id && (
-                            <GlobalMembersPanel
-                              challengeId={c.id}
-                              word={c.countsMove ? 'Move points' : 'steps'}
-                              open={!ended}
-                              onOpenUser={onOpenUser}
-                              onChanged={loadGlobal}
-                            />
-                          )}
-                          {announceFor === c.id && !ended && (
-                            <AnnounceGlobalPanel
-                              challenge={c}
-                              onSent={() => {
-                                setAnnounceFor(null);
-                                loadGlobal();
-                              }}
-                            />
-                          )}
-                          {powerFor === c.id && !ended && (
-                            <PowerUsersPanel
-                              challengeId={c.id}
-                              challengeName={c.name}
-                              onAdded={() => {
-                                setPowerFor(null);
-                                loadGlobal();
-                              }}
-                            />
-                          )}
-                          {sponsorFor === c.id && (
-                            <View style={{ gap: 8 }}>
-                              <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={c.kind === 'golf'} withPrice />
-                              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                                <Button label="Cancel" variant="ghost" small onPress={() => setSponsorFor(null)} />
-                                <Button
-                                  label={savingSponsor ? 'Saving…' : 'Save sponsor'}
-                                  variant="primary"
-                                  small
-                                  disabled={savingSponsor}
-                                  onPress={() => saveSponsor(c)}
-                                />
-                              </View>
-                            </View>
-                          )}
+                    <View style={wideAdmin ? styles.globalGrid : undefined}>
+                      {globalShown.map((c) => (
+                        <View key={c.id} style={wideAdmin ? styles.globalGridCell : undefined}>
+                          {renderGlobal(c)}
                         </View>
-                      );
-                    })
+                      ))}
+                    </View>
                   )}
-                  {globalChallenges?.length === 0 && <Text style={styles.footNote}>None published yet.</Text>}
+                  {globalChallenges !== null && globalView !== 'calendar' && globalShown.length === 0 && (
+                    <Text style={styles.footNote}>
+                      {globalSearching
+                        ? 'No Global matches that.'
+                        : globalView === 'live'
+                          ? 'Nothing on right now.'
+                          : globalView === 'soon'
+                            ? 'Nothing coming up. Start one with New Global.'
+                            : 'None ended yet.'}
+                    </Text>
+                  )}
+                  {!globalSearching && globalView === 'live' && globalCounts.ended > 0 && (
+                    <Pressable onPress={() => setGlobalView('ended')} style={styles.globalRow} accessibilityRole="button">
+                      <View style={styles.globalIcon}>
+                        <ArrowCounterClockwiseIcon size={17} color={withAlpha(colors.text, 0.6)} />
+                      </View>
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Text style={styles.globalName}>Ended · {globalCounts.ended}</Text>
+                        <Text style={styles.footNote}>Run one again, see results</Text>
+                      </View>
+                      <CaretRightIcon size={15} color={withAlpha(colors.text, 0.45)} />
+                    </Pressable>
+                  )}
                   {globalError && <Text style={styles.loadError}>{globalError}</Text>}
-                  <Button
-                    label="New global challenge"
-                    variant="primary"
-                    icon={<PlusIcon size={13} color={colors.accent} />}
-                    onPress={onNewGlobalChallenge}
-                  />
                 </Card>
                 )}
+                {/* Globals in the yard (0448): up to 3 featured on Today's driveway. Under the list since GA1. */}
+                {publishTab === 'challenges' && <YardGlobalsAdminCard editable />}
 
                 {publishTab === 'banner' && (
                 <Card style={{ gap: 12 }} elevated={false}>
@@ -2296,6 +2418,22 @@ function makeStyles(colors: Palette) {
       borderTopColor: withAlpha(colors.text, 0.07),
     },
     userName: { fontFamily: font.body, fontSize: 14.5, color: colors.text },
+    // Admin's Global challenges (GA1-GA5).
+    globalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    globalGridCell: { width: '49%' },
+    globalItem: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.08) },
+    globalItemOpen: { borderRadius: 12, borderTopWidth: 0, backgroundColor: withAlpha(colors.accent, 0.06), marginVertical: 4 },
+    globalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 4, minHeight: 52 },
+    globalIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.07), alignItems: 'center', justifyContent: 'center' },
+    globalName: { fontFamily: font.headingSemibold, fontSize: 14.5, color: colors.text, flexShrink: 1 },
+    globalTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+    globalTagText: { fontFamily: font.headingSemibold, fontSize: 10.5 },
+    globalEndedButtons: { flexDirection: 'row', gap: 8, paddingLeft: 48, paddingBottom: 10 },
+    globalPanel: { paddingHorizontal: 8, paddingBottom: 10, gap: 2 },
+    globalSection: { fontFamily: font.headingSemibold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.text, 0.5), paddingTop: 8, paddingBottom: 2 },
+    globalAction: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.07) },
+    globalActionTitle: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
+    globalDanger: { flexDirection: 'row', gap: 8, paddingTop: 12 },
     needRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
     needDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     needDot: { width: 8, height: 8, borderRadius: 4 },

@@ -70,6 +70,23 @@ labels), Sponsors, Daily (Daily reasons to open Hound) and Banner (the Home
 banner). A new card that publishes or switches something on goes in the one
 it belongs to, or a new subtab.
 
+Publish → Challenges leads with the Globals (Steve, Dec 2026: "Search
+functionality, Create new challenge should be on top of the admin screen, not
+scrolling past 30-40 challenges"; GA1-GA5 on the design canvas): New Global and
+a search (live and ended) on top, then chips Live / Starting soon / Ended /
+Calendar (`sortForAdmin`, `globalPhase` in `challenges/globalChallenges.ts`);
+ended ones only under their chip. Tapping a Global opens its actions in words
+(members, announce, power users, sponsor and price, its report, Move points,
+the page, Run it again, End it today, Take it down). Run it again opens New
+Global filled in from it (`globalAgainFrom`, Create's `again`: the game,
+length, goals, join window, prizes, who sees it, Move points; never the
+sponsor, Steve: "an empty slate for sponsor"); New Global itself has one search
+for templates and games, Run one again (`recentGlobals`) and the templates by
+kind. The Calendar (`components/GlobalsCalendar.tsx`) is the next four weeks
+with the gaps (`calendarGaps`: days with fewer than 3 Globals on). Globals in
+the yard and Chase labels come after the list. Over 900 points wide the list is
+two columns (`wideAdmin`), ready for a wider Admin on the web.
+
 ## Campaign links on the website
 
 Every App Store and Google Play link on houndchallenge.net is tagged with
