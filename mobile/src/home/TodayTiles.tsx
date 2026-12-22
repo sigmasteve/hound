@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text } from '../components/Text';
 import Svg, { Circle } from 'react-native-svg';
@@ -16,6 +16,7 @@ import type { Kennel } from '../kennel/kennelApi';
 import type { GoalsTileStyle } from './todayPrefs';
 import { HOLIDAY_CORNER, HolidayCorner, HolidayTileCap } from '../holiday/HolidayDecor';
 import { useHoliday } from '../holiday/HolidayContext';
+import { SheetScrollLock } from '../components/sheetScrollLock';
 
 // Today as tiles: Your day across the top (YourDayCard.tsx), then small
 // tiles for your hound, what needs you and your challenges. Each tile is a
@@ -393,6 +394,9 @@ export function TileSheet({ title, onClose, children, scrollEnabled = true }: { 
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const slide = useRef(new Animated.Value(0)).current;
+  // Held while a finger is on a wheel inside it (sheetScrollLock.ts).
+  const [held, setHeld] = useState(false);
+  const hold = useCallback((on: boolean) => setHeld(on), []);
 
   useEffect(() => {
     Animated.timing(slide, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -422,7 +426,9 @@ export function TileSheet({ title, onClose, children, scrollEnabled = true }: { 
             <XIcon size={18} color={withAlpha(colors.text, 0.6)} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.sheetBody} scrollEnabled={scrollEnabled}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={styles.sheetBody} scrollEnabled={scrollEnabled && !held}>
+          <SheetScrollLock.Provider value={hold}>{children}</SheetScrollLock.Provider>
+        </ScrollView>
       </Animated.View>
     </View>
   );
