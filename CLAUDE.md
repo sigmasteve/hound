@@ -899,9 +899,20 @@ windmill and props; the app draws whatever hole `putt_state` sends
 require). The server rolls every putt (`putt_sim`: 120 steps a second,
 angle and power, and the windmill's phase as the phone showed it) and
 returns the path at 20 a second; the phone only plays it back. Drag back
-from anywhere like a slingshot; ⟲ ⟳ and Whole hole turn the view, and
-Above looks down on the ball (kept for the next hole; Steve, Dec 2026: the
-ball hid under hole 2's Doghouse); a building between the camera and the
+from anywhere like a slingshot; ⟲ ⟳ turn the view, and Above looks down
+on the ball and up the hole (kept for the next hole; Steve, Dec 2026: the
+ball hid under hole 2's Doghouse). Looking without putting (Steve, Dec 2026,
+on the Bone Tube: "When I click on the putting surface, it starts to draw a
+line and then I cant lift my finger or it putts the ball. I just wanted to
+look around"): a hole's first time on the phone starts with a 3.5 s flyover
+(the whole hole, its special part with a line about it, the cup, back to the
+ball; `flyover()` in puttWorld.ts, `FEATURE_WORDS`; a tap skips it, ✈ plays
+it again, `hound.putt.flown.<challenge>` keeps the holes flown, so a running
+game gets it from its next hole); Look around (it was Whole hole) is the
+whole hole where a drag moves the view and a pinch zooms (`lookPan`,
+`lookZoom`) and nothing putts; and while aiming a circle sits where the
+finger went down: let go in it and there's no putt (`CANCEL_PX`, 44; Golf's
+slingshot putt has the same, `SLING_CANCEL_PX`). Only the picture. A building between the camera and the
 ball fades. Fading a material that was drawn solid needs `needsUpdate`
 (three builds a solid one with its alpha fixed at 1), or it stays solid. Surfaces have texture (texKit's tinted surfaces, in meters):
 grass, sand or snow on the ground by the theme's colour, carpet on the felt

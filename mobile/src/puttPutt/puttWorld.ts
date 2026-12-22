@@ -5,7 +5,7 @@ import type { GolferPref } from '../three/golferPref';
 import { boxUV, feltTint, groundTint, sandTint, tintTex, waterTint, woodTint, type Tint } from '../three/texKit';
 import * as THREE from 'three';
 import type { HoundLook } from '../fetchTrail/trailLooks';
-import type { PuttEvent, PuttHole, PuttTheme } from '../challenges/puttApi';
+import type { PuttEvent, PuttHole, PuttNovelty, PuttTheme } from '../challenges/puttApi';
 
 // Putt-Putt's course in 3D (0331): plain three.js, loaded only behind HAS_3D
 // through PuttPutt3D.tsx. It draws whatever hole the server sends (the felt
@@ -48,7 +48,20 @@ export type PuttWorldEvent =
   | { type: 'tunnel' }
   | { type: 'lip' }
   | { type: 'novelty'; k: 'goalie' | 'kick' | 'jump' | 'land' | 'tube' | 'tube_out' | 'bowl' | 'bowl_out' }
-  | { type: 'done'; outcome: 'holed' | 'stopped' | 'water' };
+  | { type: 'done'; outcome: 'holed' | 'stopped' | 'water' }
+  // The flyover reaching each stop, and its end (skipped or not).
+  | { type: 'fly'; at: FlyStop | 'end' };
+
+// Where the flyover stops on its way up a hole: the start (the whole hole),
+// the hole's special part, the cup.
+export type FlyStop = 'start' | 'cup' | 'feature';
+export type FlyFeature = PuttNovelty | 'windmill' | 'tunnel' | 'water';
+
+interface Fly {
+  t: number;
+  keys: { t: number; pos: THREE.Vector3; look: THREE.Vector3; at: FlyStop | null }[];
+  fired: number;
+}
 
 interface Theme {
   sky: string;
@@ -148,9 +161,16 @@ export class PuttWorld {
   root = new THREE.Group();
   sky = THEMES.yard.sky;
   onEvent: (e: PuttWorldEvent) => void = () => {};
-  // 'ball' behind the ball, 'top' looking down on it, 'hole' the whole hole.
+  // 'ball' behind the ball, 'top' looking down on it, 'hole' looking around
+  // (the whole hole to start; a drag moves it, a pinch zooms: lookPan,
+  // lookZoom).
   view: PuttView = 'ball';
   yaw = 0;
+  // The flyover's special part, once a hole has one (for its words).
+  feature: FlyFeature | null = null;
+  private fly: Fly | null = null;
+  private lookOff: [number, number] = [0, 0];
+  private zoom = 1;
 
   private hole: PuttHole | null = null;
   private holeGroup = new THREE.Group();
@@ -274,6 +294,10 @@ export class PuttWorld {
     const T = THEMES[hole.theme] ?? THEMES.yard;
     this.hole = hole;
     this.sky = T.sky;
+    this.fly = null;
+    this.lookOff = [0, 0];
+    this.zoom = 1;
+    this.feature = null;
     this.root.remove(this.holeGroup);
     dispose(this.holeGroup);
     this.holeGroup = new THREE.Group();
@@ -1217,6 +1241,10 @@ export class PuttWorld {
 
   setView(v: PuttView) {
     if (v === 'ball' && this.view === 'hole') this.yaw = 0;
+    if (v === 'hole') {
+      this.lookOff = [0, 0];
+      this.zoom = 1;
+    }
     this.view = v;
     if (!this.isPlaying()) this.placeHound();
   }
@@ -1258,6 +1286,136 @@ export class PuttWorld {
     this.play = { path: path.length ? path : [this.pos], events, outcome, rest, t: -0.15, fired: 0, ended: 0, clock0, flights };
   }
 
+
+  // ── The flyover ──
+
+  // A new hole's flyover (Steve, Dec 2026: "when a new hole starts up, we
+  // need to be a fly over of sorts"): from high behind the whole hole, down
+  // past its special part, over the cup, and back to where you putt from.
+  // 3.5 s, or 2.4 with nothing special; a tap skips it (skipFly).
+  flyover(): number {
+    const h = this.hole;
+    if (!h || this.play) return 0;
+    const xs = h.outline.map((p) => p[0]);
+    const zs = h.outline.map((p) => p[1]);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const z0 = Math.min(...zs);
+    const z1 = Math.max(...zs);
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const span = Math.max(z1 - z0, (x1 - x0) * 1.3);
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const keys: Fly['keys'] = [{ t: 0, pos: V(cx, span * 0.75 + 4, z0 - span * 0.35), look: V(cx, 0, cz), at: 'start' }];
+    let t = 0;
+    const f = this.featureAt();
+    this.feature = f?.k ?? null;
+    const [ux, uz] = h.cup;
+    if (f && Math.hypot(f.x - ux, f.z - uz) > 2.5) {
+      const p = V(cx + (f.x - cx) * 0.7, 4.4, f.z - 3.8);
+      const l = V(f.x, 0, f.z + 0.3);
+      keys.push({ t: (t += 1.0), pos: p, look: l, at: 'feature' }, { t: (t += 0.5), pos: p.clone().add(V(0, -0.3, 0.5)), look: l, at: null });
+    }
+    const cp = V(cx + (ux - cx) * 0.8, 5, uz - 5);
+    const cl = V(ux, 0, uz - 0.3);
+    keys.push({ t: (t += f ? 0.7 : 1.1), pos: cp, look: cl, at: f && Math.hypot(f.x - ux, f.z - uz) <= 2.5 ? 'feature' : 'cup' });
+    keys.push({ t: (t += 0.3), pos: cp.clone().add(V(0, -0.3, 0.4)), look: cl, at: null });
+    const end = this.cameraTarget();
+    keys.push({ t: (t += 1.0), pos: end.pos, look: end.look, at: null });
+    this.fly = { t: 0, keys, fired: 0 };
+    return t;
+  }
+
+  isFlying() {
+    return !!this.fly;
+  }
+
+  // Skipped: the camera eases back to the ball from wherever it is.
+  skipFly() {
+    if (!this.fly) return;
+    this.fly = null;
+    this.onEvent({ type: 'fly', at: 'end' });
+  }
+
+  // The hole's special part: its novelty, else a windmill, tunnels or water.
+  private featureAt(): { k: FlyFeature; x: number; z: number } | null {
+    const h = this.hole;
+    if (!h) return null;
+    const mid = (r: [number, number, number, number]) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] as const;
+    const mean = (pts: [number, number][]) => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length] as const;
+    const n = h.novelty;
+    let at: readonly [number, number] | null = null;
+    if (n === 'tube' && h.tubes[0]) at = h.tubes[0].at;
+    else if (n === 'bowls' && h.bowls.length) at = mean(h.bowls.map((b) => [b.x, b.z]));
+    else if (n === 'jump' && h.jumps[0]) at = mid(h.jumps[0].r);
+    else if (n === 'goalie' && h.movers[0]) at = mean([h.movers[0].a, h.movers[0].b]);
+    else if (n === 'doors' && h.tunnels.length) at = mean(h.tunnels.map((x) => x.in));
+    else if (n === 'hydrant') {
+      const sl = h.slopes.find((x) => x.duty < 1);
+      if (sl) at = mid(sl.r);
+    } else if (n === 'belt') {
+      const sl = h.slopes.find((x) => x.belt);
+      if (sl) at = mid(sl.r);
+    } else if ((n === 'pins' || n === 'pinball') && h.bumpers.length) at = mean(h.bumpers.map((b) => [b[0], b[1]]));
+    if (n && at) return { k: n, x: at[0], z: at[1] };
+    if (h.windmill) return { k: 'windmill', x: h.windmill.x, z: h.windmill.z };
+    if (h.tunnels[0]) return { k: 'tunnel', x: h.tunnels[0].in[0], z: h.tunnels[0].in[1] };
+    if (h.water[0]) {
+      const [x, z] = mid(h.water[0]);
+      return { k: 'water', x, z };
+    }
+    return null;
+  }
+
+  private flyAt(dt: number): { pos: THREE.Vector3; look: THREE.Vector3 } | null {
+    const f = this.fly;
+    if (!f) return null;
+    f.t += dt;
+    const K = f.keys;
+    while (f.fired < K.length && K[f.fired].t <= f.t) {
+      const at = K[f.fired].at;
+      if (at) this.onEvent({ type: 'fly', at });
+      f.fired++;
+    }
+    const last = K[K.length - 1];
+    if (f.t >= last.t) {
+      this.fly = null;
+      this.onEvent({ type: 'fly', at: 'end' });
+      return { pos: last.pos, look: last.look };
+    }
+    let i = 0;
+    while (i < K.length - 2 && f.t > K[i + 1].t) i++;
+    const u = Math.min(1, Math.max(0, (f.t - K[i].t) / (K[i + 1].t - K[i].t || 1)));
+    const e = u * u * (3 - 2 * u);
+    const g = (j: number) => K[Math.max(0, Math.min(K.length - 1, j))];
+    return {
+      pos: catmull(g(i - 1).pos, g(i).pos, g(i + 1).pos, g(i + 2).pos, e),
+      look: catmull(g(i - 1).look, g(i).look, g(i + 1).look, g(i + 2).look, e),
+    };
+  }
+
+  // ── Looking around ──
+
+  // A drag of dx, dy points on a view h points tall: the course follows the
+  // finger.
+  lookPan(dx: number, dy: number, h: number) {
+    const hole = this.hole;
+    if (!hole || this.view !== 'hole') return;
+    const xs = hole.outline.map((p) => p[0]);
+    const zs = hole.outline.map((p) => p[1]);
+    const span = Math.max(Math.max(...zs) - Math.min(...zs), Math.max(...xs) - Math.min(...xs));
+    const m = ((span * 1.1 + 3) * this.zoom) / Math.max(200, h);
+    const half = span / 2 + 2;
+    // On the screen +x is to the left, so a drag right moves the view to +x.
+    this.lookOff = [Math.max(-half, Math.min(half, this.lookOff[0] + dx * m)), Math.max(-half, Math.min(half, this.lookOff[1] + dy * m * 1.4))];
+  }
+
+  // A pinch: over 1 is fingers apart, closer in.
+  lookZoom(scale: number) {
+    if (this.view !== 'hole' || !(scale > 0)) return;
+    this.zoom = Math.max(0.3, Math.min(1.25, this.zoom / scale));
+  }
+
   // ── The screen to the course and back ──
 
   toGround(nx: number, ny: number): [number, number] | null {
@@ -1290,9 +1448,11 @@ export class PuttWorld {
       // Framed by its length, or its width on a narrow screen.
       const aspect = (this.camera as THREE.PerspectiveCamera | null)?.aspect || 0.75;
       const span = Math.max(z1 - z0, ((x1 - x0) / Math.max(0.45, aspect)) * 0.85);
-      const cx = (x0 + x1) / 2;
-      const cz = (z0 + z1) / 2;
-      return { pos: new THREE.Vector3(cx, span * 1.05 + 3, z0 - span * 0.3), look: new THREE.Vector3(cx, 0, cz + span * 0.05) };
+      // Looking around: moved by a drag (lookOff) and closer by a pinch.
+      const cx = (x0 + x1) / 2 + this.lookOff[0];
+      const cz = (z0 + z1) / 2 + this.lookOff[1];
+      const sp = span * this.zoom;
+      return { pos: new THREE.Vector3(cx, sp * 1.05 + 3 * this.zoom, cz - sp * 0.8), look: new THREE.Vector3(cx, 0, cz + sp * 0.05) };
     }
     const yaw = this.play ? this.rollYaw : this.viewYaw();
     const sx = Math.sin(yaw);
@@ -1301,7 +1461,9 @@ export class PuttWorld {
     // Above: high over the ball, looking nearly straight down on it, so
     // nothing on the course can stand between (Steve, Dec 2026: the ball
     // under the Doghouse's roof on hole 2).
-    if (this.view === 'top') return { pos: new THREE.Vector3(bx - sx * 1.6, 10.5, bz - sz * 1.6), look: new THREE.Vector3(bx + sx * 0.9, 0, bz + sz * 0.9) };
+    // It looks up the hole from just behind, so what's ahead shows too
+    // (Steve, Dec 2026: on the Bone Tube, Above showed only blank felt).
+    if (this.view === 'top') return { pos: new THREE.Vector3(bx - sx * 2.4, 12.5, bz - sz * 2.4), look: new THREE.Vector3(bx + sx * 4.2, 0, bz + sz * 4.2) };
     return { pos: new THREE.Vector3(bx - sx * 4.4, 6.4, bz - sz * 4.4), look: new THREE.Vector3(bx + sx * 3.5, 0, bz + sz * 3.5) };
   }
 
@@ -1352,8 +1514,8 @@ export class PuttWorld {
     }
     this.stepPlay(dt);
 
-    const ct = this.cameraTarget();
-    const ease = this.snap ? 1 : 1 - Math.pow(0.03, dt);
+    const ct = this.flyAt(dt) ?? this.cameraTarget();
+    const ease = this.snap || this.fly ? 1 : 1 - Math.pow(0.03, dt);
     this.snap = false;
     this.camPos.lerp(ct.pos, ease);
     this.camLook.lerp(ct.look, ease);
@@ -1467,4 +1629,10 @@ export class PuttWorld {
   dispose() {
     dispose(this.root);
   }
+}
+
+function catmull(p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, t: number) {
+  const f = (a: number, b: number, c: number, d: number) =>
+    0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+  return new THREE.Vector3(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y), f(p0.z, p1.z, p2.z, p3.z));
 }

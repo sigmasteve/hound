@@ -2,7 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } fr
 import { View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
-import { PuttWorld, type PuttView, type PuttWorldEvent } from './puttWorld';
+import { PuttWorld, type FlyFeature, type PuttView, type PuttWorldEvent } from './puttWorld';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { PuttEvent, PuttHole } from '../challenges/puttApi';
 import type { GolferPref } from '../three/golferPref';
@@ -27,6 +27,15 @@ export interface PuttHandle {
   turn(d: number): void;
   setView(v: PuttView): void;
   playing(): boolean;
+  // A new hole's flyover: its length in seconds (0 when it can't fly).
+  flyover(): number;
+  skipFly(): void;
+  flying(): boolean;
+  // The hole's special part the flyover stops at, for its words.
+  feature(): FlyFeature | null;
+  // Looking around: a drag in points, and a pinch's scale.
+  lookPan(dx: number, dy: number, h: number): void;
+  lookZoom(scale: number): void;
 }
 
 export interface PuttPutt3DProps {
@@ -68,6 +77,12 @@ export const PuttPutt3D = forwardRef<PuttHandle, PuttPutt3DProps>(function PuttP
       turn: (d) => world.turn(d),
       setView: (v) => world.setView(v),
       playing: () => world.isPlaying(),
+      flyover: () => world.flyover(),
+      skipFly: () => world.skipFly(),
+      flying: () => world.isFlying(),
+      feature: () => world.feature,
+      lookPan: (dx, dy, h) => world.lookPan(dx, dy, h),
+      lookZoom: (k) => world.lookZoom(k),
     }),
     [world],
   );

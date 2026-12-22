@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BoardButton, GameBoardSheet } from '../components/GameBoard';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, MapTrifoldIcon, CrosshairIcon, EyeIcon } from 'phosphor-react-native';
+import { AirplaneTiltIcon, ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, MapTrifoldIcon, CrosshairIcon, EyeIcon, XIcon } from 'phosphor-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from '../components/Text';
 import { HomeButton } from '../components/HomeButton';
 import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
@@ -33,7 +34,7 @@ import {
 import { recordSponsorClick, recordSponsorViews } from '../challenges/globalChallenges';
 import { PUTT_PARTY_HOW_TO } from '../puttPutt/howTo';
 import type { PuttHandle, PuttPutt3DProps } from '../puttPutt/PuttPutt3D';
-import type { PuttView, PuttWorldEvent } from '../puttPutt/puttWorld';
+import type { FlyFeature, PuttView, PuttWorldEvent } from '../puttPutt/puttWorld';
 import { GolferPicker } from '../components/GolferPicker';
 import { useGolfer } from '../three/golferPref';
 
@@ -41,8 +42,17 @@ import { useGolfer } from '../three/golferPref';
 // hound by the ball. Drag back from anywhere, like a slingshot: the way the
 // ball goes is the other way, and how far you pull is how hard (the dotted
 // line and the bar say both). The server rolls it (putt_stroke) and the
-// course plays the path back. ⟲ ⟳ turn the view round the ball, Whole hole
-// looks down on all of it, Back to the tee is +1. The course never scrolls
+// course plays the path back. ⟲ ⟳ turn the view round the ball, Look around
+// shows the whole hole (a drag moves it, a pinch zooms, and nothing putts
+// there), Back to the tee is +1. While you aim, a circle sits where your
+// finger went down: let go in it and there's no putt.
+//
+// Each hole's first time on this phone starts with a flyover (Steve, Dec
+// 2026: "when a new hole starts up, we need to be a fly over of sorts ... I
+// just wanted to look around"): the whole hole, its special part, the cup,
+// then back to the ball; a tap skips it and ✈ plays it again. The phone keeps
+// which holes it has flown (FLOWN_KEY), so a game already running gets it
+// on its next hole. The course never scrolls
 // away and what you can do is pinned under it (Steve's rule).
 //
 // 3D only (HAS_3D, 1.3.0): Steve, Dec 2026, "I want this to be the
@@ -55,6 +65,25 @@ import { useGolfer } from '../three/golferPref';
 type Phase = 'loading' | 'ready' | 'waiting' | 'rolling' | 'holed';
 
 const PULL = 0.42; // a full-strength pull, as a share of the screen's width
+// Let go within this many points of where the finger went down: no putt.
+const CANCEL_PX = 44;
+const FLOWN_KEY = (challengeId: string) => `hound.putt.flown.${challengeId}`;
+
+// The flyover's words for a hole's special part.
+const FEATURE_WORDS: Record<FlyFeature, [string, string]> = {
+  doors: ['Doghouse doors', NOVELTY_LINES.doors],
+  goalie: ['The goalie', NOVELTY_LINES.goalie],
+  hydrant: ['The hydrant', NOVELTY_LINES.hydrant],
+  bowls: ['Water bowls', NOVELTY_LINES.bowls],
+  jump: ['The jump', NOVELTY_LINES.jump],
+  tube: ['Bone tube', 'Roll it in gently: a hole in one'],
+  belt: ['Leash belt', NOVELTY_LINES.belt],
+  pins: ['The pins', NOVELTY_LINES.pins],
+  pinball: ['Kickers', NOVELTY_LINES.pinball],
+  windmill: ['The windmill', 'Time it between the blades'],
+  tunnel: ['The tunnel', 'In one end and out the other'],
+  water: ['Water', 'In the water is +1, back where you hit it'],
+};
 
 let Putt3D: React.ForwardRefExoticComponent<PuttPutt3DProps & React.RefAttributes<PuttHandle>> | null = null;
 function putt3D() {
@@ -95,9 +124,22 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   const [worldReady, setWorldReady] = useState(false);
   const shownHole = useRef<string>('');
   const pending = useRef<PuttResult | null>(null);
-  const drag = useRef<{ x: number; y: number; angle: number | null; k: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; angle: number | null; k: number; out: boolean } | null>(null);
+  // Where the finger went down while aiming (the cancel circle), and whether
+  // it has left the circle yet.
+  const [aimAt, setAimAt] = useState<{ x: number; y: number; out: boolean; inside: boolean } | null>(null);
+  // Looking around: the last drag, and two fingers' spread for a pinch.
+  const gest = useRef<{ mode: 'putt' | 'look' | 'none'; lx: number; ly: number; pinch: number | null } | null>(null);
+  // The flyover: on now, its card, and the holes this phone has flown.
+  const [flying, setFlying] = useState(false);
+  const [flyCard, setFlyCard] = useState<{ title: string; line: string } | null>(null);
+  const flown = useRef<Set<number> | null>(null);
+  const [flownReady, setFlownReady] = useState(false);
+  const wantFly = useRef(false);
   const Course = putt3D();
   const look = useMemo(() => houndLookOf(kennel), [kennel]);
+  const sRef = useRef<PuttState | null>(null);
+  sRef.current = s;
 
   const load = useCallback(async () => {
     try {
@@ -112,6 +154,16 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
       setError(e instanceof Error ? e.message : 'Could not load Putt-Putt.');
     }
   }, [challengeId, health]);
+  useEffect(() => {
+    AsyncStorage.getItem(FLOWN_KEY(challengeId))
+      .then((v) => {
+        flown.current = new Set<number>(v ? (JSON.parse(v) as number[]) : []);
+      })
+      .catch(() => {
+        flown.current = new Set<number>();
+      })
+      .finally(() => setFlownReady(true));
+  }, [challengeId]);
   useEffect(() => {
     load();
     getKennel()
@@ -128,6 +180,10 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
     shownHole.current = key;
     world.current.setSponsor(st.sponsor ? { name: st.sponsor.name, color: st.sponsor.color } : null);
     world.current.setHole(st.hole, st.ball ?? st.hole.tee);
+    setFlying(false);
+    setFlyCard(null);
+    // The flyover, the first time this phone starts this hole.
+    wantFly.current = st.strokes === 0 && !flown.current?.has(st.hole.n);
     // A novelty hole says what's special about it as you reach it.
     if (st.hole.novelty && st.strokes === 0) setMessage({ text: NOVELTY_LINES[st.hole.novelty] });
   }, []);
@@ -136,8 +192,29 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
     if (s?.sponsor && phase === 'ready') recordSponsorViews(challengeId, ['course']);
   }, [s?.sponsor, s?.current, phase, challengeId]);
   useEffect(() => {
-    if (phase === 'ready' && worldReady) showHole(s);
-  }, [s, phase, worldReady, showHole]);
+    if (phase === 'ready' && worldReady && flownReady) showHole(s);
+  }, [s, phase, worldReady, flownReady, showHole]);
+
+  const startFly = useCallback(() => {
+    const w = world.current;
+    const n = s?.hole?.n;
+    if (!w || n == null) return;
+    if (w.flyover() <= 0) return;
+    setFlying(true);
+    const set = flown.current ?? new Set<number>();
+    if (!set.has(n)) {
+      set.add(n);
+      flown.current = set;
+      AsyncStorage.setItem(FLOWN_KEY(challengeId), JSON.stringify([...set])).catch(() => {});
+    }
+  }, [s?.hole?.n, challengeId]);
+  // After How to play is closed, so the two aren't over each other.
+  useEffect(() => {
+    if (wantFly.current && phase === 'ready' && worldReady && !howTo.open) {
+      wantFly.current = false;
+      startFly();
+    }
+  }, [s, phase, worldReady, flownReady, howTo.open, startFly]);
 
   const onWorld = useCallback((h: PuttHandle | null) => {
     world.current = h;
@@ -148,6 +225,19 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   // What the course says as the ball rolls, and once it stops.
   const onEvent = useCallback(
     (e: PuttWorldEvent) => {
+      if (e.type === 'fly') {
+        const h = sRef.current?.hole;
+        if (e.at === 'end' || !h) {
+          setFlying(false);
+          setFlyCard(null);
+        } else if (e.at === 'start') {
+          setFlyCard({ title: `Hole ${h.n} · ${h.name}`, line: `Par ${h.par}${h.novelty ? ' · a Party hole' : ''} · ${THEME_NAMES[h.theme].replace(/^the /, '')}` });
+        } else if (e.at === 'feature') {
+          const f = world.current?.feature();
+          if (f) setFlyCard({ title: FEATURE_WORDS[f][0], line: FEATURE_WORDS[f][1] });
+        } else if (e.at === 'cup') setFlyCard({ title: 'The cup', line: `Down in ${h.par} is par` });
+        return;
+      }
       if (e.type === 'hit') buzz('light');
       if (e.type === 'lip') setMessage({ text: 'Lipped it!' });
       if (e.type === 'novelty') {
@@ -218,28 +308,72 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
     [challengeId, load],
   );
 
-  // Drag back from anywhere: the ball goes the other way.
+  // Drag back from anywhere: the ball goes the other way. Looking around, a
+  // drag moves the view and two fingers zoom; during the flyover a touch
+  // skips it.
+  const live = useRef({ canPutt, look: false });
+  live.current = { canPutt, look: view === 'hole' };
   const pan = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: (ev) => {
-          drag.current = { x: ev.nativeEvent.locationX, y: ev.nativeEvent.locationY, angle: null, k: 0 };
-        },
-        onPanResponderMove: (_, g) => {
-          const d = drag.current;
           const w = world.current;
-          if (!d || !w || size.w === 0) return;
+          if (w?.flying()) {
+            w.skipFly();
+            gest.current = { mode: 'none', lx: 0, ly: 0, pinch: null };
+            return;
+          }
+          if (live.current.look) {
+            gest.current = { mode: 'look', lx: 0, ly: 0, pinch: null };
+            return;
+          }
+          if (!live.current.canPutt) {
+            gest.current = { mode: 'none', lx: 0, ly: 0, pinch: null };
+            return;
+          }
+          gest.current = { mode: 'putt', lx: 0, ly: 0, pinch: null };
+          const x = ev.nativeEvent.locationX;
+          const y = ev.nativeEvent.locationY;
+          drag.current = { x, y, angle: null, k: 0, out: false };
+          setAimAt({ x, y, out: false, inside: true });
+        },
+        onPanResponderMove: (ev, g) => {
+          const w = world.current;
+          const gs = gest.current;
+          if (!w || !gs || size.w === 0) return;
+          if (gs.mode === 'look') {
+            const t = ev.nativeEvent.touches;
+            if (t.length >= 2) {
+              const d = Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
+              if (gs.pinch) w.lookZoom(d / gs.pinch);
+              gs.pinch = d;
+            } else if (gs.pinch != null) {
+              // A finger lifted off a pinch: don't jump.
+              gs.pinch = null;
+            } else w.lookPan(g.dx - gs.lx, g.dy - gs.ly, size.h);
+            gs.lx = g.dx;
+            gs.ly = g.dy;
+            return;
+          }
+          const d = drag.current;
+          if (gs.mode !== 'putt' || !d) return;
           const len = Math.hypot(g.dx, g.dy);
           const k = Math.min(1, len / (size.w * PULL));
           const ball = w.ballOnScreen();
-          if (len < 12 || !ball) {
+          // Back in the circle: called off.
+          if (len < CANCEL_PX || !ball) {
             d.angle = null;
             w.aim(null);
             setPower(0);
+            setAimAt((a) => (a && !a.inside ? { ...a, inside: true } : a));
             return;
           }
+          if (!d.out) {
+            d.out = true;
+            setAimAt((a) => (a ? { ...a, out: true, inside: false } : a));
+          } else setAimAt((a) => (a && a.inside ? { ...a, inside: false } : a));
           // The ball on the screen, then the spot opposite the pull.
           const bx = ((ball[0] + 1) / 2) * size.w;
           const by = ((1 - ball[1]) / 2) * size.h;
@@ -254,17 +388,24 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
           setPower(k);
         },
         onPanResponderRelease: () => {
+          const gs = gest.current;
+          gest.current = null;
           const d = drag.current;
           drag.current = null;
+          setAimAt(null);
+          if (gs?.mode !== 'putt') return;
           setPower(0);
           if (!d || d.angle == null || d.k < 0.03) {
             world.current?.aim(null);
+            if (d?.out) setMessage({ text: 'Called off: no putt' });
             return;
           }
           putt(d.angle, Math.max(1, d.k * 100));
         },
         onPanResponderTerminate: () => {
+          gest.current = null;
           drag.current = null;
+          setAimAt(null);
           setPower(0);
           world.current?.aim(null);
         },
@@ -273,17 +414,20 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
   );
 
   const turn = (d: number) => {
+    world.current?.skipFly();
     world.current?.turn(d);
     setView((v) => (v === 'hole' ? 'ball' : v));
   };
   const toggleView = () => {
     const v = view === 'hole' ? near.current : 'hole';
+    world.current?.skipFly();
     world.current?.setView(v);
     setView(v);
   };
   const toggleAbove = () => {
     const v = view === 'top' ? 'ball' : 'top';
     near.current = v;
+    world.current?.skipFly();
     world.current?.setView(v);
     setView(v);
   };
@@ -413,13 +557,33 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
         onLayout={(e) => setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}
       >
         {size.w > 0 && <Course ref={onWorld} w={size.w} h={size.h} look={look} golfer={golfer} onEvent={onEvent} />}
-        <View style={StyleSheet.absoluteFill} {...(canPutt ? pan.panHandlers : {})} />
+        <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />
+        {aimAt && (
+          <View pointerEvents="none" style={[styles.cancel, { left: aimAt.x - CANCEL_PX, top: aimAt.y - CANCEL_PX }, aimAt.out && aimAt.inside && styles.cancelOn]}>
+            <XIcon size={22} color="#fff" weight="bold" />
+          </View>
+        )}
+        {flyCard && (
+          <View pointerEvents="none" style={styles.flyCard}>
+            <Text style={styles.flyTitle} numberOfLines={1}>
+              {flyCard.title}
+            </Text>
+            <Text style={styles.flyLine} numberOfLines={2}>
+              {flyCard.line}
+            </Text>
+          </View>
+        )}
         {power > 0 && (
           <View style={styles.powerWrap} pointerEvents="none">
             <View style={[styles.powerFill, { width: `${Math.round(power * 100)}%`, backgroundColor: power > 0.85 ? '#e5484d' : power > 0.55 ? '#ffd24a' : '#8fe36b' }]} />
           </View>
         )}
         {phase === 'waiting' && <ActivityIndicator style={styles.spinner} color="#fff" />}
+        {flying ? (
+          <View pointerEvents="none" style={styles.skip}>
+            <Text style={styles.viewText}>Tap anywhere to skip</Text>
+          </View>
+        ) : (
         <View style={styles.camRow}>
           <RoundButton onPress={() => turn(0.45)} label="Turn the view left" styles={styles}>
             <ArrowCounterClockwiseIcon size={18} color="#fff" weight="bold" />
@@ -429,17 +593,23 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
               {view === 'top' ? <CrosshairIcon size={16} color="#fff" /> : <EyeIcon size={16} color="#fff" />}
               <Text style={styles.viewText}>{view === 'top' ? 'Behind' : 'Above'}</Text>
             </Pressable>
-            <Pressable onPress={toggleView} style={styles.viewBtn} accessibilityRole="button">
+            <Pressable onPress={toggleView} style={[styles.viewBtn, view === 'hole' && styles.viewBtnOn]} accessibilityRole="button">
               {view !== 'hole' ? <MapTrifoldIcon size={16} color="#fff" /> : <CrosshairIcon size={16} color="#fff" />}
-              <Text style={styles.viewText}>{view !== 'hole' ? 'Whole hole' : 'Ball view'}</Text>
+              <Text style={styles.viewText}>{view !== 'hole' ? 'Look around' : 'Back to ball'}</Text>
             </Pressable>
           </View>
           <RoundButton onPress={() => turn(-0.45)} label="Turn the view right" styles={styles}>
             <ArrowClockwiseIcon size={18} color="#fff" weight="bold" />
           </RoundButton>
         </View>
-        {phase === 'ready' && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, top: 10 }} />}
-        {phase === 'ready' && !howTo.open && <GolferPicker game="puttputt" style={{ position: 'absolute', left: 10, top: 10 }} />}
+        )}
+        {phase === 'ready' && !howTo.open && !flying && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, top: 10 }} />}
+        {phase === 'ready' && !howTo.open && !flying && !aimAt && (
+          <Pressable onPress={startFly} style={[styles.round, styles.flyBtn]} hitSlop={6} accessibilityRole="button" accessibilityLabel="Fly over the hole">
+            <AirplaneTiltIcon size={18} color="#fff" weight="bold" />
+          </Pressable>
+        )}
+        {phase === 'ready' && !howTo.open && !flying && <GolferPicker game="puttputt" style={{ position: 'absolute', left: 10, top: 10 }} />}
         {phase === 'ready' && howTo.open && <HowToPlayCard guide={guide} onClose={howTo.close} />}
       </View>
 
@@ -475,9 +645,15 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
           </View>
         ) : (
           <View style={{ gap: 8 }}>
-            {message && <Text style={[styles.say, message.good && styles.sayGood]}>{message.text}</Text>}
-            {!(message && (phase === 'rolling' || message.text.startsWith('Drag back'))) && (
-              <Text style={styles.hint}>{phase === 'ready' ? 'Drag back from anywhere to putt: pull further for more' : phase === 'waiting' ? 'Putting…' : 'Rolling…'}</Text>
+            {message && !aimAt && view !== 'hole' && <Text style={[styles.say, message.good && styles.sayGood]}>{message.text}</Text>}
+            {aimAt ? (
+              <Text style={styles.hint}>Let go to putt · slide back to the circle to cancel</Text>
+            ) : view === 'hole' && phase === 'ready' ? (
+              <Text style={styles.hint}>Looking around: drag to move, pinch to zoom. Back to ball to putt.</Text>
+            ) : (
+              !(message && (phase === 'rolling' || message.text.startsWith('Drag back'))) && (
+                <Text style={styles.hint}>{phase === 'ready' ? 'Drag back from anywhere to putt: pull further for more' : phase === 'waiting' ? 'Putting…' : 'Rolling…'}</Text>
+              )
             )}
             {s.canRedo && s.sponsor?.link && phase === 'ready' && (
               <Pressable onPress={doOver} style={[styles.ghost, styles.redo, { borderColor: s.sponsor.color || colors.accent }]} accessibilityRole="button">
@@ -590,6 +766,14 @@ function makeStyles(colors: Palette) {
     viewPair: { flexDirection: 'row', gap: 8 },
     viewBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 18, backgroundColor: 'rgba(20,20,32,0.55)' },
     viewText: { color: '#fff', fontSize: 13, fontFamily: font.headingSemibold },
+    viewBtnOn: { backgroundColor: 'rgba(131,113,209,0.92)' },
+    skip: { position: 'absolute', bottom: 12, alignSelf: 'center', paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: 'rgba(20,20,32,0.6)' },
+    flyCard: { position: 'absolute', top: 10, left: 10, right: 10, paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.92)' },
+    flyTitle: { fontFamily: font.heading, fontSize: 16, color: '#14181f' },
+    flyLine: { fontSize: 13, color: '#3a3f4a', marginTop: 1 },
+    flyBtn: { position: 'absolute', right: 58, top: 10 },
+    cancel: { position: 'absolute', width: CANCEL_PX * 2, height: CANCEL_PX * 2, borderRadius: CANCEL_PX, borderWidth: 2.5, borderColor: 'rgba(229,72,77,0.9)', backgroundColor: 'rgba(229,72,77,0.18)', alignItems: 'center', justifyContent: 'center' },
+    cancelOn: { backgroundColor: 'rgba(229,72,77,0.6)', borderColor: '#fff' },
     bottom: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, minHeight: 92, justifyContent: 'center' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     result: { fontFamily: font.heading, fontSize: 17, color: colors.text, textAlign: 'center' },
