@@ -16,7 +16,7 @@ import { buzz } from '../celebrate/feedback';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { ordinal } from '../challenges/lanesApi';
-import { betCraps, getCrapsState, passCrapsDice, rebuyCraps, rollCraps, type CrapsRoll, type CrapsState } from '../challenges/crapsApi';
+import { betCraps, canOpenCrapsTable, getCrapsState, openCrapsTable, passCrapsDice, rebuyCraps, rollCraps, type CrapsRoll, type CrapsState } from '../challenges/crapsApi';
 import { BETS, BET_BY_ID, CHIP_VALUES, LEVELS, callFor, canPlace, explain, levelName, oddsPays, resultWords, type BetId } from '../craps/rules';
 import { CRAPS_HOW_TO } from '../craps/howTo';
 import type { Craps3DProps, CrapsHandle } from '../craps/Craps3D';
@@ -93,6 +93,9 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
   const [lesson, setLesson] = useState<string | null>(null);
   const [boardOpen, setBoardOpen] = useState(false);
   const [levelsOpen, setLevelsOpen] = useState(false);
+  // 0462: the game's creator (or an admin) can open the whole table mid-game.
+  const [canOpen, setCanOpen] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [ready, setReady] = useState(false);
   const lastRoll = useRef<CrapsRoll | null>(null);
   // The friends' table's last roll this screen has shown (null: not yet read).
@@ -116,6 +119,29 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
       setError(e instanceof Error ? e.message : 'Could not load Hound Craps.');
     }
   }, [challengeId, health]);
+  useEffect(() => {
+    canOpenCrapsTable(challengeId).then(setCanOpen);
+  }, [challengeId]);
+  const openTable = () => {
+    Alert.alert('Open the whole table?', 'Every bet opens for everyone in this game, from the next roll. It can’t be locked again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Open it',
+        onPress: async () => {
+          setOpening(true);
+          try {
+            await openCrapsTable(challengeId);
+            setCanOpen(false);
+            await load();
+          } catch (e) {
+            Alert.alert('Couldn’t open the table', e instanceof Error ? e.message : 'Try again.');
+          } finally {
+            setOpening(false);
+          }
+        },
+      },
+    ]);
+  };
   useEffect(() => {
     load();
     getKennel()
@@ -756,6 +782,14 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
                 );
               })}
             </ScrollView>
+            {s.options.bets !== 'any' &&
+              (canOpen ? (
+                <Pressable onPress={openTable} disabled={opening} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'center', paddingVertical: 4 }}>
+                  <Text style={styles.link}>{opening ? 'Opening…' : 'Open the whole table for everyone'}</Text>
+                </Pressable>
+              ) : (
+                <Text style={styles.small}>The game’s creator can open the whole table for everyone.</Text>
+              ))}
             <Pressable onPress={() => setLevelsOpen(false)} style={styles.button}>
               <Text style={styles.buttonText}>Got it</Text>
             </Pressable>

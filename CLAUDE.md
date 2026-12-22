@@ -571,7 +571,11 @@ Bones, money or wallet Paw Coins in, and a Global pays out only by place
 (Bones 500/300/200 and 100 for 4th-10th, Paw Coins 1000/600/400 and 200 for
 4th-10th, to the Prize Counter's wallet). The board is chips won: chips in
 hand and on the table less every chip given. Create's options
-(`craps_set_options`, locked after the first roll but Training): Chips Fresh
+(`craps_set_options`, locked after the first roll but Training; since 0462 the
+game's creator, or an admin, can still open the whole table while it runs:
+`craps_open_table`, `craps_can_open`, one way only, from the levels sheet's "Open
+the whole table for everyone"; Steve, Dec 2026: "Users are complaining about
+craps not having everything unlocked"): Chips Fresh
 each day (yesterday's net banked) or Carry all week (one bankroll), with a
 Morning top-up to 200 for Carry all week; Bets Unlock as you play or Any bet;
 Training (the call and each roll explained under the table). Levels
