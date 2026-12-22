@@ -601,7 +601,7 @@ export function ChatScreen({ chatId, onBack }: { chatId: string; onBack: () => v
           </Pressable>
         </View>
       ) : tr.limitHit && tShown?.status === 'failed' ? (
-        <Text style={styles.trNote}>That’s today’s translations. More tomorrow.</Text>
+        <Text style={[styles.trNote, { marginLeft: 4, marginBottom: 8 }]}>That’s today’s translations. More tomorrow.</Text>
       ) : (
         <Pressable onPress={() => tr.tap(m)} hitSlop={8} style={styles.trRow} accessibilityRole="button" accessibilityLabel={words.translate}>
           <TranslateIcon size={14} color={colors.accent} weight="bold" />
@@ -1370,7 +1370,8 @@ function makeStyles(colors: Palette) {
     langTitle: { fontSize: 16.5, fontFamily: font.headingSemibold, color: colors.text },
     langRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.12) },
     langText: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
-    trRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, marginLeft: 4 },
+    // Tight under its own bubble and clear of the next, so it reads as that message's.
+    trRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: -1, marginBottom: 8, marginLeft: 4 },
     trNote: { fontSize: 12, color: withAlpha(colors.text, 0.55) },
     trLink: { fontSize: 12.5, fontFamily: font.headingSemibold },
     trOffer: { marginHorizontal: 12, marginTop: 8, padding: 12, gap: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface },
