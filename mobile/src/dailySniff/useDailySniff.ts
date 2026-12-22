@@ -11,9 +11,12 @@ export interface SniffToday {
   unread: boolean;
   line: string;
   streak: number;
+  // Your place today once read, and how many have read it (Games → Playing).
+  place: number | null;
+  players: number;
 }
 
-const ord = (n: number) => {
+export const ord = (n: number) => {
   const sfx = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
   return `${n}${sfx[(v - 20) % 10] ?? sfx[v] ?? sfx[0]}`;
@@ -38,7 +41,7 @@ export function useDailySniff(): SniffToday | null {
           : s.players > 0
             ? `${s.players} read it today`
             : 'Today’s 10 trivia questions';
-        setT({ unread: !s.read, line, streak: s.streak });
+        setT({ unread: !s.read, line, streak: s.streak, place: s.read ? s.myPlace : null, players: s.players });
       })
       .catch(() => setT(null));
   }, []);
