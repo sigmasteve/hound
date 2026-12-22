@@ -604,10 +604,10 @@ export function TodayYard(p: TodayYardProps) {
                   <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                     {r.label}
                   </Text>
-                  <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1}>
+                  <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {r.big}
                   </Text>
-                  <Text style={[styles.hudSmall, { color: sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  <Text style={[styles.hudSmall, { color: sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {r.small}
                   </Text>
                 </View>
@@ -720,7 +720,10 @@ const styles = StyleSheet.create({
   labelBtn: { position: 'absolute', right: 10, bottom: 10, width: LABEL_BTN, height: LABEL_BTN, borderRadius: LABEL_BTN / 2, alignItems: 'center', justifyContent: 'center' },
   box: { borderRadius: 22, overflow: 'hidden', alignSelf: 'center' },
   hud: { position: 'absolute', left: 10, right: 10, top: 10, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  hudItem: { flexShrink: 1 },
+  // Each ring gets an equal third, so a long line under one (Move's "with
+  // workouts") can't squeeze the others into "Goal…" (Steve's screenshot,
+  // Dec 2026); the words shrink a little to fit their third.
+  hudItem: { flex: 1, flexBasis: 0, minWidth: 0 },
   hudRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hudBig: { fontSize: 13.5, fontFamily: font.headingSemibold },
   hudSmall: { fontSize: 11, fontFamily: font.body },
