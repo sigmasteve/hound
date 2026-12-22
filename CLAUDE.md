@@ -3789,7 +3789,11 @@ design canvas; `src/together/`):
   service only), keeps each translation encrypted like the message
   (`chat_translations`, `chat_translate_save`), so the next reader in that
   language gets it free, and counts what it makes to the person's day
-  (`chat_translate_config.per_day`, 200). Admin's Together card has its part
+  (`chat_translate_config.per_day`, 200). Comments on the feed get the same
+  Translate (0464, `CommentList`'s `useCommentTranslate`; Steve, Dec 2026, Hindi
+  comments on his walk): one tap a comment, no Always translate, kept in
+  `social_comment_translations` and counted to the same day; the function takes
+  `kind: 'comment'`. Admin's Together card has its part
   (`admin_chat_translate_overview`, `admin_set_chat_translate_config`: the
   switch, the limit, the model, how many, reused, languages, the taps, cost).
   The privacy policy says so.

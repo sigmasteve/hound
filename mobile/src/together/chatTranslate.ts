@@ -67,7 +67,7 @@ export function useReaderLang(): string {
   return lang;
 }
 
-export function noteTranslate(kind: 'tap' | 'original' | 'offer_shown' | 'offer_yes' | 'offer_no' | 'limit' | 'lang_pick'): void {
+export function noteTranslate(kind: 'tap' | 'original' | 'comment_tap' | 'comment_original' | 'offer_shown' | 'offer_yes' | 'offer_no' | 'limit' | 'lang_pick'): void {
   if (!supabase) return;
   Promise.resolve(supabase.rpc('note_chat_translate', { p_kind: kind })).catch(() => {});
 }
@@ -95,9 +95,9 @@ export async function setAutoTranslate(chatId: string, on: boolean): Promise<Tra
 
 type Result = { ok: boolean; items: { id: string; from: string | null; text: string }[]; left: number | null; short: boolean };
 
-async function translate(ids: string[], lang: string): Promise<Result> {
+export async function translate(ids: string[], lang: string, kind: 'chat' | 'comment' = 'chat'): Promise<Result> {
   if (!supabase || ids.length === 0) return { ok: false, items: [], left: null, short: false };
-  const { data, error } = await supabase.functions.invoke('chat-translate', { body: { ids, lang } });
+  const { data, error } = await supabase.functions.invoke('chat-translate', { body: kind === 'comment' ? { ids, lang, kind } : { ids, lang } });
   if (error || !data) return { ok: false, items: [], left: null, short: false };
   return {
     ok: data.ok === true,
