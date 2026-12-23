@@ -164,6 +164,8 @@ export async function getFootballState(challengeId: string, steps?: number | nul
   return toFootballState(await rpc('football_state', { p_challenge: challengeId, p_steps: steps ?? null }));
 }
 
+let viaOk = true;
+
 export interface FootballTryResult {
   score: number;
   result: Record<string, any>;
@@ -171,15 +173,34 @@ export interface FootballTryResult {
 }
 
 // A punt's spin (0300): -100 backspin to 100 topspin; other events send 0.
-export async function footballTry(challengeId: string, event: KickEvent, choice: number, power: number, accuracy: number, spin = 0): Promise<FootballTryResult> {
-  const d = await rpc('football_try', {
+// How it was played (0482): 'swipe' with its timing against the ring, or
+// 'meter'; a server before 0482 is sent neither.
+export async function footballTry(challengeId: string, event: KickEvent, choice: number, power: number, accuracy: number, spin = 0,
+                                  via?: { via: 'swipe' | 'meter'; timingMs?: number | null }): Promise<FootballTryResult> {
+  const base = {
     p_challenge: challengeId,
     p_event: event,
     p_choice: choice,
     p_power: Math.round(power),
     p_accuracy: Math.round(accuracy),
     ...(event === 'punt' && spin !== 0 ? { p_spin: Math.round(spin) } : {}),
-  });
+  };
+  let d: any;
+  if (via && viaOk) {
+    const how = { p_spin: event === 'punt' ? Math.round(spin) : 0, p_via: via.via, p_timing: via.timingMs == null ? null : Math.round(via.timingMs) };
+    const { data, error } = await requireClient().rpc('football_try', { ...base, ...how });
+    // A server before 0482 has no p_via: send the old way, and keep doing so.
+    if (error && /p_via|Could not find the function/i.test(error.message)) {
+      viaOk = false;
+      d = await rpc('football_try', base);
+    } else if (error) {
+      throw new Error(error.message);
+    } else {
+      d = data;
+    }
+  } else {
+    d = await rpc('football_try', base);
+  }
   return { score: num(d?.score), result: d?.result ?? {}, state: toFootballState(d?.state) };
 }
 
@@ -267,6 +288,11 @@ export interface FootballOverview {
   tds7d: number;
   avgDayScore7d: number | null;
   bestRun7d: number | null;
+  // 0482: how the tries were played, and the sponsor's part.
+  via7d: { swipe: number; meter: number; older: number; swipers: number; perfect: number; good: number; early: number; late: number;
+           avgSwipe: number | null; avgMeter: number | null } | null;
+  sponsor7d: { gold: number; box: number; visits: number; visitTriesUsed: number } | null;
+  config: { visitTries: number; goldMult: number; boxMult: number } | null;
 }
 
 export async function getFootballOverview(): Promise<FootballOverview | null> {
@@ -283,7 +309,62 @@ export async function getFootballOverview(): Promise<FootballOverview | null> {
     tds7d: num(d.tds_7d),
     avgDayScore7d: numOrNull(d.avg_day_score_7d),
     bestRun7d: numOrNull(d.best_run_7d),
+    via7d: d.via_7d ? {
+      swipe: num(d.via_7d.swipe), meter: num(d.via_7d.meter), older: num(d.via_7d.older), swipers: num(d.via_7d.swipers),
+      perfect: num(d.via_7d.perfect), good: num(d.via_7d.good), early: num(d.via_7d.early), late: num(d.via_7d.late),
+      avgSwipe: numOrNull(d.via_7d.avg_swipe), avgMeter: numOrNull(d.via_7d.avg_meter),
+    } : null,
+    sponsor7d: d.sponsor_7d ? { gold: num(d.sponsor_7d.gold), box: num(d.sponsor_7d.box), visits: num(d.sponsor_7d.visits),
+                                visitTriesUsed: num(d.sponsor_7d.visit_tries_used) } : null,
+    config: d.config ? { visitTries: num(d.config.visit_tries), goldMult: num(d.config.gold_mult), boxMult: num(d.config.box_mult) } : null,
   };
+}
+
+export async function setFootballConfig(c: { visitTries?: number; goldMult?: number; boxMult?: number }): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_football_config', {
+    p: { visit_tries: c.visitTries, gold_mult: c.goldMult, box_mult: c.boxMult },
+  });
+  if (error) throw new Error(error.message);
+}
+
+// ── The sponsor (0482) ──
+
+export interface FootballSponsor {
+  campaign: string;
+  name: string;
+  color: string;
+  sign: string;
+  link: string;
+  label: string;
+  message: string | null;
+  placements: string[];
+  tries: { offer: boolean; n: number; claimed: boolean };
+  gold: { ready: boolean; mult: number };
+  box: { on: boolean; mult: number };
+}
+
+export async function getFootballSponsor(challengeId: string): Promise<FootballSponsor | null> {
+  const { data, error } = await requireClient().rpc('football_sponsor', { p_challenge: challengeId });
+  if (error || !data) return null; // no sponsor, or a server before 0482
+  const d = data as any;
+  return {
+    campaign: String(d.campaign),
+    name: String(d.name ?? ''),
+    color: String(d.color ?? '#e5484d'),
+    sign: String(d.sign ?? d.name ?? ''),
+    link: String(d.link ?? ''),
+    label: String(d.link_label ?? 'Visit'),
+    message: d.message ?? null,
+    placements: Array.isArray(d.placements) ? d.placements.map(String) : [],
+    tries: { offer: !!d.tries?.offer, n: num(d.tries?.n), claimed: !!d.tries?.claimed },
+    gold: { ready: !!d.gold?.ready, mult: num(d.gold?.mult) || 2 },
+    box: { on: !!d.box?.on, mult: num(d.box?.mult) || 2 },
+  };
+}
+
+// Back from the sponsor's page: today's extra tries (0 if given already).
+export async function footballSponsorVisit(challengeId: string): Promise<number> {
+  return num(await rpc('football_sponsor_visit', { p_challenge: challengeId }));
 }
 
 export function footballSummary(o: FootballOverview): string {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DUNKER, dunkerStand, makeDunker, type Dunker, type DunkerPose } from '../three/golfer3d';
-import type { GolferTone } from '../three/golfer3d';
+import type { GolferTone } from '../three/golferPref';
 import { Crowd, type Seat } from '../three/crowd';
 import { disposeTree, ledTexture } from '../three/hound3d';
 import { groundTint, padTint, seatsTint, tintTex, boxUV } from '../three/texKit';
@@ -279,6 +279,8 @@ interface BallAt {
   h: number;
 }
 
+const fract = (v: number) => v - Math.floor(v);
+
 export class PpkWorld {
   root = new THREE.Group();
   sky = '#101a3a';
@@ -320,7 +322,8 @@ export class PpkWorld {
     this.root.add(this.crowd.group);
     // The big screen over the far stand.
     this.screen = new THREE.Mesh(new THREE.PlaneGeometry(20, 20 * (11 / 120)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-    this.screen.position.set(0, 15, Z(POSTS + 22));
+    // Above the uprights' tops, so the ball's flight never crosses it.
+    this.screen.position.set(0, 25, Z(POSTS + 22));
     this.root.add(this.screen);
     this.setScreen('PUNT PASS & KICK');
     // The far end zone: HOUND, or the sponsor's name.
@@ -528,16 +531,19 @@ export class PpkWorld {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.3, 135), pad);
       wall.position.set(side * (HW + 3.8), 0.65, Z(50));
       r.add(wall);
+      // From yard 15 on (the cameras look up the field) and about half the
+      // seats taken, so the crowd stays light on a phone (each person is
+      // a few hundred triangles).
       for (let row = 0; row < rows; row++)
-        for (let y = -12; y < 118; y += 1.25) {
-          if (Math.sin(y * 12.9898 + row * 78.233 + side) * 43758.5453 % 1 > 0.62) continue;
+        for (let y = 15; y < 118; y += 1.5) {
+          if (fract(Math.sin(y * 12.9898 + row * 78.233 + side) * 43758.5453) > 0.55) continue;
           seats.push({ x: side * (HW + 5 + row * STEP), y: RISE * (row + 1), z: Z(y + ((row % 2) * 0.6)), yaw: -side * (Math.PI / 2) });
         }
     }
     stand(60, (row) => ({ x: 0, z: Z(POSTS + 9 + row * STEP), w: 70, d: STEP, rot: 0 }));
     for (let row = 0; row < rows; row++)
-      for (let x = -33; x <= 33; x += 1.25) {
-        if (Math.sin(x * 4.1 + row * 9.7) * 1000 % 1 > 0.6) continue;
+      for (let x = -33; x <= 33; x += 1.4) {
+        if (fract(Math.sin(x * 4.1 + row * 9.7) * 1000) > 0.6) continue;
         seats.push({ x: x + (row % 2) * 0.6, y: RISE * (row + 1), z: Z(POSTS + 9 + row * STEP), yaw: 0 });
       }
     return new Crowd(seats, PERSON * 0.95, 4);
@@ -648,6 +654,7 @@ export class PpkWorld {
   step(dt: number, camera: THREE.PerspectiveCamera, v: PpkView) {
     this.t += dt;
     const now = Date.now();
+    this.aspect = camera.aspect || 0.75;
     this.setSponsor(v.sponsor);
     this.box.visible = v.event === 'punt';
     const key = `${v.event}:${v.choice}:${v.snapAt ?? 0}`;
@@ -712,6 +719,7 @@ export class PpkWorld {
     return { x: ((q.x + 1) / 2) * v.w, y: ((1 - q.y) / 2) * v.h };
   }
 
+  private aspect = 0.75;
   private blobN = 0;
   private blobM = new THREE.Matrix4();
   private put(team: 'us' | 'them', pose: PoseId, x: number, yard: number, yaw: number) {
@@ -1030,7 +1038,14 @@ export class PpkWorld {
       const h = this.heroHand();
       ball = { x: h.x, yard: -h.z, h: h.y };
     }
-    if (v.snapAt && !thrown) cam = { pos: [0, 8, Z(SPOT - 13)], look: [0, 0, Z(SPOT + 22)] };
+    // Reading the field: high and back enough that the quarterback and all
+    // three receivers are on the screen, wider still on a narrow one.
+    // In Swipe mode it's there from before the snap, so it never swings
+    // while you read.
+    if ((v.snapAt || v.swipe) && !thrown) {
+      const k = Math.max(1, Math.min(1.6, 0.75 / this.aspect));
+      cam = { pos: [0, 24 * k, Z(SPOT - 28 * k)], look: [0, 0, Z(SPOT + 16)] };
+    }
     return { ball, cam, flying };
   }
 
