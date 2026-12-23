@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { CaretRightIcon, KeyIcon, MagnifyingGlassIcon, MegaphoneIcon, PersonSimpleHikeIcon } from 'phosphor-react-native';
-import { seeCommunity, useCommunityNew } from './communityNew';
+import { seeCommunity, seeGlobals, useCommunityNew, useGlobalNew } from './communityNew';
 import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/ThemeContext';
@@ -85,8 +85,11 @@ export function JoinTab({
   // Community challenges live here (0434): new ones are flagged on Games and
   // this chip until it's opened.
   const communityNew = useCommunityNew();
+  // New Globals (0481) the same way, on the Games chip.
+  const globalNew = useGlobalNew();
   useEffect(() => {
     if (kind === 'community') seeCommunity();
+    if (kind === 'games') seeGlobals();
   }, [kind]);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -179,7 +182,7 @@ export function JoinTab({
               {KIND_LABEL[k]}
               {n ? ` ${n}` : ''}
             </Text>
-            {k === 'community' && communityNew > 0 && !on && <View style={s.newDot} />}
+            {((k === 'community' && communityNew > 0) || (k === 'games' && globalNew > 0)) && !on && <View style={s.newDot} />}
           </Pressable>
         );
       })}
@@ -315,7 +318,7 @@ export function JoinTab({
       <Section
         key={k}
         kind={color}
-        title={`${title} · ${total}`}
+        title={`${title} · ${total}${k === 'games' && globalNew > 0 && kind !== 'games' ? ` · ${globalNew} new` : ''}`}
         more={kind === 'all' && total > rows.length ? () => setKind(k) : undefined}
         s={s}
       >
