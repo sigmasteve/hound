@@ -14,6 +14,7 @@ import { playSound } from '../celebrate/feedback';
 import { offlineEnabled } from '../offline/offlineConfig';
 import { isNetworkError, reportNetworkFailure } from '../offline/network';
 import { STRETCH_OPEN, STRETCH_OPEN_MAX_MIN, clockMS } from './move';
+import { MusicButtons } from '../components/MusicButtons';
 import { cancelMoveSession, finishMoveSession, getMoveRates, saveSessionOffline, startMoveSession, type MoveFinish } from './moveApi';
 import { MoveFinishView, MoveSavedOffline } from './MoveParts';
 import { StretchHound, useStretchHoundName } from './StretchHound';
@@ -301,6 +302,13 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
                     : 'Counts as stretching, for Move points'}
             </Text>
           </View>
+          <MusicButtons
+            place="stretch"
+            label="YOUR MUSIC"
+            border={withAlpha(colors.amber, 0.35)}
+            bg={withAlpha(colors.text, 0.04)}
+            ink={colors.text}
+          />
           {state && (
             <View style={{ gap: 6 }}>
               <Text style={styles.label}>What you’ve stretched (if you like)</Text>
