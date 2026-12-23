@@ -2784,6 +2784,24 @@ the start to today, members with nothing counting 0 (`rivalry_scores`), so a
   each, lead changes and score cards shared (`admin_rivalry_engagement`,
   `admin_set_rivalry_pushes`). The privacy policy says so.
 
+## App errors
+
+Every JavaScript error on a phone is kept and sent (0479; Steve, Dec 2026, before
+the Jan 1 launch: "Let's build the app crashes work"): a screen that failed to
+draw (ErrorBoundary, 'render'), any other uncaught error ('js') and one that
+closes the app ('fatal'), through `installAppErrorLog` (index.ts, after
+`installCrashCatcher`) and `recordAppError` in `diagnostics/appErrors.ts`. Each
+is written to a file at once (synchronous, so a fatal one lands) with the
+screen (`currentArea` in timeInApp.ts), version and update, and sent on the next
+open (`flushAppErrors` in reportLaunch) to `note_app_errors`: grouped by message
+with numbers and quoted bits taken out (`app_error_fingerprint`), the same one
+again that day a count on its row, 50 rows a person a day, kept 30 days. Admin →
+Overview → Status → App errors (`AppErrorsAdminCard`, `admin_app_errors_overview`:
+most people first, versions, screens, the latest stack, the last ones in; test
+accounts left out). Native crashes never reach JavaScript: those still come from
+the phone's crash files. A new error boundary calls `recordAppError('render', ...)`
+too.
+
 ## Test accounts
 
 Uploading an Android build to Google Play runs its pre-launch report: a

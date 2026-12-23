@@ -117,6 +117,7 @@ import { getPackFunOverview, packFunSummary } from '../packFun/packFunApi';
 import { ClubsAdminCard, clubsSummary } from '../components/ClubsAdminCard';
 import { ClubGamesAdminCard } from '../components/ClubGamesAdminCard';
 import { ServerSpeedAdminCard } from '../components/ServerSpeedAdminCard';
+import { AppErrorsAdminCard, appErrorsSummary } from '../components/AppErrorsAdminCard';
 import { EmailAdminCard, emailSummary } from '../components/EmailAdminCard';
 import { IdeasAdminCard } from '../ideas/IdeasAdminCard';
 import { ideasSummary } from '../ideas/ideasApi';
@@ -586,6 +587,7 @@ export function AdminScreen({
   const [houndClubsLine, setHoundClubsLine] = useState<string | null>(null);
   const [clubGamesLine, setClubGamesLine] = useState<string | null>(null);
   const [serverSpeedLine, setServerSpeedLine] = useState<string | null>(null);
+  const [appErrorsLine, setAppErrorsLine] = useState<string | null>(null);
   const [emailLine, setEmailLine] = useState<string | null>(null);
   const [ideasLine, setIdeasLine] = useState<string | null>(null);
   const [yardLine, setYardLine] = useState<string | null>(null);
@@ -1919,6 +1921,9 @@ export function AdminScreen({
                     <AppVersionsCard />
                   </AdminFold>
                   </View>
+                  <AdminFold title="App errors" summary={appErrorsLine ?? 'What broke on people\u2019s phones, by message and version'} words="crash crashes bug broken something went wrong stack fatal">
+                    <AppErrorsAdminCard onLoaded={(o) => setAppErrorsLine(appErrorsSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Server speed" summary={serverSpeedLine ?? 'How fast the app\u2019s busiest calls are, against before'}>
                     <ServerSpeedAdminCard onChanged={(d) => setServerSpeedLine(serverSpeedSummary(d))} />
                   </AdminFold>

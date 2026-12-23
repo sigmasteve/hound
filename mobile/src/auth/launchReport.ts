@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { appVersionFields, installSourceFields } from '../admin/appVersions';
 import { getPushPermission } from '../notifications/pushPermission';
 import { registerForPushNotifications, touchLastActive } from '../notifications/supabaseNotifications';
+import { flushAppErrors } from '../diagnostics/appErrors';
 
 // Everything an app open tells the server about this person, in one
 // profile update. It used to be five separate writes to the same row
@@ -44,6 +45,8 @@ export async function reportLaunch(userId: string): Promise<void> {
   // step checks can tell them apart. Its own call, like the region.
   const device = phoneDevice();
   if (device) Promise.resolve(supabase.rpc('note_device', { p_device: device })).catch(() => {});
+  // The errors kept since the last open (Admin → Status → App errors, 0479).
+  flushAppErrors().catch(() => {});
   if (permission === 'granted') await registerForPushNotifications(userId).catch(() => {});
 }
 
