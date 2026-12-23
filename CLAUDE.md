@@ -3279,6 +3279,30 @@ Health syncs card shows the asks and iPhones against iPads
 (`admin_health_sync_extra`). iPhone background runs mostly can't read (a locked
 phone, code 6), so a day is mostly what the last open saved.
 
+Syncing while Hound is closed (1.4.1, held until Steve says go; 0479; Steve,
+Dec 2026: "Yes do the syncing while Hound is closed into 1.4.1"; the research
+doc claude.ai/artifact/K1YNQMuy71eTzjDvnefuBh). iPhone: Apple Health wakes
+Hound for new steps and workouts (HealthKit background delivery: the
+@kingstinct plugin's `background: true` in app.json adds the entitlement;
+`background/healthWake.ts`, behind `HAS_HEALTH_WAKE`, iPhone 1.4.1 or later).
+The library keeps the types (`configureBackgroundTypes`, from Main once a
+launch) and registers its observers natively at launch; `listenForHealthWakes`
+(from `defineBackgroundSync`, every start) takes the wake and runs the
+background task's own sync (`syncNow` in backgroundSync.ts, one at a time),
+skipped with Hound on screen or within 5 minutes of the last; iOS holds steps
+to hourly at most and a locked phone still can't be read. Each wake is
+`note_health_sync`'s 'bg_wake'. The Apple Watch sends the steps it reads
+(`StepSender.swift`, one copy in each of `targets/watch` and
+`targets/watch-widget`: the app's refresh and the complications' timeline,
+every 10 minutes at most and only when higher) to `watch_steps`, which only
+raises: today's `daily_step_totals` (with `steps_at`) and today's saved day in
+each running challenge that counts the phone's steps (`watch_steps_kind_ok`,
+the server's `usesDeviceSteps`: change them together); it never makes a
+challenge day the phone hasn't written. The watch's id and secret moved to the
+App Group so the complications can send. Android's background and history
+permissions (above) ship in the same build. Admin → Status → Health syncs shows
+the wakes and the watch's sends (`admin_health_sync_extra`).
+
 Steps you can trust (0475; Steve, Dec 2026: "when Today loads, mock up a way to
 highlight the last time steps or move > 0 was sync'd"; Sync1-6 on the design
 canvas; "reminder at 6pm is ok"). `daily_step_totals.steps_at` is when the phone
@@ -3436,8 +3460,9 @@ gate, never a top-level import):
   and Android's foreground service (Pack Activities). Health Connect's
   declaration in the Play Console needs the writes added.
 
-1.4.0 (Steve, Dec 2026: "Let's build 1.4.0"; app.json says 1.4.0, and
-1.3.0 is in `scripts/also-publish.txt` until the minimum version moves):
+1.4.0 (Steve, Dec 2026: "Let's build 1.4.0"; with 1.4.1's PR app.json says
+1.4.1, and 1.3.0 and 1.4.0 are in `scripts/also-publish.txt` until the minimum
+version moves):
 expo-speech (spoken pace pings, the race plans' coach and the reps coach,
 `HAS_SPEECH`), `UIBackgroundModes` audio in app.json's ios.infoPlist (so the
 pings sound with the phone locked), expo-screen-capture (no screenshots of a

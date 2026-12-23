@@ -76,6 +76,9 @@ final class WatchModel: ObservableObject {
   func refresh() async {
     guard let device = WatchIdentity.deviceId else { return }
     health = await HealthReader.shared.today()
+    // The steps to Hound too (1.4.1), so the boards move while the phone
+    // is locked.
+    await StepSender.send(steps: health.steps)
     do {
       today = try await HoundAPI.rpc("watch_today", ["p_device": device, "p_secret": WatchIdentity.secret, "p_day": localDayKey()], as: WatchToday.self)
       fasting = today?.fasting
