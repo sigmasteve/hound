@@ -13,7 +13,7 @@ delete from public.year_recap_totals where true;
 -- The marathon day, saved short; a day of digging in "Other" workouts, the
 -- 15 minutes inside the 265 (a watch and a WHOOP).
 insert into public.daily_step_totals (user_id, day, steps) values
-  (:'ann', '2026-10-11', 62319), (:'ann', '2026-11-21', 22223);
+  (:'ann', '2026-10-11', 62319), (:'ann', '2026-11-21', 25223);
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, distance_mi, duration_min) values
   (:'ann', 'run-1', 'Running', '2026-10-11 13:23+00', 'apple', 26.2, 231),
   (:'ann', 'dig-1', 'Other', '2026-11-21 12:23+00', 'apple', null, 125),
