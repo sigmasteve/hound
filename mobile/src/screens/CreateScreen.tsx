@@ -1234,7 +1234,7 @@ export function CreateScreen({
   const extSpan = extendedSpan(extLength, extStart, extPickDays);
   const extGoalUnit = Math.max(0, Math.min(99999, Number(extGoalText) || 0));
   const extGoalMi = km ? kmGoal(extGoalUnit) : extGoalUnit;
-  const extYear = extLength === 'next_year' ? extendedYear(extStart) : new Date().getFullYear();
+  const extYear = extSpan.year;
   useEffect(() => {
     if (!extActive) return;
     setMilesEach(true);
@@ -4113,27 +4113,32 @@ export function CreateScreen({
           <View style={styles.huntBlock}>
             {(() => {
               const endsAt = new Date(globalStartsAt.getTime() + (Number(length) || 1) * 86_400_000);
-              const fmt = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+              const fmt = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: extActive ? 'numeric' : undefined });
+              // Extended distance is made at Create's usual length and then
+              // stretched (extendedSetup), so Review shows what it becomes.
+              const firstDay = extActive ? extSpan.first : globalStartsAt;
+              const lastDay = extActive
+                ? new Date(extSpan.first.getFullYear(), extSpan.first.getMonth(), extSpan.first.getDate() + extSpan.days - 1)
+                : new Date(endsAt.getTime() - 86_400_000); // ends_at is the midnight after the last day.
               const rows: [string, string][] = [
                 ['Name', draftName.trim()],
                 ['Game', CHALLENGE_TYPES.find((t) => t.id === draftType)?.name ?? draftType],
-                ['Starts', fmt(globalStartsAt)],
-                // ends_at is the midnight after the last day.
-                ['Last day', fmt(new Date(endsAt.getTime() - 86_400_000))],
+                ['Starts', fmt(firstDay)],
+                ['Last day', fmt(lastDay)],
                 ['Joining closes', effectiveJoinWindow === 'end' ? 'When it ends' : fmt(globalJoinClosesAt)],
               ];
               if (draftType === 'streak') rows.push(['Daily goal', `${dailyGoalSteps.toLocaleString()} steps`]);
               if (draftType === 'distance')
                 rows.push([
-                  milesOnly && milesEach ? 'Each person' : 'Group target',
+                  (milesOnly && milesEach) || extActive ? 'Each person' : 'Group target',
                   distanceGoalUnit === 'miles'
-                    ? fmtDist(distanceGoalMi, { whole: true })
+                    ? fmtDist(extActive ? extGoalMi : distanceGoalMi, { whole: true })
                     : `${distanceGoalSteps.toLocaleString()} steps`,
                 ]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles')
                 rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : milesOnFoot ? 'Walks, runs and hikes' : 'Workouts, rides too']);
               if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${fmtDist(handCap, { whole: km })} a day`]);
-              if (extActive) rows.push(['Extended distance', `${extSpan.label}, ${fmtDist(extGoalMi, { whole: true })} each`]);
+              if (extActive) rows.push(['Extended distance', `${extSpan.days} days`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)
                 rows.push(['Map', courseById(poolCourseId)?.name ?? poolCourseId]);
               else if (worldTour) rows.push(['Map', 'Around the world']);
