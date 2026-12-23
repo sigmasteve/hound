@@ -3528,11 +3528,12 @@ three steps, each a key of a part of Today that reports where it is
 (`tourMark`, or a card's own `onMark` like Your games') and one short line.
 A new account never sees What's new (it's for people who knew Today
 before): its first tour covers every tour there is. It never shows over the
-first tour, You're in, a sheet or a menu, and only one per open (Steve,
-Dec 2026: "Space out to one per open"): after one shows, the next waits
-until Hound comes back to the front or starts again (`whatsNewTurn`,
-`markWhatsNewShown`, `useWhatsNewOpen` in `home/todayGames.ts`); a tour
-waits for its person however long, nothing expires. Admin's card for the change counts
+first tour, You're in, a sheet or a menu, and only one a day, sharing the
+day's slot with Today's pop-ups (`whatsNewTurn`, `markWhatsNewShown` in
+`home/todayGames.ts` over `home/dailySlot.ts`); a tour waits for its person
+however long, nothing expires. The three tab tours (`group: 'tabs'`: the five
+tabs, invites, Together) show as one (`tourFor`, `tabMerged`), so a backlog
+doesn't take three days. Admin's card for the change counts
 it (shown, finished, skipped, covered). The first: `games-2026-12` (Your
 games: who you play and the row that scrolls, hold for the menu, the
 sheet's Unpin, hide and drag), then `rings-2026-12` (hold a Your day ring
@@ -4400,7 +4401,11 @@ Inside the scroll, in order:
      until Tuesday noon, local), else today's Move rank. (Fasting is in
      Your day now, not a tile.)
    - Journey, full width, when you're on one and the extra is on.
-   - Your first week (`home/StarterCard.tsx`, 0282, Steve's mock-up
+   - Your first week is retired (Steve, Dec 2026: "do not need to have the
+     first 3-5 things that pop up that give you bones"): Today no longer asks
+     `my_starter_path`, so nothing starts or pays, and Finish setting up
+     (`GET_STARTED_ON`) is off with it. What follows is how it worked.
+     Your first week (`home/StarterCard.tsx`, 0282, Steve's mock-up
      claude.ai/artifact/KdjJsJ8YK3tvsFXHyn8MMf; one line since 0349: the
      step you're on, a bar a step and its button, tap for the list; and no
      "track your water" offer in Your day while it lasts), right under Your day, for
@@ -4483,9 +4488,21 @@ The You tab is now the Hound tab (`tabs/HoundTab.tsx`; "The five tabs" above).
   of the Goals sheet (hidden for anyone who said they're under 16).
 - Week in review: last week's recap.
 
-Pop-ups (a stop reached on a Journey, a level up, the daily bonus, an
-achievement, a new record, the username ask) are gated to one per
-open; the rest become toasts, at most four queued. A level up that
+One interruption a day (Steve, Dec 2026, for the Jan 1 launch: "limit
+things by days, not open or bringing to the foreground"; he picked "One a
+day, all shared"; `home/dailySlot.ts`): Today's pop-ups, What's new, the
+yard tour and the notifications ask (Today's card and `offerPushAsk`) share
+one slot per person per local day, kept on the phone per account. Pop-ups
+asking together are weighed (`requestPopup`, `PRIORITY`: the year recap, a
+level up, a Hound streak stop, the league result, a Journey stop, the
+notifications ask, the username ask, the moon catch-up); tours and the
+notifications card take it only once those had their chance (`slotLate`). What
+doesn't get it waits for another day, or is a toast (a level up). The daily
+bonus, achievements, new records and the goals' celebration cards are always
+toasts, at most four queued. Not counted: the first day's tour, Health asking
+again, the notices above Today, Needs you, and anything inside a screen the
+person opened (How to play, flyovers). A new pop-up or tour on Today asks the
+slot. A level up that
 reaches a new rank plays its moon form's cut scene first (0264,
 `kennel/MoonScene.tsx`), then the level-up card, as one pop-up; ranks
 reached before the scenes shipped get a one-time "Your hound has changed

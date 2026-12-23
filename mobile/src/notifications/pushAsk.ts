@@ -1,4 +1,5 @@
 import { isFreshStart } from '../onboarding/freshStart';
+import { takeSlot } from '../home/dailySlot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { currentRoute } from '../usage/timeInApp';
@@ -92,6 +93,9 @@ export async function offerPushAsk(place: PushAskPlace, copy: PushAskCopy, delay
     if (!mayAsk(m, place, Date.now(), await lastPushOfferDismissedAt())) return;
     if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
     if (showing || currentRoute() === 'Setup') return;
+    // One interruption a day, shared with Today's pop-ups and tours
+    // (home/dailySlot.ts).
+    if (!takeSlot('push_ask')) return;
     showing = true;
     await write({ ...m, asked: { ...m.asked, [place]: Date.now() }, lastAt: Date.now() });
     notePushAsk(place, 'shown');
