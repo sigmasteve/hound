@@ -3,13 +3,15 @@ import { HoundMark } from '../../brand/HoundMark';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppleLogoIcon, EnvelopeSimpleIcon, FacebookLogoIcon, GoogleLogoIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { AppleLogoIcon, EnvelopeSimpleIcon, FacebookLogoIcon, GoogleLogoIcon, LinkIcon, UsersThreeIcon, XIcon } from 'phosphor-react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Button } from '../../components/Button';
 import { useTheme } from '../../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../../theme/tokens';
 import { useAuth } from '../../auth/AuthContext';
 import type { AuthProviderId } from '../../auth/types';
 import { getPendingTeam, onPendingTeam, rivalryHex, type PendingTeam } from '../../rivalries/rivalriesApi';
+import { dropInvite, getPendingInvite, keepInvite, onPendingInvite, type PendingInvite } from '../../invites/pendingInvite';
 
 type Busy = Exclude<AuthProviderId, 'email'> | null;
 
@@ -40,6 +42,26 @@ export function WelcomeScreen({
   // A team code entered before signing in: it's used as soon as they're in.
   const [team, setTeam] = useState<PendingTeam>(getPendingTeam());
   useEffect(() => onPendingTeam(setTeam), []);
+  // An invite pasted here, or a friend's, challenge's or club's link tapped
+  // signed out (0484): used the moment they're in.
+  const [invite, setInvite] = useState<PendingInvite | null>(getPendingInvite());
+  useEffect(() => onPendingInvite(setInvite), []);
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const [pasting, setPasting] = useState(false);
+  const takePaste = async (text: string | null | undefined) => {
+    setPasteNote(null);
+    setPasting(true);
+    try {
+      const r = await keepInvite(text ?? '', 'paste');
+      if (r === 'none') setPasteNote('That isn’t a Hound invite. Copy the link from your invite, then tap Paste.');
+      if (r === 'dead') setPasteNote('That invite doesn’t work any more. Ask whoever sent it for a new one.');
+    } finally {
+      setPasting(false);
+    }
+  };
+  // iPhone (iOS 16+): Apple's own Paste button, which reads the clipboard
+  // with no "Allow Paste" question. Elsewhere our button reads it.
+  const nativePaste = Platform.OS === 'ios' && Clipboard.isPasteButtonAvailable;
 
   const runProvider = async (provider: Busy, action: () => Promise<void>) => {
     setError(null);
@@ -72,6 +94,24 @@ export function WelcomeScreen({
           <Text style={styles.teamText}>
             Sign in to join <Text style={{ fontFamily: font.headingSemibold }}>{team.side}</Text> for {team.rivalry}
           </Text>
+        </View>
+      ) : invite ? (
+        <View style={styles.invite}>
+          <LinkIcon size={18} color={colors.accent} weight="bold" />
+          <Text style={styles.teamText}>
+            {invite.kind === 'friend' ? (
+              <>
+                <Text style={{ fontFamily: font.headingSemibold }}>{invite.name ?? 'A friend'}</Text> invited you. Sign in to be friends.
+              </>
+            ) : (
+              <>
+                Sign in to join <Text style={{ fontFamily: font.headingSemibold }}>{invite.name ?? (invite.kind === 'club' ? 'the club' : 'the challenge')}</Text>
+              </>
+            )}
+          </Text>
+          <Pressable onPress={() => void dropInvite()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Not my invite">
+            <XIcon size={16} color={withAlpha(colors.text, 0.5)} />
+          </Pressable>
         </View>
       ) : null}
 
@@ -126,7 +166,39 @@ export function WelcomeScreen({
 
       {error && <Text style={styles.error}>{error}</Text>}
 
-      {onTeamCode && !team ? (
+      {!team && !invite ? (
+        <View style={styles.codeCard}>
+          <LinkIcon size={20} color={colors.accent} weight="bold" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.codeTitle}>Got an invite?</Text>
+            <Text style={styles.codeLine}>{pasteNote ?? 'Copied a friend’s or a game’s link? Paste it here.'}</Text>
+          </View>
+          {nativePaste ? (
+            <Clipboard.ClipboardPasteButton
+              acceptedContentTypes={['plain-text']}
+              displayMode="labelOnly"
+              cornerStyle="capsule"
+              backgroundColor={colors.accent}
+              foregroundColor={colors.bg}
+              style={styles.pasteNative}
+              onPress={(d) => void takePaste(d.type === 'text' ? d.text : null)}
+            />
+          ) : (
+            <Button
+              label={pasting ? '…' : 'Paste'}
+              small
+              disabled={pasting}
+              onPress={() => {
+                Clipboard.getStringAsync()
+                  .then(takePaste)
+                  .catch(() => setPasteNote('Couldn’t read what you copied. Try again.'));
+              }}
+            />
+          )}
+        </View>
+      ) : null}
+
+      {onTeamCode && !team && !invite ? (
         <Pressable onPress={onTeamCode} style={styles.codeCard} accessibilityRole="button" accessibilityLabel="Got a team code?">
           <UsersThreeIcon size={20} color={colors.accent} weight="bold" />
           <View style={{ flex: 1 }}>
@@ -209,6 +281,8 @@ function makeStyles(colors: Palette) {
       padding: 14,
       backgroundColor: withAlpha(colors.accent, 0.06),
     },
+    invite: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: colors.accent, borderRadius: 14, padding: 12 },
+    pasteNative: { width: 84, height: 34 },
     codeTitle: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
     codeLine: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     codeGo: { fontSize: 20, color: colors.accent },

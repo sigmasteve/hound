@@ -229,6 +229,7 @@ import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
 import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
 import { PushAskAdminCard } from '../components/PushAskAdminCard';
 import { InviteFlagsAdminCard, inviteFlagsSummary } from '../components/InviteFlagsAdminCard';
+import { PasteInviteAdminCard, pasteInviteSummary } from '../components/PasteInviteAdminCard';
 import { DailyReasonsAdminCard } from '../components/DailyReasonsAdminCard';
 import { SponsorsCard } from '../components/SponsorsCard';
 import { dailyReasonsSummary } from '../rank/moveBoardApi';
@@ -610,6 +611,7 @@ export function AdminScreen({
   const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
   const [pushAskLine, setPushAskLine] = useState<string | null>(null);
   const [inviteFlagsLine, setInviteFlagsLine] = useState<string | null>(null);
+  const [pasteInviteLine, setPasteInviteLine] = useState<string | null>(null);
   const [dailyReasonsLine, setDailyReasonsLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
@@ -2002,6 +2004,13 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Invites and joining" summary={inviteFlagsLine ?? 'Needs you on Today, the Games count, club flags'}>
                     <InviteFlagsAdminCard onChanged={(o) => setInviteFlagsLine(inviteFlagsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold
+                    title="Invites that survive the install"
+                    summary={pasteInviteLine ?? 'Pasted on the welcome screen, or a link tapped signed out'}
+                    words="paste invite link clipboard sign up fast lane connected"
+                  >
+                    <PasteInviteAdminCard onLoaded={(d) => setPasteInviteLine(pasteInviteSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Push reach" summary="Who pushes can reach">
                     <PushReachCard />

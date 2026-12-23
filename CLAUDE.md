@@ -2851,6 +2851,26 @@ the start to today, members with nothing counting 0 (`rivalry_scores`), so a
   each, lead changes and score cards shared (`admin_rivalry_engagement`,
   `admin_set_rivalry_pushes`). The privacy policy says so.
 
+## Invites that survive the install
+
+An invite reaches a new account (0484; Steve, Dec 2026, for the Jan 1 launch:
+"anything else that can get someone to be connected in under 30 seconds").
+The website's friend, challenge and club pages copy their own link when a
+store button is tapped (`copyInviteOnStoreTap` in `site/open-app.js`, said on
+the page first), the welcome screen's "Got an invite?" pastes it (Apple's
+`ClipboardPasteButton` on iOS 16+, so no Allow Paste question, else
+`Clipboard.getStringAsync`), and a /f/ or /c/ link tapped signed out is kept
+the same way (`useChallengeCodeLinks`' `signedOut`): `invites/pendingInvite.ts`
+reads it (`inviteFrom`), shows who or what from the signed-out previews
+(`friend_code_owner_name`, `community_code_public`, `club_code_public`) and
+keeps it on the phone. Signed in, RootNavigator uses it (`redeemInvite`, after
+the rivalry's `redeemPending`): the friend added, the challenge or club joined
+with the usual calls, and a new account takes the team's fast lane (Health and
+a username; the wizard's `invite`), then lands on the challenge, the club or
+Today. Never matched any other way (no network or phone signals: Apple's
+rules). Admin → Overview → Status → Invites that survive the install
+(`note_paste_invite`, `admin_paste_invite_overview`).
+
 ## App errors
 
 Every JavaScript error on a phone is kept and sent (0479; Steve, Dec 2026, before

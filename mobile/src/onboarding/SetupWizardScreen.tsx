@@ -86,11 +86,15 @@ type StepId = 'health' | 'about' | 'uses' | 'jump' | 'push' | 'hound' | 'team';
 export function SetupWizardScreen({
   resume = false,
   rivalryId,
+  invite,
   onFinish,
 }: {
   resume?: boolean;
   // The team a code or an invite put them on: the fast lane.
   rivalryId?: string;
+  // An invite pasted or tapped before signing in, already used (0484): the
+  // same fast lane, then the game, the club or Today.
+  invite?: { kind: 'friend' | 'challenge' | 'club'; id: string | null; name: string | null };
   // Unused since daily goals moved to Today; kept so callers needn't change.
   onOpenGoals?: () => void;
   // Unused since Jump in only offers challenges open to everyone.
@@ -116,6 +120,17 @@ export function SetupWizardScreen({
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (invite) {
+        const [auth, welcome] = await Promise.all([health.getAuthorizationStatus().catch(() => null), getWelcome()]);
+        if (cancelled) return;
+        // Steps & workouts and Games with friends: what an invite is for.
+        if (!(welcome?.uses ?? []).length) saveMyUses([...STEPS_GROUP, 'friends']).catch(() => {});
+        const steps: StepId[] = [];
+        if (auth !== 'authorized') steps.push('health');
+        if (!user?.username || user?.needsName) steps.push('about');
+        setPlan(steps);
+        return;
+      }
       if (rivalryId) {
         const [auth, welcome, st] = await Promise.all([
           health.getAuthorizationStatus().catch(() => null),
@@ -251,6 +266,21 @@ export function SetupWizardScreen({
           <View style={[styles.teamDot, { backgroundColor: rivalryHex(team.color) }]} />
           <Text style={styles.teamText} numberOfLines={1}>
             You’re on <Text style={{ fontFamily: font.headingSemibold }}>{team.side}</Text> · {team.rivalry}
+          </Text>
+        </View>
+      ) : invite ? (
+        <View style={[styles.teamStrip, { borderColor: colors.accent }]}>
+          <View style={[styles.teamDot, { backgroundColor: colors.accent }]} />
+          <Text style={styles.teamText} numberOfLines={1}>
+            {invite.kind === 'friend' ? (
+              <>
+                You and <Text style={{ fontFamily: font.headingSemibold }}>{invite.name ?? 'your friend'}</Text> are friends
+              </>
+            ) : (
+              <>
+                You’re in <Text style={{ fontFamily: font.headingSemibold }}>{invite.name ?? (invite.kind === 'club' ? 'the club' : 'the challenge')}</Text>
+              </>
+            )}
           </Text>
         </View>
       ) : null}

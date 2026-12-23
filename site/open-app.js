@@ -69,7 +69,24 @@
     });
   }
 
+  // Getting Hound from an invite (Dec 2026, "Connected in 30 seconds"): a
+  // tap on a store button inside `box` copies the invite's link, so Hound's
+  // first screen can paste it (Paste invite) and the invite survives the
+  // install. The page says so before the tap. Only the link is copied: no
+  // code is matched to the phone any other way.
+  function copyInviteOnStoreTap(box, path) {
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a') : null;
+      if (!a || !/apps\.apple\.com|play\.google\.com|\/get\b/.test(a.href)) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(location.origin + '/' + path).catch(function () {});
+      }
+    });
+  }
+
   window.HoundOpen = {
+    copyInviteOnStoreTap: copyInviteOnStoreTap,
     inApp: inApp,
     isIOS: isIOS,
     isAndroid: isAndroid,
