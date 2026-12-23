@@ -2945,6 +2945,11 @@ of the same activity counts once. Nothing else changes: `daily_step_totals`,
 Move points, challenges, leagues and Bones keep their numbers. Health's steps
 go back to the day the person joined (`year_recap_config.steps_from_join`; off,
 the whole year).
+The recap counts through yesterday (Steve, Dec 2026: a card shared on the 26th
+and an open on the 29th disagreed with nothing saying why): the app asks
+`my_year_recap` for yesterday, so a day is never half counted, and each page
+and the card say "Through Dec 25" (`throughText`; "All of 2026" once Dec 31 is
+in).
 For 2027, move the config's year and dates on.
 
 ## One Hound streak

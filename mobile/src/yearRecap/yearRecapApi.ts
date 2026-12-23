@@ -14,6 +14,11 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 }
 const num = (v: unknown) => Number(v ?? 0) || 0;
 const today = () => localDayKey(new Date());
+const yesterday = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return localDayKey(d);
+};
 
 export interface YearRecapState {
   on: boolean;
@@ -130,7 +135,10 @@ function parse(r: Record<string, any>): YearRecap {
 }
 
 export async function getMyYearRecap(): Promise<YearRecap> {
-  return parse(await rpc<Record<string, any>>('my_year_recap', { p_local_date: today() }));
+  // Counted through yesterday (Steve, Dec 2026), so a day is never half
+  // counted and a card shared on the 26th says what it covers: the server
+  // builds it through p_local_date and keeps it for that day.
+  return parse(await rpc<Record<string, any>>('my_year_recap', { p_local_date: yesterday() }));
 }
 
 export type YearRecapAction =
