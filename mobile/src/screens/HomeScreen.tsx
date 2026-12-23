@@ -328,6 +328,7 @@ import { refreshSnackNudges } from '../move/snackNudges';
 import { useMyUses } from '../onboarding/myUses';
 import { declineFastPack, endFast, getFastingWaiting, getMyFasting, noteStreak, startFast, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
 import { RingHoldMenu, type RingAction } from '../home/RingHoldMenu';
+import { noteStretch } from '../move/stretchApi';
 import type { RingKind } from '../home/YourDayCard';
 import { useActiveRecording } from '../record/useActiveRecording';
 import { PLANS, planLabel as fastPlanLabel } from '../fasting/fasting';
@@ -1163,6 +1164,9 @@ export function HomeScreen({
         return onOpenAction(['Record', undefined]);
       case 'reps':
         return onOpenAction(['Reps', undefined]);
+      case 'stretch':
+        noteStretch('ring_tap');
+        return onOpenAction(['Move', { stretch: true }]);
       case 'log':
         return onOpenAction(['Move', { log: true }]);
       case 'move':

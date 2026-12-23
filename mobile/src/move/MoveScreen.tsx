@@ -21,7 +21,10 @@ import { LogWorkoutSheet } from '../workouts/LogWorkoutSheet';
 import { invalidateLoggedSamples } from '../workouts/loggedWorkouts';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { ACTIVITY_LABEL, ROUTINES, TEMPLATES, fmtPts, isStrength, routineById, routineMinutes } from './move';
+import { ACTIVITY_LABEL, ROUTINES, STRETCHES, STRETCH_OPEN, TEMPLATES, fmtPts, isStrength, isStretchRoutine, recoverPick, routineById, routineMinutes } from './move';
+import { getOpenStretch } from './MoveStretchOpenScreen';
+import { noteStretch } from './stretchApi';
+import { StretchHound, useStretchHoundName } from './StretchHound';
 import { emptyMove, getMoveHrConfig, getMyMove, setStrengthTarget, type MoveItem, type MyMove } from './moveApi';
 import { offlineEnabled } from '../offline/offlineConfig';
 import { isNetworkError } from '../offline/network';
@@ -84,6 +87,7 @@ export function MoveScreen({
   onPastRecordings,
   onTrain,
   openLog = false,
+  openStretch = false,
   embedded = false,
   footer,
 }: {
@@ -102,6 +106,8 @@ export function MoveScreen({
   onTrain?: () => void;
   // Opened from a widget's "Log activity" (1.3.0): the log sheet first.
   openLog?: boolean;
+  // From the Move ring's hold menu (Recover): the session sheet, on Recover.
+  openStretch?: boolean;
   // On the Move tab (tabs/MoveTab.tsx): no Back row (the tab bar and the
   // top bar are there), and the tab's own rows under the list.
   embedded?: boolean;
@@ -167,7 +173,22 @@ export function MoveScreen({
   const [error, setError] = useState<string | null>(null);
   // Offline, with no copy of today's numbers kept yet.
   const [noCopy, setNoCopy] = useState(false);
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [sheet, setSheet] = useState<Sheet>(openStretch ? 'routine' : null);
+  // Start a session's two sides (Recover, Dec 2026): stretching first.
+  const [sessionSide, setSessionSide] = useState<'recover' | 'strength'>('recover');
+  const [stretchGoing, setStretchGoing] = useState(false);
+  const houndName = useStretchHoundName();
+  useEffect(() => {
+    if (openStretch) {
+      setSessionSide('recover');
+      setSheet('routine');
+    }
+  }, [openStretch]);
+  useEffect(() => {
+    if (sheet !== 'routine') return;
+    getOpenStretch().then((x) => setStretchGoing(!!x));
+    noteStretch('sheet');
+  }, [sheet]);
   const [logOpen, setLogOpen] = useState(openLog);
   useEffect(() => {
     if (openLog) setLogOpen(true);
@@ -502,7 +523,7 @@ export function MoveScreen({
                   </View>
                 );
               })}
-              {items.length === 0 && <Text style={[styles.small, { paddingVertical: 10 }]}>No workouts yet today. Start a routine or log one below.</Text>}
+              {items.length === 0 && <Text style={[styles.small, { paddingVertical: 10 }]}>No workouts yet today. Start a session or log one below.</Text>}
             </View>
 
             <View style={{ gap: 4, paddingHorizontal: 4 }}>
@@ -562,7 +583,7 @@ export function MoveScreen({
         <View style={styles.pinned}>
           <Pressable style={styles.act} onPress={() => setSheet('routine')} accessibilityRole="button">
             <PlayIcon size={20} color={colors.accentActive} weight="fill" />
-            <Text style={styles.actText}>Start a routine</Text>
+            <Text style={styles.actText}>Start a session</Text>
           </Pressable>
           <Pressable style={styles.act} onPress={() => setSheet('strength')} accessibilityRole="button">
             <BarbellIcon size={20} color={colors.accentActive} weight="bold" />
@@ -576,53 +597,83 @@ export function MoveScreen({
       )}
 
       {sheet === 'routine' && (
-        <TileSheet title="Start a routine" onClose={() => setSheet(null)}>
-          {/* Move together (0275): the same routine with friends. */}
+        <TileSheet title="Start a session" onClose={() => setSheet(null)}>
           <View style={styles.tseg}>
-            {[false, true].map((t) => (
+            {(['recover', 'strength'] as const).map((t) => (
               <Pressable
-                key={String(t)}
-                style={[styles.tsegBtn, together === t && styles.tsegOn]}
-                onPress={() => setTogether(t)}
+                key={t}
+                style={[styles.tsegBtn, sessionSide === t && styles.tsegOn]}
+                onPress={() => setSessionSide(t)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: together === t }}
+                accessibilityState={{ selected: sessionSide === t }}
               >
-                {t && <UsersThreeIcon size={15} color={together ? '#fff' : colors.accentActive} weight="fill" />}
-                <Text style={[styles.tsegText, together === t && { color: '#fff' }]}>{t ? 'With friends' : 'Just me'}</Text>
+                <Text style={[styles.tsegText, sessionSide === t && { color: '#fff' }]}>{t === 'recover' ? 'Recover' : 'Strength'}</Text>
               </Pressable>
             ))}
           </View>
-          {together && (
-            <Text style={styles.small}>
-              Pick a routine, then who. Each of you does it on your own phone; when everyone who joins finishes, you each get Bones.
-            </Text>
-          )}
-          {ROUTINES.map((r) => (
-            <Pressable
-              key={r.id}
-              style={styles.pick}
-              onPress={() => {
-                if (together) {
-                  setTogetherRoutine(r.id);
-                  setSheet('friends');
-                  return;
-                }
+          {sessionSide === 'recover' ? (
+            <RecoverSide
+              styles={styles}
+              colors={colors}
+              houndName={houndName}
+              going={stretchGoing}
+              pick={recoverPick(me?.items ?? [])}
+              onStart={(id, fromPick) => {
+                if (fromPick) noteStretch('pick_tap', id);
                 setSheet(null);
-                onStartRoutine(r.id);
+                onStartRoutine(id);
               }}
-              accessibilityRole="button"
-            >
-              <ActivityIcon activity={r.id.startsWith('stretch') ? 'stretching' : 'strength_light'} size={38} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.strong}>{r.name}</Text>
-                <Text style={styles.small}>
-                  {r.gear} · {r.moves.length} moves{r.rounds > 1 ? ` × ${r.rounds}` : ''} · {r.workSec} s on, {r.restSec} s rest
-                </Text>
-              </View>
-              <Text style={styles.small}>{routineMinutes(r)} min</Text>
-            </Pressable>
-          ))}
-          <Text style={styles.small}>Hound times it, so it counts in full: ✓ Timed.</Text>
+            />
+          ) : (
+            <>
+            {/* Move together (0275): the same routine with friends. */}
+            <View style={styles.tseg}>
+              {[false, true].map((t) => (
+                <Pressable
+                  key={String(t)}
+                  style={[styles.tsegBtn, together === t && styles.tsegOn]}
+                  onPress={() => setTogether(t)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: together === t }}
+                >
+                  {t && <UsersThreeIcon size={15} color={together ? '#fff' : colors.accentActive} weight="fill" />}
+                  <Text style={[styles.tsegText, together === t && { color: '#fff' }]}>{t ? 'With friends' : 'Just me'}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {together && (
+              <Text style={styles.small}>
+                Pick a routine, then who. Each of you does it on your own phone; when everyone who joins finishes, you each get Bones.
+              </Text>
+            )}
+            {ROUTINES.filter((r) => !isStretchRoutine(r.id)).map((r) => (
+              <Pressable
+                key={r.id}
+                style={styles.pick}
+                onPress={() => {
+                  if (together) {
+                    setTogetherRoutine(r.id);
+                    setSheet('friends');
+                    return;
+                  }
+                  setSheet(null);
+                  onStartRoutine(r.id);
+                }}
+                accessibilityRole="button"
+              >
+                <ActivityIcon activity={r.id.startsWith('stretch') ? 'stretching' : 'strength_light'} size={38} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.strong}>{r.name}</Text>
+                  <Text style={styles.small}>
+                    {r.gear} · {r.moves.length} moves{r.rounds > 1 ? ` × ${r.rounds}` : ''} · {r.workSec} s on, {r.restSec} s rest
+                  </Text>
+                </View>
+                <Text style={styles.small}>{routineMinutes(r)} min</Text>
+              </Pressable>
+            ))}
+              <Text style={styles.small}>Hound times it, so it counts in full: ✓ Timed.</Text>
+            </>
+          )}
         </TileSheet>
       )}
       {sheet === 'friends' && (
@@ -860,4 +911,77 @@ function makeStyles(colors: Palette) {
     segOn: { backgroundColor: colors.surface },
     segText: { fontSize: 15, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
   });
+}
+
+// Start a session → Recover (C1 and C11 on the design canvas): what to
+// stretch now, picked from your last workout or the time of day, with Just
+// stretch beside it; then every stretch by who it's for.
+function RecoverSide({
+  styles,
+  colors,
+  houndName,
+  going,
+  pick,
+  onStart,
+}: {
+  styles: ReturnType<typeof makeStyles>;
+  colors: Palette;
+  houndName: string;
+  going: boolean;
+  pick: { routineId: string; why: string };
+  onStart: (routineId: string, fromPick?: boolean) => void;
+}) {
+  const r = routineById(pick.routineId);
+  useEffect(() => {
+    noteStretch('pick_seen', pick.routineId);
+  }, [pick.routineId]);
+  const daily = ['wake', 'bed', 'rest'];
+  const list = [...STRETCHES.filter((x) => !daily.includes(x.for)), ...STRETCHES.filter((x) => daily.includes(x.for))];
+  const desk = routineById('stretch5');
+  return (
+    <View style={{ gap: 10 }}>
+      {going && (
+        <Pressable style={[styles.pick, { borderBottomColor: colors.amber }]} onPress={() => onStart(STRETCH_OPEN)} accessibilityRole="button">
+          <ActivityIcon activity="stretching" size={38} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.strong}>Your stretch is going</Text>
+            <Text style={styles.small}>Just stretch · open it to finish</Text>
+          </View>
+          <Text style={[styles.strong, { color: colors.amber }]}>Open</Text>
+        </Pressable>
+      )}
+      {r && (
+        <View style={{ borderRadius: 16, padding: 12, gap: 10, backgroundColor: withAlpha(colors.amber, 0.1), borderWidth: 1, borderColor: withAlpha(colors.amber, 0.35) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <StretchHound size={78} mat={withAlpha(colors.amber, 0.4)} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.small, { color: colors.amber, fontFamily: font.headingSemibold, letterSpacing: 0.5 }]}>{pick.why.toUpperCase()}</Text>
+              <Text style={styles.strong}>{r.name}</Text>
+              <Text style={styles.small}>
+                {'parts' in r ? `${(r as { parts: string }).parts} · ` : ''}
+                {routineMinutes(r)} min
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button label="Just stretch" style={{ flex: 1 }} onPress={() => onStart(STRETCH_OPEN)} />
+            <Button label={`Start with ${houndName}`} variant="primary" style={{ flex: 1.4 }} onPress={() => onStart(r.id, true)} />
+          </View>
+        </View>
+      )}
+      {[...list, ...(desk ? [desk] : [])].map((x) => (
+        <Pressable key={x.id} style={styles.pick} onPress={() => onStart(x.id)} accessibilityRole="button">
+          <ActivityIcon activity="stretching" size={38} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.strong}>{x.name}</Text>
+            <Text style={styles.small} numberOfLines={1}>
+              {'parts' in x ? (x as { parts: string }).parts : `${x.gear} · ${x.moves.length} stretches`}
+            </Text>
+          </View>
+          <Text style={styles.small}>{routineMinutes(x)} min</Text>
+        </Pressable>
+      ))}
+      <Text style={styles.small}>Stretching earns Move points by the minute, and Hound times it: ✓ Timed. Just stretch counts its first hour.</Text>
+    </View>
+  );
 }

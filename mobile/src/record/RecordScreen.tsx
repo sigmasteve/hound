@@ -1,3 +1,6 @@
+import { coolDownFor, routineById, routineMinutes } from '../move/move';
+import { StretchHound, useStretchHoundName } from '../move/StretchHound';
+import { noteStretch } from '../move/stretchApi';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,7 +59,7 @@ const kindName = (k: RecordKind) => KINDS.find((x) => x.kind === k)?.name ?? 'Wa
 const DOING: Record<RecordKind, string> = { walk: 'Walking', run: 'Running', hike: 'Hiking', ride: 'Riding' };
 const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
 
-export function RecordScreen({ onBack }: { onBack: () => void }) {
+export function RecordScreen({ onBack, onCoolDown }: { onBack: () => void; onCoolDown?: (routineId: string) => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const health = useHealthProvider();
@@ -68,7 +71,7 @@ export function RecordScreen({ onBack }: { onBack: () => void }) {
     return onRecording(setActive);
   }, []);
 
-  if (done) return <Summary styles={styles} colors={colors} done={done} onDone={onBack} />;
+  if (done) return <Summary styles={styles} colors={colors} done={done} onDone={onBack} onCoolDown={onCoolDown} />;
   if (active === undefined)
     return (
       <SafeAreaView style={styles.root}>
@@ -433,7 +436,14 @@ function Stat({ styles, label, value, unit }: { styles: Styles; label: string; v
   );
 }
 
-function Summary({ styles, colors, done, onDone }: P & { done: FinishedRecording; onDone: () => void }) {
+function Summary({ styles, colors, done, onDone, onCoolDown }: P & { done: FinishedRecording; onDone: () => void; onCoolDown?: (routineId: string) => void }) {
+  // A cool-down for what you just did (Recover, C5 on the design canvas).
+  const coolId = coolDownFor(done.kind);
+  const cool = routineById(coolId);
+  const houndName = useStretchHoundName();
+  useEffect(() => {
+    if (onCoolDown) noteStretch('record_seen', coolId);
+  }, [onCoolDown, coolId]);
   const km = unitShort() === 'km';
   const splits = mileSplits(done.points, done.segStarts, km ? 1000 : 1609.344);
   const slowest = Math.max(1, ...splits);
@@ -488,6 +498,25 @@ function Summary({ styles, colors, done, onDone }: P & { done: FinishedRecording
             </View>
           )}
         </View>
+        {onCoolDown && cool && (
+          <Pressable
+            style={[styles.cardRow, { borderWidth: 1, borderColor: withAlpha(colors.amber, 0.4), backgroundColor: withAlpha(colors.amber, 0.1) }]}
+            onPress={() => {
+              noteStretch('record_tap', coolId);
+              onCoolDown(coolId);
+            }}
+            accessibilityRole="button"
+          >
+            <StretchHound size={64} mat={withAlpha(colors.amber, 0.4)} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.strong}>Cool down with {houndName}</Text>
+              <Text style={styles.small}>
+                {cool.short}’ stretch · {routineMinutes(cool)} min
+              </Text>
+            </View>
+            <Text style={[styles.strong, { color: colors.amber }]}>Start</Text>
+          </Pressable>
+        )}
         <View style={styles.card}>
           <View style={styles.cardRow0}>
             <CheckIcon size={18} color={colors.green} weight="bold" />

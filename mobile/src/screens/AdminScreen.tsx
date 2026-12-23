@@ -68,6 +68,7 @@ import { GoalsAdminCard } from '../components/GoalsAdminCard';
 import { WaterAdminCard } from '../components/WaterAdminCard';
 import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
 import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
+import { StretchAdminCard, stretchAdminLine } from '../components/StretchAdminCard';
 import { RaceAdminCard, raceSummary } from '../components/RaceAdminCard';
 import { RaceCheckAdminCard, raceCheckSummary } from '../components/RaceCheckAdminCard';
 import { RivalriesAdminCard, rivalriesSummary } from '../components/RivalriesAdminCard';
@@ -478,6 +479,7 @@ export function AdminScreen({
   const [waterSummary, setWaterSummary] = useState<string | null>(null);
   const [breathlessLine, setBreathlessLine] = useState<string | null>(null);
   const [recordLine, setRecordLine] = useState<string | null>(null);
+  const [stretchLine, setStretchLine] = useState<string | null>(null);
   const [raceLine, setRaceLine] = useState<string | null>(null);
   const [raceCheckLine, setRaceCheckLine] = useState<string | null>(null);
   const [rivalriesLine, setRivalriesLine] = useState<string | null>(null);
@@ -2151,6 +2153,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Record & reps" summary={recordLine ?? 'Walks, runs, hikes and rides, and counted reps'}>
                     <RecordRepsAdminCard onLoaded={(d) => setRecordLine(recordRepsSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Recover" summary={stretchLine ?? 'Stretching: by sport, Just stretch, cool-downs'} words="stretch stretching recovery cool down mobility">
+                    <StretchAdminCard onLoaded={(d) => setStretchLine(stretchAdminLine(d))} />
                   </AdminFold>
                   <AdminFold title="Training for a race" summary={raceLine ?? 'Race plans, their runs, finishers and club race groups'}>
                     <RaceAdminCard onLoaded={(d) => setRaceLine(raceSummary(d))} />

@@ -185,7 +185,7 @@ const SOUND: Record<NonNullable<CoachSay['sound']>, CelebrateSound> = { yip: 're
 // is still being said, so the voice never falls behind the reps. Hound's
 // sound setting turns it off with every other sound.
 let spokeUntil = 0;
-function speakLine(text: string, big: boolean) {
+export function speakLine(text: string, big: boolean) {
   if (!HAS_SPEECH) return;
   const now = Date.now();
   if (!big && now < spokeUntil) return;

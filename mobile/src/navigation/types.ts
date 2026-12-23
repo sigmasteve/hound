@@ -137,7 +137,7 @@ export type RootStackParamList = {
   Reps: undefined;
   // Move points (0270): the hub, a guided routine, a strength log.
   // log: open Log an activity straight away (a widget's link, 1.3.0).
-  Move: { log?: boolean } | undefined;
+  Move: { log?: boolean; stretch?: boolean } | undefined;
   // packId: part of a Move together pack (0275).
   MoveRoutine: { routineId: string; packId?: string };
   // Movement snacks and Move together (0275).
