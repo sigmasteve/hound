@@ -296,9 +296,14 @@ export function ShareCard({
               <Text style={styles.headline} numberOfLines={1}>
                 {content.title}
               </Text>
-              {content.since || content.through ? (
+              {content.since ? (
                 <Text style={styles.line} numberOfLines={1}>
-                  {[content.since, content.through].filter(Boolean).join(' · ')}
+                  {content.since}
+                </Text>
+              ) : null}
+              {content.through ? (
+                <Text style={styles.line} numberOfLines={1}>
+                  {content.through}
                 </Text>
               ) : null}
             </View>

@@ -86,14 +86,19 @@ function gameName(kind: string): string {
 
 // Every stat that can go on the card, in the order the chips show them;
 // only the ones you have.
+// On the card, a number under a million is written in full (85,827, not 86K).
+function cardNum(n: number): string {
+  return n >= 1e6 ? short(n) : Math.round(n).toLocaleString();
+}
+
 function cardStats(r: YearRecap): { key: StatKey; v: string; l: string }[] {
   const out: { key: StatKey; v: string; l: string }[] = [];
-  if (r.total > 0) out.push({ key: 'move', v: short(r.total), l: 'Move points' });
+  if (r.total > 0) out.push({ key: 'move', v: cardNum(r.total), l: 'Move points' });
   if (r.miles > 0) out.push({ key: 'miles', v: fmtDist(r.miles, { whole: true }), l: 'on foot' });
   if (r.games > 0) out.push({ key: 'games', v: String(r.games), l: r.gold > 0 ? `games · ${r.gold} ${r.gold === 1 ? 'win' : 'wins'}` : 'games played' });
   if (r.fasting) out.push({ key: 'fasting', v: `${r.fasting.hours.toLocaleString()} h`, l: 'fasted' });
-  if (r.bestDay) out.push({ key: 'best', v: short(r.bestDay.total), l: `best day · ${dayText(r.bestDay.day)}` });
-  if (r.fetch) out.push({ key: 'fetch', v: short(r.fetch.best), l: 'Fetch Trail best' });
+  if (r.bestDay) out.push({ key: 'best', v: cardNum(r.bestDay.total), l: `best day · ${dayText(r.bestDay.day)}` });
+  if (r.fetch) out.push({ key: 'fetch', v: cardNum(r.fetch.best), l: 'Fetch Trail best' });
   if (r.friends > 0) out.push({ key: 'friends', v: String(r.friends), l: r.friends === 1 ? 'friend on Hound' : 'friends on Hound' });
   if (r.activeDays > 0) out.push({ key: 'days', v: String(r.activeDays), l: 'days I moved' });
   return out;
@@ -151,7 +156,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
         kind: 'year',
         year: r.year,
         title: title(r),
-        since: r.firstYear && r.joined ? `${r.hound.name} and me, on Hound since ${MONTH_NAMES[Number(r.joined.slice(5, 7)) - 1]}` : `${r.hound.name} and me`,
+        since: r.firstYear && r.joined ? `${r.hound.name} and me, on Hound since ${MONTH_NAMES[Number(r.joined.slice(5, 7)) - 1].slice(0, 3)}` : `${r.hound.name} and me`,
         through: throughText(r),
         stats: stats.filter((s) => chosen.includes(s.key)),
         months: r.months,
