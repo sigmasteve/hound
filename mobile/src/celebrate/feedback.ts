@@ -27,7 +27,9 @@ export type CelebrateSound =
   | 'pinballBumper'
   | 'pinballRamp'
   | 'pinballDrain'
-  | 'pinballMultiball';
+  | 'pinballMultiball'
+  // A soft two-note chime: a stretch changing (Recover), Record's pace pings' sound.
+  | 'chime';
 
 const SOURCES: Record<CelebrateSound, number> = {
   party: require('../../assets/sounds/party.m4a'),
@@ -43,6 +45,7 @@ const SOURCES: Record<CelebrateSound, number> = {
   repsBark: require('../../assets/sounds/reps_bark.m4a'),
   repsWhine: require('../../assets/sounds/reps_whine.m4a'),
   repsHowl: require('../../assets/sounds/reps_howl.m4a'),
+  chime: require('../../assets/sounds/pace_ping.m4a'),
   // Hound Pinball (0353, synthesized: scripts/sounds/make_pinball_sounds.py).
   pinballFlip: require('../../assets/sounds/pinball_flip.m4a'),
   pinballBumper: require('../../assets/sounds/pinball_bumper.m4a'),

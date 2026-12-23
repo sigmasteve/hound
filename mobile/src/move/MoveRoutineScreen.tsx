@@ -9,7 +9,12 @@ import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { clockMS, routineById, routineMinutes, routineSeconds, routineSteps } from './move';
+import { STRETCH_OPEN, clockMS, isStretchRoutine, routineById, routineMinutes, routineSeconds, routineSteps } from './move';
+import { MoveStretchOpenScreen } from './MoveStretchOpenScreen';
+import { StretchHound } from './StretchHound';
+import { playSound } from '../celebrate/feedback';
+import { speakLine } from '../reps/CoachPieces';
+import * as Haptics from 'expo-haptics';
 import {
   cancelMoveSession,
   finishMoveSession,
@@ -41,6 +46,12 @@ export function MoveRoutineScreen({
   packId?: string;
   onBack: () => void;
 }) {
+  // Just stretch (C11): an open session, not a list.
+  if (routineId === STRETCH_OPEN) return <MoveStretchOpenScreen onBack={onBack} />;
+  return <GuidedRoutine routineId={routineId} packId={packId} onBack={onBack} />;
+}
+
+function GuidedRoutine({ routineId, packId, onBack }: { routineId: string; packId?: string; onBack: () => void }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const routine = routineById(routineId);
@@ -99,6 +110,22 @@ export function MoveRoutineScreen({
     k++;
   }
   const step = steps[k];
+  // A stretch (Recover): a chime, a buzz and, from 1.4.0, the next stretch
+  // said out loud as each one starts, so you can look away (C2).
+  const stretching = !!routine && isStretchRoutine(routine.id);
+  const lastK = useRef(-1);
+  useEffect(() => {
+    if (!stretching || !running || lastK.current === k) return;
+    const first = lastK.current === -1;
+    lastK.current = k;
+    const st = steps[k];
+    if (!st?.work) return;
+    if (!first) {
+      playSound('chime');
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    speakLine(st.move.name, true);
+  }, [k, running, stretching, steps]);
   const left = step ? Math.max(0, step.sec - (elapsed - acc)) : 0;
   const done = elapsed >= total && total > 0;
 
@@ -223,7 +250,7 @@ export function MoveRoutineScreen({
       </View>
       {queued !== null ? (
         <View style={styles.body}>
-          <MoveSavedOffline title={routine.short} minutes={queued} activity={routine.id.startsWith('stretch') ? 'stretching' : 'strength_light'} />
+          <MoveSavedOffline title={routine.short} minutes={queued} activity={isStretchRoutine(routine.id) ? 'stretching' : 'strength_light'} />
         </View>
       ) : result ? (
         <View style={styles.body}>
@@ -256,7 +283,7 @@ export function MoveRoutineScreen({
           </View>
           <View style={styles.between}>
             <Text style={styles.small}>
-              Round {(step?.round ?? 0) + 1} of {routine.rounds} · {routine.gear}
+              {stretching ? `Stretch ${Math.min(works, workDone + 1)} of ${works}` : `Round ${(step?.round ?? 0) + 1} of ${routine.rounds} · ${routine.gear}`}
             </Text>
             <Text style={styles.small}>{clockMS(total - elapsed)} left</Text>
           </View>
@@ -264,8 +291,9 @@ export function MoveRoutineScreen({
             <View style={[styles.phase, { backgroundColor: withAlpha(ringCol, 0.14) }]}>
               <Text style={[styles.phaseText, { color: ringCol }]}>{!running && elapsed === 0 ? 'Ready' : step?.work ? 'Go' : 'Rest'}</Text>
             </View>
-            <View style={{ width: 170, height: 170, alignItems: 'center', justifyContent: 'center' }}>
-              <Svg width={170} height={170} style={StyleSheet.absoluteFill}>
+            {stretching && <StretchHound size={120} mat={withAlpha(colors.accent, 0.35)} />}
+            <View style={{ width: stretching ? 130 : 170, height: stretching ? 130 : 170, alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={stretching ? 130 : 170} height={stretching ? 130 : 170} viewBox="0 0 170 170" style={StyleSheet.absoluteFill}>
                 <Circle cx={85} cy={85} r={R} stroke={withAlpha(colors.text, 0.08)} strokeWidth={12} fill="none" />
                 <Circle
                   cx={85}
@@ -282,13 +310,13 @@ export function MoveRoutineScreen({
               <Text style={styles.sec}>{Math.ceil(left)}</Text>
             </View>
             <Text style={styles.move}>{step?.work ? step.move.name : 'Rest'}</Text>
-            <Text style={styles.cue}>{step?.work ? step.move.cue : `Breathe. Up next: ${step?.move.name}.`}</Text>
+            <Text style={styles.cue}>{step?.work ? step.move.cue : stretching ? `Switch. Up next: ${step?.move.name}.` : `Breathe. Up next: ${step?.move.name}.`}</Text>
             <Text style={styles.small}>{nextWork && step?.work ? `Next: ${nextWork.move.name}` : !nextWork ? 'Last one!' : ''}</Text>
           </View>
           {error && <Text style={styles.error}>{error}</Text>}
           {busy && <ActivityIndicator color={colors.accent} />}
           <Text style={[styles.small, { textAlign: 'center' }]}>
-            {routineMinutes(routine)} minutes · counts as {routine.id.startsWith('stretch') ? 'stretching' : 'strength'} · ✓ Timed
+            {routineMinutes(routine)} minutes · counts as {isStretchRoutine(routine.id) ? 'stretching' : 'strength'} · ✓ Timed
           </Text>
         </View>
       )}

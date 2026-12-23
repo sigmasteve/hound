@@ -759,7 +759,12 @@ export function RootNavigator() {
               }}
             </Stack.Screen>
             <Stack.Screen name="Record" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
-              {({ navigation }) => <RecordScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
+              {({ navigation }) => (
+                <RecordScreen
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onCoolDown={(routineId) => navigation.replace('MoveRoutine', { routineId })}
+                />
+              )}
             </Stack.Screen>
             <Stack.Screen name="FriendsList" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => <FriendsListScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))} />}
@@ -931,6 +936,7 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <MoveScreen
                   openLog={!!route.params?.log}
+                  openStretch={!!route.params?.stretch}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onStartRoutine={(routineId) => navigation.navigate('MoveRoutine', { routineId })}
                   onStartStrength={(templateId) => navigation.navigate('MoveStrength', { templateId })}
