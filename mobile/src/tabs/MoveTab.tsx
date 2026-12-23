@@ -68,6 +68,7 @@ export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSid
           onBack={() => nav.popTo('Main', { tab: 'home' })}
           onStartRoutine={(routineId) => nav.navigate('MoveRoutine', { routineId })}
           onBreathe={(track) => nav.navigate('Breathe', { track, place: 'move' })}
+          onBeStill={(sessionId, sport) => nav.navigate('BeStillSession', { sessionId, sport, place: 'move' })}
           onStartStrength={(templateId) => nav.navigate('MoveStrength', { templateId })}
           onSnack={() => nav.navigate('MoveSnack', { source: 'self' })}
           onOpenTogether={(packId) => nav.navigate('MoveTogether', { packId })}

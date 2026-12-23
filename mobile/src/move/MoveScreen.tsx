@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon, MoonStarsIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -21,7 +21,9 @@ import { LogWorkoutSheet } from '../workouts/LogWorkoutSheet';
 import { invalidateLoggedSamples } from '../workouts/loggedWorkouts';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { ACTIVITY_LABEL, ROUTINES, STRETCHES, STRETCH_OPEN, TEMPLATES, fmtPts, isStrength, isStretchRoutine, recoverPick, routineById, routineMinutes } from './move';
+import { ACTIVITY_LABEL, ROUTINES, STRETCHES, STRETCH_OPEN, TEMPLATES, fmtPts, isStrength, isStretchRoutine, recoverForWorkout, recoverPick, routineById, routineMinutes } from './move';
+import { SESSIONS, STILL_INDIGO, afterTitle, isEvening } from '../still/sessions';
+import { finishLeftOpen, getStillState, takeToShow, type StillFinish, type StillState } from '../still/stillApi';
 import { getOpenStretch } from './MoveStretchOpenScreen';
 import { noteStretch } from './stretchApi';
 import { StretchHound, useStretchHoundName } from './StretchHound';
@@ -82,6 +84,7 @@ export function MoveScreen({
   onBack,
   onStartRoutine,
   onBreathe,
+  onBeStill,
   onStartStrength,
   onSnack,
   onOpenTogether,
@@ -91,6 +94,7 @@ export function MoveScreen({
   onTrain,
   openLog = false,
   openStretch = false,
+  openStill = false,
   embedded = false,
   footer,
 }: {
@@ -98,6 +102,9 @@ export function MoveScreen({
   onStartRoutine: (routineId: string) => void;
   // Breathe (0469): its levels, on a track.
   onBreathe?: (track: 'calm' | 'cardio') => void;
+  // Be still (0472): a wind-down or sleep session, with the day's sport for
+  // "After your workout".
+  onBeStill?: (sessionId: string, sport: 'run' | 'ride' | 'lift' | null) => void;
   onStartStrength: (templateId: string) => void;
   // Movement snacks and Move together (0275).
   onSnack: () => void;
@@ -113,6 +120,8 @@ export function MoveScreen({
   openLog?: boolean;
   // From the Move ring's hold menu (Recover): the session sheet, on Recover.
   openStretch?: boolean;
+  // From the Move ring's hold menu (Wind down): the session sheet, on Be still.
+  openStill?: boolean;
   // On the Move tab (tabs/MoveTab.tsx): no Back row (the tab bar and the
   // top bar are there), and the tab's own rows under the list.
   embedded?: boolean;
@@ -178,9 +187,12 @@ export function MoveScreen({
   const [error, setError] = useState<string | null>(null);
   // Offline, with no copy of today's numbers kept yet.
   const [noCopy, setNoCopy] = useState(false);
-  const [sheet, setSheet] = useState<Sheet>(openStretch ? 'routine' : null);
-  // Start a session's two sides (Recover, Dec 2026): stretching first.
-  const [sessionSide, setSessionSide] = useState<'recover' | 'breathe' | 'strength'>('recover');
+  const [sheet, setSheet] = useState<Sheet>(openStretch || openStill ? 'routine' : null);
+  // Start a session's sides (Recover, Dec 2026): stretching first, and from
+  // 8 PM Be still (S1).
+  const [sessionSide, setSessionSide] = useState<'recover' | 'breathe' | 'still' | 'strength'>(
+    onBeStill && (openStill || (!openStretch && isEvening())) ? 'still' : 'recover',
+  );
   const [stretchGoing, setStretchGoing] = useState(false);
   const houndName = useStretchHoundName();
   useEffect(() => {
@@ -189,6 +201,17 @@ export function MoveScreen({
       setSheet('routine');
     }
   }, [openStretch]);
+  useEffect(() => {
+    if (openStill && onBeStill) {
+      setSessionSide('still');
+      setSheet('routine');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openStill]);
+  useEffect(() => {
+    if (sheet === 'routine' && onBeStill && !openStretch && !openStill && isEvening()) setSessionSide('still');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet]);
   useEffect(() => {
     if (sheet !== 'routine') return;
     getOpenStretch().then((x) => setStretchGoing(!!x));
@@ -602,7 +625,7 @@ export function MoveScreen({
       {sheet === 'routine' && (
         <TileSheet title="Start a session" onClose={() => setSheet(null)}>
           <View style={styles.tseg}>
-            {(onBreathe ? (['recover', 'breathe', 'strength'] as const) : (['recover', 'strength'] as const)).map((t) => (
+            {(['recover', ...(onBreathe ? ['breathe'] : []), ...(onBeStill ? ['still'] : []), 'strength'] as ('recover' | 'breathe' | 'still' | 'strength')[]).map((t) => (
               <Pressable
                 key={t}
                 style={[styles.tsegBtn, sessionSide === t && styles.tsegOn]}
@@ -610,7 +633,7 @@ export function MoveScreen({
                 accessibilityRole="button"
                 accessibilityState={{ selected: sessionSide === t }}
               >
-                <Text style={[styles.tsegText, sessionSide === t && { color: '#fff' }]}>{t === 'recover' ? 'Recover' : t === 'breathe' ? 'Breathe' : 'Strength'}</Text>
+                <Text style={[styles.tsegText, sessionSide === t && { color: '#fff' }]}>{t === 'recover' ? 'Recover' : t === 'breathe' ? 'Breathe' : t === 'still' ? 'Be still' : 'Strength'}</Text>
               </Pressable>
             ))}
           </View>
@@ -625,6 +648,16 @@ export function MoveScreen({
                 if (fromPick) noteStretch('pick_tap', id);
                 setSheet(null);
                 onStartRoutine(id);
+              }}
+            />
+          ) : sessionSide === 'still' && onBeStill ? (
+            <StillSide
+              styles={styles}
+              colors={colors}
+              sport={todaySport(me?.items ?? [])}
+              onOpen={(id, sport) => {
+                setSheet(null);
+                onBeStill(id, sport);
               }}
             />
           ) : sessionSide === 'breathe' && onBreathe ? (
@@ -1007,6 +1040,113 @@ function RecoverSide({
         </Pressable>
       ))}
       <Text style={styles.small}>Stretching earns Move points by the minute, and Hound times it: ✓ Timed. Just stretch counts its first hour.</Text>
+    </View>
+  );
+}
+
+// The day's last workout's sport, for Be still's "After your workout".
+function todaySport(items: { activity: string; name: string; ref: string | null; occurredAt: string; kind?: string }[]): 'run' | 'ride' | 'lift' | null {
+  const today = new Date().toDateString();
+  const list = items
+    .filter((i) => i.kind !== 'dup' && new Date(i.occurredAt).toDateString() === today)
+    .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
+  for (const i of list) {
+    const f = recoverForWorkout(i.activity, i.name, i.ref);
+    if (!f) continue;
+    if (f.id === 'stretch_run') return 'run';
+    if (f.id === 'stretch_ride') return 'ride';
+    if (f.id === 'stretch_legs' || f.id === 'stretch_upper') return 'lift';
+  }
+  return null;
+}
+
+// Start a session → Be still (S1): your hound asleep in the night, this
+// month's nights, last night's session once, and the sessions: Wind down and
+// Sleep. "After your workout" shows on a day with a run, a ride or a lift.
+function StillSide({
+  styles,
+  colors,
+  sport,
+  onOpen,
+}: {
+  styles: ReturnType<typeof makeStyles>;
+  colors: Palette;
+  sport: 'run' | 'ride' | 'lift' | null;
+  onOpen: (id: string, sport: 'run' | 'ride' | 'lift' | null) => void;
+}) {
+  const [st, setSt] = useState<StillState | null>(null);
+  const [shown, setShown] = useState<StillFinish | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        let s = await getStillState();
+        if (s.open) {
+          await finishLeftOpen(s);
+          s = await getStillState();
+        }
+        if (!live) return;
+        setSt(s);
+        const r = await takeToShow();
+        if (live) setShown(r);
+      } catch {
+        // The list still works.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+  const ink = STILL_INDIGO;
+  const rows = SESSIONS.filter((x) => x.id !== 'after' || sport);
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#14163a' }}>
+        <View style={{ width: 92, height: 66, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+          <Text style={{ position: 'absolute', top: 2, right: 6, fontSize: 18, color: '#f5e9b8' }}>☾</Text>
+          <StretchHound size={60} mat="#252a5c" mood="sleepy" />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          {shown ? (
+            <>
+              <Text style={[styles.small, { color: ink, fontFamily: font.headingSemibold, letterSpacing: 0.5 }]}>{shown.kind === 'sleep' ? 'LAST NIGHT' : 'YOUR LAST WIND-DOWN'}</Text>
+              <Text style={[styles.strong, { color: '#e7e8fb' }]}>
+                {Math.round(shown.seconds / 60)} calm minutes{shown.bones > 0 ? ` · +${shown.bones} Bones` : ''}
+              </Text>
+            </>
+          ) : (
+            <Text style={[styles.strong, { color: '#e7e8fb' }]}>Wind down, or fall asleep, with your hound</Text>
+          )}
+          <Text style={[styles.small, { color: 'rgba(231,232,251,0.65)' }]}>
+            {st && st.nightsMonth > 0 ? `${st.nightsMonth} ${st.nightsMonth === 1 ? 'night' : 'nights'} this month · ` : ''}
+            {st ? `${st.calmMinWeek} calm min this week` : 'Words, a voice and a sound to sleep to'}
+          </Text>
+        </View>
+      </View>
+      {(['wind', 'sleep'] as const).map((k) => (
+        <View key={k} style={{ gap: 8 }}>
+          <Text style={[styles.small, { fontFamily: font.headingSemibold, letterSpacing: 0.5 }]}>{k === 'wind' ? 'WIND DOWN · 5-10 MIN' : 'SLEEP · 20-40 MIN'}</Text>
+          {rows
+            .filter((x) => x.kind === k)
+            .map((x) => (
+              <Pressable key={x.id} style={[styles.pick, { borderBottomColor: ink }]} onPress={() => onOpen(x.id, sport)} accessibilityRole="button">
+                <View style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(ink, 0.16) }}>
+                  <MoonStarsIcon size={21} color={ink} weight="fill" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.strong}>{x.id === 'after' ? afterTitle(sport) : x.title}</Text>
+                  <Text style={styles.small} numberOfLines={1}>
+                    {x.sub}
+                  </Text>
+                </View>
+                <Text style={styles.small}>{x.minutes > 0 ? `${x.minutes} min` : 'Timer'}</Text>
+              </Pressable>
+            ))}
+        </View>
+      ))}
+      <Text style={[styles.small, { color: withAlpha(colors.text, 0.6) }]}>
+        No Move points: the day’s first calm session (this or Breathe) pays Bones and keeps your Hound streak. Playing your own music? Pick Quiet and it keeps playing.
+      </Text>
     </View>
   );
 }

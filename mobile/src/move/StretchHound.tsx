@@ -9,7 +9,7 @@ import { useCoachKennel } from '../reps/CoachPieces';
 // Your hound in its Kennel look, lying on a mat beside you while you stretch
 // (Recover, C2 and C11 on the design canvas). Its idle breathing is the
 // Kennel's own animation.
-export function StretchHound({ size = 150, mat }: { size?: number; mat: string }) {
+export function StretchHound({ size = 150, mat, mood = 'happy' }: { size?: number; mat: string; mood?: 'happy' | 'sleepy' }) {
   const kennel = useCoachKennel();
   const moon = useMyMoonLook();
   return (
@@ -33,7 +33,7 @@ export function StretchHound({ size = 150, mat }: { size?: number; mat: string }
       {kennel ? (
         <HoundArt
           rank={rankForLevel(levelProgressForXp(kennel.xpTotal).level).id}
-          mood="happy"
+          mood={mood}
           neckId={kennel.neckId}
           headId={kennel.headId}
           faceId={kennel.faceId}
@@ -49,7 +49,7 @@ export function StretchHound({ size = 150, mat }: { size?: number; mat: string }
           size={size}
         />
       ) : (
-        <HoundArt rank="pup" mood="happy" pose="lie" size={size} />
+        <HoundArt rank="pup" mood={mood} pose="lie" size={size} />
       )}
     </View>
   );

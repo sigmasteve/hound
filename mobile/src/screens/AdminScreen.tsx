@@ -70,6 +70,8 @@ import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
 import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
 import { StretchAdminCard, stretchAdminLine } from '../components/StretchAdminCard';
 import { BreatheAdminCard } from '../components/BreatheAdminCard';
+import { BeStillAdminCard } from '../components/BeStillAdminCard';
+import { stillAdminLine } from '../still/stillApi';
 import { breathAdminLine } from '../breathe/breatheApi';
 import { RaceAdminCard, raceSummary } from '../components/RaceAdminCard';
 import { RaceCheckAdminCard, raceCheckSummary } from '../components/RaceCheckAdminCard';
@@ -484,6 +486,7 @@ export function AdminScreen({
   const [recordLine, setRecordLine] = useState<string | null>(null);
   const [stretchLine, setStretchLine] = useState<string | null>(null);
   const [breathLine, setBreathLine] = useState<string | null>(null);
+  const [stillLine, setStillLine] = useState<string | null>(null);
   const [raceLine, setRaceLine] = useState<string | null>(null);
   const [raceCheckLine, setRaceCheckLine] = useState<string | null>(null);
   const [rivalriesLine, setRivalriesLine] = useState<string | null>(null);
@@ -2167,6 +2170,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Breathe" summary={breathLine ?? 'Calm and Cardio breathing: levels, holds, safety'} words="breathe breathing breath work holds calm cardio nose meditation">
                     <BreatheAdminCard onLoaded={(d) => setBreathLine(breathAdminLine(d))} />
+                  </AdminFold>
+                  <AdminFold title="Be still" summary={stillLine ?? 'Wind down and sleep: sessions, voices, sounds, timers'} words="be still sleep wind down meditation body scan rain night">
+                    <BeStillAdminCard onLoaded={(d) => setStillLine(stillAdminLine(d))} />
                   </AdminFold>
                   <AdminFold title="Training for a race" summary={raceLine ?? 'Race plans, their runs, finishers and club race groups'}>
                     <RaceAdminCard onLoaded={(d) => setRaceLine(raceSummary(d))} />

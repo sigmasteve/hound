@@ -1169,6 +1169,8 @@ export function HomeScreen({
         return onOpenAction(['Reps', undefined]);
       case 'breathe':
         return onOpenAction(['Breathe', { place: 'ring' }]);
+      case 'still':
+        return onOpenAction(['Move', { still: true }]);
       case 'stretch':
         noteStretch('ring_tap');
         return onOpenAction(['Move', { stretch: true }]);

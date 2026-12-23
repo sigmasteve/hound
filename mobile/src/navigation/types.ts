@@ -137,12 +137,14 @@ export type RootStackParamList = {
   Reps: undefined;
   // Move points (0270): the hub, a guided routine, a strength log.
   // log: open Log an activity straight away (a widget's link, 1.3.0).
-  Move: { log?: boolean; stretch?: boolean } | undefined;
+  Move: { log?: boolean; stretch?: boolean; still?: boolean } | undefined;
   // packId: part of a Move together pack (0275).
   MoveRoutine: { routineId: string; packId?: string };
   // Breathe (0469): the levels, and a session.
   Breathe: { track?: 'calm' | 'cardio'; place?: string } | undefined;
   BreatheSession: { track: 'calm' | 'cardio'; level: number; place?: string };
+  // Be still (0472): a wind-down or sleep session.
+  BeStillSession: { sessionId: string; sport?: 'run' | 'ride' | 'lift' | null; place?: string };
   // Movement snacks and Move together (0275).
   MoveSnack: { source?: 'nudge' | 'self' } | undefined;
   MoveTogether: { packId: string };
