@@ -36,6 +36,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { Tag } from '../components/Tag';
 import { useTheme } from '../theme/ThemeContext';
 import { color, font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
+import { syncYearRecapHealth } from '../yearRecap/healthSync';
 import { useHealthProvider } from '../health/HealthContext';
 import { syncJourney } from '../journeys/journeySync';
 import { friendsOnCourse, getMyJourney, type MyJourney } from '../journeys/journeyApi';
@@ -1877,6 +1878,8 @@ export function HomeScreen({
       getYearRecapState()
         .then((y) => {
           setYearRecap(y.on ? y : null);
+          // The recap's numbers from Health, once a day while it's on (0476).
+          if (y.on) syncYearRecapHealth(health).catch(() => {});
           if (!y.on || !y.popup || yearPopupShown.current) return;
           if (!takePopup()) return;
           yearPopupShown.current = true;

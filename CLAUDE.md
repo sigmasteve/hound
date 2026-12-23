@@ -2932,6 +2932,19 @@ opened Hound since the pop-up began; a tap opens the recap. `note_year_recap`
 counts the pop-up, Later, each way in, pages, shares, saves and hides. Admin →
 Overview → Status → 2026 in Hound (`admin_year_recap_overview`,
 `admin_set_year_recap_config`, Show it to me again: `admin_year_recap_reset_me`).
+The numbers from Health (0476; Steve, Dec 2026: his Chicago Marathon lost to a
+day of digging): Hound kept each day's steps as they were at the last open, and
+workouts synced after their first days kept their own steps on top, so the
+phone sends Health's full day of steps for the year and the steps during each
+of the year's workouts (`yearRecap/healthSync.ts`, `year_recap_health_need` /
+`year_recap_health_put`, once a day from Today while the recap is on and as it
+opens), kept apart in `year_recap_health_days` / `_workouts`. Only the recap
+reads them (`year_recap_day_steps`: the higher of Hound's and Health's): a
+workout's Health steps come off its points, and one wholly inside a longer one
+of the same activity counts once. Nothing else changes: `daily_step_totals`,
+Move points, challenges, leagues and Bones keep their numbers. Health's steps
+go back to the day the person joined (`year_recap_config.steps_from_join`; off,
+the whole year).
 For 2027, move the config's year and dates on.
 
 ## One Hound streak

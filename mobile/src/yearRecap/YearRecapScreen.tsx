@@ -29,6 +29,8 @@ import { ShareCard, shareText, type ShareContent } from '../share/ShareCard';
 import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from '../share/shareImage';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 import { friendCodeUrl } from '../friends/types';
+import { useHealthProvider } from '../health/HealthContext';
+import { syncYearRecapHealth } from './healthSync';
 import {
   EARTH_MI,
   STEPS_PER_MILE,
@@ -101,6 +103,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
   const [sharing, setSharing] = useState(false);
   const cardRef = useRef<View>(null);
   const noted = useRef(0);
+  const health = useHealthProvider();
 
   useEffect(() => {
     noteYearRecap(`open_${from}`);
@@ -108,6 +111,13 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
     getMyYearRecap()
       .then((x) => !cancelled && setR(x))
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Try again in a moment.'));
+    // Health's full days and workout steps (0476): read again once they've gone.
+    syncYearRecapHealth(health)
+      .then((sent) => (sent && !cancelled ? getMyYearRecap() : null))
+      .then((x) => {
+        if (x && !cancelled) setR(x);
+      })
+      .catch(() => {});
     getKennel()
       .then((k) => !cancelled && setKennel(k))
       .catch(() => {});
@@ -118,7 +128,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
     return () => {
       cancelled = true;
     };
-  }, [from]);
+  }, [from, health]);
 
   useEffect(() => {
     if (page + 1 > noted.current) {
