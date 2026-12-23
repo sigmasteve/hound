@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DUNKER, dunkerStand, makeDunker, type Dunker, type DunkerPose } from '../three/golfer3d';
 import type { GolferTone } from '../three/golferPref';
 import { Crowd, type Seat } from '../three/crowd';
+import { bakeFigure, dressFootball, Squad } from '../three/bakeFigure';
 import { disposeTree, ledTexture } from '../three/hound3d';
 import { groundTint, padTint, seatsTint, tintTex, boxUV } from '../three/texKit';
 import { drawSign } from '../components/lanes/ledBoard';
@@ -164,81 +165,6 @@ const POSES: Record<PoseId, (p: DunkerPose) => void> = {
 };
 const runFrame = (dist: number): PoseId => (['run0', 'run1', 'run2'] as const)[Math.floor(((dist / 1.4) % 3 + 3) % 3)];
 
-// ── Baking: a posed figure as one vertex-coloured geometry ──
-
-function bakeColoured(src: THREE.Object3D): THREE.BufferGeometry {
-  src.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(src.matrixWorld).invert();
-  const pos: number[] = [];
-  const nor: number[] = [];
-  const col: number[] = [];
-  const idx: number[] = [];
-  const m = new THREE.Matrix4();
-  const nm = new THREE.Matrix3();
-  const v = new THREE.Vector3();
-  const c = new THREE.Color();
-  src.traverseVisible((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const P = mesh.geometry.getAttribute('position');
-    const N = mesh.geometry.getAttribute('normal');
-    if (!P || !N) return;
-    const mc = (mesh.material as THREE.MeshStandardMaterial).color;
-    c.copy(mc ?? new THREE.Color('#ffffff'));
-    m.multiplyMatrices(inv, mesh.matrixWorld);
-    nm.getNormalMatrix(m);
-    const base = pos.length / 3;
-    for (let i = 0; i < P.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(m);
-      pos.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
-      nor.push(v.x, v.y, v.z);
-      col.push(c.r, c.g, c.b);
-    }
-    const I = mesh.geometry.getIndex();
-    if (I) for (let i = 0; i < I.count; i++) idx.push(base + I.getX(i));
-    else for (let i = 0; i < P.count; i++) idx.push(base + i);
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  return g;
-}
-
-// A squad: one pose of one team, instanced. begin() each frame, add() each
-// player in it, end().
-class Squad {
-  mesh: THREE.InstancedMesh;
-  private n = 0;
-  private m = new THREE.Matrix4();
-  private q = new THREE.Quaternion();
-  private s = new THREE.Vector3(PERSON, PERSON, PERSON);
-  private p = new THREE.Vector3();
-  private up = new THREE.Vector3(0, 1, 0);
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, max: number) {
-    this.mesh = new THREE.InstancedMesh(geo, mat, max);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.frustumCulled = false;
-    this.mesh.count = 0;
-  }
-  begin() {
-    this.n = 0;
-  }
-  add(x: number, yard: number, yaw: number) {
-    if (this.n >= this.mesh.instanceMatrix.count) return;
-    this.q.setFromAxisAngle(this.up, yaw);
-    this.p.set(x, 0, Z(yard));
-    this.m.compose(this.p, this.q, this.s);
-    this.mesh.setMatrixAt(this.n++, this.m);
-  }
-  end() {
-    this.mesh.count = this.n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
-}
-
 const DOWNFIELD = Math.PI; // facing -z
 const yawTo = (dx: number, dyard: number) => Math.atan2(dx, -dyard);
 
@@ -368,9 +294,9 @@ export class PpkWorld {
         const p = dunkerStand();
         POSES[id](p);
         fig.pose(p);
-        const sq = new Squad(bakeColoured(fig.g), vc, 10);
+        const sq = new Squad(bakeFigure(fig.g), vc, 10);
         this.squads.set(`${team}:${id}`, sq);
-        this.root.add(sq.mesh);
+        for (const m of sq.meshes) this.root.add(m);
       }
       disposeTree(fig.g);
     }
@@ -393,36 +319,7 @@ export class PpkWorld {
   // white trousers, a helmet with a stripe and a face mask, shoulder pads.
   private player(jersey: string, tone: GolferTone, number: boolean, style: 'man' | 'woman' = 'man'): Dunker {
     const d = makeDunker(tone, style, { shirt: jersey, trousers: '#f0efe8', cap: false, number, shadows: false });
-    let head: THREE.Object3D | null = null;
-    d.g.traverse((o) => {
-      const geo = (o as THREE.Mesh).geometry as THREE.SphereGeometry | undefined;
-      if (!head && (o as THREE.Mesh).isMesh && (geo?.parameters as { radius?: number } | undefined)?.radius === 0.065) head = o.parent;
-    });
-    const h = head as THREE.Object3D | null;
-    if (h) {
-      const shell = this.mat(jersey, 0.35);
-      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), shell);
-      helmet.position.y = 0.012;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.15), this.mat('#ffffff', 0.4));
-      stripe.position.set(0, 0.092, 0);
-      h.add(helmet, stripe);
-      const grey = this.mat('#c8ccd4', 0.4);
-      for (const [y, r] of [
-        [-0.012, 0.066],
-        [-0.035, 0.06],
-      ]) {
-        const bar = new THREE.Mesh(new THREE.TorusGeometry(r, 0.005, 4, 12, Math.PI * 0.9), grey);
-        bar.rotation.set(Math.PI / 2, 0, Math.PI * 0.05);
-        bar.position.set(0, y, 0.022);
-        h.add(bar);
-      }
-      for (const sd of [-1, 1]) {
-        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6), shell);
-        pad.scale.set(1.1, 0.55, 1.05);
-        pad.position.set(sd * 0.1, 0.285, 0);
-        h.parent?.add(pad);
-      }
-    }
+    dressFootball(d, jersey, (c, r) => this.mat(c, r));
     return d;
   }
 
@@ -723,7 +620,7 @@ export class PpkWorld {
   private blobN = 0;
   private blobM = new THREE.Matrix4();
   private put(team: 'us' | 'them', pose: PoseId, x: number, yard: number, yaw: number) {
-    this.squads.get(`${team}:${pose}`)?.add(x, yard, yaw);
+    this.squads.get(`${team}:${pose}`)?.add(x, 0, Z(yard), 0, yaw, 0, PERSON);
     if (this.blobN < 40) this.blobs.setMatrixAt(this.blobN++, this.blobM.makeTranslation(x, 0.015, Z(yard)));
   }
   private placeHero(x: number, yard: number, yaw: number) {
