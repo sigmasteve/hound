@@ -7,8 +7,10 @@ import { StepFreshAdminSection } from './StepFreshAdminSection';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
+  getHealthCheckOverview,
   getHealthSyncExtra,
   getHealthSyncOverview,
+  type HealthCheckOverview,
   type HealthSyncExtra,
   type HealthSyncOverview,
   type HealthSyncRow,
@@ -37,6 +39,35 @@ const ASK: Record<string, string> = {
   no_answer: 'Still no answer',
   gave_up: 'Stopped asking (three times)',
 };
+// The live check's problems (health/liveCheck.ts codes) and fixes.
+const PROBLEM: Record<string, string> = {
+  not_asked: 'Apple Health never asked on this phone',
+  steps_off: 'No steps in 7 days, workouts read (Steps off)',
+  steps_none: 'No steps in 7 days',
+  steps_none_today: '0 steps today',
+  ipad_none_today: 'iPad: nothing in Health today',
+  ipad_none_7d: 'iPad: nothing in Health in 7 days',
+  workouts_off: 'Workouts not allowed',
+  workouts_hound_only: 'Only Hound’s own workouts',
+  hc_missing: 'Health Connect not on the phone',
+  hc_update: 'Health Connect needs an update',
+  hc_no_steps: 'Health Connect: Steps not allowed',
+  hc_partial: 'Health Connect: some types off',
+  hc_no_writer: 'No app writing steps to Health Connect',
+  hc_no_background: 'Background reading off',
+  server_behind: 'Phone ahead of Hound (sent then)',
+  server_none_today: 'Nothing reached Hound today',
+};
+const FIX: Record<string, string> = {
+  allow: 'Allow',
+  open_health: 'Open Health',
+  open_hc: 'Open Health Connect',
+  get_hc: 'Get Health Connect',
+  ask_workouts: 'Ask for workouts',
+  background: 'Allow in background',
+  log: 'Log a workout',
+};
+const problemLabel = (c: string) => PROBLEM[c] ?? (c.startsWith('steps_') ? `Steps read failed: ${label(c.slice(6))}` : c);
 const label = (r: string) => REASON[r] ?? r;
 const plat = (p: string) => PLATFORM[p] ?? p;
 
@@ -55,11 +86,15 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
   const [data, setData] = useState<HealthSyncOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [extra, setExtra] = useState<HealthSyncExtra | null>(null);
+  const [checks, setChecks] = useState<HealthCheckOverview | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       getHealthSyncExtra(7)
         .then(setExtra)
+        .catch(() => {});
+      getHealthCheckOverview(7)
+        .then(setChecks)
         .catch(() => {});
       getHealthSyncOverview(7)
         .then((d) => {
@@ -137,6 +172,27 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
             </>
           )}
 
+          {checks && (
+            <>
+              <Text style={styles.head}>Live check (welcome page and Health data)</Text>
+              <Text style={styles.note}>
+                {checks.people} people checked.{' '}
+                {['welcome', 'health_data'].map((place) => {
+                  const rows = checks.checks.filter((c) => c.place === place);
+                  const sum = (t: string) => rows.filter((c) => c.tone === t).reduce((a, c) => a + c.times, 0);
+                  return `${place === 'welcome' ? 'Welcome' : 'Health data'}: ${sum('ok')} green, ${sum('warn')} amber, ${sum('bad')} red. `;
+                })}
+              </Text>
+              <Text style={styles.note}>
+                {checks.problems.length
+                  ? checks.problems.map((p) => `${problemLabel(p.code)} (${plat(p.platform)}) ${p.people}`).join(' · ')
+                  : 'No problems found.'}
+              </Text>
+              {checks.fixes.length > 0 && (
+                <Text style={styles.note}>Fixes tapped: {checks.fixes.map((f) => `${FIX[f.fix] ?? f.fix} ${f.times} (${f.people})`).join(' · ')}</Text>
+              )}
+            </>
+          )}
           <StepFreshAdminSection />
 
           <Text style={styles.head}>Refused or failed reads</Text>

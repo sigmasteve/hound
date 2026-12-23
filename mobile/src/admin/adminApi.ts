@@ -472,6 +472,37 @@ export async function getHealthSyncExtra(days = 7): Promise<HealthSyncExtra | nu
   };
 }
 
+// The live health check (0478): checks by place and result, the problems
+// found and the fixes tapped. Null before 0478.
+export interface HealthCheckOverview {
+  people: number;
+  checks: { place: string; tone: string; platform: string; times: number; people: number }[];
+  problems: { code: string; platform: string; times: number; people: number }[];
+  fixes: { fix: string; times: number; people: number }[];
+}
+export async function getHealthCheckOverview(days = 7): Promise<HealthCheckOverview | null> {
+  const { data, error } = await requireClient().rpc('admin_health_check_overview', { p_days: days });
+  if (error || !data) return null;
+  const d = data as any;
+  return {
+    people: Number(d.people ?? 0),
+    checks: ((d.checks ?? []) as any[]).map((c) => ({
+      place: String(c.place ?? ''),
+      tone: String(c.tone ?? ''),
+      platform: String(c.platform ?? ''),
+      times: Number(c.times ?? 0),
+      people: Number(c.people ?? 0),
+    })),
+    problems: ((d.problems ?? []) as any[]).map((c) => ({
+      code: String(c.code ?? ''),
+      platform: String(c.platform ?? ''),
+      times: Number(c.times ?? 0),
+      people: Number(c.people ?? 0),
+    })),
+    fixes: ((d.fixes ?? []) as any[]).map((c) => ({ fix: String(c.fix ?? ''), times: Number(c.times ?? 0), people: Number(c.people ?? 0) })),
+  };
+}
+
 export function healthSyncSummary(o: HealthSyncOverview): string {
   if (o.reporting === 0) return 'Refused Health reads and skipped background syncs';
   const refused = new Set(o.people.filter((p) => p.refused > 0).map((p) => p.userId)).size;

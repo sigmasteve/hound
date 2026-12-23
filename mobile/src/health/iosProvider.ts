@@ -19,6 +19,7 @@ import type {
   HealthAuthStatus,
   HealthProvider,
   HealthSnapshot,
+  LiveReads,
   StepBucket,
   WorkoutSample,
   WorkoutToSave,
@@ -26,7 +27,7 @@ import type {
 import { HAS_HEALTH_WRITE } from './nativeBuild';
 import { activeKcal } from '../record/calories';
 import { appLabel, pickSessions } from './dedupeWorkouts';
-import { noteReadFailed } from './syncLog';
+import { noteReadFailed, reasonOf } from './syncLog';
 import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
 
@@ -499,6 +500,65 @@ export const iosHealthProvider: HealthProvider = {
     } catch {
       return false;
     }
+  },
+
+  // The live check (liveCheck.ts): today's steps, the newest step sample
+  // with its app and device, the newest workouts and the newest heart rate.
+  // A handful of small queries, about a second.
+  async liveReads(): Promise<LiveReads> {
+    const now = new Date();
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+    const notAsked = await iosHealthProvider.needsHealthAsk!().catch(() => false);
+    let stepsToday: number | null = null;
+    let stepsError: string | undefined;
+    try {
+      const buckets = await queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], midnight, { day: 1 }, {
+        filter: { date: { startDate: midnight, endDate: now } },
+        unit: 'count',
+      });
+      let sum = 0;
+      for (const v of totalsByDay(buckets, midnight).values()) sum += v;
+      stepsToday = Math.round(sum);
+    } catch (e) {
+      stepsError = reasonOf(e);
+    }
+    const [steps, workouts, heart] = await Promise.all([
+      orDefault(
+        queryQuantitySamples('HKQuantityTypeIdentifierStepCount', {
+          limit: 1,
+          ascending: false,
+          unit: 'count',
+          filter: { date: { startDate: weekAgo, endDate: now } },
+        }),
+        [],
+      ),
+      orDefault(iosHealthProvider.getRecentWorkouts(5), []),
+      orDefault(
+        queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', {
+          limit: 1,
+          ascending: false,
+          unit: 'count/min',
+          filter: { date: { startDate: new Date(now.getTime() - 86_400_000), endDate: now } },
+        }),
+        [],
+      ),
+    ]);
+    const s = steps[0];
+    const recent = workouts.filter((w) => w.when.getTime() >= weekAgo.getTime());
+    const w = recent[0];
+    const h = heart[0];
+    return {
+      stepsToday,
+      stepsError,
+      notAsked,
+      lastStep: s ? { at: s.endDate, app: appLabel(s.sourceRevision?.source?.name), device: typeof s.device?.name === 'string' ? s.device.name : undefined } : null,
+      lastWorkout: w ? { name: w.name, at: w.when, app: w.app, mi: w.distanceMi, min: w.durationMin } : null,
+      workouts7: recent.length,
+      onlyHounds: recent.length > 0 && recent.every((x) => x.app === 'Hound'),
+      heart: h ? { at: h.endDate, bpm: Math.round(h.quantity) } : null,
+    };
   },
 
   async getStepsSince(since: Date): Promise<number> {

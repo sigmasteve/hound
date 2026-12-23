@@ -644,7 +644,12 @@ export function RootNavigator() {
             <Stack.Screen name="HealthData" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (
                 <StackPage onBack={() => navigation.goBack()}>
-                  <ConnectScreen onDone={() => navigation.goBack()} title="Health data" doneLabel="Done" />
+                  <ConnectScreen
+                    onDone={() => navigation.goBack()}
+                    onLog={() => navigation.navigate('Move', { log: true })}
+                    title="Health data"
+                    doneLabel="Done"
+                  />
                 </StackPage>
               )}
             </Stack.Screen>

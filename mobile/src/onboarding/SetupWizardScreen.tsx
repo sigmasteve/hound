@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +20,8 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, radius, withAlpha, type Palette } from '../theme/tokens';
 import { useAuth } from '../auth/AuthContext';
 import { useHealthProvider } from '../health/HealthContext';
+import { FIX_LABEL, LiveHealthCheck } from '../health/LiveHealthCheck';
+import { applyFix, type CheckResult } from '../health/liveCheck';
 import { useGoals } from '../goals/GoalsContext';
 import { MAX_GOALS } from '../goals/goals';
 import { canJoin, globalTimingLine, joinDeadlineLine, joinGlobalChallenge, listGlobalChallenges, type GlobalChallenge } from '../challenges/globalChallenges';
@@ -388,6 +390,25 @@ function HealthStep({ styles, onNext }: { styles: Styles; onNext: () => void }) 
   const health = useHealthProvider();
   const [connecting, setConnecting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // After Connect, the live check (HC1-HC2): what Health actually handed
+  // over. Nothing red and it carries on by itself; red stops here with the fix.
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<CheckResult | null>(null);
+  const [checkKey, setCheckKey] = useState(0);
+  const moved = useRef(false);
+  const next = useCallback(() => {
+    if (moved.current) return;
+    moved.current = true;
+    onNext();
+  }, [onNext]);
+  const onCheck = useCallback(
+    (r: CheckResult) => {
+      setCheck(r);
+      if (r.tone !== 'bad') setTimeout(next, 1500);
+    },
+    [next],
+  );
+  const canCheck = health.platform !== 'mock' && !!health.liveReads;
 
   const android = Platform.OS === 'android';
   const [missing, setMissing] = useState(false);
@@ -398,7 +419,10 @@ function HealthStep({ styles, onNext }: { styles: Styles; onNext: () => void }) 
     // Either way, the launch-time health prompt has been dealt with.
     AsyncStorage.setItem(CONNECT_PROMPT_SEEN_KEY, 'true').catch(() => {});
     if (result === 'authorized') {
-      onNext();
+      if (canCheck) {
+        setProblem(null);
+        setChecking(true);
+      } else onNext();
       return;
     }
     // Plain words, and no "You → Health data" (a tester read it as a typo
@@ -421,6 +445,56 @@ function HealthStep({ styles, onNext }: { styles: Styles; onNext: () => void }) 
       health.openSettings?.();
     }
   };
+
+  if (checking) {
+    const bad = check?.tone === 'bad';
+    const fixes = [...new Set((check?.rows ?? []).flatMap((r) => r.fixes ?? []))].filter((f) => f !== 'log');
+    return (
+      <StepPage
+        styles={styles}
+        icon={<HeartbeatIcon size={28} color={bad ? colors.amber : colors.accent} weight="fill" />}
+        eyebrow="WELCOME TO HOUND · FITNESS WITH FRIENDS"
+        title={bad ? 'Hound can’t see your steps yet' : `Connect ${health.platformLabel}`}
+        body={
+          bad
+            ? health.platform === 'ios'
+              ? 'Apple Health never tells an app it was turned off, so here’s what Hound could find:'
+              : 'Here’s what Hound found in Health Connect:'
+            : 'Hound counts your steps, miles and workouts from your phone, so challenges and goals update on their own.'
+        }
+        footer={
+          <>
+            {bad ? (
+              <>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {fixes.slice(0, 1).map((f) => (
+                    <View key={f} style={{ flex: 1 }}>
+                      <Button
+                        label={FIX_LABEL[f]}
+                        variant="primary"
+                        block
+                        onPress={() => void applyFix(health, f).then((again) => again && setCheckKey((k) => k + 1))}
+                      />
+                    </View>
+                  ))}
+                  <View style={{ flex: 1 }}>
+                    <Button label="Check again" variant="secondary" block onPress={() => setCheckKey((k) => k + 1)} />
+                  </View>
+                </View>
+                <Button label="Continue without steps" variant="ghost" block onPress={next} />
+              </>
+            ) : (
+              <Button label="Continue" variant="primary" block disabled={!check} onPress={next} />
+            )}
+          </>
+        }
+      >
+        <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
+          <LiveHealthCheck health={health} place="welcome" runKey={checkKey} forceRerun hideFixes onResult={onCheck} />
+        </View>
+      </StepPage>
+    );
+  }
 
   return (
     <StepPage
