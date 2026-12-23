@@ -837,7 +837,7 @@ phone (`hound.ppk.3d`), 2D before; the Breakaway tab is unchanged.
 `football3d/ppkWorld.ts` (plain three.js behind `Ppk3D.tsx`'s lazy require,
 mounted only while focused and active) is a light stadium: one live figure
 (who kicks is the golfer pick's man or woman; a hound pick plays a man), the
-rest posed once and baked into instanced squads (`bakeColoured`, `Squad`;
+rest posed once and baked into instanced squads (`three/bakeFigure.ts`, shared with Breakaway;
 about 50-95 draws, Breakaway's was about 600), the field's stripes and lines
 merged, blob shadows, half the crowd. Kick with: Swipe (the default, 3D only)
 or Meter, kept on the phone (`hound.ppk.with`). Snap, then a ring closes on
