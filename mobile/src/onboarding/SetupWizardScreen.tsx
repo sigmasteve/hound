@@ -119,6 +119,17 @@ export function SetupWizardScreen({
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (invite) {
+        const [auth, welcome] = await Promise.all([health.getAuthorizationStatus().catch(() => null), getWelcome()]);
+        if (cancelled) return;
+        // Steps & workouts and Games with friends: what an invite is for.
+        if (!(welcome?.uses ?? []).length) saveMyUses([...STEPS_GROUP, 'friends']).catch(() => {});
+        const steps: StepId[] = [];
+        if (auth !== 'authorized') steps.push('health');
+        if (!user?.username || user?.needsName) steps.push('about');
+        setPlan(steps);
+        return;
+      }
       if (rivalryId) {
         const [auth, welcome, st] = await Promise.all([
           health.getAuthorizationStatus().catch(() => null),
@@ -131,17 +142,6 @@ export function SetupWizardScreen({
         // Steps & workouts and Games with friends: what a team counts on.
         if (!(welcome?.uses ?? []).length) saveMyUses([...STEPS_GROUP, 'friends']).catch(() => {});
         noteRivalry(rivalryId, 'fast_lane');
-        const steps: StepId[] = [];
-        if (auth !== 'authorized') steps.push('health');
-        if (!user?.username || user?.needsName) steps.push('about');
-        setPlan(steps);
-        return;
-      }
-      if (invite) {
-        const [auth, welcome] = await Promise.all([health.getAuthorizationStatus().catch(() => null), getWelcome()]);
-        if (cancelled) return;
-        // Steps & workouts and Games with friends: what an invite is for.
-        if (!(welcome?.uses ?? []).length) saveMyUses([...STEPS_GROUP, 'friends']).catch(() => {});
         const steps: StepId[] = [];
         if (auth !== 'authorized') steps.push('health');
         if (!user?.username || user?.needsName) steps.push('about');
