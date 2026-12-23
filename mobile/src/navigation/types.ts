@@ -213,5 +213,13 @@ export type RootStackParamList = {
   HealthData: undefined;
   // The setup wizard (src/onboarding/SetupWizardScreen.tsx). resume: from
   // Today's "Finish setting up", only the steps still left.
-  Setup: { resume?: boolean; rivalryId?: string } | undefined;
+  // invite (0484): an invite pasted or tapped before signing in, already
+  // used: the fast lane, then its challenge or club (a friend: Today).
+  Setup:
+    | {
+        resume?: boolean;
+        rivalryId?: string;
+        invite?: { kind: 'friend' | 'challenge' | 'club'; id: string | null; name: string | null };
+      }
+    | undefined;
 };
