@@ -42,3 +42,16 @@ export function onOpenStretch(f: (s: OpenStretch | null) => void): () => void {
 export function openStretchSeconds(s: OpenStretch, now = Date.now()): number {
   return s.banked + (s.resumedAt ? (now - s.resumedAt) / 1000 : 0);
 }
+
+// Pause and resume from outside the session's screen (Move's card).
+export async function pauseOpenStretch(): Promise<void> {
+  const s = await getOpenStretch();
+  if (!s || s.resumedAt == null) return;
+  saveOpenStretch({ ...s, banked: openStretchSeconds(s), resumedAt: null });
+}
+
+export async function resumeOpenStretch(): Promise<void> {
+  const s = await getOpenStretch();
+  if (!s || s.resumedAt != null) return;
+  saveOpenStretch({ ...s, resumedAt: Date.now() });
+}

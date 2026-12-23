@@ -115,6 +115,13 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
     setError(null);
     setBusy(true);
     try {
+      // One going already (a tap before it loaded): carry on with it.
+      const going = await getOpenStretch();
+      if (going) {
+        setTick(Date.now());
+        setState(going);
+        return;
+      }
       let id: string;
       try {
         id = (await startMoveSession('routine', STRETCH_OPEN)).id;
