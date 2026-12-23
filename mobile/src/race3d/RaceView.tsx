@@ -6,7 +6,7 @@ import { houndLookOf } from '../fetchTrail/houndLook';
 import type { Kennel } from '../kennel/kennelApi';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { Checkpoint } from '../challenges/stepStory';
-import { namedIds } from './raceTrail';
+import { namedIds, shortPts } from './raceTrail';
 import { noteRaceChase } from './raceChaseApi';
 import type { Race3DProps, Runner3D, TagTone } from './Race3D';
 
@@ -40,7 +40,7 @@ const ORD = (n: number) => {
   const v = n % 100;
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 };
-const short = (n: number) => (Math.abs(n) >= 10000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K` : Math.round(n).toLocaleString());
+const short = shortPts;
 
 export function lookOfAvatar(code: string | null): HoundLook {
   const a = parseHoundAvatar(code);
@@ -99,7 +99,7 @@ export function RaceView({
       const gap = e.to - mine;
       const first = e.name.split(' ')[0];
       const tag = isMe
-        ? `You · ${e.to.toLocaleString()}`
+        ? `You · ${short(e.to)}`
         : i === 0
           ? `1 ${first} · ${short(e.to)}`
           : `${i + 1} ${first} ${gap >= 0 ? '+' : '−'}${short(Math.abs(gap))}${tone === 'chaser' ? ' · chasing' : ''}`;
@@ -113,6 +113,7 @@ export function RaceView({
         chaser: chasers.includes(e.id),
         named: named.has(e.id),
         tag,
+        short: isMe ? `${i + 1} You` : `${i + 1} ${first}`,
         tone,
       };
     });
@@ -120,6 +121,15 @@ export function RaceView({
 
   if (Comp) {
     const at = entries.findIndex((e) => e.id === me);
+    // Leading, who's behind and by how much (Steve's recording: the leader
+    // saw an empty trail); otherwise the one just ahead.
+    const nm = (e: RaceEntry) => e.name.split(' ')[0];
+    const gap =
+      blackout || at < 0 || entries.length < 2
+        ? null
+        : at === 0
+          ? `▼ ${nm(entries[1])} is ${(entries[0].to - entries[1].to).toLocaleString()} behind you`
+          : `▲ ${nm(entries[at - 1])} is ${(entries[at - 1].to - entries[at].to).toLocaleString()} ahead`;
     return (
       <Comp
         w={width}
@@ -130,6 +140,7 @@ export function RaceView({
         finish={finish}
         durationMs={durationMs}
         howTo={howTo}
+        gap={gap}
         onCam={(c) => c !== 'me' && noteRaceChase(challengeId, c === 'leader' ? 'leader' : 'field')}
       />
     );

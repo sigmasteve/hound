@@ -6,6 +6,8 @@ import { ArrowCounterClockwiseIcon, FlagIcon, ShareNetworkIcon, StarIcon, SwordI
 import { Text } from './Text';
 import { Card } from './Card';
 import { RaceView, type RaceEntry } from '../race3d/RaceView';
+import { flagStep } from '../race3d/raceTrail';
+import { HAS_3D } from '../health/nativeBuild';
 import { ChaseCard } from '../race3d/ChaseCard';
 import { getChaseState, type ChaseState } from '../race3d/raceChaseApi';
 import { LANDMARKS, PoolTrail } from './PoolTrail';
@@ -22,6 +24,7 @@ import {
   bountyWinners,
   checkpoints,
   courseFor,
+  milestones,
   rivalOn,
   stepsOn,
   tallies,
@@ -46,6 +49,15 @@ const ORD = ['1st', '2nd', '3rd'];
 const LANDMARK_SHARES = LANDMARKS.map((m) => m.at);
 const first = (name: string) => name.split(' ')[0];
 
+// How fresh the race is: when the page last read it. Each person's total is
+// as fresh as their own phone's last sync.
+function freshness(at: number): string {
+  const m = Math.floor((Date.now() - at) / 60_000);
+  if (m < 1) return 'updated now';
+  if (m < 60) return `updated ${m} min ago`;
+  return `updated ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}
+
 // Is the Blackout on now: chosen, the challenge's last day, not over.
 export function blackoutActive(challenge: Challenge, options: StepOptions | null, finished: boolean): boolean {
   if (!options?.blackout || finished || challenge.kind !== 'steps') return false;
@@ -60,6 +72,7 @@ export function StepStoryPanel({
   hounds,
   options,
   finished,
+  boardAt,
 }: {
   challenge: Challenge;
   board: BoardEntry[];
@@ -68,6 +81,8 @@ export function StepStoryPanel({
   hounds: Map<string, string | null>;
   options: StepOptions;
   finished: boolean;
+  // When the page last read the board (it reads again every minute).
+  boardAt?: number;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -129,7 +144,12 @@ export function StepStoryPanel({
   }, [rows, boardKey, todayIdx, firstDay, bots]);
 
   const course = courseFor(D);
-  const cps = useMemo(() => checkpoints(totalsAt, ids, course), [totalsAt, ids.join(','), course]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The 3D trail's flags are round totals (50K, 75K ...); the 2D track's
+  // stay a quarter, half and three quarters of its course.
+  const cps = useMemo(
+    () => (HAS_3D ? milestones(totalsAt, ids, flagStep(D)) : checkpoints(totalsAt, ids, course)),
+    [totalsAt, ids.join(','), course, D], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const opts = { rivals: options.rivals, bounties: options.bounties };
   const tal = useMemo(() => tallies(totalsAt, ids, todayIdx, opts, cps), [totalsAt, cps, todayIdx, options.rivals, options.bounties]); // eslint-disable-line react-hooks/exhaustive-deps
   const story = rows ? yesterdayStory(totalsAt, ids, todayIdx, me, opts, cps) : null;
@@ -279,6 +299,94 @@ export function StepStoryPanel({
 
   return (
     <View style={{ gap: 12 }}>
+      <Card style={{ gap: 10 }} elevated={false}>
+        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {dark ? <Text style={styles.kicker}>BLACKOUT</Text> : null}
+          <Text style={styles.title}>The race</Text>
+        </View>
+        {raceW > 0 && rows && (
+          <RaceView
+            {...raceProps}
+            entries={entriesBetween(startOfToday, now)}
+            target={chaseOn ? (chase?.today?.target ?? null) : null}
+            chasers={chaseOn ? (chase?.chasers ?? []).map((c) => c.id) : []}
+            howTo
+            course={course}
+            width={raceW}
+            durationMs={2600}
+            blackout={dark ? { title: 'BLACKOUT', line: 'The standings are hidden for the last day. Every step counts until the finish.' } : null}
+            finishLabel={`DAY ${D} FINISH`}
+            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} ${stepsWord(challenge)}${boardAt ? ` · ${freshness(boardAt)}` : ''}`)}
+          />
+        )}
+        <View style={styles.chips}>
+          {(HAS_3D ? [...cps.filter((c) => c.firstId).slice(-2), ...cps.filter((c) => !c.firstId).slice(0, 1)] : cps).map((c) => (
+            <View key={c.label} style={[styles.cp, c.firstId && styles.cpOn]}>
+              <FlagIcon size={12} color={c.firstId ? '#161826' : withAlpha(colors.text, 0.6)} weight="fill" />
+              <Text style={[styles.cpText, c.firstId && { color: '#161826' }]}>
+                {c.label} {c.firstId && !dark ? `${nameOf(c.firstId)}, day ${(c.day ?? 0) + 1}` : `${Math.round(c.at / 1000)}k`}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+
+      {chaseOn && chase && !dark && (
+        <ChaseCard
+          challengeId={challenge.id}
+          state={chase}
+          me={me}
+          totals={board.filter((r) => !r.isBot).map((r) => ({ id: r.userId, total: r.totalSteps }))}
+          nameOf={(id) => (id === me ? 'You' : (board.find((r) => r.userId === id)?.name ?? 'Someone'))}
+          word={stepsWord(challenge)}
+          onChanged={() => setChaseTick((t) => t + 1)}
+          todayOf={(id) => Math.max(0, (now.get(id) ?? 0) - (startOfToday.get(id) ?? 0))}
+        />
+      )}
+      {(rival || bt) && (
+        <View style={styles.pair}>
+          {rival && (
+            <View style={styles.mini}>
+              <View style={styles.miniHead}>
+                <SwordIcon size={13} color="#a6e3b8" weight="bold" />
+                <Text style={[styles.miniKicker, { color: '#a6e3b8' }]}>YOUR RIVAL TODAY</Text>
+              </View>
+              <Text style={styles.miniTitle}>{rival.mode === 'catch' ? `Catch ${nameOf(rival.id)}` : `Hold off ${nameOf(rival.id)}`}</Text>
+              <Text style={styles.miniLine}>
+                {rival.mode === 'catch' ? `${rival.gap.toLocaleString()} ahead when today began.` : `${rival.gap.toLocaleString()} behind you when today began.`} Out-walk them
+                today for a rival badge.
+              </Text>
+              <View style={styles.bar}>
+                <View style={[styles.barFill, { width: `${Math.min(100, (myToday / Math.max(1, rivalToday, myToday)) * 100)}%`, backgroundColor: myToday > rivalToday ? '#7fd39b' : '#f0a35a' }]} />
+              </View>
+              <Text style={styles.miniFoot}>
+                You {myToday.toLocaleString()} · {nameOf(rival.id)} {rivalToday.toLocaleString()} today
+                {(tal.get(me)?.rivalWins ?? 0) > 0 ? ` · ${tal.get(me)!.rivalWins} won` : ''}
+              </Text>
+            </View>
+          )}
+          {bt && (
+            <View style={styles.mini}>
+              <View style={styles.miniHead}>
+                <StarIcon size={13} color="#f0c24a" weight="fill" />
+                <Text style={[styles.miniKicker, { color: '#f0c24a' }]}>TODAY’S BOUNTY</Text>
+              </View>
+              <Text style={styles.miniTitle}>{BOUNTY_TEXT[bKind].title}</Text>
+              <Text style={styles.miniLine}>{BOUNTY_TEXT[bKind].line}</Text>
+              <Text style={styles.miniFoot}>
+                {onBounty.includes(me)
+                  ? 'You’re on for it.'
+                  : bt.target != null
+                    ? `${Math.max(0, bt.target - myToday).toLocaleString()} to go${bKind === 'biggest' && bt.leaderId ? ` to pass ${nameOf(bt.leaderId)}` : ''}.`
+                    : 'Walk to set the mark.'}
+                {(tal.get(me)?.stars ?? 0) > 0 ? ` · ★ ${tal.get(me)!.stars}` : ''}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+      {/* Yesterday under today (Steve, Dec 2026: "the replays, if any, should
+          never be above the current day"). */}
       {story && (
         <Card style={{ gap: 10 }} elevated={false}>
           <Pressable onPress={() => setShowYesterday((s) => !s)} style={styles.rowBetween} accessibilityRole="button" accessibilityState={{ expanded: showYesterday }}>
@@ -326,91 +434,6 @@ export function StepStoryPanel({
         </Card>
       )}
 
-      <Card style={{ gap: 10 }} elevated={false}>
-        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          <Text style={styles.kicker}>DAY {todayIdx + 1} OF {D}{dark ? ' · BLACKOUT' : ''}</Text>
-          <Text style={styles.title}>The race</Text>
-        </View>
-        {raceW > 0 && rows && (
-          <RaceView
-            {...raceProps}
-            entries={entriesBetween(startOfToday, now)}
-            target={chaseOn ? (chase?.today?.target ?? null) : null}
-            chasers={chaseOn ? (chase?.chasers ?? []).map((c) => c.id) : []}
-            howTo
-            course={course}
-            width={raceW}
-            durationMs={2600}
-            blackout={dark ? { title: 'BLACKOUT', line: 'The standings are hidden for the last day. Every step counts until the finish.' } : null}
-            finishLabel={`DAY ${D} FINISH`}
-            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} ${stepsWord(challenge)}`)}
-          />
-        )}
-        <View style={styles.chips}>
-          {cps.map((c) => (
-            <View key={c.label} style={[styles.cp, c.firstId && styles.cpOn]}>
-              <FlagIcon size={12} color={c.firstId ? '#161826' : withAlpha(colors.text, 0.6)} weight="fill" />
-              <Text style={[styles.cpText, c.firstId && { color: '#161826' }]}>
-                {c.label} {c.firstId && !dark ? `${nameOf(c.firstId)}, day ${(c.day ?? 0) + 1}` : `${Math.round(c.at / 1000)}k`}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      {chaseOn && chase && !dark && (
-        <ChaseCard
-          challengeId={challenge.id}
-          state={chase}
-          me={me}
-          totals={board.filter((r) => !r.isBot).map((r) => ({ id: r.userId, total: r.totalSteps }))}
-          nameOf={(id) => (id === me ? 'You' : (board.find((r) => r.userId === id)?.name ?? 'Someone'))}
-          word={stepsWord(challenge)}
-          onChanged={() => setChaseTick((t) => t + 1)}
-        />
-      )}
-      {(rival || bt) && (
-        <View style={styles.pair}>
-          {rival && (
-            <View style={styles.mini}>
-              <View style={styles.miniHead}>
-                <SwordIcon size={13} color="#a6e3b8" weight="bold" />
-                <Text style={[styles.miniKicker, { color: '#a6e3b8' }]}>YOUR RIVAL TODAY</Text>
-              </View>
-              <Text style={styles.miniTitle}>{rival.mode === 'catch' ? `Catch ${nameOf(rival.id)}` : `Hold off ${nameOf(rival.id)}`}</Text>
-              <Text style={styles.miniLine}>
-                {rival.mode === 'catch' ? `${rival.gap.toLocaleString()} ahead when today began.` : `${rival.gap.toLocaleString()} behind you when today began.`} Out-walk them
-                today for a rival badge.
-              </Text>
-              <View style={styles.bar}>
-                <View style={[styles.barFill, { width: `${Math.min(100, (myToday / Math.max(1, rivalToday, myToday)) * 100)}%`, backgroundColor: myToday > rivalToday ? '#7fd39b' : '#f0a35a' }]} />
-              </View>
-              <Text style={styles.miniFoot}>
-                You {myToday.toLocaleString()} · {nameOf(rival.id)} {rivalToday.toLocaleString()} today
-                {(tal.get(me)?.rivalWins ?? 0) > 0 ? ` · ${tal.get(me)!.rivalWins} won` : ''}
-              </Text>
-            </View>
-          )}
-          {bt && (
-            <View style={styles.mini}>
-              <View style={styles.miniHead}>
-                <StarIcon size={13} color="#f0c24a" weight="fill" />
-                <Text style={[styles.miniKicker, { color: '#f0c24a' }]}>TODAY’S BOUNTY</Text>
-              </View>
-              <Text style={styles.miniTitle}>{BOUNTY_TEXT[bKind].title}</Text>
-              <Text style={styles.miniLine}>{BOUNTY_TEXT[bKind].line}</Text>
-              <Text style={styles.miniFoot}>
-                {onBounty.includes(me)
-                  ? 'You’re on for it.'
-                  : bt.target != null
-                    ? `${Math.max(0, bt.target - myToday).toLocaleString()} to go${bKind === 'biggest' && bt.leaderId ? ` to pass ${nameOf(bt.leaderId)}` : ''}.`
-                    : 'Walk to set the mark.'}
-                {(tal.get(me)?.stars ?? 0) > 0 ? ` · ★ ${tal.get(me)!.stars}` : ''}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
       {dark && <Text style={styles.note}>Blackout: the last 24 hours. You see your own steps; everyone else’s show again at the finish.</Text>}
     </View>
   );

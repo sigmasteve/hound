@@ -6,7 +6,7 @@ import { offlineOr } from '../offline/cache';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { MoveChallengeNote } from '../move/MoveChallengeNote';
 import { PINNED_ACTION_SPACE, PinnedActionBar, PinnedActionProvider, type PinnedAction } from '../components/PinnedAction';
-import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { Toast, type ToastMessage } from '../components/Toast';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -1683,6 +1683,22 @@ export function ChallengeDetailScreen({
   // Coming back to Hound on this page: Main brings every challenge up to
   // date (appSync.ts), this one included, then the page reads it again.
   useEffect(() => onAppSynced(() => void load().catch(() => {})), [load]);
+
+  // A running Most steps race is read again every minute while it's on
+  // screen, so the 3D race moves as people's phones sync (Steve, Dec 2026:
+  // "everything should be updated real time on this one visual").
+  const [boardAt, setBoardAt] = useState(() => Date.now());
+  useEffect(() => setBoardAt(Date.now()), [leaderboard]);
+  const liveRace = challenge?.kind === 'steps' && !!challenge && Date.parse(challenge.startsAt) <= Date.now() && Date.parse(challenge.endsAt) > Date.now();
+  useFocusEffect(
+    useCallback(() => {
+      if (!liveRace) return;
+      const id = setInterval(() => {
+        if (AppState.currentState === 'active') void load().catch(() => {});
+      }, 60_000);
+      return () => clearInterval(id);
+    }, [liveRace, load]),
+  );
 
   // Auto-sync once whenever a challenge that draws from the device
   // finishes loading — keyed on id/kind/scoringMethod (not the whole
@@ -3583,6 +3599,7 @@ export function ChallengeDetailScreen({
               hounds={raceHounds}
               options={stepOptions}
               finished={finished}
+              boardAt={boardAt}
             />
           )}
           {challenge.kind === 'distance' && !!distanceGoal && !challenge.courseId && challenge.distanceGoalUnit === 'miles' && !challenge.distancePerPerson && noWorld !== challenge.id && (

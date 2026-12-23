@@ -19,6 +19,7 @@ export function ChaseCard({
   nameOf,
   word,
   onChanged,
+  todayOf,
 }: {
   challengeId: string;
   state: ChaseState;
@@ -28,6 +29,8 @@ export function ChaseCard({
   nameOf: (id: string) => string;
   word: string;
   onChanged: () => void;
+  // Each person's Move points today, for the leader's view of who's behind.
+  todayOf?: (id: string) => number;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -39,6 +42,13 @@ export function ChaseCard({
   const chasers = state.chasers;
   const tom = state.tomorrow;
   const tagged = state.taggedTomorrow;
+  const myTotal = totals.find((x) => x.id === me)?.total ?? 0;
+  const nobodyAhead = !totals.some((x) => x.id !== me && x.total >= myTotal);
+  // In front: who's chasing you today, or the one just behind when nobody
+  // is (Steve's recording: "Nobody ahead to chase" over a pick button).
+  const behind = totals.find((x, i) => i > 0 && totals[i - 1].id === me) ?? null;
+  const rivals = chasers.length ? chasers.slice(0, 3).map((c) => ({ id: c.id, pts: c.pts })) : behind ? [{ id: behind.id, pts: todayOf?.(behind.id) ?? 0 }] : [];
+  const topRival = Math.max(1, mine, ...rivals.map((r) => r.pts));
 
   const chasersLine = chasers.length
     ? `${nameOf(chasers[0].id)}${chasers.length > 1 ? ` and ${chasers.length - 1} more` : ''} ${chasers.length > 1 ? 'are' : 'is'} chasing you today${
@@ -69,20 +79,37 @@ export function ChaseCard({
               : `${(theirs - mine + 1).toLocaleString()} ${word} to catch them (about ${Math.max(1, walkMinutes(theirs - mine + 1))} min of walking).`}
           </Text>
         </>
+      ) : nobodyAhead ? (
+        <>
+          <Text style={styles.title}>You're in front</Text>
+          <Text style={styles.line}>
+            {behind ? `${nameOf(behind.id)} is ${(myTotal - behind.total).toLocaleString()} behind in total. ` : ''}
+            {chasers.length ? 'Out-move who chases you today' : 'Out-move anyone who chases you'} and you held them off: +{state.heldBones} Bones.
+          </Text>
+          {rivals.length > 0 && (
+            <View style={styles.bars}>
+              <HeadBar label="You" pts={mine} max={topRival} tint="#7fd39b" styles={styles} />
+              {rivals.map((r) => (
+                <HeadBar key={r.id} label={nameOf(r.id)} pts={r.pts} max={topRival} tint={chasers.length ? '#e5484d' : withAlpha(colors.text, 0.45)} styles={styles} />
+              ))}
+            </View>
+          )}
+          <Text style={styles.foot}>{chasers.length ? `Today so far, ${word}.` : `Today so far, ${word}. Nobody's chasing you today yet.`}</Text>
+        </>
       ) : (
         <>
-          <Text style={styles.title}>Nobody ahead to chase</Text>
-          <Text style={styles.line}>You're in front. Hold off whoever's chasing you: out-move them today for +{state.heldBones} Bones.</Text>
+          <Text style={styles.title}>Nobody to chase today</Text>
+          <Text style={styles.line}>Pick someone ahead for tomorrow, or Hound picks whoever's just ahead.</Text>
         </>
       )}
-      {chasersLine ? <Text style={styles.chasers}>{chasersLine}</Text> : null}
+      {chasersLine && !(nobodyAhead && !t) ? <Text style={styles.chasers}>{chasersLine}</Text> : null}
       {tagged.length > 0 && (
         <Text style={styles.chasers}>
           {nameOf(tagged[0])}
           {tagged.length > 1 ? ` and ${tagged.length - 1} more` : ''} tagged you for tomorrow.
         </Text>
       )}
-      {state.canPick && (
+      {state.canPick && !nobodyAhead && (
         <Pressable
           onPress={() => {
             noteRaceChase(challengeId, 'sheet');
