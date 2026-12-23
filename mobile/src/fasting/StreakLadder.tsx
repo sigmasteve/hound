@@ -308,10 +308,19 @@ export function StreakMomentModal({ moment, onClose, onShare }: { moment: Streak
   );
 }
 
-export function shareStreakMoment(m: StreakMoment): void {
-  Share.share({
-    message: `🔥 ${m.streak} days of fasting in a row on Hound. +${m.bones.toLocaleString()} Bones${m.mult > 100 ? ` and ${multText(m.mult)} on every fast now` : ''}. https://houndchallenge.net/get?c=fasting-streak`,
-  }).catch(() => {});
+// Opens the share sheet; resolves once it's closed. On iPhone the sheet is
+// shown over whatever is on top, so a pop-up must stay up until this resolves:
+// closing it in the same tap took the sheet down with it (Dec 2026).
+export function shareStreak(streak: number, bones: number, mult = 100): Promise<boolean> {
+  return Share.share({
+    message: `🔥 ${streak} days of fasting in a row on Hound. +${bones.toLocaleString()} Bones${mult > 100 ? ` and ${multText(mult)} on every fast now` : ''}. https://houndchallenge.net/get?c=fasting-streak`,
+  })
+    .then((r) => r.action === Share.sharedAction)
+    .catch(() => false);
+}
+
+export function shareStreakMoment(m: StreakMoment): Promise<boolean> {
+  return shareStreak(m.streak, m.bones, m.mult);
 }
 
 // Today: "🔥 5 · 2 to +100" under Your day's Fasting ring, from a 2-day streak.
