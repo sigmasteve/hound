@@ -5,7 +5,9 @@ import { onSynced } from '../offline/outbox';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, CaretRightIcon, CheckSquareIcon, CoffeeIcon, FlagCheckeredIcon, ListBulletsIcon, SquareIcon, UsersThreeIcon, UserPlusIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, CaretRightIcon, CheckSquareIcon, CoffeeIcon, FlagCheckeredIcon, ListBulletsIcon, SquareIcon, ShareNetworkIcon, UsersThreeIcon, UserPlusIcon } from 'phosphor-react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { FriendPickList } from '../components/FriendPickList';
@@ -67,7 +69,7 @@ import { FastDial, FastRing, LongestText, PersonAvatar, StageIcon } from './Fast
 import { FastingGamesStrip } from './FastingGamesStrip';
 import type { GameSlot } from './fastingGames';
 import { scheduleFastingReminders } from './fastingReminders';
-import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, shareStreak, shareStreakMoment } from './StreakLadder';
+import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, fastingShare } from './StreakLadder';
 import { getHoundClubs, type HoundClub } from '../clubs/clubsApi';
 import { ClubBadge } from '../clubs/clubLook';
 
@@ -165,6 +167,12 @@ export function FastingScreen({
   // milestone to show.
   const [extra, setExtra] = useState<MyStreakExtra | null>(null);
   const [moment, setMoment] = useState<StreakMoment | null>(null);
+  // Hound's share card for a streak, from the ladder or the after-fast row.
+  const [shareCard, setShareCard] = useState<ShareContent | null>(null);
+  const openShare = (c: ShareContent) => {
+    noteStreak('moment_share');
+    setShareCard(c);
+  };
 
   const load = useCallback(async () => {
     try {
@@ -378,10 +386,8 @@ export function FastingScreen({
           <Button
             label="Share"
             block
-            onPress={() => {
-              noteStreak('moment_share');
-              void shareStreak(result.streak, result.milestoneBones, result.mult ?? 100);
-            }}
+            icon={<ShareNetworkIcon size={16} color={colors.text} />}
+            onPress={() => openShare(fastingShare(result.streak, result.milestoneBones, result.mult ?? 100))}
           />
         </View>
       )}
@@ -425,7 +431,7 @@ export function FastingScreen({
   // ── Starting ──
   const startView = me && me.age === 'ok' && !open && !result && (
     <View style={{ gap: 12 }}>
-      {me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={() => noteStreak('moment_share')} />}
+      {me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={openShare} />}
       {games}
       {invites.map((inv) => (
         <View key={inv.packId} style={[styles.card, { borderWidth: 1.5, borderColor: colors.accent }]}>
@@ -485,7 +491,7 @@ export function FastingScreen({
             : `${timeAgo(backMin)}, ${agoLabel(backMin)}`}
         </Text>
       </Pressable>
-      {!me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={() => noteStreak('moment_share')} />}
+      {!me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={openShare} />}
     </View>
   );
 
@@ -526,7 +532,7 @@ export function FastingScreen({
           </Text>
         </FastDial>
       </View>
-      <StreakLadderCard me={me} extra={extra} fasting onAll={openLadderSheet} onShare={() => noteStreak('moment_share')} />
+      <StreakLadderCard me={me} extra={extra} fasting onAll={openLadderSheet} onShare={openShare} />
       <FastBonesLine me={me} goalHours={open.goalHours} />
       {onBreathe && hours >= 12 && hours < open.goalHours && (
         <Pressable style={[styles.card, styles.rowBetween]} onPress={onBreathe} accessibilityRole="button">
@@ -922,7 +928,8 @@ export function FastingScreen({
           <StreakLadderList me={me} extra={extra} />
         </TileSheet>
       )}
-      {moment && !sheet && (
+      {shareCard && <ShareSheet content={shareCard} onClose={() => setShareCard(null)} />}
+      {moment && !sheet && !shareCard && (
         <StreakMomentModal
           moment={moment}
           onClose={() => {
@@ -931,8 +938,6 @@ export function FastingScreen({
           }}
           onShare={() => {
             noteStreak('moment_share', moment.id);
-            // Keep the pop-up up while the share sheet shows (it opens over it).
-            void shareStreakMoment(moment).then(() => setMoment(null));
           }}
         />
       )}
