@@ -30,6 +30,8 @@ import { useSniffLeads } from '../dailySniff/sniffLead';
 import { kindShort } from '../data/challengeIcons';
 import type { ChallengeKind } from '../data/sampleData';
 import { CHIPS, CHIP_H, QUIET, TAG_H, chipHeight, compact, layoutLabels, shortName, standingLabels, type Box } from './yardLabels';
+import { liveClock, useLiveClock, type LiveSession } from '../home/liveSession';
+import { LiveDot } from '../home/LiveDot';
 
 // Today as your hound's yard (0441; the design canvas's Yard1-4). Your day is a
 // glass bar over the sky; the Move board, Your games and Your hound are things
@@ -62,6 +64,9 @@ export interface YardRing {
   // number: the bar stays one row so the trees show (Steve, Dec 2026). Not a
   // flame: the top bar's 🔥 is the Hound streak, and two flames read as one.
   streak?: number;
+  // Something going (a recording, Just stretch): its clock in place of big,
+  // ticking in the bar, and a pulsing dot on the ring.
+  live?: LiveSession;
 }
 
 export interface TodayYardProps {
@@ -599,14 +604,25 @@ export function TodayYard(p: TodayYardProps) {
               accessibilityHint={r.onHold ? 'Hold for shortcuts' : undefined}
             >
               <View style={styles.hudRow}>
-                <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} streak={r.streak} ink={ink} />
+                <View>
+                  <Ring frac={r.frac} color={r.color} track={withAlpha(ink, 0.15)} streak={r.streak} ink={ink} />
+                  {r.live && (
+                    <View style={{ position: 'absolute', right: -2, top: -2 }}>
+                      <LiveDot paused={r.live.paused} size={11} />
+                    </View>
+                  )}
+                </View>
                 <View style={{ flexShrink: 1 }}>
                   <Text style={[styles.hudLabel, { color: r.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                     {r.label}
                   </Text>
-                  <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                    {r.big}
-                  </Text>
+                  {r.live ? (
+                    <LiveBig s={r.live} style={[styles.hudBig, { color: ink }]} />
+                  ) : (
+                    <Text style={[styles.hudBig, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                      {r.big}
+                    </Text>
+                  )}
                   <Text style={[styles.hudSmall, { color: sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {r.small}
                   </Text>
@@ -667,6 +683,16 @@ export function TodayYard(p: TodayYardProps) {
         </View>
       ) : null}
     </View>
+  );
+}
+
+// The live clock in the glass bar, ticking on its own.
+function LiveBig({ s, style }: { s: LiveSession; style: React.ComponentProps<typeof Text>['style'] }) {
+  const sec = useLiveClock(s);
+  return (
+    <Text style={style} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+      {liveClock(sec)}
+    </Text>
   );
 }
 

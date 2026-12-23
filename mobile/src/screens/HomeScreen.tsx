@@ -331,6 +331,7 @@ import { RingHoldMenu, type RingAction } from '../home/RingHoldMenu';
 import { noteStretch } from '../move/stretchApi';
 import type { RingKind } from '../home/YourDayCard';
 import { useActiveRecording } from '../record/useActiveRecording';
+import { useLiveSession } from '../home/liveSession';
 import { PLANS, planLabel as fastPlanLabel } from '../fasting/fasting';
 import { scheduleFastingReminders } from '../fasting/fastingReminders';
 import { DEFAULT_HUNT_LABELS, type HuntLabels } from '../labels/types';
@@ -1156,6 +1157,8 @@ export function HomeScreen({
   // Hold a Your day ring for its shortcuts (0357).
   const [ringHold, setRingHold] = useState<RingKind | null>(null);
   const recordingNow = useActiveRecording();
+  // A recording or Just stretch going: the yard's Move ring shows it.
+  const liveNow = useLiveSession();
   const ringAct = (a: RingAction) => {
     noteTodayTap(`ring_${a}` as TodayTap);
     switch (a) {
@@ -4332,6 +4335,10 @@ export function HomeScreen({
                   onOpenAction(['Record', undefined]);
                 }}
                 onRecordingSeen={() => noteTodayTap('recording_seen')}
+                onOpenStretch={() => {
+                  noteTodayTap('recording');
+                  onOpenAction(['MoveRoutine', { routineId: 'stretch_open' }]);
+                }}
                 onSetGoals={() => setSetupOpen(true)}
                 onHold={(ring) => {
                   noteTodayTap(`ring_hold_${ring}` as TodayTap);
@@ -4429,7 +4436,25 @@ export function HomeScreen({
     const fastRing = rings.find((r) => r.label === 'FASTING');
     const streak = fasting?.numbers.streak ?? 0;
     if (fastRing && streak >= 2) fastRing.streak = streak;
-    if (movePts !== null) {
+    if (liveNow) {
+      // A recording or Just stretch going (Steve, Dec 2026: "When I'm
+      // stretching, something on today should highlight it"): the Move ring
+      // is it, its clock running, and a tap goes back to it.
+      const total = steps0 + (movePts ?? 0);
+      rings.push({
+        label: liveNow.paused ? 'PAUSED' : liveNow.doing.toUpperCase(),
+        onPress: () => {
+          noteTodayTap('recording');
+          onOpenAction(liveNow.route);
+        },
+        onHold: ringHoldOf('move'),
+        frac: Math.min(1, total / target),
+        color: '#3b6fd8',
+        big: '',
+        small: liveNow.sub,
+        live: liveNow,
+      });
+    } else if (movePts !== null) {
       const total = steps0 + movePts;
       rings.push({ label: 'MOVE', onPress: ringTap.move, onHold: ringHoldOf('move'), frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'with workouts' });
     }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { CheckIcon, ForkKnifeIcon, PlusIcon } from 'phosphor-react-native';
+import { CheckIcon, ForkKnifeIcon, PersonSimpleTaiChiIcon, PlusIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -14,6 +14,8 @@ import { fmtPts } from '../move/move';
 import { HOLIDAY_CORNER, HolidayCorner } from '../holiday/HolidayDecor';
 import { useHoliday } from '../holiday/HolidayContext';
 import { useActiveRecording } from '../record/useActiveRecording';
+import { liveClock, useLiveClock, useLiveSession, type LiveSession } from './liveSession';
+import { LiveDot } from './LiveDot';
 import { SectionLabel, sectionCard, sectionColor } from './sections';
 import { useRouteHound } from '../record/RecordingCard';
 import { movingMs } from '../record/recorder';
@@ -70,6 +72,7 @@ export function YourDayCard({
   onOpenMove,
   onOpenRecording,
   onRecordingSeen,
+  onOpenStretch,
   onSetGoals,
   onHold,
 }: {
@@ -95,6 +98,9 @@ export function YourDayCard({
   // A recording going on (0322): open it, and note it showed.
   onOpenRecording: () => void;
   onRecordingSeen?: () => void;
+  // Just stretch going (Steve, Dec 2026: "When I'm stretching, something on
+  // today should highlight it"): the Move ring shows it; a tap goes back.
+  onOpenStretch?: () => void;
   onSetGoals: () => void;
   // Hold a ring for its shortcuts (0357).
   onHold?: (ring: RingKind) => void;
@@ -142,7 +148,9 @@ export function YourDayCard({
   const recClock = rec ? clock(movingMs(rec)) : '';
 
   const steps0 = steps ?? 0;
-  const cols = 1 + (pillars.fasting ? 1 : 0) + (pillars.move || rec ? 1 : 0);
+  const live = useLiveSession();
+  const stretch = !rec && live?.kind === 'stretch' && onOpenStretch ? live : null;
+  const cols = 1 + (pillars.fasting ? 1 : 0) + (pillars.move || rec || stretch ? 1 : 0);
   const holiday = useHoliday();
 
   return (
@@ -204,7 +212,7 @@ export function YourDayCard({
                 pct={movePct}
                 color={moveC}
                 icon={houndMark ?? <View style={styles.recDotBig} />}
-                badge={<View style={[styles.recDot, rec.pausedAt != null && { backgroundColor: colors.amber }]} />}
+                badge={<LiveDot paused={rec.pausedAt != null} ring={colors.surface} />}
                 colors={colors}
               />
             }
@@ -215,6 +223,8 @@ export function YourDayCard({
             styles={styles}
             a11y={`Your ${rec.kind} is ${rec.pausedAt != null ? 'paused' : 'recording'}: ${recClock}, ${recMi} ${unitLong()}. Open`}
           />
+        ) : stretch && onOpenStretch ? (
+          <StretchPillar s={stretch} color={moveC} pct={movePct} colors={colors} styles={styles} onPress={onOpenStretch} onHold={onHold ? () => onHold('move') : undefined} />
         ) : pillars.move ? (
           <Pillar
             label="Move"
@@ -247,6 +257,40 @@ export function YourDayCard({
       {breathless}
       {water}
     </View>
+  );
+}
+
+// Just stretch on the Move ring: its own clock, ticking here so Today
+// doesn't redraw every second.
+function StretchPillar({
+  s,
+  color,
+  pct,
+  colors,
+  styles,
+  onPress,
+  onHold,
+}: {
+  s: LiveSession;
+  color: string;
+  pct: number;
+  colors: Palette;
+  styles: ReturnType<typeof makeStyles>;
+  onPress: () => void;
+  onHold?: () => void;
+}) {
+  const sec = useLiveClock(s);
+  return (
+    <Pillar
+      label={s.paused ? 'Paused' : s.doing}
+      ring={<Ring pct={pct} color={color} icon={<PersonSimpleTaiChiIcon size={20} color={colors.amber} weight="fill" />} badge={<LiveDot paused={s.paused} ring={colors.surface} />} colors={colors} />}
+      big={liveClock(sec)}
+      sub={`${s.sub} · Open`}
+      onPress={onPress}
+      onLongPress={onHold}
+      styles={styles}
+      a11y={`Just stretch is ${s.paused ? 'paused' : 'going'}: ${liveClock(sec)}. Open`}
+    />
   );
 }
 
