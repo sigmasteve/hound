@@ -47,6 +47,11 @@ function moved() {
   open.area = areaNow();
 }
 
+// Where the person is now: Main's tab, or the screen over it (App errors).
+export function currentArea(): string {
+  return areaNow();
+}
+
 // The screen showing now (the push ask stays off the welcome wizard).
 export function currentRoute(): string | null {
   return route;

@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { color, font, withAlpha } from '../theme/tokens';
+import { recordAppError } from '../diagnostics/appErrors';
 
 // The single biggest gap a real support report ("blank screen after
 // login, closed and reopened, still blank") exposed: there was nothing
@@ -36,6 +37,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('Unhandled error in app tree:', error, info.componentStack);
+    // Kept and sent with the next open: Admin → Status → App errors (0479).
+    recordAppError('render', error, info.componentStack ?? null);
   }
 
   reset = () => this.setState({ error: null });
@@ -47,8 +50,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
         <ScrollView contentContainerStyle={styles.scroll}>
           <Text style={styles.title}>Something went wrong</Text>
           <Text style={styles.body}>
-            Hound hit an error it couldn't recover from. Try again below — if it keeps happening, screenshot
-            this message and pass it along.
+            Hound hit an error it couldn't recover from, and has noted it so it can be fixed. Try again below.
           </Text>
           <Text style={styles.error} selectable>
             {this.state.error.message}
