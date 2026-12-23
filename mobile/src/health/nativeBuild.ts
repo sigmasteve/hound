@@ -59,3 +59,11 @@ export const HAS_CALORIES_WRITE = HAS_SPEECH;
 // fails, so 1.4.0 and older never ask.
 export const HAS_HEALTH_BACKGROUND =
   Platform.OS === 'android' && APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.1') >= 0;
+
+// Native Sign in with Apple (Steve, Dec 2026, held for 1.4.1:
+// "Yes, I want native apple sign in as well"): expo-apple-authentication's
+// sheet with Face ID, instead of a browser tab to Apple ("Hound wants to use
+// supabase.co"). Only an iPhone build that carries the module; older ones
+// keep the web sign-in.
+export const HAS_APPLE_NATIVE =
+  Platform.OS === 'ios' && APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.1') >= 0;

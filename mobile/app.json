@@ -75,6 +75,7 @@
     },
     "plugins": [
       "@bacons/apple-targets",
+      "expo-apple-authentication",
       [
         "@kingstinct/react-native-healthkit",
         {
