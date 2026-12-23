@@ -140,6 +140,9 @@ export type RootStackParamList = {
   Move: { log?: boolean; stretch?: boolean } | undefined;
   // packId: part of a Move together pack (0275).
   MoveRoutine: { routineId: string; packId?: string };
+  // Breathe (0469): the levels, and a session.
+  Breathe: { track?: 'calm' | 'cardio'; place?: string } | undefined;
+  BreatheSession: { track: 'calm' | 'cardio'; level: number; place?: string };
   // Movement snacks and Move together (0275).
   MoveSnack: { source?: 'nudge' | 'self' } | undefined;
   MoveTogether: { packId: string };

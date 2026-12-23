@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { CaretLeftIcon, CheckIcon, HourglassMediumIcon, LightningIcon, SnowflakeIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
+import { CaretLeftIcon, CheckIcon, HourglassMediumIcon, LightningIcon, SnowflakeIcon, TrophyIcon, WindIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -12,7 +12,7 @@ import { patchHoundStreak } from './useHoundStreak';
 // streak, the week, the three ways to keep today, freezes and what they are,
 // the next stop and friends' streaks.
 
-export type StreakGo = 'record' | 'games' | 'fasting';
+export type StreakGo = 'record' | 'games' | 'fasting' | 'breathe';
 
 const ICE = '#5aa9ff';
 
@@ -177,7 +177,7 @@ export function HoundStreakSheet({
                       <CheckIcon size={20} color={colors.green} weight="bold" />
                     </View>
                     <Text style={[styles.rowTitle, { flex: 1 }]}>
-                      Today’s kept{s.howToday === 'move' ? ' by moving' : s.howToday === 'game' ? ' by a game' : s.howToday === 'fast' ? ' by your fast' : ''}. See you tomorrow.
+                      Today’s kept{s.howToday === 'move' ? ' by moving' : s.howToday === 'game' ? ' by a game' : s.howToday === 'fast' ? ' by your fast' : s.howToday === 'calm' ? ' by a breath session' : ''}. See you tomorrow.
                     </Text>
                   </View>
                 ) : (
@@ -211,6 +211,15 @@ export function HoundStreakSheet({
                       sub="12 hours or more"
                       button="Fasting"
                       onPress={() => go('fasting')}
+                    />
+                    <Row
+                      styles={styles}
+                      icon={<WindIcon size={19} color="#4fc3b8" weight="bold" />}
+                      tint="#4fc3b8"
+                      title="A breath session"
+                      sub="A minute or more of Breathe"
+                      button="Breathe"
+                      onPress={() => go('breathe')}
                     />
                   </>
                 )}

@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -81,6 +81,7 @@ function itemTag(i: MoveItem): string {
 export function MoveScreen({
   onBack,
   onStartRoutine,
+  onBreathe,
   onStartStrength,
   onSnack,
   onOpenTogether,
@@ -95,6 +96,8 @@ export function MoveScreen({
 }: {
   onBack: () => void;
   onStartRoutine: (routineId: string) => void;
+  // Breathe (0469): its levels, on a track.
+  onBreathe?: (track: 'calm' | 'cardio') => void;
   onStartStrength: (templateId: string) => void;
   // Movement snacks and Move together (0275).
   onSnack: () => void;
@@ -177,7 +180,7 @@ export function MoveScreen({
   const [noCopy, setNoCopy] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(openStretch ? 'routine' : null);
   // Start a session's two sides (Recover, Dec 2026): stretching first.
-  const [sessionSide, setSessionSide] = useState<'recover' | 'strength'>('recover');
+  const [sessionSide, setSessionSide] = useState<'recover' | 'breathe' | 'strength'>('recover');
   const [stretchGoing, setStretchGoing] = useState(false);
   const houndName = useStretchHoundName();
   useEffect(() => {
@@ -599,7 +602,7 @@ export function MoveScreen({
       {sheet === 'routine' && (
         <TileSheet title="Start a session" onClose={() => setSheet(null)}>
           <View style={styles.tseg}>
-            {(['recover', 'strength'] as const).map((t) => (
+            {(onBreathe ? (['recover', 'breathe', 'strength'] as const) : (['recover', 'strength'] as const)).map((t) => (
               <Pressable
                 key={t}
                 style={[styles.tsegBtn, sessionSide === t && styles.tsegOn]}
@@ -607,7 +610,7 @@ export function MoveScreen({
                 accessibilityRole="button"
                 accessibilityState={{ selected: sessionSide === t }}
               >
-                <Text style={[styles.tsegText, sessionSide === t && { color: '#fff' }]}>{t === 'recover' ? 'Recover' : 'Strength'}</Text>
+                <Text style={[styles.tsegText, sessionSide === t && { color: '#fff' }]}>{t === 'recover' ? 'Recover' : t === 'breathe' ? 'Breathe' : 'Strength'}</Text>
               </Pressable>
             ))}
           </View>
@@ -622,6 +625,15 @@ export function MoveScreen({
                 if (fromPick) noteStretch('pick_tap', id);
                 setSheet(null);
                 onStartRoutine(id);
+              }}
+            />
+          ) : sessionSide === 'breathe' && onBreathe ? (
+            <BreatheSide
+              styles={styles}
+              colors={colors}
+              onOpen={(track) => {
+                setSheet(null);
+                onBreathe(track);
               }}
             />
           ) : (
@@ -995,6 +1007,32 @@ function RecoverSide({
         </Pressable>
       ))}
       <Text style={styles.small}>Stretching earns Move points by the minute, and Hound times it: ✓ Timed. Just stretch counts its first hour.</Text>
+    </View>
+  );
+}
+
+// Start a session → Breathe (C4, C7): the two tracks, each opening its levels.
+function BreatheSide({ styles, colors, onOpen }: { styles: ReturnType<typeof makeStyles>; colors: Palette; onOpen: (track: 'calm' | 'cardio') => void }) {
+  const teal = '#4fc3b8';
+  const rows: { track: 'calm' | 'cardio'; title: string; sub: string }[] = [
+    { track: 'calm', title: 'Calm', sub: 'Slow breathing, box, the long sigh, wind down. Five levels, each calmer' },
+    { track: 'cardio', title: 'Cardio', sub: 'Nose only on easy runs, then holds that build. 18 and over' },
+  ];
+  return (
+    <View style={{ gap: 10 }}>
+      {rows.map((r) => (
+        <Pressable key={r.track} style={[styles.pick, { borderBottomColor: teal }]} onPress={() => onOpen(r.track)} accessibilityRole="button">
+          <View style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(teal, 0.16) }}>
+            <WindIcon size={21} color={teal} weight="bold" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.strong}>{r.title}</Text>
+            <Text style={styles.small}>{r.sub}</Text>
+          </View>
+          <Text style={[styles.strong, { color: teal }]}>Open</Text>
+        </Pressable>
+      ))}
+      <Text style={styles.small}>Breathing isn’t Move points: the day’s first session pays Bones and keeps your Hound streak. Sit or lie down, never in water or driving.</Text>
     </View>
   );
 }

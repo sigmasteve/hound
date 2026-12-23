@@ -118,6 +118,7 @@ export function FastingScreen({
   onPlayGame,
   onOpenGamesBoard,
   openLadder,
+  onBreathe,
   embedded = false,
 }: {
   onBack: () => void;
@@ -129,6 +130,8 @@ export function FastingScreen({
   onOpenGamesBoard?: () => void;
   // A Hound Fasting club you're not in yet (0262).
   onOpenClub?: (clubId: string) => void;
+  // Breathe (0469, C5): a short Calm for a hunger wave deep in a fast.
+  onBreathe?: () => void;
   // Fast, the other side of the Move tab (tabs/MoveTab.tsx): no Back row,
   // only the open fast's plan when there is one.
   embedded?: boolean;
@@ -517,6 +520,15 @@ export function FastingScreen({
       </View>
       <StreakLadderCard me={me} extra={extra} fasting onAll={openLadderSheet} />
       <FastBonesLine me={me} goalHours={open.goalHours} />
+      {onBreathe && hours >= 12 && hours < open.goalHours && (
+        <Pressable style={[styles.card, styles.rowBetween]} onPress={onBreathe} accessibilityRole="button">
+          <View style={{ flex: 1 }}>
+            <Text style={styles.strong}>Hungry? Breathe through it</Text>
+            <Text style={styles.small}>A few minutes of slow breathing, then see how you feel</Text>
+          </View>
+          <Text style={styles.link}>Breathe</Text>
+        </Pressable>
+      )}
       <Pressable
         style={[styles.card, styles.rowBetween]}
         onPress={() => openFix({ id: open.id, goalHours: open.goalHours, startedAt: open.startedAt, endedAt: null })}

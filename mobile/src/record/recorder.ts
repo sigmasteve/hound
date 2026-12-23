@@ -371,6 +371,8 @@ export async function discardRecording(): Promise<void> {
 }
 
 export interface FinishedRecording extends RecordFinish {
+  // The recording's session on the server (Breathe's Nose only, 0469).
+  sessionId: string;
   kind: RecordKind;
   startedAt: number;
   endedAt: number;
@@ -429,6 +431,7 @@ export async function finishActiveRecording(health: HealthProvider): Promise<Fin
   await update(() => null);
   return {
     ...res,
+    sessionId: r.sessionId,
     kind: r.kind,
     startedAt: r.startedAt,
     endedAt,

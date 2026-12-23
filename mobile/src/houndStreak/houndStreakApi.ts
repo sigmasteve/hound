@@ -12,7 +12,7 @@ export interface HoundStreak {
   best: number;
   today: string;
   keptToday: boolean;
-  howToday: 'move' | 'game' | 'fast' | null;
+  howToday: 'move' | 'game' | 'fast' | 'calm' | null;
   atRisk: boolean;
   riskHour: number;
   freezes: number;
