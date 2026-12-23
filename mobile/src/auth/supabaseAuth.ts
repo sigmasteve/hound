@@ -9,6 +9,7 @@ import { forgetThisDevice } from '../notifications/pushToken';
 import type { AuthProviderId, AuthUser, SignUpInput } from './types';
 import { lastUser, saveUser } from './userCache';
 import { isNetworkError } from '../offline/network';
+import { HAS_APPLE_NATIVE } from '../health/nativeBuild';
 
 // Used instead of mockAuth.ts whenever a Supabase project is configured
 // (see src/lib/supabase.ts / AuthContext.tsx). Every export here matches
@@ -172,8 +173,45 @@ async function signInWithGoogle(): Promise<AuthUser> {
   return userFromSession(data.session, 'google');
 }
 
+// Apple's own sheet (1.4.1, `HAS_APPLE_NATIVE`): Face ID, then Supabase
+// takes Apple's identity token (signInWithIdToken, as Google's). Supabase's
+// Apple provider must list the app's bundle id (app.hound.mobile) under its
+// Client IDs for the token to be accepted. Apple gives the name only on the
+// first sign-in, so it's saved then.
+async function signInWithAppleNative(): Promise<AuthUser> {
+  const client = requireClient();
+  // A lazy require: phones on 1.4.0 and older don't carry the module.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Apple = require('expo-apple-authentication') as typeof import('expo-apple-authentication');
+  if (!(await Apple.isAvailableAsync().catch(() => false))) return signInWithWebOAuth('apple');
+  let cred: import('expo-apple-authentication').AppleAuthenticationCredential;
+  try {
+    cred = await Apple.signInAsync({
+      requestedScopes: [Apple.AppleAuthenticationScope.FULL_NAME, Apple.AppleAuthenticationScope.EMAIL],
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code === 'ERR_REQUEST_CANCELED') throw new Error('Sign-in was cancelled.');
+    throw e instanceof Error ? e : new Error('Sign in with Apple didn’t work. Try again.');
+  }
+  if (!cred.identityToken) throw new Error('Apple didn’t return a sign-in. Try again.');
+  const { data, error } = await client.auth.signInWithIdToken({ provider: 'apple', token: cred.identityToken });
+  if (error || !data.session) throw new Error(error?.message ?? 'Sign-in failed.');
+  const name = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(' ').trim();
+  if (name && !data.session.user.user_metadata?.full_name) {
+    // The profile's name too (set_my_name, as the wizard's About does);
+    // the account was made a moment ago without one.
+    await client.rpc('set_my_name', { p_name: name }).then(() => {}, () => {});
+    await client.auth.updateUser({ data: { full_name: name, name } }).catch(() => {});
+    const { data: fresh } = await client.auth.getSession();
+    if (fresh.session) return userFromSession(fresh.session, 'apple');
+  }
+  return userFromSession(data.session, 'apple');
+}
+
 export async function signInWithProvider(provider: Exclude<AuthProviderId, 'email'>): Promise<AuthUser> {
-  return provider === 'google' ? signInWithGoogle() : signInWithWebOAuth(provider);
+  if (provider === 'google') return signInWithGoogle();
+  if (provider === 'apple' && HAS_APPLE_NATIVE) return signInWithAppleNative();
+  return signInWithWebOAuth(provider);
 }
 
 export async function signOut(): Promise<void> {
