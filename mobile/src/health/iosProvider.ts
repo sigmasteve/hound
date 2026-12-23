@@ -547,7 +547,10 @@ export const iosHealthProvider: HealthProvider = {
     ]);
     const s = steps[0];
     const recent = workouts.filter((w) => w.when.getTime() >= weekAgo.getTime());
-    const w = recent[0];
+    // pickSessions hands sessions back oldest first, so take the latest
+    // (Dec 2026: the check said this morning's ride while a 3:23 PM walk
+    // was newer).
+    const w = recent.reduce<WorkoutSample | undefined>((a, b) => (!a || b.when > a.when ? b : a), undefined);
     const h = heart[0];
     return {
       stepsToday,
