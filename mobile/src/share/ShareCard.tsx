@@ -67,6 +67,9 @@ export type ShareContent =
     }
   // The year in Hound (0453): the four numbers picked on the recap's last
   // page, and the months as bars.
+  // A fasting streak milestone (0415): the days in a row, the stop's Bones
+  // and the multiplier every fast pays now.
+  | { kind: 'fasting'; streak: number; bones: number; mult: number; line: string }
   | { kind: 'year'; year: number; title: string; since: string | null; through?: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
 
 // A finished challenge's share (the card's 'challenge' kind).
@@ -106,6 +109,7 @@ const EYEBROW: Record<ShareContent['kind'], string> = {
   route: 'MY ROUTE',
   rivalry: 'RIVALRY',
   year: 'MY YEAR',
+  fasting: 'FASTING STREAK',
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -160,6 +164,7 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
         ? `${content.line} Join ${content.side ?? 'my team'} on Hound: ${rivalryLink(content.code)} (or tap "Got a team code?" and enter ${formatCode(content.code)})`
         : shareMessage(content.line, inviteUrl);
     case 'year':
+    case 'fasting':
       return shareMessage(content.line, inviteUrl);
     case 'invite':
       return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
@@ -198,7 +203,9 @@ export function ShareCard({
   hero?: React.ReactNode;
 }) {
   const celebrate =
-    (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) || content.kind === 'badge';
+    (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) ||
+    content.kind === 'badge' ||
+    content.kind === 'fasting';
   // An invite carries its own link: the challenge, not your friend code;
   // a rivalry its team's page.
   const link =
@@ -325,6 +332,31 @@ export function ShareCard({
               ))}
             </View>
             <YearBars months={content.months} />
+          </View>
+        )}
+        {content.kind === 'fasting' && (
+          <View style={{ gap: 12 }}>
+            <View>
+              <View style={styles.row}>
+                <FireIcon size={40} color={C.amber} weight="fill" />
+                <Text style={styles.bigNumber}>{content.streak}</Text>
+              </View>
+              <Text style={styles.bigLabel}>days of fasting in a row</Text>
+            </View>
+            <View style={styles.routeStats}>
+              {content.bones > 0 && (
+                <View style={styles.routeStat}>
+                  <Text style={[styles.routeV, { color: C.gold }]}>+{content.bones.toLocaleString()}</Text>
+                  <Text style={styles.routeL}>Bones</Text>
+                </View>
+              )}
+              {content.mult > 100 && (
+                <View style={styles.routeStat}>
+                  <Text style={[styles.routeV, { color: C.green }]}>×{content.mult / 100}</Text>
+                  <Text style={styles.routeL}>on every fast now</Text>
+                </View>
+              )}
+            </View>
           </View>
         )}
         {content.kind === 'badge' && <BadgeBody name={content.name} description={content.description} earnedAt={content.earnedAt} />}
