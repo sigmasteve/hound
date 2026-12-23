@@ -151,7 +151,12 @@ export type YearRecapAction =
   | 'page'
   | 'share'
   | 'save'
-  | 'hide';
+  | 'hide'
+  // The picture on a card shared (0477): Yard 3D, Yard, the hound, the hound in 3D.
+  | 'pic_yard3d'
+  | 'pic_yard2d'
+  | 'pic_hound'
+  | 'pic_hound3d';
 
 export function noteYearRecap(action: YearRecapAction, page?: number): void {
   if (cachedState) {
@@ -199,6 +204,8 @@ export interface YearRecapOverview {
   shared: number;
   saved: number;
   hidden: number;
+  // Cards shared, by picture (0477; empty before it).
+  pictures: Record<string, number>;
   pushed: number;
   pushOpened: number;
   together: { steps?: number; people?: number; fast_hours?: number } | null;
@@ -217,6 +224,7 @@ export async function getYearRecapOverview(): Promise<YearRecapOverview> {
     shared: num(r.shared),
     saved: num(r.saved),
     hidden: num(r.hidden),
+    pictures: r.pictures ?? {},
     pushed: num(r.pushed),
     pushOpened: num(r.push_opened),
     together: r.together ?? null,
