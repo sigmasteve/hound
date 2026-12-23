@@ -10,7 +10,8 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 import { friendCodeUrl } from '../friends/types';
-import { ShareCard, shareText, type ShareContent, type ShareFooter } from './ShareCard';
+import { ShareCard, shareText, takesPicture, type ShareContent, type ShareFooter } from './ShareCard';
+import { useCardPicture } from './cardPicture';
 import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from './shareImage';
 
 // The card you're about to share, shown first so you know what goes out,
@@ -48,9 +49,12 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
     };
   }, []);
 
+  // Yard 3D, Yard, your hound or your hound 3D, for a card whose picture is your hound.
+  const withPicture = takesPicture(content);
+  const picture = useCardPicture({ kennel, active: withPicture, thumbW: 60, thumbH: 40, tint: { text: colors.text, accent: colors.accent } });
   // The card is always laid out full size (that's what gets saved) and
-  // shrunk to fit here.
-  const scale = Math.min(1, (height * 0.56) / CARD_HEIGHT, 300 / CARD_WIDTH);
+  // shrunk to fit here, a little smaller with the picture's row under it.
+  const scale = Math.min(1, (height * (withPicture ? 0.48 : 0.56)) / CARD_HEIGHT, 300 / CARD_WIDTH);
   const pick = (v: string) => {
     const f = v === 'stores' ? 'stores' : 'qr';
     setFooter(f);
@@ -98,9 +102,11 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
                 transform: [{ scale }],
               }}
             >
-              <ShareCard content={content} kennel={kennel} inviteUrl={inviteUrl} cardRef={cardRef} footer={footer} />
+              <ShareCard content={content} kennel={kennel} inviteUrl={inviteUrl} cardRef={cardRef} footer={footer} hero={withPicture ? picture.hero : undefined} />
             </View>
           </View>
+          {withPicture ? picture.picker : null}
+          {withPicture ? picture.offstage : null}
           <Text style={styles.note}>Only your own numbers are on it.</Text>
           <View style={styles.buttons}>
             <Button label="Cancel" variant="ghost" onPress={onClose} />
