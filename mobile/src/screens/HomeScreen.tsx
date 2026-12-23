@@ -84,7 +84,7 @@ import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type GamesPart, type YourGame } from '../home/YourGamesCard';
 import { useTodaySections, type CollapsibleSection } from '../home/sectionOpen';
 import { useSectionOrder } from '../home/todayExtras';
-import { WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
+import { WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, tourFor, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
 import { GameHoldMenu } from '../home/GameHoldMenu';
 import { ReorderRows } from '../home/ReorderRows';
 import {
@@ -246,7 +246,7 @@ import { PairToday } from '../pairs/PairToday';
 import { cachedPairs, getPairs, goalLine, matchLine, onPairs, respondPair, type Pair } from '../pairs/pairsApi';
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
-import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
+import { claimStarter, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
 import { getTryThis, isNewGlobal, tryThisNotNow, tryThisOrder, type TryThisState } from '../home/tryThis';
 import { HoundStrip, houndStripOnTop } from '../home/HoundStrip';
 import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
@@ -270,8 +270,6 @@ import {
 } from '../challenges/globalChallenges';
 import { changePct, fetchWeeklyRecap, isRecapWindow, recapEndsAt, recapHasMove, recapTotal, recapWeekKey, stepsChangePct, type WeeklyRecap } from '../home/weeklyRecap';
 import {
-  getLocalRemindersEnabled,
-  getReminderPermission,
   scheduleDailyBonusReminder,
   schedulePendingActionsNudge,
 } from '../notifications/localReminders';
@@ -305,6 +303,7 @@ import { YourDayCard } from '../home/YourDayCard';
 import { TodayYard, type YardRing } from '../yard3d/TodayYard';
 import { cachedYardGlobals, getYardGlobals, onYardGlobals, type YardGlobal } from '../yard3d/yardGlobals';
 import { YardTour } from '../yard3d/YardTour';
+import { requestPopup, slotLate, takeSlot, useDailySlot } from '../home/dailySlot';
 import { setTodayView, setYardLook, useTodayView } from '../yard3d/todayView';
 import type { YardKey } from '../yard3d/yardWorld';
 import { houndLookOf } from '../fetchTrail/houndLook';
@@ -989,12 +988,10 @@ function heroCopy(
   return { eyebrow, headline: `You're ${ordinal(rank)} of ${board.length} in ${challenge.name}.` };
 }
 
-// At most one pop-up (daily bonus, achievement or new record) per app
-// open; anything after that becomes a toast. Testers found the stack of
-// pop-ups on open overwhelming. Module-level so switching tabs doesn't
-// reset it; coming back to the app from the background does (see the
-// AppState listener below).
-let popupUsedThisOpen = false;
+// Today's pop-ups share one slot a day with What's new and the notifications
+// ask (home/dailySlot.ts; Steve, Dec 2026: "limit things by days, not open or
+// bringing to the foreground"). Small earned moments (achievements, records,
+// goals done, the daily bonus) are toasts.
 // Kinds where "3rd of 12" means something, for Today's one-line rows.
 // A Daily Streak isn't ranked by total steps (who's still in is what
 // counts), so it shows its type instead. Bingo is ranked, but by squares
@@ -1005,6 +1002,8 @@ function timeLeftLabel(endsAt: string, now: number = Date.now()): string {
   const days = Math.ceil((new Date(endsAt).getTime() - now) / 86_400_000);
   return days <= 1 ? 'Ends today' : `${days} days left`;
 }
+// Finish setting up (and its Bones) is retired with Your first week (Dec 2026).
+const GET_STARTED_ON = false as boolean;
 const NEEDS_YOU_LIMIT = 3;
 const TRY_NOT_NOW_KEY = 'today:try-not-now';
 
@@ -1018,12 +1017,6 @@ function clubGameSub(w: ClubWaiting): string {
   const sameDay = closes.toDateString() === new Date().toDateString();
   const by = sameDay ? time : `${closes.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
   return `${kind} · ${days} ${days === 1 ? 'day' : 'days'} · ${w.players} in · join by ${by}`;
-}
-function takePopup(): boolean {
-  // A new account's first day (freshStart.ts): toasts only.
-  if (popupUsedThisOpen || isFreshStart()) return false;
-  popupUsedThisOpen = true;
-  return true;
 }
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
@@ -1049,6 +1042,8 @@ export function HomeScreen({
 }) {
   const { user } = useAuth();
   const quietDay = useFreshStart(user?.id);
+  // The day's one slot (home/dailySlot.ts): re-renders as it's taken.
+  useDailySlot(user?.id);
   const health = useHealthProvider();
   // Breathless minutes (0315): the row under Your day's rings once it's on.
   const breathless = useBreathless(health);
@@ -1240,16 +1235,12 @@ export function HomeScreen({
   useFocusEffect(
     useCallback(() => {
       if (!isSupabaseConfigured) return;
-      getStarterPath()
-        .then((p) => {
-          setStarter(p);
-          for (const id of p?.justDone ?? []) {
-            const step = p?.steps.find((x) => x.id === id);
-            pushStarterToast(`✓ ${STARTER_TEXT[id].title} · +${step?.bones ?? 0} Bones`, id);
-          }
-        })
-        .catch(() => {})
-        .finally(() => setStarterChecked(true));
+      // Your first week (0282) is retired (Steve, Dec 2026, for the launch:
+      // "do not need to have the first 3-5 things that pop up that give you
+      // bones, that's excessive now"). Not asking the server also means no
+      // path is started and no step is paid. The card's code stays for now.
+      setStarter(null);
+      setStarterChecked(true);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -1393,7 +1384,6 @@ export function HomeScreen({
       )
       .catch((e: Error) => Alert.alert('Couldn’t hide them', e.message));
   }, []);
-  const pushStarterToast = (text: string, id: string) => pushToast({ id: `starter-${id}`, text, Icon: BoneIcon });
   // A challenge from the Your challenges sheet becomes the one pinned on
   // Today (the old one is unpinned), and the sheet shows it at once.
   const pinning = useRef(false);
@@ -1571,9 +1561,7 @@ export function HomeScreen({
         await syncPersonalRecords(health, userId);
         const pending = await takePendingNewRecords(userId);
         if (cancelled || pending.length === 0) return;
-        if (takePopup()) {
-          setNewRecords((cur) => [...cur, ...pending]);
-        } else {
+        {
           for (const rec of pending) {
             pushToast({
               id: `record-${rec.kind}-${rec.achievedOn}`,
@@ -1861,9 +1849,11 @@ export function HomeScreen({
       getLeague()
         .then((l) => {
           if (!l.on || !l.moment || leagueMomentShown.current === l.moment.week) return;
-          if (!takePopup()) return;
-          leagueMomentShown.current = l.moment.week;
-          setLeagueMoment(l.moment);
+          return requestPopup('league').then((ok) => {
+            if (!ok || !l.moment) return;
+            leagueMomentShown.current = l.moment.week;
+            setLeagueMoment(l.moment);
+          });
         })
         .catch(() => {});
       refreshHoundStreak(true)
@@ -1871,8 +1861,10 @@ export function HomeScreen({
           const hs = currentHoundStreak();
           if (!hs?.enabled) return;
           const kind = hs.launch ? 'launch' : hs.moment ? 'stop' : null;
-          if (!kind || !takePopup()) return;
-          setStreakMoment(kind);
+          if (!kind) return;
+          return requestPopup('hound_streak').then((ok) => {
+            if (ok) setStreakMoment(kind);
+          });
         })
         .catch(() => {});
       getYearRecapState()
@@ -1881,9 +1873,11 @@ export function HomeScreen({
           // The recap's numbers from Health, once a day while it's on (0476).
           if (y.on) syncYearRecapHealth(health).catch(() => {});
           if (!y.on || !y.popup || yearPopupShown.current) return;
-          if (!takePopup()) return;
-          yearPopupShown.current = true;
-          setYearPopup(true);
+          return requestPopup('year_recap').then((ok) => {
+            if (!ok || yearPopupShown.current) return;
+            yearPopupShown.current = true;
+            setYearPopup(true);
+          });
         })
         .catch(() => {});
       getMoveCheckin()
@@ -1896,16 +1890,9 @@ export function HomeScreen({
           if (!result) return;
           setLastClaim(result);
           if (!result.awarded) return;
-          // The full pop-up only while it can still offer "Remind me
-          // tomorrow" (reminders on, permission never asked) and nothing
-          // else has popped up this open. Every other day it's a toast.
-          const [remindersOn, permission] = await Promise.all([
-            getLocalRemindersEnabled(),
-            getReminderPermission(),
-          ]).catch(() => [false, 'denied'] as const);
-          if (remindersOn && permission === 'undetermined' && takePopup()) {
-            setDailyBonus(result);
-          } else {
+          // A toast (one a day, home/dailySlot.ts): the notifications ask
+          // has its own turn.
+          {
             pushToast({
               id: `bonus-${result.streak}-${Date.now()}`,
               text: `+${result.bonesAwarded} ${currencyNameRef.current} daily bonus${
@@ -1921,9 +1908,7 @@ export function HomeScreen({
         .then(() => checkAchievements())
         .then((earned) => {
           if (earned.length === 0) return;
-          if (takePopup()) {
-            setUnlocked((cur) => [...cur, ...earned]);
-          } else {
+          {
             for (const a of earned) {
               pushToast({
                 id: `achievement-${a.id}`,
@@ -1952,7 +1937,7 @@ export function HomeScreen({
           const unlockedNames = [...FRAMES, ...BACKGROUNDS, ...ICONS]
             .filter((i) => i.unlockXp != null && i.unlockXp > seenXp && i.unlockXp <= xpTotal)
             .map((i) => i.name);
-          if (takePopup()) {
+          if (await requestPopup('level_up')) {
             const newForms = MOON_FORMS.filter((f) => f.level > from && f.level <= to);
             if (newForms.length > 0) setMoonPlay({ forms: newForms, how: 'rankup' });
             setLevelUp({ from, to, unlockedNames });
@@ -1971,7 +1956,7 @@ export function HomeScreen({
           const ms = await getMoonState();
           if (!ms.catchupDue) return;
           const forms = MOON_FORMS.filter((f) => (ms.reached as string[]).includes(f.rank));
-          if (forms.length > 0 && takePopup()) setMoonCatchup(forms);
+          if (forms.length > 0 && (await requestPopup('moon_catchup'))) setMoonCatchup(forms);
         })
         .catch(() => {})
         .then(() => getOnboardingStatus())
@@ -2030,7 +2015,7 @@ export function HomeScreen({
           const course = j ? courseById(j.courseId) : undefined;
           if (!j || !course) return;
           const stop = await pendingStopMoment(j, course);
-          if (!stop || !takePopup()) return;
+          if (!stop || !(await requestPopup('journey'))) return;
           await markStopMomentShown(j.id, stop);
           const friendsHere = await friendsOnCourse(course.id)
             .then((fs) => fs.filter((f) => f.finishedAt || f.miles >= stop.mi).map((f) => f.name))
@@ -2266,7 +2251,10 @@ export function HomeScreen({
     if (!isSupabaseConfigured || !user?.id || hasUsername) return;
     let cancelled = false;
     wasAskedForUsername(user.id).then((asked) => {
-      if (!cancelled && !asked && takePopup()) setAskUsername(true);
+      if (cancelled || asked) return;
+      void requestPopup('username').then((ok) => {
+        if (ok && !cancelled) setAskUsername(true);
+      });
     });
     return () => {
       cancelled = true;
@@ -2280,7 +2268,8 @@ export function HomeScreen({
     progress: goalsSet ? goalProgress : null,
     streak: goalStreak,
     houndName: kennel?.name ?? 'Your hound',
-    takePopup,
+    // Its cards are toasts now: goals done every day would take the day's slot.
+    takePopup: () => false,
     pushToast,
     yesterdayEarned: yesterdayGoalsEarned,
   });
@@ -2448,9 +2437,6 @@ export function HomeScreen({
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'active') {
-        // Coming back to the app counts as a new open: it may have one
-        // pop-up again.
-        popupUsedThisOpen = false;
         refreshAll();
       }
     });
@@ -3846,16 +3832,18 @@ export function HomeScreen({
   // window by the bar (tabs/tabRects.ts), not at Today's parts.
   const tabRects = useTabRects();
   const wnRects: Record<string, TourRect> = wnTour?.onTabs ? tabRects : tourRects;
-  const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => wnRects[st.key]) : [];
+  const wnPlan = wnTour ? tourFor(wnTour, whatsNew) : null;
+  const wnSteps: TourStep[] = wnPlan ? wnPlan.steps.filter((st) => wnRects[st.key]) : [];
   const wnShowing =
     !!wnTour &&
+    !yardOn &&
     !freshStart &&
     !tourShowing &&
     !youreIn?.show &&
     !setupOpen &&
     openTile === null &&
     !holdGame &&
-    wnSteps.length === wnTour.steps.length &&
+    wnSteps.length === (wnPlan?.steps.length ?? 0) &&
     (!wnTour.needsGames || (challengeCounts?.active ?? 0) >= 2) &&
     scrollSize.h > 0 &&
     wnAt < wnSteps.length;
@@ -3865,14 +3853,15 @@ export function HomeScreen({
     if (wnShown.current !== wnTour.id) {
       wnShown.current = wnTour.id;
       markWhatsNewShown(wnTour.id);
-      noteWhatsNew(wnTour.id, 'shown');
+      for (const id of wnPlan?.ids ?? [wnTour.id]) noteWhatsNew(id, 'shown');
     }
     if (!wnTour.onTabs) scrollRef.current?.scrollTo({ y: Math.max(0, wnRect.y - 90), animated: true });
   }, [wnShowing, wnAt, wnRect?.y]); // eslint-disable-line react-hooks/exhaustive-deps
   const wnFinish = (what: 'done' | 'skip') => {
     if (!wnTour) return;
-    noteWhatsNew(wnTour.id, what, what === 'skip' ? wnAt + 1 : undefined);
-    setWhatsNew((w) => w.filter((id) => id !== wnTour.id));
+    const ids = wnPlan?.ids ?? [wnTour.id];
+    for (const id of ids) noteWhatsNew(id, what, what === 'skip' ? wnAt + 1 : undefined);
+    setWhatsNew((w) => w.filter((id) => !ids.includes(id)));
     setWnAt(0);
     if (!wnTour.onTabs) scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
@@ -4605,6 +4594,13 @@ export function HomeScreen({
       />
     );
   })();
+  // Today's notifications card takes the day's slot too (home/dailySlot.ts),
+  // once this open's pop-ups have had their chance.
+  const pushCardTurn =
+    offerPush && !freshStart && !!user?.id && !!onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && slotLate('push_card');
+  useEffect(() => {
+    if (pushCardTurn) takeSlot('push_card');
+  }, [pushCardTurn]);
   // The yard's tour (0441): on the next open once Admin's tour switch is on,
   // one pop-up an open like What's new, never on the quiet first day.
   const yardTourOn =
@@ -4842,11 +4838,12 @@ export function HomeScreen({
         {extras.journey && journey && <JourneyTile journey={journey} onOpen={() => onGoTab('journey')} />}
       </View>
 
-      {offerPush && !freshStart && user?.id && onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && (
+      {offerPush && pushCardTurn && !freshStart && user?.id && onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && (
         <PushAskCard userId={user.id} onDone={() => setOfferPush(false)} />
       )}
 
-      {onboarding && !onboarding.rewardClaimed && !getStartedDismissed && !(starter && starter.steps.length > 0) && (
+      {/* Finish setting up and its Bones are retired with Your first week. */}
+      {GET_STARTED_ON && onboarding && !onboarding.rewardClaimed && !getStartedDismissed && !(starter && starter.steps.length > 0) && (
         <GetStartedCard
           status={onboarding}
           currencyName={currencyName}

@@ -1,3 +1,4 @@
+import { slotLate, takeSlot } from './dailySlot';
 import type { TabKind } from '../tabs/tabColors';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -86,6 +87,8 @@ export interface WhatsNewTour {
   onTabs?: boolean;
   // Only for someone with two games or more (it's about the Your games row).
   needsGames?: boolean;
+  // Tours of one group show as one (tabMerged below).
+  group?: 'tabs';
 }
 
 export const WHATS_NEW: WhatsNewTour[] = [
@@ -94,6 +97,7 @@ export const WHATS_NEW: WhatsNewTour[] = [
     // on the design canvas). First in the list, so it's the next one anyone
     // who knew the old tabs sees.
     id: 'tabs-2026-12',
+    group: 'tabs',
     onTabs: true,
     steps: [
       {
@@ -135,6 +139,7 @@ export const WHATS_NEW: WhatsNewTour[] = [
     // Games tab's count, Playing | Start | Join and the medal chip, and the
     // club games on Together. Today's Needs you card shows itself.
     id: 'invites-2026-12',
+    group: 'tabs',
     onTabs: true,
     steps: [
       {
@@ -163,6 +168,7 @@ export const WHATS_NEW: WhatsNewTour[] = [
     // Together is people, Games is challenges (0434, TP1-TP5 on the design
     // canvas): Friends, Clubs and Meet ups; community challenges in Games.
     id: 'together-2026-12',
+    group: 'tabs',
     onTabs: true,
     steps: [
       {
@@ -222,26 +228,24 @@ export const FIRST_TOUR_EXTRAS: { key: string; text: string; covers: string; aft
   { key: 'games', text: 'Tap a section’s label to open or close it. Customize Today moves them up or down.', covers: 'sections-2026-12', after: 'games' },
 ];
 
-// One tour per open (Steve, Dec 2026: "Space out to one per open"): once a
-// tour has shown, the next waits until Hound comes back to the front after
-// being away (or starts again). Kept in memory, so a fresh start counts too.
-let tourThisOpen: string | null = null;
+// One a day, shared with Today's pop-ups (home/dailySlot.ts; Steve, Dec 2026:
+// "limit things by days, not open or bringing to the foreground"). A tour
+// takes the day's slot once this open's pop-ups have had their chance.
 let awayFromFront = false;
 const openListeners = new Set<() => void>();
 AppState.addEventListener('change', (state) => {
   if (state === 'background') awayFromFront = true;
   else if (state === 'active' && awayFromFront) {
     awayFromFront = false;
-    tourThisOpen = null;
     openListeners.forEach((f) => f());
   }
 });
-// May this tour show now? Yes if none has this open, or it's the one that did.
+// May this tour show now? Yes if the day's slot is free, or already its.
 export function whatsNewTurn(id: string): boolean {
-  return tourThisOpen === null || tourThisOpen === id;
+  return slotLate(id);
 }
 export function markWhatsNewShown(id: string): void {
-  tourThisOpen = id;
+  takeSlot(id);
 }
 // A new open: Today looks again for a tour waiting.
 export function useWhatsNewOpen(): number {
@@ -254,6 +258,48 @@ export function useWhatsNewOpen(): number {
     };
   }, []);
   return n;
+}
+
+// The three tab tours (the five tabs, invites, Together) as one (Steve, Dec
+// 2026, one a day: three tab tours would have taken three days). Move and
+// Hound only while the five tabs' tour is still to see; Games and Together
+// say what all three said.
+export function tabMerged(pending: string[]): WhatsNewTour['steps'] {
+  const tabs = WHATS_NEW.find((t) => t.id === 'tabs-2026-12')!;
+  const step = (k: string) => tabs.steps.find((st) => st.key === k)!;
+  const first = pending.includes('tabs-2026-12');
+  return [
+    ...(first ? [step('tab:move')] : []),
+    {
+      key: 'tab:games',
+      title: first ? 'Challenges is called Games now' : 'Every game is in Games',
+      text: 'Playing, Start and Join, with a red count when you’re invited or a club game starts. Community challenges are in Join; your medals sit by the title.',
+      chips: [
+        { label: 'Playing', kind: 'games' },
+        { label: 'Start', kind: 'games' },
+        { label: 'Join', kind: 'games' },
+        { label: '🏅 Medals', kind: 'games' },
+      ],
+    },
+    {
+      key: 'tab:together',
+      title: 'Together is your people',
+      text: 'Friends, Clubs and Meet ups (Pack Activities). A new game in one of your clubs shows at the top of Clubs with Join.',
+      chips: [
+        { label: 'Friends', kind: 'together' },
+        { label: 'Clubs', kind: 'together' },
+        { label: 'Meet ups', kind: 'together' },
+      ],
+    },
+    ...(first ? [step('tab:hound')] : []),
+  ];
+}
+
+// A tour's steps, and the ids it settles, given the tours still to see.
+export function tourFor(tour: WhatsNewTour, pending: string[]): { steps: WhatsNewTour['steps']; ids: string[] } {
+  if (!tour.group) return { steps: tour.steps, ids: [tour.id] };
+  const ids = WHATS_NEW.filter((t) => t.group === tour.group && pending.includes(t.id)).map((t) => t.id);
+  return { steps: tabMerged(pending), ids: ids.length > 0 ? ids : [tour.id] };
 }
 
 export async function getWhatsNew(): Promise<string[]> {
