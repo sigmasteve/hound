@@ -188,6 +188,7 @@ import { getRampOverview, rampSummary } from '../challenges/rampApi';
 import { PuttAdminCard } from '../components/PuttAdminCard';
 import { getPuttOverview, puttSummary } from '../challenges/puttApi';
 import { BreakawayAdminCard } from '../components/BreakawayAdminCard';
+import { RaceChaseAdminCard, chaseSummary } from '../race3d/RaceChaseAdminCard';
 import { getBkOverview, bkSummary } from '../challenges/breakawayApi';
 import { NetsAdminCard } from '../components/NetsAdminCard';
 import { getNetsOverview, netsSummary } from '../challenges/netsApi';
@@ -538,6 +539,7 @@ export function AdminScreen({
   const [golferLine, setGolferLine] = useState<string | null>(null);
   const [puttLine, setPuttLine] = useState<string | null>(null);
   const [bkLine, setBkLine] = useState<string | null>(null);
+  const [chaseLine, setChaseLine] = useState<string | null>(null);
   const [netsLine, setNetsLine] = useState<string | null>(null);
   const [threePtLine, setThreePtLine] = useState<string | null>(null);
   const [dunkLine, setDunkLine] = useState<string | null>(null);
@@ -2097,6 +2099,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Move races: the chase" summary={chaseLine ?? 'Most steps races in 3D: who picked a chase, catches, holds, Bones'} words="steps race rival tag chase 3D trail">
+                    <RaceChaseAdminCard onLoaded={(o) => setChaseLine(chaseSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Breakaway" summary={bkLine ?? 'Runs, touchdowns and how the tacklers were beaten'}>
                     <BreakawayAdminCard onChanged={(o) => setBkLine(bkSummary(o))} />

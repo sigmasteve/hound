@@ -5,7 +5,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowCounterClockwiseIcon, FlagIcon, ShareNetworkIcon, StarIcon, SwordIcon } from 'phosphor-react-native';
 import { Text } from './Text';
 import { Card } from './Card';
-import { StepRace, type RaceRunner } from './StepRace';
+import { RaceView, type RaceEntry } from '../race3d/RaceView';
+import { ChaseCard } from '../race3d/ChaseCard';
+import { getChaseState, type ChaseState } from '../race3d/raceChaseApi';
 import { LANDMARKS, PoolTrail } from './PoolTrail';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -73,6 +75,20 @@ export function StepStoryPanel({
   const [rows, setRows] = useState<DailyRow[] | null>(null);
   const [showYesterday, setShowYesterday] = useState(false);
   const boardKey = board.map((r) => `${r.userId}:${r.totalSteps}`).join(',');
+  // The chase (0471): null before it's on the server, then the old rival.
+  const [chase, setChase] = useState<ChaseState | null>(null);
+  const [chaseTick, setChaseTick] = useState(0);
+  useEffect(() => {
+    let off = false;
+    if (finished || !options.rivals) return;
+    getChaseState(challenge.id)
+      .then((c) => !off && setChase(c))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [challenge.id, boardKey, chaseTick, finished, options.rivals]);
+  const chaseOn = !!chase?.enabled;
 
   useEffect(() => {
     let off = false;
@@ -149,17 +165,19 @@ export function StepStoryPanel({
     if (showYesterday) logStepStory(challenge.id, 'replay');
   }, [showYesterday, challenge.id]);
 
-  const runnersBetween = (a: Totals, b: Totals): RaceRunner[] =>
-    board.slice(0, 10).map((r) => ({
-      id: r.userId,
-      name: nameOf(r.userId),
-      hound: houndFromCode(hounds.get(r.userId) ?? null),
-      from: Math.min(a.get(r.userId) ?? 0, b.get(r.userId) ?? 0),
-      to: b.get(r.userId) ?? 0,
-      me: r.userId === me,
-      ribbons: tal.get(r.userId)?.ribbons ?? 0,
-      stars: tal.get(r.userId)?.stars ?? 0,
-    }));
+  // Everyone, best first by where they end: the 3D trail draws them all.
+  const entriesBetween = (a: Totals, b: Totals): RaceEntry[] =>
+    board
+      .map((r) => ({
+        id: r.userId,
+        name: r.userId === me ? 'You' : r.name,
+        avatar: hounds.get(r.userId) ?? null,
+        hound: houndFromCode(hounds.get(r.userId) ?? null),
+        from: Math.min(a.get(r.userId) ?? 0, b.get(r.userId) ?? 0),
+        to: b.get(r.userId) ?? 0,
+      }))
+      .sort((x, y) => y.to - x.to);
+  const raceProps = { challengeId: challenge.id, me, width: 0, unit: stepsWord(challenge), checkpoints: cps };
 
   const startOfToday = todayIdx > 0 ? totalsAt[todayIdx - 1] : new Map<string, number>();
   const now = totalsAt[totalsAt.length - 1];
@@ -177,13 +195,13 @@ export function StepStoryPanel({
           <Text style={styles.title}>{final[0] ? `${final[0].userId === me ? 'You' : first(final[0].name)} won it` : 'It’s over'}</Text>
         </View>
         {raceW > 0 && rows && (
-          <StepRace
-            unit={stepsWord(challenge)}
-            runners={runnersBetween(lastStart, now)}
+          <RaceView
+            {...raceProps}
+            entries={entriesBetween(lastStart, now)}
             course={Math.max(course, ...final.map((r) => r.totalSteps))}
-            checkpoints={cps}
             width={raceW}
             durationMs={5200}
+            finish
             finishLabel="THE FINISH"
             clock={(t) => (t < 1 ? (options.blackout ? 'The reveal: the last 24 hours' : 'The last day') : 'Final standings')}
           />
@@ -226,12 +244,17 @@ export function StepStoryPanel({
   }
 
   // ── Live ──
-  const rival = options.rivals && !dark ? rivalOn(totalsAt, ids, todayIdx, me) : null;
+  const rival = options.rivals && !dark && !chaseOn ? rivalOn(totalsAt, ids, todayIdx, me) : null;
   const myToday = stepsOn(totalsAt, todayIdx, me);
   const rivalToday = rival ? stepsOn(totalsAt, todayIdx, rival.id) : 0;
   const bKind = bountyFor(todayIdx);
   const bt = options.bounties ? bountyTarget(totalsAt, ids, todayIdx, me) : null;
   const onBounty = options.bounties ? bountyWinners(totalsAt, ids, todayIdx) : [];
+  // Yesterday's chase, from the server once it's settled (noon the next day).
+  const yDay = story ? addDaysToKey(firstDay, story.day) : '';
+  const yRows = chaseOn ? (chase?.results ?? []).filter((r) => r.day === yDay) : [];
+  const yChase = yRows.find((r) => r.role === 'chaser') ?? null;
+  const yHeld = yRows.filter((r) => r.role === 'target' && r.result === 'held');
   const storyLine = story
     ? [
         story.passes.length
@@ -240,7 +263,15 @@ export function StepStoryPanel({
               .map((p) => `${nameOf(p.by)} passed ${p.past === me ? 'you' : nameOf(p.past)}`)
               .join('; ') + '.'
           : 'Nobody changed places.',
-        story.rival ? (story.rival.won ? `You beat ${nameOf(story.rival.rival.id)} for a rival badge.` : `${nameOf(story.rival.rival.id)} held you off.`) : '',
+        yChase
+          ? yChase.result === 'caught'
+            ? `You caught ${nameOf(yChase.other)}: ${yChase.mine.toLocaleString()} to ${yChase.theirs.toLocaleString()}${yChase.bones ? `, +${yChase.bones} Bones` : ''}.`
+            : yChase.result === 'held'
+              ? `${nameOf(yChase.other)} held you off, ${yChase.theirs.toLocaleString()} to ${yChase.mine.toLocaleString()}.`
+              : ''
+          : '',
+        yHeld.length ? `You held off ${yHeld.map((r) => nameOf(r.other)).join(' and ')}${yHeld.some((r) => r.bones) ? `, +${chase?.heldBones ?? 0} Bones` : ''}.` : '',
+        !chaseOn && story.rival ? (story.rival.won ? `You beat ${nameOf(story.rival.rival.id)} for a rival badge.` : `${nameOf(story.rival.rival.id)} held you off.`) : '',
       ]
         .filter(Boolean)
         .join(' ')
@@ -263,11 +294,11 @@ export function StepStoryPanel({
             )}
           </Pressable>
           {showYesterday && raceW > 0 && (
-            <StepRace
-              unit={stepsWord(challenge)}
-              runners={runnersBetween(totalsAt[story.day - 1], totalsAt[story.day])}
+            <RaceView
+              {...raceProps}
+              entries={entriesBetween(totalsAt[story.day - 1], totalsAt[story.day])}
+              target={yChase?.role === 'chaser' ? yChase.other : null}
               course={course}
-              checkpoints={cps}
               width={raceW}
               blackout={null}
               clock={(t) => {
@@ -301,16 +332,18 @@ export function StepStoryPanel({
           <Text style={styles.title}>The race</Text>
         </View>
         {raceW > 0 && rows && (
-          <StepRace
-            unit={stepsWord(challenge)}
-            runners={runnersBetween(startOfToday, now)}
+          <RaceView
+            {...raceProps}
+            entries={entriesBetween(startOfToday, now)}
+            target={chaseOn ? (chase?.today?.target ?? null) : null}
+            chasers={chaseOn ? (chase?.chasers ?? []).map((c) => c.id) : []}
+            howTo
             course={course}
-            checkpoints={cps}
             width={raceW}
             durationMs={2600}
             blackout={dark ? { title: 'BLACKOUT', line: 'The standings are hidden for the last day. Every step counts until the finish.' } : null}
             finishLabel={`DAY ${D} FINISH`}
-            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} ${stepsWord(challenge)} · ${course.toLocaleString()} to the finish`)}
+            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} ${stepsWord(challenge)}`)}
           />
         )}
         <View style={styles.chips}>
@@ -325,6 +358,17 @@ export function StepStoryPanel({
         </View>
       </Card>
 
+      {chaseOn && chase && !dark && (
+        <ChaseCard
+          challengeId={challenge.id}
+          state={chase}
+          me={me}
+          totals={board.filter((r) => !r.isBot).map((r) => ({ id: r.userId, total: r.totalSteps }))}
+          nameOf={(id) => (id === me ? 'You' : (board.find((r) => r.userId === id)?.name ?? 'Someone'))}
+          word={stepsWord(challenge)}
+          onChanged={() => setChaseTick((t) => t + 1)}
+        />
+      )}
       {(rival || bt) && (
         <View style={styles.pair}>
           {rival && (
