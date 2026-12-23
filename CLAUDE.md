@@ -3480,7 +3480,10 @@ refresh its day). A call worth watching joins `server_speed_defs`.
 The welcome wizard (`src/onboarding/SetupWizardScreen.tsx`) is Connect
 Health, About you (name and username, only when missing), "What will you
 use Hound for?" (0272), Your first games (Jump in for an older account),
-notifications and Meet your hound. Your first games (0349, Steve, Dec 2026:
+notifications and Meet your hound. A new account answers the uses and its
+first games on one page (`StartStep`, the wizard's 'start': the same picker
+and three Globals, one button; Dec 2026, "Connected in 30 seconds"); the two
+pages stay apart for anyone else. Your first games (0349, Steve, Dec 2026:
 the wizard asked to join and then Today said "I'm already in"; mock-up
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, the new-user row): the 3
 Globals Today's first open would have joined (`auto_join_candidates`,

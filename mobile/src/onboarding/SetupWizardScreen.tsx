@@ -77,7 +77,7 @@ import {
 // later on Today. Someone who signed in with Apple's private email while a
 // rivalry is taking people is asked "Joining a team?" ('team'), since a
 // captain's invite went to their real address.
-type StepId = 'health' | 'about' | 'uses' | 'jump' | 'push' | 'hound' | 'team';
+type StepId = 'health' | 'about' | 'uses' | 'jump' | 'start' | 'push' | 'hound' | 'team';
 
 // The welcome wizard (0109_welcome_wizard.sql): one thing at a time
 // instead of a Today full of setup cards. Right after sign-up, and once
@@ -175,6 +175,11 @@ export function SetupWizardScreen({
       const firstGames = offered && offered.picks.length > 0 ? offered : null;
       setPicks(firstGames);
       if (firstGames || joinable.length > 0) steps.push('jump');
+      // A new account answers both on one page (Dec 2026, "Connected in 30
+      // seconds"): what they'll use Hound for, and the first games under it.
+      if (firstGames && steps.includes('uses')) {
+        steps.splice(steps.indexOf('uses'), 2, 'start');
+      }
       // Notifications, while the phone hasn't been asked (not on web).
       if (push === 'undetermined') steps.push('push');
       // Meet your hound moved to the first Today and the Kennel (0483, On7-On8):
@@ -231,7 +236,7 @@ export function SetupWizardScreen({
   // Health can't be skipped from the top, only after trying it, and a
   // missing name can't be skipped at all.
   // First games has its own Not now.
-  const canSkip = step !== 'health' && !(step === 'about' && user?.needsName) && !(step === 'jump' && picks);
+  const canSkip = step !== 'health' && !(step === 'about' && user?.needsName) && !(step === 'jump' && picks) && step !== 'start';
 
   const skip = () => {
     if (step === 'about' && user?.id) markAskedForUsername(user.id);
@@ -299,6 +304,18 @@ export function SetupWizardScreen({
         <UsesStep
           styles={styles}
           initialUses={uses}
+          onNext={(u) => {
+            setUses(u);
+            next();
+          }}
+        />
+      )}
+      {step === 'start' && picks && (
+        <StartStep
+          styles={styles}
+          initialUses={uses}
+          picks={picks.picks}
+          more={picks.more}
           onNext={(u) => {
             setUses(u);
             next();
@@ -713,6 +730,24 @@ function AboutStep({ styles, onNext }: { styles: Styles; onNext: () => void }) {
 // Move in Your day (Move's strength goal is asked there, later). Train for a
 // race is a card on Today until a plan's made. Games with friends puts the
 // challenges in Jump in, next.
+// Saves what they ticked and sets up what needs no question: a step goal
+// if missing, a water goal.
+function useSaveUses(initialUses: HoundUse[]) {
+  const { goals, addGoal } = useGoals();
+  const water = useWater();
+  return async (picked: UseId[]): Promise<HoundUse[]> => {
+    // Anything not on the list (breathless, before 0272's) stays.
+    const uses: HoundUse[] = usesFromPicked(picked, initialUses);
+    await saveMyUses(uses);
+    if (picked.includes('steps') && goals.length < MAX_GOALS && !goals.some((g) => g.metric === 'steps' && g.period === 'day')) {
+      const draft: GoalDraft = { metric: 'steps', period: 'day', target: DEFAULT_STEPS_GOAL, activity: null, label: null };
+      addGoal(draft).catch(() => {});
+    }
+    if (picked.includes('water') && !water.goal) water.setGoal(DEFAULT_WATER_GOAL).catch(() => {});
+    return uses;
+  };
+}
+
 function UsesStep({
   styles,
   initialUses,
@@ -722,8 +757,7 @@ function UsesStep({
   initialUses: HoundUse[];
   onNext: (uses: HoundUse[]) => void;
 }) {
-  const { goals, addGoal } = useGoals();
-  const water = useWater();
+  const saveUses = useSaveUses(initialUses);
   const [picked, setPicked] = useState<UseId[]>(pickedFromUses(initialUses));
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -733,15 +767,7 @@ function UsesStep({
     setSaving(true);
     setProblem(null);
     try {
-      // Anything not on the list (breathless, before 0272's) stays.
-      const uses: HoundUse[] = usesFromPicked(picked, initialUses);
-      await saveMyUses(uses);
-      if (picked.includes('steps') && goals.length < MAX_GOALS && !goals.some((g) => g.metric === 'steps' && g.period === 'day')) {
-        const draft: GoalDraft = { metric: 'steps', period: 'day', target: DEFAULT_STEPS_GOAL, activity: null, label: null };
-        addGoal(draft).catch(() => {});
-      }
-      if (picked.includes('water') && !water.goal) water.setGoal(DEFAULT_WATER_GOAL).catch(() => {});
-      onNext(uses);
+      onNext(await saveUses(picked));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'Could not save that. Try again.');
     } finally {
@@ -768,6 +794,72 @@ function UsesStep({
       }
     >
       <UsesPicker picked={picked} onToggle={toggle} />
+    </StepPage>
+  );
+}
+
+// A new account's uses and first games on one page (Dec 2026, "Connected in
+// 30 seconds": one tap fewer, and the games are seen beside why they're
+// here). The same picker and the same three Globals, ticked, as the two
+// pages it replaces; one button saves both.
+function StartStep({
+  styles,
+  initialUses,
+  picks,
+  more,
+  onNext,
+}: {
+  styles: Styles;
+  initialUses: HoundUse[];
+  picks: WelcomePick[];
+  more: number;
+  onNext: (uses: HoundUse[]) => void;
+}) {
+  const saveUses = useSaveUses(initialUses);
+  const [picked, setPicked] = useState<UseId[]>(pickedFromUses(initialUses));
+  const [keep, setKeep] = useState<Set<string>>(new Set(picks.map((p) => p.id)));
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const toggle = (id: UseId) => setPicked((cur) => (cur.includes(id) ? cur.filter((u) => u !== id) : [...cur, id]));
+  const n = keep.size;
+
+  const save = async () => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const uses = await saveUses(picked);
+      await joinWelcomePicks([...keep]);
+      onNext(uses);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Could not save that. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <StepPage
+      styles={styles}
+      title="What will you use Hound for?"
+      body="Tick all that fit. You can change them any time in Settings."
+      footer={
+        <>
+          {problem && <Text style={styles.problem}>{problem}</Text>}
+          <Button
+            label={saving ? 'Setting up…' : picked.length === 0 ? 'Tick at least one' : n === 0 ? 'Set up' : n === 1 ? 'Set up and play 1 game' : `Set up and play ${n} games`}
+            variant="primary"
+            block
+            disabled={saving || picked.length === 0}
+            onPress={save}
+          />
+        </>
+      }
+    >
+      <UsesPicker picked={picked} onToggle={toggle} />
+      <Text style={[styles.title, { fontSize: 18, marginTop: 8 }]}>Your first games</Text>
+      <Text style={styles.body}>Hound picked these. Keep the ones you like.</Text>
+      <FirstGamesList styles={styles} picks={picks} keep={keep} setKeep={setKeep} />
+      {more > 0 && <Text style={[styles.optionDetail, { textAlign: 'center' }]}>+ {more} more in Games, any time</Text>}
     </StepPage>
   );
 }
@@ -813,48 +905,68 @@ function FirstGamesStep({ styles, picks, more, onNext }: { styles: Styles; picks
           </View>
         </View>
         <Text style={styles.title}>Your first games</Text>
-        {picks.map((p) => {
-          const on = keep.has(p.id);
-          const Icon = kindIcon(p.kind);
-          const line = KIND_INFO.find((k) => k.kind === p.kind)?.summary ?? '';
-          return (
-            <Pressable
-              key={p.id}
-              onPress={() =>
-                setKeep((cur) => {
-                  const next = new Set(cur);
-                  if (next.has(p.id)) next.delete(p.id);
-                  else next.add(p.id);
-                  return next;
-                })
-              }
-              style={[styles.firstRow, { borderColor: on ? colors.accent : 'transparent', backgroundColor: on ? withAlpha(colors.accent, 0.12) : colors.surface }]}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-            >
-              <View style={[styles.firstIcon, { backgroundColor: withAlpha(colors.text, 0.08) }]}>
-                <Icon size={24} color={colors.text} weight="bold" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.optionName}>{p.name}</Text>
-                {!!line && (
-                  <Text style={styles.optionDetail} numberOfLines={1}>
-                    {line}
-                  </Text>
-                )}
-              </View>
-              <View style={[styles.firstTick, { borderColor: on ? colors.accent : withAlpha(colors.text, 0.35), backgroundColor: on ? colors.accent : 'transparent' }]}>
-                {on && <Text style={{ color: '#fff', fontFamily: font.headingSemibold }}>✓</Text>}
-              </View>
-            </Pressable>
-          );
-        })}
+        <FirstGamesList styles={styles} picks={picks} keep={keep} setKeep={setKeep} />
         {more > 0 && <Text style={[styles.optionDetail, { textAlign: 'center' }]}>+ {more} more on Challenges, any time</Text>}
       </ScrollView>
       <View style={styles.footer}>
         <Button label={busy ? 'Joining…' : n === 0 ? 'Not now' : n === 1 ? 'Play this one' : `Play these ${n}`} variant={n === 0 ? 'secondary' : 'primary'} block disabled={busy} onPress={go} />
       </View>
     </View>
+  );
+}
+
+// The first games, each a row to tick.
+function FirstGamesList({
+  styles,
+  picks,
+  keep,
+  setKeep,
+}: {
+  styles: Styles;
+  picks: WelcomePick[];
+  keep: Set<string>;
+  setKeep: React.Dispatch<React.SetStateAction<Set<string>>>;
+}) {
+  const { colors } = useTheme();
+  return (
+    <>
+  {picks.map((p) => {
+    const on = keep.has(p.id);
+    const Icon = kindIcon(p.kind);
+    const line = KIND_INFO.find((k) => k.kind === p.kind)?.summary ?? '';
+    return (
+      <Pressable
+        key={p.id}
+        onPress={() =>
+          setKeep((cur) => {
+            const next = new Set(cur);
+            if (next.has(p.id)) next.delete(p.id);
+            else next.add(p.id);
+            return next;
+          })
+        }
+        style={[styles.firstRow, { borderColor: on ? colors.accent : 'transparent', backgroundColor: on ? withAlpha(colors.accent, 0.12) : colors.surface }]}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: on }}
+      >
+        <View style={[styles.firstIcon, { backgroundColor: withAlpha(colors.text, 0.08) }]}>
+          <Icon size={24} color={colors.text} weight="bold" />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.optionName}>{p.name}</Text>
+          {!!line && (
+            <Text style={styles.optionDetail} numberOfLines={1}>
+              {line}
+            </Text>
+          )}
+        </View>
+        <View style={[styles.firstTick, { borderColor: on ? colors.accent : withAlpha(colors.text, 0.35), backgroundColor: on ? colors.accent : 'transparent' }]}>
+          {on && <Text style={{ color: '#fff', fontFamily: font.headingSemibold }}>✓</Text>}
+        </View>
+      </Pressable>
+    );
+  })}
+    </>
   );
 }
 
