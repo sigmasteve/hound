@@ -532,3 +532,39 @@ export async function addGlobalMember(challengeId: string, userId: string, push:
   const { error } = await client.rpc('admin_global_add_person', { p_challenge: challengeId, p_user: userId, p_push: push });
   if (error) throw new Error(error.message);
 }
+
+// Steps you can trust (0475): how fresh everyone's steps are, the Today
+// pill and board tags, and the 6 PM nudge. Null on a server without 0475.
+export interface StepFreshOverview {
+  config: { nudgeEnabled: boolean; staleHours: number; boardHours: number };
+  fresh: { hour: number; hours: number; stale: number; day: number };
+  events: Record<string, { times: number; people: number }>;
+  nudges: { sent: number; people: number; synced2h: number };
+}
+
+export async function getStepFreshOverview(days = 7): Promise<StepFreshOverview | null> {
+  const { data, error } = await requireClient().rpc('admin_step_fresh_overview', { p_days: days });
+  if (error || !data) return null;
+  const d = data as any;
+  const events: StepFreshOverview['events'] = {};
+  for (const [k, v] of Object.entries((d.events ?? {}) as Record<string, any>)) events[k] = { times: Number(v?.times ?? 0), people: Number(v?.people ?? 0) };
+  return {
+    config: {
+      nudgeEnabled: d.config?.nudge_enabled !== false,
+      staleHours: Number(d.config?.stale_hours ?? 5),
+      boardHours: Number(d.config?.board_hours ?? 3),
+    },
+    fresh: { hour: Number(d.fresh?.hour ?? 0), hours: Number(d.fresh?.hours ?? 0), stale: Number(d.fresh?.stale ?? 0), day: Number(d.fresh?.day ?? 0) },
+    events,
+    nudges: { sent: Number(d.nudges?.sent ?? 0), people: Number(d.nudges?.people ?? 0), synced2h: Number(d.nudges?.synced_2h ?? 0) },
+  };
+}
+
+export async function setStepFreshConfig(c: { nudgeEnabled?: boolean; staleHours?: number; boardHours?: number }): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_step_fresh_config', {
+    p_nudge_enabled: c.nudgeEnabled ?? null,
+    p_stale_hours: c.staleHours ?? null,
+    p_board_hours: c.boardHours ?? null,
+  });
+  if (error) throw new Error(error.message);
+}

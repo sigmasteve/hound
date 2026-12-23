@@ -299,6 +299,7 @@ import { GoalSetupCard } from '../components/GoalSetupCard';
 import { GoalsTile, SheetLink, Tile, TileSheet, TileValue, tileGrid, tileRow } from '../home/TodayTiles';
 import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/todayPrefs';
 import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../home/todayExtras';
+import { StepsArrivedPill } from '../home/StepsArrivedPill';
 import { YourDayCard } from '../home/YourDayCard';
 import { TodayYard, type YardRing } from '../yard3d/TodayYard';
 import { cachedYardGlobals, getYardGlobals, onYardGlobals, type YardGlobal } from '../yard3d/yardGlobals';
@@ -4349,7 +4350,13 @@ export function HomeScreen({
                   noteTodayTap(`ring_hold_${ring}` as TodayTap);
                   setRingHold(ring);
                 }}
-                breathless={breathlessEl}
+                breathless={
+                  <>
+                    {/* What Today's sync just brought in (0475). */}
+                    {!yardOn && <StepsArrivedPill />}
+                    {breathlessEl}
+                  </>
+                }
                 water={waterEl}
               />
             );
@@ -4472,6 +4479,7 @@ export function HomeScreen({
     const firstTurn = turnGroups[0];
     return (
       <TodayYard
+        stepsPill={<StepsArrivedPill compact />}
         view={todayView.look}
         onView={(v) => setYardLook(v).catch(() => {})}
         kennelHound={

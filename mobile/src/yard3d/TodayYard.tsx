@@ -71,6 +71,8 @@ export interface YardRing {
 
 export interface TodayYardProps {
   look: HoundLook;
+  // What Today's sync just brought in (0475), under the glass bar.
+  stepsPill?: React.ReactNode;
   // The Kennel's hound for the 2D yard (null until read).
   kennelHound: YardHound | null;
   // The yard drawn in 3D or 2D (0447), and the chip that switches it.
@@ -581,6 +583,11 @@ export function TodayYard(p: TodayYardProps) {
             </Pressable>
           ))}
         </View>
+        {p.stepsPill ? (
+          <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, right: LOOK_W + 26, top: hudBottom + 8 }}>
+            {p.stepsPill}
+          </View>
+        ) : null}
         {/* Your day, over the sky. */}
         <Pressable
           onPress={() => open('day')}

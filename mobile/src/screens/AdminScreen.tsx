@@ -2006,7 +2006,7 @@ export function AdminScreen({
                   <AdminFold title="Not seeing steps" summary={healthZeroLine ?? 'Phones sending 0 steps for days'}>
                     <HealthZeroAdminCard onChanged={(o) => setHealthZeroLine(healthZeroSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Health syncs" summary={healthSyncLine ?? 'Refused Health reads and skipped background syncs'}>
+                  <AdminFold title="Health syncs" summary={healthSyncLine ?? 'Refused Health reads and skipped background syncs'} words="steps synced fresh last arrived nudge 6 PM stopped board tag">
                     <HealthSyncAdminCard onChanged={(o) => setHealthSyncLine(healthSyncSummary(o))} />
                   </AdminFold>
                   <AdminFold title="New users in Global challenges" summary={autoJoinLine ?? 'Auto-joined, played, left'}>

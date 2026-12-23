@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
 import { Card } from './Card';
+import { StepFreshAdminSection } from './StepFreshAdminSection';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
@@ -135,6 +136,8 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
               </Text>
             </>
           )}
+
+          <StepFreshAdminSection />
 
           <Text style={styles.head}>Refused or failed reads</Text>
           {data.refused.length ? table(data.refused, 'times') : <Text style={styles.note}>None.</Text>}
