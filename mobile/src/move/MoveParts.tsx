@@ -101,6 +101,17 @@ export function MoveFinishView({ title, result, timed }: { title: string; result
         <Text style={styles.heroBig}>+{fmtPts(result.pts)}</Text>
         <Text style={styles.heroSmall}>Move points · {fmtPts(result.today)} from activities today</Text>
       </View>
+      {result.why && (
+        <Text style={[styles.small, { textAlign: 'center' }]}>
+          {result.why.why === 'covered'
+            ? result.why.countedMin > 0
+              ? `${result.why.countedMin} of ${result.minutes} min counted: ${result.why.by ?? 'a watch'} recorded a workout over the rest, and that time counts there.`
+              : `${result.why.by ?? 'A watch'} recorded a workout over the same time, so it counts there instead.`
+            : result.why.why === 'rate'
+              ? 'This activity is set to 0 Move points a minute right now.'
+              : `Its ${fmtPts(result.why.steps)} steps already count in your day's steps.`}
+        </Text>
+      )}
       {result.prs.map((p) => (
         <View key={p.exercise} style={styles.card}>
           <View style={styles.between}>
