@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
-import { Modal, Pressable, Share, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
-import { font, withAlpha, type Palette } from '../theme/tokens';
+import { color as C, font, withAlpha, type Palette } from '../theme/tokens';
 import { ACT_ORANGE } from '../games/JoinRows';
 import { ordinal, seenLeagueMoment, tierOf, type LeagueMoment as Moment } from './leaguesApi';
 
@@ -31,18 +33,25 @@ export function LeagueMomentBody({ m, onSee, onClose }: { m: Moment; onSee?: () 
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const from = tierOf(m.tier);
   const to = tierOf(m.nextTier);
-  const share = () => {
-    Share.share({
-      message:
+  const [card, setCard] = useState<ShareContent | null>(null);
+  // Hound's picture card (ShareSheet), opened over this moment.
+  const share = () =>
+    setCard({
+      kind: 'moment',
+      eyebrow: `LEAGUE · WEEK ${m.weekNo}`,
+      emoji: to.emoji,
+      title: momentTitle(m),
+      sub: `${ordinal(m.place)} of ${m.people} in ${from.name}`,
+      stats: [
+        { v: m.total.toLocaleString(), l: 'Move points' },
+        ...(m.bones > 0 ? [{ v: `+${m.bones.toLocaleString()}`, l: 'Bones', color: C.gold }] : []),
+      ],
+      celebrate: m.result === 'up' || m.place <= 3,
+      line:
         m.result === 'up'
-          ? `I'm moving up to ${to.name} on Hound ${to.emoji} ${m.total.toLocaleString()} Move points last week. https://houndchallenge.net/get?c=league`
-          : `${ordinal(m.place)} in my ${from.name} league on Hound this week ${from.emoji} https://houndchallenge.net/get?c=league`,
-    })
-      .then((r) => {
-        if (r.action === Share.sharedAction) seenLeagueMoment(m.week, true).catch(() => {});
-      })
-      .catch(() => {});
-  };
+          ? `I'm moving up to ${to.name} on Hound ${to.emoji} ${m.total.toLocaleString()} Move points last week.`
+          : `${ordinal(m.place)} in my ${from.name} league on Hound this week ${from.emoji}`,
+    });
   return (
     <View style={[styles.card, { borderColor: withAlpha(to.color, 0.6) }]}>
       <Text style={styles.kicker}>WEEK {m.weekNo} · {m.result === 'up' ? 'MOVING UP' : m.result === 'down' ? 'NEW LEAGUE' : 'STAYING'}</Text>
@@ -62,6 +71,13 @@ export function LeagueMomentBody({ m, onSee, onClose }: { m: Moment; onSee?: () 
           <Text style={[styles.btnText, { color: '#fff' }]}>{onSee ? `See ${to.name}` : 'Got it'}</Text>
         </Pressable>
       </View>
+      {card && (
+        <ShareSheet
+          content={card}
+          onClose={() => setCard(null)}
+          onShared={() => seenLeagueMoment(m.week, true).catch(() => {})}
+        />
+      )}
     </View>
   );
 }

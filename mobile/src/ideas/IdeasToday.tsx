@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LightbulbIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -25,6 +27,7 @@ export function IdeasToday({ hidden, onOpenIdeas }: { hidden?: boolean; onOpenId
   const [today, setToday] = useState<Today | null>(null);
   const [closed, setClosed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [card, setCard] = useState<ShareContent | null>(null);
 
   useEffect(() => {
     if (hidden) return;
@@ -63,7 +66,16 @@ export function IdeasToday({ hidden, onOpenIdeas }: { hidden?: boolean; onOpenId
           <Pressable
             onPress={() => {
               noteIdea('moment_share');
-              Share.share({ message: `My idea is in Hound now: “${m.title}”. https://houndchallenge.net` }).catch(() => {});
+              setCard({
+                kind: 'moment',
+                eyebrow: 'MY IDEA SHIPPED',
+                emoji: '💡',
+                title: m.title,
+                sub: m.hearts > 1 ? `${m.hearts} people wanted it` : 'In Hound now',
+                stats: m.bones > 0 ? [{ v: `+${m.bones.toLocaleString()}`, l: 'Bones', color: '#e0b84f' }] : [],
+                celebrate: true,
+                line: `My idea is in Hound now: “${m.title}”.`,
+              });
             }}
             style={styles.ghostBtn}
             accessibilityRole="button"
@@ -81,6 +93,7 @@ export function IdeasToday({ hidden, onOpenIdeas }: { hidden?: boolean; onOpenId
             <Text style={styles.solidText}>Nice!</Text>
           </Pressable>
         </View>
+        {card && <ShareSheet content={card} onClose={() => setCard(null)} />}
       </View>
     );
   }

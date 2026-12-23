@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import { BookOpenIcon, CaretDownIcon, FootprintsIcon, ShareNetworkIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
@@ -59,6 +61,7 @@ export function WalksTab({
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [bookOpen, setBookOpen] = useState(false);
+  const [card, setCard] = useState<ShareContent | null>(null);
   const data = walks.data;
   const today = walks.today;
 
@@ -122,7 +125,22 @@ export function WalksTab({
 
   const share = () => {
     logWalkEvent('diary_share');
-    Share.share({ message: diaryShareText(houndName, diary) }).catch(() => {});
+    // Hound's picture card: the week in numbers and today's line.
+    const weekWalks = (data?.walks ?? []).filter((w) => diary.some((d) => d.day === w.day)).length;
+    const weekSteps = diary.reduce((n, d) => n + (data?.stepsByDay.get(d.day) ?? 0), 0);
+    setCard({
+      kind: 'moment',
+      eyebrow: 'MY HOUND\'S WEEK',
+      emoji: '📖',
+      title: `${houndName}'s diary`,
+      sub: diary[0]?.line,
+      stats: [
+        { v: String(weekWalks), l: weekWalks === 1 ? 'walk' : 'walks' },
+        ...(weekSteps > 0 ? [{ v: weekSteps.toLocaleString(), l: 'steps' }] : []),
+        ...(foundKinds.length > 0 ? [{ v: String(foundKinds.length), l: 'things found' }] : []),
+      ],
+      line: diaryShareText(houndName, diary),
+    });
   };
 
   if (!walks.available) {
@@ -226,6 +244,7 @@ export function WalksTab({
             </View>
           ))}
           <Text style={styles.footNote}>Only you see this, unless you share it.</Text>
+          {card && <ShareSheet content={card} onClose={() => setCard(null)} />}
         </Card>
       )}
         </>

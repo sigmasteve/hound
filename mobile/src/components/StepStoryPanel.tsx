@@ -1,6 +1,8 @@
 import { stepsWord } from '../challenges/scoring';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowCounterClockwiseIcon, FlagIcon, ShareNetworkIcon, StarIcon, SwordIcon } from 'phosphor-react-native';
 import { Text } from './Text';
@@ -87,6 +89,7 @@ export function StepStoryPanel({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [width, setWidth] = useState(0);
+  const [card, setCard] = useState<ShareContent | null>(null);
   const [rows, setRows] = useState<DailyRow[] | null>(null);
   const [showYesterday, setShowYesterday] = useState(false);
   const boardKey = board.map((r) => `${r.userId}:${r.totalSteps}`).join(',');
@@ -248,9 +251,13 @@ export function StepStoryPanel({
         {myPlace >= 0 && (
           <Pressable
             onPress={() =>
-              Share.share({
-                message: `I finished ${myPlace < 3 ? ORD[myPlace] : `#${myPlace + 1}`} in “${challenge.name}” on Hound, with ${final[myPlace].totalSteps.toLocaleString()} ${stepsWord(challenge)}.`,
-              }).catch(() => {})
+              // Hound's picture card: the finished challenge, your place big.
+              setCard({
+                kind: 'challenge',
+                name: challenge.name,
+                outcome: { type: 'ranked', rank: myPlace + 1, of: final.length, metric: `${final[myPlace].totalSteps.toLocaleString()} ${stepsWord(challenge)}` },
+                line: `I finished ${myPlace < 3 ? ORD[myPlace] : `#${myPlace + 1}`} in “${challenge.name}” on Hound, with ${final[myPlace].totalSteps.toLocaleString()} ${stepsWord(challenge)}.`,
+              })
             }
             style={styles.share}
             accessibilityRole="button"
@@ -259,6 +266,7 @@ export function StepStoryPanel({
             <Text style={styles.shareText}>{myPlace < 3 ? 'Share my medal' : 'Share my finish'}</Text>
           </Pressable>
         )}
+        {card && <ShareSheet content={card} onClose={() => setCard(null)} />}
       </Card>
     );
   }

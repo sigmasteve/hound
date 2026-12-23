@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { GlobeHemisphereWestIcon, MapTrifoldIcon, TrophyIcon, XIcon } from 'phosphor-react-native';
@@ -315,20 +317,29 @@ function MomentModal({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [w, setW] = useState(0);
+  const [card, setCard] = useState<ShareContent | null>(null);
   const stop = s.stops.find((x) => x.no === moment.stop);
   if (!stop) return null;
   const home = stop.no === s.stops[s.stops.length - 1].no;
   const reachedCount = s.stops.filter((x) => x.no > 0 && x.no <= stop.no).length;
   const title = home ? 'Round the world! 🌍' : `${flagOf(stop.country)} The pack made it to ${stop.countryName}!`;
-  const share = () => {
-    Share.share({
-      message: home
+  // Hound's picture card (ShareSheet), opened inside this moment.
+  const share = () =>
+    setCard({
+      kind: 'moment',
+      eyebrow: 'WALK AROUND THE WORLD',
+      emoji: home ? '🌍' : flagOf(stop.country),
+      title: home ? 'Round the world!' : `We made it to ${stop.countryName}!`,
+      sub: home ? `Lap ${moment.lap}, day ${moment.day}` : `${stop.city} · day ${moment.day}`,
+      stats: [
+        { v: fmtDist(home ? s.goal : moment.totalMi, { whole: true }), l: 'walked together' },
+        ...(s.mine > 0 ? [{ v: fmtDist(s.mine, { whole: true }), l: 'mine' }] : []),
+      ],
+      celebrate: true,
+      line: home
         ? `Our pack walked all the way round the world on Hound: ${fmtDist(s.goal, { whole: true })}${moment.lap > 1 ? `, lap ${moment.lap}` : ''}! 🌍`
         : `Our pack walked to ${stop.city}, ${stop.countryName} on Hound: ${fmtDist(moment.totalMi, { whole: true })} round the world! ${flagOf(stop.country)}`,
-    })
-      .then(() => onClose('share'))
-      .catch(() => {});
-  };
+    });
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => onClose('seen')}>
       <View style={styles.dim}>
@@ -382,6 +393,16 @@ function MomentModal({
           </View>
         </View>
       </View>
+      {card && (
+        <ShareSheet
+          content={card}
+          onClose={() => setCard(null)}
+          onShared={() => {
+            setCard(null);
+            onClose('share');
+          }}
+        />
+      )}
     </Modal>
   );
 }

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import Svg, { Circle } from 'react-native-svg';
 import { CheckCircleIcon, TrophyIcon } from 'phosphor-react-native';
 import { Text } from './Text';
@@ -49,6 +51,7 @@ export function ExtendedDistanceCard({
   const [s, setS] = useState<ExtendedState | null>(null);
   const [moment, setMoment] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [card, setCard] = useState<ShareContent | null>(null);
 
   const load = useCallback(() => {
     getExtendedState(challengeId).then((x) => {
@@ -250,7 +253,18 @@ export function ExtendedDistanceCard({
             <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
               <Pressable
                 style={[styles.momentBtn, { backgroundColor: '#b3a9f3' }]}
-                onPress={() => void Share.share({ message: `I covered ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name} on Hound! houndchallenge.net/get` })}
+                onPress={() =>
+                  setCard({
+                    kind: 'moment',
+                    eyebrow: 'DISTANCE FINISHER',
+                    emoji: '🏆',
+                    title: `${n(s.finished?.goal ?? goal)} ${unit}`,
+                    sub: s.name,
+                    stats: s.finished?.bones ? [{ v: `+${s.finished.bones.toLocaleString()}`, l: 'Bones', color: '#e0b84f' }] : [],
+                    celebrate: true,
+                    line: `I covered ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name} on Hound!`,
+                  })
+                }
                 accessibilityRole="button"
               >
                 <Text style={[styles.momentBtnText, { color: '#161826' }]}>Share</Text>
@@ -261,6 +275,7 @@ export function ExtendedDistanceCard({
             </View>
           </View>
         </View>
+        {card && <ShareSheet content={card} onClose={() => setCard(null)} />}
       </Modal>
     </Card>
   );

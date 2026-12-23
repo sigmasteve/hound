@@ -70,7 +70,18 @@ export type ShareContent =
   // A fasting streak milestone (0415): the days in a row, the stop's Bones
   // and the multiplier every fast pays now.
   | { kind: 'fasting'; streak: number; bones: number; mult: number; line: string }
+  // Any other moment worth sharing (a league week, a world-tour stop, a
+  // finish, an idea shipped, a walk diary): a short title, up to three
+  // numbers, your hound above. eyebrow is the card's label ("LEAGUE").
+  | { kind: 'moment'; eyebrow: string; emoji?: string; title: string; sub?: string; stats?: ShareStat[]; line: string; celebrate?: boolean }
   | { kind: 'year'; year: number; title: string; since: string | null; through?: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
+
+// A number on a moment card: "+500" over "Bones", gold for Bones.
+export interface ShareStat {
+  v: string;
+  l: string;
+  color?: string;
+}
 
 // A finished challenge's share (the card's 'challenge' kind).
 export type ChallengeShare = Extract<ShareContent, { kind: 'challenge' }>;
@@ -100,7 +111,7 @@ export function podiumSteps(spots: SharePodiumSpot[] | null | undefined): (Share
   return [top[1] ?? null, top[0] ?? null, top[2] ?? null];
 }
 
-const EYEBROW: Record<ShareContent['kind'], string> = {
+const EYEBROW: Record<Exclude<ShareContent['kind'], 'moment'>, string> = {
   week: 'MY WEEK',
   goals: 'TODAY',
   challenge: 'CHALLENGE',
@@ -165,6 +176,7 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
         : shareMessage(content.line, inviteUrl);
     case 'year':
     case 'fasting':
+    case 'moment':
       return shareMessage(content.line, inviteUrl);
     case 'invite':
       return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
@@ -205,7 +217,8 @@ export function ShareCard({
   const celebrate =
     (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) ||
     content.kind === 'badge' ||
-    content.kind === 'fasting';
+    content.kind === 'fasting' ||
+    (content.kind === 'moment' && !!content.celebrate);
   // An invite carries its own link: the challenge, not your friend code;
   // a rivalry its team's page.
   const link =
@@ -233,7 +246,7 @@ export function ShareCard({
           <Text style={styles.brand} numberOfLines={1}>
             {STORE_NAME}
           </Text>
-          <Text style={styles.eyebrow}>{EYEBROW[content.kind]}</Text>
+          <Text style={styles.eyebrow}>{content.kind === 'moment' ? content.eyebrow : EYEBROW[content.kind]}</Text>
         </View>
       </View>
 
@@ -357,6 +370,35 @@ export function ShareCard({
                 </View>
               )}
             </View>
+          </View>
+        )}
+        {content.kind === 'moment' && (
+          <View style={{ gap: 12 }}>
+            <View style={{ gap: 4 }}>
+              {content.emoji ? <Text style={styles.momentEmoji}>{content.emoji}</Text> : null}
+              <Text style={styles.headline} numberOfLines={2}>
+                {content.title}
+              </Text>
+              {content.sub ? (
+                <Text style={styles.line} numberOfLines={2}>
+                  {content.sub}
+                </Text>
+              ) : null}
+            </View>
+            {content.stats && content.stats.length > 0 && (
+              <View style={styles.routeStats}>
+                {content.stats.slice(0, 3).map((x) => (
+                  <View key={x.l} style={styles.routeStat}>
+                    <Text style={[styles.routeV, x.color ? { color: x.color } : null]} numberOfLines={1} adjustsFontSizeToFit>
+                      {x.v}
+                    </Text>
+                    <Text style={styles.routeL} numberOfLines={1}>
+                      {x.l}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         )}
         {content.kind === 'badge' && <BadgeBody name={content.name} description={content.description} earnedAt={content.earnedAt} />}
@@ -876,6 +918,7 @@ const styles = StyleSheet.create({
   podiumStep: { alignSelf: 'stretch', borderTopLeftRadius: 10, borderTopRightRadius: 10, alignItems: 'center', paddingTop: 6 },
   podiumPlace: { fontFamily: font.headingSemibold, fontSize: 30 },
   routeStats: { flexDirection: 'row', gap: 6 },
+  momentEmoji: { fontSize: 34, lineHeight: 42 },
   routeStat: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: withAlpha(C.text, 0.08) },
   routeV: { fontFamily: font.headingSemibold, fontSize: 20, color: C.text },
   routeL: { fontSize: 12, color: withAlpha(C.text, 0.65) },
