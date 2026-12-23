@@ -12,7 +12,7 @@ import { tabColor } from '../tabs/tabColors';
 import { setTabRect } from '../tabs/tabRects';
 import type { MainTab } from '../navigation/types';
 import { useUnreadChats } from '../together/chatBadge';
-import { useCommunityNew } from '../games/communityNew';
+import { useCommunityNew, useGlobalNew } from '../games/communityNew';
 import { useAuth } from '../auth/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 
@@ -85,7 +85,9 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
   const chatsUnread = useUnreadChats();
   // New community challenges (0434): they live in Games → Join now.
   const communityNew = useCommunityNew();
-  const gamesN = joinable + communityNew;
+  // New Globals you could join (0481), the same way.
+  const globalNew = useGlobalNew();
+  const gamesN = joinable + communityNew + globalNew;
   const togetherN = clubsNew + chatsUnread;
 
   // Where each tab is in the window, for the five tabs' What's new tour.
