@@ -3302,6 +3302,25 @@ anyone nudged that day. Push data type 'steps_nudge' opens Today. Admin → Stat
 → Health syncs has its part (`StepFreshAdminSection`, `admin_step_fresh_overview`,
 `admin_set_step_fresh_config`).
 
+The live check (0478; Steve, Dec 2026: "validate in real-time connectivity to
+pull data" on the welcome page and Move → Health data; HC1-HC6 on the design
+canvas): `health/liveCheck.ts` over each provider's `liveReads` (a few small
+reads: today's steps, the newest step sample with its app and device, the newest
+workouts, heart rate; Android also Health Connect itself and what it allows,
+about six calls) and 0475's `my_step_freshness`, drawn by
+`health/LiveHealthCheck.tsx` line by line (green fine, amber worth knowing, red
+nothing counts until it's fixed, each problem with its one fix). Health data
+runs it on every focus, at most once a minute, and again on coming back from
+Health; it replaced "Synced just now", which was only the time the screen asked.
+The welcome page's Connect Health runs it after Apple's sheet (an iPhone always
+reports "authorized"): nothing red carries on by itself after 1.5 s, red stops
+there with the fix and "Continue without steps". It only reads: if the phone has
+steps Hound doesn't, it sends them through `syncAllChallenges` and looks again.
+An iPhone's red never says access was refused (Apple doesn't tell); it says
+what was found ("no steps in 7 days, but workouts read"). An iPad's typed-in
+steps and workouts are green. Counted in 0457's log (`live_check`, `live_fix`)
+and shown on Admin's Health syncs card (`admin_health_check_overview`).
+
 Writes on every open and sync stay cheap (0408, from Steve's Query
 Performance export, Dec 2026): an unchanged `profiles.time_zone` isn't
 checked, and a new one is checked with `now() at time zone` (never

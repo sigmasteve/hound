@@ -17,6 +17,7 @@ import type {
   HealthAuthStatus,
   HealthProvider,
   HealthSnapshot,
+  LiveReads,
   StepBucket,
   WorkoutSample,
   WorkoutToSave,
@@ -26,7 +27,7 @@ import { cleanValue, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
 import { HAS_CALORIES_WRITE, HAS_HEALTH_1_1, HAS_HEALTH_BACKGROUND, HAS_HEALTH_WRITE, HAS_HEART_RATE } from './nativeBuild';
 import { activeKcal } from '../record/calories';
-import { noteHealthSync, noteReadFailed } from './syncLog';
+import { noteHealthSync, noteReadFailed, reasonOf } from './syncLog';
 import { appName, SAMSUNG_HEALTH_PACKAGES, type DataSourcesReport, type DataSourceSummary } from './dataSources';
 
 // Real Health Connect integration. Requires a custom dev client or a
@@ -280,6 +281,71 @@ export const androidHealthProvider: HealthProvider = {
     } catch {
       return 'denied';
     }
+  },
+
+  // The live check (liveCheck.ts): Health Connect itself, what it allows,
+  // today's steps, the newest step record and who wrote it, the newest
+  // workout and heart rate. Five or six calls, at most once a minute, so it
+  // stays clear of Health Connect's limits.
+  async liveReads(): Promise<LiveReads> {
+    const empty: LiveReads = { stepsToday: null, lastStep: null, lastWorkout: null, workouts7: 0 };
+    let sdk = -1;
+    try {
+      sdk = await getSdkStatus();
+    } catch {
+      // Treated as missing below.
+    }
+    // 3: available; 2: installed but needs an update; else not on the phone.
+    if (sdk !== 3) return { ...empty, hcMissing: sdk === 2 ? 'update' : 'missing' };
+    if (!(await ensureInitialized().catch(() => false))) return { ...empty, hcMissing: 'missing' };
+    const granted = ((await getGrantedPermissions().catch(() => [])) as { recordType?: string; accessType?: string }[]).filter(
+      (g) => g.accessType !== 'write',
+    );
+    const has = (t: string) => granted.some((g) => g.recordType === t);
+    const allowed = { steps: has('Steps'), distance: has('Distance'), exercise: has('ExerciseSession'), heart: has('HeartRate') };
+    const background = !HAS_HEALTH_BACKGROUND ? 'no_build' : has('BackgroundAccessPermission') ? 'granted' : 'missing';
+    if (!allowed.steps) return { ...empty, allowed, background };
+    const now = new Date().toISOString();
+    let stepsToday: number | null = null;
+    let stepsError: string | undefined;
+    try {
+      const today = { operator: 'between' as const, startTime: startOfDayIso(), endTime: now };
+      const [all, samsung] = await Promise.all([
+        aggregateRecord({ recordType: 'Steps', timeRangeFilter: today }),
+        aggregateRecord({ recordType: 'Steps', timeRangeFilter: today, dataOriginFilter: SAMSUNG_HEALTH_PACKAGES }).catch(() => null),
+      ]);
+      stepsToday = Math.round(Math.max(all.COUNT_TOTAL ?? 0, samsung?.COUNT_TOTAL ?? 0));
+    } catch (e) {
+      stepsError = reasonOf(e);
+    }
+    const week = { operator: 'between' as const, startTime: daysAgoIso(7), endTime: now };
+    const [steps, workouts, heart] = await Promise.all([
+      readRecords('Steps', { timeRangeFilter: week, ascendingOrder: false, pageSize: 1 }).catch(() => ({ records: [] })),
+      allowed.exercise
+        ? androidHealthProvider.getRecentWorkouts(1).catch(() => [] as WorkoutSample[])
+        : Promise.resolve([] as WorkoutSample[]),
+      allowed.heart && HAS_HEART_RATE
+        ? readRecords('HeartRate', {
+            timeRangeFilter: { operator: 'between', startTime: new Date(Date.now() - 86_400_000).toISOString(), endTime: now },
+            ascendingOrder: false,
+            pageSize: 1,
+          }).catch(() => ({ records: [] }))
+        : Promise.resolve(undefined),
+    ]);
+    const s = steps.records[0] as { endTime: string; metadata?: { dataOrigin?: string } } | undefined;
+    const w = workouts.find((x) => x.when.getTime() >= Date.now() - 7 * 86_400_000);
+    const hs = heart?.records[0]?.samples ?? [];
+    const h = hs.length ? hs.reduce((a, b) => (new Date(b.time) > new Date(a.time) ? b : a)) : undefined;
+    return {
+      stepsToday,
+      stepsError,
+      allowed,
+      background,
+      lastStep: s ? { at: new Date(s.endTime), app: s.metadata?.dataOrigin ? appName(s.metadata.dataOrigin) : undefined } : null,
+      lastWorkout: w ? { name: w.name, at: w.when, app: w.app, mi: w.distanceMi, min: w.durationMin } : null,
+      workouts7: w ? 1 : 0,
+      heart: heart === undefined ? undefined : h ? { at: new Date(h.time), bpm: Math.round(h.beatsPerMinute) } : null,
+    };
   },
 
   async getSnapshot(): Promise<HealthSnapshot> {

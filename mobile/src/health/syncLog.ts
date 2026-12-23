@@ -17,7 +17,7 @@ import { APP_VERSION } from '../lib/appVersion';
 //               decision on Steps (0474): asked, answered, no_answer,
 //               gave_up (three asks and still none)
 
-export type SyncKind = 'bg_run' | 'bg_setup' | 'bg_access' | 'read_failed' | 'health_ask';
+export type SyncKind = 'bg_run' | 'bg_setup' | 'bg_access' | 'read_failed' | 'health_ask' | 'live_check' | 'live_fix';
 
 interface Row {
   day: string;
