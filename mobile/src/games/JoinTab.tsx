@@ -318,7 +318,7 @@ export function JoinTab({
       <Section
         key={k}
         kind={color}
-        title={`${title} · ${total}${k === 'games' && globalNew > 0 && kind !== 'games' ? ` · ${globalNew} new` : ''}`}
+        title={`${title} · ${total}${k === 'games' && globalNew > 0 ? ` · ${globalNew} new` : ''}`}
         more={kind === 'all' && total > rows.length ? () => setKind(k) : undefined}
         s={s}
       >
