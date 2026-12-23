@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
 import { BkWorld, type BkLook } from './bkWorld';
@@ -20,7 +21,23 @@ export interface Breakaway3DProps {
   view: () => BkView;
 }
 
-export function Breakaway3D({ w, h, look, golfer, view }: Breakaway3DProps) {
+// The run redraws Breakaway's screen ~30 times a second (its HUD); the 3D
+// view reads the run itself every frame, so it only re-renders when what it
+// was given really changed.
+export const Breakaway3D = React.memo(
+  Breakaway3DView,
+  (a, b) =>
+    a.w === b.w &&
+    a.h === b.h &&
+    a.view === b.view &&
+    a.golfer?.kind === b.golfer?.kind &&
+    a.golfer?.tone === b.golfer?.tone &&
+    a.look.coat === b.look.coat &&
+    a.look.jersey === b.look.jersey &&
+    (a.look.hound === b.look.hound || JSON.stringify(a.look.hound) === JSON.stringify(b.look.hound)),
+);
+
+function Breakaway3DView({ w, h, look, golfer, view }: Breakaway3DProps) {
   const world = useMemo(
     () => new BkWorld(look),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -31,13 +48,29 @@ export function Breakaway3D({ w, h, look, golfer, view }: Breakaway3DProps) {
   const golferRef = useRef(golfer);
   golferRef.current = golfer;
   useEffect(() => () => world.dispose(), [world]);
+  // The GL view lives only while Breakaway is on screen and Hound is in
+  // front, like the yard's (Yard3D): no drawing under another screen or in
+  // the background. The world is kept; only the canvas goes.
+  const focused = useIsFocused();
+  const active = useAppActive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 58, near: 0.1, far: 300, position: [0, 4.2, -7] }}>
-        <Scene world={world} view={viewRef} golfer={golferRef} />
-      </Canvas>
+      {focused && active ? (
+        <Canvas flat style={{ flex: 1 }} camera={{ fov: 58, near: 0.1, far: 300, position: [0, 4.2, -7] }}>
+          <Scene world={world} view={viewRef} golfer={golferRef} />
+        </Canvas>
+      ) : null}
     </View>
   );
+}
+
+function useAppActive(): boolean {
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setActive(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  return active;
 }
 
 function Scene({ world, view, golfer }: { world: BkWorld; view: React.MutableRefObject<() => BkView>; golfer: React.MutableRefObject<GolferPref | undefined> }) {

@@ -1130,9 +1130,19 @@ is made (publish the update before running 0465). The players are people
 tacklers red, blockers gold, the trailer in your colour, who has the ball
 after a pitch), the runner by the golfer pick (`GolferPicker
 game="breakaway"`: your hound with the ball in its mouth, or a man or a
-woman). To keep the draws down the crowd's heads are instanced (7 draws),
-only the runner casts a real shadow (the rest a blob), and players over 30
-yards ahead are hidden; How to play is version 2 for a v2 game.
+woman). To keep it fast on a phone (Steve, Dec 2026: the
+screen went slow after the people came in, ~600 draws a frame) the tacklers
+and blockers are baked, a figure per look and pose, and drawn as one
+instanced mesh a pose (`three/bakeFigure.ts`: `bakeFigure`, `Squad`,
+`dressFootball`, shared with Punt, Pass & Kick in 3D; only your runner and
+the trailer are live figures), the stadium is merged into a mesh a material
+(`mergeByMaterial`), the blobs and bottles are a draw each, there's no
+shadow map (everyone has a blob), the crowd's heads are instanced (7 draws)
+and only their heights change, every other frame, players over 30 yards
+ahead are hidden, and the GL view lives only while Breakaway is on screen
+and Hound is in front (as the yard's); about 90 draws a frame. A new pose
+for a tackler or blocker is a new entry in `TACKLER_POSES` /
+`BLOCKER_POSES`; How to play is version 2 for a v2 game.
 
 Hound Pinball (0352/0353, `PinballScreen.tsx`, kind `pinball`, Global-first,
 then anyone's game like Ramp Roll; Steve, Dec 2026: "a 3D interactive

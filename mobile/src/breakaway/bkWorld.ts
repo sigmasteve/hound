@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LENGTH, REACT, RULES_V1, type BkRules } from '../challenges/breakawayRun';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { dunkerStand, DUNKER, makeDunker, type Dunker, type DunkerPose } from '../three/golfer3d';
+import { bakeFigure, dressFootball, mergeByMaterial, Squad } from '../three/bakeFigure';
 import type { GolferPref, GolferTone } from '../three/golferPref';
 import { animateHound, disposeTree, makeHound3D, type Hound3D } from '../three/hound3d';
 import type { BkView } from './useBkRun';
@@ -27,7 +28,7 @@ import { boxUV, groundTint, padTint, seatsTint, tintTex, type Tint } from '../th
 // +start * lane width. Rules v2 is 7 lanes, a little narrower each.
 
 // A person's height on the field (yards), and how far ahead people are
-// drawn (past it the fog has them anyway; a player is about 50 draws).
+// drawn (past it the fog has them anyway).
 const PERSON = 2.0;
 const DRAW_AHEAD = 30;
 const DRAW_BEHIND = 7;
@@ -137,6 +138,69 @@ function setPose(p: DunkerPose) {
   p.handR.set(-0.14, 0.4, 0.12);
 }
 
+// Faster on a phone (Steve, Dec 2026: the screen went slow after the
+// people came in; ~600 draws a frame and an IK pose per player per frame):
+// the tacklers and blockers are baked, a figure a pose (three/bakeFigure.ts),
+// and each pose is one instanced draw for everyone in it. Only your runner
+// and the trailer are live figures. The poses are the ones they had live.
+const RUN_FRAMES = 4;
+const runFrame = (dist: number) => Math.floor((((dist / 3.4) * RUN_FRAMES) % RUN_FRAMES + RUN_FRAMES) % RUN_FRAMES);
+const runAt = (f: number) => (f * 3.4) / RUN_FRAMES;
+
+function chasePose(p: DunkerPose, f: number) {
+  runPose(p, runAt(f), 0.8);
+  p.lean = 0.55;
+  p.look = -0.4;
+  p.handL.set(0.2, 0.55, 0.2);
+  p.handR.set(-0.2, 0.55, 0.2);
+}
+
+const TACKLER_POSES: Record<string, (p: DunkerPose) => void> = {
+  set: setPose,
+  ...Object.fromEntries(Array.from({ length: RUN_FRAMES }, (_, f) => [`chase${f}`, (p: DunkerPose) => chasePose(p, f)])),
+  dive: (p) => {
+    chasePose(p, 0);
+    p.pelvis.set(0, 0.3, 0.05);
+    p.lean = 1.1;
+    p.handL.set(0.15, 0.32, 0.38);
+    p.handR.set(-0.15, 0.32, 0.38);
+    p.footL.set(0.08, 0.05, -0.2);
+    p.footR.set(-0.08, 0.12, -0.32);
+  },
+  beaten: (p) => {
+    setPose(p);
+    p.handL.set(0.2, 0.7, 0.1);
+    p.handR.set(-0.2, 0.7, 0.1);
+  },
+  tackle: (p) => {
+    chasePose(p, 0);
+    p.pelvis.set(0, 0.36, 0.05);
+    p.lean = 1.0;
+    p.handL.set(0.16, 0.5, 0.36);
+    p.handR.set(-0.16, 0.5, 0.36);
+  },
+};
+
+const BLOCKER_POSES: Record<string, (p: DunkerPose) => void> = {
+  set: setPose,
+  ...Object.fromEntries(Array.from({ length: RUN_FRAMES }, (_, f) => [`run${f}`, (p: DunkerPose) => runPose(p, runAt(f), 1)])),
+  ...Object.fromEntries(Array.from({ length: RUN_FRAMES }, (_, f) => [`jog${f}`, (p: DunkerPose) => runPose(p, runAt(f), 0.4)])),
+  block: (p) => {
+    runPose(p, 0, 0.4);
+    p.lean = 0.7;
+    p.handL.set(0.14, 0.7, 0.3);
+    p.handR.set(-0.14, 0.7, 0.3);
+  },
+};
+
+// A baked player: where it stands (g only holds the transform; it isn't in
+// the scene), the pose it's in, and whether its blob shadow shows.
+interface Stand {
+  g: THREE.Object3D;
+  pose: string;
+  blob: boolean;
+}
+
 // A player: a person (or, for your runner, your hound), its pose and the
 // ball when it carries it.
 interface Player {
@@ -181,10 +245,23 @@ export class BkWorld {
   private lastPitch = 0;
   private mateX = 0;
   private mateZ = 0;
-  private tacklers: Player[] = [];
+  private tacklers: Stand[] = [];
   private rings: THREE.Mesh[] = [];
-  private blockers: Player[] = [];
-  private bottles: THREE.Group[] = [];
+  private blockers: Stand[] = [];
+  private bottles: THREE.Object3D[] = [];
+  // The baked people: `${variant}:${pose}` for the tacklers (a few looks, so
+  // they aren't all one person), the blockers by their own look.
+  private vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 });
+  private tSquads = new Map<string, Squad>();
+  private bSquads = new Map<string, Squad>();
+  // Every blob shadow and every bottle, a draw each kind.
+  private blobs: THREE.InstancedMesh;
+  private bottleBody: THREE.InstancedMesh;
+  private bottleWhite: THREE.InstancedMesh;
+  private tmp = new THREE.Matrix4();
+  private inner = new THREE.Matrix4();
+  private turn = new THREE.Matrix4();
+  private frame = 0;
   private lines = new THREE.Group();
   private tossBall: THREE.Mesh;
   private screen: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -203,9 +280,8 @@ export class BkWorld {
     r.add(new THREE.HemisphereLight('#c9d6ff', '#24402a', 0.9));
     this.sun = new THREE.DirectionalLight('#ffffff', 1.4);
     this.sun.position.set(-10, 30, -10);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(this.sun.shadow.camera, { left: -20, right: 20, top: 40, bottom: -20, far: 120 });
+    // No shadow map: everyone, your runner too, has a blob under them (a
+    // shadow map draws every caster twice and samples it on every pixel).
     r.add(this.sun, this.sun.target);
     this.buildStadium();
     r.add(this.lines);
@@ -213,7 +289,31 @@ export class BkWorld {
     this.carrier = this.makeCarrier();
     this.mate = this.person(look.jersey, false, false);
     this.mate.g.visible = false;
-    for (let i = 0; i < 2; i++) this.blockers.push(this.person('#e0b04a', false, false));
+    this.bakeSquads();
+    for (let i = 0; i < 2; i++) this.blockers.push({ g: new THREE.Object3D(), pose: 'set', blob: true });
+    this.blobs = new THREE.InstancedMesh(this.blobGeo, this.blobMat, 40);
+    this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.blobs.frustumCulled = false;
+    this.blobs.renderOrder = -1;
+    this.turn.makeRotationX(-Math.PI / 2);
+    r.add(this.blobs);
+    // A bottle: the blue body, and its white band and cap as one shape.
+    const body = new THREE.CylinderGeometry(0.22, 0.22, 0.6, 12);
+    body.translate(0, 0.4, 0);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.16, 12), std('#ffffff'));
+    band.position.y = 0.42;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.16, 10), band.material);
+    cap.position.y = 0.78;
+    const whites = mergeByMaterial(new THREE.Group().add(band, cap)).children[0] as THREE.Mesh;
+    this.bottleBody = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ color: '#3fa9f5', emissive: '#0b5c99', emissiveIntensity: 0.5, roughness: 0.3 }), 12);
+    this.bottleWhite = new THREE.InstancedMesh(whites.geometry, whites.material as THREE.Material, 12);
+    this.bottleWhite.instanceMatrix = this.bottleBody.instanceMatrix;
+    for (const m of [this.bottleBody, this.bottleWhite]) {
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      m.count = 0;
+      r.add(m);
+    }
     this.tossBall = new THREE.Mesh(this.ballGeo, this.mat('#7a3f1d', 0.55));
     this.tossBall.scale.set(PERSON * 1.1, PERSON * 1.1, PERSON * 1.8);
     this.tossBall.visible = false;
@@ -241,12 +341,14 @@ export class BkWorld {
     this.lines.clear();
     const faint = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.12 });
     const geo = new THREE.PlaneGeometry(0.06, LENGTH);
+    const all = new THREE.Group();
     for (let i = 0; i <= rules.lanes; i++) {
       const l = new THREE.Mesh(geo, faint);
       l.rotation.x = -Math.PI / 2;
       l.position.set(this.laneX(i - 0.5), 0.012, LENGTH / 2);
-      this.lines.add(l);
+      all.add(l);
     }
+    this.lines.add(...mergeByMaterial(all).children);
   }
 
   private mat(c: string, r = 0.7) {
@@ -263,40 +365,7 @@ export class BkWorld {
   private person(jersey: string, shadows: boolean, ball: boolean, style?: 'man' | 'woman', tone?: GolferTone): Player {
     const n = this.fig++;
     const d = makeDunker(tone ?? TONES[n % TONES.length], style ?? (n % 4 === 3 ? 'woman' : 'man'), { shirt: jersey, trousers: '#f0efe8', cap: false, number: true, shadows });
-    let headG: THREE.Object3D | null = null;
-    d.g.traverse((o) => {
-      const geo = (o as THREE.Mesh).geometry as THREE.SphereGeometry | undefined;
-      if (!headG && (o as THREE.Mesh).isMesh && geo?.parameters && (geo.parameters as { radius?: number }).radius === 0.065) headG = o.parent;
-    });
-    const h = headG as THREE.Object3D | null;
-    if (h) {
-      const shell = this.mat(jersey, 0.35);
-      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), shell);
-      helmet.position.y = 0.012;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.15), this.mat('#ffffff', 0.4));
-      stripe.position.set(0, 0.092, 0);
-      h.add(helmet, stripe);
-      const grey = this.mat('#c8ccd4', 0.4);
-      for (const [y, r] of [
-        [-0.012, 0.066],
-        [-0.035, 0.06],
-      ]) {
-        const bar = new THREE.Mesh(new THREE.TorusGeometry(r, 0.005, 5, 14, Math.PI * 0.9), grey);
-        bar.rotation.set(Math.PI / 2, 0, Math.PI * 0.05);
-        bar.position.set(0, y, 0.022);
-        h.add(bar);
-      }
-      const chest = h.parent;
-      for (const sd of [-1, 1]) {
-        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), shell);
-        pad.scale.set(1.1, 0.55, 1.05);
-        pad.position.set(sd * 0.1, 0.285, 0);
-        chest?.add(pad);
-      }
-      h.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = shadows;
-      });
-    }
+    dressFootball(d, jersey, (c, r) => this.mat(c, r), shadows);
     // A football, about 11 inches long on a person 2 yards tall.
     const b = new THREE.Mesh(this.ballGeo, this.mat('#7a3f1d', 0.55));
     b.scale.set(1.1, 1.1, 1.8);
@@ -314,6 +383,67 @@ export class BkWorld {
     setPose(p);
     d.pose(p);
     return { g, d, h: null, p, ball: b, blob };
+  }
+
+  // The tacklers (three looks, facing you) and the blockers (two, facing
+  // up the field), a figure a look posed and baked in each pose.
+  private bakeSquads() {
+    const looks: [Map<string, Squad>, string, Record<string, (p: DunkerPose) => void>, [GolferTone, 'man' | 'woman'][], number, number][] = [
+      [this.tSquads, '#c4453a', TACKLER_POSES, [[5, 'man'], [2, 'man'], [4, 'woman']], Math.PI, 8],
+      [this.bSquads, '#e0b04a', BLOCKER_POSES, [[3, 'man'], [1, 'man']], 0, 1],
+    ];
+    for (const [squads, jersey, poses, figs, yaw, max] of looks) {
+      figs.forEach(([tone, style], k) => {
+        const d = makeDunker(tone, style, { shirt: jersey, trousers: '#f0efe8', cap: false, number: true, shadows: false });
+        dressFootball(d, jersey, (c, r) => this.mat(c, r));
+        d.g.rotation.y = yaw;
+        d.g.scale.setScalar(PERSON);
+        const holder = new THREE.Group().add(d.g);
+        for (const [id, set] of Object.entries(poses)) {
+          const p = dunkerStand();
+          set(p);
+          d.pose(p);
+          const sq = new Squad(bakeFigure(holder), this.vc, max);
+          squads.set(`${k}:${id}`, sq);
+          for (const m of sq.meshes) this.root.add(m);
+        }
+        // The figure's own shapes and skin materials; its number's material
+        // lives on in the squads.
+        this.free(d.g, true);
+      });
+    }
+  }
+
+  // Everyone baked, where they stand this frame, into their pose's squad
+  // (and their blob under them).
+  private drawStands() {
+    for (const sq of this.tSquads.values()) sq.begin();
+    for (const sq of this.bSquads.values()) sq.begin();
+    let nb = 0;
+    const put = (o: Stand, sq: Squad | undefined) => {
+      if (!o.g.visible) return;
+      o.g.updateMatrix();
+      sq?.addMatrix(o.g.matrix);
+      if (o.blob && nb < 40) {
+        this.tmp.makeTranslation(o.g.position.x, 0.015, o.g.position.z);
+        this.blobs.setMatrixAt(nb++, this.tmp.multiply(this.turn));
+      }
+    };
+    this.tacklers.forEach((o, i) => put(o, this.tSquads.get(`${i % 4 === 3 ? 2 : i % 2}:${o.pose}`)));
+    this.blockers.forEach((o, i) => put(o, this.bSquads.get(`${i}:${o.pose}`)));
+    for (const sq of this.tSquads.values()) sq.end();
+    for (const sq of this.bSquads.values()) sq.end();
+    this.blobs.count = nb;
+    this.blobs.instanceMatrix.needsUpdate = true;
+    // Bottles.
+    let n = 0;
+    for (const b of this.bottles) {
+      if (!b.visible || n >= 12) continue;
+      b.updateMatrix();
+      this.bottleBody.setMatrixAt(n++, b.matrix);
+    }
+    this.bottleBody.count = this.bottleWhite.count = n;
+    this.bottleBody.instanceMatrix.needsUpdate = true;
   }
 
   // Your runner by the golfer pick: a person in your jersey, or your hound
@@ -351,7 +481,9 @@ export class BkWorld {
   }
 
   private buildStadium() {
-    const r = this.root;
+    // Built as separate pieces, then merged into one mesh a material (the
+    // turf, lines, numbers, posts and stands were ~70 draws).
+    const r = new THREE.Group();
     // Striped turf with its grain (texKit's ground), two materials shared.
     const turf = [tinted(groundTint(), '#2e8a40', 40, 5), tinted(groundTint(), '#3a9a4c', 40, 5)];
     for (let z = -20; z < 95; z += 5) {
@@ -437,24 +569,12 @@ export class BkWorld {
       const m = new THREE.InstancedMesh(head, std(c), seats[i].length);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
+      const at = new THREE.Matrix4();
+      seats[i].forEach((f, k) => m.setMatrixAt(k, at.makeTranslation(f.x, f.y, f.z)));
       this.crowd.push({ m, seats: seats[i] });
-      r.add(m);
+      this.root.add(m);
     });
-  }
-
-  private bottle() {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#3fa9f5', emissive: '#0b5c99', emissiveIntensity: 0.5, roughness: 0.3 }));
-    body.position.y = 0.4;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.16, 12), std('#ffffff'));
-    band.position.y = 0.42;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.16, 10), std('#ffffff'));
-    cap.position.y = 0.78;
-    g.add(body, band, cap);
-    g.traverse((m) => {
-      if ((m as THREE.Mesh).isMesh) m.castShadow = true;
-    });
-    return g;
+    this.root.add(mergeByMaterial(r));
   }
 
   // A new run's people and bottles (built again only when the field changes).
@@ -463,15 +583,8 @@ export class BkWorld {
     const key = v.rules.v + ':' + v.s.tacklers.map((t) => `${t.y}.${t.lane}.${t.dive ? 1 : 0}`).join(',') + '|' + v.s.bottles.map((b) => `${b.y}.${b.lane}`).join(',');
     if (key === this.fieldKey) return;
     this.fieldKey = key;
-    for (const o of [...this.tacklers.map((x) => x.g), ...this.rings, ...this.warns, ...this.bottles]) {
-      this.root.remove(o);
-      this.free(o);
-    }
-    this.tacklers = v.s.tacklers.map(() => {
-      const o = this.person('#c4453a', false, false);
-      o.d!.g.rotation.y = Math.PI;
-      return o;
-    });
+    for (const o of [...this.rings, ...this.warns]) this.root.remove(o);
+    this.tacklers = v.s.tacklers.map(() => ({ g: new THREE.Object3D(), pose: 'set', blob: true }));
     this.rings = v.s.tacklers.map((t) => {
       const m = new THREE.Mesh(this.ringGeo, this.ringMat);
       m.rotation.x = -Math.PI / 2;
@@ -486,11 +599,7 @@ export class BkWorld {
       this.root.add(m);
       return m;
     });
-    this.bottles = v.s.bottles.map(() => {
-      const b = this.bottle();
-      this.root.add(b);
-      return b;
-    });
+    this.bottles = v.s.bottles.map(() => new THREE.Object3D());
     this.lastBroken = 0;
     this.swapped = false;
     this.lastPitch = 0;
@@ -532,13 +641,19 @@ export class BkWorld {
     const { s, pos, phase, end } = v;
     const td = end?.end === 'td' ? (v.now - v.endAt) / 1000 : 0;
     const down = end?.end === 'tackled' ? Math.min(1.5, (v.now - v.endAt) / 1000 + 1) : 0;
-    const mtx = new THREE.Matrix4();
-    for (const c of this.crowd) {
-      c.seats.forEach((f, i) => {
-        mtx.makeTranslation(f.x, f.y + Math.max(0, Math.sin(this.t * (td ? 12 : 3) + f.ph)) * (td ? 0.5 : 0.08), f.z);
-        c.m.setMatrixAt(i, mtx);
-      });
-      c.m.instanceMatrix.needsUpdate = true;
+    // The fans bob: only each head's height changes (the matrix's y), and
+    // every other frame unless it's a touchdown.
+    if (td || (this.frame++ & 1) === 0) {
+      const sp = td ? 12 : 3;
+      const amp = td ? 0.5 : 0.08;
+      for (const c of this.crowd) {
+        const a = c.m.instanceMatrix.array as Float32Array;
+        for (let i = 0; i < c.seats.length; i++) {
+          const f = c.seats[i];
+          a[i * 16 + 13] = f.y + Math.max(0, Math.sin(this.t * sp + f.ph)) * amp;
+        }
+        c.m.instanceMatrix.needsUpdate = true;
+      }
     }
 
     // A pitch: the trailer has the ball now, the one who had it drifts back
@@ -667,28 +782,12 @@ export class BkWorld {
         warn.visible = moving && !t.broken && end == null && ((sliding && t.lane === v.shownLane) || soon);
         warn.position.set(x, PERSON * 1.12 + Math.sin(this.t * 10) * 0.08, o.g.position.z - 0.6);
       }
-      const p = o.p;
-      if (phase !== 'ready' && near < 12 && near > -1) {
-        runPose(p, this.t * 9 + i * 1.7, 0.8);
-        p.lean = 0.55;
-        p.look = -0.4;
-        p.handL.set(0.2, 0.55, 0.2);
-        p.handR.set(-0.2, 0.55, 0.2);
-        if (t.dive && near < 2.5 && !t.broken) {
-          p.pelvis.set(0, 0.3, 0.05);
-          p.lean = 1.1;
-          p.handL.set(0.15, 0.32, 0.38);
-          p.handR.set(-0.15, 0.32, 0.38);
-          p.footL.set(0.08, 0.05, -0.2);
-          p.footR.set(-0.08, 0.12, -0.32);
-        }
-      } else setPose(p);
+      if (phase !== 'ready' && near < 12 && near > -1) o.pose = t.dive && near < 2.5 && !t.broken ? 'dive' : `chase${runFrame(this.t * 9 + i * 1.7)}`;
+      else o.pose = 'set';
       if (t.broken) {
         const at = v.beatenAt[i];
         const fall = at != null ? Math.min(1, (v.now - at) / 400) : 1;
-        setPose(p);
-        p.handL.set(0.2, 0.7, 0.1);
-        p.handR.set(-0.2, 0.7, 0.1);
+        o.pose = 'beaten';
         // Over backwards (stiff-armed) or on his face, spun round by a spin,
         // and out of the lane, away from you, so he's never in the camera's
         // way once you're past.
@@ -699,13 +798,9 @@ export class BkWorld {
       if (i === tackledBy) {
         o.g.position.set(tx, 0, pos + 0.5);
         o.g.rotation.x = -Math.min(1.3, down);
-        p.pelvis.set(0, 0.36, 0.05);
-        p.lean = 1.0;
-        p.handL.set(0.16, 0.5, 0.36);
-        p.handR.set(-0.16, 0.5, 0.36);
+        o.pose = 'tackle';
       }
-      o.d!.pose(p);
-      o.blob.visible = Math.abs(o.g.rotation.x) < 0.3;
+      o.blob = Math.abs(o.g.rotation.x) < 0.3;
     });
 
     // The blockers: out in front in their lanes, holding up at the next
@@ -728,15 +823,9 @@ export class BkWorld {
       const out = (bx >= tx ? 1 : -1) * (b.usedAt != null ? dn * 1.2 : phase === 'ready' ? 0 : 0.85);
       o.g.position.set(bx + out, 0, y);
       o.g.rotation.x = b.usedAt != null ? 0.3 + dn * 1.1 : 0;
-      const p = o.p;
-      if (phase === 'ready') setPose(p);
-      else runPose(p, pos * 1.6 + i * 2, b.usedAt == null && moving ? 1 : 0.4);
-      if (b.usedAt != null) {
-        p.lean = 0.7;
-        p.handL.set(0.14, 0.7, 0.3);
-        p.handR.set(-0.14, 0.7, 0.3);
-      }
-      o.d!.pose(p);
+      if (b.usedAt != null) o.pose = 'block';
+      else if (phase === 'ready') o.pose = 'set';
+      else o.pose = `${moving ? 'run' : 'jog'}${runFrame(pos * 1.6 + i * 2)}`;
     });
 
     // Bottles: bobbing a little; once taken, up and gone.
@@ -749,6 +838,7 @@ export class BkWorld {
       o.position.set(this.laneX(b.lane), age >= 0 ? age * 6 : Math.sin(this.t * 3 + i) * 0.08, b.y);
       o.rotation.y = this.t * 1.5 + i;
     });
+    this.drawStands();
 
     this.setScreen(end ? (end.end === 'td' ? 'TD!' : String(end.yards)) : String(Math.floor(pos)));
 
@@ -786,14 +876,14 @@ export class BkWorld {
   }
 
   // A player's own shapes and materials, leaving the shared ones.
-  private free(g: THREE.Object3D) {
+  private free(g: THREE.Object3D, keepTextured = false) {
     const shared = new Set<unknown>([this.ballGeo, this.blobGeo, this.ringGeo, this.blobMat, this.ringMat, this.warnGeo, this.warnMat, ...this.mats.values()]);
     g.traverse((m) => {
       const mesh = m as THREE.Mesh;
       if (mesh.geometry && !shared.has(mesh.geometry)) mesh.geometry.dispose();
       const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
       for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
-        if (shared.has(x)) continue;
+        if (shared.has(x) || (keepTextured && (x as THREE.MeshBasicMaterial).map)) continue;
         (x as THREE.MeshStandardMaterial).map?.dispose();
         x.dispose();
       }
