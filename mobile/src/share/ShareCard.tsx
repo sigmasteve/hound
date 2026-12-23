@@ -195,6 +195,13 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
 // sees the card can search for it.
 export const STORE_NAME = 'Hound: Fitness with Friends';
 
+// Cards whose picture is your hound can take your yard instead (Yard 3D, Yard,
+// your hound, your hound 3D: share/cardPicture). The year card picks its own.
+export function takesPicture(c: ShareContent): boolean {
+  if (c.kind === 'challenge') return !c.visual && !podiumSteps(c.podium);
+  return c.kind === 'fasting' || c.kind === 'moment';
+}
+
 // The card's bottom: the QR code and link, or where to download it.
 export type ShareFooter = 'qr' | 'stores';
 

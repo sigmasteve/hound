@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   BarbellIcon,
@@ -21,22 +21,12 @@ import { color as C, font, withAlpha } from '../theme/tokens';
 import { ACT_ORANGE } from '../games/JoinRows';
 import { HoundArt } from '../kennel/HoundArt';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
-import { YardScene, type YardHound } from '../kennel/YardArt';
-import { getYard, type Yard } from '../kennel/yardApi';
-import { getGarden, plantStage } from '../garden/garden';
-import { localDayKey } from '../water/water';
-import { HAS_3D } from '../health/nativeBuild';
-import { useAuth } from '../auth/AuthContext';
-import { useTodayView } from '../yard3d/todayView';
-import { outfitOf } from '../yard3d/outfit';
-import { houndLookOf } from '../fetchTrail/houndLook';
-import type { GardenPlot3D } from '../yard3d/garden3d';
-import type { YardStill3DProps } from './YardStill3D';
 import { levelProgressForXp } from '../challenges/leveling';
 import { rankForLevel } from '../challenges/ranks';
 import { CHALLENGE_TYPES } from '../data/sampleData';
 import { fmtDist, toUnit, unitShort } from '../units/distance';
 import { ShareCard, shareText, type ShareContent } from '../share/ShareCard';
+import { useCardPicture } from '../share/cardPicture';
 import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from '../share/shareImage';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 import { friendCodeUrl } from '../friends/types';
@@ -65,18 +55,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 // that brings someone in shows up in the stores' reports.
 const SITE = 'https://houndchallenge.net/get?c=year-recap';
 
-// The card's picture (Steve, Dec 2026; SP1-SP4 on the design canvas), in his
-// order: "Yard 3D/Yard2D, Alfie2D/Alfie 3D last". The yard shows only your own
-// things (Steve: "I like the yard picture showing only individual things"):
-// your house, garden, trophies, bowl and hound, by day. Never the Move Board's
-// place, a friend's dog or their pawprints, the rivalry flag or a Global.
-type Picture = 'yard3d' | 'yard2d' | 'hound' | 'hound3d';
-const PICTURES: Picture[] = ['yard3d', 'yard2d', 'hound', 'hound3d'];
-const PIC_W = 304;
-const PIC_H = 190;
-
-// The 3D stills, loaded only on a 3D build (three is a lazy require).
-let Still3D: React.ComponentType<YardStill3DProps> | null = null;
+// The card's picture (Yard 3D, Yard, your hound, your hound 3D) is share/cardPicture's.
 
 type StatKey = 'move' | 'miles' | 'games' | 'fasting' | 'best' | 'fetch' | 'friends' | 'days';
 
@@ -140,15 +119,6 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
   const cardRef = useRef<View>(null);
   const noted = useRef(0);
   const health = useHealthProvider();
-  const { user } = useAuth();
-  const todayView = useTodayView(user?.id);
-  const [yard, setYard] = useState<Yard | null>(null);
-  const [garden, setGarden] = useState<(GardenPlot3D | null)[] | null>(null);
-  // Each 3D still: undefined while it's drawn, null if this phone couldn't.
-  const [stills, setStills] = useState<{ yard3d?: string | null; hound3d?: string | null }>(HAS_3D ? {} : { yard3d: null, hound3d: null });
-  const [pic, setPic] = useState<Picture | null>(null);
-  // The yard and garden reads answered (either way), so a still has your house.
-  const [tried, setTried] = useState(0);
 
   useEffect(() => {
     noteYearRecap(`open_${from}`);
@@ -166,14 +136,6 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
     getKennel()
       .then((k) => !cancelled && setKennel(k))
       .catch(() => {});
-    getYard()
-      .then((y) => !cancelled && setYard(y))
-      .catch(() => {})
-      .finally(() => !cancelled && setTried((n) => n + 1));
-    getGarden(localDayKey())
-      .then((g) => !cancelled && setGarden(g.plots.map((x) => (x ? { seedId: x.seedId, stage: plantStage(x) } : null))))
-      .catch(() => {})
-      .finally(() => !cancelled && setTried((n) => n + 1));
     supabaseFriendsProvider
       .getMyFriendCode()
       .then((code) => !cancelled && setInviteUrl(friendCodeUrl(code)))
@@ -208,53 +170,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
       }
     : null;
 
-  // What can go on the card: the 3D ones once drawn (and not on a phone that
-  // couldn't), the yard once it's read.
-  const ready = (k: Picture): boolean | 'drawing' => {
-    if (k === 'hound') return true;
-    if (k === 'yard2d') return !!yard && !!kennel;
-    const st = stills[k];
-    return st === undefined ? (kennel ? 'drawing' : false) : !!st;
-  };
-  const offered = PICTURES.filter((k) => ready(k) !== false);
-  // It starts on the one that matches your Today: the yard as you see it, else your hound.
-  const preferred: Picture = todayView.view === 'yard' ? (todayView.look === '2d' ? 'yard2d' : 'yard3d') : 'hound';
-  const shown: Picture = pic && ready(pic) === true ? pic : ready(preferred) === true ? preferred : 'hound';
-  const houndOf = (k: Kennel): YardHound => ({
-    name: k.name,
-    rank: rankForLevel(levelProgressForXp(k.xpTotal).level).id,
-    mood: 'happy',
-    neckId: k.neckId,
-    headId: k.headId,
-    faceId: k.faceId,
-    coatId: k.coatId,
-    breedId: k.breedId,
-    bodyId: k.bodyId,
-    feetId: k.feetId,
-    ears: k.ears,
-    tail: k.tail,
-    markings: k.markings,
-  });
-  // Your own yard only: no visitors, their pawprints or a friend over.
-  const ownYard = yard ? { ...yard, visitors: [], guest: null, pawprints: 0, mine: null } : null;
-  const yard2d = (w: number, h: number) =>
-    ownYard && kennel ? (
-      // pointerEvents none: the Kennel's scene answers taps itself (the hound's
-      // "Again! Again!"), which took the tap meant for the picture's button.
-      <View pointerEvents="none" style={{ width: w, height: h, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: w > 100 ? 16 : 10 }}>
-        <YardScene yard={ownYard} hound={houndOf(kennel)} width={w} animate={false} time="day" season={null} garden={garden} />
-      </View>
-    ) : null;
-  const hero =
-    shown === 'yard2d' ? (
-      yard2d(PIC_W, PIC_H)
-    ) : shown === 'yard3d' || shown === 'hound3d' ? (
-      <Image source={{ uri: stills[shown]! }} style={styles.pic} accessibilityLabel={shown === 'yard3d' ? 'Your yard in 3D' : 'Your hound in 3D'} />
-    ) : undefined;
-  // The 3D stills are drawn once the card page is open and the yard's been read.
-  const drawing = HAS_3D && page === 3 && !!kennel && tried >= 2 && (stills.yard3d === undefined || stills.hound3d === undefined);
-  if (drawing && !Still3D) Still3D = require('./YardStill3D').YardStill3D as React.ComponentType<YardStill3DProps>;
-  const StillView = Still3D;
+  const { shown, hero, picker, offstage } = useCardPicture({ kennel, active: page === 3 });
 
   const next = () => setPage((p) => Math.min(PAGES.length - 1, p + 1));
   const prev = () => setPage((p) => Math.max(0, p - 1));
@@ -343,22 +259,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
             </Pressable>
           ) : (
             <ScrollView contentContainerStyle={[styles.page, { alignItems: 'center' }]}>
-              {drawing && StillView && kennel ? (
-                <View style={styles.offstage} pointerEvents="none">
-                  {(['yard3d', 'hound3d'] as const)
-                    .filter((k) => stills[k] === undefined)
-                    .map((k) => (
-                      <StillView
-                        key={k}
-                        kind={k === 'yard3d' ? 'yard' : 'hound'}
-                        w={PIC_W}
-                        h={PIC_H}
-                        facts={{ name: kennel.name, look: houndLookOf(kennel), outfit: outfitOf(kennel), house: yard?.spots.house ?? null, garden }}
-                        onDone={(uri: string | null) => setStills((x) => ({ ...x, [k]: uri }))}
-                      />
-                    ))}
-                </View>
-              ) : null}
+              {offstage}
               <View
                 style={{ width: CARD_WIDTH * scale, height: CARD_HEIGHT * scale, borderRadius: 18, overflow: 'hidden' }}
                 accessible
@@ -375,61 +276,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
                   {share && <ShareCard content={share} kennel={kennel} inviteUrl={inviteUrl ?? SITE} cardRef={cardRef} hero={hero} />}
                 </View>
               </View>
-              {offered.length > 1 ? (
-                <>
-                  <Text style={[styles.small, { alignSelf: 'flex-start' }]}>Picture</Text>
-                  <View style={styles.pics}>
-                    {offered.map((k) => {
-                      const on = k === shown;
-                      const r3 = ready(k);
-                      const name = k === 'yard3d' ? 'Yard 3D' : k === 'yard2d' ? 'Yard' : k === 'hound' ? (kennel?.name ?? 'Hound') : `${kennel?.name ?? 'Hound'} 3D`;
-                      return (
-                        <Pressable
-                          key={k}
-                          onPress={() => r3 === true && setPic(k)}
-                          disabled={r3 !== true}
-                          style={styles.picOpt}
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected: on, disabled: r3 !== true }}
-                          accessibilityLabel={name}
-                        >
-                          <View style={[styles.thumb, on && styles.thumbOn]}>
-                            {r3 === 'drawing' ? (
-                              <ActivityIndicator color={C.accent300} />
-                            ) : k === 'yard2d' ? (
-                              yard2d(72, 48)
-                            ) : k === 'hound' ? (
-                              kennel ? (
-                                <HoundArt
-                                  rank={rankForLevel(levelProgressForXp(kennel.xpTotal).level).id}
-                                  mood="happy"
-                                  neckId={kennel.neckId}
-                                  headId={kennel.headId}
-                                  faceId={kennel.faceId}
-                                  coatId={kennel.coatId}
-                                  ears={kennel.ears}
-                                  tail={kennel.tail}
-                                  markings={kennel.markings}
-                                  breedId={kennel.breedId}
-                                  bodyId={kennel.bodyId}
-                                  feetId={kennel.feetId}
-                                  size={36}
-                                  animate={false}
-                                />
-                              ) : null
-                            ) : (
-                              <Image source={{ uri: stills[k]! }} style={{ width: 72, height: 48 }} />
-                            )}
-                          </View>
-                          <Text style={[styles.picName, on && styles.picNameOn]} numberOfLines={1}>
-                            {name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </>
-              ) : null}
+              {picker}
               <Text style={[styles.small, { alignSelf: 'flex-start' }]}>On your card (pick 4)</Text>
               <View style={styles.chips}>
                 {stats.map((s) => {
@@ -747,24 +594,6 @@ const styles = StyleSheet.create({
   together: { backgroundColor: '#22253a', borderRadius: 18, padding: 14, gap: 6 },
   togetherKicker: { fontFamily: font.heading, fontSize: 12, letterSpacing: 0.6, color: '#8fc3ff' },
   togetherBig: { fontFamily: font.headingSemibold, fontSize: 20, lineHeight: 26, color: C.text },
-  pic: { width: PIC_W, height: PIC_H, borderRadius: 16 },
-  offstage: { position: 'absolute', left: 0, top: 0, opacity: 0 },
-  pics: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
-  picOpt: { flex: 1, alignItems: 'center', gap: 4 },
-  thumb: {
-    width: 72,
-    height: 48,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: withAlpha(C.text, 0.18),
-    backgroundColor: withAlpha(C.text, 0.04),
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  thumbOn: { borderWidth: 2, borderColor: C.accent300, backgroundColor: withAlpha(C.accent300, 0.18) },
-  picName: { fontFamily: font.body, fontSize: 12, color: withAlpha(C.text, 0.6) },
-  picNameOn: { fontFamily: font.headingSemibold, color: C.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, alignSelf: 'stretch' },
   chip: { borderWidth: 1, borderColor: withAlpha(C.accent400, 0.3), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   chipOn: { borderColor: C.accent400, backgroundColor: withAlpha(C.accent400, 0.22) },
