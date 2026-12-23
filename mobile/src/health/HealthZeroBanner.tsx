@@ -94,7 +94,7 @@ export function HealthZeroBanner() {
     if (why === 'ipad') {
       Alert.alert(
         'Steps on an iPad',
-        'An iPad doesn’t count steps itself. Its Apple Health gets them from an iPhone or Apple Watch signed in to the same Apple ID (with Health turned on in iCloud), or from an app that adds them. You can also log an activity in Hound.',
+        'An iPad doesn’t count steps by itself, but you can add your steps and workouts in Apple Health on this iPad (Browse → Activity → Steps → Add Data) and Hound reads them. Steps from an iPhone or Apple Watch on the same Apple ID come over too, with Health turned on in iCloud. Or log an activity in Hound.',
         [
           { text: 'Not now', style: 'cancel' },
           { text: 'Open Health', onPress: () => Linking.openURL('x-apple-health://').catch(() => {}) },
@@ -121,7 +121,7 @@ export function HealthZeroBanner() {
     why === 'ask'
       ? 'Apple Health hasn’t been asked on this phone yet, so your challenges get 0 steps.'
       : why === 'ipad'
-        ? `No steps in Apple Health for ${ZERO_DAYS} days. An iPad doesn’t count them itself.`
+        ? `No steps in Apple Health for ${ZERO_DAYS} days. An iPad doesn’t count them, but you can add them.`
         : `${ios ? 'Apple Health' : 'Health Connect'} has shown 0 steps for ${ZERO_DAYS} days, so your challenges are stuck at 0.`;
 
   return (
