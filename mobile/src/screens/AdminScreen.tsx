@@ -90,6 +90,7 @@ import { OfflineAdminCard, offlineSummary } from '../components/OfflineAdminCard
 import { UsesAdminCard, usesSummary } from '../components/UsesAdminCard';
 import { TodayAdminCard, todaySummary } from '../components/TodayAdminCard';
 import { TestAccountsAdminCard } from '../components/TestAccountsAdminCard';
+import { FirstFriendAdminCard, firstFriendSummary } from '../components/FirstFriendAdminCard';
 import { testAccountsSummary } from '../admin/testAccounts';
 import { TimeInAppAdminCard } from '../components/TimeInAppAdminCard';
 import { timeInAppSummary } from '../usage/timeInAppApi';
@@ -580,6 +581,7 @@ export function AdminScreen({
   const [usesLine, setUsesLine] = useState<string | null>(null);
   const [todayLine, setTodayLine] = useState<string | null>(null);
   const [testLine, setTestLine] = useState<string | null>(null);
+  const [firstFriendLine, setFirstFriendLine] = useState<string | null>(null);
   const [timeInLine, setTimeInLine] = useState<string | null>(null);
   const [upNextLine, setUpNextLine] = useState<string | null>(null);
   const [tryThisLine, setTryThisLine] = useState<string | null>(null);
@@ -1950,6 +1952,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Time in Hound" summary={timeInLine ?? 'How long people spend in Hound, and where'}>
                     <TimeInAppAdminCard onChanged={(o) => setTimeInLine(timeInAppSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Everyone’s first friend" summary={firstFriendLine ?? 'Every new account’s first friend, and which friends are real'} words="default friend real friends automatic steve">
+                    <FirstFriendAdminCard onLoaded={(o) => setFirstFriendLine(firstFriendSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'}>
                     <TestAccountsAdminCard onChanged={(t) => setTestLine(testAccountsSummary(t))} />

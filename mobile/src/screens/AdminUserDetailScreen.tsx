@@ -22,6 +22,7 @@ import { buildLabel, getUserApp, SOURCE_NAME, updateLabel, type ReportedApp } fr
 import { getUserPushReach, REACH_LABEL, REACH_NOTE, type PushReach } from '../admin/pushReach';
 import { HistoryCard } from '../move/HistoryCard';
 import { TestAccountSwitch } from '../components/TestAccountsAdminCard';
+import { DefaultFriendSwitch } from '../components/FirstFriendAdminCard';
 import { PersonTimeInAppCard } from '../components/TimeInAppAdminCard';
 import { getPersonTimeInApp, type PersonTime } from '../usage/timeInAppApi';
 import { getUserMoveHistory, type MoveHistory } from '../move/moveApi';
@@ -383,6 +384,7 @@ export function AdminUserDetailScreen({
 
         {/* Google Play's pre-launch robots (0319). */}
         {!isSelf && <TestAccountSwitch userId={userId} name={name} onChanged={setIsTest} />}
+        <DefaultFriendSwitch userId={userId} name={name} />
 
         {isSelf ? (
           <Text style={[styles.footNote, { textAlign: 'center' }]}>You can't ban or delete your own account from here.</Text>
