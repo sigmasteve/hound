@@ -447,6 +447,47 @@ replay, the daily rival, bounties, checkpoints, the Blackout and the
 finish) is worked out in the app from daily steps (`stepStory.ts`,
 `StepStoryPanel.tsx`); the Distance pool's trail is `PoolTrail.tsx`.
 
+In 3D the race is a winding trail (0469; Steve, Dec 2026: "The track doesn't
+curve and it highlights 70K as a static 10K a day ... tagging someone to chase
+for the next day"; he picked A of MR1-MR7 on the design canvas): on a 1.3.0
+build (`HAS_3D`) the live race, yesterday's replay and the finish are
+`race3d/raceWorld.ts` (plain three.js behind `Race3D.tsx`'s lazy require in
+`RaceView.tsx`; older phones keep `StepRace`). No fixed finish: the leader is
+`LEAD_S` along and the markers are real totals ("80K"; `raceTrail.ts`:
+`scaleFor`, `markerStep`, `trailAt`), so passing 70,000 on day 3 isn't a
+"finish". Everyone runs: you, whom you chase, who's chasing you, the leader and
+the three either side of you are hounds in their Kennel looks with tags
+(`namedIds`; the tags are React Native over the picture, from `labels()`), the
+rest small tokens in their coat colour. Me / Leader / Whole field chips pan the
+camera (`setCam`), and Leader and Whole field come back to you after
+`HOLD_S` (Steve: "camera pans to show the field or leader and then comes
+back"); out over the field the runners grow with the span so they still read.
+Leading, the camera stands ahead and looks back at who's chasing. The GL view
+mounts only while focused and active (as the yard). How to play is
+`race3d/howTo.tsx`.
+
+The chase (0469) replaces the auto-picked rival in a race with rivals on
+(`race_chase_on`: `race_chase_config.enabled`, kind steps, `step_rivals`). Each
+day you chase one person: the one you picked the night before
+(`race_chase_pick`, someone at or above your total, one a day, the next day by
+your own clock; `race_chase_unpick` gives it back to Hound), else whoever was
+just ahead when the day began (`race_just_ahead`, `race_chase_ensure`, `auto`).
+Catching is winning the day head to head (Steve: "to make it interesting for
+folks who will never make the top of the leaderboard. In order to pass, they
+will still need to have more total move points"): the day settles at noon the
+next day for both (`race_chase_settle`, so late syncs count): caught pays the
+chaser `caught_bones` (25), held off pays the target `held_bones` (25) once a
+day however many chased them, nothing when both are 0, never a test account.
+The tagged person is told ("Sam is chasing you tomorrow"), and both get the
+result (`race_chase_push`: the daily standings switch, 9 AM to 9 PM,
+`daily_push_log` kinds `race_chase_*`, data type 'race_chase' opens the
+challenge); pg_cron `hound-race-chase` (`race_chase_tick`) at :22 and :52. On the
+page (`race3d/ChaseCard.tsx`): today's head to head bars, who's chasing you,
+who tagged you for tomorrow, and Pick tomorrow's chase (people ahead, nearest
+first, the gap in minutes of walking); yesterday's story says who you caught or
+held off. Admin → Overview → Games → Move races: the chase
+(`admin_race_chase_overview`, `admin_set_race_chase_config`, `note_race_chase`).
+
 Cricket by hand (0234, `CricketPlayScreen.tsx`) is seen from behind the
 bowler, facing the batter: the pitch down the middle of its own ground
 (x = 0.5 + line × 0.1, y from the bowler's end to the batter's) through

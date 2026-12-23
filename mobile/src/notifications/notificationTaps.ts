@@ -1,3 +1,4 @@
+import { noteRaceChase } from '../race3d/raceChaseApi';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -131,6 +132,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // Walk Around the World (0402): the pack reached a big country; its page
   // shows the moment.
   if (data.type === 'world' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
+  // The chase in a Most steps race (0469): tagged, caught, held off.
+  if (data.type === 'race_chase' && typeof data.challenge_id === 'string') return () => ['ChallengeDetail', { challengeId: data.challenge_id }];
   // Extended distance (0423): the month's push and the finish open the challenge.
   if (data.type === 'extended' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
   // Bone Pile (0390): passed, waved at, dared, given a Dig, or a friend's ask.
@@ -196,13 +199,14 @@ export function useNotificationTaps(
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if (data?.type === 'game_levels') noteGameLevel('push_open');
     if (data?.type === 'ideas') noteIdea('push_open');
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league' || data?.type === 'year_recap' || data?.type === 'hound_streak') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league' || data?.type === 'year_recap' || data?.type === 'hound_streak' || data?.type === 'race_chase') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {
       noteWorldPushOpen(data.challengeId, typeof data.lap === 'number' ? data.lap : 1, data.stop);
     }
     if (data?.type === 'hound_streak') setTimeout(openStreakSheet, 700);
+    if (data?.type === 'race_chase' && typeof data.challenge_id === 'string') noteRaceChase(data.challenge_id, 'push_open');
     const route = routeFor(data);
     try {
       Notifications.clearLastNotificationResponse();
