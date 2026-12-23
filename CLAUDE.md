@@ -2802,6 +2802,29 @@ accounts left out). Native crashes never reach JavaScript: those still come from
 the phone's crash files. A new error boundary calls `recordAppError('render', ...)`
 too.
 
+## Everyone's first friend
+
+Every new account starts as friends with the default friend
+(`profiles.is_default_friend`, 0034; Steve). Those automatic friendships
+(`friendships.auto`, 0480, set by `friendships_mark_auto` for a signup's first
+minutes with no invite from them, and backfilled) can't start anything with
+the default friend (Steve, Dec 2026: "limit pair streaks and others, unless I
+initiate them ... I also want my actual friends and contacts to invite me"):
+`friend_held(from, to)` refuses a pair streak ask, a DM and a challenge invite
+to them (triggers on `pair_streaks`, `chat_members`, `challenge_invites`; a
+group just leaves them out), `send-social-push` drops them from nudges,
+gifts, bounties, comments and the rest (`social_held_recipients`), their walks
+and reps don't show to automatic friends (`social_feed`, `social_can_see`) and
+they're out of automatic friends' pair matches. The default friend starting
+any of those with someone makes the friendship real (`friend_make_real`), and
+a friend made by code, link or request is real. Admin → Overview → Status →
+Everyone's first friend (`admin_default_friend_overview`,
+`default_friend_set_real`): their friends with a Real switch each, the ones
+they've played, chatted or paired with suggested first. A person's Admin page
+has an Everyone's first friend switch (`admin_set_default_friend`), so the
+role can move to another account. A new way for one person to ask another
+for something checks `friend_held`.
+
 ## Test accounts
 
 Uploading an Android build to Google Play runs its pre-launch report: a

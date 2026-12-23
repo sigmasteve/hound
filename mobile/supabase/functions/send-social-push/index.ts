@@ -130,6 +130,13 @@ function displayName(p: { name: string; username: string | null; use_username: b
   return p.use_username && p.username ? p.username : p.name;
 }
 
+// Pushes from one person to a friend that the default first friend only gets
+// from real friends (0480's social_held_recipients).
+const HELD_KINDS = new Set([
+  'nudge', 'reaction', 'yard_pawprint', 'yard_treat', 'gift', 'trash_talk',
+  'bounty_posted', 'journey_finished', 'club_invite', 'social_comment',
+]);
+
 Deno.serve(async (req) => {
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -140,6 +147,22 @@ Deno.serve(async (req) => {
   }
 
   const body = (await req.json()) as RequestBody;
+  // The default first friend (0480): an automatic friend's pings, invites and
+  // posts don't reach them until they've started something with that person
+  // or marked them a real friend. Chats are gated as they're opened instead.
+  if (body?.from_user && HELD_KINDS.has(body.kind)) {
+    const ids = [body.to_user, ...(body.to_users ?? [])].filter((x): x is string => typeof x === 'string');
+    if (ids.length > 0) {
+      const { data: held, error } = await supabase.rpc('social_held_recipients', { p_from: body.from_user, p_to: ids });
+      if (!error && Array.isArray(held) && held.length > 0) {
+        const drop = new Set(held as string[]);
+        if (body.to_user && drop.has(body.to_user)) {
+          return new Response(JSON.stringify({ sent: false, reason: 'Held for the default friend' }));
+        }
+        if (body.to_users) body.to_users = body.to_users.filter((id) => !drop.has(id));
+      }
+    }
+  }
   if (body?.kind === 'trash_talk') return trashTalk(supabase, body);
   if (body?.kind === 'bounty_posted') return bountyPosted(supabase, body);
   if (body?.kind === 'journey_finished') return journeyFinished(supabase, body);
