@@ -3,7 +3,35 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, G, Polyline } from 'react-native-svg';
-import { ArrowLeftIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, StarIcon } from 'phosphor-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { HAS_3D } from '../health/nativeBuild';
+import { useGolfer } from '../three/golferPref';
+import { BoardButton, GameBoardSheet } from '../components/GameBoard';
+import { HowToPlayButton, HowToPlayCard, useHowToPlay } from '../components/HowToPlay';
+import { countSponsor, flushSponsorCounts, openSponsor, PLACEMENTS, type LiveSponsor, type SponsorPlacement } from '../sponsors/sponsorApi';
+import { PPK_HOW_TO } from '../football3d/howTo';
+import {
+  BOX,
+  GOOD_MS,
+  LATE_S,
+  PASS_LATE_S,
+  RING_LEAD_S,
+  SPINS,
+  TIMING_WORD,
+  beatS,
+  guess,
+  isFlick,
+  passBeatS,
+  pickReceiver,
+  readKick,
+  readPass,
+  readPunt,
+  timingOf,
+  type SwipePt,
+} from '../football3d/rules';
+import type { PpkOut, PpkShot, PpkSponsor, PpkView } from '../football3d/ppkWorld';
+import type { Ppk3DProps } from '../football3d/Ppk3D';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -21,13 +49,16 @@ import {
   KICK_DISTANCES,
   PASS_DEPTHS,
   footballRun,
+  footballSponsorVisit,
   footballTry,
+  getFootballSponsor,
   getFootballState,
   ordinal,
   runsLeft,
   triesLeft,
   tryLine,
   type FootballEvent,
+  type FootballSponsor,
   type FootballState,
   type KickEvent,
 } from '../challenges/footballApi';
@@ -41,7 +72,53 @@ import {
 // The field never scrolls away and the meter and button stay pinned at the
 // bottom (Steve's rule); only today's tries under the field scroll.
 
-type Phase = 'ready' | 'power' | 'aim' | 'waiting' | 'result';
+// 'swipe': snapped in Swipe mode, waiting for the flick on the ring's beat.
+type Phase = 'ready' | 'power' | 'aim' | 'swipe' | 'waiting' | 'result';
+
+// In 3D (0482, Steve, Dec 2026: "more interaction and maybe 3D ... I like
+// the swiping of the dunk contest and the 3pt shootout"; PK1-PK7): on a
+// 1.3.0 build (HAS_3D) by default, a 3D switch kept on the phone, 2D before.
+// Kick with: Swipe (the default, 3D only) or Meter, kept on the phone. A
+// swipe is read into the meter's two numbers (football3d/rules.ts), so the
+// server scores both alike.
+const VIEW_KEY = 'hound.ppk.3d';
+const WITH_KEY = 'hound.ppk.with';
+
+let Field3D: React.ComponentType<Ppk3DProps> | null = null;
+function field3D() {
+  if (!HAS_3D) return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Field3D) Field3D = require('../football3d/Ppk3D').Ppk3D as React.ComponentType<Ppk3DProps>;
+  } catch {
+    return null;
+  }
+  return Field3D;
+}
+
+// The game's sponsor (the 'football' surface) as the shared sponsor code
+// counts and opens it.
+function asLive(sp: FootballSponsor): LiveSponsor {
+  return {
+    id: sp.campaign,
+    name: sp.name,
+    logo: null,
+    color: sp.color,
+    link: sp.link,
+    label: sp.label,
+    message: sp.message,
+    sign: sp.sign,
+    placements: sp.placements.filter((p): p is SponsorPlacement => (PLACEMENTS as string[]).includes(p)),
+    endsAt: '',
+    continuesLeft: 0,
+    lookTreats: 0,
+    lookDone: false,
+    target: null,
+    prizeNote: null,
+  };
+}
+// What's on show while you play, counted as seen each second.
+const SEEN_3D: SponsorPlacement[] = ['chip', 'posts', 'endzone', 'screen', 'stand'];
 
 const SWEEP_MS = 1000;
 const AIM_MS = 1300;
@@ -123,6 +200,25 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   const [msg, setMsg] = useState<string | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const busy = useRef(false);
+  // 3D and how you kick (0482), each kept on the phone.
+  const [in3D, setIn3D] = useState(HAS_3D);
+  const [withMode, setWithMode] = useState<'swipe' | 'meter'>('swipe');
+  const F3D = in3D ? field3D() : null;
+  const swipe = !!F3D && withMode === 'swipe';
+  const [golfer] = useGolfer();
+  const [boardOpen, setBoardOpen] = useState(false);
+  const howTo = useHowToPlay(PPK_HOW_TO);
+  // The sponsor (0482) and a word when a visit gives a try.
+  const [fsp, setFsp] = useState<FootballSponsor | null>(null);
+  const [gift, setGift] = useState<string | null>(null);
+  const sponsor = useMemo(() => (fsp ? asLive(fsp) : null), [fsp]);
+  const on = useCallback((p: SponsorPlacement) => !!sponsor && sponsor.placements.includes(p), [sponsor]);
+  // What the 3D field reads each frame: the shot, and where things are on
+  // the screen (written back by the world for the rings and the pass's aim).
+  const shotRef = useRef<PpkShot | null>(null);
+  const outRef = useRef<PpkOut>({ ball: null, qb: null, receivers: [] });
+  const pts = useRef<SwipePt[]>([]);
+  const lastTiming = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -132,6 +228,9 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
         .catch(() => null);
       const st = await getFootballState(challengeId, steps);
       setS(st);
+      getFootballSponsor(challengeId)
+        .then(setFsp)
+        .catch(() => {});
       setTab((t) => (st.events.includes(t) ? t : st.events[0] ?? 'punt'));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the game.');
@@ -140,6 +239,40 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    if (!HAS_3D) return;
+    AsyncStorage.multiGet([VIEW_KEY, WITH_KEY])
+      .then(([[, v], [, w]]) => {
+        if (v === '0') setIn3D(false);
+        if (w === 'meter') setWithMode('meter');
+      })
+      .catch(() => {});
+  }, []);
+  const flip3D = () => {
+    if (phase === 'power' || phase === 'aim' || phase === 'swipe' || phase === 'waiting') return;
+    const next = !in3D;
+    setIn3D(next);
+    setPhase('ready');
+    setLast(null);
+    AsyncStorage.setItem(VIEW_KEY, next ? '1' : '0').catch(() => {});
+  };
+  const pickWith = (m: 'swipe' | 'meter') => {
+    if (phase === 'power' || phase === 'aim' || phase === 'swipe' || phase === 'waiting') return;
+    setWithMode(m);
+    AsyncStorage.setItem(WITH_KEY, m).catch(() => {});
+  };
+
+  // The sponsor seen: once a load, then each second while the game shows.
+  useEffect(() => {
+    if (!sponsor) return;
+    const seen = (F3D ? SEEN_3D : (['chip'] as SponsorPlacement[])).filter((p) => sponsor.placements.includes(p));
+    seen.forEach((p) => countSponsor(sponsor.id, p, { views: 1 }));
+    const id = setInterval(() => seen.forEach((p) => countSponsor(sponsor.id, p, { seconds: 1 })), 1000);
+    return () => {
+      clearInterval(id);
+      flushSponsorCounts();
+    };
+  }, [sponsor, F3D]);
 
   // The meters and the ball's flight run on the frame clock. After a try it
   // runs only until the replay is over, then stops: it used to keep going
@@ -148,7 +281,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   // screen stopped answering taps (Steve, Dec 2026: frozen after a kick).
   useEffect(() => {
     const replay = FLIGHT_MS + Math.max(AFTER_CATCH_S * 1000, BOUNCE_MS, (APPROACH_S + POST_AFTER_S) * 1000) + 100;
-    const until = phase === 'result' && last ? last.at + replay : phase === 'power' || phase === 'aim' || phase === 'waiting' ? Infinity : 0;
+    const until = phase === 'result' && last ? last.at + replay : phase === 'power' || phase === 'aim' || phase === 'swipe' || phase === 'waiting' ? Infinity : 0;
     if (Date.now() >= until) return;
     let raf = 0;
     const tick = () => {
@@ -163,16 +296,63 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   const event: KickEvent | null = tab === 'run' ? null : tab;
   const left = s && event ? triesLeft(s, event) : 0;
 
+  // A try, from the meter or a swipe: the 3D field flies the phone's guess at
+  // once and turns onto the server's answer when it comes.
+  const send = async (ev: KickEvent, ch: number, pw: number, accuracy: number, how: { via: 'swipe' | 'meter'; timingMs?: number | null }) => {
+    if (!s) return;
+    busy.current = true;
+    setPhase('waiting');
+    const sp = ev === 'punt' ? spin : 0;
+    lastTiming.current = how.via === 'swipe' ? (how.timingMs ?? null) : null;
+    shotRef.current = {
+      at: Date.now(),
+      event: ev,
+      choice: ch,
+      accuracy,
+      guess: guess(ev, ch, pw, accuracy, s.strength, sp),
+      result: null,
+      resultAt: 0,
+      swipe: how.via === 'swipe',
+    };
+    try {
+      const r = await footballTry(challengeId, ev, ch, pw, accuracy, sp, F3D ? how : undefined);
+      setS(r.state);
+      if (shotRef.current) {
+        shotRef.current.result = r.result;
+        shotRef.current.resultAt = Date.now();
+      }
+      if (ev === 'pass') setChoice((x) => ({ ...x, pass: ch }));
+      setLast({ event: ev, choice: ch, accuracy, score: r.score, result: r.result, at: F3D ? (shotRef.current?.at ?? Date.now()) : Date.now() });
+      setNow(Date.now());
+      const extras = [
+        lastTiming.current != null ? TIMING_WORD[timingOf(lastTiming.current)] : null,
+        r.result.gold ? 'Golden ball ×2' : null,
+        r.result.box ? `${fsp?.name ?? 'Sponsor'} box ×2` : null,
+      ].filter(Boolean);
+      setMsg(`${extras.length ? `${extras.join(' · ')} · ` : ''}${tryLine({ event: ev, choice: ch, score: r.score, result: r.result })} · ${r.score} pts`);
+      buzz(r.score > 0 ? 'success' : 'light');
+      if (r.result.gold) getFootballSponsor(challengeId).then(setFsp).catch(() => {});
+    } catch (e) {
+      shotRef.current = null;
+      Alert.alert('That didn’t go through', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      busy.current = false;
+      setPhase('result');
+    }
+  };
+
   const press = async () => {
     if (!s || !event || busy.current) return;
     if (phase === 'ready' || phase === 'result') {
       if (left <= 0) return;
       setLast(null);
       setMsg(null);
+      shotRef.current = null;
+      pts.current = [];
       setT0(Date.now());
       setSnapAt(Date.now());
       setNow(Date.now());
-      setPhase('power');
+      setPhase(swipe ? 'swipe' : 'power');
       return;
     }
     if (phase === 'power') {
@@ -183,22 +363,56 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
       return;
     }
     if (phase === 'aim') {
-      const accuracy = aimAt(Date.now() - t0);
-      busy.current = true;
-      setPhase('waiting');
-      try {
-        const r = await footballTry(challengeId, event, choice[event], power, accuracy, event === 'punt' ? spin : 0);
-        setS(r.state);
-        setLast({ event, choice: choice[event], accuracy, score: r.score, result: r.result, at: Date.now() });
-        setNow(Date.now());
-        setMsg(`${tryLine({ event, choice: choice[event], score: r.score, result: r.result })} · ${r.score} pts`);
-        buzz(r.score > 0 ? 'success' : 'light');
-      } catch (e) {
-        Alert.alert('That didn’t go through', e instanceof Error ? e.message : 'Try again.');
-      } finally {
-        busy.current = false;
-        setPhase('result');
+      await send(event, choice[event], power, aimAt(Date.now() - t0), { via: 'meter' });
+    }
+  };
+
+  // The swipe on the field: the flick's end is the kick (or the throw).
+  const swipeEnd = () => {
+    const p = pts.current;
+    pts.current = [];
+    if (!s || !event || phase !== 'swipe' || busy.current || !snapAt) return;
+    if (!isFlick(p, size.h)) return;
+    const end = p[p.length - 1].t;
+    if (event === 'pass') {
+      const o = outRef.current;
+      const pick = o.qb ? pickReceiver(p, o.qb, o.receivers) : null;
+      if (!pick) return;
+      const dt = end - (snapAt + passBeatS(pick.depth) * 1000);
+      const r = readPass(p, dt, pick.depth, pick.err);
+      void send('pass', pick.depth, r.power, r.accuracy, { via: 'swipe', timingMs: dt });
+      return;
+    }
+    const dt = end - (snapAt + beatS(event) * 1000);
+    const r = event === 'kick' ? readKick(p, dt) : readPunt(p, dt);
+    void send(event, choice[event], r.power, r.accuracy, { via: 'swipe', timingMs: dt });
+  };
+
+  // No swipe by the end of the play: it breaks down, and no try is used.
+  useEffect(() => {
+    if (phase !== 'swipe' || !event || !snapAt) return;
+    const lastS = event === 'pass' ? PASS_LATE_S : beatS(event) + LATE_S;
+    if (now - snapAt > lastS * 1000) {
+      setPhase('ready');
+      setMsg(event === 'pass' ? 'Nobody got the ball. Snap again: no try used.' : 'Too late. Snap again: no try used.');
+    }
+  }, [now, phase, event, snapAt]);
+
+  // Back from the sponsor's page: today's extra try (once a day).
+  const visit = async (placement: SponsorPlacement) => {
+    if (!sponsor) return;
+    await openSponsor(sponsor, placement);
+    if (!fsp?.tries.offer || fsp.tries.claimed) return;
+    try {
+      const n = await footballSponsorVisit(challengeId);
+      if (n > 0) {
+        setGift(`+${n} ${n === 1 ? 'try' : 'tries'} today, from ${sponsor.name}`);
+        buzz('success');
+        setTimeout(() => setGift(null), 2800);
       }
+      load();
+    } catch {
+      // The offer ended meanwhile: their page still opened.
     }
   };
 
@@ -352,23 +566,55 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   const pMark = phase === 'power' ? meterAt(now - t0) : phase === 'ready' ? null : power;
   const aMark = phase === 'aim' ? aimAt(now - t0) : null;
 
+  const playing = phase === 'power' || phase === 'aim' || phase === 'swipe' || phase === 'waiting';
+  const goldReady = !!fsp && !!sponsor && on('gold_kick') && fsp.gold.ready && !playing && left > 0;
+  const allDone = s.events.filter((e): e is KickEvent => e !== 'run').every((e) => triesLeft(s, e) <= 0);
+  // Who kicks: the golfer pick's man or woman (a hound pick plays a man).
+  const look = { jersey: colors.accent, style: golfer.kind === 'woman' ? ('woman' as const) : ('man' as const), tone: golfer.tone };
+  const sponsor3D: PpkSponsor | null = sponsor
+    ? { name: sponsor.name, color: sponsor.color, sign: sponsor.sign, posts: on('posts'), endzone: on('endzone'), screen: on('screen'), stand: on('stand'), box: on('box') }
+    : null;
+  const view3D = (): PpkView => ({
+    event: event ?? 'kick',
+    choice: event ? choice[event] : 40,
+    snapAt: phase === 'ready' || !snapAt ? null : snapAt,
+    swipe,
+    shot: shotRef.current,
+    gold: goldReady || (phase === 'swipe' && !!fsp?.gold.ready && on('gold_kick')),
+    sponsor: sponsor3D,
+    w: size.w,
+    h: size.h,
+    out: outRef.current,
+  });
+
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <Header styles={styles} colors={colors} title="Punt, Pass & Kick" onBack={onBack} />
+      <Header styles={styles} colors={colors} title="Punt, Pass & Kick" onBack={onBack} toggle={HAS_3D && tab !== 'run' ? { on: in3D, flip: flip3D } : undefined} />
+      {sponsor && on('chip') ? (
+        <Pressable onPress={() => void visit('chip')} style={styles.presented} accessibilityRole="link" accessibilityLabel={`Presented by ${sponsor.name}`}>
+          <View style={[styles.dot, { backgroundColor: sponsor.color }]} />
+          <Text style={styles.small}>
+            Presented by <Text style={styles.stripBold}>{sponsor.name}</Text>
+          </Text>
+        </Pressable>
+      ) : null}
       <View style={styles.strip}>
         <Text style={styles.small}>
           Day {s.dayNo} of {s.days} · today {s.todayScore} pts
         </Text>
-        <Text style={styles.stripBold}>
-          {s.total} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
-        </Text>
+        <BoardButton onPress={() => setBoardOpen(true)}>
+          <Text style={styles.stripBold}>
+            {s.total} pts{s.rank ? ` · ${ordinal(s.rank)} of ${s.players}` : ''}
+          </Text>
+        </BoardButton>
       </View>
+      <GameBoardSheet open={boardOpen} onClose={() => setBoardOpen(false)} kind="football" challengeId={challengeId} title="Punt, Pass & Kick" refreshKey={s.total} />
       <View style={styles.tabs}>
         {s.events.map((e) => (
           <Pressable
             key={e}
             onPress={() => {
-              if (phase === 'power' || phase === 'aim' || phase === 'waiting') return;
+              if (phase === 'power' || phase === 'aim' || phase === 'swipe' || phase === 'waiting') return;
               setTab(e);
               setLast(null);
               setMsg(null);
@@ -413,7 +659,39 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
       ) : (
         <>
           <View style={styles.field} onLayout={onLayout}>
-            {f && vw && event ? (
+            {F3D && event && size.w > 0 ? (
+              <>
+                <F3D w={size.w} h={size.h} look={look} view={view3D} />
+                <View
+                  style={StyleSheet.absoluteFill}
+                  onStartShouldSetResponder={() => phase === 'swipe'}
+                  onMoveShouldSetResponder={() => phase === 'swipe'}
+                  onResponderGrant={(e) => {
+                    pts.current = [{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: Date.now() }];
+                  }}
+                  onResponderMove={(e) => {
+                    pts.current.push({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: Date.now() });
+                  }}
+                  onResponderRelease={swipeEnd}
+                  onResponderTerminate={() => (pts.current = [])}
+                >
+                  {phase === 'swipe' && <Rings event={event} snapAt={snapAt} now={now} out={outRef.current} />}
+                </View>
+                {goldReady && (
+                  <View style={[styles.gold, { borderColor: sponsor!.color }]} pointerEvents="none">
+                    <StarIcon size={14} color="#ffd24a" weight="fill" />
+                    <Text style={styles.goldText}>Golden ball · ×{fsp!.gold.mult}</Text>
+                  </View>
+                )}
+                {phase === 'swipe' && (
+                  <View style={styles.hint} pointerEvents="none">
+                    <Text style={styles.hintText}>{event === 'pass' ? 'Flick toward the receiver as his ring goes green' : 'Flick up as the ring closes'}</Text>
+                  </View>
+                )}
+                {(phase === 'ready' || phase === 'result') && !howTo.open && <HowToPlayButton onPress={howTo.reopen} style={{ position: 'absolute', right: 10, top: 10 }} />}
+                {phase === 'ready' && howTo.open && <HowToPlayCard guide={PPK_HOW_TO} onClose={howTo.close} />}
+              </>
+            ) : f && vw && event ? (
               <Svg width={size.w} height={size.h}>
                 <G transform={camera}>
                 <FieldArt f={f} />
@@ -470,25 +748,45 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
                 </G>
               </Svg>
             ) : null}
-            {msg ? (
-              <View style={styles.banner}>
-                <Text style={styles.bannerText}>{msg}</Text>
+            {msg || gift ? (
+              <View style={styles.banner} pointerEvents="none">
+                <Text style={styles.bannerText}>{gift ?? msg}</Text>
               </View>
             ) : null}
-            {event === 'punt' && <SpinSlider value={spin} onChange={setSpin} disabled={phase === 'power' || phase === 'aim' || phase === 'waiting'} />}
+            {event === 'punt' && !F3D && <SpinSlider value={spin} onChange={setSpin} disabled={phase === 'power' || phase === 'aim' || phase === 'waiting'} />}
           </View>
-          {event === 'punt' && (
+          {event === 'punt' && F3D && (
+            <View style={styles.chips}>
+              {SPINS.map((c) => (
+                <Pressable
+                  key={c.id}
+                  onPress={() => !playing && setSpin(c.spin)}
+                  style={[styles.chip, spin === c.spin && styles.chipOn]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: spin === c.spin }}
+                >
+                  <Text style={[styles.chipText, spin === c.spin && styles.tabTextOn]}>{c.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {event === 'punt' && F3D && fsp?.box.on && (
+            <Text style={[styles.small, styles.pad, { marginTop: 6 }]}>
+              Stop a punt in the {fsp.name} box (inside the {100 - BOX.from + 1}, aimed right): ×{fsp.box.mult}
+            </Text>
+          )}
+          {event === 'punt' && !F3D && (
             <Text style={[styles.small, styles.pad, { marginTop: 6 }]}>
               {spinWord(spin)}
               {spin === 0 ? ': it rolls about 4 yards. Slide up for topspin (more roll), down for backspin (it checks up).' : spin > 0 ? ': more roll, a little less carry.' : ': it checks up, a little less carry.'}
             </Text>
           )}
-          {event && event !== 'punt' && (
+          {event && event !== 'punt' && !(swipe && event === 'pass') && (
             <View style={styles.chips}>
               {(event === 'pass' ? PASS_DEPTHS : KICK_DISTANCES).map((c) => (
                 <Pressable
                   key={c}
-                  onPress={() => phase !== 'power' && phase !== 'aim' && phase !== 'waiting' && setChoice((x) => ({ ...x, [event]: c }))}
+                  onPress={() => !playing && setChoice((x) => ({ ...x, [event]: c }))}
                   style={[styles.chip, choice[event] === c && styles.chipOn]}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: choice[event] === c }}
@@ -506,6 +804,20 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
               {s.tries.extraTotal > 0 ? ` · ${s.tries.extraTotal - s.tries.extraUsed} extra ${s.tries.extraTotal - s.tries.extraUsed === 1 ? 'try' : 'tries'} left` : ''}
               {s.tries.nextExtraAt != null ? ` · next extra try at ${s.tries.nextExtraAt.toLocaleString()}` : ''}
             </Text>
+            {sponsor && fsp?.tries.offer && !fsp.tries.claimed && on('extra_try') ? (
+              <Pressable onPress={() => void visit('extra_try')} style={[styles.offer, { borderColor: sponsor.color }]} accessibilityRole="link">
+                <Text style={styles.small}>
+                  Visit <Text style={styles.stripBold}>{sponsor.name}</Text>: +{fsp.tries.n} {fsp.tries.n === 1 ? 'try' : 'tries'} today ›
+                </Text>
+              </Pressable>
+            ) : null}
+            {sponsor && on('finish') && allDone && sponsor.message ? (
+              <Pressable onPress={() => void visit('finish')} style={[styles.offer, { borderColor: sponsor.color }]} accessibilityRole="link">
+                <Text style={styles.small}>
+                  {sponsor.message} <Text style={styles.stripBold}>{sponsor.label} ›</Text>
+                </Text>
+              </Pressable>
+            ) : null}
             {tries.length === 0 ? (
               <Text style={styles.small}>No {event ? EVENT_NAMES[event].toLowerCase() : ''} tries yet today. Your best one counts.</Text>
             ) : (
@@ -518,12 +830,26 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
             )}
           </ScrollView>
           <View style={styles.pin}>
-            <Meter label="Power" from={0} to={100} green={pg} mark={pMark} styles={styles} />
-            <Meter label="Aim" from={-100} to={100} green={[-ag, ag]} mark={aMark ?? (phase === 'result' ? (last?.accuracy ?? null) : null)} styles={styles} />
+            {F3D && (
+              <View style={styles.withRow}>
+                <Text style={styles.small}>Kick with</Text>
+                {(['swipe', 'meter'] as const).map((m) => (
+                  <Pressable key={m} onPress={() => pickWith(m)} style={[styles.pill, withMode === m && styles.pillOn]} accessibilityRole="radio" accessibilityState={{ selected: withMode === m }}>
+                    <Text style={[styles.pillText, withMode === m && { color: '#fff' }]}>{m === 'swipe' ? 'Swipe' : 'Meter'}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {!swipe && (
+              <>
+                <Meter label="Power" from={0} to={100} green={pg} mark={pMark} styles={styles} />
+                <Meter label="Aim" from={-100} to={100} green={[-ag, ag]} mark={aMark ?? (phase === 'result' ? (last?.accuracy ?? null) : null)} styles={styles} />
+              </>
+            )}
             <Pressable
               onPress={press}
-              disabled={phase === 'waiting' || ((phase === 'ready' || phase === 'result') && left <= 0) || !s.joined || s.over}
-              style={[styles.btn, (phase === 'waiting' || ((phase === 'ready' || phase === 'result') && left <= 0) || !s.joined || s.over) && styles.btnOff]}
+              disabled={phase === 'waiting' || phase === 'swipe' || ((phase === 'ready' || phase === 'result') && left <= 0) || !s.joined || s.over}
+              style={[styles.btn, (phase === 'waiting' || phase === 'swipe' || ((phase === 'ready' || phase === 'result') && left <= 0) || !s.joined || s.over) && styles.btnOff]}
               accessibilityRole="button"
             >
               <Text style={styles.btnText}>
@@ -535,11 +861,13 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
                       ? 'Set the power'
                       : phase === 'aim'
                         ? 'Set the aim'
+                        : phase === 'swipe'
+                          ? event === 'pass' ? 'Read the field and throw' : 'Swipe on the ring'
                         : phase === 'waiting'
                           ? '…'
                           : left <= 0
                             ? 'No tries left today'
-                            : `${event ? VERB[event] : ''}${phase === 'result' ? ' again' : ''} · ${left} left`}
+                            : `${swipe ? 'Snap' : event ? VERB[event] : ''}${phase === 'result' ? ' again' : ''} · ${left} left`}
               </Text>
             </Pressable>
           </View>
@@ -564,13 +892,48 @@ function Meter({ label, from, to, green, mark, styles }: { label: string; from: 
   );
 }
 
-function Header({ styles, colors, title, onBack }: { styles: Styles; colors: Palette; title: string; onBack: () => void }) {
+// The rings after the snap (0482): one closing on the ball for a kick or a
+// punt, one on each receiver for a pass, green in the window (Dunk's good
+// 175 ms), each round a fixed target ring.
+function Rings({ event, snapAt, now, out }: { event: KickEvent; snapAt: number; now: number; out: PpkOut }) {
+  const t = (now - snapAt) / 1000;
+  const at =
+    event === 'pass'
+      ? out.receivers.map((r) => ({ key: `r${r.depth}`, p: r.at, beat: passBeatS(r.depth) }))
+      : out.ball
+        ? [{ key: 'b', p: out.ball, beat: beatS(event) }]
+        : [];
+  return (
+    <>
+      {at.map(({ key, p, beat }) => {
+        const until = beat - t;
+        if (until > RING_LEAD_S || until < -LATE_S) return null;
+        const green = Math.abs(until) * 1000 <= GOOD_MS;
+        const r = 20 + 56 * Math.max(0, Math.min(1, until / RING_LEAD_S));
+        const c = green ? '#3ddc84' : '#ffffff';
+        return (
+          <React.Fragment key={key}>
+            <View pointerEvents="none" style={{ position: 'absolute', left: p.x - 20, top: p.y - 20, width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: withAlpha(c, 0.55) }} />
+            <View pointerEvents="none" style={{ position: 'absolute', left: p.x - r, top: p.y - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 3, borderColor: c }} />
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+function Header({ styles, colors, title, onBack, toggle }: { styles: Styles; colors: Palette; title: string; onBack: () => void; toggle?: { on: boolean; flip: () => void } }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
         <ArrowLeftIcon size={22} color={colors.accent} />
       </Pressable>
       <Text style={styles.title}>{title}</Text>
+      {toggle && (
+        <Pressable onPress={toggle.flip} style={[styles.pill, toggle.on && styles.pillOn]} accessibilityRole="switch" accessibilityState={{ checked: toggle.on }} accessibilityLabel="3D">
+          <Text style={[styles.pillText, toggle.on && { color: '#fff' }]}>3D</Text>
+        </Pressable>
+      )}
       <HomeButton />
     </View>
   );
@@ -580,7 +943,18 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
-    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+    header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8 },
+    pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.25) },
+    pillOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    pillText: { fontSize: 12, fontFamily: font.headingSemibold, color: colors.text },
+    withRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    presented: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginBottom: 4 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    offer: { borderWidth: 1, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10 },
+    gold: { position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: 'rgba(20,20,32,0.65)' },
+    goldText: { color: '#ffd24a', fontSize: 12, fontFamily: font.headingSemibold },
+    hint: { position: 'absolute', left: 12, right: 12, top: 12, alignItems: 'center' },
+    hintText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 13, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
     title: { flex: 1, textAlign: 'center', fontFamily: font.headingSemibold, fontSize: 18, color: colors.text },
     error: { padding: 20, color: colors.amber },
     pad: { paddingHorizontal: 14 },

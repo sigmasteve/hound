@@ -828,6 +828,43 @@ Move points game, and each run starts with the full kit; Steve, Nov 2026,
 while testing). Fields through
 `components/football/FootballArt.tsx` (`FieldArt`, `Hound`, `Football`,
 `at()` over `project()`).
+In 3D, with a swipe (0482; Steve, Dec 2026: "update Punt, Pass, and Kick for
+more interaction and maybe 3D ... I like the swiping of the dunk contest and
+the 3pt shootout"; "Swipe as the default. Passing read the field and throw.
+Sponsor on the posts and other places"; PK1-PK7 on the design canvas): on a
+1.3.0 build (`HAS_3D`) by default, a 3D switch in the header kept on the
+phone (`hound.ppk.3d`), 2D before; the Breakaway tab is unchanged.
+`football3d/ppkWorld.ts` (plain three.js behind `Ppk3D.tsx`'s lazy require,
+mounted only while focused and active) is a light stadium: one live figure
+(who kicks is the golfer pick's man or woman; a hound pick plays a man), the
+rest posed once and baked into instanced squads (`bakeColoured`, `Squad`;
+about 50-95 draws, Breakaway's was about 600), the field's stripes and lines
+merged, blob shadows, half the crowd. Kick with: Swipe (the default, 3D only)
+or Meter, kept on the phone (`hound.ppk.with`). Snap, then a ring closes on
+the ball (the kick 1.25 s, the punt 1.4 s after the snap) and you flick up as
+it goes green (Dunk's windows, 90 / 175 ms); how hard the flick ends is the
+power, its direction the aim, early pulls left and late pushes right. The pass
+has no depth to pick: the receivers run their routes (`passPlay.ts`, a ring on
+each as his route ends, `routeEndS`) and the flick goes to the one it points
+at. `football3d/rules.ts` reads the swipe into the meter's own power and
+accuracy, so `football_try` scores both alike, and `guess` (the server's rules
+without the noise) flies the ball at once until the answer comes; change them
+together with 0298 / 0300. No flick by the end of the play: Snap again, no try
+used. In 3D a punt's spin is three chips (`SPINS`). Each try keeps how it was
+played (`football_tries.via`, `timing_ms`). The sponsor (surface `football`,
+0482): "Presented by", the goalposts' pad and a banner under the crossbar
+(`posts`), the far end zone (`endzone`), the big screen over the stand
+(`screen`), sideline boards (`stand`), the golden ball (`gold_kick`: the
+day's first try scores `football_config.gold_mult`, ×2), a box in the punt's
+coffin corner (`box`: a punt that stops 88-99 aimed right, lateral 8+,
+`box_mult` ×2), a visit from the game for `visit_tries` (1) more tries today
+(`extra_try`, `football_sponsor_visit`, `sponsor_rewards` kind 'try', counted
+in `football_allow`'s extras) and their message after the day's tries
+(`finish`); `football_sponsor(challenge)` is the game's read. The board opens
+over the game (`GameBoardKind` 'football'); How to play is
+`football3d/howTo.tsx` ('ppk3d'). Admin's Punt, Pass & Kick card: swiped vs
+meter, the timing, golden balls, box punts, visits, and the three numbers
+(`admin_set_football_config`).
 
 Kennel Lanes (0312/0313, `LanesScreen.tsx`, kind `bowling`, Global-first
 like Punt, Pass & Kick; Steve, Dec 2026) is bowling, a game of 10 frames a
@@ -1040,7 +1077,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess, the 3-Point Contest, Hound Dunk and Hound Craps) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess, the 3-Point Contest, Hound Dunk, Hound Craps and Punt, Pass & Kick) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -1750,7 +1787,7 @@ challenge's own sponsor (0111/0203).
   but needs one to go on a game. The Sponsors card lists each sponsor's
   Globals too (`admin_sponsor_globals`).
 - `sponsor_campaigns`: a sponsor on a surface (`fetch_trail`; Hound
-  Range's `range`, 0365; the 3-Point Contest's `threept`, 0382; Hound Dunk's `dunk`, 0384): its sponsor (`sponsor_id`, with the sponsor's
+  Range's `range`, 0365; the 3-Point Contest's `threept`, 0382; Hound Dunk's `dunk`, 0384; Punt, Pass & Kick's `football`, 0482): its sponsor (`sponsor_id`, with the sponsor's
   name, logo (the `sponsor-logos` bucket), colour, link and label, message
   and sign copied on), start and end, the placements Admin ticked, free
   continues a day and treats for a look. One
@@ -1889,7 +1926,7 @@ challenge's own sponsor (0111/0203).
 ## The leaderboard from inside a game
 
 The newer games (Kennel Lanes, Hound Pinball, Hound Range, Putt-Putt, Ramp
-Roll, Breakaway, Cricket Nets, the 3-Point Contest, Hound Dunk, Hound Craps) open their board over the game (Steve, Dec 2026: "How do I
+Roll, Breakaway, Cricket Nets, the 3-Point Contest, Hound Dunk, Hound Craps, Punt, Pass & Kick) open their board over the game (Steve, Dec 2026: "How do I
 see the leaderboard from these screens ... unless you go in through
 challenges"): the place on the game's strip ("3rd of 30") is a button with
 "Board ›" (`BoardButton` in `components/GameBoard.tsx`), opening
@@ -1926,7 +1963,7 @@ Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
 have one, and Hound Chess (`chess3d/howTo.tsx`, in a game) and the 3-Point Contest
 (`threept/howTo.tsx`, over the court before a round), and Hound Dunk (`dunk/howTo.tsx`,
-over the court while ready), and Hound Craps (`craps/howTo.tsx`, over the table). Steve: every new interactive game gets one.
+over the court while ready), and Hound Craps (`craps/howTo.tsx`, over the table), and Punt, Pass & Kick in 3D (`football3d/howTo.tsx`, over the field while ready). Steve: every new interactive game gets one.
 
 ## Miles challenges
 
