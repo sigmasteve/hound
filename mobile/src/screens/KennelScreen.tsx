@@ -107,6 +107,8 @@ import {
   type CareMode,
   type Kennel,
 } from '../kennel/kennelApi';
+import { feedFirstMeal, introHungry, markHoundMet, useHoundIntro } from '../kennel/houndIntro';
+import { MakeHoundYours } from '../onboarding/SetupWizardScreen';
 
 const CARE_MODES: { id: CareMode; name: string; detail: string }[] = [
   {
@@ -197,7 +199,19 @@ export function KennelScreen({
   const growth = useHoundProfile();
   const partying = !!growth.profile?.isBirthday;
   const garden = useGarden((n) => setKennelState((k) => (k ? { ...k, bonesBalance: n } : k)));
-  const [kennel, setKennelState] = useState<Kennel | null>(null);
+  const [kennelRaw, setKennelState] = useState<Kennel | null>(null);
+  // A new hound (0483, On8): hungry on its first days until its first meal,
+  // which is free here; then this visit opens "make <name> yours".
+  const { intro: houndIntro, reload: reloadHoundIntro } = useHoundIntro();
+  const firstMeal = introHungry(houndIntro);
+  const kennel = useMemo(() => (kennelRaw && firstMeal ? { ...kennelRaw, mood: 'hungry' as const } : kennelRaw), [kennelRaw, firstMeal]);
+  const [makeYours, setMakeYours] = useState(false);
+  const askedYours = useRef(false);
+  useEffect(() => {
+    if (askedYours.current || !houndIntro?.active || houndIntro.met || !houndIntro.fed || !kennelRaw) return;
+    askedYours.current = true;
+    setMakeYours(true);
+  }, [houndIntro, kennelRaw]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -246,6 +260,7 @@ export function KennelScreen({
   const [avatarOpen, setAvatarOpen] = useState(false);
 
   const reload = useCallback(() => {
+    reloadHoundIntro();
     getKennel()
       .then((k) => {
         setKennelState(k);
@@ -260,7 +275,7 @@ export function KennelScreen({
         .then(setEquipped)
         .catch(() => {});
     }
-  }, [user?.id]);
+  }, [user?.id, reloadHoundIntro]);
 
   useFocusEffect(reload);
 
@@ -836,6 +851,25 @@ export function KennelScreen({
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      {makeYours && (
+        <Modal visible animationType="slide" onRequestClose={() => {
+          setMakeYours(false);
+          markHoundMet('skipped').catch(() => {});
+        }}>
+          <MakeHoundYours
+            name={kennel.name}
+            onDone={() => {
+              setMakeYours(false);
+              markHoundMet('done').catch(() => {});
+              reload();
+            }}
+            onSkip={() => {
+              setMakeYours(false);
+              markHoundMet('skipped').catch(() => {});
+            }}
+          />
+        </Modal>
+      )}
       {/* Offline (0271): your hound as last loaded. */}
       <OfflineStrip cacheKeys={['kennel:my']} />
       {/* One page: the header and the scene scroll away, the tabs stay at
@@ -1076,7 +1110,9 @@ export function KennelScreen({
                       style={[styles.treatButton, kennel.treatedToday && styles.treatButtonDone]}
                       disabled={busyId !== null}
                       onPress={() =>
-                        kennel.treatedToday
+                        firstMeal
+                          ? run('treat', feedFirstMeal, "Couldn't feed them")
+                          : kennel.treatedToday
                           ? setMoodOpen(true)
                           : shortOf(TREAT_BONES)
                             ? offerMore(TREAT_BONES)
@@ -1084,7 +1120,9 @@ export function KennelScreen({
                       }
                       accessibilityRole="button"
                       accessibilityLabel={
-                        kennel.treatedToday
+                        firstMeal
+                          ? `Feed ${kennel.name}, free`
+                          : kennel.treatedToday
                           ? classic
                             ? 'Fed today'
                             : 'Had a treat today'
@@ -1093,6 +1131,8 @@ export function KennelScreen({
                     >
                       {busyId === 'treat' ? (
                         <ActivityIndicator color={colors.accent} />
+                      ) : firstMeal ? (
+                        <Text style={styles.treatButtonText}>Feed · free</Text>
                       ) : kennel.treatedToday ? (
                         <>
                           <CheckIcon size={13} color="#3f9a5a" weight="bold" />

@@ -287,6 +287,8 @@ import { useBreathless } from '../breathless/useBreathless';
 import { useWater } from '../water/WaterContext';
 import { amountNumber, amountText, glassName, type WaterEntry } from '../water/water';
 import { getKennel, getNewGifts, type Kennel } from '../kennel/kennelApi';
+import { introHungry, introNeedsName, noteHoundIntro, useHoundIntro } from '../kennel/houndIntro';
+import { NameHoundCard, NameHoundSheet } from '../home/NameHoundCard';
 import { BoneDigCard } from '../components/BoneDigCard';
 import { BoneDigModal } from '../components/BoneDigModal';
 import { digBone, getBoneDig, type BoneDigResult, type BoneDigState } from '../goals/boneDigApi';
@@ -2144,7 +2146,17 @@ export function HomeScreen({
   }, [user?.id, refreshKey, goalDayHit]);
   // Your hound (0104_kennel.sql), re-read when the goal day lands so its
   // mood updates straight away.
-  const [kennel, setKennel] = useState<Kennel | null>(null);
+  const [kennelRaw, setKennel] = useState<Kennel | null>(null);
+  // Meeting your hound after sign-up (0483, On7-On8): the first Today asks
+  // its name, and on its first days it's hungry until its first meal, which
+  // is in the Kennel (a gentle hound is never hungry otherwise).
+  const { intro: houndIntro, reload: reloadHoundIntro } = useHoundIntro();
+  const firstMeal = introHungry(houndIntro);
+  const kennel = useMemo(() => (kennelRaw && firstMeal ? { ...kennelRaw, mood: 'hungry' as const } : kennelRaw), [kennelRaw, firstMeal]);
+  const [namingHound, setNamingHound] = useState(false);
+  useEffect(() => {
+    if (firstMeal) noteHoundIntro('feed_seen');
+  }, [firstMeal]);
   // Its age and birthday, for the strip (0281: "Meet <name>" the first
   // three days, up top on its birthday).
   const houndProfile = useHoundProfile().profile;
@@ -2219,7 +2231,8 @@ export function HomeScreen({
     getKennel()
       .then(setKennel)
       .catch(() => {});
-  }, []);
+    reloadHoundIntro();
+  }, [reloadHoundIntro]);
   reloadKennelRef.current = reloadKennel;
   useEffect(() => {
     if (!isSupabaseConfigured || !user?.id) return;
@@ -4511,6 +4524,15 @@ export function HomeScreen({
         nextGame={firstTurn ? (turnGroups.length > 1 ? `${firstTurn.challengeName}, then ${turnGroups.length - 1} more` : firstTurn.challengeName) : null}
         needs={needsRows}
         streakRisk={streakRisk}
+        onNameHound={introNeedsName(houndIntro) ? () => setNamingHound(true) : null}
+        onFirstMeal={
+          firstMeal
+            ? () => {
+                noteHoundIntro('feed_tap');
+                onGoTab('kennel');
+              }
+            : null
+        }
         heart={breathless.prefs?.enabled ? { minutes: breathless.today?.minutes ?? 0, goal: breathless.prefs.goal } : null}
         water={
           water.goal
@@ -4613,6 +4635,7 @@ export function HomeScreen({
     <HolidayProvider enabled={extras.holiday} onHide={hideHoliday}>
     <View style={{ flex: 1 }}>
       {sharing && <ShareSheet content={sharing} onClose={() => setSharing(null)} />}
+      {namingHound && <NameHoundSheet current={kennel?.name ?? 'Scout'} onNamed={reloadKennel} onClose={() => setNamingHound(false)} />}
       {kennel && <WidgetHound kennel={kennel} />}
       {/* Offline mode (0271): no connection, or things waiting to sync. */}
       {/* One notice at a time (the streamlining): the most important
@@ -4754,6 +4777,10 @@ export function HomeScreen({
           <View onLayout={tourMark('day', true)}>
           {yourDayBlock}
           </View>
+        )}
+        {/* The first Today asks the hound's name (0483, On7). */}
+        {!yardOn && introNeedsName(houndIntro) && (
+          <NameHoundCard current={kennel?.name ?? 'Scout'} onNamed={reloadKennel} />
         )}
         {/* 2026 in Hound (0453): a small card under Your day until Jan 7. */}
         {!yardOn && yearRecap && !yearRecap.hidden && (

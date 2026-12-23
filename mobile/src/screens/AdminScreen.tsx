@@ -209,6 +209,7 @@ import { BonePileAdminCard } from '../components/BonePileAdminCard';
 import { PupUpAdminCard } from '../pupUp/PupUpAdminCard';
 import { DailySniffAdminCard, sniffSummary } from '../dailySniff/DailySniffAdminCard';
 import { pupSummary } from '../pupUp/pupApi';
+import { HoundIntroAdminCard, houndIntroSummary } from '../components/HoundIntroAdminCard';
 import { DailyPlayAdminCard, dailyPlaySummary } from '../components/DailyPlayAdminCard';
 import { boneSummary, getBoneOverview } from '../bonePile/bonePileApi';
 import { MilesAdminCard } from '../components/MilesAdminCard';
@@ -554,6 +555,7 @@ export function AdminScreen({
   const [pupLine, setPupLine] = useState<string | null>(null);
   const [sniffLine, setSniffLine] = useState<string | null>(null);
   const [dailyPlayLine, setDailyPlayLine] = useState<string | null>(null);
+  const [houndIntroLine, setHoundIntroLine] = useState<string | null>(null);
   const [ghostLine, setGhostLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
@@ -2254,6 +2256,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="The Daily Sniff" summary={sniffLine ?? 'The daily quiz: who reads the paper, scores, the question store'}>
                     <DailySniffAdminCard part="overview" onLoaded={(o) => setSniffLine(sniffSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Meeting your hound" summary={houndIntroLine ?? 'New accounts name and feed their hound after sign-up'} words="name first meal kennel onboarding wizard">
+                    <HoundIntroAdminCard onLoaded={(o) => setHoundIntroLine(houndIntroSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Daily play Bones" summary={dailyPlayLine ?? 'Bones for the day’s first Fetch Trail run and Bone Pile pile'}>
                     <DailyPlayAdminCard onLoaded={(o) => setDailyPlayLine(dailyPlaySummary(o))} />
