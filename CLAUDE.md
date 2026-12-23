@@ -3246,6 +3246,29 @@ Health syncs card shows the asks and iPhones against iPads
 (`admin_health_sync_extra`). iPhone background runs mostly can't read (a locked
 phone, code 6), so a day is mostly what the last open saved.
 
+Steps you can trust (0475; Steve, Dec 2026: "when Today loads, mock up a way to
+highlight the last time steps or move > 0 was sync'd"; Sync1-6 on the design
+canvas; "reminder at 6pm is ok"). `daily_step_totals.steps_at` is when the phone
+last sent a count above 0 (`daily_step_totals_a_seen`, first of its triggers,
+only the phone's own saves), `prev_steps` / `prev_at` the count before that save
+(the same count again is nothing new). Today: `home/StepsArrivedPill.tsx` (under
+Your day's rings in Classic, under the glass bar in the yard) says "+3,420 steps
+just arrived" for a few seconds after the sync Today's load runs, nothing when
+nothing came; after noon with 0 today and steps in the last 3 days it stays
+(Check Health / Sync again; on an iPad "Nothing new in Health on this iPad
+today", Open Health / Log a workout: an iPad is a phone, Steve's kids type steps
+and workouts into Health on theirs). Past 3 days it's HealthZeroBanner's. Boards
+(the generic steps board on a challenge's page, while running): "synced 4h ago"
+under someone's number once it's `step_fresh_config.board_hours` (3) old, "not
+synced today" with nothing today (`challenge_step_freshness`, times only). The 6
+PM nudge (send-stale-data-alerts' `sendStaleSteps`, `stale_steps_due`): one push
+or email a day, for the challenge ending soonest, when the last steps are
+`stale_hours` (5) old, replacing the per-challenge 24-hour alert on a server
+with 0475 (`alert_deliveries` kind 'stale_steps'); the 9 PM login reminder skips
+anyone nudged that day. Push data type 'steps_nudge' opens Today. Admin → Status
+→ Health syncs has its part (`StepFreshAdminSection`, `admin_step_fresh_overview`,
+`admin_set_step_fresh_config`).
+
 Writes on every open and sync stay cheap (0408, from Steve's Query
 Performance export, Dec 2026): an unchanged `profiles.time_zone` isn't
 checked, and a new one is checked with `now() at time zone` (never

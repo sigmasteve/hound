@@ -16,6 +16,11 @@
 // unknown), at most once per challenge on their own calendar day —
 // alert_deliveries records each send.
 //
+// Since 0475 it's one nudge a day instead (sendStaleSteps): whoever's steps
+// last came in 5+ hours ago (step_fresh_config.stale_hours), naming the
+// running challenge that ends soonest, data type 'steps_nudge'. The
+// per-challenge alert below runs only on a server without 0475.
+//
 // Deploy with the Supabase CLI:
 //   supabase functions deploy send-stale-data-alerts
 
@@ -155,6 +160,122 @@ async function sendAlertEmail(resendApiKey: string, email: string, body: string)
   });
 }
 
+// "3:40 PM" in their own time zone.
+function clockTime(at: Date, timeZone: string | null): string {
+  for (const zone of [timeZone, DEFAULT_TIME_ZONE]) {
+    if (!zone) continue;
+    try {
+      return new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }).format(at);
+    } catch {
+      // Unknown zone: try the default.
+    }
+  }
+  return at.toISOString().slice(11, 16);
+}
+
+interface DueRow {
+  user_id: string;
+  challenge_id: string;
+  challenge_name: string;
+  start_day: string | null;
+  duration_days: number | null;
+  last_at: string | null;
+}
+
+// The 0475 nudge. Returns null when the server doesn't have it yet.
+async function sendStaleSteps(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  now: Date,
+  dueNow: Set<string> | null,
+  resendApiKey: string | undefined,
+): Promise<{ alertsSent: number; errors: string[] } | null> {
+  const { data: people, error: peopleError } = await supabase
+    .from('profiles')
+    .select('id, time_zone, email, alert_stale_data_push_enabled, alert_stale_data_email_enabled')
+    .or('alert_stale_data_push_enabled.eq.true,alert_stale_data_email_enabled.eq.true');
+  if (peopleError) return null;
+  const byId = new Map<string, { id: string; time_zone: string | null; email: string | null; alert_stale_data_push_enabled: boolean; alert_stale_data_email_enabled: boolean }>(
+    (people ?? []).map((p: { id: string }) => [p.id, p]),
+  );
+  const ids = [...byId.keys()].filter((id) => !dueNow || dueNow.has(id));
+  if (ids.length === 0) return { alertsSent: 0, errors: [] };
+
+  const { data: due, error: dueError } = await supabase.rpc('stale_steps_due', { p_users: ids });
+  if (dueError) return null;
+  const rows = ((due ?? []) as DueRow[]).filter((r) => {
+    // Never on a challenge's extra evening (a "Now" start runs past its last day).
+    const last = lastDayOf({ start_day: r.start_day, duration_days: r.duration_days } as ChallengeRow);
+    return !last || localClock(byId.get(r.user_id)?.time_zone ?? null, now).day <= last;
+  });
+  if (rows.length === 0) return { alertsSent: 0, errors: [] };
+
+  // One a day, whichever challenge it named.
+  const dayOf = (id: string) => localClock(byId.get(id)?.time_zone ?? null, now).day;
+  const { data: already } = await supabase
+    .from('alert_deliveries')
+    .select('recipient_id, day')
+    .eq('kind', 'stale_steps')
+    .in('recipient_id', rows.map((r) => r.user_id))
+    .gte('day', new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10));
+  const sent = new Set((already ?? []).map((a: { recipient_id: string; day: string }) => `${a.recipient_id}:${a.day}`));
+  const todo = rows.filter((r) => !sent.has(`${r.user_id}:${dayOf(r.user_id)}`));
+  if (todo.length === 0) return { alertsSent: 0, errors: [] };
+
+  const { data: recorded, error: guardError } = await supabase
+    .from('alert_deliveries')
+    .upsert(
+      todo.map((r) => ({ kind: 'stale_steps', challenge_id: r.challenge_id, recipient_id: r.user_id, day: dayOf(r.user_id) })),
+      { onConflict: 'kind,challenge_id,subject_id,recipient_id,day', ignoreDuplicates: true },
+    )
+    .select('recipient_id');
+  if (guardError) return { alertsSent: 0, errors: [guardError.message] };
+  const fresh = new Set((recorded ?? []).map((r: { recipient_id: string }) => r.recipient_id));
+  const go = todo.filter((r) => fresh.has(r.user_id));
+
+  const bodyFor = (r: DueRow) => {
+    const tz = byId.get(r.user_id)?.time_zone ?? null;
+    const name = oneLine(r.challenge_name);
+    const last = r.last_at ? new Date(r.last_at) : null;
+    return last && localClock(tz, last).day === dayOf(r.user_id)
+      ? `Your steps stopped at ${clockTime(last, tz)}. Open Hound to post the rest for "${name}".`
+      : `Hound hasn't had your steps today. Open Hound to post them for "${name}".`;
+  };
+
+  const pushIds = go.filter((r) => byId.get(r.user_id)?.alert_stale_data_push_enabled).map((r) => r.user_id);
+  let pushReach: string[] = [];
+  if (pushIds.length > 0) {
+    const { data: tokenRows } = await supabase
+      .from('device_push_tokens')
+      .select('user_id, expo_push_token')
+      .in('user_id', pushIds);
+    pushReach = [...new Set((tokenRows ?? []).map((t: { user_id: string }) => t.user_id))];
+    const bodies = new Map(go.map((r) => [r.user_id, bodyFor(r)]));
+    const messages = (tokenRows ?? []).map((t: { user_id: string; expo_push_token: string }) => ({
+      to: t.expo_push_token,
+      title: 'Hound',
+      body: bodies.get(t.user_id),
+      sound: 'default',
+      data: { type: 'steps_nudge' },
+    }));
+    for (let i = 0; i < messages.length; i += 100) {
+      await fetch(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(messages.slice(i, i + 100)),
+      }).catch(() => {});
+    }
+  }
+  if (resendApiKey) {
+    const withEmail = go.filter((r) => byId.get(r.user_id)?.alert_stale_data_email_enabled && byId.get(r.user_id)?.email);
+    const plan = await planEmails(supabase, 'stale_alert', withEmail.map((r) => r.user_id), pushReach);
+    await Promise.all(
+      withEmail.filter((r) => plan.send.has(r.user_id)).map((r) => sendAlertEmail(resendApiKey, byId.get(r.user_id)!.email!, bodyFor(r))),
+    );
+  }
+  return { alertsSent: go.length, errors: [] };
+}
+
 Deno.serve(async (req) => {
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -205,6 +326,19 @@ Deno.serve(async (req) => {
     if (dueNow.size === 0) {
       return new Response(JSON.stringify({ alertsSent: 0, errors: [] }), { headers: { 'Content-Type': 'application/json' } });
     }
+  }
+
+  // Since 0475: one nudge a day, naming one challenge, to anyone whose steps
+  // last came in stale_hours (5) or more ago, instead of one alert per
+  // challenge after 24 hours (four challenges were four pushes). Without the
+  // migration yet, the old alert below.
+  const fresh = await sendStaleSteps(supabase, now, dueNow, resendApiKey);
+  if (fresh) {
+    await supabase
+      .from('alert_deliveries')
+      .delete()
+      .lt('day', new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10));
+    return new Response(JSON.stringify(fresh), { headers: { 'Content-Type': 'application/json' } });
   }
 
   const { data: challenges, error: challengesError } = await supabase

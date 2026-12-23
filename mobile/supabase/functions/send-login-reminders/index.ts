@@ -256,6 +256,25 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ processed: 0 }), { headers: { 'Content-Type': 'application/json' } });
   }
 
+  // Nudged at 6 PM about today's steps (0475's stale_steps): that was today's
+  // reminder. Without 0475 nothing matches.
+  {
+    const { data: nudged } = await supabase
+      .from('alert_deliveries')
+      .select('recipient_id, day')
+      .eq('kind', 'stale_steps')
+      .in('recipient_id', candidates.map((p) => p.id))
+      .gte('day', new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10));
+    const got = new Set((nudged ?? []).map((n: { recipient_id: string; day: string }) => `${n.recipient_id}:${n.day}`));
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const p = candidates[i];
+      if (got.has(`${p.id}:${localClock(p.time_zone, now).day}`)) candidates.splice(i, 1);
+    }
+  }
+  if (candidates.length === 0) {
+    return new Response(JSON.stringify({ processed: 0 }), { headers: { 'Content-Type': 'application/json' } });
+  }
+
   // Hounding off, or the phone already has today covered: skip. No row
   // means the default, gentle, with nothing scheduled.
   const ids = candidates.map((p) => p.id);

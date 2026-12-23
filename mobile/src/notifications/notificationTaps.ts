@@ -13,6 +13,7 @@ import { noteWorldPushOpen } from '../world/worldApi';
 import { noteStreak } from '../fasting/fastingApi';
 import { noteGameLevel } from '../challenges/gameLevels';
 import { noteIdea } from '../ideas/ideasApi';
+import { noteStepFresh } from '../health/stepFreshness';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -151,6 +152,8 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   if (data.type === 'game_levels') return () => ['Create', {}];
   if (data.type === 'pup_up') return () => ['PupUp', undefined];
   // The Daily Sniff (0455): a friend passed you, a wave or a dare, the morning paper.
+  // Steps stopped (0475): the 6 PM nudge. Opening Today syncs them.
+  if (data.type === 'steps_nudge') return () => ['Main', { tab: 'home' }];
   if (data.type === 'daily_sniff') return () => ['DailySniff', { from: 'push' }];
   // 2026 in Hound (0453): the one push on Dec 27 to people who hadn't opened Hound.
   if (data.type === 'year_recap') return () => ['YearRecap', { from: 'push' }];
@@ -199,6 +202,7 @@ export function useNotificationTaps(
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if (data?.type === 'game_levels') noteGameLevel('push_open');
     if (data?.type === 'ideas') noteIdea('push_open');
+    if (data?.type === 'steps_nudge') noteStepFresh('nudge_open');
     if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league' || data?.type === 'year_recap' || data?.type === 'hound_streak' || data?.type === 'race_chase') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
