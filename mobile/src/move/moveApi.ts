@@ -155,6 +155,8 @@ export interface MoveFinish {
   prs: MovePR[];
   today: number;
   strength: StrengthGoal;
+  // 0470: why it earned 0 or less than its minutes (null before 0470).
+  why: { why: 'covered'; countedMin: number; by: string | null } | { why: 'rate' } | { why: 'steps'; steps: number } | null;
 }
 
 export async function finishMoveSession(id: string, minutes: number, hard: boolean, sets: LoggedSet[] | null, now = new Date()): Promise<MoveFinish> {
@@ -180,6 +182,14 @@ export async function finishMoveSession(id: string, minutes: number, hard: boole
     })),
     today: num(d?.today),
     strength: strength(d?.strength),
+    why:
+      d?.why?.why === 'covered'
+        ? { why: 'covered', countedMin: num(d.why.counted_min), by: d.why.by ? String(d.why.by) : null }
+        : d?.why?.why === 'rate'
+          ? { why: 'rate' }
+          : d?.why?.why === 'steps'
+            ? { why: 'steps', steps: num(d.why.steps) }
+            : null,
   };
 }
 
