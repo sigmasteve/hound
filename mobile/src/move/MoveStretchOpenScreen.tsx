@@ -14,10 +14,11 @@ import { playSound } from '../celebrate/feedback';
 import { offlineEnabled } from '../offline/offlineConfig';
 import { isNetworkError, reportNetworkFailure } from '../offline/network';
 import { STRETCH_OPEN, STRETCH_OPEN_MAX_MIN, clockMS } from './move';
-import { cancelMoveSession, finishMoveSession, saveSessionOffline, startMoveSession, type MoveFinish } from './moveApi';
+import { cancelMoveSession, finishMoveSession, getMoveRates, saveSessionOffline, startMoveSession, type MoveFinish } from './moveApi';
 import { MoveFinishView, MoveSavedOffline } from './MoveParts';
 import { StretchHound, useStretchHoundName } from './StretchHound';
 import { noteStretch } from './stretchApi';
+import { getOpenStretch, saveOpenStretch, type OpenStretch } from './openStretch';
 
 // Just stretch (C11 on the design canvas; Steve, Dec 2026: "make sure I can
 // also just have an open start stretching session. I like to stretch while
@@ -28,28 +29,14 @@ import { noteStretch } from './stretchApi';
 // the length of a show doesn't lose it: opening Just stretch again picks it
 // up where the clock is. At 90 minutes it asks if you're still going.
 
-const KEY = 'hound.stretch.open';
 const CHIME_KEY = 'hound.stretch.chime';
 const ASK_AT_SEC = 90 * 60;
 const AREAS = ['Hips', 'Hamstrings', 'Back', 'Shoulders', 'Calves', 'Quads', 'Neck', 'Chest'];
 const CHIMES = [0, 2, 5];
 
-interface Saved {
-  session: string;
-  startedAt: number;
-  banked: number;
-  resumedAt: number | null;
-  areas: string[];
-}
+type Saved = OpenStretch;
 
-export async function getOpenStretch(): Promise<Saved | null> {
-  try {
-    const raw = await AsyncStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Saved) : null;
-  } catch {
-    return null;
-  }
-}
+export { getOpenStretch };
 
 export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
   const { colors, text } = useTheme();
@@ -63,6 +50,13 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
   const [result, setResult] = useState<MoveFinish | null>(null);
   const [queued, setQueued] = useState<number | null>(null);
   const asked = useRef(false);
+  // Stretching's Move points a minute (move_rates, Admin's; 65 to start).
+  const [rate, setRate] = useState<number | null>(null);
+  useEffect(() => {
+    getMoveRates()
+      .then((r) => setRate(r.rates.find((x) => x.activity === 'stretching')?.perMin ?? null))
+      .catch(() => {});
+  }, []);
   const lastChime = useRef(0);
 
   useEffect(() => {
@@ -74,7 +68,7 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
 
   const save = (s: Saved | null) => {
     setState(s);
-    (s ? AsyncStorage.setItem(KEY, JSON.stringify(s)) : AsyncStorage.removeItem(KEY)).catch(() => {});
+    saveOpenStretch(s);
   };
 
   const running = !!state && state.resumedAt != null && !result && queued === null;
@@ -121,6 +115,13 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
     setError(null);
     setBusy(true);
     try {
+      // One going already (a tap before it loaded): carry on with it.
+      const going = await getOpenStretch();
+      if (going) {
+        setTick(Date.now());
+        setState(going);
+        return;
+      }
       let id: string;
       try {
         id = (await startMoveSession('routine', STRETCH_OPEN)).id;
@@ -160,6 +161,24 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
     const now = Date.now();
     setTick(now);
     save({ ...state, resumedAt: now });
+  };
+
+  // Finish is always there; a session under 30 seconds isn't saved, and
+  // says so (Steve, Dec 2026: it looked disabled at 0:27, then came on).
+  const finishTap = () => {
+    if (secs >= 30) return finish();
+    Alert.alert('Too short to save', 'A stretch counts from 30 seconds.', [
+      { text: 'Keep going', style: 'cancel' },
+      {
+        text: 'Stop, don’t save',
+        style: 'destructive',
+        onPress: () => {
+          if (state && state.session !== 'offline') cancelMoveSession(state.session).catch(() => {});
+          save(null);
+          onBack();
+        },
+      },
+    ]);
   };
 
   const finish = async () => {
@@ -277,7 +296,9 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
                 ? `No list. Stretch however you like, ${name} keeps you company.`
                 : capped
                   ? `Points count the first ${STRETCH_OPEN_MAX_MIN} minutes`
-                  : 'Counts as stretching: Move points a minute'}
+                  : rate
+                    ? `Counts as stretching: ${rate} Move points a minute`
+                    : 'Counts as stretching, for Move points'}
             </Text>
           </View>
           {state && (
@@ -339,9 +360,11 @@ export function MoveStretchOpenScreen({ onBack }: { onBack: () => void }) {
         ) : !state ? (
           <Button label={busy ? 'Starting…' : 'Start stretching'} variant="primary" block disabled={busy || state === undefined} onPress={start} />
         ) : (
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button label={running ? 'Pause' : 'Resume'} block style={{ flex: 1 }} disabled={busy} onPress={running ? pause : resume} />
-            <Button label={busy ? 'Saving…' : 'Finish'} variant="primary" block style={{ flex: 1 }} disabled={busy || secs < 30} onPress={finish} />
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button label={running ? 'Pause' : 'Resume'} block style={{ flex: 1 }} disabled={busy} onPress={running ? pause : resume} />
+              <Button label={busy ? 'Saving…' : 'Finish'} variant="primary" block style={{ flex: 1 }} disabled={busy} onPress={finishTap} />
+            </View>
           </View>
         )}
       </View>

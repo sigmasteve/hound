@@ -25,6 +25,8 @@ import { ACTIVITY_LABEL, ROUTINES, STRETCHES, STRETCH_OPEN, TEMPLATES, fmtPts, i
 import { getOpenStretch } from './MoveStretchOpenScreen';
 import { noteStretch } from './stretchApi';
 import { StretchHound, useStretchHoundName } from './StretchHound';
+import { StretchLiveCard } from './StretchLiveCard';
+import { liveClock, useLiveClock, useLiveSession } from '../home/liveSession';
 import { emptyMove, getMoveHrConfig, getMyMove, setStrengthTarget, type MoveItem, type MyMove } from './moveApi';
 import { offlineEnabled } from '../offline/offlineConfig';
 import { isNetworkError } from '../offline/network';
@@ -340,6 +342,7 @@ export function MoveScreen({
             <Button label={asking ? 'Asking…' : 'Ask Apple Health again'} small onPress={askHealthAgain} disabled={asking} />
           </View>
         )}
+        <StretchLiveCard onOpen={() => onStartRoutine(STRETCH_OPEN)} />
         <RecordReps onRecord={onRecord} onReps={onReps} />
         {onTrain && (
           <Pressable
@@ -581,10 +584,7 @@ export function MoveScreen({
       </ScrollView>
       {me && (
         <View style={styles.pinned}>
-          <Pressable style={styles.act} onPress={() => setSheet('routine')} accessibilityRole="button">
-            <PlayIcon size={20} color={colors.accentActive} weight="fill" />
-            <Text style={styles.actText}>Start a session</Text>
-          </Pressable>
+          <SessionAct styles={styles} colors={colors} onStart={() => setSheet('routine')} onOpen={() => onStartRoutine(STRETCH_OPEN)} />
           <Pressable style={styles.act} onPress={() => setSheet('strength')} accessibilityRole="button">
             <BarbellIcon size={20} color={colors.accentActive} weight="bold" />
             <Text style={styles.actText}>Log strength</Text>
@@ -913,6 +913,27 @@ function makeStyles(colors: Palette) {
   });
 }
 
+// Start a session, pinned at the bottom: while Just stretch goes it says
+// so, with the clock, and goes back to it rather than offering another.
+function SessionAct({ styles, colors, onStart, onOpen }: { styles: ReturnType<typeof makeStyles>; colors: Palette; onStart: () => void; onOpen: () => void }) {
+  const live = useLiveSession();
+  const s = live?.kind === 'stretch' ? live : null;
+  const secs = useLiveClock(s);
+  if (s)
+    return (
+      <Pressable style={[styles.act, { backgroundColor: withAlpha(colors.amber, 0.16), borderWidth: 1.5, borderColor: colors.amber }]} onPress={onOpen} accessibilityRole="button">
+        <Text style={[styles.actText, { fontVariant: ['tabular-nums'] }]}>{liveClock(secs)}</Text>
+        <Text style={styles.actText}>{s.paused ? 'Stretch paused' : 'Back to stretch'}</Text>
+      </Pressable>
+    );
+  return (
+    <Pressable style={styles.act} onPress={onStart} accessibilityRole="button">
+      <PlayIcon size={20} color={colors.accentActive} weight="fill" />
+      <Text style={styles.actText}>Start a session</Text>
+    </Pressable>
+  );
+}
+
 // Start a session → Recover (C1 and C11 on the design canvas): what to
 // stretch now, picked from your last workout or the time of day, with Just
 // stretch beside it; then every stretch by who it's for.
@@ -940,31 +961,23 @@ function RecoverSide({
   const desk = routineById('stretch5');
   return (
     <View style={{ gap: 10 }}>
-      {going && (
-        <Pressable style={[styles.pick, { borderBottomColor: colors.amber }]} onPress={() => onStart(STRETCH_OPEN)} accessibilityRole="button">
-          <ActivityIcon activity="stretching" size={38} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.strong}>Your stretch is going</Text>
-            <Text style={styles.small}>Just stretch · open it to finish</Text>
-          </View>
-          <Text style={[styles.strong, { color: colors.amber }]}>Open</Text>
-        </Pressable>
-      )}
+      {going && <StretchLiveCard onOpen={() => onStart(STRETCH_OPEN)} />}
       {r && (
         <View style={{ borderRadius: 16, padding: 12, gap: 10, backgroundColor: withAlpha(colors.amber, 0.1), borderWidth: 1, borderColor: withAlpha(colors.amber, 0.35) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <StretchHound size={78} mat={withAlpha(colors.amber, 0.4)} />
+            <View style={{ width: 96, height: 72, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              <StretchHound size={66} mat={withAlpha(colors.amber, 0.4)} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.small, { color: colors.amber, fontFamily: font.headingSemibold, letterSpacing: 0.5 }]}>{pick.why.toUpperCase()}</Text>
-              <Text style={styles.strong}>{r.name}</Text>
-              <Text style={styles.small}>
-                {'parts' in r ? `${(r as { parts: string }).parts} · ` : ''}
-                {routineMinutes(r)} min
+              <Text style={styles.strong}>
+                {r.name} · {routineMinutes(r)} min
               </Text>
+              {'parts' in r && <Text style={styles.small}>{(r as { parts: string }).parts}</Text>}
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button label="Just stretch" style={{ flex: 1 }} onPress={() => onStart(STRETCH_OPEN)} />
+            {!going && <Button label="Just stretch" style={{ flex: 1 }} onPress={() => onStart(STRETCH_OPEN)} />}
             <Button label={`Start with ${houndName}`} variant="primary" style={{ flex: 1.4 }} onPress={() => onStart(r.id, true)} />
           </View>
         </View>
