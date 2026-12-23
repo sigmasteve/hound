@@ -192,11 +192,18 @@ export function monthTarget(s: ExtendedState, month: string): number {
 
 export type ExtendedLength = 'next_year' | 'year_end' | 'd365' | 'pick';
 
+// The year "All of <year>" means: the first whole calendar year from the
+// start. A start already on Jan 1 is that year (Steve, Dec 2026: a community
+// challenge starting Fri, Jan 1 2027 read "Jan 1 to Dec 31, 2028").
+export function extendedYear(start: Date): number {
+  return start.getMonth() === 0 && start.getDate() === 1 ? start.getFullYear() : start.getFullYear() + 1;
+}
+
 // The first day and length for a choice, from the start Create would use.
 export function extendedSpan(choice: ExtendedLength, start: Date, pickDays: number): { startDay: string | null; days: number; label: string } {
   const s = new Date(start.getFullYear(), start.getMonth(), start.getDate());
   if (choice === 'next_year') {
-    const y = s.getFullYear() + 1;
+    const y = extendedYear(s);
     const a = new Date(y, 0, 1);
     const b = new Date(y, 11, 31);
     return { startDay: dayKey(a), days: Math.round((b.getTime() - a.getTime()) / 86_400_000) + 1, label: `Jan 1 to Dec 31, ${y}` };

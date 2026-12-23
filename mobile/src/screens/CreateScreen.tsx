@@ -30,7 +30,7 @@ import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { Button } from '../components/Button';
 import { RadioPill } from '../components/Selectable';
-import { extendedSetup, extendedSpan, type ExtendedLength } from '../challenges/extendedApi';
+import { extendedSetup, extendedSpan, extendedYear, type ExtendedLength } from '../challenges/extendedApi';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/ThemeContext';
@@ -1230,10 +1230,11 @@ export function CreateScreen({
   // for 2,027 in 2027): the switch shows for any miles Distance.
   const extAllowed = draftType === 'distance' && distanceGoalUnit === 'miles';
   const extActive = extAllowed && extOn;
-  const extSpan = extendedSpan(extLength, crowd ? globalStartsAt : startsAtFor(startOption), extPickDays);
+  const extStart = crowd ? globalStartsAt : startsAtFor(startOption);
+  const extSpan = extendedSpan(extLength, extStart, extPickDays);
   const extGoalUnit = Math.max(0, Math.min(99999, Number(extGoalText) || 0));
   const extGoalMi = km ? kmGoal(extGoalUnit) : extGoalUnit;
-  const extYear = new Date().getFullYear() + (extLength === 'next_year' ? 1 : 0);
+  const extYear = extLength === 'next_year' ? extendedYear(extStart) : new Date().getFullYear();
   useEffect(() => {
     if (!extActive) return;
     setMilesEach(true);
@@ -2857,7 +2858,7 @@ export function CreateScreen({
                     {(['next_year', 'year_end', 'd365', 'pick'] as ExtendedLength[]).map((k) => (
                       <RadioPill
                         key={k}
-                        label={k === 'next_year' ? `All of ${new Date().getFullYear() + 1}` : k === 'year_end' ? 'To Dec 31' : k === 'd365' ? '365 days' : 'Pick days'}
+                        label={k === 'next_year' ? `All of ${extendedYear(extStart)}` : k === 'year_end' ? 'To Dec 31' : k === 'd365' ? '365 days' : 'Pick days'}
                         selected={extLength === k}
                         onPress={() => setExtLength(k)}
                       />
