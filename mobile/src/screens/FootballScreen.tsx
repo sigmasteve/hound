@@ -128,7 +128,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       const st = await getFootballState(challengeId, steps);
       setS(st);

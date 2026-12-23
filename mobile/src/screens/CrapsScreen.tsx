@@ -109,7 +109,7 @@ export function CrapsScreen({ challengeId, onBack }: { challengeId: string; onBa
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       const st = await getCrapsState(challengeId, steps);
       if (seenRoll.current == null) seenRoll.current = st.friendsTable?.lastRoll?.n ?? 0;

@@ -5,7 +5,13 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getHealthSyncOverview, type HealthSyncOverview, type HealthSyncRow } from '../admin/adminApi';
+import {
+  getHealthSyncExtra,
+  getHealthSyncOverview,
+  type HealthSyncExtra,
+  type HealthSyncOverview,
+  type HealthSyncRow,
+} from '../admin/adminApi';
 
 const PLATFORM: Record<string, string> = { android: 'Android', ios: 'iPhone', web: 'Web' };
 const REASON: Record<string, string> = {
@@ -21,6 +27,14 @@ const REASON: Record<string, string> = {
   background: 'Refused in the background',
   history: 'Older than 30 days',
   error: 'Other error',
+  locked: 'Phone locked',
+  not_determined: 'No answer from Apple Health yet',
+};
+const ASK: Record<string, string> = {
+  asked: 'Asked',
+  answered: 'Answered',
+  no_answer: 'Still no answer',
+  gave_up: 'Stopped asking (three times)',
 };
 const label = (r: string) => REASON[r] ?? r;
 const plat = (p: string) => PLATFORM[p] ?? p;
@@ -39,9 +53,13 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<HealthSyncOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [extra, setExtra] = useState<HealthSyncExtra | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      getHealthSyncExtra(7)
+        .then(setExtra)
+        .catch(() => {});
       getHealthSyncOverview(7)
         .then((d) => {
           setData(d);
@@ -102,6 +120,21 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
             {data.bgAccess.granted} yes · {data.bgAccess.missing} no
             {data.bgAccess.granted + data.bgAccess.missing === 0 ? ' (asked from the build after 1.4.0)' : ''}
           </Text>
+
+          {extra && (
+            <>
+              <Text style={styles.head}>iPhone: Apple Health asked again</Text>
+              <Text style={styles.note}>
+                For a Hound with no answer on Steps (a reinstall, a new phone).{' '}
+                {extra.asks.length
+                  ? extra.asks.map((a) => `${ASK[a.reason] ?? a.reason} ${a.times} (${a.people})`).join(' · ')
+                  : 'None yet.'}
+              </Text>
+              <Text style={styles.note}>
+                On iOS: {extra.devices.iphone} iPhones · {extra.devices.ipad} iPads (an iPad counts no steps itself)
+              </Text>
+            </>
+          )}
 
           <Text style={styles.head}>Refused or failed reads</Text>
           {data.refused.length ? table(data.refused, 'times') : <Text style={styles.note}>None.</Text>}

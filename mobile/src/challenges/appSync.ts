@@ -78,7 +78,8 @@ export function syncAllChallenges(health: HealthProvider, opts: { challenges?: C
     work.push(
       health
         .getSnapshot()
-        .then((s) => recordDailyStepTotal(userId, s.stepsToday))
+        // A refused read isn't 0 steps (0474): nothing to save.
+        .then((s) => (s.stepsReadFailed ? undefined : recordDailyStepTotal(userId, s.stepsToday)))
         .catch(() => {}),
     );
     // Yesterday's full count, for the days Hound wasn't open late.

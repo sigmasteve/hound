@@ -451,6 +451,27 @@ export async function getHealthSyncOverview(days = 7): Promise<HealthSyncOvervie
   };
 }
 
+// 0474: Apple Health asked again for a Hound with no answer on Steps, and
+// iPhones against iPads. Null on a server without 0474.
+export interface HealthSyncExtra {
+  asks: { reason: string; times: number; people: number }[];
+  devices: { iphone: number; ipad: number };
+}
+
+export async function getHealthSyncExtra(days = 7): Promise<HealthSyncExtra | null> {
+  const { data, error } = await requireClient().rpc('admin_health_sync_extra', { p_days: days });
+  if (error) return null;
+  const d = (data ?? {}) as any;
+  return {
+    asks: ((d.asks ?? []) as any[]).map((a) => ({
+      reason: String(a.reason ?? ''),
+      times: Number(a.times ?? 0),
+      people: Number(a.people ?? 0),
+    })),
+    devices: { iphone: Number(d.devices?.iphone ?? 0), ipad: Number(d.devices?.ipad ?? 0) },
+  };
+}
+
 export function healthSyncSummary(o: HealthSyncOverview): string {
   if (o.reporting === 0) return 'Refused Health reads and skipped background syncs';
   const refused = new Set(o.people.filter((p) => p.refused > 0).map((p) => p.userId)).size;

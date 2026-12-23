@@ -74,7 +74,7 @@ export function BreakawayScreen({ challengeId, onBack }: { challengeId: string; 
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       setS(await getBkState(challengeId, steps));
     } catch (e) {

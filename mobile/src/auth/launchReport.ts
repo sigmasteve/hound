@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { appVersionFields, installSourceFields } from '../admin/appVersions';
 import { getPushPermission } from '../notifications/pushPermission';
@@ -39,7 +40,17 @@ export async function reportLaunch(userId: string): Promise<void> {
   // Its own call, so a server without 0350 can't spoil the update above.
   const region = phoneRegion();
   if (region) Promise.resolve(supabase.rpc('note_region', { p_region: region })).catch(() => {});
+  // iPhone or iPad (0474): an iPad counts no steps itself, so Admin and the
+  // step checks can tell them apart. Its own call, like the region.
+  const device = phoneDevice();
+  if (device) Promise.resolve(supabase.rpc('note_device', { p_device: device })).catch(() => {});
   if (permission === 'granted') await registerForPushNotifications(userId).catch(() => {});
+}
+
+// 'iphone' or 'ipad' on iOS; null elsewhere (app_platform says Android).
+export function phoneDevice(): 'iphone' | 'ipad' | null {
+  if (Platform.OS !== 'ios') return null;
+  return (Platform as { isPad?: boolean }).isPad ? 'ipad' : 'iphone';
 }
 
 // The phone's region from its locale ("en-CA" → "CA", "zh-Hans-CN" → "CN").

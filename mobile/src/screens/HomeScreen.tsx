@@ -1989,7 +1989,8 @@ export function HomeScreen({
       // Today's total feeds everyone's Hound-users rank, which the Data
       // tab shows (0027_daily_step_totals.sql).
       // Then your rank among everyone today, for the step rank tile.
-      recordDailyStepTotal(user.id, s.stepsToday)
+      // A refused read isn't 0 steps (0474): show it, don't save it.
+      (s.stepsReadFailed ? Promise.resolve() : recordDailyStepTotal(user.id, s.stepsToday))
         .catch(() => {
           // Same "never break the screen" convention as the rest of
           // Home's own fetches.

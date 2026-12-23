@@ -71,7 +71,7 @@ async function syncNow(): Promise<string> {
   if (health.canReadNow && !(await health.canReadNow())) return 'cant_read';
 
   const [snap, workouts] = await Promise.all([health.getSnapshot(), health.getRecentWorkouts(50)]);
-  await recordDailyStepTotal(userId, snap.stepsToday).catch(() => {});
+  if (!snap.stepsReadFailed) await recordDailyStepTotal(userId, snap.stepsToday).catch(() => {});
   // The workouts too, before the challenges (a Move points challenge's day
   // counts them). No extra Health reads here: Today adds those.
   await recordWorkoutHistory(userId, workouts).catch(() => {});
