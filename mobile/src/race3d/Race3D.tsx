@@ -15,10 +15,12 @@ import { RaceWorld, type RaceCam, type RaceLabel, type WorldRunner } from './rac
 // is; Me / Leader / Whole field pan the camera, and Leader and Whole field
 // come back to you by themselves.
 
-export type TagTone = 'me' | 'target' | 'leader' | 'chaser' | 'plain';
+export type TagTone = 'me' | 'target' | 'leader' | 'chaser' | 'plain' | 'gap';
 
 export interface Runner3D extends WorldRunner {
   tag: string;
+  // Out over the whole field: place and first name only.
+  short: string;
   tone: TagTone;
 }
 
@@ -35,6 +37,8 @@ export interface Race3DProps {
   onCam?: (c: RaceCam) => void;
   // The live race shows How to play once.
   howTo?: boolean;
+  // Under the chips: the gap to the one ahead, or leading, to the one behind.
+  gap?: string | null;
 }
 
 const TONE: Record<TagTone, { bg: string; fg: string; border: string }> = {
@@ -43,10 +47,11 @@ const TONE: Record<TagTone, { bg: string; fg: string; border: string }> = {
   leader: { bg: 'rgba(245,197,66,0.95)', fg: '#161826', border: '#f5c542' },
   chaser: { bg: 'rgba(22,24,38,0.88)', fg: '#ffb3b3', border: '#e5484d' },
   plain: { bg: 'rgba(22,24,38,0.85)', fg: '#f4f2ff', border: '#3a3d5c' },
+  gap: { bg: 'rgba(244,242,255,0.92)', fg: '#3a3d5c', border: '#3a3d5c' },
 };
-const PRIORITY: Record<TagTone, number> = { me: 0, target: 1, leader: 2, chaser: 3, plain: 4 };
+const PRIORITY: Record<TagTone, number> = { me: 0, target: 1, leader: 2, gap: 2.5, chaser: 3, plain: 4 };
 
-export function Race3D({ w, h, runners, clock, place, finish, autoPlay = true, durationMs = 2600, onCam, howTo = false }: Race3DProps) {
+export function Race3D({ w, h, runners, clock, place, finish, autoPlay = true, durationMs = 2600, onCam, howTo = false, gap }: Race3DProps) {
   const world = useMemo(() => new RaceWorld(), []);
   const guide = useHowToPlay(RACE_HOW_TO);
   useEffect(() => () => world.dispose(), [world]);
@@ -69,7 +74,14 @@ export function Race3D({ w, h, runners, clock, place, finish, autoPlay = true, d
       off = true;
     };
   }, [world]);
+  // The first time, everyone runs the day so far; after that new totals
+  // (the page reads the board again while it's open) run on from where
+  // each hound is.
+  const shown = useRef<string | null>(null);
   useEffect(() => {
+    const again = shown.current != null && shown.current === `${finish ? 1 : 0}`;
+    shown.current = `${finish ? 1 : 0}`;
+    if (again && world.update(runners)) return;
     world.setRunners(runners, { finish });
     world.snap();
     if (autoPlay) world.play(durationMs / 1000);
@@ -117,7 +129,7 @@ export function Race3D({ w, h, runners, clock, place, finish, autoPlay = true, d
               style={[styles.tag, { left: t.x, top: t.y, width: t.w, backgroundColor: tone.bg, borderColor: tone.border }]}
             >
               <Text style={[styles.tagText, { color: tone.fg }]} numberOfLines={1}>
-                {t.r.tag}
+                {t.text}
               </Text>
             </View>
           );
@@ -144,6 +156,13 @@ export function Race3D({ w, h, runners, clock, place, finish, autoPlay = true, d
           </View>
         ) : null}
       </View>
+      {gap && cam !== 'field' ? (
+        <View style={styles.gap} pointerEvents="none">
+          <Text style={styles.gapText} numberOfLines={1}>
+            {gap}
+          </Text>
+        </View>
+      ) : null}
       {howTo ? <HowToPlayButton onPress={guide.reopen} style={{ position: 'absolute', right: 10, bottom: 10 }} /> : null}
       {clock ? (
         <View style={styles.clock} pointerEvents="none">
@@ -189,19 +208,37 @@ const TAG_H = 20;
 // you chase and the leader first, then nearest) is left off.
 function layoutTags(labels: RaceLabel[], byId: Map<string, Runner3D>, w: number) {
   const order = labels
-    .map((l) => ({ l, r: byId.get(l.id) }))
+    .map((l) => ({ l, r: l.text ? gapRunner(l) : byId.get(l.id) }))
     .filter((x): x is { l: RaceLabel; r: Runner3D } => !!x.r)
     .sort((a, b) => PRIORITY[a.r.tone] - PRIORITY[b.r.tone] || a.l.d - b.l.d);
-  const placed: { x: number; y: number; w: number; r: Runner3D }[] = [];
+  const placed: { x: number; y: number; w: number; r: Runner3D; text: string; field: boolean }[] = [];
   for (const { l, r } of order) {
-    const tw = Math.min(150, 14 + r.tag.length * 6.4);
-    const x = Math.max(4, Math.min(w - tw - 4, l.x - tw / 2));
-    const y = l.y - TAG_H - 6;
-    if (y < 34) continue;
-    if (placed.some((p) => x < p.x + p.w + 2 && p.x < x + tw + 2 && y < p.y + TAG_H + 2 && p.y < y + TAG_H + 2)) continue;
-    placed.push({ x, y, w: tw, r });
+    const text = l.field ? r.short : r.tag;
+    // Wide enough for the words (Steve's recording: "You · 106,…" was cut).
+    const tw = Math.min(w - 8, 16 + tagChars(text) * 7);
+    // Over the whole field the tag sits beside its runner (right, else
+    // left), so the runners still show; up close, over the head.
+    const xs = l.field ? [l.x + 12, l.x - 12 - tw].filter((x) => x >= 4 && x + tw <= w - 4) : [Math.max(4, Math.min(w - tw - 4, l.x - tw / 2))];
+    const y = l.field ? l.y - TAG_H / 2 : l.y - TAG_H - 6;
+    if (y < 34 + (l.field ? 0 : 26)) continue;
+    const x = xs.find((x) => !placed.some((p) => x < p.x + p.w + 2 && p.x < x + tw + 2 && y < p.y + TAG_H + 1 && p.y < y + TAG_H + 1));
+    if (x == null) continue;
+    placed.push({ x, y, w: tw, r, text, field: !!l.field });
   }
   return placed;
+}
+
+// A squeezed gap's note, laid out like a tag (after you, whom you chase and
+// the leader).
+function gapRunner(l: RaceLabel): Runner3D {
+  return { id: l.id, from: 0, to: 0, look: null as never, named: false, tag: l.text!, short: l.text!, tone: 'gap' };
+}
+
+// Roughly how many average letters wide: digits and capitals count more.
+function tagChars(t: string): number {
+  let n = 0;
+  for (const ch of t) n += /[A-Z0-9MW]/.test(ch) ? 1.15 : /[.,·' il]/.test(ch) ? 0.5 : 1;
+  return n;
 }
 
 const styles = StyleSheet.create({
@@ -215,6 +252,8 @@ const styles = StyleSheet.create({
   chipTextOn: { color: '#161826' },
   place: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ff8a3d' },
   placeText: { fontFamily: font.headingSemibold, fontSize: 13, color: '#161826' },
+  gap: { position: 'absolute', left: 10, top: 44, maxWidth: '80%', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(22,24,38,0.8)' },
+  gapText: { fontFamily: font.headingSemibold, fontSize: 11.5, color: '#f4f2ff' },
   clock: { position: 'absolute', left: 10, bottom: 10, maxWidth: '75%', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: 'rgba(22,24,38,0.8)' },
   clockText: { fontFamily: font.headingSemibold, fontSize: 11.5, color: '#f4f2ff' },
 });

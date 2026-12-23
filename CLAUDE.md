@@ -461,8 +461,21 @@ the three either side of you are hounds in their Kennel looks with tags
 rest small tokens in their coat colour. Me / Leader / Whole field chips pan the
 camera (`setCam`), and Leader and Whole field come back to you after
 `HOLD_S` (Steve: "camera pans to show the field or leader and then comes
-back"); out over the field the runners grow with the span so they still read.
-Leading, the camera stands ahead and looks back at who's chasing. The GL view
+back"); Me is always behind you facing the way you run (Steve, Dec 2026, his
+recording leading by 47K: leading, it used to turn round, his hound faced the
+camera and the signs read backwards; signs have a face each way now), with
+the gap to the one ahead, or leading, to the one behind, under the chips.
+Whole field frames everyone (`fieldShot`: tried on a camera and moved in or
+out until the field fills the picture under the chips), each runner tagged
+beside it (place and first name) and grown to read; an empty stretch longer
+than `GAP_CAP` is squeezed and marked with its real size ("47K gap",
+`trailMap`), so one runaway leader doesn't shrink the pack to dots. The flags
+under the race are round totals (`flagStep`, `milestones` in stepStory.ts),
+not shares of 0233's fixed course (the 2D track keeps those). Today's race is
+first on the page, yesterday's replay under it (Steve: "the replays, if any,
+should never be above the current day"), and a running race reads the board
+again every minute while the page is open, the hounds running on from where
+they are (`RaceWorld.update`; "updated N min ago" on the clock). The GL view
 mounts only while focused and active (as the yard). How to play is
 `race3d/howTo.tsx`.
 

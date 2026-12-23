@@ -3,7 +3,7 @@ import { makeHound3D, animateHound, disposeTree, ledTexture, type Hound3D } from
 import { drawSign } from '../components/lanes/ledBoard';
 import { groundTint, leafTint, barkTint, tintTex } from '../three/texKit';
 import type { HoundLook } from '../fetchTrail/trailLooks';
-import { LEAD_S, TRAIL_W, laneOffsets, markerLabel, markerStep, scaleFor, trailAt, trailDir, trailPoint } from './raceTrail';
+import { LEAD_S, TRAIL_W, laneOffsets, markerLabel, markerStep, sAt, shortPts, squeezed, trailAt, trailDir, trailMap, trailPoint, type TrailMap } from './raceTrail';
 
 // A Most steps race in 3D (MR2-MR6 on the design canvas; Steve, Dec 2026):
 // the trail winds through the trees, your hound with an orange ring and the
@@ -12,9 +12,11 @@ import { LEAD_S, TRAIL_W, laneOffsets, markerLabel, markerStep, scaleFor, trailA
 // (HAS_3D). The screen hands it the runners and reads back where each named
 // one is on screen for its tags (labels()).
 //
-// Cameras: 'me' (behind you; leading, it stands ahead and looks back at who's
-// chasing), 'leader' (behind the leader) and 'field' (high over the whole
-// field). Leader and Field pan out and come back to you by themselves after
+// Cameras: 'me' (behind you, facing the way you run, always: Steve, Dec
+// 2026, leading it used to turn round and the signs read backwards),
+// 'leader' (behind the leader) and 'field' (up over everyone, framed so the
+// whole field fits however spread out; long empty stretches are squeezed,
+// raceTrail's trailMap). Leader and Field pan out and come back to you by themselves after
 // HOLD_S (Steve: "camera pans to show the field or leader and then comes
 // back").
 
@@ -40,6 +42,10 @@ export interface RaceLabel {
   y: number;
   // Distance to the camera, for which tag wins when two overlap.
   d: number;
+  // Out over the whole field: the short tag.
+  field?: boolean;
+  // Not a runner: a squeezed gap's note ("47K gap") beside the trail.
+  text?: string;
 }
 
 const HOLD_S = 3.6;
@@ -61,7 +67,8 @@ export class RaceWorld {
   private runners: Placed[] = [];
   private runnerGroup = new THREE.Group();
   private decor = new THREE.Group();
-  private scale = 1;
+  private map: TrailMap = trailMap([1000]);
+  private marks = new THREE.Group();
   private k = 1;
   private playing = false;
   private playT = 0;
@@ -76,7 +83,6 @@ export class RaceWorld {
   private tokenHead?: THREE.InstancedMesh;
   private scent?: THREE.InstancedMesh;
   private rings: { mesh: THREE.Mesh; id: string }[] = [];
-  private finishArch?: THREE.Group;
   private placed = new Map<string, Placed>();
   private camera?: THREE.PerspectiveCamera;
   private size = { w: 1, h: 1 };
@@ -84,10 +90,13 @@ export class RaceWorld {
   // The runners drawn bigger while the camera is out over the whole field,
   // so a hound 200 m off still reads as one.
   private grow = 1;
+  private fieldGrow = 1;
+  private finish = false;
+  private fit = new THREE.PerspectiveCamera(50, 1, 0.3, 2000);
   onCam?: (c: RaceCam) => void;
 
   constructor() {
-    this.root.add(this.decor, this.runnerGroup);
+    this.root.add(this.decor, this.runnerGroup, this.marks);
     this.buildScenery();
   }
 
@@ -178,8 +187,8 @@ export class RaceWorld {
   }
 
   // The field: places everyone, builds the named hounds and the tokens.
-  // leaderTotal sets the scale (the leader LEAD_S along); finish draws the
-  // finish arch just past the winner.
+  // trailMap sets where each total stands; finish draws the finish arch
+  // just past the winner.
   setRunners(rs: WorldRunner[], opts: { finish?: boolean } = {}) {
     disposeTree(this.runnerGroup);
     this.root.remove(this.runnerGroup);
@@ -187,49 +196,11 @@ export class RaceWorld {
     this.root.add(this.runnerGroup);
     this.rings = [];
     this.placed.clear();
-    const lead = Math.max(1000, ...rs.map((r) => r.to));
-    this.scale = scaleFor(lead);
-    const lats = laneOffsets(rs.map((r) => r.to * this.scale));
-    this.runners = rs.map((r, i) => ({ r, lat: lats[i], s: r.from * this.scale }));
-
-    // Markers: real totals along the side.
-    const step = markerStep(lead);
-    for (let v = step; v <= lead * 1.05; v += step) {
-      const s = v * this.scale;
-      const px = drawSign(markerLabel(v), '#161826', '#ffffff', true);
-      const tex = ledTexture({ ...px, smooth: true });
-      const h = 0.9;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry((px.w / px.h) * h, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-      const p = trailPoint(s, TRAIL_W / 2 + 1.3);
-      const d = trailDir(s);
-      sign.position.set(p.x, p.y + 1.5, p.z);
-      sign.lookAt(p.x - d.x * 10, p.y + 1.5, p.z - d.z * 10);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), new THREE.MeshStandardMaterial({ color: '#cfcfcf' }));
-      post.position.set(p.x, p.y + 0.5, p.z);
-      // A line across the track at the marker.
-      const line = this.ribbon(s - 0.06, 0.12, TRAIL_W, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 }), 0.06);
-      this.runnerGroup.add(sign, post, line);
-    }
-
-    if (opts.finish) {
-      const s = LEAD_S + 4;
-      const g = new THREE.Group();
-      const px = drawSign('FINISH', '#161826', '#ffffff', true);
-      const banner = new THREE.Mesh(new THREE.PlaneGeometry(TRAIL_W + 1.4, (TRAIL_W + 1.4) * (px.h / px.w)), new THREE.MeshBasicMaterial({ map: ledTexture({ ...px, smooth: true }), side: THREE.DoubleSide }));
-      banner.position.y = 3.4;
-      g.add(banner);
-      for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4, 8), new THREE.MeshStandardMaterial({ color: '#e5e5e5' }));
-        post.position.set((side * (TRAIL_W + 1.4)) / 2, 2, 0);
-        g.add(post);
-      }
-      const p = trailAt(s);
-      const d = trailDir(s);
-      g.position.set(p.x, p.y, p.z);
-      g.lookAt(p.x - d.x, p.y, p.z - d.z);
-      this.finishArch = g;
-      this.runnerGroup.add(g);
-    }
+    this.finish = !!opts.finish;
+    this.map = trailMap(rs.map((r) => r.to));
+    const lats = laneOffsets(rs.map((r) => sAt(this.map, r.to)));
+    this.runners = rs.map((r, i) => ({ r, lat: lats[i], s: sAt(this.map, r.from) }));
+    this.buildMarks();
 
     // Named runners: full hounds in their Kennel looks.
     for (const pl of this.runners) {
@@ -295,6 +266,107 @@ export class RaceWorld {
     this.place();
   }
 
+  // A sign that reads the right way from both sides (one face each way: a
+  // plane seen from behind draws its picture mirrored).
+  private sign(text: string, h: number, fg = '#161826', bg = '#ffffff'): THREE.Group {
+    const px = drawSign(text, fg, bg, true);
+    const tex = ledTexture({ ...px, smooth: true });
+    const geo = new THREE.PlaneGeometry((px.w / px.h) * h, h);
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const g = new THREE.Group();
+    const front = new THREE.Mesh(geo, mat);
+    const back = new THREE.Mesh(geo, mat);
+    back.rotation.y = Math.PI;
+    g.add(front, back);
+    return g;
+  }
+
+  // The markers at real totals, the squeezed gaps' signs and the finish.
+  private buildMarks() {
+    disposeTree(this.marks);
+    this.root.remove(this.marks);
+    this.marks = new THREE.Group();
+    this.root.add(this.marks);
+    const lead = Math.max(1000, ...this.runners.map((p) => p.r.to));
+    const step = markerStep(lead);
+    for (let v = step; v <= lead * 1.05; v += step) {
+      if (squeezed(this.map, v)) continue;
+      const s = sAt(this.map, v);
+      const sign = this.sign(markerLabel(v), 0.9);
+      const p = trailPoint(s, TRAIL_W / 2 + 1.3);
+      const d = trailDir(s);
+      sign.position.set(p.x, p.y + 1.5, p.z);
+      sign.lookAt(p.x - d.x * 10, p.y + 1.5, p.z - d.z * 10);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), new THREE.MeshStandardMaterial({ color: '#cfcfcf' }));
+      post.position.set(p.x, p.y + 0.5, p.z);
+      // A line across the track at the marker.
+      const line = this.ribbon(s - 0.06, 0.12, TRAIL_W, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 }), 0.06);
+      this.marks.add(sign, post, line);
+    }
+    // A squeezed stretch: dashed lines across where it starts and ends, and
+    // a sign in the middle with the real gap ("47K gap").
+    const dash = new THREE.MeshBasicMaterial({ color: '#161826', transparent: true, opacity: 0.55 });
+    for (const g of this.map.gaps) {
+      for (const s of [g.s0 + 0.6, g.s1 - 0.6]) {
+        for (let k = 0; k < 5; k++) {
+          const lat = -TRAIL_W / 2 + (k + 0.5) * (TRAIL_W / 5);
+          this.marks.add(this.ribbon(s - 0.08, 0.16, TRAIL_W / 9, dash, 0.07, lat));
+        }
+      }
+      const mid = (g.s0 + g.s1) / 2;
+      const sign = this.sign(`${shortPts(g.to - g.from)} GAP`, 0.75, '#ffffff', '#3a3d5c');
+      const p = trailPoint(mid, -(TRAIL_W / 2 + 1.4));
+      const d = trailDir(mid);
+      sign.position.set(p.x, p.y + 1.3, p.z);
+      sign.lookAt(p.x - d.x * 10, p.y + 1.3, p.z - d.z * 10);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), new THREE.MeshStandardMaterial({ color: '#cfcfcf' }));
+      post.position.set(p.x, p.y + 0.4, p.z);
+      this.marks.add(sign, post);
+    }
+    if (this.finish) {
+      const s = sAt(this.map, lead) + 4;
+      const g = new THREE.Group();
+      const banner = this.sign('FINISH', ((TRAIL_W + 1.4) * 1) / 5);
+      banner.position.y = 3.4;
+      g.add(banner);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4, 8), new THREE.MeshStandardMaterial({ color: '#e5e5e5' }));
+        post.position.set((side * (TRAIL_W + 1.4)) / 2, 2, 0);
+        g.add(post);
+      }
+      const p = trailAt(s);
+      const d = trailDir(s);
+      g.position.set(p.x, p.y, p.z);
+      g.lookAt(p.x - d.x, p.y, p.z - d.z);
+      this.marks.add(g);
+    }
+  }
+
+  // New totals while the race is on screen (Steve, Dec 2026: "everything
+  // should be updated real time on this one visual"): everyone runs on from
+  // where they're drawn now to their new total; the same people, so the
+  // hounds stay. Returns false when it needs a full setRunners instead.
+  update(rs: WorldRunner[]): boolean {
+    if (rs.length !== this.runners.length || rs.some((r) => !this.placed.has(r.id))) return false;
+    const now = new Map(this.runners.map((p) => [p.r.id, p.r.from + (p.r.to - p.r.from) * ease(this.k)]));
+    const byId = new Map(rs.map((r) => [r.id, r]));
+    for (const pl of this.runners) {
+      const r = byId.get(pl.r.id)!;
+      if (r.named !== pl.r.named || !!r.me !== !!pl.r.me || !!r.target !== !!pl.r.target) return false;
+    }
+    this.map = trailMap(rs.map((r) => r.to));
+    const lats = laneOffsets(rs.map((r) => sAt(this.map, r.to)));
+    const latOf = new Map(rs.map((r, i) => [r.id, lats[i]]));
+    for (const pl of this.runners) {
+      const r = byId.get(pl.r.id)!;
+      pl.r = { ...r, from: Math.min(now.get(r.id) ?? r.from, r.to) };
+      pl.lat = latOf.get(r.id) ?? pl.lat;
+    }
+    this.buildMarks();
+    this.play(1.4);
+    return true;
+  }
+
   // Run everyone from `from` to `to` (the day so far, or yesterday).
   play(seconds = 2.6) {
     this.playDur = seconds;
@@ -323,7 +395,7 @@ export class RaceWorld {
   }
 
   private sOf(pl: Placed): number {
-    return (pl.r.from + (pl.r.to - pl.r.from) * ease(this.k)) * this.scale;
+    return sAt(this.map, pl.r.from + (pl.r.to - pl.r.from) * ease(this.k));
   }
 
   private place() {
@@ -378,18 +450,6 @@ export class RaceWorld {
     }
   }
 
-  // From the last runner to the first, along the trail.
-  private span(): number {
-    if (!this.runners.length) return 30;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const p of this.runners) {
-      lo = Math.min(lo, p.s);
-      hi = Math.max(hi, p.s);
-    }
-    return Math.max(30, hi - lo);
-  }
-
   // Where the camera wants to be for a mode.
   private shot(c: RaceCam): { pos: THREE.Vector3; look: THREE.Vector3 } {
     const me = this.runners.find((p) => p.r.me);
@@ -399,19 +459,69 @@ export class RaceWorld {
       const p = trailPoint(s, lat);
       return new THREE.Vector3(p.x, p.y + y, p.z);
     };
-    if (c === 'field' && sorted.length) {
-      const back = sorted[sorted.length - 1].s;
-      const mid = (back + lead.s) / 2;
-      const span = this.span();
-      return { pos: at(back - span * 0.32, 0, 8 + span * 0.62), look: at(mid + span * 0.06, 0, 0) };
-    }
+    if (c === 'field' && sorted.length) return this.fieldShot(sorted);
     const focus = c === 'leader' || !me ? lead : me;
     if (!focus) return { pos: new THREE.Vector3(0, 6, 12), look: new THREE.Vector3(0, 0, -10) };
-    // Leading: stand ahead and look back at who's chasing.
-    if (focus === lead && c === 'me' && sorted.length > 1) {
-      return { pos: at(focus.s + 9, focus.lat * 0.5, 4.6), look: at(focus.s - 14, 0, 0.4) };
-    }
+    // Always behind, facing the way they run.
     return { pos: at(focus.s - 9, focus.lat * 0.5, 4.6), look: at(focus.s + 14, 0, 0.4) };
+  }
+
+  // Up over everyone, framed so the first and the last both fit: from
+  // behind the back of the field, looking along it, at a steep angle (the
+  // trail winds, so a low view hides the middle), the distance found by
+  // trying it on a camera and moving in or out until the field fills about
+  // 80% of the picture under the chips.
+  private fieldShot(sorted: Placed[]): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    const pts = sorted.map((p) => {
+      const q = trailPoint(p.s, p.lat);
+      return new THREE.Vector3(q.x, q.y + 0.5, q.z);
+    });
+    const back = pts[pts.length - 1];
+    const front = pts[0];
+    const dir = new THREE.Vector3(front.x - back.x, 0, front.z - back.z);
+    if (dir.lengthSq() < 1) {
+      const d = trailDir(sorted[0].s);
+      dir.set(d.x, 0, d.z);
+    }
+    dir.normalize();
+    const pitch = 0.8;
+    const off = new THREE.Vector3(-dir.x * Math.cos(pitch), Math.sin(pitch), -dir.z * Math.cos(pitch));
+    const box = new THREE.Box3().setFromPoints(pts);
+    const center = box.getCenter(new THREE.Vector3());
+    const cam = this.fit;
+    cam.aspect = this.size.w / Math.max(1, this.size.h);
+    let dist = Math.max(18, box.getSize(new THREE.Vector3()).length() * 0.9);
+    const look = center.clone();
+    const v = new THREE.Vector3();
+    // NDC room: x -0.9..0.9, y from -0.86 (above the clock) to 0.62 (under the chips).
+    const yTop = 0.62;
+    const yBot = -0.86;
+    for (let it = 0; it < 4; it++) {
+      cam.position.copy(look).addScaledVector(off, dist);
+      cam.lookAt(look);
+      cam.updateMatrixWorld();
+      cam.updateProjectionMatrix();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of pts) {
+        v.copy(p).project(cam);
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+        y0 = Math.min(y0, v.y);
+        y1 = Math.max(y1, v.y);
+      }
+      // Centre the field in the room, then size it.
+      const need = Math.max((x1 - x0) / 1.8, (y1 - y0) / (yTop - yBot));
+      const cx = (x0 + x1) / 2;
+      const cy = (y0 + y1) / 2 - (yTop + yBot) / 2;
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      const halfH = Math.tan((cam.fov * Math.PI) / 360) * dist;
+      look.addScaledVector(right, cx * halfH * cam.aspect).addScaledVector(up, cy * halfH);
+      dist = Math.max(12, dist * Math.max(0.5, Math.min(2, need / 0.92)));
+    }
+    // A runner about 3% of the picture's height, however far out.
+    this.fieldGrow = Math.max(1, Math.min(10, dist / 17));
+    return { pos: look.clone().addScaledVector(off, dist), look };
   }
 
   step(dt: number, camera: THREE.PerspectiveCamera, w: number, h: number) {
@@ -427,13 +537,14 @@ export class RaceWorld {
     // Legs: running while they move, an easy trot after.
     for (const pl of this.runners) if (pl.hound) animateHound(pl.hound, this.t + pl.lat, this.still ? 0 : this.playing ? 1 : 0.55);
     // Out over the field, everyone grows with the span; back to life size with you.
-    const span = this.span();
-    const growTo = this.cam === 'field' ? Math.max(1, Math.min(6, span / 35)) : 1;
+    const growTo = this.cam === 'field' ? this.fieldGrow : 1;
     if (Math.abs(growTo - this.grow) > 0.002) {
       this.grow = this.still ? growTo : this.grow + (growTo - this.grow) * Math.min(1, dt * 3);
       if (!this.playing) this.place();
     }
-    for (const r of this.rings) r.mesh.scale.setScalar(this.grow * (this.still ? 1 : 1 + Math.sin(this.t * 3) * 0.06));
+    // Rings grow less than the runners, so out over the field they don't swallow
+    // the runners either side.
+    for (const r of this.rings) r.mesh.scale.setScalar(Math.sqrt(this.grow) * (this.still ? 1 : 1 + Math.sin(this.t * 3) * 0.06));
 
     if (this.camHold > 0) {
       this.camHold -= dt;
@@ -479,18 +590,29 @@ export class RaceWorld {
     if (!cam) return [];
     const out: RaceLabel[] = [];
     const v = new THREE.Vector3();
+    // Out over the field everyone gets a tag (the screen drops the ones that
+    // would overlap); up close, only the full hounds.
+    const all = this.cam === 'field';
     for (const pl of this.runners) {
-      if (!pl.r.named) continue;
+      if (!pl.r.named && !all) continue;
       const p = trailPoint(pl.s, pl.lat);
-      v.set(p.x, p.y + 1.55, p.z);
+      v.set(p.x, p.y + (pl.r.named ? 1.55 : 1.05) * this.grow, p.z);
       const d = v.distanceTo(cam.position);
       v.project(cam);
       if (v.z > 1 || v.z < -1) continue;
       const x = ((v.x + 1) / 2) * this.size.w;
       const y = ((1 - v.y) / 2) * this.size.h;
       if (x < -20 || x > this.size.w + 20 || y < -10 || y > this.size.h + 10) continue;
-      out.push({ id: pl.r.id, x, y, d });
+      out.push({ id: pl.r.id, x, y, d, field: all });
     }
+    // Out over the field, each squeezed stretch says how big it really is.
+    if (all)
+      this.map.gaps.forEach((g, i) => {
+        const p = trailPoint((g.s0 + g.s1) / 2, 0);
+        v.set(p.x, p.y + 0.5, p.z).project(cam);
+        if (v.z > 1 || v.z < -1) return;
+        out.push({ id: `gap:${i}`, x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h, d: 0, field: true, text: `${shortPts(g.to - g.from)} gap` });
+      });
     return out;
   }
 
