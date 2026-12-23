@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LENGTH, RULES_V1, type BkRules } from '../challenges/breakawayRun';
+import { LENGTH, REACT, RULES_V1, type BkRules } from '../challenges/breakawayRun';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { dunkerStand, DUNKER, makeDunker, type Dunker, type DunkerPose } from '../three/golfer3d';
 import type { GolferPref, GolferTone } from '../three/golferPref';
@@ -166,6 +166,12 @@ export class BkWorld {
   private blobMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false });
   private ringGeo = new THREE.RingGeometry(0.8, 1.0, 24);
   private ringMat = new THREE.MeshBasicMaterial({ color: '#8fe3ff', transparent: true, opacity: 0.85 });
+  // Over a tackler in the next lane who's about to cut into yours (he
+  // slides at REACT yards): a red arrow pointing down at him, so the one
+  // that's coming is never a surprise (Steve, Dec 2026: "hidden defenders").
+  private warnGeo = new THREE.ConeGeometry(0.32, 0.6, 12);
+  private warnMat = new THREE.MeshBasicMaterial({ color: '#ff3b30' });
+  private warns: THREE.Mesh[] = [];
   private golfer: GolferPref = { kind: 'hound', tone: 3 };
   // The one with the ball (your pick) and, on rules v2, the trailer. After
   // a pitch they swap: the trailer is the runner on screen.
@@ -457,7 +463,7 @@ export class BkWorld {
     const key = v.rules.v + ':' + v.s.tacklers.map((t) => `${t.y}.${t.lane}.${t.dive ? 1 : 0}`).join(',') + '|' + v.s.bottles.map((b) => `${b.y}.${b.lane}`).join(',');
     if (key === this.fieldKey) return;
     this.fieldKey = key;
-    for (const o of [...this.tacklers.map((x) => x.g), ...this.rings, ...this.bottles]) {
+    for (const o of [...this.tacklers.map((x) => x.g), ...this.rings, ...this.warns, ...this.bottles]) {
       this.root.remove(o);
       this.free(o);
     }
@@ -470,6 +476,13 @@ export class BkWorld {
       const m = new THREE.Mesh(this.ringGeo, this.ringMat);
       m.rotation.x = -Math.PI / 2;
       m.visible = t.dive;
+      this.root.add(m);
+      return m;
+    });
+    this.warns = v.s.tacklers.map(() => {
+      const m = new THREE.Mesh(this.warnGeo, this.warnMat);
+      m.rotation.x = Math.PI;
+      m.visible = false;
       this.root.add(m);
       return m;
     });
@@ -631,6 +644,7 @@ export class BkWorld {
       o.g.visible = near < DRAW_AHEAD && near > -DRAW_BEHIND;
       if (!o.g.visible) {
         this.rings[i].visible = false;
+        if (this.warns[i]) this.warns[i].visible = false;
         return;
       }
       let x = this.laneX(t.lane);
@@ -644,6 +658,15 @@ export class BkWorld {
       const ring = this.rings[i];
       ring.position.set(x, 0.02, o.g.position.z);
       ring.visible = t.dive && !t.broken && near > -0.5;
+      // Coming at you: he'll slide into your lane at REACT yards out, or
+      // just has and is still sliding.
+      const warn = this.warns[i];
+      if (warn) {
+        const sliding = t.reactedAt != null && pos - t.reactedAt < 1.5;
+        const soon = t.reactedAt == null && Math.abs(t.lane - v.shownLane) === 1 && near > REACT && near <= REACT + 3;
+        warn.visible = moving && !t.broken && end == null && ((sliding && t.lane === v.shownLane) || soon);
+        warn.position.set(x, PERSON * 1.12 + Math.sin(this.t * 10) * 0.08, o.g.position.z - 0.6);
+      }
       const p = o.p;
       if (phase !== 'ready' && near < 12 && near > -1) {
         runPose(p, this.t * 9 + i * 1.7, 0.8);
@@ -700,7 +723,10 @@ export class BkWorld {
       // Once he's made his block he goes down on his man, out of the lane.
       const dn = b.usedAt != null ? Math.min(1, Math.max(0, pos - b.usedAt) / 1.5) : 0;
       const bx = this.laneX(b.lane);
-      o.g.position.set(bx + (bx >= tx ? 1 : -1) * dn * 1.2, 0, y);
+      // Off his man's outside shoulder rather than square in front of him,
+      // so the tackler he's holding up is never hidden behind him.
+      const out = (bx >= tx ? 1 : -1) * (b.usedAt != null ? dn * 1.2 : phase === 'ready' ? 0 : 0.85);
+      o.g.position.set(bx + out, 0, y);
       o.g.rotation.x = b.usedAt != null ? 0.3 + dn * 1.1 : 0;
       const p = o.p;
       if (phase === 'ready') setPose(p);
@@ -742,11 +768,13 @@ export class BkWorld {
       cp = new THREE.Vector3(tx + Math.sin(a) * 7, 2.6, rz - Math.cos(a) * 7);
       cl = new THREE.Vector3(tx, 1.6, rz);
     } else if (wide) {
-      cp = new THREE.Vector3(tx * 0.6, 5.2, rz - 7.8);
-      cl = new THREE.Vector3(tx * 0.5, 1, rz + 9);
+      // High enough to see over a full-size runner and the blockers to the
+      // tackler a few yards ahead (Steve, Dec 2026: "hidden defenders").
+      cp = new THREE.Vector3(tx * 0.5, 8.2, rz - 7.4);
+      cl = new THREE.Vector3(tx * 0.45, 0, rz + 8);
     } else {
-      cp = new THREE.Vector3(tx * 0.85, 4.2, rz - 7);
-      cl = new THREE.Vector3(tx * 0.7, 1, rz + 10);
+      cp = new THREE.Vector3(tx * 0.75, 7.4, rz - 7);
+      cl = new THREE.Vector3(tx * 0.65, 0, rz + 9);
     }
     const e = 1 - Math.pow(0.02, dt);
     this.camPos.lerp(cp, e);
@@ -759,7 +787,7 @@ export class BkWorld {
 
   // A player's own shapes and materials, leaving the shared ones.
   private free(g: THREE.Object3D) {
-    const shared = new Set<unknown>([this.ballGeo, this.blobGeo, this.ringGeo, this.blobMat, this.ringMat, ...this.mats.values()]);
+    const shared = new Set<unknown>([this.ballGeo, this.blobGeo, this.ringGeo, this.blobMat, this.ringMat, this.warnGeo, this.warnMat, ...this.mats.values()]);
     g.traverse((m) => {
       const mesh = m as THREE.Mesh;
       if (mesh.geometry && !shared.has(mesh.geometry)) mesh.geometry.dispose();
