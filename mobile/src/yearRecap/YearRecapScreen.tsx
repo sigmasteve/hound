@@ -239,7 +239,9 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
   const ownYard = yard ? { ...yard, visitors: [], guest: null, pawprints: 0, mine: null } : null;
   const yard2d = (w: number, h: number) =>
     ownYard && kennel ? (
-      <View style={{ width: w, height: h, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: w > 100 ? 16 : 10 }}>
+      // pointerEvents none: the Kennel's scene answers taps itself (the hound's
+      // "Again! Again!"), which took the tap meant for the picture's button.
+      <View pointerEvents="none" style={{ width: w, height: h, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: w > 100 ? 16 : 10 }}>
         <YardScene yard={ownYard} hound={houndOf(kennel)} width={w} animate={false} time="day" season={null} garden={garden} />
       </View>
     ) : null;
