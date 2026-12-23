@@ -39,12 +39,14 @@ export function StreakLadderCard({
   extra,
   fasting,
   onAll,
+  onShare,
 }: {
   me: MyFasting;
   extra: MyStreakExtra | null;
   // On a fast now: "Finish today's fast..."; between fasts: "Start a fast...".
   fasting: boolean;
   onAll: () => void;
+  onShare?: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -64,6 +66,8 @@ export function StreakLadderCard({
         ? `Finish this fast to keep it going`
         : `Fast today to keep it going`;
   const left = next ? next.at - streak : 0;
+  // The last stop passed: shareable any time, not only from its one-time pop-up.
+  const passed = [...stops].reverse().find((s) => s.day <= streak) ?? null;
   return (
     <View style={styles.card}>
       <Pressable onPress={onAll} style={styles.head} accessibilityRole="button" accessibilityLabel={`Your streak: ${streak} days. See every milestone`}>
@@ -75,6 +79,19 @@ export function StreakLadderCard({
           </Text>
           <Text style={styles.small}>{sub}</Text>
         </View>
+        {passed && (
+          <Pressable
+            onPress={() => {
+              onShare?.();
+              void shareStreak(streak, passed.bones, mult);
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Share your ${streak}-day streak`}
+          >
+            <Text style={styles.link}>Share</Text>
+          </Pressable>
+        )}
         <Text style={styles.link}>All ›</Text>
       </Pressable>
       <View style={styles.ladder}>
@@ -308,10 +325,19 @@ export function StreakMomentModal({ moment, onClose, onShare }: { moment: Streak
   );
 }
 
-export function shareStreakMoment(m: StreakMoment): void {
-  Share.share({
-    message: `🔥 ${m.streak} days of fasting in a row on Hound. +${m.bones.toLocaleString()} Bones${m.mult > 100 ? ` and ${multText(m.mult)} on every fast now` : ''}. https://houndchallenge.net/get?c=fasting-streak`,
-  }).catch(() => {});
+// Opens the share sheet; resolves once it's closed. On iPhone the sheet is
+// shown over whatever is on top, so a pop-up must stay up until this resolves:
+// closing it in the same tap took the sheet down with it (Dec 2026).
+export function shareStreak(streak: number, bones: number, mult = 100): Promise<boolean> {
+  return Share.share({
+    message: `🔥 ${streak} days of fasting in a row on Hound. +${bones.toLocaleString()} Bones${mult > 100 ? ` and ${multText(mult)} on every fast now` : ''}. https://houndchallenge.net/get?c=fasting-streak`,
+  })
+    .then((r) => r.action === Share.sharedAction)
+    .catch(() => false);
+}
+
+export function shareStreakMoment(m: StreakMoment): Promise<boolean> {
+  return shareStreak(m.streak, m.bones, m.mult);
 }
 
 // Today: "🔥 5 · 2 to +100" under Your day's Fasting ring, from a 2-day streak.

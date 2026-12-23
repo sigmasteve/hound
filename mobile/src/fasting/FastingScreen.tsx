@@ -67,7 +67,7 @@ import { FastDial, FastRing, LongestText, PersonAvatar, StageIcon } from './Fast
 import { FastingGamesStrip } from './FastingGamesStrip';
 import type { GameSlot } from './fastingGames';
 import { scheduleFastingReminders } from './fastingReminders';
-import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, shareStreakMoment } from './StreakLadder';
+import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, shareStreak, shareStreakMoment } from './StreakLadder';
 import { getHoundClubs, type HoundClub } from '../clubs/clubsApi';
 import { ClubBadge } from '../clubs/clubLook';
 
@@ -375,6 +375,14 @@ export function FastingScreen({
             <Text style={styles.strong}>{result.streak}-day streak</Text>
             <Text style={[styles.strong, { color: colors.amber }]}>+{result.milestoneBones} Bones</Text>
           </View>
+          <Button
+            label="Share"
+            block
+            onPress={() => {
+              noteStreak('moment_share');
+              void shareStreak(result.streak, result.milestoneBones, result.mult ?? 100);
+            }}
+          />
         </View>
       )}
       {result.packBones > 0 && (
@@ -417,7 +425,7 @@ export function FastingScreen({
   // ── Starting ──
   const startView = me && me.age === 'ok' && !open && !result && (
     <View style={{ gap: 12 }}>
-      {me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} />}
+      {me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={() => noteStreak('moment_share')} />}
       {games}
       {invites.map((inv) => (
         <View key={inv.packId} style={[styles.card, { borderWidth: 1.5, borderColor: colors.accent }]}>
@@ -477,7 +485,7 @@ export function FastingScreen({
             : `${timeAgo(backMin)}, ${agoLabel(backMin)}`}
         </Text>
       </Pressable>
-      {!me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} />}
+      {!me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={() => noteStreak('moment_share')} />}
     </View>
   );
 
@@ -518,7 +526,7 @@ export function FastingScreen({
           </Text>
         </FastDial>
       </View>
-      <StreakLadderCard me={me} extra={extra} fasting onAll={openLadderSheet} />
+      <StreakLadderCard me={me} extra={extra} fasting onAll={openLadderSheet} onShare={() => noteStreak('moment_share')} />
       <FastBonesLine me={me} goalHours={open.goalHours} />
       {onBreathe && hours >= 12 && hours < open.goalHours && (
         <Pressable style={[styles.card, styles.rowBetween]} onPress={onBreathe} accessibilityRole="button">
@@ -923,8 +931,8 @@ export function FastingScreen({
           }}
           onShare={() => {
             noteStreak('moment_share', moment.id);
-            shareStreakMoment(moment);
-            setMoment(null);
+            // Keep the pop-up up while the share sheet shows (it opens over it).
+            void shareStreakMoment(moment).then(() => setMoment(null));
           }}
         />
       )}
