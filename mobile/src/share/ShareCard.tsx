@@ -187,12 +187,15 @@ export function ShareCard({
   inviteUrl,
   cardRef,
   footer = 'qr',
+  hero,
 }: {
   content: ShareContent;
   kennel: Kennel | null;
   inviteUrl: string | null;
   cardRef?: Ref<View>;
   footer?: ShareFooter;
+  // In place of the hound: the year card's picture (your yard, 2D or 3D).
+  hero?: React.ReactNode;
 }) {
   const celebrate =
     (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) || content.kind === 'badge';
@@ -228,7 +231,9 @@ export function ShareCard({
       </View>
 
       <View style={styles.hero}>
-        {content.kind === 'badge' ? (
+        {hero ? (
+          hero
+        ) : content.kind === 'badge' ? (
           <BadgeHero id={content.id} kennel={kennel} />
         ) : content.kind === 'challenge' && podiumSteps(content.podium) ? (
           <PodiumHero steps={podiumSteps(content.podium)!} kennel={kennel} />

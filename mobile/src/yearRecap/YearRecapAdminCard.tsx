@@ -117,6 +117,11 @@ export function YearRecapAdminCard({ onLoaded }: { onLoaded?: (o: YearRecapOverv
         {stat(o.hidden, 'hid the card')}
       </View>
       <View style={styles.stats}>
+        {stat(o.pictures.yard3d ?? 0, 'shared with Yard 3D')}
+        {stat(o.pictures.yard2d ?? 0, 'with the Yard')}
+        {stat((o.pictures.hound ?? 0) + (o.pictures.hound3d ?? 0), `with the hound (${o.pictures.hound3d ?? 0} in 3D)`)}
+      </View>
+      <View style={styles.stats}>
         {stat(o.pushed, 'got the push')}
         {stat(o.pushOpened, 'opened it from the push')}
         {stat(o.people, 'have a recap')}

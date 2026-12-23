@@ -2950,6 +2950,21 @@ and an open on the 29th disagreed with nothing saying why): the app asks
 `my_year_recap` for yesterday, so a day is never half counted, and each page
 and the card say "Through Dec 25" (`throughText`; "All of 2026" once Dec 31 is
 in).
+The card's picture (0477; Steve, Dec 2026: "Can we add options to share, maybe the
+2D Hound, the 3D Hound, and a picture of our Yard (2D/3D)"; SP1-SP4 on the design
+canvas): a Picture row on Your card, in his order Yard 3D, Yard, <hound>, <hound>
+3D, starting on the one that matches the person's Today (the yard as they see it,
+else the hound). The yard shows only their own things (Steve: "I like the yard
+picture showing only individual things"): house, garden, trophies, bowl and hound,
+by day; never the Move Board's place, a friend's dog or their pawprints, the
+rivalry flag, a Global, the gift or labels. The 2D yard is the Kennel's
+`YardScene` drawn into the card (ShareCard's `hero`). react-native-view-shot can't
+see a GL view, so the 3D ones are drawn once out of sight and saved with expo-gl's
+`takeSnapshotAsync` (`yearRecap/YardStill3D.tsx`, a lazy require behind `HAS_3D`;
+`CAMS` frames the yard and the hound), then shown as an image; a phone that can't
+(no context in 8 s, or an error) just doesn't offer them. Each share notes its
+picture (`note_year_recap('pic_<kind>')`, `year_recap_views.pictures`), on
+Admin's 2026 in Hound card.
 For 2027, move the config's year and dates on.
 
 ## One Hound streak
