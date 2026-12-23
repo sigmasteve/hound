@@ -16,6 +16,7 @@ import { HoundTab } from '../tabs/HoundTab';
 import { tabArea, tabTarget } from '../tabs/mainTabs';
 import { startBackgroundSync } from '../background';
 import { useAppSync } from '../challenges/appSync';
+import { useHealthAskAgain } from '../health/askAgain';
 import { useHealthProvider } from '../health/HealthContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
@@ -92,7 +93,11 @@ export function MainScreen({ route, navigation }: Props) {
   }, []);
   // And while it's open, steps reach every challenge whichever tab or
   // screen is showing (appSync.ts), not only from Today.
-  useAppSync(useHealthProvider());
+  const healthProvider = useHealthProvider();
+  useAppSync(healthProvider);
+  // An iPhone whose Hound has no answer from Apple Health on Steps (a
+  // reinstall, a new phone) is asked again (0474).
+  useHealthAskAgain(healthProvider);
 
   // Today links to a tab, or to a screen that used to be one.
   const goFromHome = (dest: HomeDestination) => {

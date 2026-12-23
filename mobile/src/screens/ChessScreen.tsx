@@ -427,7 +427,7 @@ export function ChessScreen({ challengeId, mode = 'game', onBack }: { challengeI
   const stepsToday = useCallback(async (): Promise<number | null> => {
     try {
       const s = await healthRef.current.getSnapshot();
-      return s.stepsToday ?? null;
+      return s.stepsReadFailed ? null : (s.stepsToday ?? null);
     } catch {
       return null;
     }

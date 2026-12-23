@@ -73,6 +73,9 @@ export interface HealthSnapshot {
   latestWeightLb: number | null;
   source: SourceLabel;
   lastSyncedAt: Date | null;
+  // iPhone: Health refused today's steps read (0474), so stepsToday is a
+  // stand-in 0 for the screen, never one to save.
+  stepsReadFailed?: boolean;
 }
 
 export interface StepBucket {
@@ -145,6 +148,9 @@ export interface HealthProvider {
   // can't read Health Connect in the background without its own
   // permission.
   canReadNow?(): Promise<boolean>;
+  // iPhone: Apple Health has no answer yet on Hound reading Steps, so
+  // asking would show its sheet (0474; see iosProvider).
+  needsHealthAsk?(): Promise<boolean>;
   // Android: whether Health Connect lets Hound read with Hound closed
   // (READ_HEALTH_DATA_IN_BACKGROUND), and asking for it with the 30-day
   // history permission (READ_HEALTH_DATA_HISTORY). Both from the build after

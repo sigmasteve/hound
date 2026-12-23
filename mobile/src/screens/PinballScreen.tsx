@@ -101,7 +101,7 @@ export function PinballScreen({
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       setS(await getPinballState(challengeId, steps));
     } catch (e) {

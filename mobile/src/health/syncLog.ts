@@ -13,8 +13,11 @@ import { APP_VERSION } from '../lib/appVersion';
 //   bg_setup    the phone wouldn't schedule one: restricted, unavailable, failed
 //   bg_access   Android, once a day: granted, missing, unsupported
 //   read_failed a refused or failed Health read, by reason (reasonOf)
+//   health_ask  iPhone: Apple Health asked again for a Hound with no
+//               decision on Steps (0474): asked, answered, no_answer,
+//               gave_up (three asks and still none)
 
-export type SyncKind = 'bg_run' | 'bg_setup' | 'bg_access' | 'read_failed';
+export type SyncKind = 'bg_run' | 'bg_setup' | 'bg_access' | 'read_failed' | 'health_ask';
 
 interface Row {
   day: string;
@@ -58,8 +61,14 @@ function save(): void {
 }
 
 // Health Connect's and HealthKit's errors, sorted into a few reasons.
+// HealthKit's own codes first (0474; Dec 2026, every iPhone refusal read
+// "Other error"): 5 is no decision on access yet, 6 a locked phone.
 export function reasonOf(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e ?? '');
+  const hk = /com\.apple\.healthkit\D+Code=(\d+)/i.exec(msg)?.[1];
+  if (hk === '5') return 'not_determined';
+  if (hk === '6') return 'locked';
+  if (hk === '4') return 'no_permission';
   if (/quota|rate.?limit|too many/i.test(msg)) return 'rate_limited';
   if (/background/i.test(msg)) return 'background';
   if (/30 days|history|older than/i.test(msg)) return 'history';

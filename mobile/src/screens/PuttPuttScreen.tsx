@@ -145,7 +145,7 @@ export function PuttPuttScreen({ challengeId, onBack }: { challengeId: string; o
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       const st = await getPuttState(challengeId, steps);
       setS(st);

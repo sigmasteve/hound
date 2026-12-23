@@ -160,7 +160,7 @@ export function ThreePtScreen({ challengeId, onBack }: { challengeId: string; on
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       setS(await getThreePtState(challengeId, steps));
     } catch (e) {

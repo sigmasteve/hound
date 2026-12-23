@@ -3229,6 +3229,23 @@ counted on the phone and sent after each sync (`health/syncLog.ts`,
 (`admin_health_sync_overview`). A new Health read whose refusal matters calls
 `noteReadFailed`.
 
+iPhones saving 0 (0474; Steve, Dec 2026, Dee_Man and 15-33% of iPhones at 0
+a day): a step read HealthKit refuses is never saved as 0. `dailyStepTotalsOrNull`
+in iosProvider.ts logs it (`noteReadFailed`; `reasonOf` reads HealthKit's code:
+5 `not_determined`, 6 `locked`) and `getSnapshot` marks it `stepsReadFailed`,
+which every save of today's steps checks; `getDailyStepsSince` throws, as on
+Android. A Hound with no answer from Apple Health on Steps (a reinstall, a new
+iPhone from a backup: Hound remembered it had asked, Health didn't) is asked
+again on open (`health/askAgain.ts`, `needsHealthAsk`: at most once a day, three
+times, never on the quiet first day), and the "can't see your steps" banner says
+so with Allow (it used to stay quiet whenever the read failed); on an iPad
+(`profiles.app_device`, `note_device`) the banner explains an iPad counts no
+steps. Yesterday's count is taken by the person's own day
+(`daily_step_totals_guard`), so an evening open still fixes yesterday. Admin's
+Health syncs card shows the asks and iPhones against iPads
+(`admin_health_sync_extra`). iPhone background runs mostly can't read (a locked
+phone, code 6), so a day is mostly what the last open saved.
+
 Writes on every open and sync stay cheap (0408, from Steve's Query
 Performance export, Dec 2026): an unchanged `profiles.time_zone` isn't
 checked, and a new one is checked with `now() at time zone` (never

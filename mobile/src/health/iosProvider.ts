@@ -1,6 +1,8 @@
 import {
   authorizationStatusFor,
+  AuthorizationRequestStatus,
   AuthorizationStatus,
+  getRequestStatusForAuthorization,
   getMostRecentQuantitySample,
   isHealthDataAvailableAsync,
   queryCategorySamples,
@@ -101,15 +103,27 @@ function startOfDay(d: Date): Date {
 // so a source that writes long step samples (common for third-party
 // trackers) inflates every day it touches. Anchored at local midnight, so
 // each bucket is a local calendar day.
-async function dailyStepTotals(start: Date, end: Date): Promise<Map<string, number>> {
-  const buckets = await orDefault(
-    queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], start, { day: 1 }, {
+//
+// A read HealthKit refuses (a locked phone, code 6; no decision on access,
+// code 5) is not 0 steps (0474; Dec 2026, iPhones saving 0 with nothing
+// logged): it's logged, and null, so nothing saves it. "No data" (code 11)
+// isn't an error: the library answers it with no buckets, a real 0.
+async function dailyStepTotalsOrNull(start: Date, end: Date, what: string): Promise<Map<string, number> | null> {
+  try {
+    const buckets = await queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], start, { day: 1 }, {
       filter: { date: { startDate: start, endDate: end } },
       unit: 'count',
-    }),
-    [],
-  );
-  return totalsByDay(buckets, start);
+    });
+    return totalsByDay(buckets, start);
+  } catch (e) {
+    noteReadFailed(what, e);
+    return null;
+  }
+}
+
+// For what only shows steps (a chart, a count): a refused read shows 0.
+async function dailyStepTotals(start: Date, end: Date): Promise<Map<string, number>> {
+  return (await dailyStepTotalsOrNull(start, end, 'Steps')) ?? new Map();
 }
 
 async function dailyDistanceTotalsMi(start: Date, end: Date): Promise<Map<string, number>> {
@@ -246,7 +260,7 @@ export const iosHealthProvider: HealthProvider = {
     const now = new Date();
 
     const [steps, distance, restingHr, weight] = await Promise.all([
-      dailyStepTotals(todayStart, now),
+      dailyStepTotalsOrNull(todayStart, now, 'Steps today'),
       dailyDistanceTotalsMi(todayStart, now),
       orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierRestingHeartRate', 'count/min'), undefined),
       orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierBodyMass', 'lb'), undefined),
@@ -254,7 +268,8 @@ export const iosHealthProvider: HealthProvider = {
     const todayKey = dateKey(todayStart);
 
     return {
-      stepsToday: Math.round(steps.get(todayKey) ?? 0),
+      stepsToday: Math.round(steps?.get(todayKey) ?? 0),
+      ...(steps ? {} : { stepsReadFailed: true }),
       distanceTodayMi: Math.round((distance.get(todayKey) ?? 0) * 10) / 10,
       restingHeartRateBpm: restingHr ? Math.round(restingHr.quantity) : null,
       latestWeightLb: weight ? Math.round(weight.quantity * 10) / 10 : null,
@@ -440,10 +455,10 @@ export const iosHealthProvider: HealthProvider = {
     const now = new Date();
     const today = startOfDay(now);
     const start = startOfDay(since);
-    const [steps, distance] = await Promise.all([dailyStepTotals(start, now), dailyDistanceTotalsMi(start, now)]).catch((e) => {
-      noteReadFailed('Steps by day', e);
-      throw e;
-    });
+    // A refused read throws (as on Android), so no challenge or day is
+    // saved as 0 from it; dailyStepTotalsOrNull has logged it.
+    const [steps, distance] = await Promise.all([dailyStepTotalsOrNull(start, now, 'Steps by day'), dailyDistanceTotalsMi(start, now)]);
+    if (!steps) throw new Error('Apple Health refused the steps read.');
 
     const out: DailyStepsWithDate[] = [];
     for (const d = new Date(start); d.getTime() <= today.getTime(); d.setDate(d.getDate() + 1)) {
@@ -468,6 +483,20 @@ export const iosHealthProvider: HealthProvider = {
       return true;
     } catch (e) {
       noteReadFailed('Steps (can read now)', e);
+      return false;
+    }
+  },
+
+  // No decision yet on reading Steps for this copy of Hound (HealthKit's
+  // code 5): a reinstall, or a new iPhone restored from a backup, brings
+  // back Hound's own settings but not Apple Health's answer, so Hound never
+  // asked again (0474; Dec 2026, Dee_Man). True only when asking would
+  // show Apple's sheet; Apple never shows it twice.
+  async needsHealthAsk(): Promise<boolean> {
+    try {
+      const st = await getRequestStatusForAuthorization({ toRead: ['HKQuantityTypeIdentifierStepCount'], toShare: [] });
+      return st === AuthorizationRequestStatus.shouldRequest;
+    } catch {
       return false;
     }
   },
