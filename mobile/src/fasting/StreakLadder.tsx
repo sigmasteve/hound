@@ -39,12 +39,14 @@ export function StreakLadderCard({
   extra,
   fasting,
   onAll,
+  onShare,
 }: {
   me: MyFasting;
   extra: MyStreakExtra | null;
   // On a fast now: "Finish today's fast..."; between fasts: "Start a fast...".
   fasting: boolean;
   onAll: () => void;
+  onShare?: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -64,6 +66,8 @@ export function StreakLadderCard({
         ? `Finish this fast to keep it going`
         : `Fast today to keep it going`;
   const left = next ? next.at - streak : 0;
+  // The last stop passed: shareable any time, not only from its one-time pop-up.
+  const passed = [...stops].reverse().find((s) => s.day <= streak) ?? null;
   return (
     <View style={styles.card}>
       <Pressable onPress={onAll} style={styles.head} accessibilityRole="button" accessibilityLabel={`Your streak: ${streak} days. See every milestone`}>
@@ -75,6 +79,19 @@ export function StreakLadderCard({
           </Text>
           <Text style={styles.small}>{sub}</Text>
         </View>
+        {passed && (
+          <Pressable
+            onPress={() => {
+              onShare?.();
+              void shareStreak(streak, passed.bones, mult);
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Share your ${streak}-day streak`}
+          >
+            <Text style={styles.link}>Share</Text>
+          </Pressable>
+        )}
         <Text style={styles.link}>All ›</Text>
       </Pressable>
       <View style={styles.ladder}>
