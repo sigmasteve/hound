@@ -28,6 +28,8 @@ create table if not exists public.race_chase_config (
   enabled boolean not null default true,
   caught_bones int not null default 25 check (caught_bones between 0 and 1000),
   held_bones int not null default 25 check (held_bones between 0 and 1000),
+  -- The most chase Bones one person gets a day, all their races together.
+  day_cap int not null default 50 check (day_cap between 0 and 5000),
   push_tagged boolean not null default true,
   push_result boolean not null default true,
   updated_at timestamptz not null default now()
@@ -239,6 +241,17 @@ end;
 $$;
 revoke execute on function public.race_chase_tell(uuid) from public, anon, authenticated;
 
+-- Chase Bones already paid to someone for a day, across all their races.
+create or replace function public.race_chase_paid(p_user uuid, p_day date)
+returns int
+language sql stable
+security definer set search_path = public
+as $$
+  select coalesce((select sum(bones_chaser) from public.race_chases where chaser = p_user and day = p_day), 0)::int
+       + coalesce((select sum(bones_target) from public.race_chases where target = p_user and day = p_day), 0)::int;
+$$;
+revoke execute on function public.race_chase_paid(uuid, date) from public, anon, authenticated;
+
 -- Settle a day once it's past noon the next day for both of them.
 create or replace function public.race_chase_settle(p_id uuid)
 returns boolean
@@ -269,6 +282,13 @@ begin
         and not exists (select 1 from public.race_chases o
                         where o.challenge_id = r.challenge_id and o.target = r.target and o.day = r.day and o.bones_target > 0) then
     bt := c.held_bones;
+  end if;
+  -- One day's chase Bones, every race together, stop at day_cap.
+  if bc > 0 then
+    bc := least(bc, greatest(0, c.day_cap - public.race_chase_paid(r.chaser, r.day)));
+  end if;
+  if bt > 0 then
+    bt := least(bt, greatest(0, c.day_cap - public.race_chase_paid(r.target, r.day)));
   end if;
   update public.race_chases
     set chaser_pts = a, target_pts = b, result = res, settled_at = now(), bones_chaser = bc, bones_target = bt
@@ -549,6 +569,7 @@ begin
     enabled = coalesce((p->>'enabled')::boolean, enabled),
     caught_bones = coalesce((p->>'caught_bones')::int, caught_bones),
     held_bones = coalesce((p->>'held_bones')::int, held_bones),
+    day_cap = coalesce((p->>'day_cap')::int, day_cap),
     push_tagged = coalesce((p->>'push_tagged')::boolean, push_tagged),
     push_result = coalesce((p->>'push_result')::boolean, push_result),
     updated_at = now()

@@ -132,7 +132,7 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // Walk Around the World (0402): the pack reached a big country; its page
   // shows the moment.
   if (data.type === 'world' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
-  // The chase in a Most steps race (0469): tagged, caught, held off.
+  // The chase in a Most steps race (0471): tagged, caught, held off.
   if (data.type === 'race_chase' && typeof data.challenge_id === 'string') return () => ['ChallengeDetail', { challengeId: data.challenge_id }];
   // Extended distance (0423): the month's push and the finish open the challenge.
   if (data.type === 'extended' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];

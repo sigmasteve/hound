@@ -1,9 +1,9 @@
--- 0469: the chase in a Most steps race. The day's auto chase is whoever was
+-- 0471: the chase in a Most steps race. The day's auto chase is whoever was
 -- just ahead when it began; a pick is for tomorrow, someone ahead only; the
 -- person tagged sees it; a day settles head to head (caught: Bones to the
 -- chaser; held: Bones to the chased, once a day however many chased them);
 -- participants only; Admin.
-select plan(20);
+select plan(22);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -77,6 +77,13 @@ set local role authenticated;
 select is((public.race_chase_state('00000000-0000-0000-0000-00000000c4a5') -> 'results' -> 0 ->> 'result'), 'caught', 'Your result shows in the race');
 reset role;
 select ok((select count(*) = 1 from public.activity_events where user_id = :'ann' and kind = 'race_chase' and bones_points = 25), 'Caught pays the chaser');
+-- A day's chase Bones stop at day_cap, all races together: Ann has 25 for
+-- that day, so holding off Eve at a cap of 30 pays 5.
+update public.race_chase_config set day_cap = 30 where true;
+insert into public.race_chases (challenge_id, chaser, target, day, auto)
+  values ('00000000-0000-0000-0000-00000000c4a5', :'eve', :'ann', current_date - 2, true);
+select ok(public.race_chase_settle((select id from public.race_chases where chaser = :'eve')), 'Settles');
+select is((select bones_target from public.race_chases where chaser = :'eve'), 5, 'Capped at the day''s limit');
 select ok(not public.race_chase_settle((select id from public.race_chases where chaser = :'ann' and day = current_date)), 'Today doesn''t settle yet');
 select lives_ok($$select public.race_chase_tick()$$, 'The tick runs');
 
@@ -84,7 +91,7 @@ select tests.sign_in(:'ada');
 set local role authenticated;
 select is((select jsonb_build_object('caught', o -> 'caught_7d', 'held', o -> 'held_7d', 'picks', o -> 'picks_ever')
            from public.admin_race_chase_overview() o),
-  jsonb_build_object('caught', 1, 'held', 2, 'picks', 2), 'Admin: caught, held, picks');
+  jsonb_build_object('caught', 1, 'held', 3, 'picks', 2), 'Admin: caught, held, picks');
 reset role;
 
 select * from finish();

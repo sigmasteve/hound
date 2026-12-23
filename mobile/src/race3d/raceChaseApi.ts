@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-// The chase in a Most steps race (0469; Steve, Dec 2026, MR5-MR7 on the
+// The chase in a Most steps race (0471; Steve, Dec 2026, MR5-MR7 on the
 // design canvas): each day you chase one person ahead of you; win the day
 // head to head and you caught them. It replaces the auto-picked rival.
 
@@ -36,7 +36,7 @@ export interface ChaseState {
   record: { caught: number; held: number };
 }
 
-// Null before 0469 has run (the panel falls back to no chase).
+// Null before 0471 has run (the panel falls back to no chase).
 export async function getChaseState(challengeId: string): Promise<ChaseState | null> {
   const { data, error } = await client().rpc('race_chase_state', { p_challenge: challengeId });
   if (error || !data) return null;
@@ -91,7 +91,7 @@ export function noteRaceChase(challengeId: string, kind: ChaseNote): void {
 }
 
 export interface ChaseOverview {
-  config: { enabled: boolean; caught_bones: number; held_bones: number; push_tagged: boolean; push_result: boolean };
+  config: { enabled: boolean; caught_bones: number; held_bones: number; day_cap: number; push_tagged: boolean; push_result: boolean };
   live_races: number;
   picks_7d: number;
   pickers_7d: number;

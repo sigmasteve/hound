@@ -75,7 +75,7 @@ export function StepStoryPanel({
   const [rows, setRows] = useState<DailyRow[] | null>(null);
   const [showYesterday, setShowYesterday] = useState(false);
   const boardKey = board.map((r) => `${r.userId}:${r.totalSteps}`).join(',');
-  // The chase (0469): null before it's on the server, then the old rival.
+  // The chase (0471): null before it's on the server, then the old rival.
   const [chase, setChase] = useState<ChaseState | null>(null);
   const [chaseTick, setChaseTick] = useState(0);
   useEffect(() => {

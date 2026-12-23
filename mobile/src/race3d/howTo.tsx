@@ -2,7 +2,7 @@ import React from 'react';
 import { CameraIcon, CrosshairIcon, FootprintsIcon, LightningIcon, MapTrifoldIcon, TrophyIcon } from 'phosphor-react-native';
 import type { HowToGuide } from '../components/HowToPlay';
 
-// The Most steps race in 3D (0469's chase). Bump `version` when it changes.
+// The Most steps race in 3D (0471's chase). Bump `version` when it changes.
 export const RACE_HOW_TO: HowToGuide = {
   id: 'race3d',
   version: 1,

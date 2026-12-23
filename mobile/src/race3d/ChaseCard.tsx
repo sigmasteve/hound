@@ -7,7 +7,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { pickChase, unpickChase, noteRaceChase, type ChaseState } from './raceChaseApi';
 import { walkMinutes } from './raceTrail';
 
-// The chase (0469, MR5-MR7): who you're chasing today and the day's head to
+// The chase (0471, MR5-MR7): who you're chasing today and the day's head to
 // head, who's chasing you, and tomorrow's pick. Catching someone is winning
 // the day against them; passing them on the board still takes more in total.
 

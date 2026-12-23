@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getChaseOverview, setChaseConfig, type ChaseOverview } from './raceChaseApi';
 
-// Admin → Overview → Games → Move races: the chase (0469): who picked a chase
+// Admin → Overview → Games → Move races: the chase (0471): who picked a chase
 // and who left it to Hound, catches and holds, the Bones, the pushes, the 3D
 // trail's views and its Leader / Whole field pans, and the switches.
 
@@ -48,7 +48,7 @@ export function RaceChaseAdminCard({ onLoaded }: { onLoaded?: (o: ChaseOverview)
     }
   };
 
-  if (err && !o) return <Text style={styles.err}>{err.includes('admin_race_chase_overview') ? 'Run 0469 first.' : err}</Text>;
+  if (err && !o) return <Text style={styles.err}>{err.includes('admin_race_chase_overview') ? 'Run 0471 first.' : err}</Text>;
   if (!o) return <ActivityIndicator color={colors.accent} />;
   const c = o.config;
   const stat = (v: number, l: string) => (
@@ -69,7 +69,7 @@ export function RaceChaseAdminCard({ onLoaded }: { onLoaded?: (o: ChaseOverview)
       />
     </View>
   );
-  const step = (label: string, value: number, key: 'caught_bones' | 'held_bones') => (
+  const step = (label: string, value: number, key: 'caught_bones' | 'held_bones' | 'day_cap') => (
     <View style={styles.row}>
       <Text style={[styles.label, { flex: 1 }]}>{label}</Text>
       <Pressable disabled={busy || value < 5} onPress={() => save({ [key]: value - 5 })} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel={`Less ${label}`}>
@@ -107,6 +107,7 @@ export function RaceChaseAdminCard({ onLoaded }: { onLoaded?: (o: ChaseOverview)
       {sw('Push the result the next day', c.push_result, 'push_result')}
       {step('Bones for a catch', c.caught_bones, 'caught_bones')}
       {step('Bones for holding off', c.held_bones, 'held_bones')}
+      {step('Most chase Bones a person a day, all races', c.day_cap, 'day_cap')}
     </View>
   );
 }
