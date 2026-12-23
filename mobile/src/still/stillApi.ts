@@ -194,6 +194,15 @@ export async function getStillOverview(): Promise<StillOverview> {
   };
 }
 
+// Your music buttons (Just stretch, Breathe, Be still): taps in the last 30
+// days by place and app, and the people who tapped.
+export async function getMusicOverview(): Promise<{ people: number; taps: Record<string, number> }> {
+  const { data, error } = await db().rpc('admin_music_overview');
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as Raw;
+  return { people: num(d.people), taps: (d.taps ?? {}) as Record<string, number> };
+}
+
 export async function setStillConfig(patch: Record<string, number | boolean>): Promise<void> {
   const { error } = await db().rpc('admin_set_still_config', { p: patch });
   if (error) throw new Error(error.message);

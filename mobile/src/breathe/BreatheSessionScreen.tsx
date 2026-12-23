@@ -14,6 +14,7 @@ import { playSound } from '../celebrate/feedback';
 import { speakLine } from '../reps/CoachPieces';
 import { packFunModules } from '../packFun/packFunSensors';
 import { StretchHound, useStretchHoundName } from '../move/StretchHound';
+import { MusicButtons } from '../components/MusicButtons';
 import { clockMS } from '../move/move';
 import {
   BREATHE_TEAL,
@@ -367,6 +368,8 @@ export function BreatheSessionScreen({ track, level, place, onBack }: { track: B
                 <Text style={[styles.small, { textAlign: 'center' }]}>
                   {cardio ? cardio.where : 'Sit or lie down. Not in water or driving.'} {cardio ? 'Let go at the first strong urge, and stop if you feel dizzy.' : `Close your eyes if you like: ${name} chimes each turn.`}
                 </Text>
+                <MusicButtons place="breathe" label="YOUR MUSIC" border={withAlpha(teal, 0.35)} bg={withAlpha(colors.text, 0.04)} ink={colors.text} />
+                <Text style={[styles.small, { textAlign: 'center' }]}>Your music plays under the chime. Turn off Hound’s sounds in Settings to hear only the music and the buzz.</Text>
               </>
             ) : calm ? (
               <>

@@ -5,7 +5,7 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getStillOverview, setStillConfig, type StillOverview } from '../still/stillApi';
+import { getMusicOverview, getStillOverview, setStillConfig, type StillOverview } from '../still/stillApi';
 import { SOUNDS, sessionName } from '../still/sessions';
 
 const PLACE: Record<string, string> = { move: 'Move → Start a session', ring: 'The Move ring' };
@@ -29,6 +29,7 @@ export function BeStillAdminCard({ onLoaded }: { onLoaded?: (d: StillOverview) =
   const [data, setData] = useState<StillOverview | null | undefined>(undefined);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [music, setMusic] = useState<{ people: number; taps: Record<string, number> } | null>(null);
   const onLoadedRef = useRef(onLoaded);
   onLoadedRef.current = onLoaded;
 
@@ -40,6 +41,9 @@ export function BeStillAdminCard({ onLoaded }: { onLoaded?: (d: StillOverview) =
         onLoadedRef.current?.(d);
       })
       .catch(() => setData(null));
+    getMusicOverview()
+      .then(setMusic)
+      .catch(() => setMusic(null));
   }, []);
   useFocusEffect(load);
 
@@ -112,6 +116,17 @@ export function BeStillAdminCard({ onLoaded }: { onLoaded?: (d: StillOverview) =
               ))
             )}
           </View>
+          {music && (
+            <View style={styles.row}>
+              <Text style={styles.label}>Your music buttons, last 30 days ({music.people} people)</Text>
+              {(['stretch', 'breathe', 'still'] as const).map((p) => (
+                <Text key={p} style={styles.line}>
+                  {p === 'stretch' ? 'Just stretch' : p === 'breathe' ? 'Breathe' : 'Be still'}: Spotify {music.taps[`${p}_spotify`] ?? 0} · Apple Music{' '}
+                  {music.taps[`${p}_apple`] ?? 0}
+                </Text>
+              ))}
+            </View>
+          )}
           <View style={styles.row}>
             <Text style={styles.label}>Where they start, last 30 days</Text>
             {places.length === 0 ? (

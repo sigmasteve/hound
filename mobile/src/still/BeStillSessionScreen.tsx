@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { ArrowLeftIcon, MoonStarsIcon, PauseIcon, PlayIcon, SpeakerHighIcon, SpeakerSlashIcon } from 'phosphor-react-native';
 import { HomeButton } from '../components/HomeButton';
+import { MusicButtons } from '../components/MusicButtons';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { font, withAlpha } from '../theme/tokens';
@@ -365,8 +366,9 @@ function Setup({
         {SOUNDS.map((x) => (
           <Chip key={x.id} styles={styles} on={prefs.sound === x.id} label={x.label} onPress={() => pick({ sound: x.id as StillSound })} />
         ))}
-        <Text style={styles.note}>Playing Spotify or Apple Music? Start it first and pick Quiet: it keeps playing.</Text>
+        <Text style={styles.note}>Or your own music: open it, start a playlist, come back. Hound picks Quiet for you.</Text>
       </Group>
+      <MusicButtons place="still" label="YOUR MUSIC" border={NIGHT.faint} bg={NIGHT.card} ink={NIGHT.text} onOpen={() => pick({ sound: 'quiet' })} />
       {soundOnly ? (
         <Group styles={styles} label="For">
           {SOUND_ONLY.map((m) => (
@@ -382,7 +384,7 @@ function Setup({
       )}
       <Text style={styles.note}>
         {CAN_SPEAK ? 'Lock your phone and it plays on. ' : 'Keep Hound open: on this version the sound stops if the phone locks. '}
-        The sound fades out over its last 2 minutes.
+        The sound fades out over its last 2 minutes. Hound’s timer stops only Hound’s sound: your music app’s own sleep timer stops your music.
       </Text>
     </View>
   );
