@@ -60,12 +60,14 @@ export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSid
           onOpenClub={(clubId) => nav.navigate('Club', { clubId })}
           onPlayGame={(fastId, slot) => nav.navigate('FastingGame', { fastId, slot })}
           onOpenGamesBoard={() => nav.navigate('FastingBoard')}
+          onBreathe={() => nav.navigate('BreatheSession', { track: 'calm', level: 1, place: 'fast' })}
         />
       ) : (
         <MoveScreen
           embedded
           onBack={() => nav.popTo('Main', { tab: 'home' })}
           onStartRoutine={(routineId) => nav.navigate('MoveRoutine', { routineId })}
+          onBreathe={(track) => nav.navigate('Breathe', { track, place: 'move' })}
           onStartStrength={(templateId) => nav.navigate('MoveStrength', { templateId })}
           onSnack={() => nav.navigate('MoveSnack', { source: 'self' })}
           onOpenTogether={(packId) => nav.navigate('MoveTogether', { packId })}

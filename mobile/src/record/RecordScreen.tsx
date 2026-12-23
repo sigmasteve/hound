@@ -1,10 +1,12 @@
 import { coolDownFor, routineById, routineMinutes } from '../move/move';
 import { StretchHound, useStretchHoundName } from '../move/StretchHound';
 import { noteStretch } from '../move/stretchApi';
+import { noseCueOn, noseDone, setNoseCue } from '../breathe/breatheApi';
+import { BREATHE_TEAL } from '../breathe/patterns';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BellIcon, BellSlashIcon, BicycleIcon, CheckIcon, LightningIcon, MountainsIcon, PauseCircleIcon, PawPrintIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon } from 'phosphor-react-native';
+import { BellIcon, BellSlashIcon, BicycleIcon, CheckIcon, LightningIcon, MountainsIcon, PauseCircleIcon, PawPrintIcon, PersonSimpleRunIcon, PersonSimpleWalkIcon, WindIcon } from 'phosphor-react-native';
 import { AUTO_PAUSE_DEFAULTS, autoStopSince, getAutoPausePrefs, setAutoPausePref } from './autoPause';
 import { pingsOn, setPingsOn, splitLine } from './pacePings';
 import { Text } from '../components/Text';
@@ -233,6 +235,11 @@ function Recording({
   const [now, setNow] = useState(Date.now());
   const [steps, setSteps] = useState<number | null>(null);
   const houndMark = useRouteHound(56);
+  // Breathe's Nose only (0469): the cue, when it was picked for this one.
+  const [nose, setNose] = useState(false);
+  useEffect(() => {
+    noseCueOn().then(setNose);
+  }, []);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
@@ -369,6 +376,15 @@ function Recording({
             <Text style={[styles.autoChipText, { color: r.autoPause ? colors.green : withAlpha(colors.text, 0.55) }]}>{r.autoPause ? 'Auto-pause on' : 'Auto-pause off'}</Text>
           </Pressable>
         )}
+        {nose && (
+          <View style={[styles.cardRow, { borderWidth: 1, borderColor: withAlpha(BREATHE_TEAL, 0.5), backgroundColor: withAlpha(BREATHE_TEAL, 0.1) }]}>
+            <WindIcon size={22} color={BREATHE_TEAL} weight="bold" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.strong, { color: BREATHE_TEAL }]}>Nose only</Text>
+              <Text style={styles.small}>Breathe in and out through your nose. Slow down until you can.</Text>
+            </View>
+          </View>
+        )}
         {r.lastSplit && (
           <View style={styles.cardRow}>
             {pings ? <BellIcon size={20} color={colors.accentActive} weight="bold" /> : <BellSlashIcon size={20} color={colors.accentActive} weight="bold" />}
@@ -444,6 +460,21 @@ function Summary({ styles, colors, done, onDone, onCoolDown }: P & { done: Finis
   useEffect(() => {
     if (onCoolDown) noteStretch('record_seen', coolId);
   }, [onCoolDown, coolId]);
+  // Breathe's Nose only (0469): a recording with the nose cue counts once.
+  const [nose, setNose] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    noseCueOn().then((on) => {
+      if (!on) return;
+      setNoseCue(false);
+      noseDone(done.sessionId)
+        .then((x) => live && setNose(x.counted ? 'Nose only counted toward Breathe' + (x.bones > 0 ? ` · +${x.bones} Bones` : '') : x.short ? `Nose only counts from ${x.noseMin} minutes` : null))
+        .catch(() => {});
+    });
+    return () => {
+      live = false;
+    };
+  }, [done.sessionId]);
   const km = unitShort() === 'km';
   const splits = mileSplits(done.points, done.segStarts, km ? 1000 : 1609.344);
   const slowest = Math.max(1, ...splits);
@@ -498,6 +529,12 @@ function Summary({ styles, colors, done, onDone, onCoolDown }: P & { done: Finis
             </View>
           )}
         </View>
+        {nose && (
+          <View style={[styles.cardRow, { borderWidth: 1, borderColor: withAlpha(BREATHE_TEAL, 0.45) }]}>
+            <WindIcon size={20} color={BREATHE_TEAL} weight="bold" />
+            <Text style={[styles.body, { flex: 1 }]}>{nose}</Text>
+          </View>
+        )}
         {onCoolDown && cool && (
           <Pressable
             style={[styles.cardRow, { borderWidth: 1, borderColor: withAlpha(colors.amber, 0.4), backgroundColor: withAlpha(colors.amber, 0.1) }]}

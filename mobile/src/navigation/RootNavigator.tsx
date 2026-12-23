@@ -60,6 +60,8 @@ import { MoveScreen } from '../move/MoveScreen';
 import { MoveSnackScreen } from '../move/MoveSnackScreen';
 import { MoveTogetherScreen } from '../move/MoveTogetherScreen';
 import { MoveRoutineScreen } from '../move/MoveRoutineScreen';
+import { BreatheScreen } from '../breathe/BreatheScreen';
+import { BreatheSessionScreen } from '../breathe/BreatheSessionScreen';
 import { MoveStrengthScreen } from '../move/MoveStrengthScreen';
 import { FastingPackScreen } from '../fasting/FastingPackScreen';
 import { GolfPlayScreen } from '../screens/GolfPlayScreen';
@@ -911,6 +913,7 @@ export function RootNavigator() {
                   onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
                   onPlayGame={(fastId, slot) => navigation.navigate('FastingGame', { fastId, slot })}
                   onOpenGamesBoard={() => navigation.navigate('FastingBoard')}
+                  onBreathe={() => navigation.navigate('BreatheSession', { track: 'calm', level: 1, place: 'fast' })}
                 />
               )}
             </Stack.Screen>
@@ -939,6 +942,7 @@ export function RootNavigator() {
                   openStretch={!!route.params?.stretch}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onStartRoutine={(routineId) => navigation.navigate('MoveRoutine', { routineId })}
+                  onBreathe={(track) => navigation.navigate('Breathe', { track, place: 'move' })}
                   onStartStrength={(templateId) => navigation.navigate('MoveStrength', { templateId })}
                   onSnack={() => navigation.navigate('MoveSnack', { source: 'self' })}
                   onOpenTogether={(packId) => navigation.navigate('MoveTogether', { packId })}
@@ -946,6 +950,28 @@ export function RootNavigator() {
                   onReps={() => navigation.navigate('Reps')}
                   onPastRecordings={() => navigation.navigate('Recordings')}
                   onTrain={() => navigation.navigate(cachedRaceState()?.plan ? 'Train' : 'TrainSetup')}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Breathe" options={{ animation: 'slide_from_right' }}>
+              {/* Breathe (0469): Calm and Cardio, five levels each. */}
+              {({ navigation, route }) => (
+                <BreatheScreen
+                  initialTrack={route.params?.track}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onStart={(track, level) => navigation.navigate('BreatheSession', { track, level, place: route.params?.place ?? 'list' })}
+                  onRecord={() => navigation.navigate('Record')}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="BreatheSession" options={{ animation: 'slide_from_bottom', gestureEnabled: false }}>
+              {({ navigation, route }) => (
+                <BreatheSessionScreen
+                  key={`${route.params.track}-${route.params.level}`}
+                  track={route.params.track}
+                  level={route.params.level}
+                  place={route.params.place}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Breathe', { track: route.params.track }))}
                 />
               )}
             </Stack.Screen>

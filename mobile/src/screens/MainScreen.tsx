@@ -125,6 +125,7 @@ export function MainScreen({ route, navigation }: Props) {
         onStreakGo={(to) => {
           if (to === 'record') navigation.navigate('Record');
           else if (to === 'fasting') navigation.navigate('Fasting', undefined);
+          else if (to === 'breathe') navigation.navigate('Breathe', { place: 'streak' });
           else setTab('games');
         }}
       />

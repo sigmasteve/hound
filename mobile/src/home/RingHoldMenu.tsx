@@ -7,6 +7,7 @@ import {
   HourglassMediumIcon,
   PencilSimpleIcon,
   PersonSimpleTaiChiIcon,
+  WindIcon,
   PersonSimpleWalkIcon,
   PlayIcon,
   RankingIcon,
@@ -28,7 +29,7 @@ import type { RingKind } from './YourDayCard';
 // fast, end fast").
 //
 //   Move      Record a walk, run, hike or ride (or Open the recording while
-//             one is going), Count reps, Stretch (Recover, 0468), Log an
+//             one is going), Count reps, Stretch (Recover, 0468), Breathe (0469), Log an
 //             activity, Open Move.
 //   Fasting   End your fast (with a confirm) or Start one on your plan,
 //             Another plan or start time (the Fasting screen), Open Fasting.
@@ -40,6 +41,7 @@ export type RingAction =
   | 'recording'
   | 'reps'
   | 'stretch'
+  | 'breathe'
   | 'log'
   | 'move'
   | 'fast_start'
@@ -75,6 +77,7 @@ export function RingHoldMenu({
         : { label: 'Record a walk, run or ride', sub: 'GPS, with your hound on the route', icon: <PersonSimpleWalkIcon size={19} color={ink} />, onPress: go('record') },
       { label: 'Count reps', sub: 'Your hound counts and coaches', icon: <BarbellIcon size={19} color={ink} />, onPress: go('reps') },
       { label: 'Stretch', sub: 'Recover with your hound, or just stretch', icon: <PersonSimpleTaiChiIcon size={19} color={ink} />, onPress: go('stretch') },
+      { label: 'Breathe', sub: 'Calm, or breath holds for cardio', icon: <WindIcon size={19} color={ink} />, onPress: go('breathe') },
       { label: 'Log an activity', sub: 'A class, a ride, the gym', icon: <PencilSimpleIcon size={18} color={ink} />, onPress: go('log') },
       { label: 'Open Move', icon: <CaretRightIcon size={18} color={ink} />, onPress: go('move') },
     ];

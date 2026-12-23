@@ -28,6 +28,7 @@ const HOW: [string, string][] = [
   ['move', 'Move points'],
   ['game', 'A game'],
   ['fast', 'A fast'],
+  ['calm', 'A breath session'],
   ['freeze', 'A freeze'],
 ];
 
