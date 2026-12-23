@@ -120,6 +120,12 @@ export interface TodayYardProps {
   // The Hound streak not kept yet, in the evening (0458, HS2): the action
   // after a request, before everything else.
   streakRisk?: { title: string; sub: string; label: string; onPress: () => void } | null;
+  // A new hound with no name yet (0483, On7): "Name your hound" is the action
+  // until it's named, after a request.
+  onNameHound?: (() => void) | null;
+  // Its first days, hungry until the first meal (0483, On8): the hound's
+  // action says Feed and goes straight to the Kennel.
+  onFirstMeal?: (() => void) | null;
   // Open a thing: the screen shows its section (day, games, hound, board) or
   // its screen (pair, train). null: it's closed, back to the yard.
   focused: YardKey | null;
@@ -411,6 +417,7 @@ export function TodayYard(p: TodayYardProps) {
         onPress: n.onPress,
       };
     }
+    if (p.onNameHound) return { key: 'name', title: 'Name your hound', sub: `${p.name} is waiting for a name`, label: 'Name it', onPress: p.onNameHound };
     if (p.streakRisk) return { key: 'streak', ...p.streakRisk };
     // Today's paper, until it's read, leads for the day's first two loads of
     // Today (a friend's or a pair request above still wins); after that it
@@ -429,8 +436,10 @@ export function TodayYard(p: TodayYardProps) {
         if (x.status === 'invited') return { key: k, title: pairLine(x), sub: 'Pair streaks', label: 'Open', onPress: () => open('pair') };
         return { key: k, title: pairLine(x), sub: `Pair streak with ${firstName(x.friend.name)} · 🔥 ${x.streak}`, label: 'Record a walk', onPress: p.onRecord };
       }
-      if (k === 'hound' && (p.hungry || forced))
-        return { key: k, title: p.hungry ? `${p.name} is hungry` : `Visit ${p.name}`, sub: 'Feed, play and dress up in the Kennel', label: 'The Kennel', onPress: () => open('hound') };
+      if (k === 'hound' && (p.hungry || !!p.onFirstMeal || forced))
+        return p.onFirstMeal
+          ? { key: k, title: `${p.name} is hungry`, sub: 'Their first meal is on Hound', label: `Feed ${p.name}`, onPress: p.onFirstMeal }
+          : { key: k, title: p.hungry ? `${p.name} is hungry` : `Visit ${p.name}`, sub: 'Feed, play and dress up in the Kennel', label: 'The Kennel', onPress: () => open('hound') };
       if (k === 'board' && p.place && p.people)
         return { key: k, title: `#${p.place} of ${p.people} on the Move board`, sub: p.leagueName ? `${p.leagueName} league` : null, label: 'See it', onPress: () => open('board') };
       if (k === 'day' && forced) return { key: k, title: p.goalsLine, label: 'Your day', onPress: () => open('day') };

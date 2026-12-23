@@ -30,6 +30,7 @@ import { CHALLENGE_TYPES, type ChallengeKind } from '../data/sampleData';
 import { HoundArt } from '../kennel/HoundArt';
 import { EAR_OPTIONS, KENNEL_ITEMS, TAN_SWATCH, type HoundEars } from '../kennel/kennelItems';
 import { buyKennelItem, equipKennelItem, getKennel, setHoundAvatar, setKennel, setKennelLook, type Kennel } from '../kennel/kennelApi';
+import { introAfterSignUp, noteHoundIntro } from '../kennel/houndIntro';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { Image } from 'react-native';
 import { canAddPhoto, checkPhoto, chooseDogPhoto, pickPhoto, type DogLook } from '../dogPhotos/dogPhotos';
@@ -133,13 +134,14 @@ export function SetupWizardScreen({
         setPlan(steps);
         return;
       }
-      const [auth, status, welcome, globals, push, offered] = await Promise.all([
+      const [auth, status, welcome, globals, push, offered, houndLater] = await Promise.all([
         health.getAuthorizationStatus().catch(() => null),
         getOnboardingStatus().catch(() => null),
         getWelcome(),
         listGlobalChallenges().catch(() => [] as GlobalChallenge[]),
         getPushPermission().catch(() => null),
         getWelcomePicks().catch(() => null),
+        resume ? Promise.resolve(false) : introAfterSignUp(),
       ]);
       if (cancelled) return;
       const saved = welcome?.uses ?? [];
@@ -160,7 +162,10 @@ export function SetupWizardScreen({
       if (firstGames || joinable.length > 0) steps.push('jump');
       // Notifications, while the phone hasn't been asked (not on web).
       if (push === 'undetermined') steps.push('push');
-      if (!resume) steps.push('hound');
+      // Meet your hound moved to the first Today and the Kennel (0483, On7-On8):
+      // the hound is your avatar meanwhile, as the page's default was.
+      if (!resume && !houndLater) steps.push('hound');
+      if (houndLater) setHoundAvatar(true).catch(() => {});
       // Apple's private email: a captain's invite went to the real one.
       if (!resume && /@privaterelay\.appleid\.com$/i.test(user?.email ?? '') && (await anyRivalryOpen())) {
         steps.splice(steps.includes('about') ? steps.indexOf('about') + 1 : steps.includes('health') ? 1 : 0, 0, 'team');
@@ -919,7 +924,25 @@ function JumpInStep({
 
 const FREE_COATS = KENNEL_ITEMS.filter((i) => i.slot === 'coat' && i.costBones === 0);
 
-function HoundStep({ styles, last, onNext }: { styles: Styles; last: boolean; onNext: () => void }) {
+function HoundStep({
+  styles,
+  last,
+  onNext,
+  title = 'Meet your hound',
+  body = 'They’re happy when you hit your goals, and grow as you level up. Name them and pick a look.',
+  button,
+  withName = true,
+}: {
+  styles: Styles;
+  last: boolean;
+  onNext: () => void;
+  title?: string;
+  body?: string;
+  // The button's word (the Kennel's first visit says Done).
+  button?: string;
+  // The Kennel's first visit: the name was asked on Today.
+  withName?: boolean;
+}) {
   const { colors } = useTheme();
   const [kennel, setKennelState] = useState<Kennel | null>(null);
   const [name, setName] = useState('');
@@ -993,7 +1016,10 @@ function HoundStep({ styles, last, onNext }: { styles: Styles; last: boolean; on
         await equipKennelItem('coat', coatId);
       }
       if (ears !== kennel.ears || lookRest) await setKennelLook({ ears, ...(lookRest ?? {}) });
-      if (avatarChoice === 'dog' && dog) await chooseDogPhoto(dog.photoId);
+      if (avatarChoice === 'dog' && dog) {
+        await chooseDogPhoto(dog.photoId);
+        if (!withName) noteHoundIntro('photo');
+      }
       else if (asAvatar) await setHoundAvatar(true);
     } catch (e) {
       Alert.alert('Your hound', e instanceof Error ? e.message : 'Some of that didn’t save. You can change it in the Kennel.');
@@ -1005,16 +1031,16 @@ function HoundStep({ styles, last, onNext }: { styles: Styles; last: boolean; on
   return (
     <StepPage
       styles={styles}
-      title="Meet your hound"
-      body="They’re happy when you hit your goals, and grow as you level up. Name them and pick a look."
-      footer={<Button label={saving ? 'Saving…' : last ? 'Go to Today' : 'Next'} variant="primary" block disabled={saving || !kennel} onPress={save} />}
+      title={title}
+      body={body}
+      footer={<Button label={saving ? 'Saving…' : button ?? (last ? 'Go to Today' : 'Next')} variant="primary" block disabled={saving || !kennel} onPress={save} />}
     >
       <View style={styles.houndArt}>
         <HoundArt rank="pup" mood="happy" coatId={coatId} ears={ears} tail={lookRest?.tail} markings={lookRest?.markings} size={130} />
       </View>
       {kennel ? (
         <View style={{ gap: 16, alignSelf: 'stretch' }}>
-          <TextField label="Name" value={name} onChangeText={setName} maxLength={20} autoCorrect={false} />
+          {withName && <TextField label="Name" value={name} onChangeText={setName} maxLength={20} autoCorrect={false} />}
           <View style={{ gap: 8 }}>
             <Text style={styles.panelLabel}>Coat</Text>
             <View style={styles.swatches}>
@@ -1138,6 +1164,31 @@ function HoundStep({ styles, last, onNext }: { styles: Styles; last: boolean; on
         <ActivityIndicator color={colors.accent} />
       )}
     </StepPage>
+  );
+}
+
+// The Kennel's first visit after the first meal (0483, On8): "make <name>
+// yours", the wizard's hound page without the name (asked on Today).
+export function MakeHoundYours({ name, onDone, onSkip }: { name: string; onDone: () => void; onSkip: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.root}>
+      <View style={[styles.header, { justifyContent: 'flex-end' }]}>
+        <Pressable onPress={onSkip} hitSlop={10} accessibilityRole="button">
+          <Text style={styles.skip}>Later</Text>
+        </Pressable>
+      </View>
+      <HoundStep
+        styles={styles}
+        last
+        withName={false}
+        title={`Fed! Now make ${name} yours`}
+        body="Pick a coat and ears, or give them your own dog’s look. You can change it any time here in the Kennel."
+        button="Done"
+        onNext={onDone}
+      />
+    </SafeAreaView>
   );
 }
 

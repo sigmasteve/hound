@@ -1733,6 +1733,26 @@ A level that opens games is noted (`game_level_reached`, a trigger on
 kind). A new game gets a row in `game_levels` (and `DEFAULT_GAME_LEVELS`).
 Tests run with levels off (`_helpers.sql`); 282 turns them on.
 
+## Meeting your hound after sign-up
+
+The welcome wizard no longer names the hound (0483; Steve, Dec 2026, for the
+Jan 1 launch: "This app is called Hound because of the necessity to have a pet
+that you can name"; "I like the On7 and how is asks for the hound's name on the
+first Today", "and On8 as well"; On7-On8 on the design canvas;
+`kennel/houndIntro.ts`). For accounts made since 0483 ran
+(`hound_intro_config.start_after`, `enabled`): the wizard skips Meet your hound
+(`introAfterSignUp`; a server without 0483 keeps the page) and makes the hound
+the avatar quietly; the first Today asks its name (`NameHoundCard` under Your
+day in Classic, the yard's action "Name your hound" opening `NameHoundSheet`;
+Keep Scout keeps it; `hound_intro_name`); for its first `days` (7) the hound is
+hungry until its first meal (Today and the Kennel show `mood` 'hungry', the
+yard's action "Feed <name>" goes straight to the Kennel), which is free there
+(`hound_intro_feed`, give_treat without the Bones), and then that visit opens
+"Fed! Now make <name> yours" (`MakeHoundYours`, the wizard's HoundStep without
+the name; Done or Later, `hound_intro_met`). Admin → Overview → Hound → Meeting
+your hound (`admin_hound_intro_overview`, `admin_set_hound_intro`; taps through
+`note_hound_intro`).
+
 ## Daily play Bones
 
 25 Bones a day for playing Fetch Trail and Bone Pile (0414; Steve, Dec 2026:
