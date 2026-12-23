@@ -64,6 +64,13 @@ function title(r: YearRecap): string {
   return `${r.year} in Hound`;
 }
 
+// What the numbers cover: through yesterday, or the whole year once it's over.
+function throughText(r: YearRecap): string | null {
+  if (!r.through) return null;
+  if (r.through.endsWith('-12-31')) return `All of ${r.year}`;
+  return `Through ${dayText(r.through)}`;
+}
+
 function dayText(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -145,9 +152,10 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
         year: r.year,
         title: title(r),
         since: r.firstYear && r.joined ? `${r.hound.name} and me, on Hound since ${MONTH_NAMES[Number(r.joined.slice(5, 7)) - 1]}` : `${r.hound.name} and me`,
+        through: throughText(r),
         stats: stats.filter((s) => chosen.includes(s.key)),
         months: r.months,
-        line: `My ${r.year} in Hound: ${stats
+        line: `My ${r.year} in Hound${r.through && !r.through.endsWith('-12-31') ? ` (through ${dayText(r.through)})` : ''}: ${stats
           .filter((s) => chosen.includes(s.key))
           .map((s) => `${s.v} ${s.l}`)
           .join(', ')}.`,
@@ -214,6 +222,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
             <XIcon size={18} color={C.text} />
           </Pressable>
         </View>
+        {r && throughText(r) ? <Text style={styles.through}>{throughText(r)}</Text> : null}
       </View>
 
       {!r ? (
@@ -534,6 +543,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', gap: 5 },
   bar: { flex: 1, height: 4, borderRadius: 2 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  through: { fontFamily: font.body, fontSize: 12, color: withAlpha(C.text, 0.6), marginTop: -2 },
   kicker: { fontFamily: font.heading, fontSize: 12.5, letterSpacing: 0.6, color: C.accent400 },
   pageName: { fontSize: 13, color: withAlpha(C.text, 0.6), flexShrink: 1 },
   round: { width: 36, height: 36, borderRadius: 18, backgroundColor: withAlpha(C.text, 0.1), alignItems: 'center', justifyContent: 'center' },

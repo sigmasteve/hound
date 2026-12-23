@@ -67,7 +67,7 @@ export type ShareContent =
     }
   // The year in Hound (0453): the four numbers picked on the recap's last
   // page, and the months as bars.
-  | { kind: 'year'; year: number; title: string; since: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
+  | { kind: 'year'; year: number; title: string; since: string | null; through?: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
 
 // A finished challenge's share (the card's 'challenge' kind).
 export type ChallengeShare = Extract<ShareContent, { kind: 'challenge' }>;
@@ -296,7 +296,11 @@ export function ShareCard({
               <Text style={styles.headline} numberOfLines={1}>
                 {content.title}
               </Text>
-              {content.since ? <Text style={styles.line}>{content.since}</Text> : null}
+              {content.since || content.through ? (
+                <Text style={styles.line} numberOfLines={1}>
+                  {[content.since, content.through].filter(Boolean).join(' · ')}
+                </Text>
+              ) : null}
             </View>
             <View style={styles.yearGrid}>
               {content.stats.slice(0, 4).map((x) => (
