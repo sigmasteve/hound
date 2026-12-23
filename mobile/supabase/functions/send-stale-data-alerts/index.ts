@@ -249,7 +249,7 @@ async function sendStaleSteps(
       .from('device_push_tokens')
       .select('user_id, expo_push_token')
       .in('user_id', pushIds);
-    pushReach = [...new Set((tokenRows ?? []).map((t: { user_id: string }) => t.user_id))];
+    pushReach = [...new Set<string>((tokenRows ?? []).map((t: { user_id: string }) => t.user_id))];
     const bodies = new Map(go.map((r) => [r.user_id, bodyFor(r)]));
     const messages = (tokenRows ?? []).map((t: { user_id: string; expo_push_token: string }) => ({
       to: t.expo_push_token,
