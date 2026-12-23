@@ -62,6 +62,7 @@ import { MoveTogetherScreen } from '../move/MoveTogetherScreen';
 import { MoveRoutineScreen } from '../move/MoveRoutineScreen';
 import { BreatheScreen } from '../breathe/BreatheScreen';
 import { BreatheSessionScreen } from '../breathe/BreatheSessionScreen';
+import { BeStillSessionScreen } from '../still/BeStillSessionScreen';
 import { MoveStrengthScreen } from '../move/MoveStrengthScreen';
 import { FastingPackScreen } from '../fasting/FastingPackScreen';
 import { GolfPlayScreen } from '../screens/GolfPlayScreen';
@@ -940,9 +941,11 @@ export function RootNavigator() {
                 <MoveScreen
                   openLog={!!route.params?.log}
                   openStretch={!!route.params?.stretch}
+                  openStill={!!route.params?.still}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onStartRoutine={(routineId) => navigation.navigate('MoveRoutine', { routineId })}
                   onBreathe={(track) => navigation.navigate('Breathe', { track, place: 'move' })}
+                  onBeStill={(sessionId, sport) => navigation.navigate('BeStillSession', { sessionId, sport, place: route.params?.still ? 'ring' : 'move' })}
                   onStartStrength={(templateId) => navigation.navigate('MoveStrength', { templateId })}
                   onSnack={() => navigation.navigate('MoveSnack', { source: 'self' })}
                   onOpenTogether={(packId) => navigation.navigate('MoveTogether', { packId })}
@@ -972,6 +975,18 @@ export function RootNavigator() {
                   level={route.params.level}
                   place={route.params.place}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Breathe', { track: route.params.track }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="BeStillSession" options={{ animation: 'slide_from_bottom', gestureEnabled: false }}>
+              {/* Be still (0472): wind down and sleep. */}
+              {({ navigation, route }) => (
+                <BeStillSessionScreen
+                  key={route.params.sessionId}
+                  sessionId={route.params.sessionId}
+                  sport={route.params.sport ?? null}
+                  place={route.params.place}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'move' }))}
                 />
               )}
             </Stack.Screen>

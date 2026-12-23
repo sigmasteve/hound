@@ -8,6 +8,7 @@ import {
   PencilSimpleIcon,
   PersonSimpleTaiChiIcon,
   WindIcon,
+  MoonStarsIcon,
   PersonSimpleWalkIcon,
   PlayIcon,
   RankingIcon,
@@ -42,6 +43,7 @@ export type RingAction =
   | 'reps'
   | 'stretch'
   | 'breathe'
+  | 'still'
   | 'log'
   | 'move'
   | 'fast_start'
@@ -78,6 +80,7 @@ export function RingHoldMenu({
       { label: 'Count reps', sub: 'Your hound counts and coaches', icon: <BarbellIcon size={19} color={ink} />, onPress: go('reps') },
       { label: 'Stretch', sub: 'Recover with your hound, or just stretch', icon: <PersonSimpleTaiChiIcon size={19} color={ink} />, onPress: go('stretch') },
       { label: 'Breathe', sub: 'Calm, or breath holds for cardio', icon: <WindIcon size={19} color={ink} />, onPress: go('breathe') },
+      { label: 'Wind down', sub: 'Wind down or sleep with your hound', icon: <MoonStarsIcon size={19} color={ink} />, onPress: go('still') },
       { label: 'Log an activity', sub: 'A class, a ride, the gym', icon: <PencilSimpleIcon size={18} color={ink} />, onPress: go('log') },
       { label: 'Open Move', icon: <CaretRightIcon size={18} color={ink} />, onPress: go('move') },
     ];
