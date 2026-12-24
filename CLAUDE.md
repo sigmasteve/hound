@@ -1731,7 +1731,8 @@ without Hound (Steve): `game.players.made_here`, and with no
 Bones and doesn't count for the Hound streak yet. Admin → Overview → Hound Game, its
 own subtab with the card open (Steve, Dec 2026: "its own pill/tab, not mixed in
 with the other games"; `admin_hg_overview`; a new level is added there,
-`admin_hg_set_level`, no migration).
+under Puzzles, which is what Admin calls levels (Steve: "name it Puzzles"; the
+database and the game keep "level"), `admin_hg_set_level`, no migration).
 
 
 Free play (0487; Steve, Dec 2026: "I like the Free play"): today's puzzle is one
