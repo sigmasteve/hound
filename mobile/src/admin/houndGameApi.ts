@@ -155,3 +155,45 @@ export async function setHoundGameCoins(
   });
   if (error) throw new Error(error.message);
 }
+
+// Walking together (0490): friends see each other's hounds live. Off until
+// switched on here.
+export interface HoundGameLive {
+  enabled: boolean;
+  defaultShow: boolean;
+  players: number;
+  hidden: number;
+  shownByChoice: number;
+  tried: number;
+  liveNow: number;
+  liveToday: number;
+  live7d: number;
+  hid7d: number;
+  withAFriend: number;
+}
+
+// null: the server doesn't have 0490 yet.
+export async function getHoundGameLive(): Promise<HoundGameLive | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data: d, error } = await supabase.rpc('admin_hg_live_overview');
+  if (error || !d) return null;
+  return {
+    enabled: !!d.enabled,
+    defaultShow: !!d.default_show,
+    players: d.players ?? 0,
+    hidden: d.hidden ?? 0,
+    shownByChoice: d.shown_by_choice ?? 0,
+    tried: d.tried ?? 0,
+    liveNow: d.live_now ?? 0,
+    liveToday: d.live_today ?? 0,
+    live7d: d.live_7d ?? 0,
+    hid7d: d.hid_7d ?? 0,
+    withAFriend: d.with_a_friend ?? 0,
+  };
+}
+
+export async function setHoundGameLive(enabled: boolean | null, defaultShow: boolean | null): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_set_live', { p_enabled: enabled, p_default_show: defaultShow });
+  if (error) throw new Error(error.message);
+}
