@@ -59,7 +59,8 @@ now, and how. Build it in the same PR as the feature:
   detail, like `GoalsAdminCard` and `WaterAdminCard`. Overview has
   subtabs; put the fold in the one it belongs to: Status (Needs you,
   engagement, versions, maintenance, pushes, the Watch, holiday themes),
-  Games (challenges, the games, sports bonuses, sponsors), Fitness (goals,
+  Games (challenges, the games, sports bonuses, sponsors), Hound Game (the
+  separate app's card, open, not a fold), Fitness (goals,
   water, logged workouts, Pack Activities, clubs) or Hound (the Kennel's
   walks, garden, growth, care, the house, together, dog photos, the shop).
 
@@ -1727,9 +1728,11 @@ accounts out) and `hg_friends`. For the rest it reads what Hound has:
 Changing any of those changes the game too. Someone can sign up in the game
 without Hound (Steve): `game.players.made_here`, and with no
 `profiles.last_active_at` `email_plan` sends them no daily emails. It pays no
-Bones and doesn't count for the Hound streak yet. Admin → Overview → Games → The
-hound game (`admin_hg_overview`; a new level is added there,
-`admin_hg_set_level`, no migration).
+Bones and doesn't count for the Hound streak yet. Admin → Overview → Hound Game, its
+own subtab with the card open (Steve, Dec 2026: "its own pill/tab, not mixed in
+with the other games"; `admin_hg_overview`; a new level is added there,
+under Puzzles, which is what Admin calls levels (Steve: "name it Puzzles"; the
+database and the game keep "level"), `admin_hg_set_level`, no migration).
 
 
 Free play (0487; Steve, Dec 2026: "I like the Free play"): today's puzzle is one
@@ -1740,7 +1743,7 @@ Friends; `hg_levels`' `best_free`). 'day' and 'all' stay today's puzzle only.
 
 Paw Coins (0488; Steve, Dec 2026: game time "actually Paw Coins should be
 rewarded ... Not things that actual money purchasing bones can buy", then "Yes,
-Free play included"): off until Admin → The hound game → Paw Coins turns it on
+Free play included"): off until Admin → Overview → Hound Game → Paw Coins turns it on
 (`game.coin_config`, `admin_hg_set_coins`, `admin_hg_coins_overview`). A won
 run pays into the Prize Counter's wallet (0243, `paw_wallet_log.source`
 'hound_game'): `daily_pts` (15) for the first win of each level's deal a day,

@@ -121,7 +121,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
       </Card>
       <CoinsSection />
       <Card style={{ gap: 8 }} elevated={false}>
-        <Text style={text.h4}>Levels</Text>
+        <Text style={text.h4}>Puzzles</Text>
         {data.levels.map((l) => (
           <Pressable key={l.id} style={styles.row} onPress={() => setDraft(draftOf(l))} accessibilityRole="button" accessibilityLabel={`Change ${l.name}`}>
             <View style={{ flex: 1 }}>
@@ -142,7 +142,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
         ))}
         {!draft && (
           <Button
-            label="Add a level"
+            label="Add a puzzle"
             small
             onPress={() =>
               setDraft({ id: '', name: '', sort: String(data.levels.length + 1), moves: '', maxScore: '25000', minSeconds: '8', seed: '', enabled: true, isNew: true })
@@ -152,7 +152,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
       </Card>
       {draft && (
         <Card style={{ gap: 8 }} elevated={false}>
-          <Text style={text.h4}>{draft.isNew ? 'New level' : draft.name}</Text>
+          <Text style={text.h4}>{draft.isNew ? 'New puzzle' : draft.name}</Text>
           {FIELDS.filter((f) => f.key !== 'id' || draft.isNew).map((f) => (
             <View key={f.key} style={styles.row}>
               <Text style={[styles.statK, { flex: 1 }]}>{f.label}</Text>
@@ -191,12 +191,12 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
 // Paw Coins from the game (0488): off until switched on here. They go into the
 // Prize Counter's wallet, never Bones.
 const COIN_FIELDS: { key: keyof Omit<CoinDraft, 'enabled'>; label: string }[] = [
-  { key: 'dailyPts', label: 'First win of each level’s deal, a day' },
+  { key: 'dailyPts', label: 'First win of each puzzle’s deal, a day' },
   { key: 'freePts', label: 'Each Free play win' },
   { key: 'findPts', label: 'Each find' },
   { key: 'findsDay', label: 'Finds that pay, a day' },
   { key: 'dayCap', label: 'Most in a day (all of the above)' },
-  { key: 'firstPts', label: 'A level’s first win ever (on top of the day’s most)' },
+  { key: 'firstPts', label: 'A puzzle’s first win ever (on top of the day’s most)' },
 ];
 
 interface CoinDraft {

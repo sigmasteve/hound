@@ -208,7 +208,6 @@ import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { BonePileAdminCard } from '../components/BonePileAdminCard';
 import { PupUpAdminCard } from '../pupUp/PupUpAdminCard';
 import { HoundGameAdminCard } from '../components/HoundGameAdminCard';
-import { houndGameSummary } from '../admin/houndGameApi';
 import { DailySniffAdminCard, sniffSummary } from '../dailySniff/DailySniffAdminCard';
 import { pupSummary } from '../pupUp/pupApi';
 import { HoundIntroAdminCard, houndIntroSummary } from '../components/HoundIntroAdminCard';
@@ -318,9 +317,11 @@ import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIc
 type AdminTab = 'overview' | 'people' | 'publish' | 'social' | 'bones';
 const ADMIN_TABS: AdminTab[] = ['overview', 'people', 'publish', 'social', 'bones'];
 // Overview's own tabs, so its folds aren't one long list: the app's
-// health first, then the games, fitness and the hound.
-type OverviewTab = 'status' | 'games' | 'fitness' | 'hound';
-const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound'];
+// health first, then the games, fitness and the hound. The hound game (the
+// separate app) has its own (Steve, Dec 2026: "I need 'The Hound Game' to be
+// it's own pill/tab, not mixed in with the other games").
+type OverviewTab = 'status' | 'games' | 'fitness' | 'hound' | 'hgame';
+const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound', 'hgame'];
 const OVERVIEW_TAB_KEY = 'hound:admin-overview-tab';
 // Publish's own tabs, like Overview's (Steve, Dec 2026: "make this cleaner
 // ... create sub-tabs for challenges, sponsors, etc."), kept on the phone.
@@ -336,7 +337,7 @@ const TAB_KEY = 'admin:tab';
 // every fold, which AdminGrid finds by its title and line, the cards and
 // sections that aren't folds, by name and a few words, each opening its tab.
 const TAB_LABEL: Record<AdminTab, string> = { overview: 'Overview', people: 'People', publish: 'Publish', social: 'Social', bones: 'Bones' };
-const OVERVIEW_LABEL: Record<OverviewTab, string> = { status: 'Status', games: 'Games', fitness: 'Fitness', hound: 'Hound' };
+const OVERVIEW_LABEL: Record<OverviewTab, string> = { status: 'Status', games: 'Games', fitness: 'Fitness', hound: 'Hound', hgame: 'Hound Game' };
 const PUBLISH_LABEL: Record<PublishTab, string> = {
   challenges: 'Challenges',
   sponsors: 'Sponsors',
@@ -356,6 +357,7 @@ const SEARCH_PLACES: SearchPlace[] = [
   { label: 'Globals in the yard', words: 'featured driveway prop today', tab: 'publish', publish: 'challenges' },
   { label: 'Chase labels', words: 'hunt chaser fox out zombie', tab: 'publish', publish: 'challenges' },
   { label: 'Sponsors', words: 'campaign put on game report price', tab: 'publish', publish: 'sponsors' },
+  { label: 'The Hound Game', words: 'hound-game separate app puzzle bridge match level leaderboard paw coins free play', tab: 'overview', overview: 'hgame' },
   { label: 'Daily reasons to open Hound', words: 'move board check-in collect pushes', tab: 'publish', publish: 'daily' },
   { label: "Today as your hound's yard", words: 'yard customize today tour switch', tab: 'publish', publish: 'daily' },
   { label: 'The Daily Sniff', words: 'quiz trivia questions papers drafts', tab: 'publish', publish: 'quiz' },
@@ -556,7 +558,6 @@ export function AdminScreen({
   const [fetchLine, setFetchLine] = useState<string | null>(null);
   const [boneLine, setBoneLine] = useState<string | null>(null);
   const [pupLine, setPupLine] = useState<string | null>(null);
-  const [houndGameLine, setHoundGameLine] = useState<string | null>(null);
   const [sniffLine, setSniffLine] = useState<string | null>(null);
   const [dailyPlayLine, setDailyPlayLine] = useState<string | null>(null);
   const [houndIntroLine, setHoundIntroLine] = useState<string | null>(null);
@@ -1893,6 +1894,7 @@ export function AdminScreen({
                     { id: 'games', label: 'Games' },
                     { id: 'fitness', label: 'Fitness' },
                     { id: 'hound', label: 'Hound' },
+                    { id: 'hgame', label: 'Hound Game' },
                   ]}
                   value={overviewTab}
                   onChange={chooseOverviewTab}
@@ -2127,9 +2129,6 @@ export function AdminScreen({
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="The hound game" summary={houndGameLine ?? 'The separate game: who plays, who signed up there, its levels'} words="hound-game puzzle bridge match level leaderboard">
-                    <HoundGameAdminCard onLoaded={(o) => setHoundGameLine(houndGameSummary(o))} />
-                  </AdminFold>
                   <AdminFold title="Move races: the chase" summary={chaseLine ?? 'Most steps races in 3D: who picked a chase, catches, holds, Bones'} words="steps race rival tag chase 3D trail">
                     <RaceChaseAdminCard onLoaded={(o) => setChaseLine(chaseSummary(o))} />
                   </AdminFold>
@@ -2322,6 +2321,9 @@ export function AdminScreen({
                   </AdminFold>
                   </AdminGrid>
                 )}
+                {/* The hound game, the separate app: its own subtab, the card open
+                    (players, Paw Coins, levels). Search finds it by SEARCH_PLACES. */}
+                {!searching && overviewTab === 'hgame' && <HoundGameAdminCard />}
               </>
             )}
 
