@@ -9,12 +9,15 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
   getHoundGameCoins,
   getHoundGameLive,
+  getHoundGameValley,
   getHoundGameOverview,
   setHoundGameCoins,
   setHoundGameLive,
+  setHoundGameValley,
   setHoundGameLevel,
   type HoundGameCoins,
   type HoundGameLive,
+  type HoundGameValley,
   type HoundGameLevel,
   type HoundGameOverview,
 } from '../admin/houndGameApi';
@@ -124,6 +127,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
       </Card>
       <CoinsSection />
       <LiveSection />
+      <ValleySection />
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Puzzles</Text>
         {data.levels.map((l) => (
@@ -394,6 +398,82 @@ function LiveSection() {
         <View key={key} style={styles.stat}>
           <Text style={styles.statK}>{key}</Text>
           <Text style={styles.statV}>{v}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+// Valley level (0494): the game's own level from its progress (puzzles won,
+// places, builds, keepsakes), sending Hound XP once a level while it's on.
+function ValleySection() {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [v, setV] = useState<HoundGameValley | null | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(() => {
+    getHoundGameValley()
+      .then(setV)
+      .catch(() => setV(null));
+  }, []);
+  useFocusEffect(load);
+
+  if (v === undefined) return null;
+  if (!v) {
+    return (
+      <Card style={{ gap: 6 }} elevated={false}>
+        <Text style={text.h4}>Valley level</Text>
+        <Text style={styles.note}>Not on this server yet (run 0494).</Text>
+      </Card>
+    );
+  }
+
+  const save = async (on: boolean) => {
+    setSaving(true);
+    try {
+      await setHoundGameValley(on, null);
+      load();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pts = Object.entries(v.points7d)
+    .map(([k, n]) => `${k.replace('_', ' ')} ${n}`)
+    .join(' · ');
+  const stats: [string, string][] = [
+    ['Players with a Valley level', `${v.players}`],
+    ['Top · average level', `${v.topLevel} · ${v.avgLevel}`],
+    ['XP sent to Hound (7 days · ever)', `${v.xpSent7d.toLocaleString()} · ${v.xpSent.toLocaleString()}`],
+    ['People sent XP this week', `${v.peopleSent7d}`],
+    ['Points this week', pts || 'none'],
+    ['Ids on the list (on)', `${v.ids.length} (${v.ids.filter((i) => i.enabled).length})`],
+  ];
+
+  return (
+    <Card style={{ gap: 8 }} elevated={false}>
+      <Text style={text.h4}>Valley level</Text>
+      <View style={styles.row}>
+        <Text style={[styles.statK, { flex: 1 }]}>Send Hound {v.xpPerLevel} XP × each Valley level reached</Text>
+        <Switch
+          value={v.xpEnabled}
+          disabled={saving}
+          onValueChange={(on) => void save(on)}
+          trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+          ios_backgroundColor={withAlpha(colors.text, 0.3)}
+        />
+      </View>
+      <Text style={styles.note}>
+        Levels reached while it’s off send nothing, then or later. Extras stop at {v.dailyCap} points a day, new places
+        and builds at {v.marksCap}.
+      </Text>
+      {stats.map(([key, val]) => (
+        <View key={key} style={styles.stat}>
+          <Text style={styles.statK}>{key}</Text>
+          <Text style={styles.statV}>{val}</Text>
         </View>
       ))}
     </Card>
