@@ -8,10 +8,13 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
   getHoundGameCoins,
+  getHoundGameLive,
   getHoundGameOverview,
   setHoundGameCoins,
+  setHoundGameLive,
   setHoundGameLevel,
   type HoundGameCoins,
+  type HoundGameLive,
   type HoundGameLevel,
   type HoundGameOverview,
 } from '../admin/houndGameApi';
@@ -120,6 +123,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
         ))}
       </Card>
       <CoinsSection />
+      <LiveSection />
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Puzzles</Text>
         {data.levels.map((l) => (
@@ -313,6 +317,85 @@ function CoinsSection() {
         </View>
       ))}
       {changed && <Button label={saving ? 'Saving…' : 'Save the numbers'} small disabled={saving} onPress={() => void save(draft)} />}
+    </Card>
+  );
+}
+
+// Walking together (0490): friends' hounds walk round the game live. Only real
+// friends (never the automatic first friend), neither blocking, both showing.
+function LiveSection() {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [live, setLive] = useState<HoundGameLive | null | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(() => {
+    getHoundGameLive()
+      .then(setLive)
+      .catch(() => setLive(null));
+  }, []);
+  useFocusEffect(load);
+
+  if (live === undefined) return null;
+  if (!live) {
+    return (
+      <Card style={{ gap: 6 }} elevated={false}>
+        <Text style={text.h4}>Walking together</Text>
+        <Text style={styles.note}>Not on this server yet (run 0490).</Text>
+      </Card>
+    );
+  }
+
+  const save = async (enabled: boolean | null, defaultShow: boolean | null) => {
+    setSaving(true);
+    try {
+      await setHoundGameLive(enabled, defaultShow);
+      load();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const stats: [string, string][] = [
+    ['Walking now · today · 7 days', `${live.liveNow} · ${live.liveToday} · ${live.live7d}`],
+    ['Ever walked with friends', `${live.tried} of ${live.players}`],
+    ['Have a friend they can see', `${live.withAFriend}`],
+    ['Hidden · hid this week', `${live.hidden} · ${live.hid7d}`],
+    ['Chose to show', `${live.shownByChoice}`],
+  ];
+  const sw = (value: boolean, onChange: (v: boolean) => void) => (
+    <Switch
+      value={value}
+      disabled={saving}
+      onValueChange={onChange}
+      trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+      ios_backgroundColor={withAlpha(colors.text, 0.3)}
+    />
+  );
+
+  return (
+    <Card style={{ gap: 8 }} elevated={false}>
+      <Text style={text.h4}>Walking together</Text>
+      <View style={styles.row}>
+        <Text style={[styles.statK, { flex: 1 }]}>Friends see each other’s hounds live</Text>
+        {sw(live.enabled, (v) => void save(v, null))}
+      </View>
+      <View style={styles.row}>
+        <Text style={[styles.statK, { flex: 1 }]}>A new player shows to friends until they hide</Text>
+        {sw(live.defaultShow, (v) => void save(null, v))}
+      </View>
+      <Text style={styles.note}>
+        Real friends only, never the automatic first friend or anyone blocked. Only where a hound is in the game, no
+        words and no real-world place.
+      </Text>
+      {stats.map(([key, v]) => (
+        <View key={key} style={styles.stat}>
+          <Text style={styles.statK}>{key}</Text>
+          <Text style={styles.statV}>{v}</Text>
+        </View>
+      ))}
     </Card>
   );
 }
