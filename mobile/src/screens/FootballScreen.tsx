@@ -32,6 +32,9 @@ import {
 } from '../football3d/rules';
 import type { PpkOut, PpkShot, PpkSponsor, PpkView } from '../football3d/ppkWorld';
 import type { Ppk3DProps } from '../football3d/Ppk3D';
+import type { Breakaway3DProps } from '../breakaway/Breakaway3D';
+import { getKennel, type Kennel } from '../kennel/kennelApi';
+import { houndLookOf } from '../fetchTrail/houndLook';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -39,7 +42,7 @@ import { useHealthProvider } from '../health/HealthContext';
 import { useStepsWord } from '../challenges/stepsWord';
 import { buzz } from '../celebrate/feedback';
 import { perspective, sizeAt } from '../components/perspective';
-import { FieldArt, Football, Hound, Official, THEM, at, flight, type FieldView } from '../components/football/FootballArt';
+import { FieldArt, Football, Hound, ME, Official, THEM, at, flight, type FieldView } from '../components/football/FootballArt';
 import { SpinSlider, spinWord } from '../components/football/SpinSlider';
 import { APPROACH_S, POST_AFTER_S, kickBallAt, kickFrame, kickPath, type KickOutcome } from '../components/football/kickPlay';
 import { AFTER_CATCH_S, passFrame, routeLine, type PassOutcome } from '../components/football/passPlay';
@@ -94,6 +97,19 @@ function field3D() {
     return null;
   }
   return Field3D;
+}
+
+// The Run tab in 3D: Breakaway's stadium (Breakaway3D), the same lazy load.
+let Run3D: React.ComponentType<Breakaway3DProps> | null = null;
+function run3D() {
+  if (!HAS_3D) return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    if (!Run3D) Run3D = require('../breakaway/Breakaway3D').Breakaway3D as React.ComponentType<Breakaway3DProps>;
+  } catch {
+    return null;
+  }
+  return Run3D;
 }
 
 // The game's sponsor (the 'football' surface) as the shared sponsor code
@@ -206,6 +222,14 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   const F3D = in3D ? field3D() : null;
   const swipe = !!F3D && withMode === 'swipe';
   const [golfer] = useGolfer();
+  // The Run tab's runner, when it's your hound: its Kennel look.
+  const [kennel, setKennel] = useState<Kennel | null>(null);
+  useEffect(() => {
+    if (!HAS_3D) return;
+    getKennel()
+      .then(setKennel)
+      .catch(() => {});
+  }, []);
   const [boardOpen, setBoardOpen] = useState(false);
   const howTo = useHowToPlay(PPK_HOW_TO);
   // The sponsor (0482) and a word when a visit gives a try.
@@ -571,6 +595,8 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
   const allDone = s.events.filter((e): e is KickEvent => e !== 'run').every((e) => triesLeft(s, e) <= 0);
   // Who kicks: the golfer pick's man or woman (a hound pick plays a man).
   const look = { jersey: colors.accent, style: golfer.kind === 'woman' ? ('woman' as const) : ('man' as const), tone: golfer.tone };
+  const hl = houndLookOf(kennel);
+  const runLook = { coat: hl.coat, jersey: ME, hound: hl };
   const sponsor3D: PpkSponsor | null = sponsor
     ? { name: sponsor.name, color: sponsor.color, sign: sponsor.sign, posts: on('posts'), endzone: on('endzone'), screen: on('screen'), stand: on('stand'), box: on('box') }
     : null;
@@ -589,7 +615,7 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <Header styles={styles} colors={colors} title="Punt, Pass & Kick" onBack={onBack} toggle={HAS_3D && tab !== 'run' ? { on: in3D, flip: flip3D } : undefined} />
+      <Header styles={styles} colors={colors} title="Punt, Pass & Kick" onBack={onBack} toggle={HAS_3D ? { on: in3D, flip: flip3D } : undefined} />
       {sponsor && on('chip') ? (
         <Pressable onPress={() => void visit('chip')} style={styles.presented} accessibilityRole="link" accessibilityLabel={`Presented by ${sponsor.name}`}>
           <View style={[styles.dot, { backgroundColor: sponsor.color }]} />
@@ -648,6 +674,9 @@ export function FootballScreen({ challengeId, onBack }: { challengeId: string; o
               runNo={s.run.runNo}
               runsLeft={runsLeft(s)}
               onDone={(inputs) => onRunDone(inputs)}
+              Three={in3D ? run3D() : null}
+              look={runLook}
+              golfer={golfer}
             />
             </View>
           ) : (
