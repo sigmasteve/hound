@@ -24,6 +24,11 @@ import {
   type RunState,
   type RunTackler,
 } from '../../challenges/breakaway';
+import type { BkView } from '../../breakaway/useBkRun';
+import { asBkView } from '../../breakaway/ppkRunView';
+import type { Breakaway3DProps } from '../../breakaway/Breakaway3D';
+import type { BkLook } from '../../breakaway/bkWorld';
+import type { GolferPref } from '../../three/golferPref';
 
 // Breakaway's run (the "Run" event of Punt, Pass & Kick): your hound takes
 // the kickoff at its own 30 and runs at the day's 12 tacklers, seen from
@@ -47,6 +52,7 @@ const laneX = (lane: number) => (lane + 0.5) / LANES;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 type Phase = 'ready' | 'run' | 'over';
+// In 3D, Breakaway's stadium draws this run (breakaway/ppkRunView.ts).
 
 export function BreakawayRun({
   field,
@@ -57,6 +63,9 @@ export function BreakawayRun({
   runsLeft,
   onDone,
   disabled = false,
+  Three = null,
+  look,
+  golfer,
 }: {
   field: BreakawayField;
   juice: number;
@@ -69,6 +78,11 @@ export function BreakawayRun({
   // what the phone made of them.
   onDone: (inputs: BreakawayInput[], local: BreakawayResult) => void;
   disabled?: boolean;
+  // The 3D field (Breakaway3D, loaded by the screen on a 1.3.0 build), the
+  // hound's look and who runs it back (the golfer pick); 2D without it.
+  Three?: React.ComponentType<Breakaway3DProps> | null;
+  look?: BkLook;
+  golfer?: GolferPref;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -198,6 +212,14 @@ export function BreakawayRun({
     [],
   );
 
+  // What the 3D world reads every frame: this run in its view's shape.
+  const live = useRef({ phase, posNow });
+  live.current = { phase, posNow };
+  const view3D = useCallback(
+    (): BkView => asBkView(run.current, inputs.current, live.current.phase, live.current.posNow(), shownLane.current, breakAt.current, endAt.current),
+    [],
+  );
+
   const s = run.current;
   const pos = posNow();
   const pending = applyInputs(s, s.y, inputs.current);
@@ -244,7 +266,10 @@ export function BreakawayRun({
       </View>
 
       <View style={styles.field} onLayout={onLayout} {...pan.panHandlers}>
-        {size.w > 0 && size.h > 0 && (
+        {size.w > 0 && size.h > 0 && Three && look && (
+          <Three w={size.w} h={size.h} look={look} golfer={golfer} view={view3D} />
+        )}
+        {size.w > 0 && size.h > 0 && !(Three && look) && (
           <RunScene
             w={size.w}
             h={size.h}
@@ -582,3 +607,4 @@ function makeStyles(colors: Palette) {
     underText: { fontSize: 12, color: withAlpha(colors.text, 0.65) },
   });
 }
+

@@ -805,6 +805,10 @@ export class BkWorld {
 
     // The blockers: out in front in their lanes, holding up at the next
     // tackler in their lane; once one makes his block he stays with it.
+    // A field with none (Punt, Pass & Kick's run) draws none.
+    this.blockers.forEach((o, i) => {
+      if (i >= s.blockers.length) o.g.visible = false;
+    });
     s.blockers.forEach((b, i) => {
       const o = this.blockers[i];
       if (!o) return;

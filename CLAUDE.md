@@ -833,7 +833,10 @@ more interaction and maybe 3D ... I like the swiping of the dunk contest and
 the 3pt shootout"; "Swipe as the default. Passing read the field and throw.
 Sponsor on the posts and other places"; PK1-PK7 on the design canvas): on a
 1.3.0 build (`HAS_3D`) by default, a 3D switch in the header kept on the
-phone (`hound.ppk.3d`), 2D before; the Breakaway tab is unchanged.
+phone (`hound.ppk.3d`), 2D before; the Run tab (Breakaway) plays in
+Breakaway's own 3D stadium, its engine and controls unchanged
+(`breakaway/ppkRunView.ts` hands bkWorld the run with no blockers, bottles
+or divers).
 `football3d/ppkWorld.ts` (plain three.js behind `Ppk3D.tsx`'s lazy require,
 mounted only while focused and active) is a light stadium: one live figure
 (who kicks is the golfer pick's man or woman; a hound pick plays a man), the
