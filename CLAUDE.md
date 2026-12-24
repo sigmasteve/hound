@@ -1729,6 +1729,13 @@ Bones and doesn't count for the Hound streak yet. Admin → Overview → Games �
 hound game (`admin_hg_overview`; a new level is added there,
 `admin_hg_set_level`, no migration).
 
+
+Free play (0487; Steve, Dec 2026: "I like the Free play"): today's puzzle is one
+deal for everyone, and every reshuffled round goes to its own board instead
+(`hg_submit_free`, `hg_submit_score`'s parameters with any deal;
+`game.scores.free`), each person's best ever (`hg_board`'s period 'free', Top or
+Friends; `hg_levels`' `best_free`). 'day' and 'all' stay today's puzzle only.
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
