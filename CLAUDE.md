@@ -1706,6 +1706,26 @@ habit"). All `sniff_config`, Admin's; `enabled` is on.
   question, the numbers) and Overview → Hound → The Daily Sniff
   (`admin_sniff_overview`). How to play is `dailySniff/howTo.tsx`.
 
+## The hound game
+
+A separate app (`sigmasteve/hound-game`; Steve, Dec 2026) that signs in with the
+same Hound account; its own project never changes this repo, so its server side
+is built here (0486). Its tables are in the `game` schema, which the API doesn't
+serve; the game calls `hg_hello` (after sign-in: whether the account was made in
+the game, the hound's name and whether to ask for one, set with
+`hound_intro_name`), `hg_levels` (each level with the seed everyone is dealt
+today), `hg_submit_score` (refused past the level's highest score, fewest
+seconds or moves, or on another deal; a run id sent twice counts once; 200 a
+day), `hg_board` (Top or Friends, a day or all time, `board_name`'s names, test
+accounts out) and `hg_friends`. For the rest it reads what Hound has:
+`my_kennel`, `my_yard` (`spots.house`), `friend_kennel`, `my_move_history`.
+Changing any of those changes the game too. Someone can sign up in the game
+without Hound (Steve): `game.players.made_here`, and with no
+`profiles.last_active_at` `email_plan` sends them no daily emails. It pays no
+Bones and doesn't count for the Hound streak yet. Admin → Overview → Games → The
+hound game (`admin_hg_overview`; a new level is added there,
+`admin_hg_set_level`, no migration).
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
