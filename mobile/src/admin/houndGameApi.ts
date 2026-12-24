@@ -197,3 +197,47 @@ export async function setHoundGameLive(enabled: boolean | null, defaultShow: boo
   const { error } = await supabase.rpc('admin_hg_set_live', { p_enabled: enabled, p_default_show: defaultShow });
   if (error) throw new Error(error.message);
 }
+
+// Valley level (0494): the game's own level, sending Hound 5 x the level in
+// XP once a level. Sending is off until switched on here.
+export interface HoundGameValley {
+  xpEnabled: boolean;
+  xpPerLevel: number;
+  dailyCap: number;
+  marksCap: number;
+  players: number;
+  topLevel: number;
+  avgLevel: number;
+  xpSent: number;
+  xpSent7d: number;
+  peopleSent7d: number;
+  points7d: Record<string, number>;
+  ids: { kind: string; id: string; enabled: boolean }[];
+}
+
+// null: the server doesn't have 0494 yet.
+export async function getHoundGameValley(): Promise<HoundGameValley | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data: d, error } = await supabase.rpc('admin_hg_valley_overview');
+  if (error || !d) return null;
+  return {
+    xpEnabled: !!d.xp_enabled,
+    xpPerLevel: d.xp_per_level ?? 5,
+    dailyCap: d.daily_cap ?? 0,
+    marksCap: d.marks_cap ?? 0,
+    players: d.players_with_level ?? 0,
+    topLevel: d.top_level ?? 0,
+    avgLevel: Number(d.avg_level ?? 0),
+    xpSent: d.xp_sent ?? 0,
+    xpSent7d: d.xp_sent_7d ?? 0,
+    peopleSent7d: d.people_sent_7d ?? 0,
+    points7d: d.points_7d ?? {},
+    ids: Array.isArray(d.ids) ? d.ids : [],
+  };
+}
+
+export async function setHoundGameValley(xpEnabled: boolean | null, xpPerLevel: number | null): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_set_valley', { p_xp_enabled: xpEnabled, p_xp_per_level: xpPerLevel });
+  if (error) throw new Error(error.message);
+}
