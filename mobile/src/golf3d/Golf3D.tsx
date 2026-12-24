@@ -8,6 +8,7 @@ import type { GolfCourseId } from '../challenges/golf';
 import type { GolfFlight, GolfWeather } from '../components/GolfHole';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { GolferPref } from '../three/golferPref';
+import { useGlLive } from '../three/useGlLive';
 
 // Golf in 3D: React Three Fiber around golfWorld.ts. It takes GolfHole's
 // props as they are (GolfPlayScreen swaps one for the other), so the
@@ -76,9 +77,11 @@ export function Golf3D(props: Golf3DProps) {
     holed: !!props.holed,
     aiming: !!props.aiming,
   };
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ height: h, backgroundColor: world.sky }} pointerEvents="none" onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))}>
-      {w > 0 && (
+      {w > 0 && live && (
         <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 52, near: 0.1, far: 1200, position: [0, 3.4, -7] }}>
           <Scene world={world} view={view} w={w} h={h} />
         </Canvas>

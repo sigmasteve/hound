@@ -7,6 +7,7 @@ import { FOV_3D, restPose, type RangeLevel } from './rangeGeom';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { RangeTarget } from './rangeApi';
 import type { GolferPref } from '../three/golferPref';
+import { useGlLive } from '../three/useGlLive';
 
 // Hound Range in 3D: React Three Fiber around rangeWorld.ts. Loaded by a lazy
 // require behind HAS_3D (1.3.0), like Ramp Roll and Kennel Lanes, so 1.2.0
@@ -38,11 +39,15 @@ export function Range3D({ w, h, look, targets, sponsor, level, golfer, view }: R
   viewRef.current = view;
   useEffect(() => () => world.dispose(), [world]);
   world.setGolfer(golfer);
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: FOV_3D, near: 0.1, far: 700, position: restPose(level).pos }}>
-        <Scene world={world} view={viewRef} w={w} h={h} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: FOV_3D, near: 0.1, far: 700, position: restPose(level).pos }}>
+          <Scene world={world} view={viewRef} w={w} h={h} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }

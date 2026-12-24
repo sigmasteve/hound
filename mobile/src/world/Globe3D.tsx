@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import * as THREE from 'three';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { GlobeWorld, type GlobeView } from './globeWorld';
+import { useGlLive } from '../three/useGlLive';
 
 // Walk Around the World's globe in 3D (0402): React Three Fiber around
 // globeWorld.ts. Loaded by a lazy require behind HAS_3D (1.3.0), so 1.2.0
@@ -63,6 +64,8 @@ export function Globe3D({ w, h, look, view, onDrag }: Globe3DProps) {
     });
   }, [world]);
 
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View
       style={{ width: w, height: h, backgroundColor: world.sky }}
@@ -75,9 +78,11 @@ export function Globe3D({ w, h, look, view, onDrag }: Globe3DProps) {
       onTouchCancel={() => onDragRef.current?.(false)}
     >
       <View style={{ flex: 1 }} pointerEvents="none">
-        <Canvas flat style={{ flex: 1 }} camera={{ fov: 34, near: 0.1, far: 200, position: [0, 0, 3.6] }}>
-          <Scene world={world} view={viewRef} size={size} />
-        </Canvas>
+        {live ? (
+          <Canvas flat style={{ flex: 1 }} camera={{ fov: 34, near: 0.1, far: 200, position: [0, 0, 3.6] }}>
+            <Scene world={world} view={viewRef} size={size} />
+          </Canvas>
+        ) : null}
       </View>
     </View>
   );

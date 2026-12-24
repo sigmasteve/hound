@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { HorseWorld, type HorseView3D } from './horseWorld';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { GolferPref } from '../three/golferPref';
+import { useGlLive } from '../three/useGlLive';
 
 // H-O-R-S-E in 3D: React Three Fiber around horseWorld.ts. Loaded by a lazy
 // require behind HAS_3D (1.3.0), like the ballpark, so 1.2.0 phones never
@@ -31,11 +32,15 @@ export function Horse3D({ w, h, look, shooter, view }: Horse3DProps) {
   viewRef.current = view;
   useEffect(() => () => world.dispose(), [world]);
   world.setShooter(shooter);
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 60, near: 0.3, far: 2000, position: [0, 27, 57] }}>
-        <Scene world={world} view={viewRef} w={w} h={h} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 60, near: 0.3, far: 2000, position: [0, 27, 57] }}>
+          <Scene world={world} view={viewRef} w={w} h={h} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }
