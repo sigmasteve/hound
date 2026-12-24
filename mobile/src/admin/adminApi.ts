@@ -451,6 +451,73 @@ export async function getHealthSyncOverview(days = 7): Promise<HealthSyncOvervie
   };
 }
 
+// 0485: the same people sorted by what Admin can do: who needs to reconnect
+// (listed), locked iPhones and Android phones refused in the background
+// (counts), anything else (listed). Null on a server without 0485.
+export interface HealthSyncReconnect {
+  userId: string;
+  name: string;
+  username: string | null;
+  platform: string;
+  version: string | null;
+  why: string;
+  since: string | null;
+  lastAt: string | null;
+  openedAt: string | null;
+  detail: string | null;
+}
+export interface HealthSyncOther {
+  userId: string;
+  name: string;
+  platform: string;
+  version: string | null;
+  why: string;
+  times: number;
+  lastAt: string | null;
+  detail: string | null;
+}
+export interface HealthSyncPeople {
+  reconnect: HealthSyncReconnect[];
+  reconnected: number;
+  locked: { people: number; times: number };
+  background: { people: number; times: number };
+  other: HealthSyncOther[];
+}
+
+export async function getHealthSyncPeople(days = 7): Promise<HealthSyncPeople | null> {
+  const { data, error } = await requireClient().rpc('admin_health_sync_people', { p_days: days });
+  if (error || !data) return null;
+  const d = data as any;
+  const count = (c: any) => ({ people: Number(c?.people ?? 0), times: Number(c?.times ?? 0) });
+  return {
+    reconnect: ((d.reconnect ?? []) as any[]).map((p) => ({
+      userId: p.user_id,
+      name: p.name ?? 'Someone',
+      username: p.username ?? null,
+      platform: String(p.platform ?? ''),
+      version: p.version ?? null,
+      why: String(p.why ?? ''),
+      since: p.since ?? null,
+      lastAt: p.last_at ?? null,
+      openedAt: p.opened_at ?? null,
+      detail: p.detail ?? null,
+    })),
+    reconnected: Number(d.reconnected ?? 0),
+    locked: count(d.locked),
+    background: count(d.background),
+    other: ((d.other ?? []) as any[]).map((p) => ({
+      userId: p.user_id,
+      name: p.name ?? 'Someone',
+      platform: String(p.platform ?? ''),
+      version: p.version ?? null,
+      why: String(p.why ?? ''),
+      times: Number(p.times ?? 0),
+      lastAt: p.last_at ?? null,
+      detail: p.detail ?? null,
+    })),
+  };
+}
+
 // 0474: Apple Health asked again for a Hound with no answer on Steps, and
 // iPhones against iPads. Null on a server without 0474.
 export interface HealthSyncExtra {

@@ -70,7 +70,9 @@ export function reasonOf(e: unknown): string {
   if (hk === '6') return 'locked';
   if (hk === '4') return 'no_permission';
   if (/quota|rate.?limit|too many/i.test(msg)) return 'rate_limited';
-  if (/background/i.test(msg)) return 'background';
+  // Health Connect's "must be in foreground" is a SecurityException, so it
+  // goes before the permission check (0485: it was filed as Not allowed).
+  if (/background|foreground/i.test(msg)) return 'background';
   if (/30 days|history|older than/i.test(msg)) return 'history';
   if (/permission|security|not authori[sz]ed|denied/i.test(msg)) return 'no_permission';
   if (/not available|unavailable|not installed|service/i.test(msg)) return 'unavailable';
