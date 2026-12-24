@@ -6,7 +6,15 @@ import { Card } from './Card';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getHoundGameOverview, setHoundGameLevel, type HoundGameLevel, type HoundGameOverview } from '../admin/houndGameApi';
+import {
+  getHoundGameCoins,
+  getHoundGameOverview,
+  setHoundGameCoins,
+  setHoundGameLevel,
+  type HoundGameCoins,
+  type HoundGameLevel,
+  type HoundGameOverview,
+} from '../admin/houndGameApi';
 
 // Admin → Overview → Games → The hound game (0486): the separate game that
 // signs in with a Hound account. Who plays it, who signed up there, and its
@@ -111,6 +119,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
           </View>
         ))}
       </Card>
+      <CoinsSection />
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Levels</Text>
         {data.levels.map((l) => (
@@ -176,6 +185,135 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
         </Card>
       )}
     </View>
+  );
+}
+
+// Paw Coins from the game (0488): off until switched on here. They go into the
+// Prize Counter's wallet, never Bones.
+const COIN_FIELDS: { key: keyof Omit<CoinDraft, 'enabled'>; label: string }[] = [
+  { key: 'dailyPts', label: 'First win of each level’s deal, a day' },
+  { key: 'freePts', label: 'Each Free play win' },
+  { key: 'findPts', label: 'Each find' },
+  { key: 'findsDay', label: 'Finds that pay, a day' },
+  { key: 'dayCap', label: 'Most in a day (all of the above)' },
+  { key: 'firstPts', label: 'A level’s first win ever (on top of the day’s most)' },
+];
+
+interface CoinDraft {
+  enabled: boolean;
+  dailyPts: string;
+  freePts: string;
+  findPts: string;
+  findsDay: string;
+  dayCap: string;
+  firstPts: string;
+}
+
+const coinDraftOf = (c: HoundGameCoins): CoinDraft => ({
+  enabled: c.enabled,
+  dailyPts: String(c.dailyPts),
+  freePts: String(c.freePts),
+  findPts: String(c.findPts),
+  findsDay: String(c.findsDay),
+  dayCap: String(c.dayCap),
+  firstPts: String(c.firstPts),
+});
+
+function CoinsSection() {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [coins, setCoins] = useState<HoundGameCoins | null | undefined>(undefined);
+  const [draft, setDraft] = useState<CoinDraft | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(() => {
+    getHoundGameCoins()
+      .then((c) => {
+        setCoins(c);
+        setDraft(c ? coinDraftOf(c) : null);
+      })
+      .catch(() => setCoins(null));
+  }, []);
+  useFocusEffect(load);
+
+  if (coins === undefined) return null;
+  if (!coins || !draft) {
+    return (
+      <Card style={{ gap: 6 }} elevated={false}>
+        <Text style={text.h4}>Paw Coins</Text>
+        <Text style={styles.note}>Not on this server yet (run 0488).</Text>
+      </Card>
+    );
+  }
+
+  const save = async (next: CoinDraft) => {
+    setSaving(true);
+    try {
+      await setHoundGameCoins({
+        enabled: next.enabled,
+        dailyPts: Number(next.dailyPts) || 0,
+        freePts: Number(next.freePts) || 0,
+        findPts: Number(next.findPts) || 0,
+        findsDay: Number(next.findsDay) || 0,
+        dayCap: Number(next.dayCap) || 0,
+        firstPts: Number(next.firstPts) || 0,
+      });
+      load();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const k = coins.byKind7d;
+  const changed = JSON.stringify({ ...draft, enabled: coins.enabled }) !== JSON.stringify(coinDraftOf(coins));
+  const stats: [string, string][] = [
+    ['Paid · 7 days / ever', `${coins.paid7d.toLocaleString()} / ${coins.paid.toLocaleString()}`],
+    ['People paid · 7 days / ever', `${coins.people7d} / ${coins.people}`],
+    ['7 days: deals · Free play · finds · first wins', `${k.daily ?? 0} · ${k.free ?? 0} · ${k.find ?? 0} · ${k.first ?? 0}`],
+    ['Days someone reached the most (7 days)', `${coins.capped7d}`],
+    ['Spent at the Prize Counter by them', `${coins.spentByPlayers.toLocaleString()}`],
+  ];
+
+  return (
+    <Card style={{ gap: 8 }} elevated={false}>
+      <Text style={text.h4}>Paw Coins</Text>
+      <View style={styles.row}>
+        <Text style={[styles.statK, { flex: 1 }]}>The game pays Paw Coins</Text>
+        <Switch
+          value={draft.enabled}
+          disabled={saving}
+          onValueChange={(v) => {
+            const next = { ...draft, enabled: v };
+            setDraft(next);
+            void save(next);
+          }}
+          trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+          ios_backgroundColor={withAlpha(colors.text, 0.3)}
+        />
+      </View>
+      <Text style={styles.note}>Into the Prize Counter’s wallet, never Bones. A lost round pays nothing.</Text>
+      {stats.map(([key, v]) => (
+        <View key={key} style={styles.stat}>
+          <Text style={styles.statK}>{key}</Text>
+          <Text style={styles.statV}>{v}</Text>
+        </View>
+      ))}
+      {COIN_FIELDS.map((f) => (
+        <View key={f.key} style={styles.row}>
+          <Text style={[styles.statK, { flex: 1 }]}>{f.label}</Text>
+          <TextInput
+            value={draft[f.key]}
+            onChangeText={(t) => setDraft((d) => d && { ...d, [f.key]: t.replace(/[^0-9]/g, '') })}
+            keyboardType="numeric"
+            style={styles.input}
+            accessibilityLabel={f.label}
+          />
+        </View>
+      ))}
+      {changed && <Button label={saving ? 'Saving…' : 'Save the numbers'} small disabled={saving} onPress={() => void save(draft)} />}
+    </Card>
   );
 }
 
