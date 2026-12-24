@@ -751,7 +751,9 @@ only (0347, Steve, Dec 2026: "Paw coins only for Global challenges"): a
 Global Paw Slots' coins when it's settled, and a Global Ramp Roll's balls
 (0345). A friends' or community game can be made by anyone, as often as
 they like, so its coins are only its score. A new game that pays Paw Coins
-checks `is_global` the same way.
+checks `is_global` the same way. The one exception is the hound game (0488,
+below): the server sets its amounts and a day's most, so playing more can't
+print more.
 
 Long Shot (0247, `LongShotScreen.tsx`) is a range seen from behind your
 bench (`LongShotRange.tsx`: the lane from the far berm (y 0) to the bench
@@ -1735,6 +1737,23 @@ deal for everyone, and every reshuffled round goes to its own board instead
 (`hg_submit_free`, `hg_submit_score`'s parameters with any deal;
 `game.scores.free`), each person's best ever (`hg_board`'s period 'free', Top or
 Friends; `hg_levels`' `best_free`). 'day' and 'all' stay today's puzzle only.
+
+Paw Coins (0488; Steve, Dec 2026: game time "actually Paw Coins should be
+rewarded ... Not things that actual money purchasing bones can buy", then "Yes,
+Free play included"): off until Admin → The hound game → Paw Coins turns it on
+(`game.coin_config`, `admin_hg_set_coins`, `admin_hg_coins_overview`). A won
+run pays into the Prize Counter's wallet (0243, `paw_wallet_log.source`
+'hound_game'): `daily_pts` (15) for the first win of each level's deal a day,
+`free_pts` (5) a Free play win, `find_pts` (5) a find (`hg_find(find, day)`,
+each id once a day, `finds_day` 3, only on a day with a saved run), all under
+`day_cap` (60) a person's day and twice it in any 24 hours (`hg_coin_room`,
+since `hg_day` takes yesterday and tomorrow), plus `first_pts` (50) once a level
+for its first win ever, outside the 60. A lost round pays nothing; a run id pays
+once (`game.coins`, `hg_pay_run`), and a retry answers what it paid.
+`hg_submit_score` / `hg_submit_free` answer `coins` {on, paid, first, today,
+limit, balance}; `hg_wallet(day)` the balance, today, the limit, finds left and
+today's payments. Coins buy only coin-only Prize Counter items, never anything
+the Bones shop sells.
 
 ## Starting games opens by level
 

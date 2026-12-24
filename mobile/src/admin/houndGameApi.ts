@@ -98,3 +98,60 @@ export function houndGameSummary(o: HoundGameOverview): string {
   if (o.players === 0) return 'Nobody has signed in yet';
   return `${o.today} in today · ${o.week} this week · ${o.madeHere} signed up there`;
 }
+
+// Paw Coins from the game (0488): the switch, the amounts and what's been paid.
+export interface HoundGameCoins {
+  enabled: boolean;
+  dailyPts: number;
+  freePts: number;
+  findPts: number;
+  findsDay: number;
+  dayCap: number;
+  firstPts: number;
+  paid: number;
+  paid7d: number;
+  people: number;
+  people7d: number;
+  capped7d: number;
+  byKind7d: Record<string, number>;
+  spentByPlayers: number;
+}
+
+// null: the server doesn't have 0488 yet.
+export async function getHoundGameCoins(): Promise<HoundGameCoins | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data: d, error } = await supabase.rpc('admin_hg_coins_overview');
+  if (error) return null;
+  return {
+    enabled: !!d.enabled,
+    dailyPts: d.daily_pts,
+    freePts: d.free_pts,
+    findPts: d.find_pts,
+    findsDay: d.finds_day,
+    dayCap: d.day_cap,
+    firstPts: d.first_pts,
+    paid: d.paid ?? 0,
+    paid7d: d.paid_7d ?? 0,
+    people: d.people ?? 0,
+    people7d: d.people_7d ?? 0,
+    capped7d: d.capped_7d ?? 0,
+    byKind7d: d.by_kind_7d ?? {},
+    spentByPlayers: d.spent_by_players ?? 0,
+  };
+}
+
+export async function setHoundGameCoins(
+  c: Pick<HoundGameCoins, 'enabled' | 'dailyPts' | 'freePts' | 'findPts' | 'findsDay' | 'dayCap' | 'firstPts'>
+): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_set_coins', {
+    p_enabled: c.enabled,
+    p_daily: c.dailyPts,
+    p_free: c.freePts,
+    p_find: c.findPts,
+    p_finds_day: c.findsDay,
+    p_day_cap: c.dayCap,
+    p_first: c.firstPts,
+  });
+  if (error) throw new Error(error.message);
+}
