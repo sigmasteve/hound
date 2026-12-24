@@ -33,7 +33,7 @@ select tests.sign_in(:'bob');
 set local role authenticated;
 select is(public.hg_park(:'ann') #>> '{built,park-gate}', 'lantern', 'A friend sees Ann''s park');
 select is(public.hg_park(:'ann') -> 'solved', '["bridge", "raft"]'::jsonb, 'and what she solved');
-select is(public.hg_park(:'cat'), null, 'A park never saved is null');
+select is(public.hg_park(:'cat') ->> 'at', null, 'A park never saved has no date (0492: no longer null itself)');
 reset role;
 select tests.sign_in(:'cat');
 set local role authenticated;
