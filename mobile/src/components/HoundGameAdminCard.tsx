@@ -14,10 +14,12 @@ import {
   setHoundGameCoins,
   setHoundGameLive,
   setHoundGameValley,
+  setHoundGameValleyId,
   setHoundGameLevel,
   type HoundGameCoins,
   type HoundGameLive,
   type HoundGameValley,
+  type ValleyKind,
   type HoundGameLevel,
   type HoundGameOverview,
 } from '../admin/houndGameApi';
@@ -476,7 +478,124 @@ function ValleySection() {
           <Text style={styles.statV}>{val}</Text>
         </View>
       ))}
+      <ValleyIds ids={v.ids} onChanged={load} />
     </Card>
+  );
+}
+
+const VALLEY_KINDS: { kind: ValleyKind; label: string }[] = [
+  { kind: 'place', label: 'Places' },
+  { kind: 'doghouse', label: 'Doghouse steps' },
+  { kind: 'build', label: 'Builds' },
+  { kind: 'keepsake', label: 'Keepsakes' },
+];
+
+// The ids the game may mark for Valley points (0494's game.valley_ids), by
+// kind. Several can be pasted at once (spaces, commas or new lines). Taking one
+// off stops new marks only: points already earned from it stay.
+function ValleyIds({ ids, onChanged }: { ids: HoundGameValley['ids']; onChanged: () => void }) {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [kind, setKind] = useState<ValleyKind>('place');
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const add = async () => {
+    const list = [...new Set(typed.toLowerCase().split(/[\s,]+/).filter(Boolean))];
+    const bad = list.filter((id) => !/^[a-z0-9_-]{1,40}$/.test(id));
+    if (bad.length) {
+      Alert.alert('Not an id', `${bad.join(', ')}: use a-z, 0-9, - or _ only.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      for (const id of list) await setHoundGameValleyId(id, kind, true);
+      setTyped('');
+      onChanged();
+    } catch (e) {
+      Alert.alert('Couldn’t add', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const flip = async (id: string, k: ValleyKind, on: boolean) => {
+    setBusy(true);
+    try {
+      await setHoundGameValleyId(id, k, on);
+      onChanged();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = (id: string, k: ValleyKind) =>
+    Alert.alert(`Take ${id} off?`, 'The game can’t earn points for it any more. Points already earned stay.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Take it off', style: 'destructive', onPress: () => void flip(id, k, false) },
+    ]);
+
+  return (
+    <View style={{ gap: 8, marginTop: 4 }}>
+      <Text style={text.h4}>Ids the game can mark</Text>
+      <View style={[styles.row, { flexWrap: 'wrap', gap: 6 }]}>
+        {VALLEY_KINDS.map((k) => (
+          <Pressable
+            key={k.kind}
+            onPress={() => setKind(k.kind)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: kind === k.kind }}
+            style={[styles.kindChip, kind === k.kind && { backgroundColor: colors.accent, borderColor: colors.accent }]}
+          >
+            <Text style={[styles.kindChipText, kind === k.kind && { color: '#fff' }]}>{k.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextInput
+        value={typed}
+        onChangeText={setTyped}
+        placeholder="orchard-gate, orchard-barn"
+        placeholderTextColor={withAlpha(colors.text, 0.4)}
+        autoCapitalize="none"
+        autoCorrect={false}
+        multiline
+        style={[styles.input, { width: '100%', textAlign: 'left', minHeight: 40 }]}
+        accessibilityLabel="Ids to add"
+      />
+      <Button
+        label={busy ? 'Saving…' : `Add to ${VALLEY_KINDS.find((k) => k.kind === kind)?.label.toLowerCase()}`}
+        small
+        disabled={busy || !typed.trim()}
+        onPress={() => void add()}
+      />
+      {VALLEY_KINDS.map((k) => {
+        const rows = ids.filter((i) => i.kind === k.kind);
+        if (!rows.length) return null;
+        return (
+          <View key={k.kind} style={{ gap: 4 }}>
+            <Text style={styles.statK}>{k.label}</Text>
+            {rows.map((i) => (
+              <View key={i.id} style={styles.row}>
+                <Text style={[styles.statV, { flex: 1, textAlign: 'left' }, !i.enabled && { opacity: 0.45 }]}>
+                  {i.enabled ? i.id : `${i.id} (off)`}
+                </Text>
+                <Pressable
+                  onPress={() => (i.enabled ? remove(i.id, k.kind) : void flip(i.id, k.kind, true))}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel={i.enabled ? `Take ${i.id} off` : `Put ${i.id} back`}
+                  hitSlop={8}
+                >
+                  <Text style={styles.edit}>{i.enabled ? 'Remove' : 'Put back'}</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -487,6 +606,8 @@ function makeStyles(colors: Palette) {
     level: { fontSize: 14, fontFamily: font.headingSemibold, color: colors.text },
     edit: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accent },
     stat: { flexDirection: 'row', gap: 10, justifyContent: 'space-between' },
+    kindChip: { borderWidth: 1, borderColor: withAlpha(colors.text, 0.2), borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
+    kindChipText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
     statK: { fontSize: 13, color: withAlpha(colors.text, 0.7), flexShrink: 1 },
     statV: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text, flexShrink: 1, textAlign: 'right' },
     input: {

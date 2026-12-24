@@ -241,3 +241,13 @@ export async function setHoundGameValley(xpEnabled: boolean | null, xpPerLevel: 
   const { error } = await supabase.rpc('admin_hg_set_valley', { p_xp_enabled: xpEnabled, p_xp_per_level: xpPerLevel });
   if (error) throw new Error(error.message);
 }
+
+export type ValleyKind = 'place' | 'doghouse' | 'build' | 'keepsake';
+
+// Puts an id on the Valley list, or takes it off (enabled false). Taking one
+// off only stops new marks; points already earned from it stay.
+export async function setHoundGameValleyId(id: string, kind: ValleyKind, enabled: boolean): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_valley_set_id', { p_id: id, p_kind: kind, p_enabled: enabled });
+  if (error) throw new Error(error.message);
+}
