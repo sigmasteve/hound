@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BoneWorld } from './boneWorld';
 import type { Insets } from './geom';
 import type { Cell } from './rules';
+import { useGlLive } from '../three/useGlLive';
 
 // Bone Pile in 3D (0390): React Three Fiber around boneWorld.ts, like Fetch
 // Trail's FetchTrail3D. Loaded by a lazy require behind HAS_3D (1.3.0), so
@@ -62,6 +63,9 @@ export const BonePile3D = forwardRef<BonePileHandle, BonePile3DProps>(function B
   size.current = { w, h };
   const ready = useRef(onReady);
   ready.current = onReady;
+  // Told once per world: the canvas comes and goes with useGlLive, and the
+  // screen's onReady sets the table up again.
+  const told = useRef(false);
   useEffect(() => world.setIdle(!!idle), [world, idle]);
   useEffect(() => {
     if (insets) world.setInsets(insets);
@@ -83,26 +87,29 @@ export const BonePile3D = forwardRef<BonePileHandle, BonePile3DProps>(function B
     }),
     [world],
   );
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }}>
-      <Canvas
-        shadows="percentage"
-        style={{ flex: 1 }}
-        camera={{ fov: 34, near: 1, far: 120, position: [0, 20, 14] }}
-        onCreated={({ gl }) => {
-          gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.05;
-        }}
-      >
-        <Scene world={world} size={size} ready={ready} />
-      </Canvas>
+      {live ? (
+        <Canvas
+          shadows="percentage"
+          style={{ flex: 1 }}
+          camera={{ fov: 34, near: 1, far: 120, position: [0, 20, 14] }}
+          onCreated={({ gl }) => {
+            gl.toneMapping = THREE.ACESFilmicToneMapping;
+            gl.toneMappingExposure = 1.05;
+          }}
+        >
+          <Scene world={world} size={size} ready={ready} told={told} />
+        </Canvas>
+      ) : null}
     </View>
   );
 });
 
-function Scene({ world, size, ready }: { world: BoneWorld; size: React.RefObject<{ w: number; h: number }>; ready: React.RefObject<(() => void) | undefined> }) {
+function Scene({ world, size, ready, told }: { told: React.MutableRefObject<boolean>; world: BoneWorld; size: React.RefObject<{ w: number; h: number }>; ready: React.RefObject<(() => void) | undefined> }) {
   const { scene, camera } = useThree();
-  const told = useRef(false);
   useEffect(() => {
     scene.background = new THREE.Color(world.sky);
   }, [scene, world]);

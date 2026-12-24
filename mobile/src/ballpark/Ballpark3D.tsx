@@ -6,6 +6,7 @@ import { ParkWorld } from './parkWorld';
 import type { ParkEvent, ParkView } from './hit';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { GolferPref } from '../three/golferPref';
+import { useGlLive } from '../three/useGlLive';
 
 // The 3D ballpark (the Home Run Derby and Baseball's at-bat): React Three
 // Fiber around parkWorld.ts. Loaded by a lazy require behind HAS_3D (1.3.0),
@@ -35,11 +36,15 @@ export function Ballpark3D({ w, h, look, batter, view, onEvent }: Ballpark3DProp
   viewRef.current = view;
   useEffect(() => () => world.dispose(), [world]);
   world.setBatter(batter);
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 50, near: 0.5, far: 3000, position: [0, 12, 26] }}>
-        <Scene world={world} view={viewRef} w={w} h={h} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 50, near: 0.5, far: 3000, position: [0, 12, 26] }}>
+          <Scene world={world} view={viewRef} w={w} h={h} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }

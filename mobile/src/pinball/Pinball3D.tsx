@@ -7,6 +7,7 @@ import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { PinballLook } from '../challenges/pinballApi';
 import type { PinballGame } from './game';
 import type { PbEvent, PbState } from './sim';
+import { useGlLive } from '../three/useGlLive';
 
 // Hound Pinball in 3D (0353): React Three Fiber around pinballWorld.ts.
 // Loaded by a lazy require behind HAS_3D (1.3.0), like Putt-Putt, so 1.2.0
@@ -49,11 +50,15 @@ export const Pinball3D = forwardRef<PinballHandle, Pinball3DProps>(function Pinb
     }),
     [world],
   );
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 46, near: 0.05, far: 60, position: [0, 2.45, 1.4] }}>
-        <Scene world={world} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 46, near: 0.05, far: 60, position: [0, 2.45, 1.4] }}>
+          <Scene world={world} />
+        </Canvas>
+      ) : null}
     </View>
   );
 });

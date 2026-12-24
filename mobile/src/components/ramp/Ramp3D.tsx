@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RampWorld, type RampView } from './rampWorld';
 import { FOV_3D, REST_POS } from './ramp3dGeom';
 import type { HoundLook } from '../../fetchTrail/trailLooks';
+import { useGlLive } from '../../three/useGlLive';
 
 // Ramp Roll in 3D: React Three Fiber around rampWorld.ts. Loaded by a lazy
 // require behind HAS_3D (1.3.0), like the Shootout and Kennel Lanes, so
@@ -27,11 +28,15 @@ export function Ramp3D({ w, h, look, view }: Ramp3DProps) {
   const viewRef = useRef(view);
   viewRef.current = view;
   useEffect(() => () => world.dispose(), [world]);
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: FOV_3D, near: 0.05, far: 80, position: REST_POS }}>
-        <Scene world={world} view={viewRef} w={w} h={h} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: FOV_3D, near: 0.05, far: 80, position: REST_POS }}>
+          <Scene world={world} view={viewRef} w={w} h={h} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }
