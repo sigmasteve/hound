@@ -243,7 +243,7 @@ import { AnnounceGlobalPanel, announceLine } from '../components/AnnounceGlobalP
 import { PowerUsersAdminCard } from '../components/PowerUsersAdminCard';
 import { getPowerOverview, powerSummary } from '../admin/powerUsers';
 import { autoJoinSummary, getAutoJoinOverview } from '../challenges/autoJoinApi';
-import { getBonesGrantsOverview, healthSyncSummary, healthZeroSummary } from '../admin/adminApi';
+import { getBonesGrantsOverview, healthZeroSummary } from '../admin/adminApi';
 import { getWorkoutLogOverview, workoutLogSummary } from '../workouts/loggedWorkouts';
 import { getSportBonusOverview, sportBonusSummary } from '../challenges/sportBonusApi';
 import { DoorsAdminCard } from '../components/DoorsAdminCard';
@@ -2028,7 +2028,7 @@ export function AdminScreen({
                     <HealthZeroAdminCard onChanged={(o) => setHealthZeroLine(healthZeroSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Health syncs" summary={healthSyncLine ?? 'Refused Health reads and skipped background syncs'} words="steps synced fresh last arrived nudge 6 PM stopped board tag">
-                    <HealthSyncAdminCard onChanged={(o) => setHealthSyncLine(healthSyncSummary(o))} />
+                    <HealthSyncAdminCard onLine={setHealthSyncLine} />
                   </AdminFold>
                   <AdminFold title="New users in Global challenges" summary={autoJoinLine ?? 'Auto-joined, played, left'}>
                     <AutoJoinAdminCard onChanged={(o) => setAutoJoinLine(autoJoinSummary(o))} />

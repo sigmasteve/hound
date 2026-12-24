@@ -3389,6 +3389,14 @@ counted on the phone and sent after each sync (`health/syncLog.ts`,
 `note_health_sync`, 0457): Admin → Overview → Status → Health syncs
 (`admin_health_sync_overview`). A new Health read whose refusal matters calls
 `noteReadFailed`.
+The card leads with who needs to reconnect (0485; Steve, Dec 2026: two people
+buried among locked phones): `admin_health_sync_people` sorts each person by
+their latest state (`health_sync_why` reads the error too, since older apps filed
+HealthKit's codes as 'error' and Health Connect's "must be in foreground" as
+'no_permission'): no Health decision (code 5) or Steps not allowed, with no good
+read since (0475's `steps_at`, an answered ask, a background run that read), is
+listed with what to tell them; a locked iPhone and an Android phone refused in
+the background are counts; anything else is listed under Other problems.
 
 iPhones saving 0 (0474; Steve, Dec 2026, Dee_Man and 15-33% of iPhones at 0
 a day): a step read HealthKit refuses is never saved as 0. `dailyStepTotalsOrNull`

@@ -10,9 +10,12 @@ import {
   getHealthCheckOverview,
   getHealthSyncExtra,
   getHealthSyncOverview,
+  getHealthSyncPeople,
+  healthSyncSummary,
   type HealthCheckOverview,
   type HealthSyncExtra,
   type HealthSyncOverview,
+  type HealthSyncPeople,
   type HealthSyncRow,
 } from '../admin/adminApi';
 
@@ -69,6 +72,15 @@ const FIX: Record<string, string> = {
 };
 const problemLabel = (c: string) => PROBLEM[c] ?? (c.startsWith('steps_') ? `Steps read failed: ${label(c.slice(6))}` : c);
 const label = (r: string) => REASON[r] ?? r;
+// What the person can do, by why they need to reconnect (0485).
+const RECONNECT: Record<string, string> = {
+  not_determined: 'Apple Health has no answer for Hound on this phone (a reinstall or a new phone)',
+  no_permission: 'Steps aren’t allowed',
+};
+const reconnectFix = (platform: string) =>
+  platform === 'android'
+    ? 'Ask them to open Move → Health data and tap Open Health Connect, then allow Steps.'
+    : 'Ask them to open Move → Health data and tap Allow.';
 const plat = (p: string) => PLATFORM[p] ?? p;
 
 function ago(iso: string | null): string {
@@ -80,13 +92,20 @@ function ago(iso: string | null): string {
 // Admin → Status → Health syncs (0457; Steve, Dec 2026: "do we log when
 // something is blocked or refused"): each phone's background syncs and its
 // refused or failed Health reads, counted on the phone, the last 7 days.
-export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncOverview) => void }) {
+export function HealthSyncAdminCard({
+  onChanged,
+  onLine,
+}: {
+  onChanged?: (o: HealthSyncOverview) => void;
+  onLine?: (line: string) => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<HealthSyncOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [extra, setExtra] = useState<HealthSyncExtra | null>(null);
   const [checks, setChecks] = useState<HealthCheckOverview | null>(null);
+  const [people, setPeople] = useState<HealthSyncPeople | null | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
@@ -96,11 +115,21 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
       getHealthCheckOverview(7)
         .then(setChecks)
         .catch(() => {});
+      const sorted = getHealthSyncPeople(7).catch(() => null);
+      sorted.then(setPeople);
       getHealthSyncOverview(7)
-        .then((d) => {
+        .then(async (d) => {
           setData(d);
           setError(null);
           onChanged?.(d);
+          const p = await sorted;
+          onLine?.(
+            p
+              ? p.reconnect.length
+                ? `${p.reconnect.length} need${p.reconnect.length === 1 ? 's' : ''} to reconnect Health`
+                : 'No one needs to reconnect Health'
+              : healthSyncSummary(d),
+          );
         })
         .catch((e) =>
           setError(
@@ -147,6 +176,45 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
             {data.reporting} phones reported
             {data.byPlatform.length ? ` (${data.byPlatform.map((p) => `${plat(p.platform)} ${p.people}`).join(', ')})` : ''}.
           </Text>
+
+          {people && (
+            <>
+              <Text style={styles.head}>Needs to reconnect</Text>
+              {people.reconnect.length === 0 ? (
+                <Text style={styles.note}>
+                  No one. Everyone below is a phone that was locked or closed; their steps come when they open Hound.
+                </Text>
+              ) : (
+                people.reconnect.map((p, i) => (
+                  <View key={p.userId} style={[styles.person, i > 0 && styles.divider]}>
+                    <View style={styles.rowTop}>
+                      <Text style={[styles.name, { flex: 1 }]}>
+                        {p.name}
+                        {p.username ? <Text style={styles.sub}> @{p.username}</Text> : null}
+                      </Text>
+                      <Text style={styles.sub}>
+                        {plat(p.platform)}
+                        {p.version ? ` ${p.version}` : ''}
+                      </Text>
+                    </View>
+                    <Text style={[styles.sub, { color: colors.amber }]}>{RECONNECT[p.why] ?? label(p.why)}</Text>
+                    <Text style={styles.sub}>
+                      Since {ago(p.since)}
+                      {p.openedAt ? ` · opened Hound ${ago(p.openedAt)}` : ''}
+                    </Text>
+                    <Text style={styles.sub}>{reconnectFix(p.platform)}</Text>
+                  </View>
+                ))
+              )}
+              <Text style={styles.note}>
+                Nothing to do: {people.locked.people} iPhone{people.locked.people === 1 ? '' : 's'} locked when Hound
+                tried (Apple keeps Health shut while locked; it catches up when they open Hound) ·{' '}
+                {people.background.people} Android phone{people.background.people === 1 ? '' : 's'} refused because
+                Hound wasn’t open (until the build after 1.4.0)
+                {people.reconnected ? ` · ${people.reconnected} reconnected since` : ''}.
+              </Text>
+            </>
+          )}
 
           <Text style={styles.head}>Background syncs</Text>
           {data.bgRuns.length ? table(data.bgRuns, 'runs') : <Text style={styles.note}>None reported yet.</Text>}
@@ -198,8 +266,30 @@ export function HealthSyncAdminCard({ onChanged }: { onChanged?: (o: HealthSyncO
           <Text style={styles.head}>Refused or failed reads</Text>
           {data.refused.length ? table(data.refused, 'times') : <Text style={styles.note}>None.</Text>}
 
-          {data.people.length > 0 && <Text style={styles.head}>Who</Text>}
-          {data.people.map((p, i) => (
+          {people && people.other.length > 0 && <Text style={styles.head}>Other problems</Text>}
+          {people?.other.map((p, i) => (
+            <View key={p.userId} style={[styles.person, i > 0 && styles.divider]}>
+              <View style={styles.rowTop}>
+                <Text style={[styles.name, { flex: 1 }]}>{p.name}</Text>
+                <Text style={styles.sub}>
+                  {plat(p.platform)}
+                  {p.version ? ` ${p.version}` : ''} · {ago(p.lastAt)}
+                </Text>
+              </View>
+              <Text style={styles.sub}>
+                {label(p.why)} · {p.times.toLocaleString()} times
+              </Text>
+              {p.detail ? (
+                <Text style={styles.detail} numberOfLines={2}>
+                  {p.detail}
+                </Text>
+              ) : null}
+            </View>
+          ))}
+
+          {/* A server without 0485: everyone, as before. */}
+          {people === null && data.people.length > 0 && <Text style={styles.head}>Who</Text>}
+          {(people === null ? data.people : []).map((p, i) => (
             <View key={p.userId} style={[styles.person, i > 0 && styles.divider]}>
               <View style={styles.rowTop}>
                 <Text style={[styles.name, { flex: 1 }]}>{p.name}</Text>
