@@ -1,10 +1,13 @@
 -- 0494: the Valley level and the XP it sends Hound.
-select plan(22);
+select plan(24);
+
+select is((select count(*)::int from game.valley_ids), 38, 'The game''s ids are on the list');
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Boss', true) as boss \gset
+select tests.new_user('Cat') as cat \gset
 select (now() at time zone 'utc')::date as d \gset
-insert into game.valley_ids (id, kind) values ('meadow', 'place'), ('creek', 'place'), ('old-bridge', 'place'), ('shell', 'keepsake');
+insert into game.valley_ids (id, kind) values ('meadow', 'place'), ('creek', 'place');
 insert into game.valley_ids (id, kind, enabled) values ('secret', 'place', false);
 
 -- A win counts the puzzle once and the day's win once.
@@ -52,5 +55,12 @@ select tests.sign_in(:'boss');
 set local role authenticated;
 select is((public.admin_hg_valley_overview() ->> 'xp_sent')::int, 15, 'Admin sees the XP sent');
 reset role;
+
+insert into game.levels (id, name, sort, moves, max_score)
+select 'valley-test', 'Valley test', 99, moves, max_score from game.levels where id = 'bridge';
+insert into game.scores (user_id, run_id, level_id, day, seed, score, moves_left, seconds, won)
+values (:'cat', gen_random_uuid(), 'bridge', :'d', 1, 100, 1, 60, true),
+       (:'cat', gen_random_uuid(), 'valley-test', :'d', 1, 100, 1, 60, true);
+select is(public.hg_valley_points(:'cat'), 140, 'Another puzzle''s daily deal counts its own day''s win');
 
 select * from finish();

@@ -10,7 +10,7 @@
 --   doghouse  a doghouse step                        30  (hg_valley_mark)
 --   build     the first build on a spot              10  (hg_valley_mark)
 --   keepsake  a keepsake                             10  (hg_valley_mark)
---   daily_win today's puzzle won, once a day         10  (from game.scores)
+--   daily_win a puzzle's daily deal won, once a day  10  (from game.scores)
 --   free_win  a Free play win                         5  (from game.scores)
 -- keepsake, daily_win and free_win together stop at 40 a day (daily_cap);
 -- place, doghouse and build together stop at 300 a day (marks_cap), so a
@@ -64,6 +64,17 @@ create table if not exists game.valley_ids (
   primary key (kind, id)
 );
 alter table game.valley_ids enable row level security;
+-- The game's ids as of Dec 2026 (its project's list; the park isn't one,
+-- everyone starts there). New ones are added on Admin.
+insert into game.valley_ids (kind, id)
+select 'place', unnest(array['lake', 'landing'])
+union all select 'doghouse', unnest(array['doghouse-2', 'doghouse-3'])
+union all select 'build', unnest(array['park-gate', 'park-lawn', 'park-pond', 'park-trees', 'park-stream', 'lake-dock',
+                                       'lake-shore', 'lake-cove', 'landing-shore', 'landing-pines'])
+union all select 'keepsake', unnest(array['whistle', 'boot', 'boat', 'key', 'tin', 'glove', 'ball', 'spoon', 'photo', 'collar',
+                                          'map', 'note', 'oar', 'float', 'compass', 'bottle', 'bell', 'cup', 'hat', 'medal',
+                                          'rope', 'ticket', 'stone', 'log'])
+on conflict (kind, id) do nothing;
 
 create table if not exists game.valley_points (
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -190,7 +201,7 @@ begin
   if new.free then
     perform public.hg_valley_award(new.user_id, 'free_win', new.run_id::text, new.day);
   else
-    perform public.hg_valley_award(new.user_id, 'daily_win', new.day::text, new.day);
+    perform public.hg_valley_award(new.user_id, 'daily_win', new.level_id || ':' || new.day, new.day);
   end if;
   return new;
 end;
@@ -330,7 +341,7 @@ begin
     if s.free then
       perform public.hg_valley_award(s.user_id, 'free_win', s.run_id::text, s.day);
     else
-      perform public.hg_valley_award(s.user_id, 'daily_win', s.day::text, s.day);
+      perform public.hg_valley_award(s.user_id, 'daily_win', s.level_id || ':' || s.day, s.day);
     end if;
   end loop;
 end;
