@@ -8,15 +8,19 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
   getHoundGameCoins,
+  getHoundGameShop,
   getHoundGameLive,
   getHoundGameValley,
   getHoundGameOverview,
   setHoundGameCoins,
+  setHoundGameShop,
+  setHoundGameShopItem,
   setHoundGameLive,
   setHoundGameValley,
   setHoundGameValleyId,
   setHoundGameLevel,
   type HoundGameCoins,
+  type HoundGameShop,
   type HoundGameLive,
   type HoundGameValley,
   type ValleyKind,
@@ -128,6 +132,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
         ))}
       </Card>
       <CoinsSection />
+      <ShopSection />
       <LiveSection />
       <ValleySection />
       <Card style={{ gap: 8 }} elevated={false}>
@@ -323,6 +328,193 @@ function CoinsSection() {
         </View>
       ))}
       {changed && <Button label={saving ? 'Saving…' : 'Save the numbers'} small disabled={saving} onPress={() => void save(draft)} />}
+    </Card>
+  );
+}
+
+// The trading post (0495): the game's shop of looks for Paw Coins, and a
+// trade-in of a basket of finds for coins. Off until switched on here; the
+// game's Paw Coins must be on too. Prices and the basket are examples to tune.
+const SHOP_FIELDS: { key: 'tradeFinds' | 'tradePts' | 'tradesDay'; label: string }[] = [
+  { key: 'tradeFinds', label: 'Finds in a basket' },
+  { key: 'tradePts', label: 'Coins a basket pays' },
+  { key: 'tradesDay', label: 'Baskets a day' },
+];
+
+function ShopSection() {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [shop, setShop] = useState<HoundGameShop | null | undefined>(undefined);
+  const [nums, setNums] = useState<Record<string, string>>({});
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [newId, setNewId] = useState('');
+  const [newPrice, setNewPrice] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(() => {
+    getHoundGameShop()
+      .then((c) => {
+        setShop(c);
+        if (c) {
+          setNums({ tradeFinds: String(c.tradeFinds), tradePts: String(c.tradePts), tradesDay: String(c.tradesDay) });
+          setPrices(Object.fromEntries(c.items.map((i) => [i.id, String(i.price)])));
+        }
+      })
+      .catch(() => setShop(null));
+  }, []);
+  useFocusEffect(load);
+
+  if (shop === undefined) return null;
+  if (!shop) {
+    return (
+      <Card style={{ gap: 6 }} elevated={false}>
+        <Text style={text.h4}>Trading post</Text>
+        <Text style={styles.note}>Not on this server yet (run 0495).</Text>
+      </Card>
+    );
+  }
+
+  const run = async (f: () => Promise<void>) => {
+    setSaving(true);
+    try {
+      await f();
+      load();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const numsChanged = SHOP_FIELDS.some((f) => nums[f.key] !== String(shop[f.key]));
+  const stats: [string, string][] = [
+    ['Baskets · 7 days / ever', `${shop.trades7d.toLocaleString()} / ${shop.trades.toLocaleString()}`],
+    ['Coins from baskets · 7 days / ever', `${shop.tradePaid7d.toLocaleString()} / ${shop.tradePaid.toLocaleString()}`],
+    ['People who traded · 7 days / ever', `${shop.traders7d} / ${shop.traders}`],
+    ['Days someone used every basket (7 days)', `${shop.basketCapped7d}`],
+    ['Given: sticks · stones · shells', `${shop.gave.stick} · ${shop.gave.stone} · ${shop.gave.shell}`],
+    ['Items sold · 7 days / ever', `${shop.sold7d} / ${shop.sold}`],
+    ['Coins spent · 7 days / ever', `${shop.spent7d.toLocaleString()} / ${shop.spent.toLocaleString()}`],
+    ['People who bought', `${shop.buyers}`],
+  ];
+
+  const addItem = () => {
+    const id = newId.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{1,40}$/.test(id)) {
+      Alert.alert('Not an id', 'Use a-z, 0-9, - or _ only, the game’s own id.');
+      return;
+    }
+    void run(async () => {
+      await setHoundGameShopItem(id, { price: Number(newPrice) || null, enabled: true, sort: shop.items.length + 1 });
+      setNewId('');
+      setNewPrice('');
+    });
+  };
+
+  return (
+    <Card style={{ gap: 8 }} elevated={false}>
+      <Text style={text.h4}>Trading post</Text>
+      <View style={styles.row}>
+        <Text style={[styles.statK, { flex: 1 }]}>The shop and the trade-in are open</Text>
+        <Switch
+          value={shop.enabled}
+          disabled={saving}
+          onValueChange={(v) => void run(() => setHoundGameShop({ enabled: v }))}
+          trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+          ios_backgroundColor={withAlpha(colors.text, 0.3)}
+        />
+      </View>
+      <Text style={styles.note}>
+        {shop.enabled && !shop.coinsOn
+          ? 'Still closed in the game: turn on Paw Coins above too.'
+          : 'The game’s own looks, never Kennel items or Bones. Baskets count in the day’s most.'}
+      </Text>
+      {stats.map(([key, v]) => (
+        <View key={key} style={styles.stat}>
+          <Text style={styles.statK}>{key}</Text>
+          <Text style={styles.statV}>{v}</Text>
+        </View>
+      ))}
+      {SHOP_FIELDS.map((f) => (
+        <View key={f.key} style={styles.row}>
+          <Text style={[styles.statK, { flex: 1 }]}>{f.label}</Text>
+          <TextInput
+            value={nums[f.key] ?? ''}
+            onChangeText={(t) => setNums((n) => ({ ...n, [f.key]: t.replace(/[^0-9]/g, '') }))}
+            keyboardType="numeric"
+            style={styles.input}
+            accessibilityLabel={f.label}
+          />
+        </View>
+      ))}
+      {numsChanged && (
+        <Button
+          label={saving ? 'Saving…' : 'Save the basket'}
+          small
+          disabled={saving}
+          onPress={() =>
+            void run(() =>
+              setHoundGameShop({
+                tradeFinds: Number(nums.tradeFinds) || 0,
+                tradePts: Number(nums.tradePts) || 0,
+                tradesDay: Number(nums.tradesDay) || 0,
+              })
+            )
+          }
+        />
+      )}
+      <Text style={[text.h4, { marginTop: 4 }]}>Items</Text>
+      {shop.items.map((i) => {
+        const typed = prices[i.id] ?? String(i.price);
+        return (
+          <View key={i.id} style={styles.row}>
+            <Text style={[styles.statV, { flex: 1, textAlign: 'left' }, !i.enabled && { opacity: 0.45 }]}>
+              {i.id} · {i.sold} sold
+            </Text>
+            <TextInput
+              value={typed}
+              onChangeText={(t) => setPrices((p) => ({ ...p, [i.id]: t.replace(/[^0-9]/g, '') }))}
+              onEndEditing={() => {
+                if (typed !== String(i.price) && Number(typed) > 0) void run(() => setHoundGameShopItem(i.id, { price: Number(typed) }));
+              }}
+              keyboardType="numeric"
+              style={[styles.input, { width: 70 }]}
+              accessibilityLabel={`${i.id} price in Paw Coins`}
+            />
+            <Switch
+              value={i.enabled}
+              disabled={saving}
+              onValueChange={(v) => void run(() => setHoundGameShopItem(i.id, { enabled: v }))}
+              trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+              ios_backgroundColor={withAlpha(colors.text, 0.3)}
+              accessibilityLabel={`${i.id} in the shop`}
+            />
+          </View>
+        );
+      })}
+      <Text style={styles.note}>Switched off, an item leaves the shop but stays with whoever has it.</Text>
+      <View style={styles.row}>
+        <TextInput
+          value={newId}
+          onChangeText={setNewId}
+          placeholder="new-item-id"
+          placeholderTextColor={withAlpha(colors.text, 0.4)}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[styles.input, { flex: 1, width: undefined, textAlign: 'left' }]}
+          accessibilityLabel="New item's id"
+        />
+        <TextInput
+          value={newPrice}
+          onChangeText={(t) => setNewPrice(t.replace(/[^0-9]/g, ''))}
+          placeholder="Price"
+          placeholderTextColor={withAlpha(colors.text, 0.4)}
+          keyboardType="numeric"
+          style={[styles.input, { width: 70 }]}
+          accessibilityLabel="New item's price"
+        />
+      </View>
+      <Button label={saving ? 'Saving…' : 'Add the item'} small disabled={saving || !newId.trim() || !newPrice} onPress={addItem} />
     </Card>
   );
 }

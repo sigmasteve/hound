@@ -24,7 +24,7 @@ reset role;
 
 select tests.sign_in(:'boss');
 set local role authenticated;
-select lives_ok($$select public.admin_hg_set_coins(true, null, null, null, null, null, null)$$, 'An admin turns it on');
+select lives_ok($$select public.admin_hg_set_coins(true, null, null, null, null, 60, null)$$, 'An admin turns it on (at 0488''s 60 a day; 0495 made it 100)');
 select throws_ok($$select public.admin_hg_set_coins(null, -1, null, null, null, null, null)$$, 'Those numbers are out of range.', 'Numbers are checked');
 reset role;
 
