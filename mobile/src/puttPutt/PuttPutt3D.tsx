@@ -6,6 +6,7 @@ import { PuttWorld, type FlyFeature, type PuttView, type PuttWorldEvent } from '
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { PuttEvent, PuttHole } from '../challenges/puttApi';
 import type { GolferPref } from '../three/golferPref';
+import { useGlLive } from '../three/useGlLive';
 
 // Putt-Putt in 3D (0331): React Three Fiber around puttWorld.ts. Loaded by
 // a lazy require behind HAS_3D (1.3.0), like Fetch Trail, so 1.2.0 phones
@@ -58,6 +59,10 @@ export const PuttPutt3D = forwardRef<PuttHandle, PuttPutt3DProps>(function PuttP
   handler.current = onEvent;
   world.onEvent = (e) => handler.current?.(e);
   useEffect(() => () => world.dispose(), [world]);
+  // The GL view only while Putt-Putt is on screen and Hound is in front
+  // (useGlLive): the world, the hole and a putt playing back are kept, and
+  // the putt carries on when the canvas comes back.
+  const live = useGlLive();
   world.setGolfer(golfer ?? { kind: 'hound', tone: 3 });
   useImperativeHandle(
     ref,
@@ -88,9 +93,11 @@ export const PuttPutt3D = forwardRef<PuttHandle, PuttPutt3DProps>(function PuttP
   );
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 50, near: 0.1, far: 200, position: [0, 6, -4] }}>
-        <Scene world={world} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 50, near: 0.1, far: 200, position: [0, 6, -4] }}>
+          <Scene world={world} />
+        </Canvas>
+      ) : null}
     </View>
   );
 });
