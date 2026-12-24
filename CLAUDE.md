@@ -1758,6 +1758,20 @@ limit, balance}; `hg_wallet(day)` the balance, today, the limit, finds left and
 today's payments. Coins buy only coin-only Prize Counter items, never anything
 the Bones shop sells.
 
+The trading post (0495; Steve, Dec 2026, in the game's project: a shop and a
+trade-in, and 100 Paw Coins a day in total): `coin_config.day_cap` is 100 (it
+was 60; 200 in any 24 hours). Off until Admin → Hound Game → Trading post
+(`game.shop_config.enabled`, and the game's Paw Coins on too). The shop is the
+game's own looks (`game.shop_items`: id, price, on/off, order; never
+kennel_items, never Bones; `game.shop_owned`, an item switched off stays owned):
+`hg_shop(day)`, `hg_shop_buy(item, price, day)` (the price the player saw; owned
+already takes nothing). The trade-in is a basket of `trade_finds` (10) sticks,
+stones and shells for `trade_pts` (5), `trades_day` (5) a day, only on a day with
+a finished round, inside the day's limit, each basket id once
+(`hg_trade(trade, gave, day)`, `game.coins` kind 'trade', what was given in
+`game.trades`); the bag is on the phone, so the limits are what hold it.
+`admin_hg_shop_overview`, `admin_hg_set_shop`, `admin_hg_set_shop_item`.
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:

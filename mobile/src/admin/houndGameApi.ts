@@ -156,6 +156,100 @@ export async function setHoundGameCoins(
   if (error) throw new Error(error.message);
 }
 
+// The trading post (0495): the game's shop and trade-in for Paw Coins. Off
+// until switched on here, and the game's Paw Coins must be on too.
+export interface HoundGameShopItem {
+  id: string;
+  price: number;
+  enabled: boolean;
+  sort: number;
+  sold: number;
+}
+
+export interface HoundGameShop {
+  enabled: boolean;
+  coinsOn: boolean;
+  tradeFinds: number;
+  tradePts: number;
+  tradesDay: number;
+  trades: number;
+  trades7d: number;
+  tradePaid: number;
+  tradePaid7d: number;
+  traders: number;
+  traders7d: number;
+  basketCapped7d: number;
+  gave: { stick: number; stone: number; shell: number };
+  sold: number;
+  sold7d: number;
+  spent: number;
+  spent7d: number;
+  buyers: number;
+  items: HoundGameShopItem[];
+}
+
+// null: the server doesn't have 0495 yet.
+export async function getHoundGameShop(): Promise<HoundGameShop | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data: d, error } = await supabase.rpc('admin_hg_shop_overview');
+  if (error) return null;
+  return {
+    enabled: !!d.enabled,
+    coinsOn: !!d.coins_on,
+    tradeFinds: d.trade_finds,
+    tradePts: d.trade_pts,
+    tradesDay: d.trades_day,
+    trades: d.trades ?? 0,
+    trades7d: d.trades_7d ?? 0,
+    tradePaid: d.trade_paid ?? 0,
+    tradePaid7d: d.trade_paid_7d ?? 0,
+    traders: d.traders ?? 0,
+    traders7d: d.traders_7d ?? 0,
+    basketCapped7d: d.basket_capped_7d ?? 0,
+    gave: { stick: d.gave?.stick ?? 0, stone: d.gave?.stone ?? 0, shell: d.gave?.shell ?? 0 },
+    sold: d.sold ?? 0,
+    sold7d: d.sold_7d ?? 0,
+    spent: d.spent ?? 0,
+    spent7d: d.spent_7d ?? 0,
+    buyers: d.buyers ?? 0,
+    items: (d.items ?? []).map((i: { id: string; price: number; enabled: boolean; sort: number; sold: number }) => ({
+      id: i.id,
+      price: i.price,
+      enabled: !!i.enabled,
+      sort: i.sort,
+      sold: i.sold ?? 0,
+    })),
+  };
+}
+
+export async function setHoundGameShop(
+  c: Partial<Pick<HoundGameShop, 'enabled' | 'tradeFinds' | 'tradePts' | 'tradesDay'>>
+): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_set_shop', {
+    p_enabled: c.enabled ?? null,
+    p_trade_finds: c.tradeFinds ?? null,
+    p_trade_pts: c.tradePts ?? null,
+    p_trades_day: c.tradesDay ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+// Adds an item or changes one; null leaves a field as it is.
+export async function setHoundGameShopItem(
+  id: string,
+  c: { price?: number | null; enabled?: boolean | null; sort?: number | null }
+): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_set_shop_item', {
+    p_id: id,
+    p_price: c.price ?? null,
+    p_enabled: c.enabled ?? null,
+    p_sort: c.sort ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
 // Walking together (0490): friends see each other's hounds live. Off until
 // switched on here.
 export interface HoundGameLive {
