@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-// The hound game's numbers and levels for Admin (0486_hound_game.sql). The
+// The hound game's numbers and levels for Admin (0486_hound_game.sql, 0487's Free play). The
 // game itself is another app (sigmasteve/hound-game).
 
 export interface HoundGameLevel {
@@ -18,6 +18,10 @@ export interface HoundGameLevel {
   wins: number;
   avg: number | null;
   top: number | null;
+  // Free play (0487); the numbers above are today's puzzle.
+  freePlayers: number;
+  freeRuns: number;
+  freeTop: number | null;
 }
 
 export interface HoundGameOverview {
@@ -30,6 +34,8 @@ export interface HoundGameOverview {
   runs7d: number;
   wins7d: number;
   cameBack7d: number;
+  free7d: number;
+  freePeople7d: number;
   levels: HoundGameLevel[];
 }
 
@@ -47,6 +53,8 @@ export async function getHoundGameOverview(): Promise<HoundGameOverview> {
     runs7d: d.runs_7d,
     wins7d: d.wins_7d,
     cameBack7d: d.came_back_7d,
+    free7d: d.free_7d ?? 0,
+    freePeople7d: d.free_people_7d ?? 0,
     levels: (d.levels ?? []).map((l: any) => ({
       id: l.id,
       name: l.name,
@@ -61,6 +69,9 @@ export async function getHoundGameOverview(): Promise<HoundGameOverview> {
       wins: l.wins,
       avg: l.avg,
       top: l.top,
+      freePlayers: l.free_players ?? 0,
+      freeRuns: l.free_runs ?? 0,
+      freeTop: l.free_top ?? null,
     })),
   };
 }

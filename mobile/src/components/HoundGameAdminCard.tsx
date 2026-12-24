@@ -97,6 +97,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
     ['of those, opened Hound since', `${data.madeHereHound}`],
     ['Finished a puzzle, ever', `${data.scored}`],
     ['Puzzles played · won (7 days)', `${data.runs7d.toLocaleString()} · ${data.wins7d.toLocaleString()}`],
+    ['of those, Free play (people)', `${data.free7d.toLocaleString()} (${data.freePeople7d})`],
     ['Played on more than one day (7 days)', `${data.cameBack7d}`],
   ];
 
@@ -118,9 +119,14 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
               <Text style={styles.level}>{l.enabled ? l.name : `${l.name} (off)`}</Text>
               <Text style={styles.note}>
                 {l.runs === 0
-                  ? 'Not played yet'
-                  : `${l.players} played · ${l.wins} of ${l.runs} won · average ${(l.avg ?? 0).toLocaleString()} · best ${(l.top ?? 0).toLocaleString()}`}
+                  ? 'Today’s puzzle: not played yet'
+                  : `Today’s puzzle: ${l.players} played · ${l.wins} of ${l.runs} won · average ${(l.avg ?? 0).toLocaleString()} · best ${(l.top ?? 0).toLocaleString()}`}
               </Text>
+              {l.freeRuns > 0 && (
+                <Text style={styles.note}>
+                  {`Free play: ${l.freePlayers} played · ${l.freeRuns.toLocaleString()} rounds · best ${(l.freeTop ?? 0).toLocaleString()}`}
+                </Text>
+              )}
             </View>
             <Text style={styles.edit}>Edit ›</Text>
           </Pressable>
