@@ -207,6 +207,8 @@ import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { BonePileAdminCard } from '../components/BonePileAdminCard';
 import { PupUpAdminCard } from '../pupUp/PupUpAdminCard';
+import { HoundGameAdminCard } from '../components/HoundGameAdminCard';
+import { houndGameSummary } from '../admin/houndGameApi';
 import { DailySniffAdminCard, sniffSummary } from '../dailySniff/DailySniffAdminCard';
 import { pupSummary } from '../pupUp/pupApi';
 import { HoundIntroAdminCard, houndIntroSummary } from '../components/HoundIntroAdminCard';
@@ -554,6 +556,7 @@ export function AdminScreen({
   const [fetchLine, setFetchLine] = useState<string | null>(null);
   const [boneLine, setBoneLine] = useState<string | null>(null);
   const [pupLine, setPupLine] = useState<string | null>(null);
+  const [houndGameLine, setHoundGameLine] = useState<string | null>(null);
   const [sniffLine, setSniffLine] = useState<string | null>(null);
   const [dailyPlayLine, setDailyPlayLine] = useState<string | null>(null);
   const [houndIntroLine, setHoundIntroLine] = useState<string | null>(null);
@@ -2123,6 +2126,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="The hound game" summary={houndGameLine ?? 'The separate game: who plays, who signed up there, its levels'} words="hound-game puzzle bridge match level leaderboard">
+                    <HoundGameAdminCard onLoaded={(o) => setHoundGameLine(houndGameSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Move races: the chase" summary={chaseLine ?? 'Most steps races in 3D: who picked a chase, catches, holds, Bones'} words="steps race rival tag chase 3D trail">
                     <RaceChaseAdminCard onLoaded={(o) => setChaseLine(chaseSummary(o))} />
