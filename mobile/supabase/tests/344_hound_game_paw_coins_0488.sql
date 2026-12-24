@@ -1,5 +1,5 @@
 -- 0488: the hound game pays Paw Coins into the Prize Counter's wallet.
-select plan(30);
+select plan(31);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -50,6 +50,7 @@ select is(public.hg_wallet(:'d') #>> '{today}', '60', 'Wallet: today''s 60');
 select is((public.hg_wallet(:'d') ->> 'balance')::int, 60 + 50 * 5, 'Wallet: the balance, with five first wins');
 select is((public.hg_wallet(:'d') ->> 'finds_left')::int, 2, 'Wallet: finds left');
 select is(jsonb_array_length(public.hg_wallet(:'d') -> 'paid'), 11, 'Wallet: what paid today');
+select is(public.hg_wallet(:'d') -> 'pays', '{"daily": 15, "free": 5, "find": 5, "first": 50}'::jsonb, 'Wallet: what each pays now');
 select throws_ok($$select public.hg_find('NOT A FIND!', current_date)$$, 'That isn''t a find.', 'A find needs an id');
 select throws_ok($$select public.hg_pay_run(auth.uid(), gen_random_uuid(), 'bridge', current_date, false, true, true)$$, '42501', null, 'The paying part isn''t callable');
 reset role;

@@ -27,7 +27,9 @@
 --   hg_submit_score / hg_submit_free  answer as before, plus 'coins' (below)
 --   hg_find(find, day)                a find: 'coins' (below)
 --   hg_wallet(day)                    'on', 'balance', 'today', 'limit',
---                                     'finds_left', 'paid' (today's payments)
+--                                     'finds_left', 'paid' (today's payments),
+--                                     'pays' {daily, free, find, first}: the
+--                                     amounts Admin has set now
 --   'coins' = { on, paid, first, today, limit, balance }: paid is this run's
 --   (or find's) coins, the first-win bonus included; first the bonus alone;
 --   today the day's coins under the limit; balance the wallet.
@@ -278,6 +280,7 @@ begin
   select * into c from game.coin_config;
   j := public.hg_coins_json(me, d, 0, 0) - 'paid' - 'first';
   return j || jsonb_build_object(
+    'pays', jsonb_build_object('daily', c.daily_pts, 'free', c.free_pts, 'find', c.find_pts, 'first', c.first_pts),
     'finds_left', greatest(0, c.finds_day - (select count(*) from game.coins x where x.user_id = me and x.day = d and x.kind = 'find')),
     'paid', coalesce((select jsonb_agg(jsonb_build_object('kind', x.kind, 'ref', x.ref, 'amount', x.amount, 'at', x.at) order by x.at)
       from game.coins x where x.user_id = me and x.day = d), '[]'::jsonb));
