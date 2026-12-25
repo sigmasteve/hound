@@ -250,6 +250,41 @@ export async function setHoundGameShopItem(
   if (error) throw new Error(error.message);
 }
 
+// Saved games (0497): the game's progress kept with each account. Read only.
+export interface HoundGameSaves {
+  accounts: number;
+  savedToday: number;
+  saved7d: number;
+  avgBytes: number;
+  maxBytes: number;
+  savesToday: number;
+  saves7d: number;
+  conflicts7d: number;
+  tooBig7d: number;
+  limited7d: number;
+  limitedPeople7d: number;
+}
+
+// null: the server doesn't have 0497 yet.
+export async function getHoundGameSaves(): Promise<HoundGameSaves | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data: d, error } = await supabase.rpc('admin_hg_saves_overview');
+  if (error || !d) return null;
+  return {
+    accounts: d.accounts ?? 0,
+    savedToday: d.saved_today ?? 0,
+    saved7d: d.saved_7d ?? 0,
+    avgBytes: Number(d.avg_bytes ?? 0),
+    maxBytes: d.max_bytes ?? 0,
+    savesToday: Number(d.saves_today ?? 0),
+    saves7d: Number(d.saves_7d ?? 0),
+    conflicts7d: Number(d.conflicts_7d ?? 0),
+    tooBig7d: Number(d.too_big_7d ?? 0),
+    limited7d: Number(d.limited_7d ?? 0),
+    limitedPeople7d: d.limited_people_7d ?? 0,
+  };
+}
+
 // Walking together (0490): friends see each other's hounds live. Off until
 // switched on here.
 export interface HoundGameLive {
