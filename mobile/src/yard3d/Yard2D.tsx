@@ -134,7 +134,7 @@ const AT = {
 // How far the board's top is over its feet.
 const BOARD_UP = 70;
 const BOARD_W = 78;
-const BOARD_H = 46;
+const BOARD_H = 50;
 const PAIR_W = 84;
 
 // The Kennel's yard as Today draws it: the whole lot, its trophies as many as
@@ -374,7 +374,7 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
         {score}
       </SvgText>
       {scoreLine ? (
-        <SvgText x={board.x} y={bTop + 41} fill="#ffb648" fontFamily="monospace" fontSize={scoreLine.length > 16 ? (7 * 16) / scoreLine.length : 7} textAnchor="middle">
+        <SvgText x={board.x} y={bTop + 45} fill="#ffb648" fontFamily="monospace" fontSize={scoreLine.length > 16 ? (7 * 16) / scoreLine.length : 7} textAnchor="middle">
           {scoreLine}
         </SvgText>
       ) : null}
