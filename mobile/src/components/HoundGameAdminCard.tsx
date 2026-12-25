@@ -10,6 +10,7 @@ import {
   getHoundGameCoins,
   getHoundGameShop,
   getHoundGameLive,
+  getHoundGameSaves,
   getHoundGameValley,
   getHoundGameOverview,
   setHoundGameCoins,
@@ -22,6 +23,7 @@ import {
   type HoundGameCoins,
   type HoundGameShop,
   type HoundGameLive,
+  type HoundGameSaves,
   type HoundGameValley,
   type ValleyKind,
   type HoundGameLevel,
@@ -134,6 +136,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
       <CoinsSection />
       <ShopSection />
       <LiveSection />
+      <SavesSection />
       <ValleySection />
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Puzzles</Text>
@@ -588,6 +591,52 @@ function LiveSection() {
         Real friends only, never the automatic first friend or anyone blocked. Only where a hound is in the game, no
         words and no real-world place.
       </Text>
+      {stats.map(([key, v]) => (
+        <View key={key} style={styles.stat}>
+          <Text style={styles.statK}>{key}</Text>
+          <Text style={styles.statV}>{v}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+// Saved games (0497): each account's progress, kept by the game. Read only.
+function SavesSection() {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [s, setS] = useState<HoundGameSaves | null | undefined>(undefined);
+
+  const load = useCallback(() => {
+    getHoundGameSaves()
+      .then(setS)
+      .catch(() => setS(null));
+  }, []);
+  useFocusEffect(load);
+
+  if (s === undefined) return null;
+  if (!s) {
+    return (
+      <Card style={{ gap: 6 }} elevated={false}>
+        <Text style={text.h4}>Saved games</Text>
+        <Text style={styles.note}>Not on this server yet (run 0497).</Text>
+      </Card>
+    );
+  }
+  const kb = (b: number) => (b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} KB`);
+  const stats: [string, string][] = [
+    ['Accounts with a save', `${s.accounts}`],
+    ['Saved today · 7 days', `${s.savedToday} · ${s.saved7d}`],
+    ['Saves today · 7 days', `${s.savesToday} · ${s.saves7d}`],
+    ['Average size · biggest', `${kb(s.avgBytes)} · ${kb(s.maxBytes)}`],
+    ['Out of date (another phone saved first), 7 days', `${s.conflicts7d}`],
+    ['Too big (over 64 KB), 7 days', `${s.tooBig7d}`],
+    ['Past 600 a day, 7 days', `${s.limited7d} · ${s.limitedPeople7d} people`],
+  ];
+  return (
+    <Card style={{ gap: 8 }} elevated={false}>
+      <Text style={text.h4}>Saved games</Text>
+      <Text style={styles.note}>Each player’s progress kept with their account. Days are UTC.</Text>
       {stats.map(([key, v]) => (
         <View key={key} style={styles.stat}>
           <Text style={styles.statK}>{key}</Text>

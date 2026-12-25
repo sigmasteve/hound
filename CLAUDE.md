@@ -1772,6 +1772,16 @@ a finished round, inside the day's limit, each basket id once
 `game.trades`); the bag is on the phone, so the limits are what hold it.
 `admin_hg_shop_overview`, `admin_hg_set_shop`, `admin_hg_set_shop_item`.
 
+Saved games (0497; the game's project, Dec 2026, Steve there: "We absolutely
+have to save progress, especially if it's a small footprint"): one save an
+account (`game.saves`: the game's own JSON, never read by Hound, its `rev`, and
+`prev`, the copy before, for a repair by hand). `hg_save_get()` is { rev, data,
+updated_at } or null; `hg_save_put(rev, data)` stores it only when rev is the
+stored one (0 with none) and answers { saved, rev, ... }, a refusal with `why`
+('conflict' with the stored copy, 'too_big' over 64 KB, 'limit' past 600 a UTC
+day) as an answer, not an error, so `game.save_days` can count it. Admin →
+Hound Game → Saved games (`admin_hg_saves_overview`, read only).
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
