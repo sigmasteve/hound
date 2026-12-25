@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
+import { HoundGameNeighborsSection } from './HoundGameNeighborsSection';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
   getHoundGameCoins,
@@ -142,6 +143,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
       <LiveSection />
       <SavesSection />
       <ValleySection />
+      <HoundGameNeighborsSection />
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Puzzles</Text>
         {data.levels.map((l) => (
