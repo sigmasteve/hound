@@ -3350,7 +3350,9 @@ Overview → Status → Daily reasons to open Hound
   120", "Tied for 1st", or "Leading" alone), from 50 "2nd of 64"
   (`rank/boardPlace.ts`, read by the yard's LED board, `drawScore` in
   ledBoard.ts, the 2D yard, the yard's action and Classic's card). The Move
-  rank screen and the 10 AM push still say the count.
+  rank screen (no "of N on Hound", head counts or country sizes), Today's Move
+  rank tile and the 10 AM push ("Yesterday: 2nd", 0498) do the same (Steve:
+  "hide the count there as well").
 - Who passed whom: a trigger on `daily_step_totals` keeps each person's
   total for the day (`move_board_totals`) and, as it rises, records whom it
   passed (`board_passes`; a day's first sync passes no one); one on Fetch

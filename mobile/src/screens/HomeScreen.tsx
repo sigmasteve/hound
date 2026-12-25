@@ -216,6 +216,7 @@ import { NeedsYouCard, useNeedsHidden, useNeedsNotNow, type NeedsRow } from '../
 import { GameIconBox, clubRowText, inviteRowText } from '../games/JoinRows';
 import { loadJoinable, noteJoin, shareJoinable } from '../games/joinable';
 import { collectMoveCheckin, getMoveCheckin, type MoveCheckin } from '../rank/moveBoardApi';
+import { BOARD_COUNT_FROM } from '../rank/boardPlace';
 import { AchievementUnlockedModal } from '../components/AchievementUnlockedModal';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { MoonSequence, lookFromKennel } from '../kennel/MoonScene';
@@ -4189,14 +4190,16 @@ export function HomeScreen({
                   stepRank && stepNeighbors.length > 1
                     ? countryRank
                       ? `Move rank · #${countryRank.rank.toLocaleString()} in ${flagOf(countryRank.code)} ${countryRank.name}`
-                      : `Move rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}`
+                      : `Move rank · #${stepRank.rank.toLocaleString()}${stepRank.totalUsers >= BOARD_COUNT_FROM ? ` of ${stepRank.totalUsers.toLocaleString()}` : ''}`
                     : 'Move rank'
                 }
                 wide={wide}
                 // The Move rank screen (0355): everyone, the countries, your friends.
                 onPress={() => onOpenAction(['MoveRank', undefined])}
                 accessibilityLabel={
-                  stepRank ? `Move rank today, steps and Move points, ${stepRank.rank} of ${stepRank.totalUsers}. Open Move rank` : 'Move rank. Open Move rank'
+                  stepRank
+                    ? `Move rank today, steps and Move points, ${ordinalOf(stepRank.rank)}${stepRank.totalUsers >= BOARD_COUNT_FROM ? ` of ${stepRank.totalUsers}` : ''}. Open Move rank`
+                    : 'Move rank. Open Move rank'
                 }
               >
                 {stepRank && stepNeighbors.length > 1 ? (
@@ -4212,7 +4215,11 @@ export function HomeScreen({
                     countryRank && stepRank
                       ? [`in ${flagOf(countryRank.code)} ${countryRank.name}`, `${ordinalOf(stepRank.rank)} worldwide`, ...(rankMove ? [rankMove] : [])]
                       : stepRank
-                        ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
+                        ? [
+                            // Under 50 people, the place alone (Steve, Dec 2026: "hide the count there as well").
+                            stepRank.totalUsers >= BOARD_COUNT_FROM ? `of ${stepRank.totalUsers.toLocaleString()} on Hound today` : 'on Hound today',
+                            ...(rankMove ? [rankMove] : []),
+                          ]
                         : ['Shows once your day syncs']
                   }
                 />
