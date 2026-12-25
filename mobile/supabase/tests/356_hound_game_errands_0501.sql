@@ -5,7 +5,7 @@ select is((select count(*)::int from game.neighbors), 2, 'Tansy and the badger a
 select is((select string_agg(id, ',' order by sort) from game.errands),
   'tansy-bridge,tansy-button,badger-bristle,badger-stones,tansy-logs,badger-visit', 'with the game''s six errands');
 select is((select count(*)::int from game.errands where status = 'on' and who = 'everyone'), 6, 'all on, for everyone');
-delete from game.errands;
+delete from game.errands where true;
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Boss', true) as boss \gset
