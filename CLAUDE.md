@@ -1782,6 +1782,22 @@ stored one (0 with none) and answers { saved, rev, ... }, a refusal with `why`
 day) as an answer, not an error, so `game.save_days` can count it. Admin →
 Hound Game → Saved games (`admin_hg_saves_overview`, read only).
 
+Neighbors and errands (0501; the game's project, Dec 2026, Steve there: "As the
+admin, I would be able to configure when something is available"; "Start with
+two"): `game.neighbors` (tansy, badger, a switch each) and `game.errands` (kind
+clue, go, play or bring; its words; what opens it, a puzzle won or an errand
+finished; weekly; the reward in sticks, stones, shells and scents, at most 10 and
+2, given on the phone, never Paw Coins or Bones; off / draft / on; first and last
+day; test accounts or everyone), the game's six to start. `hg_errands(day)` is
+what's open to the caller (drafts and test-only ones for test accounts and
+admins), `hg_errand_step(run, errand, 'asked' | 'done', day)` keeps
+`game.errand_asks` (one at a time a neighbor, one new a day in the valley, a run
+counts once) and finishing pays `valley_config.errand_pts` (5) Valley points,
+kind 'errand', outside the 40. Admin → Hound Game → Neighbors
+(`HoundGameNeighborsSection`, `admin_hg_errands_overview`, `admin_hg_set_neighbor`,
+`admin_hg_save_errand`, `admin_hg_set_errand_status`). The game leaves out an
+errand whose neighbor, kind or target it doesn't know, so change them together.
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
