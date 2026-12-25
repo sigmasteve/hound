@@ -10,6 +10,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf, ordinal } from '../regional/countries';
+import { BOARD_COUNT_FROM } from './boardPlace';
 import { getMoveRankBoard, type MoveRankBoard, type MoveRankPeriod, type MoveRankRow } from './moveRankApi';
 import { getMoveCheckin, type MoveCheckin } from './moveBoardApi';
 
@@ -76,6 +77,9 @@ export function MoveRankScreen({ onBack, onLeague }: { onBack: () => void; onLea
 
   const change = b?.me && b.me.before != null ? b.me.before - b.me.place : null;
   const meInTop = !!b?.top.some((r) => r.me);
+  // Under 50 on the board, no head counts (Steve, Dec 2026: "hide the count
+  // there as well"), as on Today's Move board (rank/boardPlace.ts).
+  const few = (b?.hound.people ?? 0) < BOARD_COUNT_FROM;
   const maxAvg = Math.max(1, ...(b?.countries.map((c) => c.avg) ?? [1]));
 
   const row = (r: MoveRankRow) => (
@@ -147,7 +151,7 @@ export function MoveRankScreen({ onBack, onLeague }: { onBack: () => void; onLea
                   <Text style={[styles.big, { color: YOU }]}>#{b.me.place.toLocaleString()}</Text>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.heroLine}>
-                      of {b.me.people.toLocaleString()} on Hound {word}
+                      {b.me.people >= BOARD_COUNT_FROM ? `of ${b.me.people.toLocaleString()} ` : ''}on Hound {word}
                     </Text>
                     {change != null ? (
                       <Text style={[styles.small, { color: change > 0 ? colors.green : change < 0 ? colors.amber : withAlpha(colors.text, 0.6) }]}>
@@ -161,7 +165,7 @@ export function MoveRankScreen({ onBack, onLeague }: { onBack: () => void; onLea
                 {b.me.country && (
                   <Text style={styles.heroLine}>
                     {flagOf(b.me.country.code)} {ordinal(b.me.country.place)} in {b.me.country.name}{' '}
-                    <Text style={styles.small}>of {b.me.country.people.toLocaleString()}</Text>
+                    {few ? null : <Text style={styles.small}>of {b.me.country.people.toLocaleString()}</Text>}
                   </Text>
                 )}
                 <View style={styles.split}>
@@ -203,7 +207,7 @@ export function MoveRankScreen({ onBack, onLeague }: { onBack: () => void; onLea
           {/* Everyone together */}
           <View style={styles.pills}>
             <Pill value={short(b.hound.total)} label="moved" styles={styles} />
-            <Pill value={b.hound.people.toLocaleString()} label="people" styles={styles} />
+            {few ? null : <Pill value={b.hound.people.toLocaleString()} label="people" styles={styles} />}
             <Pill value={b.hound.countries.toLocaleString()} label={b.hound.countries === 1 ? 'country' : 'countries'} styles={styles} />
             <Pill value={short(b.hound.avg)} label="average" styles={styles} />
           </View>
@@ -234,7 +238,7 @@ export function MoveRankScreen({ onBack, onLeague }: { onBack: () => void; onLea
                       {flagOf(c.code)} {c.name}
                     </Text>
                     <Text style={styles.small}>
-                      {c.people.toLocaleString()} {c.people === 1 ? 'person' : 'people'}
+                      {few ? '' : `${c.people.toLocaleString()} ${c.people === 1 ? 'person' : 'people'}`}
                     </Text>
                     <Text style={[styles.total, { minWidth: 62 }]}>{short(c.avg)}</Text>
                   </View>
