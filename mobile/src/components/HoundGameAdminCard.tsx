@@ -26,6 +26,7 @@ import {
   type HoundGameSaves,
   type HoundGameValley,
   type ValleyKind,
+  type ValleyNumbers,
   type HoundGameLevel,
   type HoundGameOverview,
 } from '../admin/houndGameApi';
@@ -53,6 +54,7 @@ interface Draft {
   minSeconds: string;
   seed: string;
   enabled: boolean;
+  battle: boolean;
   isNew: boolean;
 }
 
@@ -65,6 +67,7 @@ const draftOf = (l: HoundGameLevel): Draft => ({
   minSeconds: String(l.minSeconds),
   seed: l.seed == null ? '' : String(l.seed),
   enabled: l.enabled,
+  battle: l.battle,
   isNew: false,
 });
 
@@ -100,6 +103,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
         minSeconds: Number(draft.minSeconds) || 0,
         seed: draft.seed === '' ? null : Number(draft.seed),
         enabled: draft.enabled,
+        battle: draft.battle,
       });
       setDraft(null);
       load();
@@ -143,7 +147,10 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
         {data.levels.map((l) => (
           <Pressable key={l.id} style={styles.row} onPress={() => setDraft(draftOf(l))} accessibilityRole="button" accessibilityLabel={`Change ${l.name}`}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.level}>{l.enabled ? l.name : `${l.name} (off)`}</Text>
+              <Text style={styles.level}>
+                {l.enabled ? l.name : `${l.name} (off)`}
+                {l.battle ? ' · battle' : ''}
+              </Text>
               <Text style={styles.note}>
                 {l.runs === 0
                   ? 'Today’s puzzle: not played yet'
@@ -163,7 +170,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
             label="Add a puzzle"
             small
             onPress={() =>
-              setDraft({ id: '', name: '', sort: String(data.levels.length + 1), moves: '', maxScore: '25000', minSeconds: '8', seed: '', enabled: true, isNew: true })
+              setDraft({ id: '', name: '', sort: String(data.levels.length + 1), moves: '', maxScore: '25000', minSeconds: '8', seed: '', enabled: true, battle: false, isNew: true })
             }
           />
         )}
@@ -190,6 +197,15 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
             <Switch
               value={draft.enabled}
               onValueChange={(v) => setDraft((d) => d && { ...d, enabled: v })}
+              trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+              ios_backgroundColor={withAlpha(colors.text, 0.3)}
+            />
+          </View>
+          <View style={styles.row}>
+            <Text style={[styles.statK, { flex: 1 }]}>A battle (won rounds pay battle points)</Text>
+            <Switch
+              value={draft.battle}
+              onValueChange={(v) => setDraft((d) => d && { ...d, battle: v })}
               trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
               ios_backgroundColor={withAlpha(colors.text, 0.3)}
             />
@@ -693,6 +709,13 @@ function ValleySection() {
     ['XP sent to Hound (7 days · ever)', `${v.xpSent7d.toLocaleString()} · ${v.xpSent.toLocaleString()}`],
     ['People sent XP this week', `${v.peopleSent7d}`],
     ['Points this week', pts || 'none'],
+    ...(v.battlePts == null
+      ? []
+      : ([
+          ['Battle points this week (rounds · people)', `${v.battle7d.toLocaleString()} (${v.battleRounds7d} · ${v.battlePeople7d})`],
+          ['Battle puzzles', v.battleIds.join(', ') || 'none'],
+          ...(v.heldLevels > 0 ? ([['Levels held (reached with battle points)', `${v.heldLevels}`]] as [string, string][]) : []),
+        ] as [string, string][])),
     ['Ids on the list (on)', `${v.ids.length} (${v.ids.filter((i) => i.enabled).length})`],
   ];
 
@@ -719,8 +742,82 @@ function ValleySection() {
           <Text style={styles.statV}>{val}</Text>
         </View>
       ))}
+      {v.battlePts != null && <BattleNumbers v={v} onChanged={load} />}
       <ValleyIds ids={v.ids} onChanged={load} />
     </Card>
+  );
+}
+
+// Battle points (0499): a battle puzzle's won round pays this, to the day's
+// most, then the after amount a round. Outside the extras' daily cap.
+const BATTLE_FIELDS: { key: 'battle_pts' | 'battle_cap' | 'battle_after'; label: string }[] = [
+  { key: 'battle_pts', label: 'A won battle round' },
+  { key: 'battle_cap', label: 'Battle points a day at that rate' },
+  { key: 'battle_after', label: 'Each round after that' },
+];
+
+function BattleNumbers({ v, onChanged }: { v: HoundGameValley; onChanged: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const now = { battle_pts: String(v.battlePts ?? 0), battle_cap: String(v.battleCap), battle_after: String(v.battleAfter) };
+  const [draft, setDraft] = useState(now);
+  const [saving, setSaving] = useState(false);
+  const changed = BATTLE_FIELDS.some((f) => draft[f.key] !== now[f.key]);
+
+  const save = async (numbers: ValleyNumbers) => {
+    setSaving(true);
+    try {
+      await setHoundGameValley(null, null, numbers);
+      onChanged();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: 6 }}>
+      {BATTLE_FIELDS.map((f) => (
+        <View key={f.key} style={styles.row}>
+          <Text style={[styles.statK, { flex: 1 }]}>{f.label}</Text>
+          <TextInput
+            value={draft[f.key]}
+            onChangeText={(t) => setDraft((d) => ({ ...d, [f.key]: t.replace(/[^0-9]/g, '') }))}
+            keyboardType="numeric"
+            style={styles.input}
+            accessibilityLabel={f.label}
+          />
+        </View>
+      ))}
+      {changed && (
+        <Button
+          label={saving ? 'Saving…' : 'Save battle points'}
+          small
+          disabled={saving || BATTLE_FIELDS.some((f) => draft[f.key] === '')}
+          onPress={() =>
+            void save({
+              battle_pts: Number(draft.battle_pts),
+              battle_cap: Number(draft.battle_cap),
+              battle_after: Number(draft.battle_after),
+            })
+          }
+        />
+      )}
+      <View style={styles.row}>
+        <Text style={[styles.statK, { flex: 1 }]}>Levels reached with battle points send Hound XP</Text>
+        <Switch
+          value={v.battleXp}
+          disabled={saving}
+          onValueChange={(on) => void save({ battle_xp: on })}
+          trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+          ios_backgroundColor={withAlpha(colors.text, 0.3)}
+        />
+      </View>
+      {!v.battleXp && (
+        <Text style={styles.note}>Off, a level only battle points reach waits, and sends its XP once other points reach it.</Text>
+      )}
+    </View>
   );
 }
 

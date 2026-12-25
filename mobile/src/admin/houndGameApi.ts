@@ -13,6 +13,8 @@ export interface HoundGameLevel {
   maxScore: number;
   minSeconds: number;
   enabled: boolean;
+  // A battle puzzle's won rounds pay battle points (0499).
+  battle: boolean;
   players: number;
   runs: number;
   wins: number;
@@ -64,6 +66,7 @@ export async function getHoundGameOverview(): Promise<HoundGameOverview> {
       maxScore: l.max_score,
       minSeconds: l.min_seconds,
       enabled: l.enabled,
+      battle: !!l.battle,
       players: l.players,
       runs: l.runs,
       wins: l.wins,
@@ -77,7 +80,7 @@ export async function getHoundGameOverview(): Promise<HoundGameOverview> {
 }
 
 export async function setHoundGameLevel(
-  l: Pick<HoundGameLevel, 'id' | 'name' | 'sort' | 'seed' | 'moves' | 'maxScore' | 'minSeconds' | 'enabled'>
+  l: Pick<HoundGameLevel, 'id' | 'name' | 'sort' | 'seed' | 'moves' | 'maxScore' | 'minSeconds' | 'enabled' | 'battle'>
 ): Promise<void> {
   if (!supabase) throw new Error('No connection to Hound.');
   const { error } = await supabase.rpc('admin_hg_set_level', {
@@ -89,6 +92,7 @@ export async function setHoundGameLevel(
     p_max_score: l.maxScore,
     p_min_seconds: l.minSeconds,
     p_enabled: l.enabled,
+    p_battle: l.battle,
   });
   if (error) throw new Error(error.message);
 }
@@ -341,6 +345,17 @@ export interface HoundGameValley {
   xpSent7d: number;
   peopleSent7d: number;
   points7d: Record<string, number>;
+  // Battle points (0499); battlePts null: the server doesn't have 0499 yet.
+  battlePts: number | null;
+  battleCap: number;
+  battleAfter: number;
+  // Levels reached with battle points send Hound XP.
+  battleXp: boolean;
+  battle7d: number;
+  battleRounds7d: number;
+  battlePeople7d: number;
+  heldLevels: number;
+  battleIds: string[];
   ids: { kind: string; id: string; enabled: boolean }[];
 }
 
@@ -361,13 +376,37 @@ export async function getHoundGameValley(): Promise<HoundGameValley | null> {
     xpSent7d: d.xp_sent_7d ?? 0,
     peopleSent7d: d.people_sent_7d ?? 0,
     points7d: d.points_7d ?? {},
+    battlePts: d.battle_pts ?? null,
+    battleCap: d.battle_cap ?? 0,
+    battleAfter: d.battle_after ?? 0,
+    battleXp: d.battle_xp !== false,
+    battle7d: d.battle_7d ?? 0,
+    battleRounds7d: d.battle_rounds_7d ?? 0,
+    battlePeople7d: d.battle_people_7d ?? 0,
+    heldLevels: d.held_levels ?? 0,
+    battleIds: Array.isArray(d.battle_ids) ? d.battle_ids : [],
     ids: Array.isArray(d.ids) ? d.ids : [],
   };
 }
 
-export async function setHoundGameValley(xpEnabled: boolean | null, xpPerLevel: number | null): Promise<void> {
+export interface ValleyNumbers {
+  battle_pts?: number;
+  battle_cap?: number;
+  battle_after?: number;
+  battle_xp?: boolean;
+}
+
+export async function setHoundGameValley(
+  xpEnabled: boolean | null,
+  xpPerLevel: number | null,
+  numbers?: ValleyNumbers
+): Promise<void> {
   if (!supabase) throw new Error('No connection to Hound.');
-  const { error } = await supabase.rpc('admin_hg_set_valley', { p_xp_enabled: xpEnabled, p_xp_per_level: xpPerLevel });
+  const { error } = await supabase.rpc('admin_hg_set_valley', {
+    p_xp_enabled: xpEnabled,
+    p_xp_per_level: xpPerLevel,
+    ...(numbers ? { p_numbers: numbers } : {}),
+  });
   if (error) throw new Error(error.message);
 }
 
