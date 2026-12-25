@@ -357,7 +357,7 @@ const SEARCH_PLACES: SearchPlace[] = [
   { label: 'Globals in the yard', words: 'featured driveway prop today', tab: 'publish', publish: 'challenges' },
   { label: 'Chase labels', words: 'hunt chaser fox out zombie', tab: 'publish', publish: 'challenges' },
   { label: 'Sponsors', words: 'campaign put on game report price', tab: 'publish', publish: 'sponsors' },
-  { label: 'The Hound Game', words: 'hound-game separate app puzzle bridge match level leaderboard paw coins free play', tab: 'overview', overview: 'hgame' },
+  { label: 'The Hound Game', words: 'hound-game separate app puzzle bridge match level leaderboard paw coins free play neighbors errands tansy badger', tab: 'overview', overview: 'hgame' },
   { label: 'Daily reasons to open Hound', words: 'move board check-in collect pushes', tab: 'publish', publish: 'daily' },
   { label: "Today as your hound's yard", words: 'yard customize today tour switch', tab: 'publish', publish: 'daily' },
   { label: 'The Daily Sniff', words: 'quiz trivia questions papers drafts', tab: 'publish', publish: 'quiz' },
