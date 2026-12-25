@@ -134,7 +134,7 @@ const AT = {
 // How far the board's top is over its feet.
 const BOARD_UP = 70;
 const BOARD_W = 78;
-const BOARD_H = 40;
+const BOARD_H = 46;
 const PAIR_W = 84;
 
 // The Kennel's yard as Today draws it: the whole lot, its trophies as many as
@@ -294,7 +294,10 @@ const INK = '#2b1d14';
 // Today's things on the front lawn, on the frame (FW wide, hx deep).
 function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: YardTime }) {
   const P = (a: { x: number; y: number }) => ({ x: a.x, y: a.y * hx });
-  const score = facts.place && facts.people ? `${facts.place}/${facts.people}` : '–';
+  // Your place (with the count only from 50 people) and, under it, the gap to
+  // the next place (rank/boardPlace.ts).
+  const score = facts.board ? facts.board.placeOf : '–';
+  const scoreLine = facts.board?.line ?? '';
   const heart = facts.heart == null ? null : Math.max(0, Math.min(1, facts.heart));
   const board = P(AT.board);
   const hoop = P(AT.hoop);
@@ -367,9 +370,14 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
       <SvgText x={board.x} y={bTop + 12} fill="#ffd25a" fontFamily="monospace" fontSize={7} textAnchor="middle">
         MOVE BOARD
       </SvgText>
-      <SvgText x={board.x} y={bTop + 32} fill="#ffd25a" fontFamily="monospace" fontWeight="bold" fontSize={score.length > 5 ? (18 * 5) / score.length : 18} textAnchor="middle">
+      <SvgText x={board.x} y={bTop + 30} fill="#ffd25a" fontFamily="monospace" fontWeight="bold" fontSize={score.length > 5 ? (17 * 5) / score.length : 17} textAnchor="middle">
         {score}
       </SvgText>
+      {scoreLine ? (
+        <SvgText x={board.x} y={bTop + 41} fill="#ffb648" fontFamily="monospace" fontSize={scoreLine.length > 16 ? (7 * 16) / scoreLine.length : 7} textAnchor="middle">
+          {scoreLine}
+        </SvgText>
+      ) : null}
       <Path d={`M${board.x + BOARD_W / 2} ${bTop + 3} L${board.x + BOARD_W / 2 + 13} ${bTop + 8} L${board.x + BOARD_W / 2} ${bTop + 13} Z`} fill={facts.pennant ?? '#d9a441'} stroke={INK} strokeWidth={1} />
       {/* A rivalry: the flag in your side's colour. */}
       {facts.team ? (

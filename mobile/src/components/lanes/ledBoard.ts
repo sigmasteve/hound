@@ -346,3 +346,39 @@ export function drawGlyph(ch: string, bg: string, fg: string, smooth = false): P
   text(p, ch, 1, 1, fg);
   return p;
 }
+
+// The yard's Move board (Today, 0441): your place big and a line under it
+// ("2ND" over "341 TO 1ST"; rank/boardPlace.ts). A fixed 126 × 39 dots, the
+// shape of the board's face (6.8 × 2.1), so the letters aren't stretched
+// whatever they say. Each line is drawn as big as fits: the place up to three
+// texels a dot, the line under it up to two.
+export const SCORE_W = 126;
+export const SCORE_H = 39;
+function scaled(p: Pixels, s: string, y: number, hex: string, most: number): number {
+  const w = textWidth(s);
+  const k = [3, 2, 1].find((n) => n <= most && w * n <= SCORE_W - 6) ?? 1;
+  const c = rgb(hex);
+  let cx = Math.round((SCORE_W - w * k) / 2);
+  for (const ch of s) {
+    const g = FONT[ch];
+    if (g)
+      for (let j = 0; j < 7; j++)
+        for (let i = 0; i < 5; i++)
+          if (g[j][i] === '1') for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) dot(p, cx + i * k + a, y + j * k + b, c);
+    cx += 6 * k;
+  }
+  return k;
+}
+export function drawScore(big: string, small: string, bg: string, fg: string, fg2: string): Pixels {
+  const p = canvas(SCORE_W, SCORE_H, bg);
+  const top = big.toUpperCase().slice(0, 20);
+  const under = small.toUpperCase().slice(0, 20);
+  if (!under) {
+    scaled(p, top, Math.round((SCORE_H - 21) / 2), fg, 3);
+    return p;
+  }
+  scaled(p, top, 2, fg, 3);
+  const k = textWidth(under) * 2 <= SCORE_W - 6 ? 2 : 1;
+  scaled(p, under, k === 2 ? 24 : 29, fg2, k);
+  return p;
+}

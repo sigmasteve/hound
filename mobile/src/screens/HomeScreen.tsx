@@ -4515,8 +4515,7 @@ export function HomeScreen({
         movePts={movePts ?? 0}
         rings={rings}
         goalsLine={daily ? `${done} of ${daily} goals today` : 'Your day'}
-        place={checkin?.today?.place ?? null}
-        people={checkin?.today?.people ?? null}
+        board={checkin?.today ?? null}
         leagueName={lg?.name ?? null}
         leagueColor={lg?.color ?? null}
         turns={turnGroups.length}

@@ -48,7 +48,7 @@ export function YardTour({ name, look, outfit, onAnswer }: { name: string; look:
   // Their own hound, house and garden, as the yard will show them.
   const ky = useKennelYard();
   const facts: YardFacts = useMemo(
-    () => ({ name, look, outfit, house: ky.house, garden: ky.garden, place: 6, people: 30, pennant: '#e0a92a', turns: 2, pair: true, train: true, time: yardTimeNow(),
+    () => ({ name, look, outfit, house: ky.house, garden: ky.garden, board: { place: '6th', placeOf: '6th', count: null, line: '420 to 5th' }, pennant: '#e0a92a', turns: 2, pair: true, train: true, time: yardTimeNow(),
       life: { on: true, out: false, muddy: false, nag: null, turns: true, garden: !!ky.garden?.some(Boolean), evening: false, night: false, hello: 0, zoomies, wake: 0 } }),
     [name, look, outfit, ky.house, ky.garden, zoomies],
   );

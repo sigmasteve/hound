@@ -32,6 +32,7 @@ import type { ChallengeKind } from '../data/sampleData';
 import { CHIPS, CHIP_H, QUIET, TAG_H, chipHeight, compact, layoutLabels, shortName, standingLabels, type Box } from './yardLabels';
 import { liveClock, useLiveClock, type LiveSession } from '../home/liveSession';
 import { LiveDot } from '../home/LiveDot';
+import { boardPlace, type BoardToday } from '../rank/boardPlace';
 
 // Today as your hound's yard (0441; the design canvas's Yard1-4). Your day is a
 // glass bar over the sky; the Move board, Your games and Your hound are things
@@ -88,8 +89,8 @@ export interface TodayYardProps {
   movePts: number;
   rings: YardRing[];
   goalsLine: string;
-  place: number | null;
-  people: number | null;
+  // Today's Move board (0359's check-in), null when it's off or you're not on it.
+  board: BoardToday | null;
   leagueName: string | null;
   leagueColor: string | null;
   turns: number;
@@ -261,8 +262,7 @@ export function TodayYard(p: TodayYardProps) {
       outfit: p.outfit,
       house: kennelYard.house,
       garden: kennelYard.garden,
-      place: p.place,
-      people: p.people,
+      board: boardPlace(p.board, { short: true }),
       pennant: p.leagueColor,
       turns: p.turns,
       pair: !!pair,
@@ -279,7 +279,7 @@ export function TodayYard(p: TodayYardProps) {
       paper: p.paper ? { glow: true } : null,
       global: featured ? { prop: featured.prop, name: featured.name, glow: featuredNew } : null,
     }),
-    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, !!p.gift, p.gift?.glow, !!p.paper, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.place, p.people, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, !!p.gift, p.gift?.glow, !!p.paper, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.board?.place, p.board?.people, p.board?.total, p.board?.rows, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -440,8 +440,9 @@ export function TodayYard(p: TodayYardProps) {
         return p.onFirstMeal
           ? { key: k, title: `${p.name} is hungry`, sub: 'Their first meal is on Hound', label: `Feed ${p.name}`, onPress: p.onFirstMeal }
           : { key: k, title: p.hungry ? `${p.name} is hungry` : `Visit ${p.name}`, sub: 'Feed, play and dress up in the Kennel', label: 'The Kennel', onPress: () => open('hound') };
-      if (k === 'board' && p.place && p.people)
-        return { key: k, title: `#${p.place} of ${p.people} on the Move board`, sub: p.leagueName ? `${p.leagueName} league` : null, label: 'See it', onPress: () => open('board') };
+      const bp = k === 'board' ? boardPlace(p.board) : null;
+      if (k === 'board' && bp)
+        return { key: k, title: `${bp.placeOf} on the Move board`, sub: [bp.line, p.leagueName ? `${p.leagueName} league` : null].filter(Boolean).join(' · ') || null, label: 'See it', onPress: () => open('board') };
       if (k === 'day' && forced) return { key: k, title: p.goalsLine, label: 'Your day', onPress: () => open('day') };
       return null;
     };

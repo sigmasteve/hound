@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { drawSign } from '../components/lanes/ledBoard';
+import { drawScore, drawSign } from '../components/lanes/ledBoard';
+import type { BoardPlace } from '../rank/boardPlace';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import { HoundLife, type LifeFacts, type LifeSpots } from './houndLife';
 import { animateHound, disposeTree, ledTexture, makeHound3D, type Hound3D } from '../three/hound3d';
@@ -40,9 +41,9 @@ export type YardTime = 'day' | 'evening' | 'night';
 export interface YardFacts {
   name: string;
   look: HoundLook;
-  // The Move board: your place today, of how many; the league's colour.
-  place: number | null;
-  people: number | null;
+  // The Move board: your place today (the count only from 50 people) and
+  // the gap to the next place (rank/boardPlace.ts); the league's colour.
+  board: BoardPlace | null;
   pennant: string | null;
   // Turns waiting: the ball glows.
   turns: number;
@@ -101,7 +102,7 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   games: { pos: new THREE.Vector3(0, 9, 5), look: new THREE.Vector3(11, 9.5, -4) },
   hound: { pos: new THREE.Vector3(-1, 6, 17), look: new THREE.Vector3(-4, 2.2, 2) },
   pair: { pos: new THREE.Vector3(-8, 4.5, 12), look: new THREE.Vector3(-12, 1.8, -1) },
-  train: { pos: new THREE.Vector3(5, 6, 18), look: new THREE.Vector3(8, 0.3, 8.5) },
+  train: { pos: new THREE.Vector3(5, 6, 13.7), look: new THREE.Vector3(8, 0.3, 4.2) },
   heart: { pos: new THREE.Vector3(-7, 4, 22), look: new THREE.Vector3(-9, 1.6, 13) },
   water: { pos: new THREE.Vector3(3.6, 2.6, 7.6), look: new THREE.Vector3(3.6, 0.5, 3) },
   team: { pos: new THREE.Vector3(-10, 9, 6), look: new THREE.Vector3(-14, 9, -12) },
@@ -168,7 +169,7 @@ const ANCHOR: Record<LabelKey, THREE.Vector3> = {
   games: new THREE.Vector3(10.6, 14, -4),
   hound: new THREE.Vector3(-2.5, 3.7, 5),
   pair: new THREE.Vector3(-12, 2.8, -1),
-  train: new THREE.Vector3(7.6, 0, 9.8),
+  train: new THREE.Vector3(7.6, 0, 5.5),
   heart: new THREE.Vector3(HEART_AT[0], 2, HEART_AT[2]),
   water: new THREE.Vector3(BOWL_AT[0], 1.2, BOWL_AT[2]),
   team: new THREE.Vector3(-13.5, 12.4, -12),
@@ -493,16 +494,18 @@ export class YardWorld {
       new THREE.MeshBasicMaterial({ map: ledTexture(drawSign('MOVE BOARD', '#171a21', '#ffb648')), toneMapped: false }),
     );
     title.position.set(-6, 8.15, -15.48);
-    for (const px of [-8.9, -3.1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 9, 0.35), std('#3a3d45', 0.7));
-      post.position.set(px, 4.5, -15.6);
+    // The posts stand either side of the panel, not across its face (Steve's
+    // screenshot, Dec 2026: a post ran through the number).
+    for (const px of [-9.88, -2.12]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 8.6, 0.35), std('#3a3d45', 0.7));
+      post.position.set(px, 4.3, -15.6);
       boardG.add(post);
     }
     const tri = new THREE.BufferGeometry();
     tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.7, 0, 0, -0.7, 0, 2.2, 0, 0], 3));
     tri.computeVertexNormals();
     this.pennant = new THREE.Mesh(tri, new THREE.MeshStandardMaterial({ color: '#e0b84f', side: THREE.DoubleSide, roughness: 0.7 }));
-    this.pennant.position.set(-2.4, 8.1, -15.45);
+    this.pennant.position.set(-1.94, 8.1, -15.45);
     boardG.add(box, this.board, title, this.pennant);
     boardG.traverse((o) => (o.castShadow = true));
     // Right of the gate, so the pair streak's label doesn't cover it.
@@ -633,7 +636,9 @@ export class YardWorld {
     // midsole thicker at the heel, a dark tread, the collar's opening, laces
     // and a stripe down each side. Seen side on, toes pointing left.
     const parts = sneakerParts();
-    for (const [x, z, r] of [[7.4, 8.1, -0.3], [7.7, 9.1, -0.22]] as const) this.shoes.add(sneaker(parts, x, z, r));
+    // Up the driveway from the featured Global, which hid them (Steve's
+    // screenshot, Dec 2026: the globe covered the shoe).
+    for (const [x, z, r] of [[7.4, 3.8, -0.3], [7.7, 4.8, -0.22]] as const) this.shoes.add(sneaker(parts, x, z, r));
     this.shoes.traverse((o) => (o.castShadow = true));
     this.shoes.userData.key = 'train';
     this.things.set('train', this.shoes);
@@ -882,7 +887,7 @@ export class YardWorld {
     pool(this.paperG, PAPER_AT[0], PAPER_AT[2], 1.8, 1.3);
     pool(this.giftG, GIFT_AT[0], GIFT_AT[2], 1.8, 1.6);
     pool(this.heart, HEART_AT[0], HEART_AT[2], 1.4, 1.1);
-    pool(this.shoes, 7.6, 8.6, 1.7, 1.5);
+    pool(this.shoes, 7.6, 4.3, 1.7, 1.5);
     pool(this.globalG, GLOBAL_X, GLOBAL_Z, 3.0, 2.3);
   }
 
@@ -932,11 +937,14 @@ export class YardWorld {
   // their words do.
   setFacts(f: YardFacts) {
     this.facts = f;
-    const boardKey = f.place && f.people ? `#${f.place}/${f.people}` : '--';
+    const b = f.board;
+    const big = b ? b.placeOf : '--';
+    const small = b?.line ?? '';
+    const boardKey = `${big}|${small}`;
     if (boardKey !== this.boardKey) {
       this.boardKey = boardKey;
       this.board.material.map?.dispose();
-      this.board.material.map = ledTexture(drawSign(boardKey, '#0d0f14', '#ffd45e'));
+      this.board.material.map = ledTexture(drawScore(big, small, '#0d0f14', '#ffd45e', '#ffb648'));
       this.board.material.needsUpdate = true;
     }
     this.pennant.visible = !!f.pennant;
