@@ -788,6 +788,7 @@ function ValleySection() {
       ? []
       : ([
           ['Battle points this week (rounds · people)', `${v.battle7d.toLocaleString()} (${v.battleRounds7d} · ${v.battlePeople7d})`],
+          ['Deeper room wins this week (people)', `${v.deeper7d} (${v.deeperPeople7d})`],
           ['Battle puzzles', v.battleIds.join(', ') || 'none'],
           ...(v.heldLevels > 0 ? ([['Levels held (reached with battle points)', `${v.heldLevels}`]] as [string, string][]) : []),
         ] as [string, string][])),
