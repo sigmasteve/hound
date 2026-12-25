@@ -86,8 +86,7 @@ export function YardStill3D({ kind, w, h, facts, onDone }: YardStill3DProps) {
       world.current = wd;
       wd.setFacts({
         ...facts,
-        place: null,
-        people: null,
+        board: null,
         pennant: null,
         turns: 0,
         pair: false,

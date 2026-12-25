@@ -3333,6 +3333,14 @@ Overview → Status → Daily reasons to open Hound
   still show: 0361, Steve, Dec 2026: "Is move Board only going to show 2
   users?"). The Move rank screen adds the gap and tomorrow's Bones. Its What's
   new tour is `board-2026-12`.
+- Small boards show the place, not the count (Steve, Dec 2026: "doesn't show
+  the number of users if it's less than 50. Maybe just the place"; he picked
+  "Place + gap to next"): under `BOARD_COUNT_FROM` (50) people Today says "2nd"
+  with the Move points to the next place under it ("341 to 1st"; in 1st "Up by
+  120", "Tied for 1st", or "Leading" alone), from 50 "2nd of 64"
+  (`rank/boardPlace.ts`, read by the yard's LED board, `drawScore` in
+  ledBoard.ts, the 2D yard, the yard's action and Classic's card). The Move
+  rank screen and the 10 AM push still say the count.
 - Who passed whom: a trigger on `daily_step_totals` keeps each person's
   total for the day (`move_board_totals`) and, as it rises, records whom it
   passed (`board_passes`; a day's first sync passes no one); one on Fetch

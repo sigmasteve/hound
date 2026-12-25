@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf } from '../regional/countries';
 import type { BoardRow, MoveCheckin } from '../rank/moveBoardApi';
+import { BOARD_COUNT_FROM, boardPlace } from '../rank/boardPlace';
 import { SectionHead, SectionLabel, sectionCard, sectionColor } from './sections';
 import { daysLeftLine, leagueLine, leagueShort, type League } from '../leagues/leaguesApi';
 
@@ -76,7 +77,8 @@ export function MoveBoardMorning({
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.big}>
-              You finished {ordinal(y.place as number)} of {y.people.toLocaleString()}
+              You finished {ordinal(y.place as number)}
+              {y.people >= BOARD_COUNT_FROM ? ` of ${y.people.toLocaleString()}` : ''}
             </Text>
             <Text style={styles.sub}>
               {y.total.toLocaleString()} Move points
@@ -130,7 +132,8 @@ export function MoveBoardToday({
   const styles = useMemo(() => makeStyles(colors, mode), [colors, mode]);
   const t = state.today;
   if (!t) return null;
-  const place = `#${t.place} of ${t.people.toLocaleString()}`;
+  // The count only from 50 people (rank/boardPlace.ts).
+  const place = boardPlace(t)?.placeOf ?? ordinal(t.place);
   // Closed: the label and your place, a slim bar.
   if (onToggle && !open)
     return (
@@ -139,13 +142,13 @@ export function MoveBoardToday({
       </View>
     );
   const toBoard = (
-    <Pressable onPress={onOpen} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel={`Open the Move board: ${ordinal(t.place)} of ${t.people}`}>
+    <Pressable onPress={onOpen} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel={`Open the Move board: ${place}`}>
       <Text style={styles.placeText}>{place}</Text>
       <CaretRightIcon size={13} color={withAlpha(colors.text, 0.5)} />
     </Pressable>
   );
   return (
-    <Pressable onPress={onOpen} style={[styles.card, sectionCard('move', colors, mode)]} accessibilityRole="button" accessibilityLabel={`Move board: ${ordinal(t.place)} of ${t.people} today`}>
+    <Pressable onPress={onOpen} style={[styles.card, sectionCard('move', colors, mode)]} accessibilityRole="button" accessibilityLabel={`Move board: ${place} today`}>
       {onToggle ? (
         <SectionHead kind="move" text="Move board · today" open onToggle={onToggle} right={toBoard} />
       ) : (
