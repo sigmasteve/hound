@@ -90,14 +90,18 @@ function authErrorMessage(error: { message: string; code?: string }): string {
 
 export async function signInWithEmail(email: string, password: string): Promise<AuthUser> {
   const client = requireClient();
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  // Trimmed: the iPhone's keyboard suggestion and autofill put a space after
+  // the address, and the server looks the email up exactly as sent, so
+  // "name@gmail.com " was "Invalid login credentials" with the right password
+  // (Dec 2026). Sign-up and Forgot password already trimmed.
+  const { data, error } = await client.auth.signInWithPassword({ email: email.trim(), password });
   if (error) throw new Error(authErrorMessage(error));
   return userFromSession(data.session, 'email');
 }
 
 export async function signUpWithEmail({ name, email, password }: SignUpInput): Promise<AuthUser> {
   const client = requireClient();
-  const { data, error } = await client.auth.signUp({ email, password, options: { data: { name } } });
+  const { data, error } = await client.auth.signUp({ email: email.trim(), password, options: { data: { name } } });
   if (error) throw new Error(error.message);
   if (!data.session) {
     // Email confirmation is on for this project — there's no session yet,
@@ -198,6 +202,6 @@ const RESET_PASSWORD_URL = 'https://houndchallenge.net/reset-password.html';
 
 export async function resetPasswordForEmail(email: string): Promise<void> {
   const client = requireClient();
-  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: RESET_PASSWORD_URL });
+  const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: RESET_PASSWORD_URL });
   if (error) throw new Error(error.message);
 }
