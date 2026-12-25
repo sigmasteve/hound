@@ -1825,6 +1825,20 @@ kind 'errand', outside the 40. Admin → Hound Game → Neighbors
 `admin_hg_save_errand`, `admin_hg_set_errand_status`). The game leaves out an
 errand whose neighbor, kind or target it doesn't know, so change them together.
 
+World boss (0503; the game's project, Dec 2026, Steve there: "Yes, the small
+version"): Old Thunder at New Year's (`game.boss_events` 'thunder-ny27', Dec 31 to
+Jan 3 New York time, off and testers only to start). Every ring by anyone comes off
+one bar: `hg_boss(day)` (the event on now, else one that ended in the last 14
+days) and `hg_boss_rings(event, run, rings, seconds, day)` (a run counts once;
+`per_day` by `hg_day`, twice it in 24 hours; past the day, beaten, or more than 10
+minutes after the end, counted 0 and not an error). Strength is
+`greatest(floor, per_player * players)`; `beaten_at` is set under the event row's
+lock. While testers only is on, admins and test accounts play before the start and
+every batch is marked `test`; turning it off deletes only those and rebuilds the
+count, so real rings survive a re-toggle. The reward is the game's own: Hound pays
+nothing. Admin → Hound Game → World boss (`HoundGameBossSection`,
+`admin_hg_boss_overview`, `admin_hg_set_boss`).
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:

@@ -468,3 +468,72 @@ export async function setHoundGameValleyId(id: string, kind: ValleyKind, enabled
   const { error } = await supabase.rpc('admin_hg_valley_set_id', { p_id: id, p_kind: kind, p_enabled: enabled });
   if (error) throw new Error(error.message);
 }
+
+// The world boss (0503): one shared count for a few days (Old Thunder at New
+// Year's). Off and testers only to start.
+export interface HoundGameBoss {
+  id: string;
+  boss: string;
+  startsAt: string;
+  endsAt: string;
+  enabled: boolean;
+  testersOnly: boolean;
+  perPlayer: number;
+  floor: number;
+  perDay: number;
+  total: number;
+  players: number;
+  beatenAt: string | null;
+  strength: number;
+  left: number;
+  onNow: boolean;
+  testRings: number;
+  playedToday: number;
+  batches: number;
+  forFun: number;
+}
+
+// null: the server doesn't have 0503 yet.
+export async function getHoundGameBosses(): Promise<HoundGameBoss[] | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data: d, error } = await supabase.rpc('admin_hg_boss_overview');
+  if (error || !d) return null;
+  return ((d.events ?? []) as Record<string, unknown>[]).map((e) => ({
+    id: String(e.id),
+    boss: String(e.boss ?? ''),
+    startsAt: String(e.starts_at),
+    endsAt: String(e.ends_at),
+    enabled: !!e.enabled,
+    testersOnly: !!e.testers_only,
+    perPlayer: Number(e.per_player ?? 0),
+    floor: Number(e.floor ?? 0),
+    perDay: Number(e.per_day ?? 0),
+    total: Number(e.total ?? 0),
+    players: Number(e.players ?? 0),
+    beatenAt: e.beaten_at ? String(e.beaten_at) : null,
+    strength: Number(e.strength ?? 0),
+    left: Number(e.left ?? 1),
+    onNow: !!e.on_now,
+    testRings: Number(e.test_rings ?? 0),
+    playedToday: Number(e.played_today ?? 0),
+    batches: Number(e.batches ?? 0),
+    forFun: Number(e.for_fun ?? 0),
+  }));
+}
+
+export async function setHoundGameBoss(
+  id: string,
+  p: { enabled?: boolean; testersOnly?: boolean; startsAt?: string; endsAt?: string; perPlayer?: number; floor?: number },
+): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_set_boss', {
+    p_id: id,
+    p_enabled: p.enabled ?? null,
+    p_testers_only: p.testersOnly ?? null,
+    p_starts_at: p.startsAt ?? null,
+    p_ends_at: p.endsAt ?? null,
+    p_per_player: p.perPlayer ?? null,
+    p_floor: p.floor ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
