@@ -27,6 +27,7 @@ export function dressHound(h: Hound3D, o: HoundOutfit | null | undefined) {
   if (o.face) face(h, o.face);
   if (o.feet) feet(h, o.feet);
   if (o.neck && (o.neck.kind === 'luckytag' || o.neck.kind === 'goldhound')) tag(h, o.neck);
+  if (o.neck && o.neck.kind === 'bell') bell(h, o.neck);
   h.g.traverse((m) => {
     if ((m as THREE.Mesh).isMesh) m.castShadow = true;
   });
@@ -187,6 +188,23 @@ function head(h: Hound3D, w: Worn) {
       hd.add(mesh(new THREE.SphereGeometry(0.045, 10, 8), mat('#e0b84f', 0.3, 0.7), 0, 0.3, 0.08));
       return;
     }
+    case 'miner': {
+      // Hound Legends' Miner's Helmet (0500; the game's own shape, hound-game
+      // PR 62): a hard hat sat on top so the eyes show, its lamp at the front.
+      const dome = mesh(new THREE.SphereGeometry(0.27, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(w.color, 0.35), 0, 0.2, -0.02);
+      dome.scale.set(1, 0.95, 1.1);
+      const brim = mesh(new THREE.CylinderGeometry(0.33, 0.34, 0.035, 24), mat(w.color, 0.35), 0, 0.2, 0);
+      brim.scale.z = 1.12;
+      const ridge = mesh(new THREE.TorusGeometry(0.27, 0.03, 6, 18, Math.PI), mat(w.color, 0.5), 0, 0.2, -0.02);
+      ridge.rotation.y = Math.PI / 2;
+      ridge.scale.set(1.1, 0.95, 1);
+      const rim = mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 16), mat('#6b5320', 0.5, 0.4), 0, 0.33, 0.26);
+      rim.rotation.x = Math.PI / 2;
+      const lamp = mesh(new THREE.SphereGeometry(0.07, 14, 10), new THREE.MeshBasicMaterial({ color: w.accent ?? '#fff3c0' }), 0, 0.33, 0.3);
+      lamp.scale.z = 0.5;
+      hd.add(dome, brim, ridge, rim, lamp);
+      return;
+    }
     case 'party': {
       const cone = mesh(new THREE.ConeGeometry(0.14, 0.42, 16), c, 0.04, 0.48, 0);
       cone.rotation.z = -0.2;
@@ -282,6 +300,18 @@ function feet(h: Hound3D, w: Worn) {
         l.add(mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.32, 12), glossy(w.color), 0, -0.66, 0.01));
         break;
       }
+      case 'gripboots': {
+        // Hound Legends' Grip Boots (0500; the game's shape): tall work boots
+        // on thick, toothed soles.
+        l.add(mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.28, 12), mat(w.color, 0.85), 0, -0.68, 0.01));
+        const toe = mesh(new THREE.SphereGeometry(0.13, 12, 8), mat(w.color, 0.85), 0, -0.77, 0.08);
+        toe.scale.set(1, 0.65, 1.15);
+        const dark = mat(w.accent ?? '#3a2c22', 0.95);
+        const top = mesh(new THREE.TorusGeometry(0.12, 0.03, 6, 14), dark, 0, -0.54, 0.01);
+        top.rotation.x = Math.PI / 2;
+        l.add(toe, top, mesh(new THREE.BoxGeometry(0.27, 0.05, 0.36), dark, 0, -0.83, 0.05));
+        break;
+      }
       case 'sneakers': {
         const shoe = mesh(new THREE.SphereGeometry(0.13, 12, 8), mat(w.color, 0.6), 0, -0.78, 0.05);
         shoe.scale.set(1, 0.7, 1.4);
@@ -305,4 +335,21 @@ function tag(h: Hound3D, w: Worn) {
   const t = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 16), mat(w.accent ?? '#f0c24a', 0.3, 0.7), 0, 1.24, 0.86);
   t.rotation.x = Math.PI / 2 - 0.3;
   h.rig.add(t);
+}
+
+// Hound Legends' Brass Bell (0500; the game's shape): a strap with a brass
+// bell on it, over the collar ring makeHound3D draws in the strap's colour
+// (houndLookOf counts the bell as a collar).
+function bell(h: Hound3D, w: Worn) {
+  const strap = mesh(new THREE.TorusGeometry(0.22, 0.09, 8, 20), mat(w.color, 0.8), 0, 1.42, 0.6);
+  strap.rotation.x = 1.1;
+  const brass = mat(w.accent ?? '#e2b23c', 0.35, 0.15);
+  const b = new THREE.Group();
+  b.position.set(0, 1.36, 0.9);
+  b.add(
+    mesh(new THREE.SphereGeometry(0.075, 12, 8), brass, 0, 0.05, 0),
+    mesh(new THREE.CylinderGeometry(0.075, 0.13, 0.13, 16), brass, 0, -0.02, 0),
+    mesh(new THREE.SphereGeometry(0.035, 8, 6), mat('#6b5320', 0.5, 0.4), 0, -0.1, 0),
+  );
+  h.rig.add(strap, b);
 }

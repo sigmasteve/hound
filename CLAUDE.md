@@ -1782,6 +1782,23 @@ stored one (0 with none) and answers { saved, rev, ... }, a refusal with `why`
 day) as an answer, not an error, so `game.save_days` can count it. Admin →
 Hound Game → Saved games (`admin_hg_saves_overview`, read only).
 
+Battle gear in Hound (0500; Steve, Dec 2026, in the game's project: "if we
+equip gear, I want the gear to show up in Hound: fitness", then "Wear it in
+both"): each piece of the game's gear is a Kennel item never sold (cost 0,
+available_until 2000-01-01, season "Hound Legends" in `kennelItems.ts`, so it
+shows only to its owner): `game_helmet` (head, kind `miner`), `game_boots` (feet,
+`gripboots`), `game_bell` (neck, `bell`), drawn in HoundArt and
+`yard3d/houndDress.ts` (the 3D shapes are the game's own, keep them the same).
+The game calls `hg_gear(gear, day)` (made: in kennel_purchases at 0 Bones, once),
+`hg_wear(gear, day)` (one piece at a time; puts it in its slot and keeps what was
+there in `game.gear_worn.was`; null takes it off and puts that back, only if the
+gear is still in the slot) and `hg_gear_state(day)`, each answering { on, owned,
+worn, kennel } (kennel is my_kennel's row). Off until Admin → Hound Game → Battle
+gear in Hound (`game.gear_config`, `admin_hg_set_gear`, `admin_hg_gear_overview`);
+off, nothing is added or put on, but gear still comes off. A new piece is a
+`game_...` row in kennel_items and kennelItems.ts with its drawings, shipped by
+update before the migration that adds it.
+
 Neighbors and errands (0501; the game's project, Dec 2026, Steve there: "As the
 admin, I would be able to configure when something is available"; "Start with
 two"): `game.neighbors` (tansy, badger, a switch each) and `game.errands` (kind

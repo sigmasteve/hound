@@ -10,6 +10,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
   getHoundGameCoins,
   getHoundGameShop,
+  getHoundGameGear,
   getHoundGameLive,
   getHoundGameSaves,
   getHoundGameValley,
@@ -17,12 +18,14 @@ import {
   setHoundGameCoins,
   setHoundGameShop,
   setHoundGameShopItem,
+  setHoundGameGear,
   setHoundGameLive,
   setHoundGameValley,
   setHoundGameValleyId,
   setHoundGameLevel,
   type HoundGameCoins,
   type HoundGameShop,
+  type HoundGameGear,
   type HoundGameLive,
   type HoundGameSaves,
   type HoundGameValley,
@@ -141,6 +144,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
       <CoinsSection />
       <ShopSection />
       <LiveSection />
+      <GearSection />
       <SavesSection />
       <ValleySection />
       <HoundGameNeighborsSection />
@@ -613,6 +617,75 @@ function LiveSection() {
         <View key={key} style={styles.stat}>
           <Text style={styles.statK}>{key}</Text>
           <Text style={styles.statV}>{v}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+// Battle gear in Hound (0500): a piece made in the game is the player's in the
+// Kennel too (never sold), and one put on in the game is worn in Hound, in place
+// of what was in that slot until it comes off.
+function GearSection() {
+  const { colors, text } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [g, setG] = useState<HoundGameGear | null | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(() => {
+    getHoundGameGear()
+      .then(setG)
+      .catch(() => setG(null));
+  }, []);
+  useFocusEffect(load);
+
+  if (g === undefined) return null;
+  if (!g) {
+    return (
+      <Card style={{ gap: 6 }} elevated={false}>
+        <Text style={text.h4}>Battle gear in Hound</Text>
+        <Text style={styles.note}>Not on this server yet (run 0500, after the app update that draws the gear).</Text>
+      </Card>
+    );
+  }
+
+  const save = async (enabled: boolean) => {
+    setSaving(true);
+    try {
+      await setHoundGameGear(enabled);
+      load();
+    } catch (e) {
+      Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card style={{ gap: 8 }} elevated={false}>
+      <Text style={text.h4}>Battle gear in Hound</Text>
+      <View style={styles.row}>
+        <Text style={[styles.statK, { flex: 1 }]}>Gear made in the game shows on the hound in Hound</Text>
+        <Switch
+          value={g.enabled}
+          disabled={saving}
+          onValueChange={(v) => void save(v)}
+          trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
+          ios_backgroundColor={withAlpha(colors.text, 0.3)}
+        />
+      </View>
+      <Text style={styles.note}>
+        A piece put on in the game takes that slot's place in the Kennel; the Kennel item goes back on when it comes off.
+        Never sold for Bones. Test accounts left out.
+      </Text>
+      <View style={styles.stat}>
+        <Text style={styles.statK}>Own any piece · wearing one now</Text>
+        <Text style={styles.statV}>{`${g.owners} · ${g.wearing}`}</Text>
+      </View>
+      {g.items.map((i) => (
+        <View key={i.id} style={styles.stat}>
+          <Text style={styles.statK}>{i.name}</Text>
+          <Text style={styles.statV}>{`${i.owners} own · ${i.wearing} wearing${i.fromGame ? ` (${i.fromGame} from the game)` : ''}`}</Text>
         </View>
       ))}
     </Card>
