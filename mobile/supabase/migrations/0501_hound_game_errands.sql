@@ -538,7 +538,7 @@ values
    'raft', true, '{"stick":2,"shell":1}', 'on', 'everyone', 5),
   ('badger-visit', 'badger', 'play', 'digs', null, 'Visit Old Bristle',
    $t$Bristle has had nobody to chase all week, and he is sulking. Go down and give him a good run.$t$,
-   $t$Get to the bottom of the Old Diggings, then tell the badger.$t$,
+   $t$Beat Old Bristle in the Old Diggings, then tell the badger.$t$,
    $t$I heard the wall go from up here. He will be cheerful for days.$t$,
    'digs', true, '{"stone":3}', 'on', 'everyone', 6)
 on conflict (id) do nothing;
