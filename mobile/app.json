@@ -3,7 +3,7 @@
     "name": "Hound",
     "slug": "hound",
     "scheme": "hound",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -78,7 +78,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "background": false
+          "background": true
         }
       ],
       "./plugins/withHealthConnect.js",

@@ -16,8 +16,19 @@ import { APP_VERSION } from '../lib/appVersion';
 //   health_ask  iPhone: Apple Health asked again for a Hound with no
 //               decision on Steps (0474): asked, answered, no_answer,
 //               gave_up (three asks and still none)
+//   bg_wake     iPhone 1.4.1: Apple Health woke Hound for new steps or a
+//               workout (0479): ok, cant_read, no_session, no_health,
+//               failed, skipped (within 5 minutes of the last), error
 
-export type SyncKind = 'bg_run' | 'bg_setup' | 'bg_access' | 'read_failed' | 'health_ask' | 'live_check' | 'live_fix';
+export type SyncKind =
+  | 'bg_run'
+  | 'bg_setup'
+  | 'bg_access'
+  | 'read_failed'
+  | 'health_ask'
+  | 'live_check'
+  | 'live_fix'
+  | 'bg_wake';
 
 interface Row {
   day: string;

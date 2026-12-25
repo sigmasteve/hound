@@ -523,6 +523,10 @@ export async function getHealthSyncPeople(days = 7): Promise<HealthSyncPeople | 
 export interface HealthSyncExtra {
   asks: { reason: string; times: number; people: number }[];
   devices: { iphone: number; ipad: number };
+  // 0479 (1.4.1): Apple Health waking Hound, by result, and the Apple
+  // Watch sending its steps. Empty before 0479.
+  wakes: { reason: string; times: number; people: number }[];
+  watchSteps: { people: number; sends: number; raises: number; raisedPeople: number } | null;
 }
 
 export async function getHealthSyncExtra(days = 7): Promise<HealthSyncExtra | null> {
@@ -536,6 +540,19 @@ export async function getHealthSyncExtra(days = 7): Promise<HealthSyncExtra | nu
       people: Number(a.people ?? 0),
     })),
     devices: { iphone: Number(d.devices?.iphone ?? 0), ipad: Number(d.devices?.ipad ?? 0) },
+    wakes: ((d.wakes ?? []) as any[]).map((a) => ({
+      reason: String(a.reason ?? ''),
+      times: Number(a.times ?? 0),
+      people: Number(a.people ?? 0),
+    })),
+    watchSteps: d.watch_steps
+      ? {
+          people: Number(d.watch_steps.people ?? 0),
+          sends: Number(d.watch_steps.sends ?? 0),
+          raises: Number(d.watch_steps.raises ?? 0),
+          raisedPeople: Number(d.watch_steps.raised_people ?? 0),
+        }
+      : null,
   };
 }
 

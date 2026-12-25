@@ -35,6 +35,9 @@ const REASON: Record<string, string> = {
   error: 'Other error',
   locked: 'Phone locked',
   not_determined: 'No answer from Apple Health yet',
+  skipped: 'Skipped (5 minutes since the last)',
+  wake_refused: 'Apple Health wouldn’t wake Hound',
+  wake_failed: 'Couldn’t ask Apple Health to wake Hound',
 };
 const ASK: Record<string, string> = {
   asked: 'Asked',
@@ -232,6 +235,19 @@ export function HealthSyncAdminCard({
                 For a Hound with no answer on Steps (a reinstall, a new phone).{' '}
                 {extra.asks.length
                   ? extra.asks.map((a) => `${ASK[a.reason] ?? a.reason} ${a.times} (${a.people})`).join(' · ')
+                  : 'None yet.'}
+              </Text>
+              <Text style={styles.head}>iPhone 1.4.1: Apple Health woke Hound</Text>
+              <Text style={styles.note}>
+                For new steps or a workout, with Hound closed (at most hourly for steps; a locked phone can’t be read).{' '}
+                {extra.wakes.length
+                  ? extra.wakes.map((a) => `${label(a.reason)} ${a.times} (${a.people})`).join(' · ')
+                  : 'None yet.'}
+              </Text>
+              <Text style={styles.head}>Apple Watch 1.4.1: steps sent from the wrist</Text>
+              <Text style={styles.note}>
+                {extra.watchSteps && extra.watchSteps.sends > 0
+                  ? `${extra.watchSteps.sends} sends from ${extra.watchSteps.people} ${extra.watchSteps.people === 1 ? 'watch' : 'watches'} · ${extra.watchSteps.raises} raised someone’s steps (${extra.watchSteps.raisedPeople} people)`
                   : 'None yet.'}
               </Text>
               <Text style={styles.note}>
