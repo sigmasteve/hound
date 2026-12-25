@@ -481,9 +481,13 @@ export interface HoundGameBoss {
   perPlayer: number;
   floor: number;
   perDay: number;
+  secondsPerRing: number;
   total: number;
   players: number;
   beatenAt: string | null;
+  ended: boolean;
+  // Starts within 14 days of another visit's end.
+  warning: string | null;
   strength: number;
   left: number;
   onNow: boolean;
@@ -493,12 +497,22 @@ export interface HoundGameBoss {
   forFun: number;
 }
 
+export interface HoundGameBosses {
+  // The bosses a visit can be for.
+  bosses: string[];
+  visits: HoundGameBoss[];
+}
+
 // null: the server doesn't have 0503 yet.
-export async function getHoundGameBosses(): Promise<HoundGameBoss[] | null> {
+export async function getHoundGameBosses(): Promise<HoundGameBosses | null> {
   if (!supabase) throw new Error('No connection to Hound.');
   const { data: d, error } = await supabase.rpc('admin_hg_boss_overview');
   if (error || !d) return null;
-  return ((d.events ?? []) as Record<string, unknown>[]).map((e) => ({
+  return { bosses: ((d.bosses ?? []) as unknown[]).map(String), visits: visitsOf(d.events) };
+}
+
+function visitsOf(events: unknown): HoundGameBoss[] {
+  return ((events ?? []) as Record<string, unknown>[]).map((e) => ({
     id: String(e.id),
     boss: String(e.boss ?? ''),
     startsAt: String(e.starts_at),
@@ -508,9 +522,12 @@ export async function getHoundGameBosses(): Promise<HoundGameBoss[] | null> {
     perPlayer: Number(e.per_player ?? 0),
     floor: Number(e.floor ?? 0),
     perDay: Number(e.per_day ?? 0),
+    secondsPerRing: Number(e.seconds_per_ring ?? 2),
     total: Number(e.total ?? 0),
     players: Number(e.players ?? 0),
     beatenAt: e.beaten_at ? String(e.beaten_at) : null,
+    ended: !!e.ended,
+    warning: e.warning ? String(e.warning) : null,
     strength: Number(e.strength ?? 0),
     left: Number(e.left ?? 1),
     onNow: !!e.on_now,
@@ -523,7 +540,15 @@ export async function getHoundGameBosses(): Promise<HoundGameBoss[] | null> {
 
 export async function setHoundGameBoss(
   id: string,
-  p: { enabled?: boolean; testersOnly?: boolean; startsAt?: string; endsAt?: string; perPlayer?: number; floor?: number },
+  p: {
+    enabled?: boolean;
+    testersOnly?: boolean;
+    startsAt?: string;
+    endsAt?: string;
+    perPlayer?: number;
+    floor?: number;
+    endNow?: boolean;
+  },
 ): Promise<void> {
   if (!supabase) throw new Error('No connection to Hound.');
   const { error } = await supabase.rpc('admin_hg_set_boss', {
@@ -534,6 +559,27 @@ export async function setHoundGameBoss(
     p_ends_at: p.endsAt ?? null,
     p_per_player: p.perPlayer ?? null,
     p_floor: p.floor ?? null,
+    p_end_now: p.endNow ?? false,
   });
   if (error) throw new Error(error.message);
+}
+
+// A new visit, off and testers only. Answers its id (thunder-20270214).
+export async function newHoundGameBossVisit(p: {
+  boss: string;
+  startsAt: string;
+  endsAt: string;
+  perPlayer: number;
+  floor: number;
+}): Promise<string> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_new_boss_visit', {
+    p_boss: p.boss,
+    p_starts_at: p.startsAt,
+    p_ends_at: p.endsAt,
+    p_per_player: p.perPlayer,
+    p_floor: p.floor,
+  });
+  if (error) throw new Error(error.message);
+  return String(data?.made ?? '');
 }

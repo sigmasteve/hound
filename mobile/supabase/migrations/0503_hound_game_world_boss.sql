@@ -1,6 +1,9 @@
--- 0503: Hound Game's New Year's world boss (the game's project, Dec 2026;
--- Steve there: "Yes, the small version"). For a few days a neighbor, Old
--- Thunder the elk, stands in the park; players run rings round him with a
+-- 0503: Hound Game's world boss (the game's project, Dec 2026; Steve there:
+-- "Yes, the small version", then "I dont want it to just be a New Year's
+-- Boss... This is the first world boss and should be repeatable"). Each row of
+-- game.boss_events is one visit, started from Admin; New Year's weekend
+-- (thunder-20261231) is the first. For a few days a neighbor, Old Thunder the
+-- elk, stands in the park; players run rings round him with a
 -- string of lights, and every ring by anyone comes off one bar. Empty, he sits
 -- down for everyone who helped. The fight is on the phone; Hound keeps the one
 -- count. The reward is the game's own (its save, once an event id): Hound pays
@@ -20,7 +23,7 @@
 --       same counted, whenever it comes back.
 --     - Refused (an error): no such event (or one this caller can't see), not
 --       started yet, p_rings under 1 or over 60, more rings than
---       p_seconds / 2 + 2.
+--       floor(p_seconds / seconds_per_ring) + 2 (the visit's pace, 2 to start).
 --     - Counted is the smaller of what was sent and what's left of the day
 --       (per_day by hg_day, and twice that in any 24 hours). The rest was play
 --       for fun: counted 0, not an error. Beaten already: counted 0.
@@ -39,12 +42,22 @@
 -- what's left and clears beaten_at unless what's left still beats him. Turned
 -- on and off again during the real weekend, real players' rings stay.
 --
+-- Visits: admin_hg_new_boss_visit(boss, start, end, per_player, floor) makes
+-- one, off and testers only, its id <boss>-<start yyyymmdd> (New York), -2 and
+-- on if taken; an id is never reused or changed (the game rewards once an id).
+-- Every visit has its own total, players, rings and beaten_at; past ones are
+-- kept. Two visits switched on can't overlap (refused); one starting within 14
+-- days of another's end is allowed with a warning (hg_boss answers the visit
+-- that's on, so someone who skipped the last would miss its reward). End now
+-- sets ends_at to now. An ended visit's rings are never wiped.
+--
 -- Admin: admin_hg_boss_overview(), admin_hg_set_boss(...). Lowering the
 -- strength to or below the total beats him at once; raising it after he's
 -- beaten changes nothing. Raising it, or a new player joining, can make the bar
 -- go back up a little while he's standing.
 --
--- Run this once, after 0502, in the SQL Editor (it adds the event switched off).
+-- Run this once, after 0502, in the SQL Editor (it adds New Year's visit
+-- switched off).
 
 create table if not exists game.boss_events (
   id text primary key,
@@ -56,6 +69,8 @@ create table if not exists game.boss_events (
   per_player int not null default 60 check (per_player >= 1),
   floor int not null default 300 check (floor >= 1),
   per_day int not null default 60 check (per_day >= 1),
+  -- The pace: a batch can't have more rings than its seconds allow.
+  seconds_per_ring numeric not null default 2 check (seconds_per_ring > 0),
   total int not null default 0,
   players int not null default 0,
   beaten_at timestamptz,
@@ -89,10 +104,22 @@ alter table game.boss_runs enable row level security;
 
 revoke all on game.boss_events, game.boss_rings, game.boss_runs from public, anon, authenticated;
 
--- New Year's: Dec 31 to Jan 3, midnight to midnight in New York. Off to start.
+-- The first visit, New Year's: Dec 31 to Jan 3, midnight to midnight in New
+-- York. Off to start.
 insert into game.boss_events (id, boss, starts_at, ends_at)
-values ('thunder-ny27', 'thunder', '2026-12-31 05:00+00', '2027-01-04 05:00+00')
+values ('thunder-20261231', 'thunder', '2026-12-31 05:00+00', '2027-01-04 05:00+00')
 on conflict (id) do nothing;
+
+-- The bosses Admin can start a visit for. A new boss joins this list (and the
+-- game learns it first).
+create or replace function public.hg_boss_kinds()
+returns text[]
+language sql
+immutable
+as $$
+  select array['thunder'];
+$$;
+revoke execute on function public.hg_boss_kinds() from public, anon, authenticated;
 
 create or replace function public.hg_boss_tester(p_user uuid)
 returns boolean
@@ -181,7 +208,7 @@ begin
   end if;
   select e.id into v_id from game.boss_events e
    where public.hg_boss_visible(e, me) and public.hg_boss_started(e, me) and now() < e.ends_at
-   order by e.starts_at desc limit 1;
+   order by (now() >= e.starts_at) desc, e.starts_at limit 1;
   if v_id is null then
     select e.id into v_id from game.boss_events e
      where public.hg_boss_visible(e, me) and e.ends_at <= now() and e.ends_at > now() - interval '14 days'
@@ -238,7 +265,7 @@ begin
   if p_rings is null or p_rings < 1 or p_rings > 60 then
     raise exception 'A batch is 1 to 60 rings.';
   end if;
-  if p_seconds is null or p_seconds < 0 or p_rings > p_seconds / 2 + 2 then
+  if p_seconds is null or p_seconds < 0 or p_rings > floor(p_seconds / e.seconds_per_ring) + 2 then
     raise exception 'Too many rings for the time.';
   end if;
 
@@ -281,6 +308,46 @@ grant execute on function public.hg_boss_rings(text, uuid, int, int, date) to au
 
 -- ── Admin ── (Overview → Hound Game → World boss)
 
+-- A visit that starts within 14 days of another's end: a word for Admin.
+create or replace function public.hg_boss_warning(p_id text)
+returns text
+language sql
+stable
+security definer set search_path = public
+as $$
+  select 'Starts ' || greatest(0, extract(day from (e.starts_at - o.ends_at)))::int
+         || ' days after ' || o.id || ' ends: anyone who missed that one won''t see its reward once this one is on.'
+  from game.boss_events e
+  join game.boss_events o on o.id <> e.id and o.ends_at <= e.starts_at
+       and o.ends_at > e.starts_at - interval '14 days'
+  where e.id = p_id
+  order by o.ends_at desc limit 1;
+$$;
+revoke execute on function public.hg_boss_warning(text) from public, anon, authenticated;
+
+-- Two visits switched on can't overlap.
+create or replace function public.hg_boss_check_overlap(e game.boss_events)
+returns void
+language plpgsql
+stable
+security definer set search_path = public
+as $$
+declare
+  other text;
+begin
+  if not e.enabled then
+    return;
+  end if;
+  select o.id into other from game.boss_events o
+   where o.id <> e.id and o.enabled and o.starts_at < e.ends_at and e.starts_at < o.ends_at
+   limit 1;
+  if other is not null then
+    raise exception 'That overlaps %, which is on. Move the dates or switch it off first.', other;
+  end if;
+end;
+$$;
+revoke execute on function public.hg_boss_check_overlap(game.boss_events) from public, anon, authenticated;
+
 create or replace function public.admin_hg_boss_overview()
 returns jsonb
 language plpgsql
@@ -291,11 +358,14 @@ begin
   if not coalesce((select p.is_admin from public.profiles p where p.id = auth.uid()), false) then
     raise exception 'Admins only.';
   end if;
-  return jsonb_build_object('events', coalesce((
+  return jsonb_build_object('bosses', to_jsonb(public.hg_boss_kinds()), 'events', coalesce((
     select jsonb_agg(jsonb_build_object(
       'id', e.id, 'boss', e.boss, 'starts_at', e.starts_at, 'ends_at', e.ends_at,
       'enabled', e.enabled, 'testers_only', e.testers_only,
       'per_player', e.per_player, 'floor', e.floor, 'per_day', e.per_day,
+      'seconds_per_ring', e.seconds_per_ring,
+      'ended', now() >= e.ends_at,
+      'warning', public.hg_boss_warning(e.id),
       'total', e.total, 'players', e.players, 'beaten_at', e.beaten_at,
       'strength', public.hg_boss_strength(e),
       'left', case when e.beaten_at is not null then 0
@@ -322,7 +392,8 @@ create or replace function public.admin_hg_set_boss(
   p_starts_at timestamptz default null,
   p_ends_at timestamptz default null,
   p_per_player int default null,
-  p_floor int default null)
+  p_floor int default null,
+  p_end_now boolean default false)
 returns jsonb
 language plpgsql
 security definer set search_path = public
@@ -349,19 +420,26 @@ begin
   end if;
   was_testers := e.testers_only;
 
+  if coalesce(p_end_now, false) and now() < e.starts_at then
+    raise exception 'It hasn''t started: switch it off instead.';
+  end if;
+
   update game.boss_events b set
     enabled = coalesce(p_enabled, b.enabled),
     testers_only = coalesce(p_testers_only, b.testers_only),
     starts_at = coalesce(p_starts_at, b.starts_at),
-    ends_at = coalesce(p_ends_at, b.ends_at),
+    ends_at = case when coalesce(p_end_now, false) then least(b.ends_at, now()) else coalesce(p_ends_at, b.ends_at) end,
     per_player = coalesce(p_per_player, b.per_player),
     floor = coalesce(p_floor, b.floor),
     updated_at = now()
   where b.id = e.id
   returning * into e;
 
-  -- Testers only off: the test batches go, real ones stay.
-  if was_testers and not e.testers_only then
+  perform public.hg_boss_check_overlap(e);
+
+  -- Testers only off: the test batches go, real ones stay. Never on a visit
+  -- that's over: its rings are kept.
+  if was_testers and not e.testers_only and now() < e.ends_at then
     delete from game.boss_runs r where r.event_id = e.id and r.test;
     delete from game.boss_rings r where r.event_id = e.id;
     insert into game.boss_rings (event_id, user_id, day, rings)
@@ -386,5 +464,50 @@ begin
   return public.admin_hg_boss_overview();
 end;
 $$;
-revoke execute on function public.admin_hg_set_boss(text, boolean, boolean, timestamptz, timestamptz, int, int) from public, anon;
-grant execute on function public.admin_hg_set_boss(text, boolean, boolean, timestamptz, timestamptz, int, int) to authenticated;
+revoke execute on function public.admin_hg_set_boss(text, boolean, boolean, timestamptz, timestamptz, int, int, boolean) from public, anon;
+grant execute on function public.admin_hg_set_boss(text, boolean, boolean, timestamptz, timestamptz, int, int, boolean) to authenticated;
+
+-- A new visit: off and testers only, its own count from nothing.
+create or replace function public.admin_hg_new_boss_visit(
+  p_boss text,
+  p_starts_at timestamptz,
+  p_ends_at timestamptz,
+  p_per_player int default 60,
+  p_floor int default 300)
+returns jsonb
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_boss text := lower(trim(p_boss));
+  base text;
+  v_id text;
+  n int := 1;
+begin
+  if not coalesce((select p.is_admin from public.profiles p where p.id = auth.uid()), false) then
+    raise exception 'Admins only.';
+  end if;
+  if v_boss is null or not (v_boss = any (public.hg_boss_kinds())) then
+    raise exception 'No such boss.';
+  end if;
+  if p_starts_at is null or p_ends_at is null or p_ends_at <= p_starts_at then
+    raise exception 'The end comes after the start.';
+  end if;
+  if coalesce(p_per_player, 0) < 1 or coalesce(p_floor, 0) < 1 then
+    raise exception 'Strengths are 1 or more.';
+  end if;
+  -- One at a time, so two Admins making one at once get -2.
+  perform pg_advisory_xact_lock(hashtext('hg_boss_new'));
+  base := v_boss || '-' || to_char(p_starts_at at time zone 'America/New_York', 'YYYYMMDD');
+  v_id := base;
+  while exists (select 1 from game.boss_events e where e.id = v_id) loop
+    n := n + 1;
+    v_id := base || '-' || n;
+  end loop;
+  insert into game.boss_events (id, boss, starts_at, ends_at, per_player, floor)
+  values (v_id, v_boss, p_starts_at, p_ends_at, p_per_player, p_floor);
+  return public.admin_hg_boss_overview() || jsonb_build_object('made', v_id);
+end;
+$$;
+revoke execute on function public.admin_hg_new_boss_visit(text, timestamptz, timestamptz, int, int) from public, anon;
+grant execute on function public.admin_hg_new_boss_visit(text, timestamptz, timestamptz, int, int) to authenticated;
