@@ -123,6 +123,38 @@ export function HoundGameNeighborsSection() {
   const nameOf = (id: string) =>
     d.neighbors.find((n) => n.id === id)?.name ?? id;
 
+  // Keyed by the errand, so opening another one starts a fresh form with
+  // its own values (the form's state is only read when it mounts).
+  const editor = draft ? (
+    <ErrandEditor
+      key={draft.isNew ? "new" : `edit:${draft.e.id}`}
+      draft={draft.e}
+      isNew={draft.isNew}
+      neighbors={d.neighbors.map((n) => ({ id: n.id, name: n.name }))}
+      puzzles={d.puzzles}
+      errandIds={d.errands.map((e) => e.id)}
+      busy={busy}
+      onCancel={() => setDraft(null)}
+      onSave={(e) =>
+        void run(async () => {
+          // Never write a form onto another errand than the one opened.
+          if (!draft.isNew && e.id !== draft.e.id) {
+            throw new Error("This form is for another errand. Open it again.");
+          }
+          await saveHoundGameErrand(e);
+          setDraft(null);
+        })
+      }
+      onStatus={(id, s) =>
+        void run(async () => {
+          await setHoundGameErrandStatus(id, s);
+          setDraft(null);
+        })
+      }
+      nameOf={nameOf}
+    />
+  ) : null;
+
   return (
     <Card style={{ gap: 8 }} elevated={false}>
       <Text style={text.h4}>Neighbors</Text>
@@ -165,80 +197,72 @@ export function HoundGameNeighborsSection() {
             <Text style={styles.statK}>{n.name}’s errands</Text>
             {!rows.length && <Text style={styles.note}>None yet.</Text>}
             {rows.map((e) => (
-              <View
-                key={e.id}
-                style={[
-                  styles.errand,
-                  (e.status === "off" || !n.enabled) && { opacity: 0.5 },
-                ]}
-              >
-                <View style={styles.row}>
-                  <Text style={[styles.level, { flex: 1 }]} numberOfLines={1}>
-                    {e.title}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.pill,
-                      e.status === "on" && { color: colors.accent },
-                    ]}
-                  >
-                    {e.status}
-                  </Text>
-                  <Pressable
-                    onPress={() => setDraft({ e, isNew: false })}
-                    accessibilityRole="button"
-                    hitSlop={8}
-                  >
-                    <Text style={styles.edit}>Edit</Text>
-                  </Pressable>
-                </View>
-                <Text style={styles.note}>
-                  {e.kind}
-                  {e.kind === "bring"
-                    ? ` ${e.count} ${e.target}s`
-                    : e.target
-                      ? ` · ${e.target}`
+              <React.Fragment key={e.id}>
+                <View
+                  style={[
+                    styles.errand,
+                    (e.status === "off" || !n.enabled) && { opacity: 0.5 },
+                  ]}
+                >
+                  <View style={styles.row}>
+                    <Text style={[styles.level, { flex: 1 }]} numberOfLines={1}>
+                      {e.title}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.pill,
+                        e.status === "on" && { color: colors.accent },
+                      ]}
+                    >
+                      {e.status}
+                    </Text>
+                    <Pressable
+                      onPress={() =>
+                        setDraft(
+                          draft && !draft.isNew && draft.e.id === e.id
+                            ? null
+                            : { e, isNew: false },
+                        )
+                      }
+                      accessibilityRole="button"
+                      hitSlop={8}
+                    >
+                      <Text style={styles.edit}>
+                        {draft && !draft.isNew && draft.e.id === e.id
+                          ? "Close"
+                          : "Edit"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Text style={styles.note}>
+                    {e.kind}
+                    {e.kind === "bring"
+                      ? ` ${e.count} ${e.target}s`
+                      : e.target
+                        ? ` · ${e.target}`
+                        : ""}
+                    {e.after ? ` · after ${e.after}` : ""}
+                    {e.weekly ? " · weekly" : ""}
+                    {e.who === "test" ? " · test accounts" : ""}
+                    {e.firstDay || e.lastDay
+                      ? ` · ${e.firstDay ?? "…"} to ${e.lastDay ?? "…"}`
                       : ""}
-                  {e.after ? ` · after ${e.after}` : ""}
-                  {e.weekly ? " · weekly" : ""}
-                  {e.who === "test" ? " · test accounts" : ""}
-                  {e.firstDay || e.lastDay
-                    ? ` · ${e.firstDay ?? "…"} to ${e.lastDay ?? "…"}`
-                    : ""}
-                </Text>
-                <Text style={styles.note}>
-                  Gives {giveLine(e.gives)} · asked {e.asked} · finished{" "}
-                  {e.done} · {e.people} people (7 days {e.asked7d} · {e.done7d})
-                </Text>
-              </View>
+                  </Text>
+                  <Text style={styles.note}>
+                    Gives {giveLine(e.gives)} · asked {e.asked} · finished{" "}
+                    {e.done} · {e.people} people (7 days {e.asked7d} ·{" "}
+                    {e.done7d})
+                  </Text>
+                </View>
+                {draft && !draft.isNew && draft.e.id === e.id && editor}
+              </React.Fragment>
             ))}
           </View>
         );
       })}
 
-      {draft ? (
-        <ErrandEditor
-          draft={draft.e}
-          isNew={draft.isNew}
-          neighbors={d.neighbors.map((n) => ({ id: n.id, name: n.name }))}
-          puzzles={d.puzzles}
-          errandIds={d.errands.map((e) => e.id)}
-          busy={busy}
-          onCancel={() => setDraft(null)}
-          onSave={(e) =>
-            void run(async () => {
-              await saveHoundGameErrand(e);
-              setDraft(null);
-            })
-          }
-          onStatus={(s) =>
-            void run(async () => {
-              await setHoundGameErrandStatus(draft.e.id, s);
-              setDraft(null);
-            })
-          }
-          nameOf={nameOf}
-        />
+      {draft?.isNew ? (
+        editor
       ) : (
         <Button
           label="New errand"
@@ -273,7 +297,7 @@ function ErrandEditor({
   busy: boolean;
   onCancel: () => void;
   onSave: (e: ErrandDraft) => void;
-  onStatus: (s: ErrandStatus) => void;
+  onStatus: (id: string, s: ErrandStatus) => void;
   nameOf: (id: string) => string;
 }) {
   const { colors, text } = useTheme();
@@ -339,7 +363,7 @@ function ErrandEditor({
   return (
     <View style={[styles.errand, { gap: 8 }]}>
       <Text style={text.h4}>
-        {isNew ? "New errand" : `Edit ${draft.title}`}
+        {isNew ? "New errand" : `Edit ${e.title || draft.title}`}
       </Text>
       {isNew ? (
         field(
@@ -539,7 +563,7 @@ function ErrandEditor({
           <Button
             label="Turn off"
             small
-            onPress={() => onStatus("off")}
+            onPress={() => onStatus(e.id, "off")}
             disabled={busy}
           />
         )}
