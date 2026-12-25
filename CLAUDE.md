@@ -1782,6 +1782,16 @@ stored one (0 with none) and answers { saved, rev, ... }, a refusal with `why`
 day) as an answer, not an error, so `game.save_days` can count it. Admin →
 Hound Game → Saved games (`admin_hg_saves_overview`, read only).
 
+Deeper rooms (0502; the game's project, Dec 2026, Steve: "yes" to rooms 2 and 3
+below Old Bristle earning battle points in the same 60 a day): a battle puzzle's
+round is its first room, and a win in room 2 or 3 below it is
+`hg_deeper(level, run, room, day)`, kind 'battle' with ref
+`deep:<level>:<room>:<run>`, paid by `hg_valley_award` like a won round (the same
+cap, the same Hound XP), no score, board or Paw Coins. It needs a won round of
+that puzzle that day (Free play too), one room 2 and one room 3 a won round;
+otherwise "Send the won round first." keeps nothing, so the game sends it again
+once the round is in. hg_valley's battle block has `deeper: true`.
+
 Battle gear in Hound (0500; Steve, Dec 2026, in the game's project: "if we
 equip gear, I want the gear to show up in Hound: fitness", then "Wear it in
 both"): each piece of the game's gear is a Kennel item never sold (cost 0,

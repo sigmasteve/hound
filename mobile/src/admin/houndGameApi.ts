@@ -398,6 +398,9 @@ export interface HoundGameValley {
   battle7d: number;
   battleRounds7d: number;
   battlePeople7d: number;
+  // Wins in rooms 2 and 3 below a battle (0502), and the people.
+  deeper7d: number;
+  deeperPeople7d: number;
   heldLevels: number;
   battleIds: string[];
   ids: { kind: string; id: string; enabled: boolean }[];
@@ -427,6 +430,8 @@ export async function getHoundGameValley(): Promise<HoundGameValley | null> {
     battle7d: d.battle_7d ?? 0,
     battleRounds7d: d.battle_rounds_7d ?? 0,
     battlePeople7d: d.battle_people_7d ?? 0,
+    deeper7d: d.deeper_7d ?? 0,
+    deeperPeople7d: d.deeper_people_7d ?? 0,
     heldLevels: d.held_levels ?? 0,
     battleIds: Array.isArray(d.battle_ids) ? d.battle_ids : [],
     ids: Array.isArray(d.ids) ? d.ids : [],

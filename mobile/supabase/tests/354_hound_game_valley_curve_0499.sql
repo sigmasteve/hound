@@ -34,7 +34,7 @@ set local role authenticated;
 select is((public.hg_valley(:'d') ->> 'curve')::int, 2, 'hg_valley says curve 2');
 select is(public.hg_valley(:'d') -> 'today' ->> 'battle', '62', 'and today''s battle points');
 select is(public.hg_valley(:'d') -> 'today' ->> 'daily', '10', 'outside the daily 40');
-select is(public.hg_valley(:'d') -> 'battle', '{"pts": 15, "cap": 60, "after": 1, "ids": ["digs"]}'::jsonb, 'and the battle numbers');
+select is((public.hg_valley(:'d') -> 'battle') - 'deeper', '{"pts": 15, "cap": 60, "after": 1, "ids": ["digs"]}'::jsonb, 'and the battle numbers');
 select is((public.hg_hello('0.3.0') -> 'valley' ->> 'lift')::int, 0, 'hg_hello carries the lift');
 reset role;
 
