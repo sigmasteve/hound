@@ -289,6 +289,50 @@ export async function getHoundGameSaves(): Promise<HoundGameSaves | null> {
   };
 }
 
+// Battle gear in Hound (0500): pieces made in the game, worn on the hound in
+// Hound too. Off until switched on here.
+export interface HoundGameGearItem {
+  id: string;
+  name: string;
+  slot: string;
+  owners: number;
+  wearing: number;
+  fromGame: number;
+}
+
+export interface HoundGameGear {
+  enabled: boolean;
+  owners: number;
+  wearing: number;
+  items: HoundGameGearItem[];
+}
+
+// null: the server doesn't have 0500 yet.
+export async function getHoundGameGear(): Promise<HoundGameGear | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data: d, error } = await supabase.rpc('admin_hg_gear_overview');
+  if (error || !d) return null;
+  return {
+    enabled: !!d.enabled,
+    owners: d.owners ?? 0,
+    wearing: d.wearing ?? 0,
+    items: ((d.items ?? []) as Record<string, unknown>[]).map((i) => ({
+      id: String(i.id),
+      name: String(i.name ?? i.id),
+      slot: String(i.slot ?? ''),
+      owners: Number(i.owners ?? 0),
+      wearing: Number(i.wearing ?? 0),
+      fromGame: Number(i.from_game ?? 0),
+    })),
+  };
+}
+
+export async function setHoundGameGear(enabled: boolean): Promise<void> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { error } = await supabase.rpc('admin_hg_set_gear', { p_enabled: enabled });
+  if (error) throw new Error(error.message);
+}
+
 // Walking together (0490): friends see each other's hounds live. Off until
 // switched on here.
 export interface HoundGameLive {
