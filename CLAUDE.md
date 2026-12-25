@@ -1825,6 +1825,27 @@ kind 'errand', outside the 40. Admin → Hound Game → Neighbors
 `admin_hg_save_errand`, `admin_hg_set_errand_status`). The game leaves out an
 errand whose neighbor, kind or target it doesn't know, so change them together.
 
+World boss (0503; the game's project, Dec 2026, Steve there: "Yes, the small
+version", then "This is the first world boss and should be repeatable", and "I can
+start from Admin"): each row of `game.boss_events` is one visit, made from Admin →
+Hound Game → World boss's New visit (`admin_hg_new_boss_visit`: a boss from
+`hg_boss_kinds()`, only 'thunder' so far; the id `<boss>-<start yyyymmdd>` in New
+York, -2 if taken, never reused, since the game rewards once an id), off and
+testers only, with its own count. Old Thunder at New Year's is the first
+(`thunder-20261231`). Two visits switched on can't overlap; one starting within 14
+days of another's end gets a warning; End now; past visits are kept and listed.
+Every ring by anyone comes off one bar: `hg_boss(day)` (the visit on now, else one
+that ended in the last 14 days) and `hg_boss_rings(event, run, rings, seconds,
+day)` (a run counts once; `per_day` by `hg_day`, twice it in 24 hours; at most
+`floor(seconds / seconds_per_ring) + 2` rings; past the day, beaten, or more than
+10 minutes after the end, counted 0 and not an error). Strength is
+`greatest(floor, per_player * players)`; `beaten_at` is set under the visit row's
+lock. While testers only is on, admins and test accounts play before the start and
+every batch is marked `test`; turning it off before the end deletes only those, so
+real rings survive a re-toggle and an ended visit keeps all of its. The reward is
+the game's own: Hound pays nothing (`HoundGameBossSection`,
+`admin_hg_boss_overview`, `admin_hg_set_boss`).
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
