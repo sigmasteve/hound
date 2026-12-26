@@ -68,6 +68,8 @@ import { GoalsAdminCard } from '../components/GoalsAdminCard';
 import { WaterAdminCard } from '../components/WaterAdminCard';
 import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
 import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
+import { WorkoutShareAdminCard, workoutShareSummary } from '../components/WorkoutShareAdminCard';
+import { getWorkoutShareOverview } from '../workoutShare/workoutShareApi';
 import { StretchAdminCard, stretchAdminLine } from '../components/StretchAdminCard';
 import { BreatheAdminCard } from '../components/BreatheAdminCard';
 import { BeStillAdminCard } from '../components/BeStillAdminCard';
@@ -492,6 +494,7 @@ export function AdminScreen({
   const [waterSummary, setWaterSummary] = useState<string | null>(null);
   const [breathlessLine, setBreathlessLine] = useState<string | null>(null);
   const [recordLine, setRecordLine] = useState<string | null>(null);
+  const [shareLine, setShareLine] = useState<string | null>(null);
   const [stretchLine, setStretchLine] = useState<string | null>(null);
   const [breathLine, setBreathLine] = useState<string | null>(null);
   const [stillLine, setStillLine] = useState<string | null>(null);
@@ -652,6 +655,9 @@ export function AdminScreen({
         .catch(() => {});
       getRecordRepsOverview()
         .then((o) => o && setRecordLine(recordRepsSummary(o)))
+        .catch(() => {});
+      getWorkoutShareOverview()
+        .then((o) => setShareLine(workoutShareSummary(o)))
         .catch(() => {});
       getFastingOverview()
         .then((f) => setFastingLine(fastingSummary(f)))
@@ -2190,6 +2196,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Record & reps" summary={recordLine ?? 'Walks, runs, hikes and rides, and counted reps'}>
                     <RecordRepsAdminCard onLoaded={(d) => setRecordLine(recordRepsSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Workout share card" summary={shareLine ?? 'Sharing a recorded walk or run'} words="share card track sticker photo social instagram">
+                    <WorkoutShareAdminCard onLoaded={(d) => setShareLine(workoutShareSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Recover" summary={stretchLine ?? 'Stretching: by sport, Just stretch, cool-downs'} words="stretch stretching recovery cool down mobility">
                     <StretchAdminCard onLoaded={(d) => setStretchLine(stretchAdminLine(d))} />

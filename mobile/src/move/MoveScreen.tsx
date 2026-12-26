@@ -40,10 +40,9 @@ import { getWorkoutSyncLog, onWorkoutSync, type WorkoutSyncLog } from '../workou
 import { RecordReps } from '../record/RecordReps';
 import { cachedRaceState, getRaceState, onRaceState, type RaceState } from '../train/trainApi';
 import { raceTitle, todayTraining } from '../train/trainView';
-import { getMyRecordings, getPastRecordings, noteRecordingShare, type Recording } from '../record/recordApi';
+import { getMyRecordings, getPastRecordings, type Recording } from '../record/recordApi';
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
-import { ShareSheet } from '../share/ShareSheet';
-import type { ShareContent } from '../share/ShareCard';
+import { WorkoutShareSheet } from '../workoutShare/WorkoutShareSheet';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { fmtDist } from '../units/distance';
 
@@ -165,7 +164,7 @@ export function MoveScreen({
   const [openRec, setOpenRec] = useState<string | null>(null);
   // Your hound, to stand at the end of a recorded route; and a share open.
   const [kennel, setKennel] = useState<Kennel | null>(null);
-  const [sharing, setSharing] = useState<{ content: ShareContent; id: string } | null>(null);
+  const [sharing, setSharing] = useState<Recording | null>(null);
   // Whether there's any recording at all, for Your walks & rides.
   const [hasPast, setHasPast] = useState(false);
   // The race plan, if any (0404): its week on the Train row.
@@ -493,7 +492,7 @@ export function MoveScreen({
                       <Text style={styles.pts}>{fmtDist(r.distanceMi, { digits: 2 })}</Text>
                       <CaretDownIcon size={14} color={colors.accentActive} weight="bold" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
                     </Pressable>
-                    {open && <RecordingCard r={r} kennel={kennel} embedded onShare={(content, rec) => setSharing({ content, id: rec.id })} />}
+                    {open && <RecordingCard r={r} kennel={kennel} embedded onShare={(_c, rec) => setSharing(rec)} />}
                   </View>
                 );
               })}
@@ -884,7 +883,7 @@ export function MoveScreen({
           load();
         }}
       />
-      {sharing && <ShareSheet content={sharing.content} onShared={() => noteRecordingShare(sharing.id)} onClose={() => setSharing(null)} />}
+      {sharing && <WorkoutShareSheet recording={sharing} onClose={() => setSharing(null)} />}
     </SafeAreaView>
   );
 }
