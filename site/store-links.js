@@ -37,6 +37,8 @@
     '/whats-new.html': 'site-whats-new',
     '/guide': 'site-guide',
     '/guide.html': 'site-guide',
+    '/new': 'site-new',
+    '/new.html': 'site-new',
   };
 
   function clean(s) {
