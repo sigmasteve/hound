@@ -7,9 +7,8 @@ import { BackRow } from '../components/HomeButton';
 import { useTheme } from '../theme/ThemeContext';
 import { withAlpha, type Palette } from '../theme/tokens';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
-import { ShareSheet } from '../share/ShareSheet';
-import type { ShareContent } from '../share/ShareCard';
-import { getPastRecordings, noteRecordingShare, type Recording } from './recordApi';
+import { WorkoutShareSheet } from '../workoutShare/WorkoutShareSheet';
+import { getPastRecordings, type Recording } from './recordApi';
 import { RecordingCard } from './RecordingCard';
 
 // Move → Your walks & rides (0321; Steve, Dec 2026: "how do you find my
@@ -26,7 +25,7 @@ export function RecordingsScreen({ onBack, onRecord }: { onBack: () => void; onR
   const [more, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [kennel, setKennel] = useState<Kennel | null>(null);
-  const [sharing, setSharing] = useState<{ content: ShareContent; id: string } | null>(null);
+  const [sharing, setSharing] = useState<Recording | null>(null);
 
   useEffect(() => {
     getPastRecordings(null, PAGE).then((rs) => {
@@ -64,7 +63,7 @@ export function RecordingsScreen({ onBack, onRecord }: { onBack: () => void; onR
           data={list}
           keyExtractor={(r) => r.id}
           contentContainerStyle={styles.body}
-          renderItem={({ item }) => <RecordingCard r={item} kennel={kennel} withDay onShare={(content, rec) => setSharing({ content, id: rec.id })} />}
+          renderItem={({ item }) => <RecordingCard r={item} kennel={kennel} withDay onShare={(_c, rec) => setSharing(rec)} />}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -77,7 +76,7 @@ export function RecordingsScreen({ onBack, onRecord }: { onBack: () => void; onR
           ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 16 }} /> : null}
         />
       )}
-      {sharing && <ShareSheet content={sharing.content} onShared={() => noteRecordingShare(sharing.id)} onClose={() => setSharing(null)} />}
+      {sharing && <WorkoutShareSheet recording={sharing} onClose={() => setSharing(null)} />}
     </SafeAreaView>
   );
 }

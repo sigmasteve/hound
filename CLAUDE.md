@@ -2781,6 +2781,42 @@ top of Move, which becomes "Your walk is recording" while one is going).
   (`admin_set_rep_config`); how many were shown live on the lock screen,
   and the taps on them).
 
+## Sharing a recorded workout
+
+The workout share card (0504; Steve, Dec 2026: "I want to be able to see my 3D
+Hound around a track, as well as the temperature ... a place for me to overlay
+a picture or video ... should not have the QR codes or app store links ... add
+calorie burn as an option ... I should be able to add metrics to the card";
+WS1-WS6 on the design canvas, "Build now with my picks"; `src/workoutShare/`).
+Share on a recording (Move's rows, Your walks & rides) opens
+`WorkoutShareSheet`, not the generic ShareSheet: only "Hound: Fitness with
+Friends" and the paw H, never a QR code or store links.
+
+- Pictures: Track (the default on a 3D build: your hound in lane 1 of a 400 m
+  track, the lavender trail how far round the last lap went), Route (3D, or the
+  2D RouteMap before 1.3.0; trimmed 322 m at each end like the feed,
+  `route.ts`), Photo (your own picture behind, from the library, your hound in
+  the corner) and Sticker (see-through, Copy sticker puts it on the clipboard to
+  paste over a photo or video in a story). The 3D stills are
+  `trackScene.ts` drawn once out of sight by `TrackStill3D` (expo-gl's
+  snapshot, as the year card's YardStill3D), behind `HAS_3D`.
+- The sky (Steve: "Automatic sky with an override"): Auto is the run's own,
+  dawn within 50 minutes of sunrise or sunset, day between, night otherwise,
+  and rain or snow only when it really fell (`weather.ts`, Open-Meteo, free and
+  keyless, asked once a recording with the start rounded to 0.1°, kept on the
+  phone; the archive for runs past 80 days; by the clock without an answer);
+  Dawn / Day / Night chips override it. The privacy policy says so.
+- Numbers: the distance big, then four picked (`metrics.ts`: time, pace,
+  calories, temperature to start; steps, climb, Move points, laps of a track),
+  kept on the phone with the picture and size (Story, Post, Square). Calories
+  are `record/calories.ts` with the latest weight from Health
+  (`getWeightSeries`), else 75 kg; temperature °F for miles, °C for km.
+- `note_workout_share` counts each share and sticker copy (and bumps the
+  route's share count, as 0321 did); Admin → Overview → Fitness → Workout share
+  card (`admin_workout_share_overview`).
+- The video (15-20 s of the hound running the track, the miles counting up) is
+  on the 1.4.1 list: it needs a native encoder.
+
 ## Training for a race
 
 Race plans (0404; Steve, Dec 2026: "Let's workshop 'training for a race'
