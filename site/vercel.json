@@ -10,6 +10,7 @@
     { "source": "/whats-new", "destination": "/whats-new.html" },
     { "source": "/guide", "destination": "/guide.html" },
     { "source": "/legends", "destination": "/legends.html" },
+    { "source": "/new", "destination": "/new.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/delete-account", "destination": "/delete-account.html" }

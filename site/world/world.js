@@ -13,7 +13,7 @@
 // It is kind to the device: at most 60 frames a second and fewer when idle,
 // sharpness that drops when a phone is slow, nothing drawn when the tab is
 // hidden. With reduced motion (or Pause motion) it draws still pictures only.
-// Without a fast WebGL 2, home.js leaves the painted sky from home.css.
+// Without a fast WebGL 2, new.js leaves the painted sky from new.css.
 (function () {
   'use strict';
 
