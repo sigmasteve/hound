@@ -3088,6 +3088,16 @@ has an Everyone's first friend switch (`admin_set_default_friend`), so the
 role can move to another account. A new way for one person to ask another
 for something checks `friend_held`.
 
+## Admins
+
+Admin → Overview → Status → Admins (0506; Steve, Dec 2026: "remove or pause an
+admin ... without running native SQL"; AD1-AD2): every admin, Owner / Active /
+Paused, with the last changes (`admin_access_overview`, `admin_access_log`).
+Only an owner (`admin_owners`) can Pause, Resume or Remove (`admin_set_access`),
+never themselves, another owner or the last active admin. A pause sets
+`profiles.is_admin` off, since every admin check reads it, and `admin_pauses`
+remembers it for Resume. Adding an admin or an owner is still the SQL Editor's.
+
 ## Test accounts
 
 Uploading an Android build to Google Play runs its pre-launch report: a
