@@ -3852,6 +3852,19 @@ first in index.ts: OK / Cancel for one choice, a numbered prompt for several;
 Steve, Dec 2026: Admin's "Add 34 to this challenge" did nothing on the web). Metro takes tslib's ES module on
 the web (`metro.config.js`), or the web build fails as it opens.
 
+Staging on the web (Steve, Dec 2026: "I really need a way to modify staging
+admin from the web, especially with copy and pasting URLs into admin"): the
+same deployment answers at staging.houndchallenge.net (a domain on the same
+Vercel project, so no extra deployments), and any address starting with
+"staging" talks to the staging database (`lib/serverConfig.ts`, from Vercel's
+EXPO_PUBLIC_STAGING_SUPABASE_URL / _PUBLISHABLE_KEY; missing, it shows Hound
+isn't configured, never production). Every reader of the server's address goes
+through `SUPABASE_URL` / `SUPABASE_KEY` there, never `process.env` directly. It
+says STAGING on the tab, a strip over the frame and a pill in the app
+(`web/stagingMark.ts`); each address keeps its own sign-in. Google sign-in there
+needs the address in staging Supabase's Auth redirect URLs. It runs master's
+code, so staging migrations not yet in master have no screens there.
+
 ## Offline mode
 
 Offline mode (0271, `src/offline/`, Admin → Overview → Status → Offline

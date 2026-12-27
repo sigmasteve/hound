@@ -2,6 +2,7 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, Platform } from 'react-native';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_KEY, SUPABASE_URL } from './serverConfig';
 
 // Expo inlines EXPO_PUBLIC_* env vars into the JS bundle at build time (see
 // .env.example) — there's no server involved, so this is the same
@@ -13,8 +14,10 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 // show it as the "anon" key in their dashboard (an older, JWT-shaped
 // value); createClient() accepts either, this project just standardizes
 // on the current name.
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// Which server: the build's own, or staging's at a staging web address
+// (serverConfig.ts).
+const url = SUPABASE_URL;
+const publishableKey = SUPABASE_KEY;
 
 export const isSupabaseConfigured = Boolean(url && publishableKey);
 

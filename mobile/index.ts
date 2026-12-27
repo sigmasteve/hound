@@ -10,10 +10,14 @@ import { registerWidgets } from './src/widgets/registerWidgets';
 import { installCrashCatcher } from './src/diagnostics/lastCrash';
 import { installAppErrorLog } from './src/diagnostics/appErrors';
 import { frameOnWideScreen } from './src/web/webFrame';
+import { markStagingWeb } from './src/web/stagingMark';
 
 // Hound on the web, on a computer: a phone-width frame of itself, and the
 // app runs in there (src/web/webFrame.ts).
-if (!frameOnWideScreen()) startHound();
+// The staging web address says so on every page (src/web/stagingMark.ts).
+const framed = frameOnWideScreen();
+markStagingWeb(framed);
+if (!framed) startHound();
 
 function startHound() {
   // A fatal JavaScript error is written down before the app closes, so Admin →
