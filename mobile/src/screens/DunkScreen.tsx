@@ -186,7 +186,7 @@ export function DunkScreen({ challengeId, onBack }: { challengeId: string; onBac
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       const st = await getDunkState(challengeId, steps);
       setS(st);

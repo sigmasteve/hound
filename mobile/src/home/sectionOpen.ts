@@ -16,7 +16,7 @@ export type CollapsibleSection = 'hound' | 'move' | 'games';
 // Sections that open and close but aren't in Customize Today's order: the
 // Training card (0404, only with a race plan; Steve, Dec 2026: "Training Card
 // should also be closed by default to keep with the overall aesthetic").
-export type OpenKey = CollapsibleSection | 'train' | 'rivalry';
+export type OpenKey = CollapsibleSection | 'train' | 'rivalry' | 'pair';
 
 const KEY = 'hound.today.sectionsOpen';
 type Saved = Partial<Record<OpenKey, boolean>> & { day?: string };

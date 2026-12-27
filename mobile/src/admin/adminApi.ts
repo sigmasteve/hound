@@ -150,7 +150,7 @@ export async function getUserActivityCounts(query: string): Promise<UserActivity
   };
 }
 
-interface AdminUserRow {
+export interface AdminUserRow {
   id: string;
   name: string;
   initials: string;
@@ -166,7 +166,7 @@ interface AdminUserRow {
   equipped_icon_id: string | null;
 }
 
-function rowToSummary(row: AdminUserRow): AdminUserSummary {
+export function rowToSummary(row: AdminUserRow): AdminUserSummary {
   const displayable = { name: row.name, username: row.username, useUsername: row.use_username };
   return {
     id: row.id,
@@ -380,6 +380,203 @@ export function healthZeroSummary(o: HealthZeroOverview): string {
   return o.count === 0 ? 'Everyone’s steps are coming through' : `${o.count} syncing 0 steps for 3+ days`;
 }
 
+// Admin → Status → Health syncs (0457): what phones' Health reads and
+// background syncs did, counted on the phone.
+export interface HealthSyncRow {
+  platform: string;
+  reason: string;
+  count: number;
+  people: number;
+  inBackground?: number;
+}
+export interface HealthSyncPerson {
+  userId: string;
+  name: string;
+  platform: string;
+  version: string | null;
+  refused: number;
+  bgOk: number;
+  bgSkipped: number;
+  topReason: string | null;
+  lastAt: string | null;
+  lastDetail: string | null;
+  bgAccess: string | null;
+}
+export interface HealthSyncOverview {
+  days: number;
+  reporting: number;
+  byPlatform: { platform: string; people: number }[];
+  bgRuns: HealthSyncRow[];
+  bgAccess: { granted: number; missing: number; unsupported: number };
+  refused: HealthSyncRow[];
+  people: HealthSyncPerson[];
+}
+
+export async function getHealthSyncOverview(days = 7): Promise<HealthSyncOverview> {
+  const { data, error } = await requireClient().rpc('admin_health_sync_overview', { p_days: days });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as any;
+  const rows = (list: any[], countKey: string): HealthSyncRow[] =>
+    (list ?? []).map((r) => ({
+      platform: String(r.platform ?? ''),
+      reason: String(r.reason ?? ''),
+      count: Number(r[countKey] ?? 0),
+      people: Number(r.people ?? 0),
+      inBackground: r.in_bg != null ? Number(r.in_bg) : undefined,
+    }));
+  return {
+    days: Number(d.days ?? days),
+    reporting: Number(d.reporting ?? 0),
+    byPlatform: ((d.by_platform ?? []) as any[]).map((p) => ({ platform: String(p.platform), people: Number(p.people ?? 0) })),
+    bgRuns: rows(d.bg_runs, 'runs'),
+    bgAccess: {
+      granted: Number(d.bg_access?.granted ?? 0),
+      missing: Number(d.bg_access?.missing ?? 0),
+      unsupported: Number(d.bg_access?.unsupported ?? 0),
+    },
+    refused: rows(d.refused, 'times'),
+    people: ((d.people ?? []) as any[]).map((p) => ({
+      userId: p.user_id,
+      name: p.name ?? 'Someone',
+      platform: String(p.platform ?? ''),
+      version: p.version ?? null,
+      refused: Number(p.refused ?? 0),
+      bgOk: Number(p.bg_ok ?? 0),
+      bgSkipped: Number(p.bg_skipped ?? 0),
+      topReason: p.top_reason ?? null,
+      lastAt: p.last_at ?? null,
+      lastDetail: p.last_detail ?? null,
+      bgAccess: p.bg_access ?? null,
+    })),
+  };
+}
+
+// 0485: the same people sorted by what Admin can do: who needs to reconnect
+// (listed), locked iPhones and Android phones refused in the background
+// (counts), anything else (listed). Null on a server without 0485.
+export interface HealthSyncReconnect {
+  userId: string;
+  name: string;
+  username: string | null;
+  platform: string;
+  version: string | null;
+  why: string;
+  since: string | null;
+  lastAt: string | null;
+  openedAt: string | null;
+  detail: string | null;
+}
+export interface HealthSyncOther {
+  userId: string;
+  name: string;
+  platform: string;
+  version: string | null;
+  why: string;
+  times: number;
+  lastAt: string | null;
+  detail: string | null;
+}
+export interface HealthSyncPeople {
+  reconnect: HealthSyncReconnect[];
+  reconnected: number;
+  locked: { people: number; times: number };
+  background: { people: number; times: number };
+  other: HealthSyncOther[];
+}
+
+export async function getHealthSyncPeople(days = 7): Promise<HealthSyncPeople | null> {
+  const { data, error } = await requireClient().rpc('admin_health_sync_people', { p_days: days });
+  if (error || !data) return null;
+  const d = data as any;
+  const count = (c: any) => ({ people: Number(c?.people ?? 0), times: Number(c?.times ?? 0) });
+  return {
+    reconnect: ((d.reconnect ?? []) as any[]).map((p) => ({
+      userId: p.user_id,
+      name: p.name ?? 'Someone',
+      username: p.username ?? null,
+      platform: String(p.platform ?? ''),
+      version: p.version ?? null,
+      why: String(p.why ?? ''),
+      since: p.since ?? null,
+      lastAt: p.last_at ?? null,
+      openedAt: p.opened_at ?? null,
+      detail: p.detail ?? null,
+    })),
+    reconnected: Number(d.reconnected ?? 0),
+    locked: count(d.locked),
+    background: count(d.background),
+    other: ((d.other ?? []) as any[]).map((p) => ({
+      userId: p.user_id,
+      name: p.name ?? 'Someone',
+      platform: String(p.platform ?? ''),
+      version: p.version ?? null,
+      why: String(p.why ?? ''),
+      times: Number(p.times ?? 0),
+      lastAt: p.last_at ?? null,
+      detail: p.detail ?? null,
+    })),
+  };
+}
+
+// 0474: Apple Health asked again for a Hound with no answer on Steps, and
+// iPhones against iPads. Null on a server without 0474.
+export interface HealthSyncExtra {
+  asks: { reason: string; times: number; people: number }[];
+  devices: { iphone: number; ipad: number };
+}
+
+export async function getHealthSyncExtra(days = 7): Promise<HealthSyncExtra | null> {
+  const { data, error } = await requireClient().rpc('admin_health_sync_extra', { p_days: days });
+  if (error) return null;
+  const d = (data ?? {}) as any;
+  return {
+    asks: ((d.asks ?? []) as any[]).map((a) => ({
+      reason: String(a.reason ?? ''),
+      times: Number(a.times ?? 0),
+      people: Number(a.people ?? 0),
+    })),
+    devices: { iphone: Number(d.devices?.iphone ?? 0), ipad: Number(d.devices?.ipad ?? 0) },
+  };
+}
+
+// The live health check (0478): checks by place and result, the problems
+// found and the fixes tapped. Null before 0478.
+export interface HealthCheckOverview {
+  people: number;
+  checks: { place: string; tone: string; platform: string; times: number; people: number }[];
+  problems: { code: string; platform: string; times: number; people: number }[];
+  fixes: { fix: string; times: number; people: number }[];
+}
+export async function getHealthCheckOverview(days = 7): Promise<HealthCheckOverview | null> {
+  const { data, error } = await requireClient().rpc('admin_health_check_overview', { p_days: days });
+  if (error || !data) return null;
+  const d = data as any;
+  return {
+    people: Number(d.people ?? 0),
+    checks: ((d.checks ?? []) as any[]).map((c) => ({
+      place: String(c.place ?? ''),
+      tone: String(c.tone ?? ''),
+      platform: String(c.platform ?? ''),
+      times: Number(c.times ?? 0),
+      people: Number(c.people ?? 0),
+    })),
+    problems: ((d.problems ?? []) as any[]).map((c) => ({
+      code: String(c.code ?? ''),
+      platform: String(c.platform ?? ''),
+      times: Number(c.times ?? 0),
+      people: Number(c.people ?? 0),
+    })),
+    fixes: ((d.fixes ?? []) as any[]).map((c) => ({ fix: String(c.fix ?? ''), times: Number(c.times ?? 0), people: Number(c.people ?? 0) })),
+  };
+}
+
+export function healthSyncSummary(o: HealthSyncOverview): string {
+  if (o.reporting === 0) return 'Refused Health reads and skipped background syncs';
+  const refused = new Set(o.people.filter((p) => p.refused > 0).map((p) => p.userId)).size;
+  const skipped = o.people.filter((p) => p.bgSkipped > 0).length;
+  return `${refused} with refused reads · ${skipped} with skipped background syncs`;
+}
+
 export interface UserStepsRecent {
   days: { day: string; steps: number }[];
   zeroStreak: number;
@@ -431,5 +628,41 @@ export async function getGlobalMembers(challengeId: string): Promise<GlobalMembe
 export async function addGlobalMember(challengeId: string, userId: string, push: boolean): Promise<void> {
   const client = requireClient();
   const { error } = await client.rpc('admin_global_add_person', { p_challenge: challengeId, p_user: userId, p_push: push });
+  if (error) throw new Error(error.message);
+}
+
+// Steps you can trust (0475): how fresh everyone's steps are, the Today
+// pill and board tags, and the 6 PM nudge. Null on a server without 0475.
+export interface StepFreshOverview {
+  config: { nudgeEnabled: boolean; staleHours: number; boardHours: number };
+  fresh: { hour: number; hours: number; stale: number; day: number };
+  events: Record<string, { times: number; people: number }>;
+  nudges: { sent: number; people: number; synced2h: number };
+}
+
+export async function getStepFreshOverview(days = 7): Promise<StepFreshOverview | null> {
+  const { data, error } = await requireClient().rpc('admin_step_fresh_overview', { p_days: days });
+  if (error || !data) return null;
+  const d = data as any;
+  const events: StepFreshOverview['events'] = {};
+  for (const [k, v] of Object.entries((d.events ?? {}) as Record<string, any>)) events[k] = { times: Number(v?.times ?? 0), people: Number(v?.people ?? 0) };
+  return {
+    config: {
+      nudgeEnabled: d.config?.nudge_enabled !== false,
+      staleHours: Number(d.config?.stale_hours ?? 5),
+      boardHours: Number(d.config?.board_hours ?? 3),
+    },
+    fresh: { hour: Number(d.fresh?.hour ?? 0), hours: Number(d.fresh?.hours ?? 0), stale: Number(d.fresh?.stale ?? 0), day: Number(d.fresh?.day ?? 0) },
+    events,
+    nudges: { sent: Number(d.nudges?.sent ?? 0), people: Number(d.nudges?.people ?? 0), synced2h: Number(d.nudges?.synced_2h ?? 0) },
+  };
+}
+
+export async function setStepFreshConfig(c: { nudgeEnabled?: boolean; staleHours?: number; boardHours?: number }): Promise<void> {
+  const { error } = await requireClient().rpc('admin_set_step_fresh_config', {
+    p_nudge_enabled: c.nudgeEnabled ?? null,
+    p_stale_hours: c.staleHours ?? null,
+    p_board_hours: c.boardHours ?? null,
+  });
   if (error) throw new Error(error.message);
 }

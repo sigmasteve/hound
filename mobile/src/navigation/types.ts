@@ -1,5 +1,6 @@
 import type { HorseLiveShot } from '../challenges/horseApi';
 import type { RematchDraft } from '../challenges/rematch';
+import type { GlobalAgain } from '../challenges/globalChallenges';
 import type { ChallengeKind } from '../data/sampleData';
 
 // The five tabs (Steve, Dec 2026: "Build the recommended tab bar with layout
@@ -9,10 +10,13 @@ import type { ChallengeKind } from '../data/sampleData';
 export type MainTab = 'home' | 'move' | 'games' | 'together' | 'hound';
 // Move's two sides, and Together's four.
 export type MoveSide = 'move' | 'fast';
-export type TogetherPart = 'friends' | 'clubs' | 'community' | 'pack';
+// Together is people (0434): Friends, Clubs and Meet ups (Pack Activities).
+export type TogetherPart = 'friends' | 'clubs' | 'meetups';
 // What Main takes: a tab, a side of one, or a name from before (a push or a
 // link made by an older build says 'challenges', 'clubs', 'friends', 'you').
-export type MainTabParam = MainTab | MoveSide | TogetherPart | 'challenges' | 'you' | 'fasting';
+// 'community' opens Games → Join on its Community chip, 'pack' Together's Meet
+// ups: the names an older build or push still sends.
+export type MainTabParam = MainTab | MoveSide | TogetherPart | 'community' | 'pack' | 'challenges' | 'you' | 'fasting';
 
 // The challenge screen's three tabs.
 export type ChallengeTab = 'board' | 'talk' | 'details';
@@ -25,12 +29,13 @@ export type RootStackParamList = {
   // rematch: set by a finished challenge's Rematch button (see
   // src/challenges/rematch.ts) to prefill the wizard.
   // global: an admin publishing a Global Hound Challenge from Admin.
+  // again: Admin's Run it again, a past Global's setup to start from.
   // kind: picks that kind to start with; fromSetup: opened from the
   // setup wizard, so it returns there.
   // inviteUserIds: friends already picked on step 3 (a friend's page's
   // "Start a challenge").
   Create:
-    | { rematch?: RematchDraft; global?: boolean; kind?: ChallengeKind; fromSetup?: boolean; inviteUserIds?: string[]; clubId?: string; community?: boolean }
+    | { rematch?: RematchDraft; global?: boolean; again?: GlobalAgain; kind?: ChallengeKind; fromSetup?: boolean; inviteUserIds?: string[]; clubId?: string; community?: boolean; startAtRules?: boolean; pinballDuel?: boolean }
     | undefined;
   // tab: which part of the challenge to open on (Board by default).
   ChallengeDetail: { challengeId: string; tab?: ChallengeTab };
@@ -65,6 +70,10 @@ export type RootStackParamList = {
   FetchTrail: { ghost?: string } | undefined;
   // Bone Pile (0390): a friend's ask for a Dig opens it with the ask to give.
   BonePile: { ask?: number } | undefined;
+  PupUp: undefined;
+  // The Daily Sniff (0455): today's paper; `from` says where it was opened.
+  DailySniff: { from?: 'yard' | 'classic' | 'games' | 'hound' | 'push' } | undefined;
+  YearRecap: { from?: 'popup' | 'box' | 'card' | 'push' } | undefined;
   TrailShop: undefined;
   // Journeys: yours (from the You tab), and the course picker.
   Journey: undefined;
@@ -101,6 +110,11 @@ export type RootStackParamList = {
   Record: undefined;
   // 0321: every walk, run, hike and ride recorded in Hound.
   Recordings: undefined;
+  // Together, more social (0433).
+  FriendsList: undefined;
+  SocialRecording: { sessionId: string; comment?: boolean };
+  Chats: { newChat?: boolean } | undefined;
+  Chat: { chatId: string };
   // 0404: training for a race: the plan, and picking the race (a club's
   // race group passes its club and distance).
   Train: undefined;
@@ -108,6 +122,13 @@ export type RootStackParamList = {
   // and joining a team with its code (also signed out, from the sign-in
   // screen or a /r/ link).
   Rivalry: { rivalryId: string };
+  // 0438: Ideas for Hound: the board (Suggest open, a topic or game picked,
+  // or one idea shown, from a push).
+  Ideas: { suggest?: boolean; topic?: 'game' | 'move' | 'fasting' | 'friends' | 'hound' | 'broken'; game?: string; ideaId?: string } | undefined;
+  // 0439: pair streaks (a friend already picked, from their row).
+  PairStreaks: { friendId?: string } | undefined;
+  // 0440: your weekly league (from Today, Move rank or a push).
+  League: { from?: 'today' | 'rank' | 'push' } | undefined;
   RivalryCreate: { clubId?: string } | undefined;
   TeamCode: { code?: string } | undefined;
   TrainSetup: { clubId?: string; clubName?: string; distance?: '5k' | '10k' | 'half' | 'marathon' | 'custom' } | undefined;
@@ -116,9 +137,14 @@ export type RootStackParamList = {
   Reps: undefined;
   // Move points (0270): the hub, a guided routine, a strength log.
   // log: open Log an activity straight away (a widget's link, 1.3.0).
-  Move: { log?: boolean } | undefined;
+  Move: { log?: boolean; stretch?: boolean; still?: boolean } | undefined;
   // packId: part of a Move together pack (0275).
   MoveRoutine: { routineId: string; packId?: string };
+  // Breathe (0469): the levels, and a session.
+  Breathe: { track?: 'calm' | 'cardio'; place?: string } | undefined;
+  BreatheSession: { track: 'calm' | 'cardio'; level: number; place?: string };
+  // Be still (0472): a wind-down or sleep session.
+  BeStillSession: { sessionId: string; sport?: 'run' | 'ride' | 'lift' | null; place?: string };
   // Movement snacks and Move together (0275).
   MoveSnack: { source?: 'nudge' | 'self' } | undefined;
   MoveTogether: { packId: string };
@@ -187,5 +213,13 @@ export type RootStackParamList = {
   HealthData: undefined;
   // The setup wizard (src/onboarding/SetupWizardScreen.tsx). resume: from
   // Today's "Finish setting up", only the steps still left.
-  Setup: { resume?: boolean; rivalryId?: string } | undefined;
+  // invite (0484): an invite pasted or tapped before signing in, already
+  // used: the fast lane, then its challenge or club (a friend: Today).
+  Setup:
+    | {
+        resume?: boolean;
+        rivalryId?: string;
+        invite?: { kind: 'friend' | 'challenge' | 'club'; id: string | null; name: string | null };
+      }
+    | undefined;
 };

@@ -12,6 +12,7 @@ import {
   FlagBannerIcon,
   GearSixIcon,
   InstagramLogoIcon,
+  LightbulbIcon,
   LightningIcon,
   PersonSimpleHikeIcon,
   QuestionIcon,
@@ -40,6 +41,7 @@ import { useMyUses } from '../onboarding/myUses';
 import { fastingPillar } from '../home/pillars';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { useBonePileOpen } from '../bonePile/useBonePileOpen';
+import { usePupUpOpen } from '../pupUp/usePupUpOpen';
 import { cachedRivalries, myRivalries, type RivalryRow } from '../rivalries/rivalriesApi';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import { useAuth } from '../auth/AuthContext';
@@ -80,6 +82,7 @@ export function HoundTab({
   const uses = useMyUses();
   const trailOpen = useFetchTrailState().open;
   const boneOpen = useBonePileOpen();
+  const pupOpen = usePupUpOpen();
 
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [score, setScore] = useState<HoundScore | null>(null);
@@ -223,6 +226,8 @@ export function HoundTab({
         { label: 'Yard', onPress: () => nav.navigate('Kennel') },
         ...(trailOpen ? [{ label: 'Fetch Trail', onPress: () => nav.navigate('FetchTrail') }] : []),
         ...(boneOpen ? [{ label: 'Bone Pile', onPress: () => nav.navigate('BonePile') }] : []),
+        ...(pupOpen ? [{ label: 'Pup Up', onPress: () => nav.navigate('PupUp') }] : []),
+        { label: 'The Daily Sniff', onPress: () => nav.navigate('DailySniff', { from: 'hound' }) },
       ],
     },
   ];
@@ -230,7 +235,7 @@ export function HoundTab({
   const tiles: { key: string; label: string; line: string; Icon: React.ComponentType<any>; tint: string; onPress: () => void }[] = [
     { key: 'badges', label: 'Badges', line: badges ? `${badges.earned} of ${badges.total}` : 'What you’ve earned', Icon: TrophyIcon, tint: tabColor('games', mode), onPress: () => nav.navigate('Achievements') },
     { key: 'look', label: 'Your look', line: 'Avatar, frames, icons', Icon: CoatHangerIcon, tint: gold, onPress: () => setAvatarOpen(true) },
-    { key: 'pack', label: 'Pack Activities', line: 'Walk, run or hike together', Icon: PersonSimpleHikeIcon, tint: tabColor('together', mode), onPress: () => onGoTogether('pack') },
+    { key: 'pack', label: 'Meet ups', line: 'Walk, run or hike together, live', Icon: PersonSimpleHikeIcon, tint: tabColor('together', mode), onPress: () => onGoTogether('meetups') },
     rivalry
       ? {
           key: 'team',
@@ -378,6 +383,8 @@ export function HoundTab({
         rows={[
           { label: 'Settings', Icon: GearSixIcon, detail: 'Profile, notifications, look', onPress: () => nav.navigate('Settings') },
           { label: 'Help', Icon: QuestionIcon, detail: 'How Hound works', onPress: () => nav.navigate('Help') },
+          // Ideas for Hound (0438): suggest and heart what to build next.
+          { label: 'Ideas for Hound', Icon: LightbulbIcon, detail: 'Suggest and vote on what we build next', onPress: () => nav.navigate('Ideas') },
           // Hound's own accounts (Steve, Dec 2026).
           { label: 'Hound on Instagram', Icon: InstagramLogoIcon, detail: '@movewithhound', onPress: () => void Linking.openURL('https://www.instagram.com/movewithhound/').catch(() => {}) },
           { label: 'Hound on Facebook', Icon: FacebookLogoIcon, detail: 'News, games and videos', onPress: () => void Linking.openURL('https://www.facebook.com/profile.php?id=61597660013474').catch(() => {}) },

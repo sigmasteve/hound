@@ -30,7 +30,7 @@ const RACE: Record<string, string> = { '5k': '5K', '10k': '10K', half: 'Half', m
 
 // One line for what's going on in the club, instead of "Mixed · 7 members · owner".
 export function clubLine(c: ClubTabRow): { text: string; hot: boolean } {
-  if (isNew(c)) return { text: `${c.fresh} new ${c.fresh === 1 ? 'challenge' : 'challenges'} to join`, hot: true };
+  if (isNew(c)) return { text: `${c.fresh} new ${c.fresh === 1 ? 'game' : 'games'} to join`, hot: true };
   if (c.playing.length === 1) return { text: `${gameName(c.playing[0])} · on now`, hot: false };
   if (c.playing.length > 1) return { text: `${gameName(c.playing[0])} + ${c.playing.length - 1} more on now`, hot: false };
   if (c.open > 0) return { text: `${c.open} open to join`, hot: false };

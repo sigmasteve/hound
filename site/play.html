@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Come and play Hound Legends</title>
+<meta name="description" content="A friend wants to play Hound Legends with you.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Come and play Hound Legends">
+<meta property="og:description" content="A friend wants to play Hound Legends with you.">
+<meta property="og:image" content="https://houndchallenge.net/media/legends/moss.jpg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/media/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Absolute paths: the address shown is /play/<code> (vercel.json's
+     rewrite), so a relative path would resolve under /play/. -->
+<link rel="stylesheet" href="/legends.css">
+<style>
+.invite{min-height:100vh;min-height:100svh}
+.invite .say>div{text-align:left}
+.invite .stores{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.invite .stores[hidden]{display:none}
+.invite .btn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.invite .friends{display:flex;align-items:center;margin-top:22px}
+.invite .friends svg{width:54px;height:54px;flex:0 0 auto}
+.invite .friends svg+svg{margin-left:-14px}
+.invite .friends span{margin-left:12px;font-weight:700;color:var(--gold);font-size:17px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="/" aria-label="Hound home"><img src="/media/hound-lockup.svg" alt="Hound"></a>
+</div></header>
+
+<main>
+<section class="scene hero invite">
+  <video class="pic" style="object-position:29% 50%" src="/media/legends/moss.mp4" poster="/media/legends/moss.jpg" autoplay muted loop playsinline aria-label="Moss, a small grey dog, sitting on a rock above the valley at sunset, his tail wagging"></video>
+  <div class="shade"></div>
+  <div class="say"><div>
+    <img class="logo" src="/media/legends/logo.svg" alt="Hound Legends">
+    <h1>Come and play</h1>
+    <div class="friends" aria-hidden="true">
+      <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40" fill="#b5abfc" stroke="#161826" stroke-width="4"/><g fill="#161826"><ellipse cx="42" cy="53" rx="14" ry="11"/><ellipse cx="22" cy="40" rx="6" ry="8"/><ellipse cx="34" cy="28" rx="6" ry="8"/><ellipse cx="50" cy="28" rx="6" ry="8"/><ellipse cx="62" cy="40" rx="6" ry="8"/></g></svg>
+      <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40" fill="#ffd98c" stroke="#161826" stroke-width="4"/><g fill="#161826"><ellipse cx="42" cy="53" rx="14" ry="11"/><ellipse cx="22" cy="40" rx="6" ry="8"/><ellipse cx="34" cy="28" rx="6" ry="8"/><ellipse cx="50" cy="28" rx="6" ry="8"/><ellipse cx="62" cy="40" rx="6" ry="8"/></g></svg>
+      <span>A friend is waiting</span>
+    </div>
+    <div class="stores" id="stores" hidden>
+      <a class="btn" id="ios" href="#">App Store</a>
+      <a class="btn" id="android" href="#">Google Play</a>
+    </div>
+    <div class="stores" id="soon">
+      <a class="btn" href="/legends">See the story</a>
+    </div>
+    <div class="soon" id="soon-line">Coming soon to iPhone and Android</div>
+  </div></div>
+</section>
+</main>
+
+<script src="/play.js"></script>
+</body>
+</html>

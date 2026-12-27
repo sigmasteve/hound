@@ -35,6 +35,12 @@ import { getFriendYard, leavePawprint, tossYardTreat, type Yard } from '../kenne
 import { TREAT_BONES } from '../kennel/kennelItems';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { TROPHIES } from '../kennel/yardItems';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
+import { ChatCircleDotsIcon } from 'phosphor-react-native';
+import { openDm } from '../together/socialApi';
+import { tabColor } from '../tabs/tabColors';
 
 export function FriendDetailScreen({
   friendshipId,
@@ -58,8 +64,21 @@ export function FriendDetailScreen({
   // Create, with this friend already invited.
   onChallenge: () => void;
 }) {
-  const { colors, text } = useTheme();
+  const { colors, text, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [opening, setOpening] = useState(false);
+  const message = async () => {
+    setOpening(true);
+    try {
+      const chatId = await openDm(friendUserId);
+      navigation.navigate('Chat', { chatId });
+    } catch (e) {
+      Alert.alert('Couldn’t open the chat', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setOpening(false);
+    }
+  };
 
   const [record, setRecord] = useState<HeadToHeadRecord | null>(null);
   const [kudos, setKudos] = useState<KudosCounts | null>(null);
@@ -263,6 +282,22 @@ export function FriendDetailScreen({
           <Text style={[text.h2, styles.headerName]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
             {friendName}
           </Text>
+          {/* Chats (0433): a one-on-one with this friend, in view as the
+              screen opens. */}
+          <Pressable
+            onPress={message}
+            disabled={opening}
+            accessibilityRole="button"
+            accessibilityLabel={`Message ${friendName}`}
+            style={({ pressed }) => [
+              styles.messageBtn,
+              { backgroundColor: withAlpha(tabColor('together', mode), 0.16) },
+              (pressed || opening) && { opacity: 0.7 },
+            ]}
+          >
+            <ChatCircleDotsIcon size={18} color={tabColor('together', mode)} weight="fill" />
+            <Text style={[styles.messageText, { color: tabColor('together', mode) }]}>Message</Text>
+          </Pressable>
         </View>
 
         {loadError && <Text style={styles.errorNote}>{loadError}</Text>}
@@ -641,6 +676,8 @@ function makeStyles(colors: Palette) {
     container: { padding: 16, gap: 16, paddingBottom: 48 },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     headerName: { flex: 1, minWidth: 0 },
+    messageBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+    messageText: { fontSize: 14, fontFamily: font.headingSemibold },
     statRow: { flexDirection: 'row', gap: 16 },
     cheerButtons: { flexDirection: 'row', gap: 10 },
     badgeHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },

@@ -11,5 +11,17 @@
         "4B:4B:8B:ED:35:F9:8B:FC:EF:76:CF:17:C7:05:74:32:B7:5F:AB:AB:5E:1F:F5:B2:A5:A5:12:26:08:C1:44:E5"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.hound.game",
+      "sha256_cert_fingerprints": [
+        "72:B0:0E:D0:E5:9C:D5:A3:95:C9:8E:52:1D:76:F2:C6:CC:B6:D1:6A:2E:54:C0:7D:37:9D:42:39:09:C8:A0:2F"
+      ]
+    }
   }
 ]

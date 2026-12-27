@@ -93,6 +93,7 @@
       '<p><a class="btn ' + (window.HoundOpen && window.HoundOpen.stuck ? 'btn-secondary' : 'btn-primary') + ' btn-block" id="open-app" href="' +
         (window.HoundOpen ? window.HoundOpen.appHref('f/' + encodeURIComponent(code)) : 'hound://f/' + encodeURIComponent(code)) + '">Open in Hound</a></p>' +
       '<p class="section-sub">Have Hound? That adds ' + name + ' as a friend. New to Hound? Two quick steps:</p>' +
+      '<p class="sub">Getting Hound here copies your invite, so you can paste it on Hound’s first screen.</p>' +
       '<ol class="steps">' +
         '<li class="step"><div class="step-num">1</div><div>' +
           '<div class="step-title"><h3>Get the app</h3></div>' +
@@ -101,7 +102,7 @@
         '</div></li>' +
         '<li class="step"><div class="step-num">2</div><div>' +
           '<div class="step-title"><h3>Add ' + (inviterName ? name : 'them') + '</h3></div>' +
-          '<p>Open Hound, go to <b>Friends</b> → <b>Enter a code</b> (or the “Got an invite code?” card on Today), and enter:</p>' +
+          '<p>Open Hound and tap <b>Paste</b> under <b>Got an invite?</b> on its first screen. Or, once you’re in, go to <b>Together</b> → <b>Friends</b> → <b>Find</b> and enter:</p>' +
           '<div class="linkbox"><span id="invite-code" style="flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px;letter-spacing:0.04em;user-select:all">' + safeCode + '</span>' +
             '<button class="copy-btn" id="copy-code">Copy</button></div>' +
         '</div></li>' +
@@ -120,6 +121,7 @@
     });
 
     showDownloads();
+    if (window.HoundOpen && window.HoundOpen.copyInviteOnStoreTap) window.HoundOpen.copyInviteOnStoreTap(document.getElementById('download-ctas'), 'f/' + encodeURIComponent(code));
 
     function showSignedOutCta() {
       var ctas = document.getElementById('invite-ctas');

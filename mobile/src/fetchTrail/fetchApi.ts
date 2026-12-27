@@ -19,6 +19,9 @@ export interface GearCount {
   left: number;
   earned: number;
   per: number;
+  // 0466: every this many of the day's Move points (steps included) also
+  // earns one (Spring paws and Treat magnet only; 0 is off or a server before it).
+  any: number;
 }
 export interface FetchItem {
   id: string;
@@ -64,7 +67,7 @@ export async function getFetchState(now = new Date()): Promise<FetchState> {
   const g = d.gear ?? {};
   const per = g.per ?? {};
   const gear = Object.fromEntries(
-    (['board', 'rocket', 'jump', 'magnet'] as GearKey[]).map((k) => [k, { left: num(g[k]?.left), earned: num(g[k]?.earned), per: num(per[k]) }]),
+    (['board', 'rocket', 'jump', 'magnet'] as GearKey[]).map((k) => [k, { left: num(g[k]?.left), earned: num(g[k]?.earned), per: num(per[k]), any: k === 'jump' || k === 'magnet' ? num(per.any) : 0 }]),
   ) as Record<GearKey, GearCount>;
   return {
     enabled: d.enabled !== false,
@@ -267,7 +270,7 @@ export const equipItem = (item: string, now = new Date()) => rpc<void>('fetch_eq
 // ── Admin ──
 
 export interface FetchOverview {
-  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number; speed: TrailSpeed; treatsPerBone: number; treatsDayCap: number };
+  config: { enabled: boolean; boardPer: number; rocketPer: number; jumpPer: number; magnetPer: number; anyPer: number; speed: TrailSpeed; treatsPerBone: number; treatsDayCap: number };
   // 0344: the Treat jar: banked and spent (all time), by how many, and what bought with what.
   jar: { banked: number; spent: number; spenders: number; boughtTreats: number; boughtBones: number; boughtTreats7d: number };
   tried: number;
@@ -303,6 +306,7 @@ export async function getFetchOverview(): Promise<FetchOverview | null> {
         rocketPer: num(c.rocket_per),
         jumpPer: num(c.jump_per),
         magnetPer: num(c.magnet_per),
+        anyPer: num(c.any_per),
         speed: { start: num(c.speed_start) || DEFAULT_SPEED.start, per100: num(c.speed_per100), max: num(c.speed_max) || DEFAULT_SPEED.max },
         treatsPerBone: num(c.treats_per_bone) || 2.5,
         treatsDayCap: num(c.treats_day_cap) || 1000,
@@ -352,6 +356,7 @@ export const setFetchConfig = (
     rocket_per: number;
     jump_per: number;
     magnet_per: number;
+    any_per: number;
     speed_start: number;
     speed_per100: number;
     speed_max: number;

@@ -30,6 +30,9 @@ import { useDailyPlayBones, waitingBones } from './dailyPlayBones';
 // in a row that scrolls so a game your hound gets later has a place (Steve,
 // Dec 2026: "Build three across ... use option C, the 3 should still show up,
 // but scrolling will be possible").
+//
+// Pup Up (0449) is the fourth, where it's open to this person: the row keeps
+// three a screen and the fourth scrolls in, its edge peeking.
 
 const MOOD: Record<Kennel['mood'], string> = {
   happy: 'is happy',
@@ -71,6 +74,7 @@ export function KennelTrailPair({
   onKennel,
   onTrail,
   bone,
+  pup,
   open = true,
   onToggle,
 }: {
@@ -81,6 +85,8 @@ export function KennelTrailPair({
   onTrail: () => void;
   // Bone Pile's tile: its line ("2nd of 12 today") and where a tap goes.
   bone?: { line: string; onOpen: () => void } | null;
+  // Pup Up's tile, the same way (0449).
+  pup?: { line: string; onOpen: () => void } | null;
   // Opened and closed by its label on Today (sectionOpen.ts); without
   // onToggle it's always open.
   open?: boolean;
@@ -96,12 +102,13 @@ export function KennelTrailPair({
   const [daily] = useDailyPlayBones();
   const trailBones = waitingBones(daily, 'fetch');
   const pileBones = waitingBones(daily, 'bone');
+  const pupBones = waitingBones(daily, 'pup');
   const age = daysOld(profile?.bornOn ?? null);
   const birthday = !!profile?.isBirthday;
   const line = birthday ? 'It’s their birthday!' : age !== null && age < 3 ? `Meet ${kennel.name}` : `${kennel.name} ${MOOD[kennel.mood]}`;
   const trailLine = trailTileLine(st);
   const [rowW, setRowW] = useState(0);
-  const three = !!bone;
+  const three = !!bone || !!pup;
   // Three across: each tile a third of the row (two gaps of 8).
   const tileW = three && rowW > 0 ? Math.floor((rowW - 16) / 3) : undefined;
   const tileStyle = three ? [styles.tile, houndTint, { flex: undefined, width: tileW ?? 110 }] : [styles.tile, houndTint];
@@ -215,6 +222,28 @@ export function KennelTrailPair({
           </View>
         </Pressable>
       )}
+
+      {pup && (
+        <Pressable
+          onPress={pup.onOpen}
+          style={({ pressed }) => [tileStyle, pressed && { opacity: 0.85 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Pup Up. ${pup.line}${pupBones > 0 ? `. ${pupBones} Bones for today's first try` : ''}`}
+        >
+          <View style={styles.pic} pointerEvents="none">
+            <PupUpArt />
+            {pupBones > 0 && <BonesWaiting bones={pupBones} />}
+          </View>
+          <View style={styles.body}>
+            <Text style={styles.name} numberOfLines={1}>
+              Pup Up
+            </Text>
+            <Text style={styles.line} numberOfLines={1}>
+              {pup.line}
+            </Text>
+          </View>
+        </Pressable>
+      )}
     </>
   );
 
@@ -261,6 +290,26 @@ function BonePileArt() {
     <Svg width="100%" height="100%" viewBox="0 0 170 58" preserveAspectRatio="xMidYMid slice">
       <Rect width={170} height={58} fill="#1d4d3d" />
       {spots.map(([x, y], i) => tile(x - 6, y + 4, faces[i % faces.length], i))}
+    </Svg>
+  );
+}
+
+// Pup Up's picture: a corner of the 4x4 yard, a few toys on the grass.
+function PupUpArt() {
+  const cells: [number, number, string][] = [
+    [52, 4, '#f1d9a8'], [74, 4, '#e8a85a'], [96, 4, '#fbf5e8'], [118, 4, '#d1423a'],
+    [52, 26, '#7fbf6a'], [74, 26, '#e0a92e'], [96, 26, '#6b5fd6'], [118, 26, '#2fa36b'],
+  ];
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 170 58" preserveAspectRatio="xMidYMid slice">
+      <Rect width={170} height={58} fill="#5a8f4e" />
+      <Rect x={48} y={0} width={94} height={58} rx={6} fill="#4a7a40" />
+      {cells.map(([x, y, c], i) => (
+        <G key={i}>
+          <Rect x={x} y={y} width={20} height={20} rx={4} fill={c} />
+          {i === 5 && <Circle cx={x + 10} cy={y + 10} r={5} fill="#fff6d8" />}
+        </G>
+      ))}
     </Svg>
   );
 }

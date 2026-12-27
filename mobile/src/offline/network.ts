@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import { useEffect, useState } from 'react';
+import { SUPABASE_KEY, SUPABASE_URL } from '../lib/serverConfig';
 
 // Offline mode (0271): whether Hound's server can be reached. A blip must
 // not flip the app offline (Steve, Nov 2026), so one failed request only
@@ -11,8 +12,8 @@ import { useEffect, useState } from 'react';
 
 export type NetState = 'online' | 'offline';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const url = SUPABASE_URL;
+const key = SUPABASE_KEY;
 
 const CHECKS_MS = [0, 4000, 10000];
 const OFFLINE_RETRY_MS = 15000;

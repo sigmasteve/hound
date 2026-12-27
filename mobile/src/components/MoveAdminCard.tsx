@@ -243,14 +243,14 @@ export function MoveRatesCard() {
     if (!rates) return;
     const out: Record<string, number> = {};
     for (const r of rates) {
-      const n = Number(input[r.activity]);
+      const n = whole(input[r.activity]);
       if (!Number.isInteger(n) || n < 0 || n > 1000) {
         setError(`Enter whole points a minute (0 to 1,000) for “${r.label}”.`);
         return;
       }
       if (n !== r.perMin) out[r.activity] = n;
     }
-    const c = Number(cap);
+    const c = whole(cap);
     if (!Number.isInteger(c) || c < 0 || c > 1440) {
       setError('Enter whole minutes by hand, 0 to 1,440.');
       return;
@@ -265,7 +265,7 @@ export function MoveRatesCard() {
         together_bones: [0, 200, 'Move together Bones'],
       };
       for (const [k, [lo, hi, name]] of Object.entries(limits)) {
-        const n = Number(social[k]);
+        const n = whole(social[k]);
         if (!Number.isInteger(n) || n < lo || n > hi) {
           setError(`${name}: a whole number, ${lo} to ${hi}.`);
           return;
@@ -275,7 +275,7 @@ export function MoveRatesCard() {
     }
     let hrOut: { hrWalkSpm: number; hrBands: HrBand[]; hrCardioBands?: HrBand[] } | null = null;
     if (hr) {
-      const w = Number(hr.walk);
+      const w = whole(hr.walk);
       if (!Number.isInteger(w) || w < 20 || w > 200) {
         setError('Steps a minute for walking: a whole number, 20 to 200.');
         return;
@@ -294,8 +294,8 @@ export function MoveRatesCard() {
     }
     let shortOut: { shortMin: number; shortCap: number } | null = null;
     if (short) {
-      const sm = Number(short.min);
-      const sc = Number(short.cap);
+      const sm = whole(short.min);
+      const sc = whole(short.cap);
       if (!Number.isInteger(sm) || sm < 0 || sm > 60) {
         setError('Short workouts: whole minutes, 0 to 60.');
         return;
@@ -483,8 +483,8 @@ const toInput = (bands: HrBand[]): BandInput[] => bands.map((b) => ({ from: Stri
 function parseBands(list: BandInput[], each: string, all: string): HrBand[] | string {
   const out: HrBand[] = [];
   for (const b of list) {
-    const from = Number(b.from);
-    const perMin = Number(b.perMin);
+    const from = whole(b.from);
+    const perMin = whole(b.perMin);
     if (!Number.isInteger(from) || from < 0 || from > 150 || !Number.isInteger(perMin) || perMin < 0 || perMin > 1000) {
       return `${each}: whole bpm above resting (0 to 150) and points a minute (0 to 1,000).`;
     }
@@ -532,4 +532,11 @@ function makeStyles(colors: Palette) {
     label: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     value: { fontFamily: font.heading, fontSize: 15, color: colors.text },
   });
+}
+
+// A box's whole number; an empty box is NaN, never 0 (Dec 2026: an empty
+// stretching box saved as 0 a minute, and a 30-minute stretch earned 0).
+function whole(v: string | undefined): number {
+  const t = (v ?? '').trim();
+  return t === '' ? NaN : Number(t);
 }

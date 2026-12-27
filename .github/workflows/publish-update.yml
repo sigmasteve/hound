@@ -1,0 +1,56 @@
+# Publishes an over-the-air update from GitHub's servers, the same as
+# `npm run update:production` / `update:staging` on a Mac (same script, same
+# database check, also-publish.txt too), for when the Mac's upload is too
+# slow (Dec 2026: 0.4 Mbps on a tether, and eas-cli gives up when no file
+# finishes uploading for 3 minutes; each bundle is about 22 MB).
+#
+# Actions -> Publish update -> Run workflow: pick the app, type what changed.
+# It publishes whatever master holds. Needs the EXPO_TOKEN secret (an Expo
+# access token: expo.dev -> Account settings -> Access tokens).
+name: Publish update
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which app
+        type: choice
+        options: [production, staging]
+        default: production
+      message:
+        description: What changed
+        type: string
+        required: true
+
+concurrency:
+  group: publish-update-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Publish
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TARGET: ${{ inputs.target }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "Add the EXPO_TOKEN secret first (repo Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          npm run "update:$TARGET" -- --message "$MESSAGE" --non-interactive

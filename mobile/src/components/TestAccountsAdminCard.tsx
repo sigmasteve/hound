@@ -5,10 +5,10 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getTestAccounts, isTestAccount, setTestAccount, type TestAccount, type TestAccounts } from '../admin/testAccounts';
+import { getTestAccounts, isTestAccount, setTestAccount, setTestAccounts, type TestAccount, type TestAccounts } from '../admin/testAccounts';
 
 // Admin → Overview → Status → Test accounts (0319): the ones marked, and
-// the new ones that look like Google Play's pre-launch robots (check them
+// the ones (any age, 0443) that look like Google Play's pre-launch robots (check them
 // against Play Console → Test and release → Pre-launch report first).
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -44,6 +44,26 @@ export function TestAccountsAdminCard({ onChanged }: { onChanged?: (t: TestAccou
       .finally(() => setBusy(null));
   };
 
+  const markAll = (people: TestAccount[]) => {
+    const go = () => {
+      setBusy('all');
+      setTestAccounts(people.map((p) => p.id), true)
+        .then(({ changed, leftGlobals }) => {
+          Alert.alert(
+            'Test accounts',
+            `Marked ${changed}.${leftGlobals > 0 ? ` They're out of ${leftGlobals} Global${leftGlobals === 1 ? '' : 's'}.` : ''}`,
+          );
+          load();
+        })
+        .catch((e) => Alert.alert('Test accounts', e instanceof Error ? e.message : 'Couldn’t save that.'))
+        .finally(() => setBusy(null));
+    };
+    Alert.alert('Mark all as test?', `${people.length} account${people.length === 1 ? '' : 's'}. They stop getting emails and leave running Globals.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Mark all', onPress: go },
+    ]);
+  };
+
   const person = (p: TestAccount, isTest: boolean) => (
     <View key={p.id} style={styles.row}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -76,8 +96,8 @@ export function TestAccountsAdminCard({ onChanged }: { onChanged?: (t: TestAccou
       <Text style={text.h4}>Test accounts</Text>
       <Text style={styles.footNote}>
         Uploading an Android build to Google Play runs its pre-launch report: a robot on Google&rsquo;s test phones taps through Hound, and
-        &ldquo;Continue with Google&rdquo; makes real accounts. A test account is out of Globals (and can&rsquo;t join one), the user count,
-        engagement, the step rank and friend suggestions. Check Play Console → Test and release → Pre-launch report before marking.
+        &ldquo;Continue with Google&rdquo; makes real accounts. A test account gets no daily emails, and is out of Globals (and can&rsquo;t
+        join one), the user count, engagement, the step rank and friend suggestions. Check Play Console → Test and release → Pre-launch report before marking.
       </Text>
       {error ? (
         <Text style={styles.loadError}>{error}</Text>
@@ -85,7 +105,20 @@ export function TestAccountsAdminCard({ onChanged }: { onChanged?: (t: TestAccou
         <ActivityIndicator color={colors.accent} />
       ) : (
         <>
-          <Text style={[styles.label, { marginTop: 4 }]}>Look like a robot&rsquo;s ({data.maybe.length}): name.12345@gmail.com, no steps</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+            <Text style={[styles.label, { flex: 1 }]}>Look like a robot&rsquo;s ({data.maybe.length}): name.12345@gmail.com, no steps</Text>
+            {data.maybe.length > 1 ? (
+              <Pressable
+                onPress={() => markAll(data.maybe)}
+                disabled={busy !== null}
+                style={({ pressed }) => [styles.btn, { backgroundColor: colors.accent }, (pressed || busy === 'all') && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark all ${data.maybe.length} as test accounts`}
+              >
+                <Text style={[styles.btnText, { color: '#fff' }]}>Mark all</Text>
+              </Pressable>
+            ) : null}
+          </View>
           {data.maybe.length === 0 ? <Text style={styles.footNote}>None right now.</Text> : data.maybe.map((p) => person(p, false))}
           <Text style={[styles.label, { marginTop: 8 }]}>Marked ({data.marked.length})</Text>
           {data.marked.length === 0 ? <Text style={styles.footNote}>None yet.</Text> : data.marked.map((p) => person(p, true))}
@@ -130,7 +163,7 @@ export function TestAccountSwitch({ userId, name, onChanged }: { userId: string;
         <Switch value={on} onValueChange={flip} disabled={busy} trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }} ios_backgroundColor={withAlpha(colors.text, 0.3)} />
       </View>
       <Text style={styles.footNote}>
-        For accounts Google Play&rsquo;s pre-launch robots make. Out of Globals (and can&rsquo;t join one), the user count, engagement, the
+        For accounts Google Play&rsquo;s pre-launch robots make. No daily emails, out of Globals (and can&rsquo;t join one), the user count, engagement, the
         step rank and friend suggestions. Unmarking counts them again; it doesn&rsquo;t rejoin Globals.
       </Text>
     </Card>

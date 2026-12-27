@@ -64,7 +64,24 @@ export type ShareContent =
       side: string | null;
       code: string | null;
       line: string;
-    };
+    }
+  // The year in Hound (0453): the four numbers picked on the recap's last
+  // page, and the months as bars.
+  // A fasting streak milestone (0415): the days in a row, the stop's Bones
+  // and the multiplier every fast pays now.
+  | { kind: 'fasting'; streak: number; bones: number; mult: number; line: string }
+  // Any other moment worth sharing (a league week, a world-tour stop, a
+  // finish, an idea shipped, a walk diary): a short title, up to three
+  // numbers, your hound above. eyebrow is the card's label ("LEAGUE").
+  | { kind: 'moment'; eyebrow: string; emoji?: string; title: string; sub?: string; stats?: ShareStat[]; line: string; celebrate?: boolean }
+  | { kind: 'year'; year: number; title: string; since: string | null; through?: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
+
+// A number on a moment card: "+500" over "Bones", gold for Bones.
+export interface ShareStat {
+  v: string;
+  l: string;
+  color?: string;
+}
 
 // A finished challenge's share (the card's 'challenge' kind).
 export type ChallengeShare = Extract<ShareContent, { kind: 'challenge' }>;
@@ -94,7 +111,7 @@ export function podiumSteps(spots: SharePodiumSpot[] | null | undefined): (Share
   return [top[1] ?? null, top[0] ?? null, top[2] ?? null];
 }
 
-const EYEBROW: Record<ShareContent['kind'], string> = {
+const EYEBROW: Record<Exclude<ShareContent['kind'], 'moment'>, string> = {
   week: 'MY WEEK',
   goals: 'TODAY',
   challenge: 'CHALLENGE',
@@ -102,6 +119,8 @@ const EYEBROW: Record<ShareContent['kind'], string> = {
   invite: 'JOIN MY CHALLENGE',
   route: 'MY ROUTE',
   rivalry: 'RIVALRY',
+  year: 'MY YEAR',
+  fasting: 'FASTING STREAK',
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -155,6 +174,10 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
       return content.code
         ? `${content.line} Join ${content.side ?? 'my team'} on Hound: ${rivalryLink(content.code)} (or tap "Got a team code?" and enter ${formatCode(content.code)})`
         : shareMessage(content.line, inviteUrl);
+    case 'year':
+    case 'fasting':
+    case 'moment':
+      return shareMessage(content.line, inviteUrl);
     case 'invite':
       return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
     case 'badge':
@@ -172,6 +195,13 @@ export function shareText(content: ShareContent, inviteUrl: string | null): stri
 // sees the card can search for it.
 export const STORE_NAME = 'Hound: Fitness with Friends';
 
+// Cards whose picture is your hound can take your yard instead (Yard 3D, Yard,
+// your hound, your hound 3D: share/cardPicture). The year card picks its own.
+export function takesPicture(c: ShareContent): boolean {
+  if (c.kind === 'challenge') return !c.visual && !podiumSteps(c.podium);
+  return c.kind === 'fasting' || c.kind === 'moment';
+}
+
 // The card's bottom: the QR code and link, or where to download it.
 export type ShareFooter = 'qr' | 'stores';
 
@@ -181,15 +211,21 @@ export function ShareCard({
   inviteUrl,
   cardRef,
   footer = 'qr',
+  hero,
 }: {
   content: ShareContent;
   kennel: Kennel | null;
   inviteUrl: string | null;
   cardRef?: Ref<View>;
   footer?: ShareFooter;
+  // In place of the hound: the year card's picture (your yard, 2D or 3D).
+  hero?: React.ReactNode;
 }) {
   const celebrate =
-    (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) || content.kind === 'badge';
+    (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) ||
+    content.kind === 'badge' ||
+    content.kind === 'fasting' ||
+    (content.kind === 'moment' && !!content.celebrate);
   // An invite carries its own link: the challenge, not your friend code;
   // a rivalry its team's page.
   const link =
@@ -217,12 +253,14 @@ export function ShareCard({
           <Text style={styles.brand} numberOfLines={1}>
             {STORE_NAME}
           </Text>
-          <Text style={styles.eyebrow}>{EYEBROW[content.kind]}</Text>
+          <Text style={styles.eyebrow}>{content.kind === 'moment' ? content.eyebrow : EYEBROW[content.kind]}</Text>
         </View>
       </View>
 
       <View style={styles.hero}>
-        {content.kind === 'badge' ? (
+        {hero ? (
+          hero
+        ) : content.kind === 'badge' ? (
           <BadgeHero id={content.id} kennel={kennel} />
         ) : content.kind === 'challenge' && podiumSteps(content.podium) ? (
           <PodiumHero steps={podiumSteps(content.podium)!} kennel={kennel} />
@@ -282,6 +320,92 @@ export function ShareCard({
             <Text style={styles.line} numberOfLines={1}>
               {content.name}
             </Text>
+          </View>
+        )}
+        {content.kind === 'year' && (
+          <View style={{ gap: 12 }}>
+            <View style={{ gap: 2 }}>
+              <Text style={styles.headline} numberOfLines={1}>
+                {content.title}
+              </Text>
+              {content.since ? (
+                <Text style={styles.line} numberOfLines={1}>
+                  {content.since}
+                </Text>
+              ) : null}
+              {content.through ? (
+                <Text style={styles.line} numberOfLines={1}>
+                  {content.through}
+                </Text>
+              ) : null}
+            </View>
+            <View style={styles.yearGrid}>
+              {content.stats.slice(0, 4).map((x) => (
+                <View key={x.l} style={styles.yearStat}>
+                  <Text style={styles.routeV} numberOfLines={1} adjustsFontSizeToFit>
+                    {x.v}
+                  </Text>
+                  <Text style={styles.routeL} numberOfLines={1}>
+                    {x.l}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <YearBars months={content.months} />
+          </View>
+        )}
+        {content.kind === 'fasting' && (
+          <View style={{ gap: 12 }}>
+            <View>
+              <View style={styles.row}>
+                <FireIcon size={40} color={C.amber} weight="fill" />
+                <Text style={styles.bigNumber}>{content.streak}</Text>
+              </View>
+              <Text style={styles.bigLabel}>days of fasting in a row</Text>
+            </View>
+            <View style={styles.routeStats}>
+              {content.bones > 0 && (
+                <View style={styles.routeStat}>
+                  <Text style={[styles.routeV, { color: C.gold }]}>+{content.bones.toLocaleString()}</Text>
+                  <Text style={styles.routeL}>Bones</Text>
+                </View>
+              )}
+              {content.mult > 100 && (
+                <View style={styles.routeStat}>
+                  <Text style={[styles.routeV, { color: C.green }]}>×{content.mult / 100}</Text>
+                  <Text style={styles.routeL}>on every fast now</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+        {content.kind === 'moment' && (
+          <View style={{ gap: 12 }}>
+            <View style={{ gap: 4 }}>
+              {content.emoji ? <Text style={styles.momentEmoji}>{content.emoji}</Text> : null}
+              <Text style={styles.headline} numberOfLines={2}>
+                {content.title}
+              </Text>
+              {content.sub ? (
+                <Text style={styles.line} numberOfLines={2}>
+                  {content.sub}
+                </Text>
+              ) : null}
+            </View>
+            {content.stats && content.stats.length > 0 && (
+              <View style={styles.routeStats}>
+                {content.stats.slice(0, 3).map((x) => (
+                  <View key={x.l} style={styles.routeStat}>
+                    <Text style={[styles.routeV, x.color ? { color: x.color } : null]} numberOfLines={1} adjustsFontSizeToFit>
+                      {x.v}
+                    </Text>
+                    <Text style={styles.routeL} numberOfLines={1}>
+                      {x.l}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         )}
         {content.kind === 'badge' && <BadgeBody name={content.name} description={content.description} earnedAt={content.earnedAt} />}
@@ -378,6 +502,27 @@ export function ShareCard({
         </View>
       </View>
       )}
+    </View>
+  );
+}
+
+// The year's months as bars, the biggest in gold; months before Hound faint.
+function YearBars({ months }: { months: number[] }) {
+  const max = Math.max(1, ...months);
+  const top = months.indexOf(Math.max(...months));
+  return (
+    <View style={styles.yearBars} accessibilityElementsHidden>
+      {months.map((m, i) => (
+        <View
+          key={i}
+          style={{
+            flex: 1,
+            height: `${Math.max(6, (m / max) * 100)}%`,
+            borderRadius: 3,
+            backgroundColor: m <= 0 ? withAlpha(C.text, 0.1) : i === top ? C.gold : C.accent300,
+          }}
+        />
+      ))}
     </View>
   );
 }
@@ -714,6 +859,9 @@ const styles = StyleSheet.create({
   headline: { fontFamily: font.headingSemibold, fontSize: 26, lineHeight: 31, color: C.text },
   line: { fontSize: 15, lineHeight: 21, color: withAlpha(C.text, 0.78) },
   statRow: { flexDirection: 'row', gap: 12 },
+  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
+  yearStat: { width: '50%', gap: 1, paddingRight: 8 },
+  yearBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 40 },
   stat: {
     flex: 1,
     gap: 3,
@@ -777,6 +925,7 @@ const styles = StyleSheet.create({
   podiumStep: { alignSelf: 'stretch', borderTopLeftRadius: 10, borderTopRightRadius: 10, alignItems: 'center', paddingTop: 6 },
   podiumPlace: { fontFamily: font.headingSemibold, fontSize: 30 },
   routeStats: { flexDirection: 'row', gap: 6 },
+  momentEmoji: { fontSize: 34, lineHeight: 42 },
   routeStat: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: withAlpha(C.text, 0.08) },
   routeV: { fontFamily: font.headingSemibold, fontSize: 20, color: C.text },
   routeL: { fontSize: 12, color: withAlpha(C.text, 0.65) },

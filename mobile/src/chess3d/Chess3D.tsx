@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { ChessColor, ChessPiece } from '../challenges/chess';
 import { ChessWorld, type ChessMark3D } from './chessWorld';
 import type { ChessSet } from './pieces';
+import { useGlLive } from '../three/useGlLive';
 
 // Hound Chess in 3D: React Three Fiber around chessWorld.ts. Loaded by a
 // lazy require behind HAS_3D (1.3.0), so older phones never load three and
@@ -62,11 +63,15 @@ export function Chess3D(props: Chess3DProps) {
   }, [world, props.cheer]);
   const size = useRef({ w, h, top: props.top, bottom: props.bottom });
   size.current = { w, h, top: props.top, bottom: props.bottom };
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 40, near: 0.1, far: 120, position: [0, 9, -9] }}>
-        <Scene world={world} size={size} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 40, near: 0.1, far: 120, position: [0, 9, -9] }}>
+          <Scene world={world} size={size} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }

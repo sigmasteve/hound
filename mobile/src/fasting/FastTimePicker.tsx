@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { useSheetScrollLock } from '../components/sheetScrollLock';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -9,8 +10,8 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 // specific time, be a picker, instead of 15-min increments"), and quick
 // picks. For ending a fast you forgot ("I ate at…", any time back to the
 // start) and fixing a fast's times, so it reaches back days, not just the
-// 12 hours of "I stopped eating at…". The wheels are plain scroll views, so
-// they come by update (no native picker needed); a time outside min..max
+// 12 hours of "I stopped eating at…". The wheels are plain views dragged in
+// JS, so they come by update (no native picker needed); a time outside min..max
 // springs back to the nearest it may be.
 
 // 12-hour (with AM/PM) or 24-hour, as the phone shows times.
@@ -143,24 +144,81 @@ const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
 // One wheel: a column that snaps to an item, the picked one in the band
 // across the middle. It follows `index` when the time changes from outside
 // (a day, a quick pick, or springing back inside min..max).
+//
+// It drags itself (a PanResponder moving the column) rather than being a
+// scroll view: on an iPhone the sheet's own scroll view took every drag and
+// the wheels never turned (Steve, Dec 2026: "I couldn't move time"). While a
+// finger is on it the sheet holds still (`useSheetScrollLock`). A tap on an
+// item above or below the band picks it.
 function Wheel({ items, index, onPick, label, styles }: { items: string[]; index: number; onPick: (i: number) => void; label: string; styles: ReturnType<typeof makeStyles> }) {
-  const ref = useRef<ScrollView>(null);
+  const hold = useSheetScrollLock();
+  const y = useRef(new Animated.Value(-index * ITEM)).current;
   const shown = useRef(index);
+  const dragging = useRef(false);
+  const from = useRef(0);
+  const cb = useRef({ onPick, hold, count: items.length });
+  cb.current = { onPick, hold, count: items.length };
+
+  const roll = (i: number) =>
+    Animated.spring(y, { toValue: -i * ITEM, useNativeDriver: true, speed: 18, bounciness: 2 }).start();
+
   // Every render, not only when index changes: a pick that springs back to
   // the item it was already on must still roll the wheel back.
   useEffect(() => {
-    if (shown.current !== index) {
+    if (!dragging.current && shown.current !== index) {
       shown.current = index;
-      ref.current?.scrollTo({ y: index * ITEM, animated: true });
+      roll(index);
     }
   });
-  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.max(0, Math.min(items.length - 1, Math.round(e.nativeEvent.contentOffset.y / ITEM)));
-    if (i !== shown.current) {
-      shown.current = i;
-      onPick(i);
-    } else ref.current?.scrollTo({ y: i * ITEM, animated: true });
-  };
+
+  const pan = useMemo(() => {
+    const lo = () => -(cb.current.count - 1) * ITEM;
+    // Past either end it moves a third as far, like a scroll view's bounce.
+    const limit = (v: number) => (v > 0 ? v / 3 : v < lo() ? lo() + (v - lo()) / 3 : v);
+    const end = (dy: number, vy: number, tapY: number | null) => {
+      dragging.current = false;
+      cb.current.hold(false);
+      let i: number;
+      if (tapY != null) {
+        // A tap: the item under the finger (the band is the middle row).
+        i = shown.current + Math.floor(tapY / ITEM) - (SHOWN - 1) / 2;
+      } else {
+        // A fling carries on a little, as a wheel does.
+        i = Math.round(-(from.current + dy + vy * 140) / ITEM);
+      }
+      i = Math.max(0, Math.min(cb.current.count - 1, i));
+      roll(i);
+      if (i !== shown.current) {
+        shown.current = i;
+        cb.current.onPick(i);
+      }
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
+      onPanResponderGrant: () => {
+        dragging.current = true;
+        cb.current.hold(true);
+        y.stopAnimation();
+        from.current = -shown.current * ITEM;
+        y.setValue(from.current);
+      },
+      onPanResponderMove: (_, g) => y.setValue(limit(from.current + g.dy)),
+      onPanResponderRelease: (e, g) =>
+        end(g.dy, g.vy, Math.abs(g.dy) < 6 && Math.abs(g.dx) < 10 ? e.nativeEvent.locationY : null),
+      onPanResponderTerminate: (_, g) => end(g.dy, g.vy, null),
+    });
+  }, [y]);
+
+  // Stop holding the sheet if the wheel goes away mid-drag.
+  useEffect(() => () => {
+    if (dragging.current) cb.current.hold(false);
+  }, []);
+
   return (
     <View
       style={styles.wheel}
@@ -173,30 +231,15 @@ function Wheel({ items, index, onPick, label, styles }: { items: string[]; index
         const i = e.nativeEvent.actionName === 'increment' ? index + 1 : index - 1;
         if (i >= 0 && i < items.length) onPick(i);
       }}
+      {...pan.panHandlers}
     >
-      <ScrollView
-        ref={ref}
-        showsVerticalScrollIndicator={false}
-        snapToInterval={ITEM}
-        decelerationRate="fast"
-        nestedScrollEnabled
-        contentOffset={{ x: 0, y: index * ITEM }}
-        // Android may not take contentOffset: put it in place once laid out.
-        onLayout={() => ref.current?.scrollTo({ y: shown.current * ITEM, animated: false })}
-        contentContainerStyle={{ paddingVertical: ((SHOWN - 1) / 2) * ITEM }}
-        onMomentumScrollEnd={settle}
-        onScrollEndDrag={(e) => {
-          // No fling: settle here; a fling settles when it stops.
-          const v = e.nativeEvent.velocity?.y ?? 0;
-          if (Math.abs(v) < 0.05) settle(e);
-        }}
-      >
+      <Animated.View pointerEvents="none" style={{ paddingTop: ((SHOWN - 1) / 2) * ITEM, transform: [{ translateY: y }] }}>
         {items.map((t, i) => (
-          <Pressable key={t} style={styles.wheelItem} onPress={() => onPick(i)} importantForAccessibility="no">
+          <View key={t} style={styles.wheelItem}>
             <Text style={[styles.wheelText, i === index && styles.wheelTextOn]}>{t}</Text>
-          </Pressable>
+          </View>
         ))}
-      </ScrollView>
+      </Animated.View>
     </View>
   );
 }
@@ -213,7 +256,7 @@ function makeStyles(colors: Palette) {
       borderRadius: 12,
       backgroundColor: withAlpha(colors.accentActive, 0.12),
     },
-    wheel: { width: 72, height: ITEM * SHOWN },
+    wheel: { width: 72, height: ITEM * SHOWN, overflow: 'hidden' },
     wheelItem: { height: ITEM, alignItems: 'center', justifyContent: 'center' },
     wheelText: { fontSize: 20, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.35) },
     wheelTextOn: { color: colors.text, fontSize: 24 },

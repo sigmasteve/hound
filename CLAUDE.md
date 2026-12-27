@@ -59,9 +59,24 @@ now, and how. Build it in the same PR as the feature:
   detail, like `GoalsAdminCard` and `WaterAdminCard`. Overview has
   subtabs; put the fold in the one it belongs to: Status (Needs you,
   engagement, versions, maintenance, pushes, the Watch, holiday themes),
-  Games (challenges, the games, sports bonuses, sponsors), Fitness (goals,
+  Games (challenges, the games, sports bonuses, sponsors), Hound Game (the
+  separate app's card, open, not a fold), Fitness (goals,
   water, logged workouts, Pack Activities, clubs) or Hound (the Kennel's
   walks, garden, growth, care, the house, together, dog photos, the shop).
+
+Admin on a computer (Steve, Dec 2026: "Widen admin, sponsor reports and
+challenge page", "Sidebar as drawn", "Search across all of Admin now"; W1-W2
+on the design canvas): the web frame widens to the window while Admin, a
+person's page, the sponsor reports or finances are showing, and to 860 for a
+challenge's page (`web/wideFrame.ts`'s `ROUTE_SIZE`, sent to `webFrame.ts`
+from RootNavigator's route changes). There (`useWideWeb`, the web at 900+),
+Admin's tabs are a sidebar, each Overview subtab's folds are cards across
+(`AdminGrid`), and an opened fold or Global is drawn in a pane beside them
+(`AdminFold` portals into it, `adminPortal.web.tsx`). One search over all of
+Admin, phone too: every fold inside an `AdminGrid` by its title, line and
+`words`, the other cards (`SEARCH_PLACES`), Globals, sponsors and people. A
+new fold goes inside its subtab's `AdminGrid`; a new card that isn't a fold
+joins `SEARCH_PLACES`. Phone Admin is otherwise as it was.
 
 Publish has subtabs the same way (Steve, Dec 2026: "make this cleaner ...
 create sub-tabs for challenges, sponsors, etc."; `PublishTab` in
@@ -69,6 +84,23 @@ AdminScreen, kept on the phone): Challenges (Global challenges, Chase
 labels), Sponsors, Daily (Daily reasons to open Hound) and Banner (the Home
 banner). A new card that publishes or switches something on goes in the one
 it belongs to, or a new subtab.
+
+Publish → Challenges leads with the Globals (Steve, Dec 2026: "Search
+functionality, Create new challenge should be on top of the admin screen, not
+scrolling past 30-40 challenges"; GA1-GA5 on the design canvas): New Global and
+a search (live and ended) on top, then chips Live / Starting soon / Ended /
+Calendar (`sortForAdmin`, `globalPhase` in `challenges/globalChallenges.ts`);
+ended ones only under their chip. Tapping a Global opens its actions in words
+(members, announce, power users, sponsor and price, its report, Move points,
+the page, Run it again, End it today, Take it down). Run it again opens New
+Global filled in from it (`globalAgainFrom`, Create's `again`: the game,
+length, goals, join window, prizes, who sees it, Move points; never the
+sponsor, Steve: "an empty slate for sponsor"); New Global itself has one search
+for templates and games, Run one again (`recentGlobals`) and the templates by
+kind. The Calendar (`components/GlobalsCalendar.tsx`) is the next four weeks
+with the gaps (`calendarGaps`: days with fewer than 3 Globals on). Globals in
+the yard and Chase labels come after the list. Over 900 points wide the list is
+two columns (`wideAdmin`), ready for a wider Admin on the web.
 
 ## Campaign links on the website
 
@@ -149,7 +181,7 @@ screen icon and the opening screen change with a new build (1.4.0); the share
 cards (`ShareCard`'s logo is `icon.png`) and the website change sooner. The
 three marks are in `assets/brand/` as SVG, traced from a screenshot of her
 mock-ups: when her own vector files come, they replace these and the icons
-are made again from them. In the app the top bar is the lockup at 32 pt, for everyone, admins too (`HoundLockup`, `brand/HoundLockup.tsx`; Steve: "put the 32 pt lockup in the top bar", so the bar keeps its height; the Brand7 board), and the paw H elsewhere is `HoundMark` (`brand/HoundMark.tsx`: sign-in, Connect Health); a paw that means your hound (in games, cards, Today's hound section) stays phosphor's `PawPrintIcon`. Every website page's header is the lockup in lavender (`/media/hound-lockup.svg`, `.brand-lockup` / the home page's `.home-brand`; Steve: "Definitely in the website header", then "the one with the logo H followed by the word") and its tab icon `/media/hound-icon.png`; the home page's footer keeps the icon and the name. Under about 24 px high the wordmark's little paw
+are made again from them. In the app the top bar is the lockup at 32 pt, for everyone, admins too (`HoundLockup`, `brand/HoundLockup.tsx`; Steve: "put the 32 pt lockup in the top bar", so the bar keeps its height; the Brand7 board), and the paw H elsewhere is `HoundMark` (`brand/HoundMark.tsx`: sign-in, Connect Health); a paw that means your hound (in games, cards, Today's hound section) stays phosphor's `PawPrintIcon`. Every website page's header is the lockup in lavender (`/media/hound-lockup.svg`, `.brand-lockup` / the home page's `.home-brand`; Steve: "Definitely in the website header", then "the one with the logo H followed by the word") and its tab icon the paw H cropped tight on a navy rounded square so the H reads at 16 px (`/favicon.svg`, `/media/favicon-32.png`, `/favicon.ico` and `/apple-touch-icon.png`, Dec 2026; a new page links all three like the others); the home page's footer keeps the icon and the name. Under about 24 px high the wordmark's little paw
 fills in, so tiny places take the paw H.
 
 ## Pull requests
@@ -416,6 +448,62 @@ replay, the daily rival, bounties, checkpoints, the Blackout and the
 finish) is worked out in the app from daily steps (`stepStory.ts`,
 `StepStoryPanel.tsx`); the Distance pool's trail is `PoolTrail.tsx`.
 
+In 3D the race is a winding trail (0471; Steve, Dec 2026: "The track doesn't
+curve and it highlights 70K as a static 10K a day ... tagging someone to chase
+for the next day"; he picked A of MR1-MR7 on the design canvas): on a 1.3.0
+build (`HAS_3D`) the live race, yesterday's replay and the finish are
+`race3d/raceWorld.ts` (plain three.js behind `Race3D.tsx`'s lazy require in
+`RaceView.tsx`; older phones keep `StepRace`). No fixed finish: the leader is
+`LEAD_S` along and the markers are real totals ("80K"; `raceTrail.ts`:
+`scaleFor`, `markerStep`, `trailAt`), so passing 70,000 on day 3 isn't a
+"finish". Everyone runs: you, whom you chase, who's chasing you, the leader and
+the three either side of you are hounds in their Kennel looks with tags
+(`namedIds`; the tags are React Native over the picture, from `labels()`), the
+rest small tokens in their coat colour. Me / Leader / Whole field chips pan the
+camera (`setCam`), and Leader and Whole field come back to you after
+`HOLD_S` (Steve: "camera pans to show the field or leader and then comes
+back"); Me is always behind you facing the way you run (Steve, Dec 2026, his
+recording leading by 47K: leading, it used to turn round, his hound faced the
+camera and the signs read backwards; signs have a face each way now), with
+the gap to the one ahead, or leading, to the one behind, under the chips.
+Whole field frames everyone (`fieldShot`: tried on a camera and moved in or
+out until the field fills the picture under the chips), each runner tagged
+beside it (place and first name) and grown to read; an empty stretch longer
+than `GAP_CAP` is squeezed and marked with its real size ("47K gap",
+`trailMap`), so one runaway leader doesn't shrink the pack to dots. The flags
+under the race are round totals (`flagStep`, `milestones` in stepStory.ts),
+not shares of 0233's fixed course (the 2D track keeps those). Today's race is
+first on the page, yesterday's replay under it (Steve: "the replays, if any,
+should never be above the current day"), and a running race reads the board
+again every minute while the page is open, the hounds running on from where
+they are (`RaceWorld.update`; "updated N min ago" on the clock). The GL view
+mounts only while focused and active (as the yard). How to play is
+`race3d/howTo.tsx`.
+
+The chase (0471) replaces the auto-picked rival in a race with rivals on
+(`race_chase_on`: `race_chase_config.enabled`, kind steps, `step_rivals`). Each
+day you chase one person: the one you picked the night before
+(`race_chase_pick`, someone at or above your total, one a day, the next day by
+your own clock; `race_chase_unpick` gives it back to Hound), else whoever was
+just ahead when the day began (`race_just_ahead`, `race_chase_ensure`, `auto`).
+Catching is winning the day head to head (Steve: "to make it interesting for
+folks who will never make the top of the leaderboard. In order to pass, they
+will still need to have more total move points"): the day settles at noon the
+next day for both (`race_chase_settle`, so late syncs count): caught pays the
+chaser `caught_bones` (25), held off pays the target `held_bones` (25) once a
+day however many chased them, nothing when both are 0, never a test account,
+and a person's chase Bones for a day stop at `day_cap` (50) across all their
+races (`race_chase_paid`).
+The tagged person is told ("Sam is chasing you tomorrow"), and both get the
+result (`race_chase_push`: the daily standings switch, 9 AM to 9 PM,
+`daily_push_log` kinds `race_chase_*`, data type 'race_chase' opens the
+challenge); pg_cron `hound-race-chase` (`race_chase_tick`) at :22 and :52. On the
+page (`race3d/ChaseCard.tsx`): today's head to head bars, who's chasing you,
+who tagged you for tomorrow, and Pick tomorrow's chase (people ahead, nearest
+first, the gap in minutes of walking); yesterday's story says who you caught or
+held off. Admin → Overview → Games → Move races: the chase
+(`admin_race_chase_overview`, `admin_set_race_chase_config`, `note_race_chase`).
+
 Cricket by hand (0234, `CricketPlayScreen.tsx`) is seen from behind the
 bowler, facing the batter: the pitch down the middle of its own ground
 (x = 0.5 + line × 0.1, y from the bowler's end to the batter's) through
@@ -571,7 +659,11 @@ Bones, money or wallet Paw Coins in, and a Global pays out only by place
 (Bones 500/300/200 and 100 for 4th-10th, Paw Coins 1000/600/400 and 200 for
 4th-10th, to the Prize Counter's wallet). The board is chips won: chips in
 hand and on the table less every chip given. Create's options
-(`craps_set_options`, locked after the first roll but Training): Chips Fresh
+(`craps_set_options`, locked after the first roll but Training; since 0462 the
+game's creator, or an admin, can still open the whole table while it runs:
+`craps_open_table`, `craps_can_open`, one way only, from the levels sheet's "Open
+the whole table for everyone"; Steve, Dec 2026: "Users are complaining about
+craps not having everything unlocked"): Chips Fresh
 each day (yesterday's net banked) or Carry all week (one bankroll), with a
 Morning top-up to 200 for Carry all week; Bets Unlock as you play or Any bet;
 Training (the call and each roll explained under the table). Levels
@@ -597,6 +689,18 @@ on each side of the far half and a row behind the stickman, drinks in hand or on
 the rail; each is merged into a mesh a material while still (`bake`) and posed
 only to cheer (the point made, a natural, a big win) or groan (a seven-out or
 craps on the come-out: hands on heads, some turning away; `groan()`). Up next shows a game with chips and no roll yet today.
+The board is everyone at the table (0431; Steve, Dec 2026, on a 45-player Global:
+"Where is the rest of the leaderboard. I need to see who is playing"): `craps_board`'s
+Top holds the first 200 who've rolled, then everyone who's joined but not rolled (no
+place, "No rolls yet"); the card shows the top 3 and the people either side of you
+(`AroundYou`, See all) and "Board: Top, Friends, Your club ›" opens `GameBoardSheet`.
+The other newer games' Top boards still stop at 25 and you. Paw Slots, Long
+Shot and Bullseye do the same as Craps (0436; Steve, Dec 2026, on a 46-player
+Weekly Paw Slots: "Similar to craps, why is this leaderboard only showing 10"):
+their state's board is the first 200 and the people either side of you (it was
+the top 10), everyone who's played first, then whoever's joined but not played
+(`played` false: "–" for a place and "Not yet"), in the card's `AroundYou`
+with See all.
 Admin → Overview → Games → Hound Craps (`admin_craps_overview`: each game, rolls,
 every bet placed, won and lost, levels, where the chips came from, rebuys,
 top-ups, the perks, what was paid; the numbers to change).
@@ -648,7 +752,9 @@ only (0347, Steve, Dec 2026: "Paw coins only for Global challenges"): a
 Global Paw Slots' coins when it's settled, and a Global Ramp Roll's balls
 (0345). A friends' or community game can be made by anyone, as often as
 they like, so its coins are only its score. A new game that pays Paw Coins
-checks `is_global` the same way.
+checks `is_global` the same way. The one exception is the hound game (0488,
+below): the server sets its amounts and a day's most, so playing more can't
+print more.
 
 Long Shot (0247, `LongShotScreen.tsx`) is a range seen from behind your
 bench (`LongShotRange.tsx`: the lane from the far berm (y 0) to the bench
@@ -725,6 +831,46 @@ Move points game, and each run starts with the full kit; Steve, Nov 2026,
 while testing). Fields through
 `components/football/FootballArt.tsx` (`FieldArt`, `Hound`, `Football`,
 `at()` over `project()`).
+In 3D, with a swipe (0482; Steve, Dec 2026: "update Punt, Pass, and Kick for
+more interaction and maybe 3D ... I like the swiping of the dunk contest and
+the 3pt shootout"; "Swipe as the default. Passing read the field and throw.
+Sponsor on the posts and other places"; PK1-PK7 on the design canvas): on a
+1.3.0 build (`HAS_3D`) by default, a 3D switch in the header kept on the
+phone (`hound.ppk.3d`), 2D before; the Run tab (Breakaway) plays in
+Breakaway's own 3D stadium, its engine and controls unchanged
+(`breakaway/ppkRunView.ts` hands bkWorld the run with no blockers, bottles
+or divers).
+`football3d/ppkWorld.ts` (plain three.js behind `Ppk3D.tsx`'s lazy require,
+mounted only while focused and active) is a light stadium: one live figure
+(who kicks is the golfer pick's man or woman; a hound pick plays a man), the
+rest posed once and baked into instanced squads (`three/bakeFigure.ts`, shared with Breakaway;
+about 50-95 draws, Breakaway's was about 600), the field's stripes and lines
+merged, blob shadows, half the crowd. Kick with: Swipe (the default, 3D only)
+or Meter, kept on the phone (`hound.ppk.with`). Snap, then a ring closes on
+the ball (the kick 1.25 s, the punt 1.4 s after the snap) and you flick up as
+it goes green (Dunk's windows, 90 / 175 ms); how hard the flick ends is the
+power, its direction the aim, early pulls left and late pushes right. The pass
+has no depth to pick: the receivers run their routes (`passPlay.ts`, a ring on
+each as his route ends, `routeEndS`) and the flick goes to the one it points
+at. `football3d/rules.ts` reads the swipe into the meter's own power and
+accuracy, so `football_try` scores both alike, and `guess` (the server's rules
+without the noise) flies the ball at once until the answer comes; change them
+together with 0298 / 0300. No flick by the end of the play: Snap again, no try
+used. In 3D a punt's spin is three chips (`SPINS`). Each try keeps how it was
+played (`football_tries.via`, `timing_ms`). The sponsor (surface `football`,
+0482): "Presented by", the goalposts' pad and a banner under the crossbar
+(`posts`), the far end zone (`endzone`), the big screen over the stand
+(`screen`), sideline boards (`stand`), the golden ball (`gold_kick`: the
+day's first try scores `football_config.gold_mult`, ×2), a box in the punt's
+coffin corner (`box`: a punt that stops 88-99 aimed right, lateral 8+,
+`box_mult` ×2), a visit from the game for `visit_tries` (1) more tries today
+(`extra_try`, `football_sponsor_visit`, `sponsor_rewards` kind 'try', counted
+in `football_allow`'s extras) and their message after the day's tries
+(`finish`); `football_sponsor(challenge)` is the game's read. The board opens
+over the game (`GameBoardKind` 'football'); How to play is
+`football3d/howTo.tsx` ('ppk3d'). Admin's Punt, Pass & Kick card: swiped vs
+meter, the timing, golden balls, box punts, visits, and the three numbers
+(`admin_set_football_config`).
 
 Kennel Lanes (0312/0313, `LanesScreen.tsx`, kind `bowling`, Global-first
 like Punt, Pass & Kick; Steve, Dec 2026) is bowling, a game of 10 frames a
@@ -852,9 +998,20 @@ windmill and props; the app draws whatever hole `putt_state` sends
 require). The server rolls every putt (`putt_sim`: 120 steps a second,
 angle and power, and the windmill's phase as the phone showed it) and
 returns the path at 20 a second; the phone only plays it back. Drag back
-from anywhere like a slingshot; ⟲ ⟳ and Whole hole turn the view, and
-Above looks down on the ball (kept for the next hole; Steve, Dec 2026: the
-ball hid under hole 2's Doghouse); a building between the camera and the
+from anywhere like a slingshot; ⟲ ⟳ turn the view, and Above looks down
+on the ball and up the hole (kept for the next hole; Steve, Dec 2026: the
+ball hid under hole 2's Doghouse). Looking without putting (Steve, Dec 2026,
+on the Bone Tube: "When I click on the putting surface, it starts to draw a
+line and then I cant lift my finger or it putts the ball. I just wanted to
+look around"): a hole's first time on the phone starts with a 3.5 s flyover
+(the whole hole, its special part with a line about it, the cup, back to the
+ball; `flyover()` in puttWorld.ts, `FEATURE_WORDS`; a tap skips it, ✈ plays
+it again, `hound.putt.flown.<challenge>` keeps the holes flown, so a running
+game gets it from its next hole); Look around (it was Whole hole) is the
+whole hole where a drag moves the view and a pinch zooms (`lookPan`,
+`lookZoom`) and nothing putts; and while aiming a circle sits where the
+finger went down: let go in it and there's no putt (`CANCEL_PX`, 44; Golf's
+slingshot putt has the same, `SLING_CANCEL_PX`). Only the picture. A building between the camera and the
 ball fades. Fading a material that was drawn solid needs `needsUpdate`
 (three builds a solid one with its alpha fixed at 1), or it stays solid. Surfaces have texture (texKit's tinted surfaces, in meters):
 grass, sand or snow on the ground by the theme's colour, carpet on the felt
@@ -882,6 +1039,38 @@ Unlimited, until a friend has putted. At the end
 `settle_challenge_score_core` ranks Putt-Putt by its board (35 / 25 / 15,
 5 for playing), and a non-Global's places and push come from `putt_pay`.
 Create's community picker now shows only `COMMUNITY_KINDS`, the server's list.
+The Party course (0446; Steve, Dec 2026, after Puttshack's holes: "Party
+course should be the option like Extreme and half the holes should be novelty
+items", "A tube ace should pay the same", "For global, sponsors should be on
+each hole. With maybe do-over by clicking their link", "Let's keep it 18 holes
+only", "One sponsor does all"; PS1-PS7 on the design canvas): Create's Course,
+Classic or Party (`putt_games.party`, `putt_set_party` right after it's made:
+its maker, an admin for a Global, before anyone else putts). Party swaps every
+even hole for a novelty hole of the same theme and par (`putt_party_holes()`,
+`putt_party_course()`, read through `putt_course_of` / `putt_hole_of`; still
+par 51, the odd holes Classic's): 2 Doghouse Doors (three tunnels), 4 The
+Goalie (`movers`), 6 Hydrant (a slope on for part of each turn: `duty`,
+`off`), 8 Water Bowls (a `jumps` ramp over water into `bowls`: the bowl is the
+score, back 1, middle 2, front 3, its `add`), 10 Ski Jump, 12 Bone Tube
+(`tubes`: in under `hi` m/s is a hole in one, an ace like any), 14 Leash Belt
+(a `belt` slope), 16 Pin Alley, 18 Pinball Alley (a bumper's 4th number, its
+kick, and a secret tunnel). `putt_sim` rolls them all (0331's for every Classic
+hole, test 206 holds it); the hole's clock is the windmill's phase sent with
+the putt, so the goalie and the hydrant are where the phone showed them
+(`puttWorld.ts`'s `clock` and `CYCLE`, and playback follows the putt's own
+phase). A new novelty is checked solvable like any hole. A Party game's putt
+needs this app (`putt_stroke`'s `p_v` 2, `PUTT_COURSE_V`): an older one is asked
+to update. A Global's sponsor is on every hole (`putt_state`'s `sponsor`: a
+board past the far rail, the flag and the goalie's shirt in their colour,
+"presented by" on the strip; seen counts as 'course'), and after a putt that
+didn't drop, "Visit <sponsor> & do that putt over" opens their page and takes it
+back (`putt_redo`: the stroke and water's penalty off, the ball where it was;
+`putt_config.redos`, 2 a course; never after it drops or is picked up; a tap
+counts as 'hole'). Each novelty hole says what it does as you reach it
+(`NOVELTY_LINES`), and the Party course has its own How to play
+(`PUTT_PARTY_HOW_TO`). Admin's Putt-Putt card: the holes table is Classic
+games', and the Party course has its own (games, players, each novelty hole,
+tube aces, jumps, bowls, do-overs).
 Create's "Pick the game" is found by search and filters, not scrolled
 (Steve, Dec 2026: "clicking New Challenge is a daunting task, there's over
 20 options ... only display ones that they search for and have enough
@@ -894,7 +1083,7 @@ Bones earned, with the next one to open and Show under the list. Who and
 what each game is, and extra search words, are `create/pickFilters.ts`
 (`WHO`, `WHAT`, `WORDS`): a new game joins them.
 The 3D games (`THREE_D_KINDS` in `discover/discoverCatalog.ts`: Golf,
-Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess, the 3-Point Contest, Hound Dunk and Hound Craps) have a "3D"
+Putt-Putt, Ramp Roll, Hound Pinball, Hound Range, Kennel Lanes, the Shootout, Breakaway, the Derby, Baseball, H-O-R-S-E, Hound Chess, the 3-Point Contest, Hound Dunk, Hound Craps and Punt, Pass & Kick) have a "3D"
 tag and a filter (Steve, Dec 2026: "We should have a filter on new
 challenges for 3D challenges"): the 3D switch beside Discover's (the Join
 tab's) search, for Open to join and Start your own, and a 3D chip first in
@@ -929,6 +1118,37 @@ switch kept on the phone; `breakaway/bkWorld.ts`, plain three.js behind
 The 3D stadium has texture (texKit's tinted surfaces): grass grain on the
 striped turf, rows of seats in the stands (`boxUV`) and a padded wall along
 each sideline; only the picture.
+Rules v2 (0465; Steve, Dec 2026: "make the characters more realistic
+(similar to the man/woman in craps/dunk/3pt) ... widen the field a bit and
+maybe a lateral pass"; Bk1-Bk5 on the design canvas): a game keeps the rules
+it was made with (`breakaway_games.v`: games before 0465 are 1, new ones 2),
+and `rulesFor(v)` in breakawayRun.ts / `breakaway_field2` and
+`breakaway_sim2` on the server are v2's: 7 lanes (start in lane 3, blockers
+in 2 and 4), 16 tacklers and 7 bottles (a bot's touchdowns at 0 Move points
+stay about v1's), and the pitch ('P', swipe down or Pitch): the ball goes
+two lanes over to your trailer, toward the side with fewer tacklers in the
+next 6 yards (`pitchSide`, the server's the same: change them together),
+for `pitch_yards` (3) of juice; `pitch_free` (1) a run, +1 per `pitch_per`
+(5,000) Move points up to `pitch_max` (2), all Admin's. Each run keeps its v,
+pitches and pitch yards. The phone must have the v2 rules before a v2 game
+is made (publish the update before running 0465). The players are people
+(bkWorld.ts: golfer3d.ts's `makeDunker` in a helmet, face mask and pads;
+tacklers red, blockers gold, the trailer in your colour, who has the ball
+after a pitch), the runner by the golfer pick (`GolferPicker
+game="breakaway"`: your hound with the ball in its mouth, or a man or a
+woman). To keep it fast on a phone (Steve, Dec 2026: the
+screen went slow after the people came in, ~600 draws a frame) the tacklers
+and blockers are baked, a figure per look and pose, and drawn as one
+instanced mesh a pose (`three/bakeFigure.ts`: `bakeFigure`, `Squad`,
+`dressFootball`, shared with Punt, Pass & Kick in 3D; only your runner and
+the trailer are live figures), the stadium is merged into a mesh a material
+(`mergeByMaterial`), the blobs and bottles are a draw each, there's no
+shadow map (everyone has a blob), the crowd's heads are instanced (7 draws)
+and only their heights change, every other frame, players over 30 yards
+ahead are hidden, and the GL view lives only while Breakaway is on screen
+and Hound is in front (as the yard's); about 90 draws a frame. A new pose
+for a tackler or blocker is a new entry in `TACKLER_POSES` /
+`BLOCKER_POSES`; How to play is version 2 for a v2 game.
 
 Hound Pinball (0352/0353, `PinballScreen.tsx`, kind `pinball`, Global-first,
 then anyone's game like Ramp Roll; Steve, Dec 2026: "a 3D interactive
@@ -1220,8 +1440,8 @@ surface.
 
 Fetch Trail (0325, Steve, Dec 2026; mock-up
 claude.ai/artifact/Av7NHCQxbgz9gkB9XC9AE9; `src/fetchTrail/`) is your hound's
-own 3D runner, not a challenge: always open, from the Kennel (a row under
-its header) on a 1.3.0 build (`HAS_3D`) while Admin's "Fetch Trail is open" is on (`fetch_config.enabled`, `useFetchTrailState`; staging and production alike, Steve, Dec 2026: "use the admin switch"; off hides it and `fetch_run_start` refuses). Three lanes seen from
+own 3D runner, not a challenge: always open, from the Kennel (a tile in the
+games row under its scene) on a 1.3.0 build (`HAS_3D`) while Admin's "Fetch Trail is open" is on (`fetch_config.enabled`, `useFetchTrailState`; staging and production alike, Steve, Dec 2026: "use the admin switch"; off hides it and `fetch_run_start` refuses). Three lanes seen from
 behind your hound in its Kennel look (`houndLookOf`; the model, `buildHound`, is slim with a chest, haunches, its head up on a neck so it shows over the back, hanging or perky ears, a curled tail, and eyes, nose and brows for the shop's preview: a tester found it "too round" with "no eyes", Dec 2026): swipe for a lane (or
 tilt, `expo-sensors`; its Tilt switch shows before and after a run, hidden while running: Steve's daughter's arm kept touching it on an iPad), up or tap to jump logs (birch, pale with dark marks, moss and an outline, so they don't vanish into a brown trail behind a brown hound: Steve, Dec 2026; `logObj`; tap again in the air for a double jump, with a twirl: one a jump, up to about 1.56 m, so bushes, now 1.6 m to match how they're drawn, still need going round or Spring paws; a tap just before landing jumps on landing; Steve's daughter, Dec 2026: "you can't double jump and she crashes"), go round bushes, grab
 treats (gold bones that glow and bob, half as big again, so they read at speed), a stick every 200 m. While running, the trail takes most of the screen (the camera a little higher and further back, looking further ahead), the gear you have is buttons on it, and messages fade after about 2 s; at a crash the Golden Bone card sits under the trail, so what tripped you stays in view (a tester's video, Dec 2026). A pause button (bottom left; Steve: "Can we add a pause button?") holds the world still (`TrailWorld.pause`: no time, gear, chase or input), with Resume (a 3-2-1) and End run; leaving Hound mid-run pauses it. `trailWorld.ts` is the plain three.js world
@@ -1306,7 +1526,7 @@ passed. This is a social/fitness with friends app - so each thing needs to add
 community based elements throughout"; the "Bone Pile in 3D" row of
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "build it as drawn"; `src/bonePile/`)
 is your hound's own tile game, like Fetch Trail: always open from the Kennel (a
-row under Fetch Trail's) on a 1.3.0 build (`HAS_3D`) while Admin's "Bone Pile is
+tile beside Fetch Trail's) on a 1.3.0 build (`HAS_3D`) while Admin's "Bone Pile is
 open" is on (`bone_config.enabled`, `useBonePileOpen`). 144 tiles in a hound
 shape (`bone_layout`: the doghouse, the bone, the paw, a new one each day); tap
 two free tiles that match (free: nothing on it and one side open; `isFree` in
@@ -1385,6 +1605,339 @@ No screenshots or screen recordings of a pile from 1.4.0
 is on screen, behind `HAS_SCREEN_GUARD`, a lazy require): iPhone from iOS 13,
 Android's secure flag.
 
+## The Kennel's page
+
+Your hound first (Steve, Dec 2026: "the games pushes the view down"; Ken1-3 on
+the design canvas): the header (back, the hound's name and rank, Bones, the
+house; your own avatar is in the hound's sheet and Hound → Your look, not the
+header), then the scene, then the games as one row of tiles under it (Fetch
+Trail, Bone Pile, Pup Up where each is open: an icon and a name, a gold +25
+while its daily play Bones wait), then the sticky tabs. On the scene the place
+switch (Yard, Park, Porch, Room) is a small pill top left, in the sky, the mood
+chip bottom left and Fed / Feed a small chip bottom right, so none sit on the
+sun, the hound or the props along the bottom. A new hound game joins the games
+row.
+
+## Hound Legends from the yard and the Kennel
+
+Opening the game from Hound (0511; Steve, Dec 2026: "an icon on the Today screen
+(yard view) to open up Hound Legends. As well as a place from the Kennel"; "Today
+should stay uncluttered and only show Legends for those who have it"; he picked a
+signpost in the yard and a tile in the Kennel from renders). Who has it is
+`my_hound_game()` (the caller's `game.players` row: played, `last_at`, the phone
+kind from 0508's version); `useHoundLegends` (`src/legends/`) shows the yard's
+signpost only to someone who played in the last 30 days on this kind of phone
+(iPhone and iPad are one kind), and a tap that finds no game hides it on this
+phone until the game says hello again (`hound.legends.missing`). A phone can't
+ask whether an app is installed without a native build (LSApplicationQueriesSchemes,
+Android's `<queries>`), so the tap is the test; every open goes through PR 1169's
+`openLegends` (houndgame://open, then the download link, then /legends).
+- The yard: a mossy signpost by the back fence at the top of the driveway, past
+  the garden bed (`LEGENDS_AT` in yardWorld.ts; the left lawn is the pair
+  streak's friend's), LEGENDS pointing left, out of the yard (Steve), no label,
+  a soft glow, a warm pool at night; in 2D between the board and the hoop
+  (`AT.legends`). Key 'legends', a tap counts as `tap_legends`.
+- The Kennel: a Legends tile at the end of the games row for everyone on a 1.3.0
+  build, moss green, NEW until first tapped on this phone; it opens the game for
+  players, else `LegendsSheet` (Moss's picture from the website, See the story,
+  "I have it: open it"). No store links while the game is in testing.
+- `note_legends(place, what)` counts it (yard, kennel, sheet; seen once a day,
+  taps, where they went, missing); Admin → Hound Game → Opening Legends from
+  Hound (`LegendsOpensSection`, `admin_hg_legends_opens_overview`).
+
+## Pup Up
+
+Pup Up (0449; Steve's youngest daughter, Dec 2026: "a 2048-style game inside of
+Hound and keep the theme"; the Pup Up row PU1-PU5 of the design canvas; Steve:
+"Build all your recommendations. One exception is I want to add pup up Directly
+to people to test it before enabling it for everyone"; `src/pupUp/`) is your
+hound's own merge game, like Bone Pile: never "2048" or its look. A 4x4 yard;
+swipe and every toy slides, two the same merge one rung up the ladder (Kibble,
+Treat, Biscuit, Bone, Ball, Frisbee, Squeaky, Leash, Collar, Doghouse, Golden
+Bone, Moon Hound; `LADDER` in `rules.ts`), 2^level points a merge. A squirrel
+drops in now and then and is a wall until a merge beside it chases it off
+(`chase_pts`) or it leaves after `squirrel_stay` swipes. The rules are
+`pupUp/rules.ts` and the server's `pup_slide` / `pup_replay` (the drop's LCG,
+the squirrel, the bag): change them together; test 308 replays fixtures made
+from rules.ts. Each day's yard is seeded the same for everyone
+(`pup_day_seed(day, try)`); one counted try free, +1 per 2,000 Move points up to
+3 (`pup_tries`); free play any time, never counted. The bag (Rewind per 500
+strength, Fetch a tile per 1,000 cardio, Swap per 2,000; 5 of each a day; never
+sold) is checked when the run's move log is replayed (`pup_finish`, `pup_save`
+every 15 moves; a run left open closes the next day or after 12 quiet hours).
+The day's first Golden Bone in a counted try pays `golden_bones` (100), and the
+day's first try pays daily play Bones (0414's system, game 'pup'). Friends:
+today's board, who you passed (`pup_pass` push), Wave, Dare (`board_push` kinds
+`pup_*`, data type 'pup_up'). Who sees it: a 1.3.0 build (`HAS_3D`), and either
+`pup_config.enabled` (off to start) or the person on `pup_testers` (admins
+always); the server's `pup_state.can_play` decides (`usePupUpOpen`). Ways in:
+the Kennel's games row, the Hound tab, a fourth tile in Today's "Your hound" row, and
+a toy box at the front of the yard (3D and 2D, no label, a glow while its daily
+Bones wait; key 'toys'). Admin → Overview → Hound → Pup Up (`PupUpAdminCard`,
+`admin_pup_overview`, `admin_set_pup_tester`, `admin_set_pup_config`): testers
+(search, Add, Remove), Open to everyone, the numbers and the counts. How to play
+is `pupUp/howTo.tsx`. No Global yet (PU5 is later).
+
+## The Daily Sniff
+
+The Daily Sniff (0455; Steve, Dec 2026: "Mock trivia as something that be a
+daily game, but create it in a way that move to sponsor or global challenge in
+the future"; "we will need to not replicate questions too frequently ... a
+question store ... populated with AI calls on a schedule"; "a prompt on the
+Yard ... once the turn is done, it goes away"; "I want to build it now and have
+all users see it today"; Tq1-Tq11 on the design canvas; `src/dailySniff/`) is a
+daily 10-question quiz, the same paper for everyone, on every phone and the web
+(no 3D). One counted go a day (answers are known after, so no Move-point
+retries). The server times every question (`sniff_question` starts the clock,
+`sniff_secs`, 20 s down to 8 s, `grace_ms` for the trip) and scores each answer
+(`sniff_answer`: `base_pts` + up to `speed_pts` for what's left, the 10th
+×`last_mult`); the phone only shows. Move points give Sniff (a 50/50, per
+`sniff_per` cardio) and Paws (+`paws_s` s, per `paws_per` strength), `max_each`
+a day, and the Bonus 5 at `bonus_at` (five more, added to the day's score).
+25 daily play Bones (0414's system, game 'sniff') and `perfect_bones` for all
+10. Boards Today / Friends / This week / All time (`sniff_board`; each row, and
+Friends today, says its Bonus 5, 0463's `bonus` from `sniff_bonus_json`: "1,410 ·
+6/10 · 🦴 2/5", Steve: "I'm supposed to see ... bonus questions for others"), who you
+passed (`sniff_pass` push), Wave and Dare (`sniff_nudge`), what friends picked
+after you've answered, a streak, and the morning push only for people who've
+read `morning_after` (10) papers (`sniff_morning_due`; Steve: "it builds the
+habit"). All `sniff_config`, Admin's; `enabled` is on.
+
+- Where it shows: a rolled newspaper on the yard's front lawn by the heart
+  (`PAPER_AT`, 2D `AT.paper`, key 'paper'), its label always on while unread,
+  outside the 4-label cap, and "Read it" as the action under the yard (a friend
+  or pair request still wins) for the day's first two loads of Today
+  (`dailySniff/sniffLead.ts`, `SNIFF_LEAD_LOADS`, kept on the phone; Steve, Dec
+  2026: "only the first or second time Today loads up, after that it should be
+  whatever is pressing"), then after turns, training, a pair's turn and a
+  hungry hound; first in Classic's Your games row (`paper` on
+  YourGamesCard, an orange dot); the Hound tab's Kennel chips; and a row at
+  the top of Games → Playing, always there, read or not (your place today,
+  a tap opens the results and Leaderboard; Steve, Dec 2026: "Where do I find
+  the daily sniff - leaderboard"). Read, it's gone
+  till tomorrow (`useDailySniff`'s `unread`, `sniffChanged`); never a pile of
+  old papers, except that once the Bonus 5 opens (Move points) the paper comes
+  back for it until it's played (`useDailySniff`'s `bonus`: "Bonus 5 open" on
+  the yard's chip, "Your Bonus 5 is open" as the action, which never leads like
+  the unread paper; "Bonus 5" in Classic's Your games; the Playing row's dot; no
+  push; Steve, Dec 2026). Push data type 'daily_sniff' opens it.
+- The store (`sniff_questions`): five categories (dogs, fitness, food, world,
+  hound; `mix` a paper), a level, a fact and a source each; facts, never health
+  advice. A question isn't asked again for `reuse_days` (365) and never twice to
+  one person; past that the least recently used come back. Near-duplicates are
+  refused (`sniff_norm` unique, trigram similarity). The paper is made ahead
+  each night (`sniff_make_ahead`, pg_cron `hound-sniff-sets`). Sunday the
+  `sniff-topup` Edge Function asks Claude (`model`, Haiku to start; deploy with
+  `supabase functions deploy sniff-topup`, `ANTHROPIC_API_KEY`) for `topup_n`
+  drafts, which wait for Admin unless `auto_approve`; Claude never writes Hound
+  questions (Admin types those in). A reported question voided re-scores
+  everyone who answered it.
+- Later: a set belongs to a day or a challenge (`sniff_sets.kind`,
+  `challenge_id`), so a Global week, a club game or a sponsor's question plugs in.
+- Admin → Publish → Quiz (`DailySniffAdminCard part="publish"`: the switches,
+  the model, the store, drafts, reported, the next papers with Swap, Add a Hound
+  question, the numbers) and Overview → Hound → The Daily Sniff
+  (`admin_sniff_overview`). How to play is `dailySniff/howTo.tsx`.
+
+## The hound game
+
+A separate app (`sigmasteve/hound-game`; Steve, Dec 2026) that signs in with the
+same Hound account; its own project never changes this repo, so its server side
+is built here (0486). Its tables are in the `game` schema, which the API doesn't
+serve; the game calls `hg_hello` (after sign-in: whether the account was made in
+the game, the hound's name and whether to ask for one, set with
+`hound_intro_name`), `hg_levels` (each level with the seed everyone is dealt
+today), `hg_submit_score` (refused past the level's highest score, fewest
+seconds or moves, or on another deal; a run id sent twice counts once; 200 a
+day), `hg_board` (Top or Friends, a day or all time, `board_name`'s names, test
+accounts out) and `hg_friends`. For the rest it reads what Hound has:
+`my_kennel`, `my_yard` (`spots.house`), `friend_kennel`, `my_move_history`.
+Changing any of those changes the game too. Someone can sign up in the game
+without Hound (Steve): `game.players.made_here`, and with no
+`profiles.last_active_at` `email_plan` sends them no daily emails. It pays no
+Bones and doesn't count for the Hound streak yet. Admin → Overview → Hound Game, its
+own subtab with the card open (Steve, Dec 2026: "its own pill/tab, not mixed in
+with the other games"; `admin_hg_overview`). The card has pills (Steve, Dec 2026:
+"Create pills, since it's getting larger and I don't want to scroll all the
+way"; `HOUND_GAME_PILLS` in HoundGameAdminCard, kept on the phone): Players (who
+plays, Versions, What gets played, Saved games, Opening Legends), Puzzles,
+Valley (Valley level, Bigger Valley XP, Neighbors, World boss), Rewards (Paw
+Coins, Trading post, Battle gear) and Social (Game invites, Game notifications,
+Walking together); a new section goes in the pill it belongs to, and each pill
+is a place in Admin's search (`SEARCH_PLACES`' `hgame`). A new level is added
+under Puzzles, which is what Admin calls levels (Steve: "name it Puzzles"; the
+database and the game keep "level"), `admin_hg_set_level`, no migration).
+
+
+Free play (0487; Steve, Dec 2026: "I like the Free play"): today's puzzle is one
+deal for everyone, and every reshuffled round goes to its own board instead
+(`hg_submit_free`, `hg_submit_score`'s parameters with any deal;
+`game.scores.free`), each person's best ever (`hg_board`'s period 'free', Top or
+Friends; `hg_levels`' `best_free`). 'day' and 'all' stay today's puzzle only.
+
+Paw Coins (0488; Steve, Dec 2026: game time "actually Paw Coins should be
+rewarded ... Not things that actual money purchasing bones can buy", then "Yes,
+Free play included"): off until Admin → Overview → Hound Game → Paw Coins turns it on
+(`game.coin_config`, `admin_hg_set_coins`, `admin_hg_coins_overview`). A won
+run pays into the Prize Counter's wallet (0243, `paw_wallet_log.source`
+'hound_game'): `daily_pts` (15) for the first win of each level's deal a day,
+`free_pts` (5) a Free play win, `find_pts` (5) a find (`hg_find(find, day)`,
+each id once a day, `finds_day` 3, only on a day with a saved run), all under
+`day_cap` (60) a person's day and twice it in any 24 hours (`hg_coin_room`,
+since `hg_day` takes yesterday and tomorrow), plus `first_pts` (50) once a level
+for its first win ever, outside the 60. A lost round pays nothing; a run id pays
+once (`game.coins`, `hg_pay_run`), and a retry answers what it paid.
+`hg_submit_score` / `hg_submit_free` answer `coins` {on, paid, first, today,
+limit, balance}; `hg_wallet(day)` the balance, today, the limit, finds left and
+today's payments. Coins buy only coin-only Prize Counter items, never anything
+the Bones shop sells.
+
+The trading post (0495; Steve, Dec 2026, in the game's project: a shop and a
+trade-in, and 100 Paw Coins a day in total): `coin_config.day_cap` is 100 (it
+was 60; 200 in any 24 hours). Off until Admin → Hound Game → Trading post
+(`game.shop_config.enabled`, and the game's Paw Coins on too). The shop is the
+game's own looks (`game.shop_items`: id, price, on/off, order; never
+kennel_items, never Bones; `game.shop_owned`, an item switched off stays owned):
+`hg_shop(day)`, `hg_shop_buy(item, price, day)` (the price the player saw; owned
+already takes nothing). The trade-in is a basket of `trade_finds` (10) sticks,
+stones and shells for `trade_pts` (5), `trades_day` (5) a day, only on a day with
+a finished round, inside the day's limit, each basket id once
+(`hg_trade(trade, gave, day)`, `game.coins` kind 'trade', what was given in
+`game.trades`); the bag is on the phone, so the limits are what hold it.
+`admin_hg_shop_overview`, `admin_hg_set_shop`, `admin_hg_set_shop_item`.
+
+Saved games (0497; the game's project, Dec 2026, Steve there: "We absolutely
+have to save progress, especially if it's a small footprint"): one save an
+account (`game.saves`: the game's own JSON, never read by Hound, its `rev`, and
+`prev`, the copy before, for a repair by hand). `hg_save_get()` is { rev, data,
+updated_at } or null; `hg_save_put(rev, data)` stores it only when rev is the
+stored one (0 with none) and answers { saved, rev, ... }, a refusal with `why`
+('conflict' with the stored copy, 'too_big' over 64 KB, 'limit' past 600 a UTC
+day) as an answer, not an error, so `game.save_days` can count it. Admin →
+Hound Game → Saved games (`admin_hg_saves_overview`, read only).
+
+Deeper rooms (0502; the game's project, Dec 2026, Steve: "yes" to rooms 2 and 3
+below Old Bristle earning battle points in the same 60 a day): a battle puzzle's
+round is its first room, and a win in room 2 or 3 below it is
+`hg_deeper(level, run, room, day)`, kind 'battle' with ref
+`deep:<level>:<room>:<run>`, paid by `hg_valley_award` like a won round (the same
+cap, the same Hound XP), no score, board or Paw Coins. It needs a won round of
+that puzzle that day (Free play too), one room 2 and one room 3 a won round;
+otherwise "Send the won round first." keeps nothing, so the game sends it again
+once the round is in. hg_valley's battle block has `deeper: true`.
+
+Battle gear in Hound (0500; Steve, Dec 2026, in the game's project: "if we
+equip gear, I want the gear to show up in Hound: fitness", then "Wear it in
+both"): each piece of the game's gear is a Kennel item never sold (cost 0,
+available_until 2000-01-01, season "Hound Legends" in `kennelItems.ts`, so it
+shows only to its owner): `game_helmet` (head, kind `miner`), `game_boots` (feet,
+`gripboots`), `game_bell` (neck, `bell`), drawn in HoundArt and
+`yard3d/houndDress.ts` (the 3D shapes are the game's own, keep them the same).
+The game calls `hg_gear(gear, day)` (made: in kennel_purchases at 0 Bones, once),
+`hg_wear(gear, day)` (one piece at a time; puts it in its slot and keeps what was
+there in `game.gear_worn.was`; null takes it off and puts that back, only if the
+gear is still in the slot) and `hg_gear_state(day)`, each answering { on, owned,
+worn, kennel } (kennel is my_kennel's row). Off until Admin → Hound Game → Battle
+gear in Hound (`game.gear_config`, `admin_hg_set_gear`, `admin_hg_gear_overview`);
+off, nothing is added or put on, but gear still comes off. A new piece is a
+`game_...` row in kennel_items and kennelItems.ts with its drawings, shipped by
+update before the migration that adds it.
+
+Neighbors and errands (0501; the game's project, Dec 2026, Steve there: "As the
+admin, I would be able to configure when something is available"; "Start with
+two"): `game.neighbors` (tansy, badger, a switch each) and `game.errands` (kind
+clue, go, play or bring; its words; what opens it, a puzzle won or an errand
+finished; weekly; the reward in sticks, stones, shells and scents, at most 10 and
+2, given on the phone, never Paw Coins or Bones; off / draft / on; first and last
+day; test accounts or everyone), the game's six to start. `hg_errands(day)` is
+what's open to the caller (drafts and test-only ones for test accounts and
+admins), `hg_errand_step(run, errand, 'asked' | 'done', day)` keeps
+`game.errand_asks` (one at a time a neighbor, one new a day in the valley, a run
+counts once) and finishing pays `valley_config.errand_pts` (5) Valley points,
+kind 'errand', outside the 40. Admin → Hound Game → Neighbors
+(`HoundGameNeighborsSection`, `admin_hg_errands_overview`, `admin_hg_set_neighbor`,
+`admin_hg_save_errand`, `admin_hg_set_errand_status`). The game leaves out an
+errand whose neighbor, kind or target it doesn't know, so change them together.
+
+World boss (0503; the game's project, Dec 2026, Steve there: "Yes, the small
+version", then "This is the first world boss and should be repeatable", and "I can
+start from Admin"): each row of `game.boss_events` is one visit, made from Admin →
+Hound Game → World boss's New visit (`admin_hg_new_boss_visit`: a boss from
+`hg_boss_kinds()`, only 'thunder' so far; the id `<boss>-<start yyyymmdd>` in New
+York, -2 if taken, never reused, since the game rewards once an id), off and
+testers only, with its own count. Old Thunder at New Year's is the first
+(`thunder-20261231`). Two visits switched on can't overlap; one starting within 14
+days of another's end gets a warning; End now; past visits are kept and listed.
+Every ring by anyone comes off one bar: `hg_boss(day)` (the visit on now, else one
+that ended in the last 14 days) and `hg_boss_rings(event, run, rings, seconds,
+day)` (a run counts once; `per_day` by `hg_day`, twice it in 24 hours; at most
+`floor(seconds / seconds_per_ring) + 2` rings; past the day, beaten, or more than
+10 minutes after the end, counted 0 and not an error). Strength is
+`greatest(floor, per_player * players)`; `beaten_at` is set under the visit row's
+lock. While testers only is on, admins and test accounts play before the start and
+every batch is marked `test`; turning it off before the end deletes only those, so
+real rings survive a re-toggle and an ended visit keeps all of its. The reward is
+the game's own: Hound pays nothing (`HoundGameBossSection`,
+`admin_hg_boss_overview`, `admin_hg_set_boss`).
+
+Versions (0508; the game's project, Dec 2026, Steve there: "Version list and a
+message", no lock; hound-game PR 95): the game sends hg_hello's `p_version` as
+"1.0.0 android 2026-12-26T21:04Z" (version, ios / ipad / android, when its code
+was published), kept in `game.players.version`; anything else (the old fixed
+"0.1.0") is Not known yet (`hg_version_parts`, which sorts versions as numbers).
+`game.version_config` (the game's own, never app_version_gate) is the version
+that's out and an iPhone and an Android link (https:// or itms-beta://), and
+hg_hello answers `newest` { version, ios, android } (null while the version is
+blank); the phone compares versions itself and shows nothing without a link for
+its kind. Admin → Hound Game → Versions (`HoundGameVersionsSection`,
+`admin_hg_versions_overview`, `admin_hg_set_versions`): everyone by version,
+oldest first, each opening their Admin page, then Not known yet, then the
+setting with how many would see the message.
+
+Calling a friend into the game (0510; the game's project, Dec 2026; Steve, on
+GC1-GC4: "I'm good with this as a start"): the game calls `hg_call(friend,
+game, day)` (game 'flag', 'crates' or 'play'; never words) and Hound sends the
+push, send-social-push's 'game_call' kind: "Hound Legends / Steve wants to play
+capture the flag" (the name is `board_name`). Who can be called
+(`hg_call_can`): an accepted, not automatic, unblocked friend who has opened the
+game, with a phone in `device_push_tokens`, "Nudges, reactions & trash talk" on
+and "Game invites from friends" on (`profiles.alert_game_call_push_enabled`,
+Settings → Notifications, the same switch as the game's `hg_set_calls`); a test
+account and a real one never call each other. Limits are `game.call_config`
+(Admin → Hound Game → Game invites, `HoundGameCallsSection`,
+`admin_hg_calls_overview`, `admin_hg_set_calls`; off to start, admins and test
+accounts can call each other while it's off): the same friend every 2 hours, 5
+sent and 3 received a day, received 9 AM to 8 PM by the friend's clock;
+`hg_call` answers why ('off', 'cant', 'friend_wait', 'sent_limit',
+'their_limit', 'quiet') with `next_at`, and `hg_callable(day)` lists who can be
+called and when. A tap opens the game (`legends/openLegends.ts`: `openLegends`
+tries houndgame:// or, from Hound Staging, houndgame-staging://, then
+`legends_links()`'s download link for the phone, then
+houndchallenge.net/legends; Linking.openURL fails cleanly when nothing handles
+the scheme, so no native change; never canOpenURL, which would need the scheme
+in a build) on `call/<game>?from=<id>` (the game's paths; "auth/" is its
+sign-in), and `note_game_call_tap` tells Admin where it went. Anything else in
+Hound that opens the game uses `openLegends`.
+
+The game's own notifications (0513; the game's project, Dec 2026, Steve there
+picked "Calls, gifts and Old Thunder" for the game's 1.2.0): the game registers
+its phones in `game.push_tokens` (`hg_push_on(token, platform, app)`,
+`hg_push_off`), never `device_push_tokens`, which every Hound push reads.
+`hg_call` sends to the game instead of Hound when the friend has a game token
+(`game.calls.via`; then only "Game invites from friends" decides), else as
+before. Two more, game phones only, each with an Admin switch on to start
+(`game.push_config`): `game_gift` ("Sky left something at your doghouse", a
+trigger on `game.left_at_home`; one a day, 9 AM to 8 PM, never while playing)
+and `game_boss` ("Old Thunder is in the valley", once a visit, testers only
+while the visit is). pg_cron `hound-game-pushes` (`hg_push_tick`) sends what
+waited. A person's switches: `hg_push_state` / `hg_push_set` (calls is
+the same switch as `hg_set_calls`; `on` false hides it all in the game); a call
+sounds `howl.wav` on the game's `calls` channel, the rest `default` on `valley`;
+taps `hg_push_tap`. The `send-game-push`
+Edge Function sends grouped by app (the game is its own Expo project) and drops
+DeviceNotRegistered tokens. Admin → Hound Game → Game notifications
+(`HoundGamePushesSection`, `admin_hg_push_overview`, `admin_hg_set_push`).
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
@@ -1411,6 +1964,26 @@ A level that opens games is noted (`game_level_reached`, a trigger on
 → Game levels (`admin_game_levels_overview`, `admin_set_game_level`, Set all by
 kind). A new game gets a row in `game_levels` (and `DEFAULT_GAME_LEVELS`).
 Tests run with levels off (`_helpers.sql`); 282 turns them on.
+
+## Meeting your hound after sign-up
+
+The welcome wizard no longer names the hound (0483; Steve, Dec 2026, for the
+Jan 1 launch: "This app is called Hound because of the necessity to have a pet
+that you can name"; "I like the On7 and how is asks for the hound's name on the
+first Today", "and On8 as well"; On7-On8 on the design canvas;
+`kennel/houndIntro.ts`). For accounts made since 0483 ran
+(`hound_intro_config.start_after`, `enabled`): the wizard skips Meet your hound
+(`introAfterSignUp`; a server without 0483 keeps the page) and makes the hound
+the avatar quietly; the first Today asks its name (`NameHoundCard` under Your
+day in Classic, the yard's action "Name your hound" opening `NameHoundSheet`;
+Keep Scout keeps it; `hound_intro_name`); for its first `days` (7) the hound is
+hungry until its first meal (Today and the Kennel show `mood` 'hungry', the
+yard's action "Feed <name>" goes straight to the Kennel), which is free there
+(`hound_intro_feed`, give_treat without the Bones), and then that visit opens
+"Fed! Now make <name> yours" (`MakeHoundYours`, the wizard's HoundStep without
+the name; Done or Later, `hound_intro_met`). Admin → Overview → Hound → Meeting
+your hound (`admin_hound_intro_overview`, `admin_set_hound_intro`; taps through
+`note_hound_intro`).
 
 ## Daily play Bones
 
@@ -1466,7 +2039,7 @@ challenge's own sponsor (0111/0203).
   but needs one to go on a game. The Sponsors card lists each sponsor's
   Globals too (`admin_sponsor_globals`).
 - `sponsor_campaigns`: a sponsor on a surface (`fetch_trail`; Hound
-  Range's `range`, 0365; the 3-Point Contest's `threept`, 0382; Hound Dunk's `dunk`, 0384): its sponsor (`sponsor_id`, with the sponsor's
+  Range's `range`, 0365; the 3-Point Contest's `threept`, 0382; Hound Dunk's `dunk`, 0384; Punt, Pass & Kick's `football`, 0482): its sponsor (`sponsor_id`, with the sponsor's
   name, logo (the `sponsor-logos` bucket), colour, link and label, message
   and sign copied on), start and end, the placements Admin ticked, free
   continues a day and treats for a look. One
@@ -1605,7 +2178,7 @@ challenge's own sponsor (0111/0203).
 ## The leaderboard from inside a game
 
 The newer games (Kennel Lanes, Hound Pinball, Hound Range, Putt-Putt, Ramp
-Roll, Breakaway, Cricket Nets, the 3-Point Contest, Hound Dunk, Hound Craps) open their board over the game (Steve, Dec 2026: "How do I
+Roll, Breakaway, Cricket Nets, the 3-Point Contest, Hound Dunk, Hound Craps, Punt, Pass & Kick) open their board over the game (Steve, Dec 2026: "How do I
 see the leaderboard from these screens ... unless you go in through
 challenges"): the place on the game's strip ("3rd of 30") is a button with
 "Board ›" (`BoardButton` in `components/GameBoard.tsx`), opening
@@ -1623,9 +2196,11 @@ A game's screen can show a "How to play" card (0336; Steve's sister, Dec
 `HowToPlayButton`) with a short guide per game (`fetchTrail/howTo.tsx`:
 an id, a version and up to seven steps, each an icon and one short line
 of about 60 characters, so it fits over the game's view on a phone without
-scrolling). It shows until it's closed; the
-phone keeps that against the guide's version, so bump `version` when the
-game changes and everyone sees it once more. The round ? brings it back.
+scrolling). It shows once: closed (Got it or ✕), or
+played past (the card gone after 1.5 s up without a close, e.g. the game
+started; Steve, Dec 2026: a player tapped Play with it up and it came back
+before every dunk), and the phone keeps that against the guide's version, so
+bump `version` when the game changes and everyone sees it once more. The round ? brings it back.
 `note_howto` counts seen / closed / opened again per game, and each game's
 Admin card shows the line (`HowToPlayAdminLine`, or `getHowToStats` /
 `howToLine`). Fetch Trail (over the trail before a run), Kennel Lanes
@@ -1640,7 +2215,7 @@ Pinball (`pinball/howTo.tsx`, over the table before a ball), Hound Range
 Home Run Derby (`ballpark/howTo.tsx`) and H-O-R-S-E (`horse3d/howTo.tsx`)
 have one, and Hound Chess (`chess3d/howTo.tsx`, in a game) and the 3-Point Contest
 (`threept/howTo.tsx`, over the court before a round), and Hound Dunk (`dunk/howTo.tsx`,
-over the court while ready), and Hound Craps (`craps/howTo.tsx`, over the table). Steve: every new interactive game gets one.
+over the court while ready), and Hound Craps (`craps/howTo.tsx`, over the table), and Punt, Pass & Kick in 3D (`football3d/howTo.tsx`, over the field while ready). Steve: every new interactive game gets one.
 
 ## Miles challenges
 
@@ -1700,7 +2275,10 @@ Let's name it something like 'extended distance', so we can choose any mileage
 as well as time, with defaults to end of year, 365 days"; the Yr1-Yr6 row of
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, "2,027 in 2027"): Create → Distance →
 miles → the Extended distance switch (friends', a club's and community
-challenges). How long: All of next year (the default in November and December,
+challenges, and Globals since 0430: Steve, Dec 2026, "Add Extended distance to
+Globals"; `extended_setup` takes an admin's Global, joining open to the last
+day, never a world tour, and the Global's places still paid by miles at the
+end). How long: All of next year (the default in November and December,
 starting Jan 1), To Dec 31, 365 days or Pick days (7 to 366); each person's goal
 any number (365, 500, 1,000 or the year's number, or typed). Create makes it at
 its usual length (a community one 31 days at most, a friends' one 45) and
@@ -1849,7 +2427,11 @@ clubs on Hound" with Join that visit; a challenge started in or posted to one
 of your clubs already flags it. Admin → Overview → Fitness → Clubs tab
 (`admin_clubs_tab_overview`, `note_clubs_tab`).
 
-## Community challenges on the Clubs tab
+## Community challenges
+
+Since 0434 they're in Games → Join's Community chip (see The five tabs); what
+follows about the Clubs tab is how they were listed there.
+
 
 Clubs → Community challenges lists the featured ones (Admin → Social →
 Community challenges → Feature) and, while Admin's switch is on, Popular
@@ -2035,6 +2617,16 @@ permissions are on `next-build-watch-fasting`). Admin → Overview → Fitness
 
 ## Fasting streak
 
+A fast can start up to 24 hours back, and the fast you're on can move its
+start up to 24 hours before you pressed Start (0456; Steve, Dec 2026, a user's
+fast "forgotten" overnight couldn't be put back the next morning at 12 hours).
+Every fast started, ended, fixed or cancelled is logged (`fasting_log`, a
+trigger on `fasts`; a cancel deletes the fast, so the log is the only trace),
+with the app's failed starts, ends and cancels (`note_fasting_event`, from
+`startFast` / `endFast` / `cancelFast`). Read a person's with
+`admin_fasting_log(user)` in the SQL Editor.
+
+
 The fasting streak is the days you fasted in a row (0324, Steve, Dec 2026:
 "Streak should be the number of days fasted in a row - not just on
 plan"; "I did a 23 hour fast, so it skipped a day"): any fast at least
@@ -2062,12 +2654,32 @@ passed, the next lit, what's left; a free miss that held it), "Today's fast:
 23 Bones at 16 h" under it, All › for every stop and the multiplier, and a
 milestone reached is a moment over Fasting once (`fasting_milestones`,
 `my_fasting_streak`'s `moment`, Share). Today: a pill under Your day's
-Fasting ring from a 2-day streak ("🔥 5 · 2 to +100", `streakPillText`),
+Fasting ring from a 2-day streak ("🌙 5 · 2 to +100", `streakPillText`; a moon, since
+the top bar's flame is the Hound streak),
 opening the ladder (`Fasting: { ladder: true }`). The night-before nudge is a
 phone notification with the fasting reminders (`fasting-streak`, 30 minutes
 before your usual start, only when the next fast reaches a stop that pays).
 `note_fasting_streak` counts the ladder, the pill, the nudge and the moment;
 Admin → Overview → Fitness → Fasting streaks (`admin_fasting_streak_overview`).
+
+## Fast together with a club
+
+A pack fast can be a club's (0507; Steve, Dec 2026: "I want to start a fast
+together with my Fasting club. I have too many friends to select"; FC1-FC4,
+"Both"): Fast together on Fasting lists your clubs first (`fasting_my_clubs`,
+one picked at most, friends you've fasted with leading the friend list,
+`fasting_pack_mates`), and a Fasting club's page has Fast with the club beside
+Start a fast (`fasting/ClubFastSheet.tsx`, `fasting_club_preview`). It asks
+everyone in the club who can fast (16+, Fasting set up), friends or not, up to
+50, never a blocked member (`fasting_club_invitees`); who can't fast just isn't
+listed. One club fast a club in 20 hours (`fasting_club_today`), any member can
+start it, one push each (a muted club gets the invite without the push).
+Anyone already fasting, the starter too, joins with the fast they're on
+(`fasting_start_club`). The Bones: a friends' pack still pays only when
+everyone who joined ends on plan; a club pack (`fast_packs.club_id`) pays each
+member who ends on plan once two have (`fast_pack_members.paid_at`, in
+`fasting_pack_settle`). Admin → Fasting: Club fasts, 30 days
+(`admin_club_fast_overview`).
 
 ## Recording activities and counting reps
 
@@ -2230,6 +2842,15 @@ top of Move, which becomes "Your walk is recording" while one is going).
   at a time, Android's own 'pace-pings' channel; Steve, Dec 2026: "I'm not
   hearing it when my phone is locked or app isn't open"); the bell mutes it too.
   `note_pace_ping` counts splits heard and mutes for Record & reps on Admin.
+  Every spoken cue (a mile's pace, paused / resumed) goes through
+  `record/voiceCue.ts` (Steve, Dec 2026, on a run with an audiobook: "the pace
+  that was being said didnt finish" and "the volume on my audiobook and spotify
+  went really low for the next 10 minutes"): the chime keeps the audio session
+  (`keepAudioSessionActive`), the words wait for it, and the session is let go
+  once they're done (`setIsAudioActiveAsync(false)`, which tells the other apps
+  to come back up; on Android set active again, or Hound's own sounds won't
+  play); cues queue rather than cut each other off. A new spoken cue on a
+  recording uses it too.
 - Auto-pause (0426; Steve, Dec 2026: "if I'm running in the city and come to a
   red light - I shouldn't have to click pause, wait, and then unpause"; AP1-AP5
   on the design canvas): about 8 s under the activity's moving speed (`STOP_MS`,
@@ -2244,11 +2865,21 @@ top of Move, which becomes "Your walk is recording" while one is going).
   move"), and with no fix at all the screen still shows it from 8 s after the
   last moving one. One switch an activity on Record, kept on the phone
   (`hound.record.autoPause`: runs, walks and rides on, hikes off), the chip on
-  the live view turns it off for that recording, Pause / Resume by hand still
+  the live view turns it off for that recording (and puts the GPS back to a fix every 5 m, `restartLocation`; Dec 2026, the climb kept adding up after it was off), Pause / Resume by hand still
   work (a pause during a stop starts at the stop), a wait before the first
   step isn't counted as a stop, and the summary says "Auto-paused 2 times ·
   1:24" with the elapsed time. The Apple Watch records the same way from
-  1.4.1 (Widgets and the Watch). A two-note chime down and up and a buzz
+  1.4.1 (Widgets and the Watch). A gap between fixes isn't a stop (Steve, Dec
+  2026: a 10-minute run read 3:25 and a quarter mile, with 344 ft of climb on
+  the flat: a locked phone can go 10-20 s between deliveries, and each gap was
+  counted as a stop and its distance dropped): only a still fix starts one, a
+  gap is a stop only if the ground across it was covered slower than moving
+  pace, and with no fix at all the screen calls it a stop after `NOFIX_MS` (30
+  s); a fix whose speed reads slow while it has plainly moved on (over 2x the
+  moving speed across 4 s or more) counts as moving (`fixSpeed`). The climb
+  counts a smoothed altitude (`altSmooth` in track.ts, a fifth of the way a fix,
+  jumps over 40 m skipped) past the 3 m band, so a fix a second's wobble
+  doesn't add up. The step counter decides too (`record/stepMotion.ts`; Steve, Dec 2026, a recording of a walk stuck on Auto-paused while its steps rose): 8 steps in the last 10 s is moving whatever the GPS says, a stop walked right through is taken back (time and distance), and Record checks it every 4 s, so no fix at all still keeps the clock running; a slow GPS speed is checked against ground covered over 4 s or more (`trail`), not the last fix. A two-note chime down and up and a buzz
   (`autoPauseCue.ts`, `assets/sounds/auto_pause.m4a` / `auto_resume.m4a` from
   `make_pace_sounds.py`, muted with the pace pings), and from 1.4.0 the words
   too, "Run paused" / "Run resumed" (Walk, Hike, Ride), for a pause by hand as
@@ -2261,6 +2892,42 @@ top of Move, which becomes "Your walk is recording" while one is going).
   and the pose model's address and the camera's on/off
   (`admin_set_rep_config`); how many were shown live on the lock screen,
   and the taps on them).
+
+## Sharing a recorded workout
+
+The workout share card (0504; Steve, Dec 2026: "I want to be able to see my 3D
+Hound around a track, as well as the temperature ... a place for me to overlay
+a picture or video ... should not have the QR codes or app store links ... add
+calorie burn as an option ... I should be able to add metrics to the card";
+WS1-WS6 on the design canvas, "Build now with my picks"; `src/workoutShare/`).
+Share on a recording (Move's rows, Your walks & rides) opens
+`WorkoutShareSheet`, not the generic ShareSheet: only "Hound: Fitness with
+Friends" and the paw H, never a QR code or store links.
+
+- Pictures: Track (the default on a 3D build: your hound in lane 1 of a 400 m
+  track, the lavender trail how far round the last lap went), Route (3D, or the
+  2D RouteMap before 1.3.0; trimmed 322 m at each end like the feed,
+  `route.ts`), Photo (your own picture behind, from the library, your hound in
+  the corner) and Sticker (see-through, Copy sticker puts it on the clipboard to
+  paste over a photo or video in a story). The 3D stills are
+  `trackScene.ts` drawn once out of sight by `TrackStill3D` (expo-gl's
+  snapshot, as the year card's YardStill3D), behind `HAS_3D`.
+- The sky (Steve: "Automatic sky with an override"): Auto is the run's own,
+  dawn within 50 minutes of sunrise or sunset, day between, night otherwise,
+  and rain or snow only when it really fell (`weather.ts`, Open-Meteo, free and
+  keyless, asked once a recording with the start rounded to 0.1°, kept on the
+  phone; the archive for runs past 80 days; by the clock without an answer);
+  Dawn / Day / Night chips override it. The privacy policy says so.
+- Numbers: the distance big, then four picked (`metrics.ts`: time, pace,
+  calories, temperature to start; steps, climb, Move points, laps of a track),
+  kept on the phone with the picture and size (Story, Post, Square). Calories
+  are `record/calories.ts` with the latest weight from Health
+  (`getWeightSeries`), else 75 kg; temperature °F for miles, °C for km.
+- `note_workout_share` counts each share and sticker copy (and bumps the
+  route's share count, as 0321 did); Admin → Overview → Fitness → Workout share
+  card (`admin_workout_share_overview`).
+- The video (15-20 s of the hound running the track, the miles counting up) is
+  on the 1.4.1 list: it needs a native encoder.
 
 ## Training for a race
 
@@ -2302,13 +2969,32 @@ but I'll take the barks now", "Rewards keep as designed"; `src/train/`).
   `race_plan_linkable` / `race_plan_link`, any distance, the race still 90%),
   and Add by hand (the Add miles look: distance, −/+ and quick picks, minutes;
   `race_plan_mark`). On Today's card, the plan's Today card and every open past
-  day.
+  day. A day takes more than one run (0442; Steve, Dec 2026: "I'm also going to
+  need to link multiple runs to one training day"): Link ticks one or several
+  (`race_plan_link_runs`, their miles added up, the race's 90% too), a done day
+  has its runs listed with ✕ to take one off and Link another run (`DayRuns` in
+  DoneWays.tsx, `race_plan_unlink`); `race_plan_day_runs` holds every synced run
+  on a day (`done_source` stays the longest, `done_mi` / `done_s` the totals, so
+  every read is as it was), and a run taken off is left alone by the ticking
+  (`race_plan_unlinked`). A day typed in takes no runs (undo it first). A copy is never a day's run (0444, `race_run_copy` through
+  `race_run_claimed`; Steve, Dec 2026: "Why does the training shows the same
+  workout twice?"): Health's copy of a run recorded in Hound (Hound's own is
+  kept, its time is the moving time) or another app's copy of the same session (WHOOP writes one of
+  every workout, the same start and length, with no miles): Move's rule for
+  the same session (`move_dup_of`), but the copy with the miles is the run.
 - Ticked by itself: a trigger on `workout_history` (`race_on_workout` →
   `race_tick_day`) ticks the week's run a walk, run or hike covers (80% of
   its miles, 60% for intervals and tempo, 90% for the race; today's first,
   one run a day, `race_on_foot` by name), and a strength workout the
   strength day, so a watch, Strava through Health or Hound's Record all do
-  it. `race_plan_state` catches up as it's read: a missed long, intervals or
+  it. Which run a workout ticks (0432; Steve, Dec 2026, a plan made on a
+  Thursday: "it filled out the future races with my runs from earlier in the
+  week"): its own day's, else one missed earlier that week, else the next one
+  coming up, nearest first; a run from before the plan was made never ticks a
+  later day (nor a strength workout a later strength day). Two or more runs on
+  one day that are short alone tick that day's own run together (0442, in
+  `race_tick_day`), and a run that had ticked a later day early moves back to
+  them. `race_plan_state` catches up as it's read: a missed long, intervals or
   tempo run moves to a free day later that week, never beside another hard
   day (`race_catch_up`); anything else missed is missed.
 - Rewards: a week with 3 runs in 4 done, `race_config.week_bones` (50); the
@@ -2453,6 +3139,89 @@ the start to today, members with nothing counting 0 (`rivalry_scores`), so a
   each, lead changes and score cards shared (`admin_rivalry_engagement`,
   `admin_set_rivalry_pushes`). The privacy policy says so.
 
+## Invites that survive the install
+
+An invite reaches a new account (0484; Steve, Dec 2026, for the Jan 1 launch:
+"anything else that can get someone to be connected in under 30 seconds").
+The website's friend, challenge and club pages copy their own link when a
+store button is tapped (`copyInviteOnStoreTap` in `site/open-app.js`, said on
+the page first), the welcome screen's "Got an invite?" pastes it (Apple's
+`ClipboardPasteButton` on iOS 16+, so no Allow Paste question, else
+`Clipboard.getStringAsync`), and a /f/ or /c/ link tapped signed out is kept
+the same way (`useChallengeCodeLinks`' `signedOut`): `invites/pendingInvite.ts`
+reads it (`inviteFrom`), shows who or what from the signed-out previews
+(`friend_code_owner_name`, `community_code_public`, `club_code_public`) and
+keeps it on the phone. Signed in, RootNavigator uses it (`redeemInvite`, after
+the rivalry's `redeemPending`): the friend added, the challenge or club joined
+with the usual calls, and a new account takes the team's fast lane (Health and
+a username; the wizard's `invite`), then lands on the challenge, the club or
+Today. Never matched any other way (no network or phone signals: Apple's
+rules). Admin → Overview → Status → Invites that survive the install
+(`note_paste_invite`, `admin_paste_invite_overview`).
+
+## App errors
+
+Every JavaScript error on a phone is kept and sent (0479; Steve, Dec 2026, before
+the Jan 1 launch: "Let's build the app crashes work"): a screen that failed to
+draw (ErrorBoundary, 'render'), any other uncaught error ('js') and one that
+closes the app ('fatal'), through `installAppErrorLog` (index.ts, after
+`installCrashCatcher`) and `recordAppError` in `diagnostics/appErrors.ts`. Each
+is written to a file at once (synchronous, so a fatal one lands) with the
+screen (`currentArea` in timeInApp.ts), version and update, and sent on the next
+open (`flushAppErrors` in reportLaunch) to `note_app_errors`: grouped by message
+with numbers and quoted bits taken out (`app_error_fingerprint`), the same one
+again that day a count on its row, 50 rows a person a day, kept 30 days. Admin →
+Overview → Status → App errors (`AppErrorsAdminCard`, `admin_app_errors_overview`:
+most people first, versions, screens, the latest stack, the last ones in; test
+accounts left out). Native crashes never reach JavaScript: those still come from
+the phone's crash files. A new error boundary calls `recordAppError('render', ...)`
+too.
+
+## Everyone's first friend
+
+Every new account starts as friends with the default friend
+(`profiles.is_default_friend`, 0034; Steve). Those automatic friendships
+(`friendships.auto`, 0480, set by `friendships_mark_auto` for a signup's first
+minutes with no invite from them, and backfilled) can't start anything with
+the default friend (Steve, Dec 2026: "limit pair streaks and others, unless I
+initiate them ... I also want my actual friends and contacts to invite me"):
+`friend_held(from, to)` refuses a pair streak ask, a DM and a challenge invite
+to them (triggers on `pair_streaks`, `chat_members`, `challenge_invites`; a
+group just leaves them out), `send-social-push` drops them from nudges,
+gifts, bounties, comments and the rest (`social_held_recipients`), their walks
+and reps don't show to automatic friends (`social_feed`, `social_can_see`) and
+they're out of automatic friends' pair matches. The default friend starting
+any of those with someone makes the friendship real (`friend_make_real`), and
+a friend made by code, link or request is real. Admin → Overview → Status →
+Everyone's first friend (`admin_default_friend_overview`,
+`default_friend_set_real`): their friends with a Real switch each, the ones
+they've played, chatted or paired with suggested first. A person's Admin page
+has an Everyone's first friend switch (`admin_set_default_friend`), so the
+role can move to another account. A new way for one person to ask another
+for something checks `friend_held`.
+
+## Return rates
+
+Admin → Overview → Status → Return rates (0509; Steve, Dec 2026, from Roshan's
+plan, for the Jan 1 group): of the people who joined on a day, how many opened
+Hound again exactly 1, 7 and 30 days later, each on their own calendar day
+(`admin_return_rates`: the last 90 days' joiners, all time, by join week and
+day; `admin_return_people` for who, with a dot a day). An open is Engagement's
+(0445's sources, with no 75-day limit: `retention_opens`), so before Time in
+Hound's visits began (`since`) only the daily bonus marks one. A day counts once
+it's over. Test accounts, the default friend and game-made accounts are out.
+Admin only.
+
+## Admins
+
+Admin → Overview → Status → Admins (0506; Steve, Dec 2026: "remove or pause an
+admin ... without running native SQL"; AD1-AD2): every admin, Owner / Active /
+Paused, with the last changes (`admin_access_overview`, `admin_access_log`).
+Only an owner (`admin_owners`) can Pause, Resume or Remove (`admin_set_access`),
+never themselves, another owner or the last active admin. A pause sets
+`profiles.is_admin` off, since every admin check reads it, and `admin_pauses`
+remembers it for Resume. Adding an admin or an owner is still the SQL Editor's.
+
 ## Test accounts
 
 Uploading an Android build to Google Play runs its pre-launch report: a
@@ -2460,7 +3229,9 @@ robot on Google's test phones taps through Hound, and "Continue with
 Google" makes real accounts (name.12345@gmail.com, a few an upload; Steve,
 Dec 2026). An admin marks them (0319, `profiles.is_test`: a person's page,
 or Admin → Overview → Status → Test accounts, which also lists the
-unmarked ones that look like a robot's). A test account is out of every
+unmarked ones that look like a robot's, any age since 0443, with Mark all,
+`admin_set_test_accounts`). A test account gets no daily emails (0437's
+`email_plan`). It is out of every
 Global that hasn't ended and can't join one (a trigger on
 `challenge_participants`), and out of the user count (`admin_user_counts`,
 the new-user push's "that's N users"), `admin_engagement`, the step ranks
@@ -2481,7 +3252,285 @@ taken once by its id) into `app_visits` (90 days) and `app_time_days` (a
 person's day, kept). Admin → Overview → Status → Time in Hound
 (`admin_time_in_app_overview`) and a person's page
 (`admin_time_in_app_person`). A new screen shows up by its route name.
+Admin → Engagement's "Opened the app" (0445) counts these visits, the daily
+bonus for days before them, and `profiles.last_active_at`'s day, since a
+visit only reaches the server on the next open and last_active_at is written
+the moment Hound comes to the front (`engagement_opens`). Tap Today, Last 7
+days or Last 30 days for who it counted (`admin_engagement_people`, latest
+open first; Steve, Dec 2026: "I would like to truly validate numbers against
+usernames"). The User directory's Last 24 h is a rolling 24 hours, so it's
+always more than Today.
 The privacy policy says so (site/privacy.html, "How you use the app").
+
+## Emails: fewer, to people who'll read them
+
+The email cutback (0437; Steve, Dec 2026, looking at Resend's log: "Need to
+figure out how to stop emails for folks who have not logged in over time. We
+are wasting capacity and threshold"; "build the email cutback"). The three
+daily emails (`send-login-reminders`' 9 PM "Hound hasn't seen you today",
+`send-stale-data-alerts`' 6 PM and `send-daily-standings`' 8 PM alerts) went to
+everyone with email on (the default) however long since they'd opened Hound,
+and alongside the push. Each now asks `email_plan(kind, users, push_reach)` who
+to email (each function's own copy of `planEmails`; without 0437 it sends as
+before): nobody a push reaches (push first), nobody quiet past
+`email_config.active_days` (7; `profiles.last_active_at`), where the 9 PM one
+becomes a weekly "Hound misses you" for `winback_weeks` (4) and then nothing
+(opening Hound puts them back), no test accounts, no blocked address, and only
+while today's emails are under `daily_cap` less `reserve` (100 / 20, Resend's
+free plan; `monthly_cap` 3,000; UTC days), the most recently active first. A
+kind can be switched off (`kinds`). Emails someone asked for (invites to
+Hound, challenge invites, friend requests, team invites) are never capped,
+only skipped for a blocked address, through `email_note`, which also counts
+them. Every decision is logged (`email_log`, 90 days). Blocked addresses
+(`email_suppressions`: bounced, or marked as spam) come from Resend's webhook,
+the `resend-webhook` Edge Function (deploy with `--no-verify-jwt`; Resend →
+Webhooks → the function's address with email.bounced and email.complained, its
+signing secret as `RESEND_WEBHOOK_SECRET`; the Svix signature is checked, a
+soft bounce ignored, `email_suppress`). Apple's private relay addresses
+(`@privaterelay.appleid.com`) bounced until houndchallenge.net and
+send.houndchallenge.net were registered in Apple Developer → Sign in with
+Apple for Email Communication (Steve did, Dec 2026, with reminders@, invites@
+and alerts@); a new sending domain or subdomain needs adding there too. Admin
+→ Overview → Status → Emails (`EmailAdminCard`, `admin_email_overview`,
+`admin_set_email_config`, `admin_email_unsuppress`, '*relay' allows every
+Apple relay address again): today and the month against the limits, by kind,
+what the rules held back this week, the rules, and the blocked addresses with
+Allow. A new email Hound sends goes through `email_plan` (a daily one) or
+`email_note` (one someone asked for). Supabase Auth's sign-in emails aren't
+counted.
+
+## Ideas for Hound: asking people what to build
+
+Ideas for Hound (0438; Steve, Dec 2026: "I want to create a mechanism to ask for
+feedback on what features or capabilities the users would like to see within
+hound"; Id1-Id6 on the design canvas, "Build both"; `src/ideas/`). Today stays
+uncluttered: nothing of it shows there except the once-a-month question and the
+one-time "Your idea shipped!" card.
+
+- The board (`IdeasScreen`, route `Ideas`): Hound tab → App → Ideas for Hound,
+  and "Got an idea for this game?" on every game's How to play card
+  (`HowToPlayCard`, the game picked for you, `note_idea('howto_bulb')`). Most
+  wanted / Newest / Shipped (`ideas_board`), one heart per idea per person
+  (`idea_vote`), five labels (New, Thinking about it, Planned, Building,
+  Shipped), and Yours: your own ideas, "Waiting for Steve" until approved.
+  Tap an idea for its label as a track, Steve's reply and who wants it
+  (friends first by first name).
+- Suggest: one box (280) and a chip (A game, Move, Fasting, Friends & clubs,
+  Your hound, Something's broken), with look-alikes under it as you type
+  (`idea_similar`) so people heart one instead of adding a copy
+  (`idea_submit`: the chat filter `social_clean`, `idea_config.per_day` a day,
+  your own heart on it). "Something's broken" is a bug for Steve (status 'bug'),
+  never on the board.
+- Nothing reaches the board until an admin approves it. Admin → Publish → Ideas
+  (`IdeasAdminCard part="publish"`, `admin_idea_set`): approve, merge into an
+  idea on the board (its hearts move over), reply in a line, keep it off the
+  board, set each idea's label; Shipped (`idea_ship`) pays the suggester
+  `idea_config.ship_bones` (250), puts "Your idea shipped!" on their Today once
+  (`idea_moments`, `ideas_today`) and pushes everyone who hearted it
+  (`idea_push`, News and challenge invites' switch; data type 'ideas' opens the
+  board on that idea). The monthly question (`admin_idea_question`: 2-4
+  answers, 30 days, a new one ends the old): a card under Your day
+  (`IdeasToday`), one tap shows everyone's answers, ✕ hides it on the phone,
+  never in a new account's first day.
+- Admin → Overview → Status → Ideas for Hound (`admin_ideas_overview`): ideas,
+  hearts and answers this week, what's most wanted split by who's asking (all,
+  active this week, new this month), the taps (`note_idea`), Bones paid.
+
+## 2026 in Hound
+
+The year recap (0453; Steve, Dec 2026: "how can we make sure everyone sees it
+... even if folks dont have 'week in review' enabled"; "I love the mockups and
+plan, let's do it"; Rc1-Rc7 on the design canvas; `src/yearRecap/`). Shown to
+everyone, not tied to Week in review. `year_recap_config` (Admin's) holds the
+dates: a pop-up once, on the first open from `pop_from` to `pop_to` (Dec 26 to
+Jan 1), in the yard and in Classic (`YearRecapPopup`, through Today's
+`takePopup`, so it's that open's one pop-up; never on the quiet first day, never
+for an account under `min_days` (7) old); then, until `show_until` (Jan 7), a
+wrapped gift by the doghouse in the yard (`gift` in yardWorld.ts, `GIFT_AT`, and
+on Yard2D's front lawn; no label, a glow until the recap's been opened; Admin's
+yard card counts `tap_gift`) and a small card under Your day in Classic
+(`YearRecapCard`, its ✕ hides it for good). `preview` lets admins and test
+accounts see it all early.
+
+The recap (`YearRecapScreen`, route `YearRecap` with `from`) is four tap-through
+pages: You moved (steps, Move points, miles on foot, active days, the months, the
+best day, the top workout, walks recorded in Hound), You played (games, medals
+from `global_final_places`, the favourite game, Fetch Trail, friends and who you
+passed), You and <hound> (fasting, never for anyone who told Fasting they're
+under 16; the hound's level and badges; everyone on Hound together, test
+accounts out) and Your card (pick 4 stats, ShareCard's 'year' kind, share or
+save; the site link with `?c=year-recap`). The server works it out once a day a
+person (`year_recap_build`, cached in `year_recaps`; `year_recap_together` in
+`year_recap_totals`) and serves it through `my_year_recap`; an account from this
+year's last weeks gets "Your first N weeks". `year_recap_state` says what Today
+shows. One push on `push_on` (Dec 27, `year_recap_push_due`, pg_cron
+`hound-year-recap`, `send-board-push`, kind 'year_recap' in `daily_push_log`,
+News and challenge invites' switch, their 11 AM to 8 PM) to people who haven't
+opened Hound since the pop-up began; a tap opens the recap. `note_year_recap`
+counts the pop-up, Later, each way in, pages, shares, saves and hides. Admin →
+Overview → Status → 2026 in Hound (`admin_year_recap_overview`,
+`admin_set_year_recap_config`, Show it to me again: `admin_year_recap_reset_me`).
+The numbers from Health (0476; Steve, Dec 2026: his Chicago Marathon lost to a
+day of digging): Hound kept each day's steps as they were at the last open, and
+workouts synced after their first days kept their own steps on top, so the
+phone sends Health's full day of steps for the year and the steps during each
+of the year's workouts (`yearRecap/healthSync.ts`, `year_recap_health_need` /
+`year_recap_health_put`, once a day from Today while the recap is on and as it
+opens), kept apart in `year_recap_health_days` / `_workouts`. Only the recap
+reads them (`year_recap_day_steps`: the higher of Hound's and Health's): a
+workout's Health steps come off its points, and one wholly inside a longer one
+of the same activity counts once. Nothing else changes: `daily_step_totals`,
+Move points, challenges, leagues and Bones keep their numbers. Health's steps
+go back to the day the person joined (`year_recap_config.steps_from_join`; off,
+the whole year).
+The recap counts through yesterday (Steve, Dec 2026: a card shared on the 26th
+and an open on the 29th disagreed with nothing saying why): the app asks
+`my_year_recap` for yesterday, so a day is never half counted, and each page
+and the card say "Through Dec 25" (`throughText`; "All of 2026" once Dec 31 is
+in).
+The card's picture (0477; Steve, Dec 2026: "Can we add options to share, maybe the
+2D Hound, the 3D Hound, and a picture of our Yard (2D/3D)"; SP1-SP4 on the design
+canvas): a Picture row on Your card, in his order Yard 3D, Yard, <hound>, <hound>
+3D, starting on the one that matches the person's Today (the yard as they see it,
+else the hound). The yard shows only their own things (Steve: "I like the yard
+picture showing only individual things"): house, garden, trophies, bowl and hound,
+by day; never the Move Board's place, a friend's dog or their pawprints, the
+rivalry flag, a Global, the gift or labels. The 2D yard is the Kennel's
+`YardScene` drawn into the card (ShareCard's `hero`). react-native-view-shot can't
+see a GL view, so the 3D ones are drawn once out of sight and saved with expo-gl's
+`takeSnapshotAsync` (`yearRecap/YardStill3D.tsx`, a lazy require behind `HAS_3D`;
+`CAMS` frames the yard and the hound), then shown as an image; a phone that can't
+(no context in 8 s, or an error) just doesn't offer them. Each share notes its
+picture (`note_year_recap('pic_<kind>')`, `year_recap_views.pictures`), on
+Admin's 2026 in Hound card.
+For 2027, move the config's year and dates on.
+
+## One Hound streak
+
+The Hound streak (0458; Steve, Dec 2026: "I like what is mocked up, including a
+turn in any game. Retire goal and login streak, and migrate it to new Hound
+streak. Have to explain what a freeze is ... every 7 days to start and
+admin-configurable ... 50,000 move points"; HS1-HS7 on the design canvas;
+`src/houndStreak/`). One streak for the whole app: a day counts with any one of
+`hound_streak_config.move_floor` (2,000) Move points (`move_board_totals`), a
+fast finished (12:12 or longer), or a play in any game (a trigger on each game's
+play table, `hound_streak_on_play`: a new game's play table gets the trigger
+too). Opening the app or feeding the hound doesn't count. Days are marked in
+`hound_streak_days` and settled day by day (`hound_streak_settle`, as
+`hound_streak_state` is read): a miss uses a freeze by itself, else the streak
+breaks. Freezes are earned, never bought (the welcome and the sheet say how, from Admin's numbers, as every streak line does): one every `freeze_days` (7) days kept
+and one every `freeze_move` (50,000) Move points, up to `freeze_max` (2).
+Stops (`stops`, then every `stop_every` days) pay Bones once each, with a moment
+over Today. It replaces the goal streak (0099) and the login streak (0070): their
+streak Bones are retired (the 7th goal day and the 7th bonus day pay the plain
+amount), the goal card and the daily bonus no longer show a streak, and Streak
+Shields can't be bought. At the start each person's streak counts back from
+their history (`backfill_days`, 90) and takes the longer of that, a live goal
+streak and a live login streak; shields become freezes (`hound_streak_start`).
+On screen: a paw-in-a-flame part of the top bar's chip (Lv | Bones | streak;
+orange from `risk_hour` while today isn't kept), opening the sheet
+(`HoundStreakSheet`: the week, what keeps today, the freezes and "What's a
+freeze?"); from `risk_hour`, if not kept, the action under the yard and a row
+in Classic's Needs you. Nothing new on Today. One push at `push_hour` (7 PM) for
+streaks of 3+ (`hound_streak_tick`, pg_cron `hound-streak`, not on a day a pair
+streak's push went; Settings → Notifications → Hound streak,
+`profiles.alert_hound_streak_push_enabled`; data type 'hound_streak' opens Today
+with the sheet). Fasting, pair and Sniff streaks stay their own. Admin →
+Overview → Status → Hound streak (`admin_hound_streak_overview`,
+`admin_set_hound_streak_config`). Not built yet: the hound streak tag from 30
+days and a share card.
+
+## Pair streaks
+
+Two friends, a goal each hits every day, and a streak that only grows on a day
+both do (0439; the research doc's first retention idea, Back1-Back2 on the design
+canvas, Steve: "Build both"; `src/pairs/`). The goal is each person's own Move
+goal (the step goal, steps + Move points, so a walker and a runner pair fairly),
+one number of Move points, or both finishing a fast on plan. A day is each
+person's own calendar day (`move_board_totals`, `goals`, `fasts.local_day`) and
+settles once it's over for both (`pair_settle`, as `pair_state` is read and by
+pg_cron `hound-pair-streaks` at :12 and :42): both did it (it grows), a miss
+covered by that person's freeze (`pair_config.freezes_week`, 1 a week each; it
+holds), or a miss (back to 0). Today counts as soon as both are done. Bones for
+both at 7, 30 and 100 days (`pair_config.bones`), once a pair.
+
+- Start one: Together → Friends → Pair streaks (`PairStreaksScreen`, route
+  `PairStreaks`): pick a friend (friends only) and a goal, Ask (`pair_invite`, a
+  push to them); up to `max_pairs` (5) at once, one pair between two people.
+  The ask is a row in Needs you on Today (Pair up; hold for Not now) and on the
+  screen (`pair_respond`). Each pair's card: both rings, the streak and best,
+  "Sam's done. Your turn: 2,200 to go", Record a walk, message them, the freezes
+  left and the next Bones, End (`pair_end`).
+- On Today only once you're in one: a section under Your day (`PairToday`,
+  closed by default like Rivalry and Training, `OpenKey` 'pair'; closed it's one
+  line and a red count when a friend is done and you aren't).
+- Pushes (`pair_tick` → `pair_push`, `send-board-push`, Settings' friend pushes
+  switch, `daily_push_log` kinds 'pair_turn' / 'pair_risk', once a person a day,
+  9 AM to 9 PM their time): "Sam's done. Your turn 🔥" and, from 7 PM, "Your
+  12-day streak with Sam ends tonight" (streaks of 3+). Data type 'pair' opens
+  Pair streaks.
+- Admin → Overview → Fitness → Pair streaks (`admin_pairs_overview`,
+  `admin_set_pair_config`): pairs, people, asked / yes / no / ended, goals,
+  streak lengths, days both did it, frozen, broken, Bones, pushes sent and
+  opened, and the switches and numbers.
+- Fair match (0452; Steve, Dec 2026, from the competitor brief: "I like the
+  Fair match in Pair streaks"; FM1-FM3 on the design canvas; he picked
+  "Consistency, Move points tie-break" over Strava's within-30% alone): a pair
+  streak breaks on whoever misses, so the best match is the friend who hit their
+  own goal on as many of the last 7 finished days as you (`pair_match_stats`:
+  each person's own days, `move_board_totals` against their step goal), the
+  closer average Move points breaking ties ("close" within 30%). `pair_matches`
+  ranks every friend; the top 3 not paired, moved this week and within 2 goal
+  days are matches (never a test account). Pair streaks shows "Good match for
+  you" over Start one (Pair with, Next match), the friend list has Closest
+  matches first and each friend's week as 7 dots (`WeekDots`), and "the same
+  number" offers the highest 500 both passed on 4 of 7 days
+  (`pair_match_number`). An ask from a match is `pair_streaks.matched`
+  (`pair_invite`'s `p_matched`, sent only when true), and its push, Needs you
+  and the invite card say why (`pair_json`'s `match`, `matchLine`). Nothing on
+  Today. Taps through `note_pair_match`; Admin's Pair streaks card has a Fair
+  match part (`admin_pair_matches_overview`: who saw one, asks and yeses from a
+  match against the rest, best streaks).
+
+## Weekly leagues
+
+The Move board in leagues (0440; Steve, Dec 2026: "start to build leagues";
+Back3-Back4 on the design canvas; `src/leagues/`): about 30 people a league
+(`league_config.size`), Monday to Sunday, scored on Move points (steps + Move
+points, `move_board_totals`, each person's own days). Five tiers, Bronze,
+Silver, Gold, Platinum, Diamond (`league_tier_name`, `TIERS` in
+`leaguesApi.ts`: change them together); everyone starts in Bronze. You join a
+league the first time Hound sees you in a week (`league_state`, or
+`league_tick` for anyone who moved lately): the first league of your tier with
+room, else a new one (`league_place`). A week settles on Monday at 12:00 UTC
+(`league_due`, `league_settle`): the top `up` (5) move up, the bottom `down`
+(5) and anyone with no Move points all week move down, never more than a third
+of a small league each way (`league_up_n` / `league_down_n`); Bones for moving
+up (`bones_up`, 150) and the top 3 (`bones_place`). Off until Admin turns it
+on (`league_config.enabled`).
+
+- The League screen (`LeagueScreen`, route `League`): the tier and the week,
+  the five tiers, the Move points to move up (or stay, or pass the next one),
+  the people with the moving-up and moving-down lines, How it works, your last
+  weeks, Record a walk pinned. From Today's Move board section (a row inside,
+  and "🥇 Gold · 6th" on its closed line; `MoveBoardToday`'s `league`) and Move
+  rank's row. Only where the Move board check-in is on does Today show it.
+- Last week's result is a moment once (`LeagueMomentModal`, as Today's one
+  pop-up an open, or at the top of the League screen; `league_seen`, Share).
+  Moving down is gentle.
+- Pushes through `board_push` (the Move board & Fetch Trail switch, 9 AM to
+  8 PM): 'league_line' on Sunday from `line_hour` (14) when one or two places
+  below moving up, or in the drop zone one or two from safety; 'league_result'
+  after it settles, for moving up or the top 3 (`league_members.pushed_at`).
+  Data type 'league' opens the League screen. pg_cron `hound-leagues` at :17
+  and :47.
+- Admin → Overview → Fitness → Weekly leagues (`admin_league_overview`,
+  `admin_set_league_config`; opens through `note_league`).
+- A week settles at 12:00 UTC Monday, after people are already in the next
+  week's leagues (placed at their midnight), so settling moves each mover's
+  next-week row onto the tier they earned (0450, `league_move`; Week 51's
+  first rollover left everyone in Bronze). An admin taps a tier on the League
+  screen to see every league of it this week (0451, `admin_league_tier`).
 
 ## Asking for notifications
 
@@ -2528,6 +3577,16 @@ Overview → Status → Daily reasons to open Hound
   still show: 0361, Steve, Dec 2026: "Is move Board only going to show 2
   users?"). The Move rank screen adds the gap and tomorrow's Bones. Its What's
   new tour is `board-2026-12`.
+- Small boards show the place, not the count (Steve, Dec 2026: "doesn't show
+  the number of users if it's less than 50. Maybe just the place"; he picked
+  "Place + gap to next"): under `BOARD_COUNT_FROM` (50) people Today says "2nd"
+  with the Move points to the next place under it ("341 to 1st"; in 1st "Up by
+  120", "Tied for 1st", or "Leading" alone), from 50 "2nd of 64"
+  (`rank/boardPlace.ts`, read by the yard's LED board, `drawScore` in
+  ledBoard.ts, the 2D yard, the yard's action and Classic's card). The Move
+  rank screen (no "of N on Hound", head counts or country sizes), Today's Move
+  rank tile and the 10 AM push ("Yesterday: 2nd", 0498) do the same (Steve:
+  "hide the count there as well").
 - Who passed whom: a trigger on `daily_step_totals` keeps each person's
   total for the day (`move_board_totals`) and, as it rises, records whom it
   passed (`board_passes`; a day's first sync passes no one); one on Fetch
@@ -2633,6 +3692,91 @@ the sample provider on a phone. Screens that show steps listen with
 page). With Hound closed, `background/backgroundSync.ts` does the same
 when the phone allows.
 
+Android reads (Dec 2026; Steve: "I have the hardest times getting syncs from
+there"): a range's days are one Health Connect call a kind
+(`aggregateGroupByPeriod` in `dayTotalsBack`, androidProvider.ts), never a call
+a day: Health Connect limits an app's calls a period and a day, and three a day
+on every sync ran a long challenge into the limit, read as 0. A refused steps
+read throws, as on iPhone, so the day isn't saved as 0; a range past Health
+Connect's 30 days is asked again for the last 30. Background reads need
+READ_HEALTH_DATA_IN_BACKGROUND (and READ_HEALTH_DATA_HISTORY for older than 30
+days): in app.json for the build after 1.4.0 (`HAS_HEALTH_BACKGROUND`, 1.4.1 or
+later), asked with the rest on connecting and once after a sync for anyone
+connected before (`backgroundAccessCheck` in appSync.ts); without it Android's
+background sync never read anything. Both need adding to the Play Console's
+Health Connect declaration. What phones' reads and background syncs did is
+counted on the phone and sent after each sync (`health/syncLog.ts`,
+`note_health_sync`, 0457): Admin → Overview → Status → Health syncs
+(`admin_health_sync_overview`). A new Health read whose refusal matters calls
+`noteReadFailed`.
+The card leads with who needs to reconnect (0485; Steve, Dec 2026: two people
+buried among locked phones): `admin_health_sync_people` sorts each person by
+their latest state (`health_sync_why` reads the error too, since older apps filed
+HealthKit's codes as 'error' and Health Connect's "must be in foreground" as
+'no_permission'): no Health decision (code 5) or Steps not allowed, with no good
+read since (0475's `steps_at`, an answered ask, a background run that read), is
+listed with what to tell them; a locked iPhone and an Android phone refused in
+the background are counts; anything else is listed under Other problems.
+
+iPhones saving 0 (0474; Steve, Dec 2026, Dee_Man and 15-33% of iPhones at 0
+a day): a step read HealthKit refuses is never saved as 0. `dailyStepTotalsOrNull`
+in iosProvider.ts logs it (`noteReadFailed`; `reasonOf` reads HealthKit's code:
+5 `not_determined`, 6 `locked`) and `getSnapshot` marks it `stepsReadFailed`,
+which every save of today's steps checks; `getDailyStepsSince` throws, as on
+Android. A Hound with no answer from Apple Health on Steps (a reinstall, a new
+iPhone from a backup: Hound remembered it had asked, Health didn't) is asked
+again on open (`health/askAgain.ts`, `needsHealthAsk`: at most once a day, three
+times, never on the quiet first day), and the "can't see your steps" banner says
+so with Allow (it used to stay quiet whenever the read failed); on an iPad
+(`profiles.app_device`, `note_device`) the banner explains an iPad counts no
+steps. Yesterday's count is taken by the person's own day
+(`daily_step_totals_guard`), so an evening open still fixes yesterday. Admin's
+Health syncs card shows the asks and iPhones against iPads
+(`admin_health_sync_extra`). iPhone background runs mostly can't read (a locked
+phone, code 6), so a day is mostly what the last open saved.
+
+Steps you can trust (0475; Steve, Dec 2026: "when Today loads, mock up a way to
+highlight the last time steps or move > 0 was sync'd"; Sync1-6 on the design
+canvas; "reminder at 6pm is ok"). `daily_step_totals.steps_at` is when the phone
+last sent a count above 0 (`daily_step_totals_a_seen`, first of its triggers,
+only the phone's own saves), `prev_steps` / `prev_at` the count before that save
+(the same count again is nothing new). Today: `home/StepsArrivedPill.tsx` (under
+Your day's rings in Classic, under the glass bar in the yard) says "+3,420 steps
+just arrived" for a few seconds after the sync Today's load runs, nothing when
+nothing came; after noon with 0 today and steps in the last 3 days it stays
+(Check Health / Sync again; on an iPad "Nothing new in Health on this iPad
+today", Open Health / Log a workout: an iPad is a phone, Steve's kids type steps
+and workouts into Health on theirs). Past 3 days it's HealthZeroBanner's. Boards
+(the generic steps board on a challenge's page, while running): "synced 4h ago"
+under someone's number once it's `step_fresh_config.board_hours` (3) old, "not
+synced today" with nothing today (`challenge_step_freshness`, times only). The 6
+PM nudge (send-stale-data-alerts' `sendStaleSteps`, `stale_steps_due`): one push
+or email a day, for the challenge ending soonest, when the last steps are
+`stale_hours` (5) old, replacing the per-challenge 24-hour alert on a server
+with 0475 (`alert_deliveries` kind 'stale_steps'); the 9 PM login reminder skips
+anyone nudged that day. Push data type 'steps_nudge' opens Today. Admin → Status
+→ Health syncs has its part (`StepFreshAdminSection`, `admin_step_fresh_overview`,
+`admin_set_step_fresh_config`).
+
+The live check (0478; Steve, Dec 2026: "validate in real-time connectivity to
+pull data" on the welcome page and Move → Health data; HC1-HC6 on the design
+canvas): `health/liveCheck.ts` over each provider's `liveReads` (a few small
+reads: today's steps, the newest step sample with its app and device, the newest
+workouts, heart rate; Android also Health Connect itself and what it allows,
+about six calls) and 0475's `my_step_freshness`, drawn by
+`health/LiveHealthCheck.tsx` line by line (green fine, amber worth knowing, red
+nothing counts until it's fixed, each problem with its one fix). Health data
+runs it on every focus, at most once a minute, and again on coming back from
+Health; it replaced "Synced just now", which was only the time the screen asked.
+The welcome page's Connect Health runs it after Apple's sheet (an iPhone always
+reports "authorized"): nothing red carries on by itself after 1.5 s, red stops
+there with the fix and "Continue without steps". It only reads: if the phone has
+steps Hound doesn't, it sends them through `syncAllChallenges` and looks again.
+An iPhone's red never says access was refused (Apple doesn't tell); it says
+what was found ("no steps in 7 days, but workouts read"). An iPad's typed-in
+steps and workouts are green. Counted in 0457's log (`live_check`, `live_fix`)
+and shown on Admin's Health syncs card (`admin_health_check_overview`).
+
 Writes on every open and sync stay cheap (0408, from Steve's Query
 Performance export, Dec 2026): an unchanged `profiles.time_zone` isn't
 checked, and a new one is checked with `now() at time zone` (never
@@ -2664,7 +3808,10 @@ refresh its day). A call worth watching joins `server_speed_defs`.
 The welcome wizard (`src/onboarding/SetupWizardScreen.tsx`) is Connect
 Health, About you (name and username, only when missing), "What will you
 use Hound for?" (0272), Your first games (Jump in for an older account),
-notifications and Meet your hound. Your first games (0349, Steve, Dec 2026:
+notifications and Meet your hound. A new account answers the uses and its
+first games on one page (`StartStep`, the wizard's 'start': the same picker
+and three Globals, one button; Dec 2026, "Connected in 30 seconds"); the two
+pages stay apart for anyone else. Your first games (0349, Steve, Dec 2026:
 the wizard asked to join and then Today said "I'm already in"; mock-up
 claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY, the new-user row): the 3
 Globals Today's first open would have joined (`auto_join_candidates`,
@@ -2760,6 +3907,13 @@ Connect declaration needs it added), and the opening screen: the paw H on navy
 (`expo-splash-screen` in app.json's plugins, `assets/splash-icon.png`, 440 wide so the paw is about 155 points across; Steve: "the Paw be larger",
 #161826), with the paw H home screen icon. Each of these is gated on the
 version, so phones on 1.3.0 that get the same updates never touch them.
+expo-screen-capture's own manifest asks for Android's photo permissions
+(`READ_MEDIA_IMAGES`, `READ_EXTERNAL_STORAGE`, for its screenshot listener,
+which Hound doesn't use), and Google Play refuses a release that has them
+without a Photo and video permissions declaration (Dec 2026, 1.4.0's first
+bundle): app.json's `android.blockedPermissions` strips them, with
+`READ_MEDIA_VIDEO`. A new library that adds a permission Hound doesn't need
+goes there too.
 
 1.4.1 (Steve, Dec 2026: "can my workouts initiated from Hound, show up on my
 watch?", built while 1.4.0 was in review; app.json says 1.4.1, and 1.3.0 and
@@ -2817,6 +3971,19 @@ first in index.ts: OK / Cancel for one choice, a numbered prompt for several;
 Steve, Dec 2026: Admin's "Add 34 to this challenge" did nothing on the web). Metro takes tslib's ES module on
 the web (`metro.config.js`), or the web build fails as it opens.
 
+Staging on the web (Steve, Dec 2026: "I really need a way to modify staging
+admin from the web, especially with copy and pasting URLs into admin"): the
+same deployment answers at staging.houndchallenge.net (a domain on the same
+Vercel project, so no extra deployments), and any address starting with
+"staging" talks to the staging database (`lib/serverConfig.ts`, from Vercel's
+EXPO_PUBLIC_STAGING_SUPABASE_URL / _PUBLISHABLE_KEY; missing, it shows Hound
+isn't configured, never production). Every reader of the server's address goes
+through `SUPABASE_URL` / `SUPABASE_KEY` there, never `process.env` directly. It
+says STAGING on the tab, a strip over the frame and a pill in the app
+(`web/stagingMark.ts`); each address keeps its own sign-in. Google sign-in there
+needs the address in staging Supabase's Auth redirect URLs. It runs master's
+code, so staging migrations not yet in master have no screens there.
+
 ## Offline mode
 
 Offline mode (0271, `src/offline/`, Admin → Overview → Status → Offline
@@ -2861,17 +4028,211 @@ three steps, each a key of a part of Today that reports where it is
 (`tourMark`, or a card's own `onMark` like Your games') and one short line.
 A new account never sees What's new (it's for people who knew Today
 before): its first tour covers every tour there is. It never shows over the
-first tour, You're in, a sheet or a menu, and only one per open (Steve,
-Dec 2026: "Space out to one per open"): after one shows, the next waits
-until Hound comes back to the front or starts again (`whatsNewTurn`,
-`markWhatsNewShown`, `useWhatsNewOpen` in `home/todayGames.ts`); a tour
-waits for its person however long, nothing expires. Admin's card for the change counts
+first tour, You're in, a sheet or a menu, and only one a day, sharing the
+day's slot with Today's pop-ups (`whatsNewTurn`, `markWhatsNewShown` in
+`home/todayGames.ts` over `home/dailySlot.ts`); a tour waits for its person
+however long, nothing expires. The three tab tours (`group: 'tabs'`: the five
+tabs, invites, Together) show as one (`tourFor`, `tabMerged`), so a backlog
+doesn't take three days. Admin's card for the change counts
 it (shown, finished, skipped, covered). The first: `games-2026-12` (Your
 games: who you play and the row that scrolls, hold for the menu, the
 sheet's Unpin, hide and drag), then `rings-2026-12` (hold a Your day ring
 for shortcuts). A tour about Your games waits for two games
 (`needsGames`); `FIRST_TOUR_EXTRAS` say which first-tour step they follow
 (`after`).
+
+## Today as your hound's yard
+
+A second look for Today (0441; Steve, Dec 2026, the design canvas's Four1-4 and
+Yard1-4: "I want to add the Hound's yard with each category there ... less
+child-like and more-realistic"; "Only 3D phones get this, no 2D"). Classic (the
+sections) stays everyone's default. The yard (`src/yard3d/`: `yardWorld.ts`,
+plain three.js behind `Yard3D.tsx`'s lazy require, `TodayYard.tsx` on Today) is
+a lawn behind a wooden fence: Your day is a glass bar of rings over the sky, the
+Move board an LED scoreboard on the fence (the league's pennant on it), Your
+games a hoop on the house (the ball glows with turns waiting), Your hound the
+doghouse and your hound in its Kennel look (asleep at night), a friend's dog at
+the gate while you're in a pair streak, running shoes on the patio on a training
+day; day, evening and night by the phone's clock. More in the yard (Steve, Dec
+2026, after staging: "Breathless minutes should be a heart that gets filled on
+the yard. Water, should be a water bowl that visually gets filled up and by
+clicking it, adds water", "I miss seeing the driveway", "the rivalry flag and
+pairs"): a small heart on a stake at the lawn's front left that fills from the
+bottom with Breathless minutes, its chip small and dim (tap: Breathless; Steve:
+"not everyone is going to use it. Make it present but not obvious"), the steel
+water bowl in front of your hound that fills with today's water, its chip over
+it (tap adds a glass, no sheet: the camera goes in close on the bowl, a drop falls in, the water rises and the camera comes back, `pour()`, `pouring()`; Steve, Dec 2026: "zoom in to the water going into the bowl"), the driveway under the hoop, a flagpole in your side's colour
+during a rivalry (tap: the rivalry; its chip "UGA +420"), and the friend's dog by
+the doghouse for a pair streak or a pair ask (with more than one, the longest streak), and running shoes on the driveway
+every day of a race plan (Steve: "I like the training mockup of running shoes on
+the driveway"; its chip "✓ Long run 4 mi" or "Rest · next ...", tap: the plan).
+So under the yard there's no Breathless, Water, Pair streaks, Rivalry or Training
+section (only Training's ask to pick a race, `inYard`); those are Classic's.
+Each ring in the glass bar opens where it's done in one tap (Steps the Goals
+sheet, Fasting and Move their screens) and holds for its shortcuts, as Classic's
+rings do (Steve, Dec 2026: "there's 2 clicks when it can be 1 to get to the
+details"; `YardRing.onPress` / `onHold`; the Fasting ring holds the fasting streak inside it, a moon over the number (not a flame: that's the Hound streak's), so the bar stays one row and the trees show, `YardRing.streak`); the bar between them opens Your day.
+Labels never go above the glass bar's bottom (`hudBottom`), and never cover
+another label or a thing (the tags too: each moves to the nearest spot clear of
+the ones before it) (Steve, Dec 2026: "so they appear without overwritting,
+even if they're less characters"): `yard3d/yardLabels.ts` places the tags, then
+each chip in its own spot (water over the bowl, training under the shoes, the
+heart over its stake, the rivalry beside its flag) or the nearest one clear of
+the labels and of the world's `keepOut()` (the scoreboard, your hound, the bowl,
+the shoes, the friend's dog, the heart). Chips are short ("ATL +14.5k",
+"0/10 min"). The Move Board's label is blue, like everything about moving with
+others (not the league's colour). The
+camera stands back far enough for the flag and the Move Board to sit apart. Four labels stand at most (Steve, Dec 2026, a crowded screenshot: "Yes, build that"; `standingLabels` in `yard3d/yardLabels.ts`): Your hound, Your games, the featured Global and one goal of the day (today's training run while it's to do, else water or Breathless minutes, whichever is nearer done and not done). The rest (the Move Board, a pair streak, the rivalry, the other goals) show their label for 5 s once the camera's back after a tap (`peek`, `PEEK_MS`). A tag is as wide as its words (`tagWidth`) and stays by its thing: just over it, else just under it pointing up (the surface's `footOf`), else beside it, never across the yard; the hound's follows it where it rests. Labels on each to start (Steve:
+"Labels always on start"), and an eye in the yard's bottom right corner hides or shows them, kept on the phone (`useYardLabels`, `hound.yard.labels`; Steve, Dec 2026: "maybe give an option to hide them"). The yard fills the screen between the top bar and the tab bar with the action under it in view (`YARD_RESERVE`, 1:1.12 to 1:1.5); the camera keeps its view across (`HALF_ACROSS`), so a taller yard shows more sky and lawn. The doghouse's name is a sign over the door sized to the name, and tags keep clear of it. The running shoes are sneakers (`sneaker()`: a shaped upper on a white midsole and dark tread, laces and the ankle's opening). A tap moves the camera to it and opens that section in
+a sheet (the same cards Classic shows, opened), or Pair streaks / Train. Under
+the yard is one action (Steve: "the most urgent thing"): Needs you's first row
+(a friend or pair request wins: "Urgent items ... can take precedent"), else the
+last thing tapped today (kept on the phone, `hound.yard.last`: "The last thing
+clicked can stay default for the rest of the day"), but turns waiting and
+today's training run come before it (they go away tonight), then a pair
+streak's turn, a hungry hound, the Move board. Each label points down at the
+top of its thing (`ANCHOR`), a fixed width, and says what the thing doesn't:
+the board's label names the board and league (the scoreboard shows the place),
+the games label has the turns in red (no badge to clip); the glass bar's rings
+are labelled STEPS, FASTING and MOVE. Under the yard: Ideas, closed, as in Classic, where they now come after the core
+four so Your games stays on the first screen (Steve's staging review, Dec
+2026). Needs you's card, the tours that point at Classic's parts, and the core
+sections don't show in the yard; Customize Today's Order says it's for Classic.
+A rivalry's section is its own kind (`team`: red, a flag), not the Move
+board's blue.
+
+- The Kennel's look (Steve, Dec 2026: "I need the Kennel view of the Hound to
+  also appear on Today's new view. That will give users a bigger reason to
+  switch"; "start with C. Let's do users dog and house at a minimum ... maybe
+  the garden"): the hound wears what it wears in the Kennel and has its breed's
+  shape (`yard3d/houndDress.ts` on `makeHound3D`'s `parts`, from `outfitOf` in
+  `yard3d/outfit.ts`; every head, face, neck tag, body and feet kind has a
+  shape, and a kind it doesn't know gets its slot's stand-in in its colour, so
+  a new Kennel item still shows), the doghouse is its Kennel house
+  (`yard3d/houses.ts`: all 11, the name's sign where each has room) and its
+  garden's three plots stand in a raised bed along the fence right of the Move
+  board (`yard3d/garden3d.ts`), read on focus (`useKennelYard`). A new Kennel
+  wearable or house gets its 3D shape there too. The rest of the Kennel's yard
+  items stay in the Kennel for now (Steve: "Ideally speaking, B is the target":
+  everything; the bowl and toy restyling the yard's own are next).
+- The yard's GL view is mounted only while Today is focused and Hound is in
+  front (`Yard3D`: `useIsFocused` and AppState; the world is kept, only the
+  canvas goes). Today stays mounted under Record, and a yard drawing every
+  frame through a run got Hound killed when the phone went to the background
+  (Dec 2026, two 0x8BADF00D crashes mid-run: expo-gl's resign-active handler
+  `glFinish`es on its GL queue while that queue was stuck in a draw). Any 3D
+  view that can sit under another screen does the same.
+- Your hound lives in the yard (Steve, Dec 2026: "make the yard feel alive,
+  since no Hound/Dog ever sits/stands in one place ... having the dog, hound/nag
+  the user is also a good thing"; option A, moments from your own day, plus
+  wandering): `yard3d/houndLife.ts` (`HoundLife`, a queue of go / do tasks over
+  the hound's rig, poses sit, lie, sniff, drink, bow, beg) and
+  `yard3d/useHoundLife.ts` (the facts, worked out on the phone). Any time it
+  wanders between the garden, the bowl, the ball and the doghouse door (sniff,
+  scratch, nap, sit and watch you; a weighted pick that never repeats). The
+  moments: hello on the day's first look (`hound.yard.hello`), zoomies at the
+  step goal once a day (`hound.yard.zoomies`), out of the yard while a walk
+  records and back with a stick, muddy with the tub out by the bath rule (0169:
+  muddy and not bathed), and the ball nosed toward the hoop with turns waiting.
+  Nags are body language only (Steve: "I like the nagging staying body language
+  only"): hungry begs, an afternoon short of steps sits with its leash, water
+  behind the day noses the bowl. Night is 8 PM to 6 AM (`yardTimeNow`, and the
+  Kennel's `yardTime`): it sleeps inside its doghouse, its head and front paws out
+  of the door (each Kennel house's `bed` in houses.ts; the igloo's is all inside),
+  and a tap only makes it peek out and yawn, the camera in close on the door
+  (Steve, Dec 2026: "it should be in it's doghouse sleeping for the majority of
+  the time"). A workout that reaches Hound at night (Move points up, or 1,000
+  steps since the last look) brings it out to move round the yard for 30 minutes
+  (`AWAKE_MS` in useHoundLife.ts, kept on the phone so a workout synced while
+  Hound was closed counts), then it goes back in (Steve: "If I do a workout at
+  10pm, I would want my hound to come out and move around some"). At night the
+  front of the lawn has a soft warm wash, fading at its edges, and a faint warm
+  pool under each thing you can tap (Steve, Dec 2026: "like a flashlight is on
+  them, but not a spotlight"; he picked the soft one: `torch`, `pools`, `TORCH`,
+  `POOL` in yardWorld.ts); a new tappable thing on the lawn gets a pool. Its label stays at its spot by
+  the doghouse (Steve's pick) and its keep-out box is that spot; its line says
+  "out with you" or "muddy". Reduce Motion keeps it still. The opt-in tour's
+  second step shows it (zoomies). Only the picture: no server change.
+- A stick and a bone pile (Steve's daughter's idea, Dec 2026; option A of the
+  mock-up, Steve: "half the size, so it's there and can be clicked on, but not
+  super obvious ... We don't need labels ... I like small glow"): a stick at
+  the lawn's front left opens Fetch Trail and a small pile of bones at the
+  front right, by the driveway, opens Bone Pile, each in one tap, only where
+  that game is open (`useFetchTrailState`, `useBonePileToday`), with no label
+  (`LabelKey` leaves them out) and a soft glow on the grass under it while that
+  game's daily play Bones wait (`waitingBones`, 0414). Your hound plays with
+  them (Steve: "the hound picking up the log and playing with it. Also, going
+  over to the bone pile and the pile dropping flat"): it takes up the stick,
+  prances a loop, shakes it, a play bow, and lays it back where it was, so a
+  tap still finds it (`HoundLife.hasYardStick`; an interruption puts it back
+  at once); and it noses the pile, which tumbles flat for the rest of the visit
+  (`HoundLife.knocks`, `pileFall` in yardWorld.ts). Taps count as `tap_stick`
+  and `tap_pile` on Admin's yard card. Only the picture: no server change.
+- 2D or 3D (0447; Steve's daughter, Dec 2026: "Can there be a way to switch
+  between 2D and 3d view for it? I like the 2D a lot and would want to have
+  that version as my main view"; the mock "Today: the yard in 2D" and a video
+  of both she liked): a 2D · 3D chip under the glass bar and the same choice
+  under Customize Today's yard pick (`today_view.look`, '3d' to start,
+  `set_today_yard_look`, `my_today_view`'s `look`; a copy on the phone). 2D is
+  `yard3d/Yard2D.tsx`, in two parts so nothing sits on anything (Steve, Dec
+  2026, the first version on his phone: "Overlapping images", "Crowded
+  screens"): the Kennel's own `YardScene` at the Estate's view across the
+  middle, the card's width, its fence just under the glass bar and the chip
+  (the house, garden, trophies, bowl and your hound as the Kennel has them,
+  less the toy, the ground item and, by day, the bed), and a front lawn under
+  it, the rest of the card, where Today's things stand apart on a frame 362
+  wide laid out for a lawn 270 deep (`AT`; smaller and centred on a short
+  card): the friend's dog (a pair streak; not at night), the hoop at the
+  driveway's end, the Move Board a step in front with its label between
+  theirs, and along the front the heart, the stick, the bone pile, Pup Up's toy box, the
+  running shoes with their chip under them and the featured Global (0448) on
+  the driveway. Every thing is in `keepOut()`, so labels go round it; check a
+  change at 361 × 541 (a tall iPhone) and 361 × 404 with every thing on. A new
+  thing in the yard gets a spot on the front lawn there. It stands in for the
+  3D world behind
+  `YardSurface` (pick, screenOf, keepOut), so labels, taps and the action are
+  TodayYard's for both; three loads only once 3D is shown. Still 1.3.0 only:
+  the web and older phones keep Classic (Steve: "Don't want to make any more
+  changes to devices that are no longer supported"). Admin's yard card counts on 2D, tried 2D
+  and back to 3D (`note_today_yard` 'look_two_d' / 'look_three_d': letters
+  only).
+- Who sees it: `HAS_3D` builds only. Admin's two switches (Publish → Daily,
+  `YardAdminCard editable`, `admin_set_today_yard`; Steve: "a switch for turning
+  on the opt-in tour, and also a switch for just having it in customize today. I
+  want to have non-admins try it out before a tour"): In Customize Today
+  (`today_yard_config.customize`: everyone can pick it) and Opt-in tour on next
+  open (`tour`: `YardTour`, the yard with four steps, Try the yard / Keep
+  Classic, once a person, one pop-up an open like What's new, never on the quiet
+  first day). With both off only admins and test accounts can pick it.
+- Customize Today opens with Today's view: Your hound's yard / Classic
+  (`today_view`, `my_today_view`, `set_today_view`; a copy on the phone,
+  `hound.today.view`).
+- Globals in the yard (0448; Steve, Dec 2026: "I want to be able to put a
+  different global challenge on the yard to make it easier to get to"; FG1-5 on
+  the design canvas, "Build it as mocked"): Admin features up to 3 Globals
+  (Publish → Challenges → In the yard, `YardGlobalsAdminCard editable`,
+  `admin_set_yard_global`: a switch each, the prop, the order;
+  `challenges.yard_on` / `yard_prop` / `yard_order`), and the yard shows one a
+  day as a prop at the near end of the driveway (`yard3d/globalProps.ts`,
+  `GLOBAL_X` / `GLOBAL_Z` in yardWorld.ts, key 'global'): a garden globe
+  (Walk Around the World, distance), a putting green (Golf, Putt-Putt, Range),
+  a ball cart (the ball games) or a yard sign with the game's name, by the kind
+  (`propFor` in `yard3d/yardGlobals.ts`) unless Admin picked one; never loose
+  balls (the hoop's ball means Your games) and no sponsor's name yet. Everyone
+  who can see it gets it, in it or not (Steve: "the prop HAS to show people
+  already in it, especially because I tend to add power users directly"):
+  `yard_globals()`, and `pickYardGlobal` takes one you're in and never opened
+  first ("YOU'RE IN!" on its tag, a purple glow), then one you could join, then
+  yours, a different one each day. A tap on yours opens it; on one you're not
+  in, `GlobalYardSheet` (Day x of y, players, friends in it, Join, See the
+  challenge). Opening any Global's page notes it opened
+  (`note_yard_global(..., 'open')` in ChallengeDetailScreen). Classic: the
+  featured ones go first in Try this and never step aside. Admin → Overview →
+  Games → Globals in the yard (`admin_yard_globals_overview`: seen, tapped,
+  joined from it, and who's in one and never opened it).
+- Admin → Overview → Status → Today as your hound's yard
+  (`admin_today_yard_overview`: on the yard, tried, back to Classic, the tour's
+  answers, each thing tapped and each action this week, `note_today_yard`).
 
 ## Actions are on screen without scrolling
 
@@ -2916,6 +4277,41 @@ the fold, How to play for the controls.
 
 ## The Games tab says who you're playing
 
+Games is Playing | Start | Join (Dec 2026, Inv2 on the design canvas; Join last,
+Steve: "it has the least actions"; it was
+Active | Join | Finished with a New challenge button): Start is Create's "Pick
+the game" in the tab (`CreateScreen`'s `picker`: no Cancel, steps or Continue),
+and a game you can start opens Create at Set the rules (`startAtRules`). Your
+medals are a chip by the title (gold, silver, bronze), and Finished opens from it
+(Inv5); each finished challenge's place is kept on the phone
+(`hound.games.finishedStats.<user>`), so only ones not seen before are fetched. Join is only what's open to join (`DiscoverContent`'s `joinOnly`; Steve, Dec
+2026: "Why is half of the join tab 'Start your own' ... We have a whole new
+START tab"), with "Want your own game? Start one ›" to the Start tab; the
+Discover screen keeps both.
+Join is everything you could join (0429; Steve, Dec 2026: "Maybe Join can be
+leveraged for games, clubs, challenges, etc. - this way it can get more usage";
+Join1-Join2 on the design canvas; `games/JoinTab.tsx`): a search, a chip a kind
+with its count (All, Games, Community, Clubs, Meet ups), and All with two of
+each and See all, Invited first (the same list as the Games count). Every chip
+has the same top, the search box and then the chips, so changing chips moves
+nothing above the list (Steve, Dec 2026: "The Games pill is the outlier, and
+moves the UI around too much"): Games is Discover's join-only list under them,
+fed by Join's search (`DiscoverContent`'s `query` / `onQuery`, its own field
+hidden), with only Filters and 3D under the chips, and "Nothing to join right now."
+right under the chips on All only (Steve, Dec 2026: on the other chips "it's
+redundant to keep saying Nothing to Join"; an empty chip says only "Nothing
+matches that." when a search or filter missed). Clubs your club invites, then
+public clubs you're not in from `join_clubs_suggest` (your friends' first, then
+new this week, then ones with people near you); Community the featured and
+popular community challenges you're not in (`joinByCode`); Pack the Pack
+Activities on now or coming up you haven't joined; and All ends with "Got a
+code?" (a community challenge's code, typed, pasted or scanned, `CodeJoinCard`,
+and a rivalry's team code, `TeamCode`), with no chip of its own (Steve, Dec
+2026: a Codes chip was "redundant with the All pill"). Joining opens it. Together keeps its Clubs,
+Community and Pack sides; Join gathers them. `note_invite_flag` counts the
+tab's places (`join_all` ... `join_teams`) on Admin's Invites and joining. A new
+thing people can join gets a chip, or a section in one.
+
 The Active list is split by who's in each challenge, not Global /
 Personal (Steve, Dec 2026: "My daughter can't tell the difference"; "even
 regional"; `groupLabel` / `GroupMark` in ChallengesScreen): Everyone on
@@ -2925,6 +4321,156 @@ organization, Clubs (a club's game, `clubId`), Community (`community`),
 With friends, and Just you (nobody else in it). Headings show only when
 there's more than one group. A new kind of challenge files under the one
 that says who plays it.
+
+## Invites you can't miss
+
+Being invited, or a game starting in one of your clubs, shows in four places
+(0428; Steve, Dec 2026: "When inviting to a challenge, where should the user see
+the option to join. It should be something on the Today/Home screen, the Games
+tab should also highlight with a flag that something is now joinable and if it's
+in a club, the club should have a flag"; "'Needs you' get embedded or hidden
+under 'Your games' ... folks may not open that up"; Inv1-Inv5 on the design
+canvas). What you could join is one list on the phone (`games/joinable.ts`:
+`challenge_invites` and 0252's `club_waiting`, invited directly winning over the
+same game posted in a club), shared by every place so they agree:
+
+- Today: Needs you, its own card above Your day (`home/NeedsYouCard.tsx`),
+  always open, only while something waits: invites, club games, friend
+  requests, a pack fast or Move together, a row each with its one button
+  (`ActRow` in `games/JoinRows.tsx`; Join opens the game), an ✕ that only hides
+  the row from Today on this phone (`useNeedsHidden`; Steve, Dec 2026: "The
+  Today screen is all about quick actions, so hide if X is clicked. The join tab
+  is intentional, so decline if X is clicked": the invite stays in Games → Join
+  and its count), and hold for the other answer (Decline, Not for me, Not now)
+  with a confirm. Two rows at a time, the next coming up as one's answered, and
+  "+N more · See all" (Steve, Dec 2026: "the Need You can take up a ton of space
+  ... only show 2 at a time"). Not now hides the card till tomorrow on this
+  phone. In the games' purple (Steve: "Needs you for Games, should follow the
+  color scheme for games"), the buttons orange. While it shows, Your games'
+  "+N more" leaves those out.
+- Games: a red count on the tab (`TabBar`): invites plus club games, until each
+  is joined or declined (Today's Not now and ✕ don't clear it); Invited is first on
+  Playing, Join's All and the clubs' strip (`InvitedCard`, `JoinableRows`), each with an
+  ✕ that declines at once (hold asks first).
+- Together → Clubs: "New in your clubs" at the top with Join; a club's row
+  says "N new games to join" and the Clubs side keeps its count.
+- A club's page: a new game you could join first in Our games, NEW until you
+  join or a week has passed.
+`note_invite_flag(place, action)` counts what each place showed and what was
+done there; Admin → Overview → Status → Invites and joining
+(`admin_invite_flags_overview`: invites waiting and unanswered after 2 days,
+people with a club game to join, the Games count tapped, each place's seen /
+joins / declines / Not now). A new way to be asked into something joins the
+list and Needs you. Its What's new tour is `invites-2026-12` (on the tabs).
+
+## Together: the feed and chats
+
+Together → Friends is social first (0433; Steve, Dec 2026: "It's not clear about
+adding friends and when the list is long, nothing makes me scroll down more ...
+The activity isn't obvious ... I think we should also be able to see friends
+workouts recorded in Hound ... Maybe even a different type of social / chat
+functionality"; "Build all of it, including chats. Sharing recordings can be a
+toggle per user, as well as a global setting I can modify"; Fr1-Fr5 on the
+design canvas; `src/together/`):
+
+- Friends (`FriendsScreen`): "Chats" with its unread count, then the invite bar
+  always on screen (Invite a friend, My code, Find; the add panels open under
+  it), friend requests, "Moving today · N of M" (faces with a ring once they've
+  moved, a red dot while recording; `social_moving_today`, today's total from
+  `move_board_totals` on their own day) with "All M ›", then the feed
+  (`social_feed`, 14 days: friends' and your own walks, runs, hikes and rides
+  recorded in Hound with the route, reps, and the old feed's wins, records and
+  badges), each with 👏 (`social_cheer`, also a kudos once a day) and 💬
+  (`social_comments`). A recording opens (`SocialRecordingScreen`, route
+  `SocialRecording`): the route, numbers, who cheered, comments. All friends
+  (`FriendsListScreen`, route `FriendsList`, `social_friends`): search, Moving
+  today / In my games / New / A–Z, the whole list, 💬 to message, a floating
+  Add friends.
+- Sharing recordings: each person's switch (`profiles.share_recordings`,
+  Settings → Share my walks and runs with friends; null follows Admin's
+  default) over Admin's `social_config.share_default` (`social_shares`). A
+  friend's route loses its first and last `privacy_m` metres (322, Admin's;
+  `social_trim_route`) so where someone starts and finishes, often home, never
+  shows. Recording now shows only for people who share.
+- Chats (`ChatsScreen` / `ChatScreen`, routes `Chats`, `Chat`): one-on-one with
+  a friend (`chat_open_dm`), a group of friends up to `max_group` (20,
+  `chat_create_group`), and a club's chat for its members (`chat_club`, the club
+  page's "Club chat"; its owner and organizers can remove messages). Text,
+  stickers, nudges, a shared recording (its card and route) and a game (with
+  Join). Reactions, mute, leave, block (`user_blocks`: no messages, out of each
+  other's feed) and report (`social_reports`, Admin's card shows the one message
+  reported, Remove it / Keep it). Slurs are refused and swear words masked
+  (`social_clean`, the trash talk filter). Pushes through `send-social-push`'s
+  'chat' kind, their own switch (`alert_chat_push_enabled`, Settings →
+  Notifications → Chat messages), not muted, at most one a chat every 2 minutes
+  a person; a comment is its 'social_comment' kind. Unread chats add to
+  Together's red count on the tab bar (Steve: "When chats are present, we need
+  an additional flag/count on the Together icon"; `together/chatBadge.ts`).
+- Encrypted at rest (Steve: "how can we secure/encrypt chats to not be read from
+  the database in clear text?"): a message's words are only ever in
+  `chat_messages.body_enc`, AES-256 (pgcrypto's `pgp_sym_encrypt`) under
+  `chat_key`, a random key in Supabase Vault made by 0433, so the table, a
+  backup or an export holds ciphertext; only the chat functions decrypt, for the
+  chat's members. Anyone with the database's own admin rights can still reach
+  the key: end-to-end encryption (keys only on phones) would be a native build
+  and give up the server's filter, pushes with text and club history. Admin's
+  "Show the message in chat pushes" off makes pushes say "New message".
+- Seen, tapbacks, reply and delete (0435; Steve, Dec 2026: "is there a mechanism
+  to show 'read' when someone reads a message (and maybe, how many read for a
+  group message)", "tapback messages, similar to the leaderboard tapbacks. Also,
+  delete message"; Rd1-Rd7 on the design canvas, "Build it as drawn"). Seen comes
+  from each member's `chat_members.last_read_at` (`chat_seen_json`, in
+  `chat_messages_list`'s `seen`; a club's members are `club_members`): one-on-one,
+  "Seen 2:14 PM" with their face under the last message of yours they've read; a
+  group or club, "Seen by 2 of 3" (or everyone) under your latest message, which
+  opens who read it and when, who hasn't, and Nudge (`SeenSheet` in ChatScreen).
+  Both ways: `profiles.read_receipts` (Settings → Together, Send read receipts;
+  null follows Admin's `social_config.receipts_default`), off means no one sees
+  your Seen and you see no one's. Tapbacks are the leaderboard's chips
+  (PersonActions') on the bubble's corner, yours highlighted: tap to add or take
+  back, hold for who (`chat_reactors`), double-tap a bubble for 👏. Hold a message:
+  the tapback bar, Reply (`chat_send`'s `p_reply`, a quote in the bubble,
+  `reply` in `chat_message_json`), Copy (text and nudges), Report, Delete for
+  everyone (no confirm: "Message deleted · Undo" for 5 s, `chat_undelete_message`,
+  the writer only, within a minute). A deleted message stays a day as a line
+  ("You deleted a message", "Message deleted", "Removed by an organizer";
+  `chat_messages.deleted_by`, no words, no reactions). Admin's Together card:
+  the default switch, who has them on or off, "Seen by" opens and nudges,
+  tapbacks and double-taps, replies, deletes and undos, removals
+  (`admin_chat_extras_overview`, `admin_set_receipts_default`; taps through
+  `note_social`).
+- Translate in chats (0460; Steve, Dec 2026: "if there is a way for folks to
+  write in their native and we can translate to English, that would be great";
+  Tr1-Tr5 on the design canvas). A message from someone else that isn't in your
+  language gets a small Translate under it: the phone guesses each message's
+  language (`together/langDetect.ts`: the script, else common words and
+  letters; null when unsure, so short ones get none), never by the friend's
+  country. A tap shows it in your language in place, tinted, with "Translated
+  from German · See original"; after your second tap in a chat a one-time card
+  offers Always translate for that chat (`chat_members.auto_translate`,
+  `chat_set_auto_translate`, a person's own), and then each one arrives
+  translated (`together/chatTranslate.ts`, `useChatTranslate`). Your language
+  is the phone's (`phoneLang`), or one picked in the chat's ⋯ menu (Translate
+  into, kept on the phone); the link's few words are in your language
+  (`uiWords`). One-on-one, groups and club chats; text and nudges. What's sent
+  is never changed. The `chat-translate` Edge Function (`ANTHROPIC_API_KEY`,
+  Admin's model, Haiku to start; deploy with `supabase functions deploy
+  chat-translate`) reads only the caller's chats (`chat_translate_need`,
+  service only), keeps each translation encrypted like the message
+  (`chat_translations`, `chat_translate_save`), so the next reader in that
+  language gets it free, and counts what it makes to the person's day
+  (`chat_translate_config.per_day`, 200). Comments on the feed get the same
+  Translate (0464, `CommentList`'s `useCommentTranslate`; Steve, Dec 2026, Hindi
+  comments on his walk): one tap a comment, no Always translate, kept in
+  `social_comment_translations` and counted to the same day; the function takes
+  `kind: 'comment'`. Admin's Together card has its part
+  (`admin_chat_translate_overview`, `admin_set_chat_translate_config`: the
+  switch, the limit, the model, how many, reused, languages, the taps, cost).
+  The privacy policy says so.
+- Admin → Overview → Fitness → Together: feed and chats (`admin_social_overview`,
+  `admin_set_social_config`: the switches, the privacy zone, a group's size;
+  sharing, feed opens (`note_social`), cheers, comments, chats, reports and
+  blocks). The privacy policy says so. Deploy `send-social-push` with it.
 
 ## Switches show when they're off
 
@@ -2953,18 +4499,34 @@ Together's sides, and You is Hound.
   dark): Move green, Fast orange, Games purple, Together blue, Hound gold
   (Move, Games and Hound are Today's section colours), Today lavender. The
   bar (`components/TabBar.tsx`) fills the icon, colours the label and puts a
-  dot under the one showing; Together carries the clubs badge.
-- Move (`tabs/MoveTab.tsx`): Move | Fast at the top (`TabSwitch`, kept on the
+  dot under the one showing; Together carries the clubs badge plus unread
+  chats.
+- Move (`tabs/MoveTab.tsx`): Move | Fasting at the top ("Fasting", not "Fast":
+  beside Move it read as moving fast; Steve, Dec 2026; `TabSwitch`, kept on the
   phone). Move is the Move screen with `embedded` (no Back row) and "Your
   steps" under it (Goals, Stats & records, Journeys, Health data). Fast is the
   Fasting screen with `embedded` (only the open fast's plan above it); no Fast
   side for anyone who told Fasting they're under 16. The Move and Fasting
   routes still open over the tabs from Today, pushes and widgets.
-- Games: the Challenges screen, titled Games.
-- Together (`tabs/TogetherTab.tsx`): Friends | Clubs | Community | Pack (kept
-  on the phone). Clubs and Community are ClubsScreen with its `part` set (its
-  own switch and Pack Activities card hidden); Pack is PackFunHubScreen with
-  `embedded`.
+- Games: the Challenges screen, titled Games: Playing | Start | Join, the
+  medal chip opening Finished, and a red count for what you could join
+  ("Invites you can't miss").
+- Together (`tabs/TogetherTab.tsx`) is people, Games is challenges (0434;
+  Steve, Dec 2026, from a user: "Clear lines of what's the difference between
+  Friends (one on one), Club (common interest?), community (group challenges?),
+  and packs (in person)"; TP1-TP5 on the design canvas): Friends | Clubs | Meet
+  ups (kept on the phone; a kept 'pack' becomes Meet ups), one line under the
+  switch saying what each is (`LINES`). Clubs is ClubsScreen with `part`
+  'clubs'; Meet ups is Pack Activities (PackFunHubScreen with `embedded`: "Plan
+  a meet up"; the feature and its own screens keep their name). Community
+  challenges live in Games → Join (the Community chip, with what they are and
+  "Make your own community challenge"); an old `Main` `tab` of 'community'
+  opens Join there (`tabTarget`'s `join`, ChallengesScreen's `openJoin`,
+  JoinTab's `initialKind`), 'pack' opens Meet ups. New community challenges
+  count on the Games tab and a dot on the chip (`games/communityNew.ts`,
+  `my_community_new`), cleared by opening the chip (`mark_community_seen`);
+  the clubs badge no longer counts them (`clubs_badge`, 0434). Its What's new
+  tour is `together-2026-12` (on the tabs).
 - Hound (`tabs/HoundTab.tsx`, layout E): your hound in its yard, the Kennel's
   own `YardScene` (its house, what's in the yard, the hound in its look; Steve,
   Dec 2026: "the Hound is too blank"; Tap <name> opens the Kennel), its name, Bones (BonesSheet), level and XP (the ladder) and Hound
@@ -3182,7 +4744,10 @@ Inside the scroll, in order:
   (`useFreshStart` on Today). A new card,
   pop-up or tour on Today checks `isFreshStart()` too. The parts report where they are in the scroll
   (`tourMark`); Today still scrolls while it shows (the dimming and tip scroll with it), and it scrolls to the part again whenever the part moves (a card loading above it pushed Your day's tip under the tabs, and Today was stuck: Dec 2026).
-1. For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
+1. Needs you (Dec 2026, "Invites you can't miss"): its own card above Your
+   day, only while something waits on you, never closed; Not now hides it
+   till tomorrow. **Fixed: above the tiles.**
+   For a new account that never reached Your first games, "You're in" (YoureInCard, 0222): the Global
    challenges it was put in (up to 3, once, on the first open after the
    welcome wizard), each with what to do now and Leave / Undo, until
    Got it. After that, in the same spot, Try this (`home/TryThisCard.tsx`,
@@ -3336,7 +4901,11 @@ Inside the scroll, in order:
      until Tuesday noon, local), else today's Move rank. (Fasting is in
      Your day now, not a tile.)
    - Journey, full width, when you're on one and the extra is on.
-   - Your first week (`home/StarterCard.tsx`, 0282, Steve's mock-up
+   - Your first week is retired (Steve, Dec 2026: "do not need to have the
+     first 3-5 things that pop up that give you bones"): Today no longer asks
+     `my_starter_path`, so nothing starts or pays, and Finish setting up
+     (`GET_STARTED_ON`) is off with it. What follows is how it worked.
+     Your first week (`home/StarterCard.tsx`, 0282, Steve's mock-up
      claude.ai/artifact/KdjJsJ8YK3tvsFXHyn8MMf; one line since 0349: the
      step you're on, a bar a step and its button, tap for the list; and no
      "track your water" offer in Your day while it lasts), right under Your day, for
@@ -3419,9 +4988,21 @@ The You tab is now the Hound tab (`tabs/HoundTab.tsx`; "The five tabs" above).
   of the Goals sheet (hidden for anyone who said they're under 16).
 - Week in review: last week's recap.
 
-Pop-ups (a stop reached on a Journey, a level up, the daily bonus, an
-achievement, a new record, the username ask) are gated to one per
-open; the rest become toasts, at most four queued. A level up that
+One interruption a day (Steve, Dec 2026, for the Jan 1 launch: "limit
+things by days, not open or bringing to the foreground"; he picked "One a
+day, all shared"; `home/dailySlot.ts`): Today's pop-ups, What's new, the
+yard tour and the notifications ask (Today's card and `offerPushAsk`) share
+one slot per person per local day, kept on the phone per account. Pop-ups
+asking together are weighed (`requestPopup`, `PRIORITY`: the year recap, a
+level up, a Hound streak stop, the league result, a Journey stop, the
+notifications ask, the username ask, the moon catch-up); tours and the
+notifications card take it only once those had their chance (`slotLate`). What
+doesn't get it waits for another day, or is a toast (a level up). The daily
+bonus, achievements, new records and the goals' celebration cards are always
+toasts, at most four queued. Not counted: the first day's tour, Health asking
+again, the notices above Today, Needs you, and anything inside a screen the
+person opened (How to play, flyovers). A new pop-up or tour on Today asks the
+slot. A level up that
 reaches a new rank plays its moon form's cut scene first (0264,
 `kennel/MoonScene.tsx`), then the level-up card, as one pop-up; ranks
 reached before the scenes shipped get a one-time "Your hound has changed

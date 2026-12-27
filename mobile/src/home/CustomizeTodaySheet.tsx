@@ -16,6 +16,9 @@ import { HOLIDAY_THEMES } from '../holiday/holidays';
 import { reloadHolidayTheme } from '../holiday/HolidayContext';
 import { localDayKey } from '../water/water';
 import { audienceText } from '../regional/countries';
+import { useAuth } from '../auth/AuthContext';
+import { HAS_3D } from '../health/nativeBuild';
+import { setTodayView, setYardLook, useTodayView, type TodayView, type YardLook } from '../yard3d/todayView';
 
 // Customize Today (0278): the extras Today can show, each off until it's
 // turned on, saved for the account. The three parts of Your day follow
@@ -29,6 +32,9 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
   const [saving, setSaving] = useState<TodayExtra | null>(null);
   const tileStyle = useGoalsTileStyle();
   const water = useWater();
+  const { user } = useAuth();
+  const view = useTodayView(user?.id);
+  const [viewSaving, setViewSaving] = useState(false);
 
   const flip = (id: TodayExtra, on: boolean) => {
     setSaving(id);
@@ -39,6 +45,50 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
 
   return (
     <View style={{ gap: 12 }}>
+      {/* Today's view (0441): Classic or your hound's yard. First, so the yard
+          is easy to leave (Steve: "a switch at the top of Customize Today to
+          go back to the original view"). Shown on a 3D build once Admin opens
+          it, or to admins and test accounts before. */}
+      {HAS_3D && (view.canPick || view.view === 'yard') ? (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.label}>Today’s view</Text>
+          <SegmentedControl<TodayView>
+            options={[
+              { value: 'yard', label: 'Your hound’s yard' },
+              { value: 'classic', label: 'Classic' },
+            ]}
+            value={view.view}
+            onChange={(v) => {
+              if (viewSaving || v === view.view) return;
+              setViewSaving(true);
+              setTodayView(v)
+                .catch((e) => Alert.alert('Today’s view', e instanceof Error ? e.message : 'Couldn’t save that.'))
+                .finally(() => setViewSaving(false));
+            }}
+          />
+          <Text style={styles.detail}>
+            {view.view === 'yard' ? 'Everything on one screen: tap a thing in the yard to open it.' : 'Your day and the sections under it, as before.'}
+          </Text>
+          {/* The yard in 3D or 2D (0447; Steve's daughter: "I like the 2D a lot
+              and would want to have that version as my main view"). The same
+              as the chip in the yard. */}
+          {view.view === 'yard' ? (
+            <>
+              <SegmentedControl<YardLook>
+                options={[
+                  { value: '3d', label: '3D' },
+                  { value: '2d', label: '2D' },
+                ]}
+                value={view.look}
+                onChange={(v) => {
+                  if (v !== view.look) setYardLook(v).catch(() => {});
+                }}
+              />
+              <Text style={styles.detail}>{view.look === '2d' ? 'Drawn flat, in the Kennel’s style.' : 'Your hound’s yard in 3D.'}</Text>
+            </>
+          ) : null}
+        </View>
+      ) : null}
       <View style={{ gap: 6 }}>
         <Text style={styles.label}>Look</Text>
         <SegmentedControl<'dark' | 'light'>
@@ -67,7 +117,7 @@ export function CustomizeTodaySheet({ onOpenUses }: { onOpenUses: () => void }) 
           <Text style={styles.detail}>{extras.water_big ? 'The glass, the drops and a big +.' : 'A bar like Breathless minutes, with a small +.'}</Text>
         </View>
       ) : null}
-      <SectionOrderCard />
+      <SectionOrderCard yard={HAS_3D && view.view === 'yard'} />
       <Text style={styles.lead}>Today shows the basics. Turn on any extras you’d like to see too.</Text>
       <View style={styles.card}>
         {TODAY_EXTRAS.map((x, i) => (
@@ -160,7 +210,7 @@ const SECTION_NAME: Record<CollapsibleSection, { text: string; detail: string }>
   move: { text: 'Move board', detail: 'Your place today' },
   games: { text: 'Your games', detail: 'Your turns and challenges' },
 };
-function SectionOrderCard() {
+function SectionOrderCard({ yard }: { yard: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const order = useSectionOrder();
@@ -190,6 +240,9 @@ function SectionOrderCard() {
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>Order on Today</Text>
+      {/* The yard has no order (Steve's staging review, Dec 2026: the arrows
+          did nothing in the yard and didn't say so). */}
+      {yard ? <Text style={styles.detail}>For Classic. The yard shows everything at once.</Text> : null}
       <View style={styles.card}>
         <View style={styles.row}>
           <View style={{ flex: 1, gap: 2 }}>

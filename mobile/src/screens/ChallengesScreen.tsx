@@ -8,7 +8,9 @@ import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
 import { onAppSynced } from '../challenges/appSync';
 import {
+  CaretLeftIcon,
   CaretRightIcon,
+  NewspaperIcon,
   EnvelopeOpenIcon,
   HouseIcon,
   MedalIcon,
@@ -46,6 +48,12 @@ import { listDailyProgress, listParticipantJoinDates } from '../challenges/strea
 import { getChallengeDays } from '../challenges/challengeDays';
 import { getOrganization } from '../organizations/supabaseOrganizations';
 import { useAuth } from '../auth/AuthContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CreateScreen } from './CreateScreen';
+import { ACT_ORANGE, InvitedCard, useJoinable } from '../games/JoinRows';
+import { JoinTab } from '../games/JoinTab';
+import { ord, useDailySniff } from '../dailySniff/useDailySniff';
+import { loadJoinable } from '../games/joinable';
 
 // A minimal, fetch-free stand-in for a challenge whose schedule has
 // already ended — used until (and unless) "Finished" is actually
@@ -92,7 +100,6 @@ let cachedChallengesState: {
 type ChallengeGroup = 'everyone' | `region:${string}` | 'org' | 'club' | 'community' | 'friends' | 'solo';
 const GROUP_RANK = (g: string) =>
   g === 'everyone' ? 0 : g.startsWith('region:') ? 1 : ['org', 'club', 'community', 'friends', 'solo'].indexOf(g) + 2;
-let cachedInvites: ChallengeInvite[] | null = null;
 
 function placeholderFinishedCard(c: Challenge): ChallengeCard {
   const typeDef = CHALLENGE_TYPES.find((t) => t.id === c.kind);
@@ -112,15 +119,43 @@ function placeholderFinishedCard(c: Challenge): ChallengeCard {
   };
 }
 
+// Each finished challenge's place, kept on the phone (Dec 2026): a finished
+// challenge's place never changes, so the medal chip by the title counts
+// without fetching every finished board on each visit; only ones not seen
+// before are fetched, in the background.
+const statsKey = (uid: string) => `hound.games.finishedStats.${uid}`;
+
 export function ChallengesScreen({
   onOpenChallenge,
-  onCreate,
   onStart,
+  onPickGame,
+  onOpenClub,
+  onOpenPack,
+  onTeamCode,
+  openJoin,
+  onJoinOpened,
+  onMakeCommunity,
+  onOpenSniff,
 }: {
+  // The Daily Sniff (Steve, Dec 2026: "Where do I find the daily sniff -
+  // leaderboard"): a row at the top of Playing, always there, read or not.
+  onOpenSniff?: () => void;
+  // Open Join on its Community chip (an old Together → Community link, 0434).
+  openJoin?: 'community' | null;
+  onJoinOpened?: () => void;
+  // Make your own community challenge (Join's Community section).
+  onMakeCommunity?: () => void;
+  // Games → Join (0429): a club, a Pack Activity, a team code.
+  onOpenClub: (clubId: string) => void;
+  onOpenPack: (packId: string) => void;
+  onTeamCode: () => void;
   onOpenChallenge: (challengeId: string) => void;
-  onCreate: () => void;
+  // New challenge is the Start tab now (Dec 2026); kept for callers.
+  onCreate?: () => void;
   // Join tab (K-01's Discover): start a challenge of this kind.
   onStart: (kind: ChallengeKind) => void;
+  // Start (Dec 2026): a game picked from Create's list in the tab.
+  onPickGame: (kind: ChallengeKind, opts: { pinballDuel: boolean }) => void;
 }) {
   // K-04: the "Have a code?" field shows once 0152 is in and it's on.
   const [codesOn, setCodesOn] = useState(false);
@@ -130,6 +165,7 @@ export function ChallengesScreen({
       .catch(() => setCodesOn(false));
   }, []);
   const { user } = useAuth();
+  const sniff = useDailySniff();
   const { colors, text } = useTheme();
   const { labelsForOrg } = useLabels();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -158,9 +194,6 @@ export function ChallengesScreen({
   // stuck showing stale data forever.
   const [finishedCardOverrides, setFinishedCardOverrides] = useState<Map<string, ChallengeCard> | null>(null);
   const [loadingFinishedDetails, setLoadingFinishedDetails] = useState(false);
-  // Same convention, independently, for challenge invites.
-  const [liveInvites, setLiveInvites] = useState<ChallengeInvite[] | null>(cachedInvites);
-  const [respondingId, setRespondingId] = useState<string | null>(null);
   // Whichever challenge Home is currently showing as its own hero card —
   // pickPrimaryChallenge (src/challenges/board.ts) is the one place that
   // decision gets made, so this list can mark the exact same row instead
@@ -172,9 +205,28 @@ export function ChallengesScreen({
   // Collapsed by default — the medal tally is the headline, the finished
   // challenges themselves are detail you dig into, same "summary first,
   // list on demand" shape as MetricsScreen's Today's Workouts card.
-  // Active (your challenges), Join (codes and Discover) or Finished (the
-  // trophy case). Opens on Active.
-  const [tab, setTab] = useState<ChallengesTab>('active');
+  // Playing (your challenges), Join (codes and Discover) or Start (New
+  // challenge's game picker); Finished (the trophy case) opens from the medal
+  // chip by the title (Dec 2026, Inv2 and Inv5 on the design canvas). Opens
+  // on Playing.
+  const [tab, setTab] = useState<ChallengesTab>(openJoin ? 'join' : 'active');
+  const [joinKind, setJoinKind] = useState<'community' | null>(openJoin ?? null);
+  useEffect(() => {
+    if (!openJoin) return;
+    setTab('join');
+    setJoinKind(openJoin);
+    onJoinOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openJoin]);
+  // What you could join (invites and club games), first on Playing.
+  const { j: joinable } = useJoinable();
+  const [statCache, setStatCache] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!user?.id) return;
+    AsyncStorage.getItem(statsKey(user.id))
+      .then((v) => setStatCache(v ? JSON.parse(v) : {}))
+      .catch(() => setStatCache({}));
+  }, [user?.id]);
   // Finished's placements are fetched once it's opened.
   const finishedExpanded = tab === 'finished';
   // Global Hound Challenges you could still join (0075), for the dot on
@@ -310,13 +362,6 @@ export function ChallengesScreen({
     }
   };
 
-  const loadInvites = async (): Promise<void> => {
-    const invites = await supabaseChallengesProvider.listMyChallengeInvites();
-    setLiveInvites(invites);
-    // Same seed-the-next-mount purpose as cachedChallengesState above.
-    cachedInvites = invites;
-  };
-
   // useFocusEffect, not a plain mount-time useEffect: creating a challenge
   // pushes Create *on top of* Main in the stack rather than replacing it,
   // so returning from it (onFinish navigates back to the same, already-
@@ -342,9 +387,6 @@ export function ChallengesScreen({
         // screen never shows an error state, it just quietly doesn't
         // upgrade.
       });
-      loadInvites().catch(() => {
-        // Same, independently, for invites.
-      });
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.id]),
   );
@@ -360,20 +402,6 @@ export function ChallengesScreen({
     [],
   );
 
-  const respondToInvite = async (invite: ChallengeInvite, accept: boolean) => {
-    setRespondingId(invite.id);
-    try {
-      if (accept) await supabaseChallengesProvider.acceptChallengeInvite(invite.id);
-      else await supabaseChallengesProvider.declineChallengeInvite(invite.id);
-      await Promise.all([loadInvites(), accept ? loadChallenges() : Promise.resolve()]);
-    } catch {
-      // No error UI for this yet — a stale invite silently stops
-      // responding rather than crashing; re-opening the tab re-fetches.
-    } finally {
-      setRespondingId(null);
-    }
-  };
-
   // Pays the real per-challenge fetch for finishedRawChallenges only
   // once the section is actually opened — never on this screen's
   // default load. Guarded on finishedCardOverrides already being set so
@@ -381,8 +409,10 @@ export function ChallengesScreen({
   // re-fetch; loadChallenges() resets it to null on every focus, so a
   // challenge that's just crossed into "finished" still gets picked up
   // the next time this runs.
+  // Places not kept on the phone yet: fetched for the medal chip too.
+  const statsMissing = statCache !== null && finishedRawChallenges.some((c) => !(c.id in statCache));
   useEffect(() => {
-    if (!finishedExpanded || finishedCardOverrides !== null) return;
+    if ((!finishedExpanded && !statsMissing) || finishedCardOverrides !== null) return;
     if (finishedRawChallenges.length === 0) {
       setFinishedCardOverrides(new Map());
       return;
@@ -414,7 +444,7 @@ export function ChallengesScreen({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishedExpanded, finishedRawChallenges, finishedCardOverrides]);
+  }, [finishedExpanded, statsMissing, finishedRawChallenges, finishedCardOverrides]);
 
   // liveCards holds both still-running and finished real challenges
   // together (toChallengeCard decides `finished` per card — see
@@ -453,11 +483,32 @@ export function ChallengesScreen({
     ...(liveCards?.filter((c) => c.finished) ?? []),
     ...finishedRawChallenges.map((c) => finishedCardOverrides?.get(c.id)).filter((c): c is ChallengeCard => !!c),
   ];
-  const unresolvedFinishedCount = finishedChallenges.length - resolvedFinishedChallenges.length;
+  // A place known now, or kept on the phone from before.
+  const resolvedStats = new Map<string, string>(resolvedFinishedChallenges.map((c) => [c.id, c.stat]));
+  const statOf = (id: string) => resolvedStats.get(id) ?? statCache?.[id];
+  const knownStats = finishedChallenges.map((c) => statOf(c.id)).filter((x): x is string => x !== undefined);
+  const unresolvedFinishedCount = finishedChallenges.length - knownStats.length;
+  // Keep what's resolved for next time.
+  const resolvedSig = [...resolvedStats.entries()].map(([k, v]) => `${k}:${v}`).join(',');
+  useEffect(() => {
+    if (!user?.id || statCache === null || resolvedStats.size === 0) return;
+    let changed = false;
+    const next = { ...statCache };
+    resolvedStats.forEach((v, k) => {
+      if (next[k] !== v) {
+        next[k] = v;
+        changed = true;
+      }
+    });
+    if (!changed) return;
+    setStatCache(next);
+    AsyncStorage.setItem(statsKey(user.id), JSON.stringify(next)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedSig, statCache === null, user?.id]);
   // Tally by the same `c.stat` ordinal FinishedRow/medalColorFor already
   // read — '1st'/'2nd'/'3rd' get their own medal, everything else (4th+,
   // or '—' when nobody ever logged anything) lands in "Other".
-  const medalCounts = resolvedFinishedChallenges.reduce(
+  const medalCounts = knownStats.map((stat) => ({ stat })).reduce(
     (acc, c) => {
       if (c.stat === '1st') acc.gold += 1;
       else if (c.stat === '2nd') acc.silver += 1;
@@ -481,70 +532,101 @@ export function ChallengesScreen({
   // that will never happen (same reasoning HomeScreen's loadingPrimary
   // uses).
   const challengesLoading = liveCards === null && isSupabaseConfigured;
-  // Same reasoning, independently, for the invite card — it has its own
-  // fetch and can resolve before or after loadChallenges().
-  const invitesLoading = liveInvites === null && isSupabaseConfigured;
-
-  const inviteCards = invitesLoading
-    ? null
-    : (liveInvites ?? []).map((invite) => (
-        <Card key={invite.id} style={styles.inviteCard} elevated={false}>
-          <EnvelopeOpenIcon size={18} color={color.accent300} weight="fill" />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.inviteTitle}>
-              {invite.inviterName} invited you to &ldquo;{invite.challengeName}&rdquo;
-            </Text>
-            <Text style={styles.inviteSub}>
-              {invite.challengeKind === 'hunt'
-                ? huntKindName()
-                : CHALLENGE_TYPES.find((t) => t.id === invite.challengeKind)?.name ?? invite.challengeKind}{' '}
-              ·{' '}
-              {invite.durationDays} days
-            </Text>
-          </View>
-          <View style={{ gap: 6 }}>
-            <Button
-              label="Join"
-              variant="primary"
-              small
-              disabled={respondingId === invite.id}
-              onPress={() => respondToInvite(invite, true)}
-            />
-            <Button
-              label="Decline"
-              small
-              disabled={respondingId === invite.id}
-              onPress={() => respondToInvite(invite, false)}
-            />
-          </View>
-        </Card>
-      ));
-
   return (
     <View style={{ flex: 1 }}>
       <View style={styles.top}>
-        <View style={styles.header}>
-          {/* Challenges became Games (the five tabs, Dec 2026). */}
-          <Text style={text.h2}>Games</Text>
-          <Button label="New challenge" variant="primary" small icon={<PlusCircleIcon size={14} color={color.accent} />} onPress={onCreate} />
-        </View>
-        <ChallengeTabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'active', label: 'Active', count: challengesLoading ? undefined : challenges.length },
-            { id: 'join', label: 'Join', dot: openToJoin > 0 },
-            { id: 'finished', label: 'Finished', count: finishedChallenges.length || undefined },
-          ]}
-          styles={styles}
-        />
+        {tab === 'finished' ? (
+          // Finished, opened from the medal chip (Inv5): back to Games.
+          <View style={{ gap: 4 }}>
+            <Pressable onPress={() => setTab('active')} hitSlop={8} accessibilityRole="button" style={styles.backRow}>
+              <CaretLeftIcon size={15} color={colors.accentActive} weight="bold" />
+              <Text style={styles.backText}>Games</Text>
+            </Pressable>
+            <Text style={text.h2}>Finished</Text>
+          </View>
+        ) : (
+          <>
+            <View style={styles.header}>
+              {/* Challenges became Games (the five tabs, Dec 2026). */}
+              <Text style={text.h2}>Games</Text>
+              {/* Your medals by the title (Inv2): Finished opens from them. */}
+              {finishedChallenges.length > 0 && (
+                <Pressable
+                  onPress={() => setTab('finished')}
+                  hitSlop={6}
+                  style={styles.medalChip}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Your medals: ${medalCounts.gold} gold, ${medalCounts.silver} silver, ${medalCounts.bronze} bronze. Open finished games`}
+                >
+                  <MedalDot tint={color.gold} n={medalCounts.gold} styles={styles} />
+                  <MedalDot tint={color.silver} n={medalCounts.silver} styles={styles} />
+                  <MedalDot tint={color.bronze} n={medalCounts.bronze} styles={styles} />
+                  <CaretRightIcon size={12} color={withAlpha(colors.text, 0.5)} />
+                </Pressable>
+              )}
+            </View>
+            <ChallengeTabs
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: 'active', label: 'Playing', count: challengesLoading ? undefined : challenges.length },
+                // Start before Join (Steve, Dec 2026: "Join should be 3rd ...
+                // since it has the least actions").
+                { id: 'start', label: 'Start' },
+                { id: 'join', label: 'Join', dot: openToJoin > 0 },
+              ]}
+              styles={styles}
+            />
+          </>
+        )}
       </View>
       {/* Offline (0271): your challenges as last loaded. */}
       <OfflineStrip cacheKeys={[`ch:mine:${user?.id ?? ''}`]} />
 
       {tab === 'active' && (
         <ScrollView contentContainerStyle={styles.container}>
-          {inviteCards}
+          {/* Invited, first (Inv2): invites and new games in your clubs. */}
+          <InvitedCard
+            place="games"
+            j={joinable}
+            title="Invited"
+            onOpen={(id) => {
+              loadChallenges().catch(() => {});
+              onOpenChallenge(id);
+            }}
+          />
+          {sniff && onOpenSniff ? (
+            <Card style={styles.listCard} elevated={false}>
+              <Pressable
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+                onPress={onOpenSniff}
+                accessibilityRole="button"
+                accessibilityLabel={`Daily trivia, The Daily Sniff. ${sniff.unread ? 'Today’s 10 questions are waiting' : sniff.bonus ? 'Your Bonus 5 is open' : sniff.place ? `${ord(sniff.place)} of ${sniff.players} today. See the leaderboard` : 'Read today. See the leaderboard'}`}
+              >
+                <View style={[styles.rowIcon, { backgroundColor: withAlpha('#c98a3a', 0.2) }]}>
+                  <NewspaperIcon size={18} color="#c98a3a" weight="bold" />
+                  {sniff.unread || sniff.bonus ? <View style={[styles.sniffDot, { borderColor: colors.surface }]} /> : null}
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    The Daily Sniff
+                  </Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    {sniff.unread ? 'Daily trivia · 10 questions' : sniff.bonus ? 'Daily trivia · Your Bonus 5 is open' : `Daily trivia · Leaderboard${sniff.streak > 1 ? ` · 🔥 ${sniff.streak}` : ''}`}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 1, maxWidth: '30%' }}>
+                  <Text style={styles.rowStat} numberOfLines={1}>
+                    {sniff.unread ? 'Read' : sniff.place ? ord(sniff.place) : '✓'}
+                  </Text>
+                  <Text style={styles.rowStatLabel} numberOfLines={1}>
+                    {sniff.unread ? 'today' : sniff.place ? `of ${sniff.players}` : 'done'}
+                  </Text>
+                </View>
+                <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
+              </Pressable>
+            </Card>
+          ) : null}
           {challengesLoading ? (
             <View style={styles.loadingRow}>
               <LoadingView />
@@ -581,7 +663,10 @@ export function ChallengesScreen({
               {challenges.length === 0 && (
                 <View style={styles.empty}>
                   <Text style={styles.emptyNote}>No challenges going right now.</Text>
-                  <Button label="Find one to join" variant="ghost" small onPress={() => setTab('join')} />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Button label="Find one to join" variant="ghost" small onPress={() => setTab('join')} />
+                    <Button label="Start one" variant="ghost" small onPress={() => setTab('start')} />
+                  </View>
                 </View>
               )}
             </>
@@ -590,12 +675,38 @@ export function ChallengesScreen({
       )}
 
       {tab === 'join' && (
-        <DiscoverContent
+        // Everything you could join (0429, Join1-Join2 on the design canvas):
+        // games, clubs, community challenges, Pack Activities and codes; its
+        // Games chip is Discover's join-only list.
+        <JoinTab
+          initialKind={joinKind ?? undefined}
+          onMakeCommunity={onMakeCommunity}
           onOpenChallenge={onOpenChallenge}
-          onStart={onStart}
-          onOpenCount={setOpenToJoin}
-          top={codesOn ? <CodeJoinCard onJoined={onOpenChallenge} /> : null}
+          onOpenClub={onOpenClub}
+          onOpenPack={onOpenPack}
+          onTeamCode={onTeamCode}
+          onGoStart={() => setTab('start')}
+          codeCard={codesOn ? <CodeJoinCard onJoined={onOpenChallenge} /> : null}
+          gamesView={(top, query, onQuery) => (
+            <DiscoverContent
+              query={query}
+              onQuery={onQuery}
+              onOpenChallenge={onOpenChallenge}
+              onStart={onStart}
+              // Only what's open to join: starting one is the Start tab's.
+              joinOnly
+              onGoStart={() => setTab('start')}
+              onOpenCount={setOpenToJoin}
+              top={top}
+            />
+          )}
         />
+      )}
+
+      {tab === 'start' && (
+        // New challenge's game picker, in the tab (Dec 2026): a game you can
+        // start opens Create at Set the rules.
+        <CreateScreen picker={{ onPicked: onPickGame }} onCancel={() => setTab('active')} onFinish={() => setTab('active')} />
       )}
 
       {tab === 'finished' && (
@@ -631,10 +742,10 @@ export function ChallengesScreen({
   );
 }
 
-type ChallengesTab = 'active' | 'join' | 'finished';
+type ChallengesTab = 'active' | 'join' | 'start' | 'finished';
 
-// Active · Join · Finished, under the title: your challenges, finding or
-// joining a new one, and the trophy case.
+// Playing · Start · Join, under the title: your challenges, starting one,
+// and joining one. Finished is the medal chip's.
 function ChallengeTabs({
   tabs,
   value,
@@ -793,6 +904,16 @@ function FinishedRow({
 // One of the four tally tiles in the Finished card's header — always
 // visible (even at 0), so the header reads as "here's your record" at a
 // glance before ever expanding the list below it.
+// One medal in the chip by the title: its colour and how many.
+function MedalDot({ tint, n, styles }: { tint: string; n: number; styles: ChallengesStyles }) {
+  return (
+    <View style={styles.medalDot}>
+      <MedalIcon size={14} color={tint} weight="fill" />
+      <Text style={styles.medalDotText}>{n}</Text>
+    </View>
+  );
+}
+
 function MedalTile({
   tint,
   count,
@@ -871,6 +992,7 @@ function makeStyles(colors: Palette) {
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     rowIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    sniffDot: { position: 'absolute', top: -3, right: -3, width: 11, height: 11, borderRadius: 6, backgroundColor: ACT_ORANGE, borderWidth: 2 },
     rowName: { fontFamily: font.heading, fontSize: 15.5, color: colors.text },
     rowSub: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     rowStat: { fontFamily: font.heading, fontSize: 16, color: colors.text },
@@ -891,6 +1013,11 @@ function makeStyles(colors: Palette) {
     finishedCount: { fontSize: 13, color: withAlpha(colors.text, 0.5) },
     medalsCaretOpen: { transform: [{ rotate: '90deg' }] },
     medalsRow: { flexDirection: 'row', gap: 8 },
+    medalChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 11, minHeight: 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.divider },
+    medalDot: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+    medalDotText: { fontFamily: font.heading, fontSize: 13, color: colors.text },
+    backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, alignSelf: 'flex-start' },
+    backText: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.accentActive },
     medalsPendingNote: { fontSize: 11.5, color: withAlpha(colors.text, 0.45) },
     medalTile: {
       flex: 1,

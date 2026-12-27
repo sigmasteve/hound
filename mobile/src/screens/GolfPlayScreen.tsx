@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Alert, Animated, Easing, Image, Linking, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeftIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { GolfHole, type GolfFlight } from '../components/GolfHole';
 import { GolfHoleMap } from '../components/GolfHoleMap';
@@ -82,6 +82,9 @@ const PULLED_KEY = 'hound.golf.pulled';
 const PUTTED_KEY = 'hound.golf.putted';
 // A full slingshot pull, in points: the putt's whole range (puttRange).
 const SLING_PX = 170;
+// Let go within this many points of where the finger went down: no putt
+// (the circle drawn there; Putt-Putt's, Dec 2026).
+export const SLING_CANCEL_PX = 44;
 
 let Hole3D: React.ComponentType<Golf3DProps> | null = null;
 function hole3D(): React.ComponentType<Golf3DProps> | null {
@@ -100,7 +103,7 @@ function hole3D(): React.ComponentType<Golf3DProps> | null {
 // the cup (+ right, as the pull's aim), and its strength 0-1.
 export function slingPutt(dx: number, dy: number): { aim: number; strength: number } | null {
   const len = Math.hypot(dx, dy);
-  if (len < 14 || dy <= 0) return null;
+  if (len < SLING_CANCEL_PX || dy <= 0) return null;
   const aim = (Math.atan2(-dx, dy) * 180) / Math.PI;
   return { aim: Math.max(-35, Math.min(35, aim)), strength: Math.min(1, len / SLING_PX) };
 }
@@ -149,6 +152,9 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
   const pending = useRef<GolfShotResult | null>(null);
   // A finger is on the course: hold the page still until it lifts.
   const [dragging, setDragging] = useState(false);
+  // Where the finger went down on the course, for the putt's cancel circle.
+  const courseRef = useRef<View>(null);
+  const [downAt, setDownAt] = useState<{ x: number; y: number } | null>(null);
   // null until read: no hint flashes before we know.
   const [knows, setKnows] = useState<{ pull: boolean; putt: boolean } | null>(null);
   const knowsRef = useRef(knows);
@@ -343,8 +349,10 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
       PanResponder.create({
         onStartShouldSetPanResponder: () => live.current.phase === 'aim' && live.current.canPlay,
         onMoveShouldSetPanResponder: () => live.current.phase === 'aim' && live.current.canPlay,
-        onPanResponderGrant: () => {
+        onPanResponderGrant: (ev) => {
           setDragging(true);
+          const { pageX, pageY } = ev.nativeEvent;
+          courseRef.current?.measureInWindow((x, y) => setDownAt({ x: pageX - x, y: pageY - y }));
           // Learned: the hint for this kind of shot doesn't come back.
           const k = knowsRef.current;
           const putt = live.current.putting;
@@ -653,6 +661,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
         </View>
 
         <View
+          ref={courseRef}
           style={styles.course}
           onLayout={(e) => {
             const h = Math.floor(e.nativeEvent.layout.height);
@@ -801,6 +810,14 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
               )}
             </View>
           )}
+          {slinging && dragging && phase === 'aim' && downAt && pull && (
+            <View
+              pointerEvents="none"
+              style={[styles.cancel, { left: downAt.x - SLING_CANCEL_PX, top: downAt.y - SLING_CANCEL_PX }, !sling && Math.hypot(pull.dx, pull.dy) >= 14 && styles.cancelOn]}
+            >
+              <XIcon size={22} color="#fff" weight="bold" />
+            </View>
+          )}
           {slinging && sling && putt && (
             // Putt-Putt's power bar, on the course while you pull: green,
             // then yellow, then red; the gold tick is the cup.
@@ -809,7 +826,7 @@ export function GolfPlayScreen({ challengeId, onBack }: { challengeId: string; o
                 <Text style={[styles.pullText, { flex: 1 }]}>
                   Line: <Text style={{ fontFamily: font.headingSemibold, color: '#fff' }}>{Math.abs(sling.aim) < 0.5 ? 'at the cup' : `${Math.abs(sling.aim).toFixed(1)}° ${sling.aim > 0 ? 'right' : 'left'}`}</Text>
                 </Text>
-                <Text style={[styles.pullText, { fontFamily: font.headingSemibold, color: '#fff' }]}>Let go to putt · back to cancel</Text>
+                <Text style={[styles.pullText, { fontFamily: font.headingSemibold, color: '#fff' }]}>Let go to putt · back to the circle to cancel</Text>
               </View>
               <View style={styles.powerWrap}>
                 <View
@@ -1075,6 +1092,8 @@ function makeStyles(colors: Palette) {
     },
     pullText: { color: 'rgba(255,255,255,0.85)', fontSize: 12.5, flexShrink: 1 },
     powerWrap: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+    cancel: { position: 'absolute', width: SLING_CANCEL_PX * 2, height: SLING_CANCEL_PX * 2, borderRadius: SLING_CANCEL_PX, borderWidth: 2.5, borderColor: 'rgba(229,72,77,0.9)', backgroundColor: 'rgba(229,72,77,0.18)', alignItems: 'center', justifyContent: 'center' },
+    cancelOn: { backgroundColor: 'rgba(229,72,77,0.6)', borderColor: '#fff' },
     powerFill: { height: 10, borderRadius: 5 },
     powerCup: { position: 'absolute', top: 0, bottom: 0, width: 3, marginLeft: -1.5, backgroundColor: '#ffd36b' },
     puttPowerText: { color: 'rgba(255,255,255,0.8)', fontSize: 11.5 },

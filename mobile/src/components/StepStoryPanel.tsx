@@ -1,11 +1,17 @@
 import { stepsWord } from '../challenges/scoring';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowCounterClockwiseIcon, FlagIcon, ShareNetworkIcon, StarIcon, SwordIcon } from 'phosphor-react-native';
 import { Text } from './Text';
 import { Card } from './Card';
-import { StepRace, type RaceRunner } from './StepRace';
+import { RaceView, type RaceEntry } from '../race3d/RaceView';
+import { flagStep } from '../race3d/raceTrail';
+import { HAS_3D } from '../health/nativeBuild';
+import { ChaseCard } from '../race3d/ChaseCard';
+import { getChaseState, type ChaseState } from '../race3d/raceChaseApi';
 import { LANDMARKS, PoolTrail } from './PoolTrail';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -20,6 +26,7 @@ import {
   bountyWinners,
   checkpoints,
   courseFor,
+  milestones,
   rivalOn,
   stepsOn,
   tallies,
@@ -44,6 +51,15 @@ const ORD = ['1st', '2nd', '3rd'];
 const LANDMARK_SHARES = LANDMARKS.map((m) => m.at);
 const first = (name: string) => name.split(' ')[0];
 
+// How fresh the race is: when the page last read it. Each person's total is
+// as fresh as their own phone's last sync.
+function freshness(at: number): string {
+  const m = Math.floor((Date.now() - at) / 60_000);
+  if (m < 1) return 'updated now';
+  if (m < 60) return `updated ${m} min ago`;
+  return `updated ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}
+
 // Is the Blackout on now: chosen, the challenge's last day, not over.
 export function blackoutActive(challenge: Challenge, options: StepOptions | null, finished: boolean): boolean {
   if (!options?.blackout || finished || challenge.kind !== 'steps') return false;
@@ -58,6 +74,7 @@ export function StepStoryPanel({
   hounds,
   options,
   finished,
+  boardAt,
 }: {
   challenge: Challenge;
   board: BoardEntry[];
@@ -66,13 +83,30 @@ export function StepStoryPanel({
   hounds: Map<string, string | null>;
   options: StepOptions;
   finished: boolean;
+  // When the page last read the board (it reads again every minute).
+  boardAt?: number;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [width, setWidth] = useState(0);
+  const [card, setCard] = useState<ShareContent | null>(null);
   const [rows, setRows] = useState<DailyRow[] | null>(null);
   const [showYesterday, setShowYesterday] = useState(false);
   const boardKey = board.map((r) => `${r.userId}:${r.totalSteps}`).join(',');
+  // The chase (0471): null before it's on the server, then the old rival.
+  const [chase, setChase] = useState<ChaseState | null>(null);
+  const [chaseTick, setChaseTick] = useState(0);
+  useEffect(() => {
+    let off = false;
+    if (finished || !options.rivals) return;
+    getChaseState(challenge.id)
+      .then((c) => !off && setChase(c))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [challenge.id, boardKey, chaseTick, finished, options.rivals]);
+  const chaseOn = !!chase?.enabled;
 
   useEffect(() => {
     let off = false;
@@ -113,7 +147,12 @@ export function StepStoryPanel({
   }, [rows, boardKey, todayIdx, firstDay, bots]);
 
   const course = courseFor(D);
-  const cps = useMemo(() => checkpoints(totalsAt, ids, course), [totalsAt, ids.join(','), course]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The 3D trail's flags are round totals (50K, 75K ...); the 2D track's
+  // stay a quarter, half and three quarters of its course.
+  const cps = useMemo(
+    () => (HAS_3D ? milestones(totalsAt, ids, flagStep(D)) : checkpoints(totalsAt, ids, course)),
+    [totalsAt, ids.join(','), course, D], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const opts = { rivals: options.rivals, bounties: options.bounties };
   const tal = useMemo(() => tallies(totalsAt, ids, todayIdx, opts, cps), [totalsAt, cps, todayIdx, options.rivals, options.bounties]); // eslint-disable-line react-hooks/exhaustive-deps
   const story = rows ? yesterdayStory(totalsAt, ids, todayIdx, me, opts, cps) : null;
@@ -149,17 +188,19 @@ export function StepStoryPanel({
     if (showYesterday) logStepStory(challenge.id, 'replay');
   }, [showYesterday, challenge.id]);
 
-  const runnersBetween = (a: Totals, b: Totals): RaceRunner[] =>
-    board.slice(0, 10).map((r) => ({
-      id: r.userId,
-      name: nameOf(r.userId),
-      hound: houndFromCode(hounds.get(r.userId) ?? null),
-      from: Math.min(a.get(r.userId) ?? 0, b.get(r.userId) ?? 0),
-      to: b.get(r.userId) ?? 0,
-      me: r.userId === me,
-      ribbons: tal.get(r.userId)?.ribbons ?? 0,
-      stars: tal.get(r.userId)?.stars ?? 0,
-    }));
+  // Everyone, best first by where they end: the 3D trail draws them all.
+  const entriesBetween = (a: Totals, b: Totals): RaceEntry[] =>
+    board
+      .map((r) => ({
+        id: r.userId,
+        name: r.userId === me ? 'You' : r.name,
+        avatar: hounds.get(r.userId) ?? null,
+        hound: houndFromCode(hounds.get(r.userId) ?? null),
+        from: Math.min(a.get(r.userId) ?? 0, b.get(r.userId) ?? 0),
+        to: b.get(r.userId) ?? 0,
+      }))
+      .sort((x, y) => y.to - x.to);
+  const raceProps = { challengeId: challenge.id, me, width: 0, unit: stepsWord(challenge), checkpoints: cps };
 
   const startOfToday = todayIdx > 0 ? totalsAt[todayIdx - 1] : new Map<string, number>();
   const now = totalsAt[totalsAt.length - 1];
@@ -177,13 +218,13 @@ export function StepStoryPanel({
           <Text style={styles.title}>{final[0] ? `${final[0].userId === me ? 'You' : first(final[0].name)} won it` : 'It’s over'}</Text>
         </View>
         {raceW > 0 && rows && (
-          <StepRace
-            unit={stepsWord(challenge)}
-            runners={runnersBetween(lastStart, now)}
+          <RaceView
+            {...raceProps}
+            entries={entriesBetween(lastStart, now)}
             course={Math.max(course, ...final.map((r) => r.totalSteps))}
-            checkpoints={cps}
             width={raceW}
             durationMs={5200}
+            finish
             finishLabel="THE FINISH"
             clock={(t) => (t < 1 ? (options.blackout ? 'The reveal: the last 24 hours' : 'The last day') : 'Final standings')}
           />
@@ -210,9 +251,13 @@ export function StepStoryPanel({
         {myPlace >= 0 && (
           <Pressable
             onPress={() =>
-              Share.share({
-                message: `I finished ${myPlace < 3 ? ORD[myPlace] : `#${myPlace + 1}`} in “${challenge.name}” on Hound, with ${final[myPlace].totalSteps.toLocaleString()} ${stepsWord(challenge)}.`,
-              }).catch(() => {})
+              // Hound's picture card: the finished challenge, your place big.
+              setCard({
+                kind: 'challenge',
+                name: challenge.name,
+                outcome: { type: 'ranked', rank: myPlace + 1, of: final.length, metric: `${final[myPlace].totalSteps.toLocaleString()} ${stepsWord(challenge)}` },
+                line: `I finished ${myPlace < 3 ? ORD[myPlace] : `#${myPlace + 1}`} in “${challenge.name}” on Hound, with ${final[myPlace].totalSteps.toLocaleString()} ${stepsWord(challenge)}.`,
+              })
             }
             style={styles.share}
             accessibilityRole="button"
@@ -221,17 +266,23 @@ export function StepStoryPanel({
             <Text style={styles.shareText}>{myPlace < 3 ? 'Share my medal' : 'Share my finish'}</Text>
           </Pressable>
         )}
+        {card && <ShareSheet content={card} onClose={() => setCard(null)} />}
       </Card>
     );
   }
 
   // ── Live ──
-  const rival = options.rivals && !dark ? rivalOn(totalsAt, ids, todayIdx, me) : null;
+  const rival = options.rivals && !dark && !chaseOn ? rivalOn(totalsAt, ids, todayIdx, me) : null;
   const myToday = stepsOn(totalsAt, todayIdx, me);
   const rivalToday = rival ? stepsOn(totalsAt, todayIdx, rival.id) : 0;
   const bKind = bountyFor(todayIdx);
   const bt = options.bounties ? bountyTarget(totalsAt, ids, todayIdx, me) : null;
   const onBounty = options.bounties ? bountyWinners(totalsAt, ids, todayIdx) : [];
+  // Yesterday's chase, from the server once it's settled (noon the next day).
+  const yDay = story ? addDaysToKey(firstDay, story.day) : '';
+  const yRows = chaseOn ? (chase?.results ?? []).filter((r) => r.day === yDay) : [];
+  const yChase = yRows.find((r) => r.role === 'chaser') ?? null;
+  const yHeld = yRows.filter((r) => r.role === 'target' && r.result === 'held');
   const storyLine = story
     ? [
         story.passes.length
@@ -240,7 +291,15 @@ export function StepStoryPanel({
               .map((p) => `${nameOf(p.by)} passed ${p.past === me ? 'you' : nameOf(p.past)}`)
               .join('; ') + '.'
           : 'Nobody changed places.',
-        story.rival ? (story.rival.won ? `You beat ${nameOf(story.rival.rival.id)} for a rival badge.` : `${nameOf(story.rival.rival.id)} held you off.`) : '',
+        yChase
+          ? yChase.result === 'caught'
+            ? `You caught ${nameOf(yChase.other)}: ${yChase.mine.toLocaleString()} to ${yChase.theirs.toLocaleString()}${yChase.bones ? `, +${yChase.bones} Bones` : ''}.`
+            : yChase.result === 'held'
+              ? `${nameOf(yChase.other)} held you off, ${yChase.theirs.toLocaleString()} to ${yChase.mine.toLocaleString()}.`
+              : ''
+          : '',
+        yHeld.length ? `You held off ${yHeld.map((r) => nameOf(r.other)).join(' and ')}${yHeld.some((r) => r.bones) ? `, +${chase?.heldBones ?? 0} Bones` : ''}.` : '',
+        !chaseOn && story.rival ? (story.rival.won ? `You beat ${nameOf(story.rival.rival.id)} for a rival badge.` : `${nameOf(story.rival.rival.id)} held you off.`) : '',
       ]
         .filter(Boolean)
         .join(' ')
@@ -248,73 +307,28 @@ export function StepStoryPanel({
 
   return (
     <View style={{ gap: 12 }}>
-      {story && (
-        <Card style={{ gap: 10 }} elevated={false}>
-          <Pressable onPress={() => setShowYesterday((s) => !s)} style={styles.rowBetween} accessibilityRole="button" accessibilityState={{ expanded: showYesterday }}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.kicker}>DAY {story.day + 1}</Text>
-              <Text style={styles.title}>How yesterday went</Text>
-            </View>
-            {!showYesterday && (
-              <View style={styles.replayBtn}>
-                <ArrowCounterClockwiseIcon size={14} color={colors.accentActive} weight="bold" />
-                <Text style={styles.link}>Replay yesterday</Text>
-              </View>
-            )}
-          </Pressable>
-          {showYesterday && raceW > 0 && (
-            <StepRace
-              unit={stepsWord(challenge)}
-              runners={runnersBetween(totalsAt[story.day - 1], totalsAt[story.day])}
-              course={course}
-              checkpoints={cps}
-              width={raceW}
-              blackout={null}
-              clock={(t) => {
-                if (t <= 0) return 'Yesterday, the start';
-                if (t >= 1) return 'Yesterday, the end';
-                const h = Math.floor(6 + t * 17);
-                return `Yesterday, ${h % 12 || 12} ${h >= 12 ? 'pm' : 'am'}`;
-              }}
-            />
-          )}
-          <Text style={styles.line}>{storyLine}</Text>
-          <View style={styles.chips}>
-            {story.big && <Text style={[styles.chip, styles.chipGold]}>Big day: {nameOf(story.big.id)}, {story.big.steps.toLocaleString()}</Text>}
-            {story.bounty && story.bounty.winners.length > 0 && (
-              <Text style={styles.chip}>
-                Bounty: {story.bounty.winners.includes(me) ? 'you got a star' : `${story.bounty.winners.length} ${story.bounty.winners.length === 1 ? 'star' : 'stars'}`}
-              </Text>
-            )}
-            {story.checkpoints.map((c) => (
-              <Text key={c.label} style={[styles.chip, styles.chipGold]}>
-                {c.label} flag: {c.firstId ? nameOf(c.firstId) : ''} first
-              </Text>
-            ))}
-          </View>
-        </Card>
-      )}
-
       <Card style={{ gap: 10 }} elevated={false}>
         <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          <Text style={styles.kicker}>DAY {todayIdx + 1} OF {D}{dark ? ' · BLACKOUT' : ''}</Text>
+          {dark ? <Text style={styles.kicker}>BLACKOUT</Text> : null}
           <Text style={styles.title}>The race</Text>
         </View>
         {raceW > 0 && rows && (
-          <StepRace
-            unit={stepsWord(challenge)}
-            runners={runnersBetween(startOfToday, now)}
+          <RaceView
+            {...raceProps}
+            entries={entriesBetween(startOfToday, now)}
+            target={chaseOn ? (chase?.today?.target ?? null) : null}
+            chasers={chaseOn ? (chase?.chasers ?? []).map((c) => c.id) : []}
+            howTo
             course={course}
-            checkpoints={cps}
             width={raceW}
             durationMs={2600}
             blackout={dark ? { title: 'BLACKOUT', line: 'The standings are hidden for the last day. Every step counts until the finish.' } : null}
             finishLabel={`DAY ${D} FINISH`}
-            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} ${stepsWord(challenge)} · ${course.toLocaleString()} to the finish`)}
+            clock={(t) => (t < 1 ? 'Today so far' : `${(now.get(me) ?? 0).toLocaleString()} ${stepsWord(challenge)}${boardAt ? ` · ${freshness(boardAt)}` : ''}`)}
           />
         )}
         <View style={styles.chips}>
-          {cps.map((c) => (
+          {(HAS_3D ? [...cps.filter((c) => c.firstId).slice(-2), ...cps.filter((c) => !c.firstId).slice(0, 1)] : cps).map((c) => (
             <View key={c.label} style={[styles.cp, c.firstId && styles.cpOn]}>
               <FlagIcon size={12} color={c.firstId ? '#161826' : withAlpha(colors.text, 0.6)} weight="fill" />
               <Text style={[styles.cpText, c.firstId && { color: '#161826' }]}>
@@ -325,6 +339,18 @@ export function StepStoryPanel({
         </View>
       </Card>
 
+      {chaseOn && chase && !dark && (
+        <ChaseCard
+          challengeId={challenge.id}
+          state={chase}
+          me={me}
+          totals={board.filter((r) => !r.isBot).map((r) => ({ id: r.userId, total: r.totalSteps }))}
+          nameOf={(id) => (id === me ? 'You' : (board.find((r) => r.userId === id)?.name ?? 'Someone'))}
+          word={stepsWord(challenge)}
+          onChanged={() => setChaseTick((t) => t + 1)}
+          todayOf={(id) => Math.max(0, (now.get(id) ?? 0) - (startOfToday.get(id) ?? 0))}
+        />
+      )}
       {(rival || bt) && (
         <View style={styles.pair}>
           {rival && (
@@ -367,6 +393,55 @@ export function StepStoryPanel({
           )}
         </View>
       )}
+      {/* Yesterday under today (Steve, Dec 2026: "the replays, if any, should
+          never be above the current day"). */}
+      {story && (
+        <Card style={{ gap: 10 }} elevated={false}>
+          <Pressable onPress={() => setShowYesterday((s) => !s)} style={styles.rowBetween} accessibilityRole="button" accessibilityState={{ expanded: showYesterday }}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.kicker}>DAY {story.day + 1}</Text>
+              <Text style={styles.title}>How yesterday went</Text>
+            </View>
+            {!showYesterday && (
+              <View style={styles.replayBtn}>
+                <ArrowCounterClockwiseIcon size={14} color={colors.accentActive} weight="bold" />
+                <Text style={styles.link}>Replay yesterday</Text>
+              </View>
+            )}
+          </Pressable>
+          {showYesterday && raceW > 0 && (
+            <RaceView
+              {...raceProps}
+              entries={entriesBetween(totalsAt[story.day - 1], totalsAt[story.day])}
+              target={yChase?.role === 'chaser' ? yChase.other : null}
+              course={course}
+              width={raceW}
+              blackout={null}
+              clock={(t) => {
+                if (t <= 0) return 'Yesterday, the start';
+                if (t >= 1) return 'Yesterday, the end';
+                const h = Math.floor(6 + t * 17);
+                return `Yesterday, ${h % 12 || 12} ${h >= 12 ? 'pm' : 'am'}`;
+              }}
+            />
+          )}
+          <Text style={styles.line}>{storyLine}</Text>
+          <View style={styles.chips}>
+            {story.big && <Text style={[styles.chip, styles.chipGold]}>Big day: {nameOf(story.big.id)}, {story.big.steps.toLocaleString()}</Text>}
+            {story.bounty && story.bounty.winners.length > 0 && (
+              <Text style={styles.chip}>
+                Bounty: {story.bounty.winners.includes(me) ? 'you got a star' : `${story.bounty.winners.length} ${story.bounty.winners.length === 1 ? 'star' : 'stars'}`}
+              </Text>
+            )}
+            {story.checkpoints.map((c) => (
+              <Text key={c.label} style={[styles.chip, styles.chipGold]}>
+                {c.label} flag: {c.firstId ? nameOf(c.firstId) : ''} first
+              </Text>
+            ))}
+          </View>
+        </Card>
+      )}
+
       {dark && <Text style={styles.note}>Blackout: the last 24 hours. You see your own steps; everyone else’s show again at the finish.</Text>}
     </View>
   );

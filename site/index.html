@@ -9,7 +9,9 @@
 <meta property="og:description" content="The fitness app that playfully hounds you: every step, workout and fast counts, and your friends and your club are on the board with you. Free on the App Store and Apple Watch, and on Android.">
 <meta property="og:image" content="https://houndchallenge.net/media/hound-tour-2026-12-poster.jpg">
 <meta property="og:type" content="website">
-<link rel="icon" href="/media/hound-icon.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/media/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,6 +29,7 @@
     <a href="#fast">Fast</a>
     <a href="#together">Together</a>
     <a href="#play">Games</a>
+    <a href="/legends">Legends</a>
     <a href="#hound">Your hound</a>
     <a href="/whats-new">What's new</a>
     <a class="btn btn-primary home-nav-cta" href="/get">Get Hound</a>
@@ -37,6 +40,8 @@
 
   <section class="hero">
     <div class="hero-text">
+      <!-- The new home page (new.html, at /new) runs beside this one until it replaces it. -->
+      <a class="try-new" href="/new">✨ Check out the new site <span aria-hidden="true">›</span></a>
       <a class="hero-eyebrow hero-eyebrow-link" href="#train"><span class="hero-eyebrow-new">New</span> Train for a race, and record your runs in Hound →</a>
       <h1>The fitness app that <span class="accent">playfully hounds&nbsp;you.</span></h1>
       <p class="hero-lede">
@@ -221,6 +226,14 @@
       <h2>Make it a <span class="accent">game</span></h2>
       <p>Your Move points earn the shots, the holes and the runs. Then you play them.</p>
     </div>
+    <a class="legends-tile" href="/legends">
+      <img class="legends-tile-pic" src="/media/legends/moss.jpg" alt="Moss, a small grey dog, above the valley at sunset" loading="lazy" width="1600" height="900">
+      <div class="legends-tile-text">
+        <img src="/media/legends/logo.svg" alt="Hound Legends" loading="lazy" width="230" height="159">
+        <p>Every land has a hound who looks after it. This one needs yours.</p>
+        <p class="legends-tile-go">Meet Moss ›</p>
+      </div>
+    </a>
     <div class="hgames" id="hound-games" aria-labelledby="hgames-title">
       <div class="hgames-head">
         <p class="feature-kicker">Your hound's own games</p>
@@ -463,6 +476,7 @@
     <a href="https://www.facebook.com/profile.php?id=61597660013474" rel="noopener" aria-label="Hound on Facebook"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M14 8h3V4h-3c-2.8 0-4.5 1.8-4.5 4.6V11H7v4h2.5v9h4v-9h3l.5-4h-3.5V9c0-.6.4-1 1-1z"/></svg><span>Facebook</span></a>
   </div>
   <p>Fitness with friends. <a href="/get">Get Hound</a> · <a href="/guide">The guide</a> · <a href="/whats-new">What's new</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete your account</a></p>
+  <p>© 2026 W Consulting Services, LLC</p>
 </footer>
 
 <script src="vendor/supabase-js/supabase.js"></script>

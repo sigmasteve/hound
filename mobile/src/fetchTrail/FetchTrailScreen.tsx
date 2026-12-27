@@ -906,7 +906,7 @@ export function FetchTrailScreen({ onBack, onOpenShop, ghostRun }: { onBack: () 
                 accessibilityLabel={`${g.name}: ${n} left`}
               >
                 <Text style={[styles.gearName, n === 0 && !on && { color: withAlpha(colors.text, 0.45) }]}>{on ? `${g.name} · on` : `${g.name} ×${n}`}</Text>
-                <Text style={styles.gearEarn}>{n > 0 || on ? g.earn(c?.per ?? 0) : 'Move more for another'}</Text>
+                <Text style={styles.gearEarn}>{n > 0 || on ? g.earn(c?.per ?? 0, c?.any ?? 0) : 'Move more for another'}</Text>
               </Pressable>
             );
           })}

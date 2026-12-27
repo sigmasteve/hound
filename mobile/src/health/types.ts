@@ -73,6 +73,9 @@ export interface HealthSnapshot {
   latestWeightLb: number | null;
   source: SourceLabel;
   lastSyncedAt: Date | null;
+  // iPhone: Health refused today's steps read (0474), so stepsToday is a
+  // stand-in 0 for the screen, never one to save.
+  stepsReadFailed?: boolean;
 }
 
 export interface StepBucket {
@@ -145,6 +148,19 @@ export interface HealthProvider {
   // can't read Health Connect in the background without its own
   // permission.
   canReadNow?(): Promise<boolean>;
+  // iPhone: Apple Health has no answer yet on Hound reading Steps, so
+  // asking would show its sheet (0474; see iosProvider).
+  needsHealthAsk?(): Promise<boolean>;
+  // Android: whether Health Connect lets Hound read with Hound closed
+  // (READ_HEALTH_DATA_IN_BACKGROUND), and asking for it with the 30-day
+  // history permission (READ_HEALTH_DATA_HISTORY). Both from the build after
+  // 1.4.0 (HAS_HEALTH_BACKGROUND); 'no_build' before it.
+  backgroundAccess?(): Promise<'granted' | 'missing' | 'no_build'>;
+  requestBackgroundAccess?(): Promise<boolean>;
+  // The live check on the welcome page and Health data (liveCheck.ts):
+  // a few small reads that say what Health actually hands over, and from
+  // where. Never syncs anything.
+  liveReads?(): Promise<LiveReads>;
   // Android only (see dataSources.ts): which apps wrote steps and
   // workouts to Health Connect over the last `days` days.
   getDataSources?(days: number): Promise<DataSourcesReport>;
@@ -186,4 +202,27 @@ export interface WorkoutToSave {
   // minutes moving (pauses left out) and the climb.
   movingMin?: number;
   climbM?: number;
+}
+
+// What the live check read (liveCheck.ts). Null where a read came back
+// empty; `*Error` where Health refused it.
+export interface LiveReads {
+  stepsToday: number | null;
+  stepsError?: string;
+  // The newest step sample of the last 7 days: when it ended, the app that
+  // wrote it and (iPhone) the device ("Steve’s Apple Watch").
+  lastStep: { at: Date; app?: string; device?: string } | null;
+  // The newest workout of the last 7 days, and whether every one of them
+  // is Hound's own (Apple Health shares only those when Workouts is off).
+  lastWorkout: { name: string; at: Date; app?: string; mi?: number; min?: number } | null;
+  workouts7: number;
+  onlyHounds?: boolean;
+  // Undefined: not asked on this phone.
+  heart?: { at: Date; bpm: number } | null;
+  // iPhone: Apple Health has no answer yet (HealthKit code 5).
+  notAsked?: boolean;
+  // Android: Health Connect missing or needing an update, and what it allows.
+  hcMissing?: 'missing' | 'update';
+  allowed?: { steps: boolean; distance: boolean; exercise: boolean; heart: boolean };
+  background?: 'granted' | 'missing' | 'no_build';
 }

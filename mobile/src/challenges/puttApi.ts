@@ -8,6 +8,31 @@ import { supabase } from '../lib/supabase';
 // a day at most, or as many as Move points open when the game is Unlimited.
 // The server rolls every putt (putt_sim) and sends back its path; the app
 // only draws the hole it's sent and plays the path back.
+//
+// The Party course (0446): Create's Course pick (putt_games.party) swaps
+// every other hole for a novelty one (doghouse doors, a goalie, a hydrant,
+// water bowls, a ski jump, a bone tube, a leash belt, pins, a pinball
+// alley); a sponsor's Global shows them on every hole, and visiting them
+// gives a do-over, 2 a course (putt_redo).
+
+// The Party course's version of the holes this app can draw (putt_stroke's
+// p_v): a Party game refuses an older app.
+export const PUTT_COURSE_V = 2;
+
+export type PuttNovelty = 'doors' | 'goalie' | 'hydrant' | 'bowls' | 'jump' | 'tube' | 'belt' | 'pins' | 'pinball';
+
+// One line for each novelty hole, shown as you reach it.
+export const NOVELTY_LINES: Record<PuttNovelty, string> = {
+  doors: 'Three doghouse doors. Each one comes out somewhere else.',
+  goalie: 'The goalie slides across the cup. Time it.',
+  hydrant: 'The hydrant sprays on and off. Putt when it\'s off, or use it.',
+  bowls: 'Up the ramp into a bowl: the back row scores 1, the middle 2, the front 3.',
+  jump: 'Hit the jump hard enough to clear the creek.',
+  tube: 'Roll it gently into the bone tube for a hole in one.',
+  belt: 'The leash belt carries the ball sideways.',
+  pins: 'Find a way through the pins.',
+  pinball: 'Kickers bounce it hard. There\'s a secret passage.',
+};
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -45,15 +70,23 @@ export interface PuttHole {
   cup: [number, number];
   outline: [number, number][];
   walls: [[number, number], [number, number]][];
-  bumpers: [number, number, number][];
+  // [x, z, r] and how much it kicks back (a post 2.05, a kicker more).
+  bumpers: [number, number, number, number][];
   sand: [number, number, number, number][];
   water: [number, number, number, number][];
-  slopes: { r: [number, number, number, number]; a: [number, number] }[];
+  // duty: on for that share of each turn of the clock (1 = always), from off.
+  slopes: { r: [number, number, number, number]; a: [number, number]; duty: number; off: number; belt: boolean }[];
   tunnels: { in: [number, number]; out: [number, number]; dir: number }[];
   windmill: { x: number; z: number; w: number; rot: number } | null;
   props: { k: string; x?: number; z?: number; rot?: number }[];
   path: [number, number][];
   mud: boolean;
+  // The Party course's pieces.
+  novelty: PuttNovelty | null;
+  movers: { a: [number, number]; b: [number, number]; r: number; off: number }[];
+  tubes: { at: [number, number]; hi: number }[];
+  bowls: { x: number; z: number; r: number; add: number }[];
+  jumps: { r: [number, number, number, number]; min: number }[];
 }
 
 export function toHole(h: any): PuttHole | null {
@@ -68,15 +101,22 @@ export function toHole(h: any): PuttHole | null {
     cup: pt(h.cup),
     outline: (h.outline ?? []).map(pt),
     walls: (h.walls ?? []).map((w: any) => [pt(w[0]), pt(w[1])]),
-    bumpers: (h.bumpers ?? []).map((b: any) => [num(b[0]), num(b[1]), num(b[2])]),
+    bumpers: (h.bumpers ?? []).map((b: any) => [num(b[0]), num(b[1]), num(b[2]), b[3] == null ? 2.05 : num(b[3])]),
     sand: (h.sand ?? []).map(rect),
     water: (h.water ?? []).map(rect),
-    slopes: (h.slopes ?? []).map((s: any) => ({ r: rect(s.r), a: pt(s.a) })),
+    slopes: (h.slopes ?? []).map((s: any) => ({
+      r: rect(s.r), a: pt(s.a), duty: s.duty == null ? 1 : num(s.duty), off: num(s.off), belt: !!s.belt,
+    })),
     tunnels: (h.tunnels ?? []).map((t: any) => ({ in: pt(t.in), out: pt(t.out), dir: num(t.dir) })),
     windmill: h.windmill ? { x: num(h.windmill.x), z: num(h.windmill.z), w: num(h.windmill.w), rot: num(h.windmill.rot) } : null,
     props: (h.props ?? []).map((p: any) => ({ k: String(p.k), x: numOrNull(p.x) ?? undefined, z: numOrNull(p.z) ?? undefined, rot: numOrNull(p.rot) ?? undefined })),
     path: (h.path ?? []).map(pt),
     mud: !!h.mud,
+    novelty: (h.novelty ?? null) as PuttNovelty | null,
+    movers: (h.movers ?? []).map((m: any) => ({ a: pt(m.a), b: pt(m.b), r: num(m.r), off: num(m.off) })),
+    tubes: (h.tubes ?? []).map((t: any) => ({ at: pt(t.at), hi: num(t.hi) })),
+    bowls: (h.bowls ?? []).map((b: any) => ({ x: num(b.x), z: num(b.z), r: num(b.r), add: num(b.add) })),
+    jumps: (h.jumps ?? []).map((j: any) => ({ r: rect(j.r), min: num(j.min) })),
   };
 }
 
@@ -88,6 +128,14 @@ export interface PuttCardHole {
   strokes: number | null;
   done: boolean;
   pickedUp: boolean;
+  novelty: PuttNovelty | null;
+}
+
+export interface PuttSponsor {
+  name: string;
+  color: string | null;
+  logo: string | null;
+  link: string | null;
 }
 
 export interface PuttPrizes {
@@ -125,6 +173,11 @@ export interface PuttState {
   players: number;
   prizes: PuttPrizes | null;
   reason: string | null;
+  party: boolean;
+  // A Global's sponsor, on every hole; their link gives the do-overs.
+  sponsor: PuttSponsor | null;
+  redosLeft: number;
+  canRedo: boolean;
 }
 
 function toPrizes(p: any): PuttPrizes | null {
@@ -160,6 +213,7 @@ export function toPuttState(d: any): PuttState {
       strokes: numOrNull(c.strokes),
       done: !!c.done,
       pickedUp: !!c.picked_up,
+      novelty: (c.novelty ?? null) as PuttNovelty | null,
     })),
     par: num(d?.par ?? 51),
     holesDone: num(d?.holes_done),
@@ -170,6 +224,12 @@ export function toPuttState(d: any): PuttState {
     players: num(d?.players),
     prizes: toPrizes(d?.prizes),
     reason: d?.reason ?? null,
+    party: !!d?.party,
+    sponsor: d?.sponsor?.name
+      ? { name: String(d.sponsor.name), color: d.sponsor.color ?? null, logo: d.sponsor.logo ?? null, link: d.sponsor.link ?? null }
+      : null,
+    redosLeft: num(d?.redos_left),
+    canRedo: !!d?.can_redo,
   };
 }
 
@@ -185,7 +245,10 @@ export async function getPuttState(challengeId: string, steps?: number | null): 
   return toPuttState(await rpc('putt_state', { p_challenge: challengeId, p_steps: steps ?? null }));
 }
 
-export type PuttEvent = { i: number; k: 'wall' | 'bumper' | 'tunnel' | 'lip' };
+export type PuttEvent = {
+  i: number;
+  k: 'wall' | 'bumper' | 'tunnel' | 'lip' | 'goalie' | 'kick' | 'jump' | 'land' | 'tube' | 'tube_out' | 'bowl' | 'bowl_out';
+};
 
 export interface PuttResult {
   hole: number;
@@ -197,6 +260,9 @@ export interface PuttResult {
   ace: boolean;
   par: number;
   ball: [number, number];
+  // How it dropped on a Party hole ('tube', 'bowl'), and a bowl's extra strokes.
+  via: 'tube' | 'bowl' | null;
+  add: number;
   // The ball's path, a point every 1/20 s, and what happened along it.
   path: [number, number][];
   events: PuttEvent[];
@@ -212,6 +278,7 @@ export async function puttStroke(challengeId: string, angle: number, power: numb
     p_angle: Math.round(angle * 10000) / 10000,
     p_power: Math.max(1, Math.min(100, Math.round(power))),
     p_phase: Math.round((((phase % 1) + 1) % 1) * 10000) / 10000,
+    p_v: PUTT_COURSE_V,
   });
   return {
     hole: num(d?.hole),
@@ -223,6 +290,8 @@ export async function puttStroke(challengeId: string, angle: number, power: numb
     ace: !!d?.ace,
     par: num(d?.par),
     ball: pt(d?.ball),
+    via: d?.via === 'tube' || d?.via === 'bowl' ? d.via : null,
+    add: num(d?.add),
     path: (d?.path ?? []).map(pt),
     events: (d?.events ?? []).map((e: any) => ({ i: num(e.i), k: e.k })),
     state: toPuttState(d?.state),
@@ -232,6 +301,19 @@ export async function puttStroke(challengeId: string, angle: number, power: numb
 export async function puttDrop(challengeId: string): Promise<{ strokes: number; done: boolean; state: PuttState }> {
   const d = await rpc('putt_drop', { p_challenge: challengeId });
   return { strokes: num(d?.strokes), done: !!d?.done, state: toPuttState(d?.state) };
+}
+
+// Back from the sponsor's page: the last putt comes off and the ball goes
+// back to where it was putted from (a sponsor's Global, 2 a course).
+export async function puttRedo(challengeId: string): Promise<{ strokes: number; ball: [number, number]; state: PuttState }> {
+  const d = await rpc('putt_redo', { p_challenge: challengeId });
+  return { strokes: num(d?.strokes), ball: pt(d?.ball), state: toPuttState(d?.state) };
+}
+
+// Classic or the Party course, right after the game is made (the maker, or
+// an admin for a Global), before anyone else has putted.
+export async function setPuttParty(challengeId: string, on: boolean): Promise<void> {
+  await rpc('putt_set_party', { p_challenge: challengeId, p_on: on });
 }
 
 export interface PuttBoardRow {
@@ -339,6 +421,16 @@ export interface PuttOverview {
   moveHoles7d: number;
   holes: { n: number; name: string; par: number; played: number; avg: number | null; aces: number }[];
   prizeBonesAll: number;
+  party: {
+    games: number;
+    gamesLive: number;
+    players: number;
+    tubeAces: number;
+    jumps: number;
+    bowls: Record<string, number>;
+    holes: { n: number; name: string; par: number; novelty: string | null; played: number; avg: number | null; aces: number }[];
+  };
+  redos: { perCourse: number; used: number; people: number; used7d: number };
 }
 
 export async function getPuttOverview(): Promise<PuttOverview | null> {
@@ -362,6 +454,24 @@ export async function getPuttOverview(): Promise<PuttOverview | null> {
     moveHoles7d: num(d.move_holes_7d),
     holes: (d.holes ?? []).map((h: any) => ({ n: num(h.n), name: String(h.name ?? ''), par: num(h.par), played: num(h.played), avg: numOrNull(h.avg), aces: num(h.aces) })),
     prizeBonesAll: num(d.prize_bones_all),
+    party: {
+      games: num(d.party?.games),
+      gamesLive: num(d.party?.games_live),
+      players: num(d.party?.players),
+      tubeAces: num(d.party?.tube_aces),
+      jumps: num(d.party?.jumps),
+      bowls: Object.fromEntries(Object.entries(d.party?.bowls ?? {}).map(([k, v]) => [k, num(v)])),
+      holes: (d.party?.holes ?? []).map((h: any) => ({
+        n: num(h.n), name: String(h.name ?? ''), par: num(h.par), novelty: h.novelty ?? null,
+        played: num(h.played), avg: numOrNull(h.avg), aces: num(h.aces),
+      })),
+    },
+    redos: {
+      perCourse: num(d.redos?.per_course ?? 2),
+      used: num(d.redos?.used),
+      people: num(d.redos?.people),
+      used7d: num(d.redos?.used_7d),
+    },
   };
 }
 

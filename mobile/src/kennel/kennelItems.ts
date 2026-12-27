@@ -36,7 +36,11 @@ export type KennelItemKind =
   | 'trench'
   | 'booties'
   | 'sneakers'
-  | 'rainboots';
+  | 'rainboots'
+  // Hound Legends' battle gear (0500), worn in the game and in Hound.
+  | 'miner'
+  | 'gripboots'
+  | 'bell';
 
 export interface KennelItem {
   id: string;
@@ -127,6 +131,15 @@ export const KENNEL_ITEMS: KennelItem[] = [
   { id: 'feet_sneakers', slot: 'feet', name: 'Sneakers', costBones: 120, kind: 'sneakers', color: '#ffffff', accent: '#4f7fd0' },
   { id: 'feet_rainboots', slot: 'feet', name: 'Rain Boots', costBones: 120, kind: 'rainboots', color: '#f2c430' },
   { id: 'feet_gold', slot: 'feet', name: 'Gold Sneakers', costBones: 500, kind: 'sneakers', color: '#e0b84f', accent: '#fff3c4' },
+  // Training for a race's Finisher Collar (0404): never sold, earned by
+  // running the plan's race. The server had it; the app never drew it.
+  { id: 'collar_race', slot: 'neck', name: 'Finisher Collar', costBones: 0, kind: 'collar', color: '#2f9e5a', season: 'Training for a race', availableUntil: '2000-01-01' },
+  // Hound Legends' battle gear (0500): never sold, made in the game. The game
+  // uses the same ids, kinds and colours; a new piece is a new game_... row
+  // here, in kennel_items and in houndDress.ts.
+  { id: 'game_helmet', slot: 'head', name: "Miner's Helmet", costBones: 0, kind: 'miner', color: '#e0a63a', accent: '#fff3c0', season: 'Hound Legends', availableUntil: '2000-01-01' },
+  { id: 'game_boots', slot: 'feet', name: 'Grip Boots', costBones: 0, kind: 'gripboots', color: '#8a5a34', accent: '#3a2c22', season: 'Hound Legends', availableUntil: '2000-01-01' },
+  { id: 'game_bell', slot: 'neck', name: 'Brass Bell', costBones: 0, kind: 'bell', color: '#7a4a2a', accent: '#e2b23c', season: 'Hound Legends', availableUntil: '2000-01-01' },
   // Winter 2026 (0156), on sale Nov 15 to Dec 31.
   ...(
     [

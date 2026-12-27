@@ -132,12 +132,12 @@ export function LongShotCard({ game, onPlay }: { game: LongShotGame | null; onPl
             keyOf={(r) => r.userId}
             render={(r) => (
               <View style={[styles.row, r.me && styles.meRow]}>
-                <Text style={[styles.rank, r.rank === 1 && { color: '#ffd34d' }]}>{r.rank}</Text>
+                <Text style={[styles.rank, r.played && r.rank === 1 && { color: '#ffd34d' }]}>{r.played ? r.rank : '–'}</Text>
                 <Text style={styles.name} numberOfLines={1}>
                   {r.me ? 'You' : r.name}
                 </Text>
-                <Text style={styles.pts}>{fmt(r.points)}</Text>
-                <Text style={styles.longest}>{r.longest ? yd(r.longest) : '–'}</Text>
+                <Text style={styles.pts}>{r.played ? fmt(r.points) : '–'}</Text>
+                <Text style={styles.longest}>{!r.played ? 'Not yet' : r.longest ? yd(r.longest) : '–'}</Text>
               </View>
             )}
           />

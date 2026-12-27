@@ -13,6 +13,7 @@ import type { ChallengeKind } from '../challenges/types';
 import { lockOf, noteGameLevel, useGameLevels } from '../challenges/gameLevels';
 import { LockedGameSheet } from '../components/LockedGameSheet';
 import { useCurrencyName } from '../organizations/useCurrencyName';
+import { loadJoinable, noteJoin } from '../games/joinable';
 
 // "Our games" on a club's page (0386; mock-up Club2): each of the club's
 // games, with the club game of it running now (Play, or Join while it's
@@ -54,6 +55,8 @@ export function ClubGamesCard({
     setBusy(id);
     try {
       await joinClubChallenge(clubId, id);
+      noteJoin('club_page', 'join');
+      loadJoinable({ fresh: true }).catch(() => {});
       onOpenChallenge(id);
     } catch (e) {
       Alert.alert('Couldn’t join', e instanceof Error ? e.message : 'Try again.');
@@ -63,8 +66,15 @@ export function ClubGamesCard({
     }
   };
   if (!g) return null;
-  // Games picked, then any other game running for the club.
-  const kinds = [...g.games, ...g.running.map((r) => r.kind).filter((k) => !g.games.includes(k))];
+  // Games picked, then any other game running for the club; a new one you
+  // could join first, tagged NEW (Dec 2026, Inv4) until you join or a week
+  // has passed.
+  const isNewRun = (k: ChallengeKind) => {
+    const r = g.running.find((x) => x.kind === k);
+    return !!r && !r.joined && r.open && Date.now() - new Date(r.startsAt).getTime() < 7 * 86_400_000;
+  };
+  const allKinds = [...g.games, ...g.running.map((r) => r.kind).filter((k) => !g.games.includes(k))];
+  const kinds = [...allKinds.filter(isNewRun), ...allKinds.filter((k) => !isNewRun(k))];
   if (kinds.length === 0 && !member) return null;
   return (
     <Card style={{ gap: 10 }} elevated={false}>
@@ -103,9 +113,10 @@ export function ClubGamesCard({
                 <View style={[styles.icon, { backgroundColor: live ? '#f08a24' : withAlpha(colors.text, 0.12) }]}>
                   <Icon size={22} color={live ? '#fff' : colors.text} weight="fill" />
                 </View>
-                <Text style={styles.name}>
-                  {clubGameName(k)}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  <Text style={styles.name}>{clubGameName(k)}</Text>
+                  {isNewRun(k) && <Text style={styles.newTag}>NEW</Text>}
+                </View>
                 <Text style={styles.line} numberOfLines={2}>
                   {line}
                 </Text>
@@ -163,6 +174,7 @@ function makeStyles(colors: Palette) {
     tileLive: { borderColor: '#f08a24' },
     icon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
     name: { fontSize: 14, lineHeight: 17, fontFamily: font.headingSemibold, color: colors.text },
+    newTag: { fontSize: 10, fontFamily: font.heading, color: '#fff', backgroundColor: '#e5484d', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5, overflow: 'hidden' },
     line: { fontSize: 11.5, lineHeight: 15, color: withAlpha(colors.text, 0.6), minHeight: 30 },
     btn: { alignItems: 'center', paddingVertical: 7, borderRadius: 10 },
     btnText: { fontSize: 13, fontFamily: font.headingSemibold },

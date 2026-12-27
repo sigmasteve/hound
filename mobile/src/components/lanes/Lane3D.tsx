@@ -7,6 +7,7 @@ import { PIN_SPOTS, isUp, type LanesFrame } from '../../challenges/lanesApi';
 import type { MovingPin } from './LaneArt';
 import { LANE3D_FOV, restCamera3D } from '../../challenges/lanesAim';
 import { block, boardsTint, tintTex } from '../../three/texKit';
+import { useGlLive } from '../../three/useGlLive';
 
 // Kennel Lanes in 3D (Steve, Dec 2026; mock-up
 // claude.ai/artifact/Pn4mAQQ6XKAjaz2ntDr9Gi), the default on every 1.3.0
@@ -98,14 +99,18 @@ export interface Lane3DProps {
 
 export function Lane3D(props: Lane3DProps) {
   const { w, h } = props;
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: LOOKS[props.look ?? 'day'].bg }}>
       {/* flat: no tone mapping, so the colours are the hex they're given
           (the default muted the purple shirt to navy, Dec 2026). A
           narrower view brings the far end, and the pins, closer. */}
-      <Canvas flat style={{ flex: 1 }} camera={{ fov: LANE3D_FOV, near: 0.1, far: 200, position: [0, 3.6, -9] }}>
-        <Scene {...props} />
-      </Canvas>
+      {live ? (
+        <Canvas flat style={{ flex: 1 }} camera={{ fov: LANE3D_FOV, near: 0.1, far: 200, position: [0, 3.6, -9] }}>
+          <Scene {...props} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }

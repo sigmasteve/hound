@@ -19,9 +19,15 @@ import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ArrowLeftIcon, BoneIcon, CheckCircleIcon, GhostIcon,
-  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon, SquaresFourIcon } from 'phosphor-react-native';
+  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon, SquaresFourIcon, GridNineIcon, SignpostIcon } from 'phosphor-react-native';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { useBonePileOpen } from '../bonePile/useBonePileOpen';
+import { usePupUpOpen } from '../pupUp/usePupUpOpen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { HAS_3D } from '../health/nativeBuild';
+import { noteLegendsSeen, useHoundLegends } from '../legends/useHoundLegends';
+import { LegendsSheet } from '../legends/LegendsSheet';
+import { useDailyPlayBones, waitingBones, type DailyPlayGame } from '../home/dailyPlayBones';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -105,6 +111,8 @@ import {
   type CareMode,
   type Kennel,
 } from '../kennel/kennelApi';
+import { feedFirstMeal, introHungry, markHoundMet, useHoundIntro } from '../kennel/houndIntro';
+import { MakeHoundYours } from '../onboarding/SetupWizardScreen';
 
 const CARE_MODES: { id: CareMode; name: string; detail: string }[] = [
   {
@@ -137,6 +145,9 @@ const KENNEL_TABS: { id: KennelTab; label: string }[] = [
 // The places on the scene, in order: the Yard and the Park from day one,
 // the Porch and the Room as they open (kennel/unlocks.ts).
 type PlaceId = 'yard' | 'park' | 'porch' | 'room';
+// Hound Legends' tile (0511): the game's moss green, apart from the Kennel's own games.
+const MOSS_GREEN = '#4e7a48';
+const LEGENDS_TAPPED_KEY = 'hound.legends.kennelTapped';
 const PLACE_NAMES: Record<PlaceId, string> = { yard: 'Yard', park: 'Park', porch: 'Porch', room: 'Room' };
 const MOOD_WORD: Record<Kennel['mood'], string> = { happy: 'Happy', okay: 'Okay', hungry: 'Hungry', sleepy: 'Sleepy' };
 type WardrobeChip = 'holiday' | 'head' | 'neck' | 'face' | 'body' | 'feet' | 'coat' | 'breed' | 'look';
@@ -166,6 +177,7 @@ export function KennelScreen({
   onOpenFriend,
   onOpenFetchTrail,
   onOpenBonePile,
+  onOpenPupUp,
   initialTab,
 }: {
   // Open on a tab (Paw Slots' "Open the Prize Counter").
@@ -175,6 +187,7 @@ export function KennelScreen({
   // Fetch Trail (0325): your hound's 3D run, on staging and 1.3.0 for now.
   onOpenFetchTrail?: () => void;
   onOpenBonePile?: () => void;
+  onOpenPupUp?: () => void;
   // A friend's hound tapped at the dog park (0170): their page.
   onOpenFriend?: (h: ParkHound) => void;
 }) {
@@ -182,6 +195,32 @@ export function KennelScreen({
   // Fetch Trail's row: a 1.3.0 build while Admin's switch is on.
   const { open: fetchOpen } = useFetchTrailState();
   const boneOpen = useBonePileOpen();
+  const pupOpen = usePupUpOpen();
+  // Hound Legends (0511): a tile for everyone at the end of the games row; it
+  // opens the game for people who play it here, else Moss's sheet. NEW until
+  // it's first tapped on this phone.
+  const legends = useHoundLegends();
+  const [legendsSheet, setLegendsSheet] = useState(false);
+  const [legendsNew, setLegendsNew] = useState(false);
+  useEffect(() => {
+    if (!HAS_3D) return;
+    noteLegendsSeen('kennel');
+    AsyncStorage.getItem(LEGENDS_TAPPED_KEY)
+      .then((v) => setLegendsNew(!v))
+      .catch(() => {});
+  }, []);
+  const openLegendsTile = () => {
+    if (legendsNew) {
+      setLegendsNew(false);
+      AsyncStorage.setItem(LEGENDS_TAPPED_KEY, '1').catch(() => {});
+    }
+    if (legends.playsHere) void legends.open('kennel');
+    else {
+      noteLegendsSeen('kennel');
+      setLegendsSheet(true);
+    }
+  };
+  const [daily] = useDailyPlayBones();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currencyName = useCurrencyName();
   const water = useWater();
@@ -191,7 +230,19 @@ export function KennelScreen({
   const growth = useHoundProfile();
   const partying = !!growth.profile?.isBirthday;
   const garden = useGarden((n) => setKennelState((k) => (k ? { ...k, bonesBalance: n } : k)));
-  const [kennel, setKennelState] = useState<Kennel | null>(null);
+  const [kennelRaw, setKennelState] = useState<Kennel | null>(null);
+  // A new hound (0483, On8): hungry on its first days until its first meal,
+  // which is free here; then this visit opens "make <name> yours".
+  const { intro: houndIntro, reload: reloadHoundIntro } = useHoundIntro();
+  const firstMeal = introHungry(houndIntro);
+  const kennel = useMemo(() => (kennelRaw && firstMeal ? { ...kennelRaw, mood: 'hungry' as const } : kennelRaw), [kennelRaw, firstMeal]);
+  const [makeYours, setMakeYours] = useState(false);
+  const askedYours = useRef(false);
+  useEffect(() => {
+    if (askedYours.current || !houndIntro?.active || houndIntro.met || !houndIntro.fed || !kennelRaw) return;
+    askedYours.current = true;
+    setMakeYours(true);
+  }, [houndIntro, kennelRaw]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -240,6 +291,7 @@ export function KennelScreen({
   const [avatarOpen, setAvatarOpen] = useState(false);
 
   const reload = useCallback(() => {
+    reloadHoundIntro();
     getKennel()
       .then((k) => {
         setKennelState(k);
@@ -254,7 +306,7 @@ export function KennelScreen({
         .then(setEquipped)
         .catch(() => {});
     }
-  }, [user?.id]);
+  }, [user?.id, reloadHoundIntro]);
 
   useFocusEffect(reload);
 
@@ -295,6 +347,12 @@ export function KennelScreen({
 
   const level = levelProgressForXp(kennel.xpTotal).level;
   const rank = rankForLevel(level);
+  // Your hound's games, in the row under the scene: the ones open to you.
+  const games: { id: DailyPlayGame | 'legends'; label: string; hint: string; Icon: typeof PersonSimpleRunIcon; onPress: () => void }[] = [];
+  if (onOpenFetchTrail && fetchOpen) games.push({ id: 'fetch', label: 'Fetch Trail', hint: `take ${kennel.name} for a run`, Icon: PersonSimpleRunIcon, onPress: onOpenFetchTrail });
+  if (onOpenBonePile && boneOpen) games.push({ id: 'bone', label: 'Bone Pile', hint: 'match the tiles with your friends', Icon: SquaresFourIcon, onPress: onOpenBonePile });
+  if (onOpenPupUp && pupOpen) games.push({ id: 'pup', label: 'Pup Up', hint: 'merge the toys up to the Moon Hound', Icon: GridNineIcon, onPress: onOpenPupUp });
+  if (HAS_3D) games.push({ id: 'legends', label: 'Legends', hint: legends.playsHere ? 'open Hound Legends' : `${kennel.name}'s adventure with Moss`, Icon: SignpostIcon, onPress: openLegendsTile });
   // Just the one step ahead; the ladder sheet has the rest.
   const nextStep = stepsAfter(level, 1)[0] ?? null;
   // What's open at this level (kennel/unlocks.ts). Anyone already using
@@ -825,6 +883,25 @@ export function KennelScreen({
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      {makeYours && (
+        <Modal visible animationType="slide" onRequestClose={() => {
+          setMakeYours(false);
+          markHoundMet('skipped').catch(() => {});
+        }}>
+          <MakeHoundYours
+            name={kennel.name}
+            onDone={() => {
+              setMakeYours(false);
+              markHoundMet('done').catch(() => {});
+              reload();
+            }}
+            onSkip={() => {
+              setMakeYours(false);
+              markHoundMet('skipped').catch(() => {});
+            }}
+          />
+        </Modal>
+      )}
       {/* Offline (0271): your hound as last loaded. */}
       <OfflineStrip cacheKeys={['kennel:my']} />
       {/* One page: the header and the scene scroll away, the tabs stay at
@@ -839,11 +916,11 @@ export function KennelScreen({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        {/* The header and the game rows are one child, so the tabs stay the
-            ScrollView's third child (stickyHeaderIndices={[2]}). As separate
-            children, Fetch Trail's and Bone Pile's rows pushed the tabs down
-            and the Bone Pile row stuck to the top instead, the page scrolling
-            through it (Steve, Dec 2026). */}
+        {/* The header is one child, so the tabs stay the ScrollView's third
+            child (stickyHeaderIndices={[2]}). Your hound's scene comes right
+            under it, and the games are one row of tiles under the scene
+            (Steve, Dec 2026: the game rows at the top pushed the hound down a
+            third of the screen). */}
         <View>
         <View style={styles.topRow}>
           <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
@@ -879,44 +956,9 @@ export function KennelScreen({
             <Text style={styles.bonesText}>{kennel.bonesBalance.toLocaleString()}</Text>
             <PlusIcon size={11} color={colors.accentActive} weight="bold" />
           </Pressable>
-          <Pressable onPress={() => setAvatarOpen(true)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Your avatar">
-            <Avatar
-              initials={user?.initials ?? '?'}
-              tint={colors.accent800}
-              size={34}
-              fontSize={12}
-              frameId={equipped?.frameId}
-              backgroundId={equipped?.backgroundId}
-              iconId={equipped?.iconId}
-            />
-            <View style={styles.avatarEdit}>
-              <PencilSimpleIcon size={8} color="#fff" weight="bold" />
-            </View>
-          </Pressable>
           <HomeButton />
         </View>
 
-        {onOpenFetchTrail && fetchOpen && (
-          <Pressable onPress={onOpenFetchTrail} style={styles.fetchRow} accessibilityRole="button" accessibilityLabel={`Fetch Trail: take ${kennel.name} for a run`}>
-            <PersonSimpleRunIcon size={20} color={colors.accentActive} weight="bold" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fetchTitle}>Fetch Trail</Text>
-              <Text style={styles.fetchSub}>Take {kennel.name} for a run · 3D</Text>
-            </View>
-            <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
-          </Pressable>
-        )}
-        {/* Bone Pile (0390): your hound's tile game, beside Fetch Trail. */}
-        {onOpenBonePile && boneOpen && (
-          <Pressable onPress={onOpenBonePile} style={styles.fetchRow} accessibilityRole="button" accessibilityLabel="Bone Pile: match the tiles with your friends">
-            <SquaresFourIcon size={20} color={colors.accentActive} weight="bold" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fetchTitle}>Bone Pile</Text>
-              <Text style={styles.fetchSub}>Match the tiles · friends race along · 3D</Text>
-            </View>
-            <CaretRightIcon size={14} color={withAlpha(colors.text, 0.5)} weight="bold" />
-          </Pressable>
-        )}
         </View>
 
         <View style={styles.sceneWrap}>
@@ -1100,7 +1142,9 @@ export function KennelScreen({
                       style={[styles.treatButton, kennel.treatedToday && styles.treatButtonDone]}
                       disabled={busyId !== null}
                       onPress={() =>
-                        kennel.treatedToday
+                        firstMeal
+                          ? run('treat', feedFirstMeal, "Couldn't feed them")
+                          : kennel.treatedToday
                           ? setMoodOpen(true)
                           : shortOf(TREAT_BONES)
                             ? offerMore(TREAT_BONES)
@@ -1108,7 +1152,9 @@ export function KennelScreen({
                       }
                       accessibilityRole="button"
                       accessibilityLabel={
-                        kennel.treatedToday
+                        firstMeal
+                          ? `Feed ${kennel.name}, free`
+                          : kennel.treatedToday
                           ? classic
                             ? 'Fed today'
                             : 'Had a treat today'
@@ -1117,14 +1163,17 @@ export function KennelScreen({
                     >
                       {busyId === 'treat' ? (
                         <ActivityIndicator color={colors.accent} />
+                      ) : firstMeal ? (
+                        <Text style={styles.treatButtonText}>Feed · free</Text>
                       ) : kennel.treatedToday ? (
                         <>
-                          <CheckIcon size={16} color="#3f9a5a" weight="bold" />
-                          <Text style={[styles.treatButtonText, { color: '#3f9a5a' }]}>{classic ? 'FED' : 'TREAT'}</Text>
+                          <CheckIcon size={13} color="#3f9a5a" weight="bold" />
+                          <Text style={[styles.treatButtonText, { color: '#3f9a5a' }]}>{classic ? 'Fed' : 'Treat'}</Text>
                         </>
                       ) : (
                         <>
-                          <BoneIcon size={16} color={colors.amber} weight="fill" />
+                          <Text style={styles.treatButtonText}>{classic ? 'Feed' : 'Treat'}</Text>
+                          <BoneIcon size={13} color={colors.amber} weight="fill" />
                           <Text style={styles.treatButtonText}>{TREAT_BONES}</Text>
                         </>
                       )}
@@ -1239,6 +1288,41 @@ export function KennelScreen({
               <Text style={[styles.itemNote, { flex: 1 }]} numberOfLines={1}>
                 {tryShort ? `${tryNote} · you have ${kennel.bonesBalance}` : tryNote}
               </Text>
+            </View>
+          )}
+          {/* Your hound's games: one row of tiles, a picture and a name, a
+              gold +25 while that game's daily play Bones wait (0414). */}
+          {games.length > 0 && (
+            <View style={styles.gameRow}>
+              {games.map((g) => {
+                const bones = g.id === 'legends' ? 0 : waitingBones(daily, g.id);
+                const moss = g.id === 'legends';
+                const wide = games.length < 3;
+                return (
+                  <Pressable
+                    key={g.id}
+                    onPress={g.onPress}
+                    style={[styles.gameTile, wide && styles.gameTileWide, moss && styles.gameTileMoss]}
+                    accessibilityRole="button"
+                    accessibilityLabel={bones > 0 ? `${g.label}: ${g.hint}. Today's first play pays ${bones} ${currencyName}` : `${g.label}: ${g.hint}`}
+                  >
+                    <g.Icon size={wide ? 20 : 22} color={moss ? MOSS_GREEN : colors.accentActive} weight="bold" />
+                    <Text style={[styles.gameName, wide && styles.gameNameWide]} numberOfLines={1}>
+                      {g.label}
+                    </Text>
+                    {moss && legendsNew && (
+                      <View style={[styles.gameBones, styles.gameNew]}>
+                        <Text style={[styles.gameBonesText, styles.gameNewText]}>NEW</Text>
+                      </View>
+                    )}
+                    {bones > 0 && (
+                      <View style={styles.gameBones}>
+                        <Text style={styles.gameBonesText}>+{bones}</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
             </View>
           )}
         </View>
@@ -1799,6 +1883,7 @@ export function KennelScreen({
           </View>
         </Modal>
       )}
+      {legendsSheet && <LegendsSheet houndName={kennel.name} onClose={() => setLegendsSheet(false)} />}
       {ladderOpen && <HoundLadderSheet kennel={kennel} onClose={() => setLadderOpen(false)} />}
       <AvatarSheet
         visible={avatarOpen}
@@ -1841,15 +1926,24 @@ function makeStyles(colors: Palette) {
     rankUnder: { fontFamily: font.headingSemibold, fontSize: 12.5, lineHeight: 15 },
     nameAvatar: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden', backgroundColor: withAlpha(colors.accent, 0.15) },
     sceneWrap: { paddingHorizontal: 16, gap: 6 },
-    fetchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, borderRadius: 14, backgroundColor: withAlpha(colors.accent, 0.14) },
-    fetchTitle: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text },
-    fetchSub: { fontSize: 12.5, color: withAlpha(colors.text, 0.65) },
+    gameRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+    gameTile: { flex: 1, minHeight: 58, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 6, backgroundColor: withAlpha(colors.accent, 0.14) },
+    gameTileWide: { minHeight: 50, flexDirection: 'row', gap: 8 },
+    gameName: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    gameNameWide: { fontSize: 14.5 },
+    gameBones: { position: 'absolute', top: 4, right: 5, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 8, backgroundColor: '#f6c453' },
+    gameBonesText: { fontSize: 10.5, fontFamily: font.headingSemibold, color: '#3d2a00' },
+    gameTileMoss: { backgroundColor: withAlpha(MOSS_GREEN, 0.16) },
+    gameNew: { backgroundColor: MOSS_GREEN },
+    gameNewText: { color: '#ffffff' },
     tabsWrap: { backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 8 },
-    placesBar: { position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' },
-    places: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 18, backgroundColor: 'rgba(22,24,38,0.55)' },
-    place: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 15, minHeight: 30, justifyContent: 'center' },
+    // Top left, in the sky: the sun is top right, and your hound, its rug,
+    // bowl and ball are along the bottom (Steve, Dec 2026).
+    placesBar: { position: 'absolute', top: 8, left: 8, alignItems: 'flex-start' },
+    places: { flexDirection: 'row', gap: 1, padding: 3, borderRadius: 16, backgroundColor: 'rgba(22,24,38,0.6)' },
+    place: { paddingVertical: 4, paddingHorizontal: 9, borderRadius: 13, minHeight: 26, justifyContent: 'center' },
     placeOn: { backgroundColor: '#ffffff' },
-    placeText: { fontFamily: font.headingSemibold, fontSize: 13, color: '#ffffff' },
+    placeText: { fontFamily: font.headingSemibold, fontSize: 12.5, color: '#ffffff' },
     placeTextOn: { color: '#1d1e2c' },
     moodChip: {
       position: 'absolute',
@@ -1875,19 +1969,21 @@ function makeStyles(colors: Palette) {
       backgroundColor: 'rgba(255,255,255,0.96)',
     },
     moodBubbleText: { fontSize: 12.5, lineHeight: 17, color: '#3a3c4d' },
+    // A small chip in the corner, so it doesn't sit on the yard's plant.
     treatButton: {
       position: 'absolute',
       right: 8,
       bottom: 8,
-      width: 48,
-      height: 48,
-      borderRadius: 24,
+      minHeight: 30,
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      borderRadius: 15,
       backgroundColor: 'rgba(255,255,255,0.92)',
     },
     treatButtonDone: { backgroundColor: 'rgba(255,255,255,0.85)' },
-    treatButtonText: { fontFamily: font.headingSemibold, fontSize: 10, color: '#8a5a22', marginTop: 1 },
+    treatButtonText: { fontFamily: font.headingSemibold, fontSize: 13, color: '#8a5a22' },
     sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
     sheet: { maxHeight: '86%', backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 16 },
     sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 10 },
@@ -1899,20 +1995,6 @@ function makeStyles(colors: Palette) {
     topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
     nameRowSmall: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
     nameSmall: { fontFamily: font.headingSemibold, fontSize: 22, color: colors.text },
-    // The pencil on your avatar in the top bar.
-    avatarEdit: {
-      position: 'absolute',
-      right: -3,
-      top: -3,
-      width: 15,
-      height: 15,
-      borderRadius: 8,
-      backgroundColor: colors.accent,
-      borderWidth: 1.5,
-      borderColor: colors.bg,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     bonesPill: {
       marginLeft: 'auto',
       flexDirection: 'row',

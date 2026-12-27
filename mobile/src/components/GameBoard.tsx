@@ -1,3 +1,4 @@
+import { getFootballBoard } from '../challenges/footballApi';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { TrophyIcon } from 'phosphor-react-native';
@@ -25,7 +26,7 @@ import { getRangeBoard } from '../range/rangeApi';
 // game's card on the challenge page (its own read: Top, Friends, Your club,
 // or Hound Range's Bays), so you never leave the game to see it.
 
-export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway' | 'nets' | 'threept' | 'dunk' | 'craps';
+export type GameBoardKind = 'lanes' | 'pinball' | 'range' | 'putt' | 'ramp' | 'breakaway' | 'nets' | 'threept' | 'dunk' | 'craps' | 'football';
 
 interface Row {
   key: string;
@@ -117,6 +118,14 @@ async function load(kind: GameBoardKind, challengeId: string, tab: string): Prom
         empty: 'No games yet.',
       };
     }
+    case 'football': {
+      const b = await getFootballBoard(challengeId, t);
+      return {
+        rows: withMe(b.rows, b.me).map((r) => ({ key: r.userId, pos: r.pos, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, frameId: r.frameId, backgroundId: r.backgroundId, sub: r.today ? `today ${n(r.today)}` : '', total: n(r.total), isMe: r.isMe })),
+        note: playing(b.players, 'playing'),
+        empty: 'No tries yet.',
+      };
+    }
     case 'breakaway': {
       const b = await getBkBoard(challengeId, t);
       return {
@@ -152,7 +161,7 @@ async function load(kind: GameBoardKind, challengeId: string, tab: string): Prom
     case 'craps': {
       const b = await getCrapsBoard(challengeId, t);
       const won = (v: number) => `${v >= 0 ? '+' : '−'}${n(Math.abs(v))}`;
-      const rows = b.rows.map((r) => ({ key: r.userId, pos: r.pos || null, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, country: r.country, sub: `${n(r.rolls)} rolls`, total: won(r.net), isMe: r.isMe }));
+      const rows = b.rows.map((r) => ({ key: r.userId, pos: r.pos || null, tied: r.tied, name: r.name, initials: r.initials, iconId: r.iconId, country: r.country, sub: r.rolls > 0 ? `${n(r.rolls)} rolls` : 'No rolls yet', total: r.rolls > 0 ? won(r.net) : '–', isMe: r.isMe }));
       if (b.me && !rows.some((r) => r.isMe)) rows.push({ key: 'me', pos: b.me.pos || null, tied: b.me.tied, name: 'You', initials: '', iconId: null, country: null, sub: `${n(b.me.rolls)} rolls`, total: won(b.me.net), isMe: true });
       return { rows, note: playing(b.players, 'rolling'), empty: 'No rolls yet.' };
     }

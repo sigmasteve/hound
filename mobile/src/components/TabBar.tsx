@@ -5,11 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { GameControllerIcon, HouseIcon, PawPrintIcon, SneakerMoveIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { getClubsBadge, onClubsBadgeChanged } from '../clubs/clubsApi';
+import { joinableCount, loadJoinable, noteJoin, onJoinableChanged, peekJoinable } from '../games/joinable';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { tabColor } from '../tabs/tabColors';
 import { setTabRect } from '../tabs/tabRects';
 import type { MainTab } from '../navigation/types';
+import { useUnreadChats } from '../together/chatBadge';
+import { useCommunityNew, useGlobalNew } from '../games/communityNew';
 import { useAuth } from '../auth/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 
@@ -27,7 +30,11 @@ const TABS: { id: MainTab; label: string; Icon: React.ComponentType<any> }[] = [
 // Clubs, Community, Pack) and Hound. Each in the colour of what it's for
 // (tabs/tabColors.ts), its icon filled and a dot under it when it's the one
 // showing. Together carries the clubs badge (0185, 0306, 0407): new club
-// challenges, community challenges and public clubs.
+// challenges, community challenges and public clubs. Games carries what you
+// could join (Dec 2026): invites and games in your clubs, and new community
+// challenges (0434: they live in Games → Join). Together also counts
+// unread chat messages (0433; Steve, Dec 2026: "When chats are present, we need
+// an additional flag/count on the Together icon"), added to the clubs badge.
 export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: MainTab) => void }) {
   const { user } = useAuth();
   const { colors, mode } = useTheme();
@@ -48,14 +55,40 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
   useEffect(() => {
     refreshClubs();
   }, [active, refreshClubs]);
+
+  // The Games count (Dec 2026, Inv2): invites and new games in your clubs you
+  // could join, until each is joined or declined (games/joinable.ts). Read
+  // with the clubs badge; any screen that answers one updates it at once.
+  const [joinable, setJoinable] = useState(joinableCount(peekJoinable()));
+  useEffect(() => onJoinableChanged((j) => setJoinable(joinableCount(j))), []);
+  const refreshJoinable = useCallback(() => {
+    if (!isSupabaseConfigured || !user?.id) return;
+    loadJoinable().catch(() => {});
+  }, [user?.id]);
+  useFocusEffect(refreshJoinable);
+  useEffect(() => {
+    refreshJoinable();
+  }, [active, refreshJoinable]);
   // Opening Community challenges clears its new ones (0306).
   useEffect(() => onClubsBadgeChanged(refreshClubs), [refreshClubs]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') refreshClubs();
+      if (st === 'active') {
+        refreshClubs();
+        refreshJoinable();
+      }
     });
     return () => sub.remove();
-  }, [refreshClubs]);
+  }, [refreshClubs, refreshJoinable]);
+
+  // Unread chats (together/chatBadge.ts), kept fresh there.
+  const chatsUnread = useUnreadChats();
+  // New community challenges (0434): they live in Games → Join now.
+  const communityNew = useCommunityNew();
+  // New Globals you could join (0481), the same way.
+  const globalNew = useGlobalNew();
+  const gamesN = joinable + communityNew + globalNew;
+  const togetherN = clubsNew + chatsUnread;
 
   // Where each tab is in the window, for the five tabs' What's new tour.
   const refs = useRef<Partial<Record<MainTab, View | null>>>({});
@@ -82,17 +115,22 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
                 refs.current[id] = el as unknown as View | null;
               }}
               onLayout={() => measure(id)}
-              onPress={() => onSelect(id)}
+              onPress={() => {
+                if (id === 'games' && gamesN > 0 && active !== 'games') noteJoin('games', 'badge');
+                onSelect(id);
+              }}
               style={styles.item}
               accessibilityRole="tab"
-              accessibilityLabel={id === 'together' && clubsNew > 0 ? `${label}, ${clubsNew} new` : label}
+              accessibilityLabel={
+                id === 'together' && togetherN > 0 ? `${label}, ${chatsUnread > 0 ? `${chatsUnread} unread messages` : `${clubsNew} new`}` : id === 'games' && gamesN > 0 ? `${label}, ${gamesN} to join` : label
+              }
               accessibilityState={{ selected: on }}
             >
               <View>
                 <Icon size={23} color={on ? c : withAlpha(c, 0.75)} weight={on ? 'fill' : 'regular'} />
-                {id === 'together' && clubsNew > 0 && (
+                {((id === 'together' && togetherN > 0) || (id === 'games' && gamesN > 0)) && (
                   <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{clubsNew > 9 ? '9+' : clubsNew}</Text>
+                    <Text style={styles.badgeText}>{badgeText(id === 'games' ? gamesN : togetherN)}</Text>
                   </View>
                 )}
               </View>
@@ -107,6 +145,8 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
     </SafeAreaView>
   );
 }
+
+const badgeText = (n: number) => (n > 9 ? '9+' : String(n));
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({

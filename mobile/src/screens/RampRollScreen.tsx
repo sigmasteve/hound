@@ -165,7 +165,7 @@ export function RampRollScreen({ challengeId, onBack, onOpenPrizes }: { challeng
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       setS(await getRampState(challengeId, steps));
     } catch (e) {

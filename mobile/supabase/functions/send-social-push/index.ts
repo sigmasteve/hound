@@ -34,6 +34,8 @@
 //                 up!" — to the pack members in to_users, titled with the
 //                 Pack Activities' name; {name} is the sender's name
 //   'move'        Move together (0275): an invite, a join, everyone done.
+//   'social_comment'  "Sam commented on your run: ..." (0433)
+//   'chat'        a chat message (0433): to the chat's members in to_users
 //   'fasting'     Fasting (0261_fasting.sql): a cheer, a pack fast invite,
 //                 a join, a pack note, "everyone made it" — to to_users,
 //                 titled Fasting; {name} is the sender's name (no sender
@@ -68,7 +70,10 @@ type Kind =
   | 'pack_fun'
   | 'fasting'
   | 'move'
-  | 'global_added';
+  | 'global_added'
+  | 'social_comment'
+  | 'chat'
+  | 'game_call';
 
 interface RequestBody {
   kind: Kind;
@@ -99,6 +104,16 @@ interface RequestBody {
   // pack_fun
   pack_id?: string;
   pack_name?: string;
+  // social_comment (0433): the feed item commented on
+  item?: string;
+  // chat (0433)
+  chat_id?: string;
+  chat_name?: string | null;
+  // game_call (0510): flag | crates | play, the call's id, and the caller's
+  // name as the friend sees it (board_name)
+  game?: string;
+  call_id?: string;
+  name?: string;
 }
 
 interface ProfileRow {
@@ -121,6 +136,13 @@ function displayName(p: { name: string; username: string | null; use_username: b
   return p.use_username && p.username ? p.username : p.name;
 }
 
+// Pushes from one person to a friend that the default first friend only gets
+// from real friends (0480's social_held_recipients).
+const HELD_KINDS = new Set([
+  'nudge', 'reaction', 'yard_pawprint', 'yard_treat', 'gift', 'trash_talk',
+  'bounty_posted', 'journey_finished', 'club_invite', 'social_comment', 'game_call',
+]);
+
 Deno.serve(async (req) => {
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -131,6 +153,22 @@ Deno.serve(async (req) => {
   }
 
   const body = (await req.json()) as RequestBody;
+  // The default first friend (0480): an automatic friend's pings, invites and
+  // posts don't reach them until they've started something with that person
+  // or marked them a real friend. Chats are gated as they're opened instead.
+  if (body?.from_user && HELD_KINDS.has(body.kind)) {
+    const ids = [body.to_user, ...(body.to_users ?? [])].filter((x): x is string => typeof x === 'string');
+    if (ids.length > 0) {
+      const { data: held, error } = await supabase.rpc('social_held_recipients', { p_from: body.from_user, p_to: ids });
+      if (!error && Array.isArray(held) && held.length > 0) {
+        const drop = new Set(held as string[]);
+        if (body.to_user && drop.has(body.to_user)) {
+          return new Response(JSON.stringify({ sent: false, reason: 'Held for the default friend' }));
+        }
+        if (body.to_users) body.to_users = body.to_users.filter((id) => !drop.has(id));
+      }
+    }
+  }
   if (body?.kind === 'trash_talk') return trashTalk(supabase, body);
   if (body?.kind === 'bounty_posted') return bountyPosted(supabase, body);
   if (body?.kind === 'journey_finished') return journeyFinished(supabase, body);
@@ -138,6 +176,9 @@ Deno.serve(async (req) => {
   if (body?.kind === 'club_invite') return clubInvite(supabase, body);
   if (body?.kind === 'club_closed') return clubClosed(supabase, body);
   if (body?.kind === 'pack_fun') return packFun(supabase, body);
+  if (body?.kind === 'social_comment') return socialComment(supabase, body);
+  if (body?.kind === 'chat') return chat(supabase, body);
+  if (body?.kind === 'game_call') return gameCall(supabase, body);
   if (body?.kind === 'fasting') return fasting(supabase, body);
   if (body?.kind === 'move') return move(supabase, body);
   if (body?.kind === 'global_added') return globalAdded(supabase, body);
@@ -335,6 +376,94 @@ async function clubClosed(supabase: SupabaseClient, body: RequestBody): Promise<
     data: { type: 'club_closed', clubId: body.club_id },
     username: true,
   });
+}
+
+// A comment on your recording or news (0433). Opens the Friends feed at it.
+async function socialComment(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
+  const message = (body.message ?? '').trim();
+  if (!message || !body.item) {
+    return new Response(JSON.stringify({ error: 'Missing or invalid fields' }), { status: 400 });
+  }
+  return toFriends(supabase, body, (name) => message.replaceAll('{name}', name), {
+    title: 'Together',
+    data: { type: 'social_comment', item: body.item },
+    username: true,
+  });
+}
+
+// A chat message (0433). The RPC already left out anyone muted, blocked or
+// with chat pushes off (their own switch, not the social one), and at most
+// one a chat every 2 minutes. A group or club chat is titled with its name.
+async function chat(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
+  const text = (body.message ?? '').trim();
+  const toUsers = (body.to_users ?? []).filter((id) => typeof id === 'string');
+  if (!text || !body.chat_id || !body.from_user || toUsers.length === 0) {
+    return new Response(JSON.stringify({ error: 'Missing or invalid fields' }), { status: 400 });
+  }
+  const [{ data: sender }, { data: tokenRows }] = await Promise.all([
+    supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', body.from_user).single<ProfileRow>(),
+    supabase.from('device_push_tokens').select('user_id, expo_push_token').in('user_id', toUsers),
+  ]);
+  if (!sender) return new Response(JSON.stringify({ sent: false, reason: 'Profile not found' }), { status: 404 });
+  const name = sender.username ?? displayName(sender);
+  const title = body.chat_name ? body.chat_name : name;
+  const line = body.chat_name ? `${name}: ${text}` : text;
+  const data = { type: 'chat', chatId: body.chat_id };
+  const messages = ((tokenRows ?? []) as { user_id: string; expo_push_token: string }[])
+    .map((t) => ({ to: t.expo_push_token, title, body: line, sound: 'default', data }));
+  for (let i = 0; i < messages.length; i += 100) {
+    await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(messages.slice(i, i + 100)),
+    }).catch(() => {});
+  }
+  return new Response(JSON.stringify({ sent: messages.length > 0, recipients: messages.length }));
+}
+
+// A friend calling you into Hound Legends (0510). hg_call already checked the
+// friendship, both switches, the limits and the friend's clock; the switches
+// are read again here in case one changed since. A tap opens the game
+// (notificationTaps.ts, legends/openLegends.ts).
+const GAME_CALL_LINES: Record<string, (name: string) => string> = {
+  flag: (name) => `${name} wants to play capture the flag`,
+  crates: (name) => `${name} wants to raid with you`,
+  play: (name) => `${name} is in the valley. Come play`,
+};
+
+async function gameCall(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
+  const line = GAME_CALL_LINES[body.game ?? ''];
+  if (!line || !body.from_user || !body.to_user || !body.call_id) {
+    return new Response(JSON.stringify({ error: 'Missing or invalid fields' }), { status: 400 });
+  }
+  const [{ data: recipient }, { data: tokenRows }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('alert_social_push_enabled, alert_game_call_push_enabled')
+      .eq('id', body.to_user)
+      .single<{ alert_social_push_enabled: boolean; alert_game_call_push_enabled: boolean }>(),
+    supabase.from('device_push_tokens').select('expo_push_token').eq('user_id', body.to_user),
+  ]);
+  if (!recipient?.alert_social_push_enabled || !recipient?.alert_game_call_push_enabled) {
+    return new Response(JSON.stringify({ sent: false, reason: 'Turned off by the recipient' }));
+  }
+  const name = (body.name ?? '').trim() || 'A friend';
+  const data = { type: 'game_call', callId: body.call_id, game: body.game, fromUserId: body.from_user };
+  const messages = ((tokenRows ?? []) as { expo_push_token: string }[]).map((t) => ({
+    to: t.expo_push_token,
+    title: 'Hound Legends',
+    body: line(name),
+    sound: 'default',
+    data,
+  }));
+  if (messages.length > 0) {
+    await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(messages),
+    }).catch(() => {});
+  }
+  return new Response(JSON.stringify({ sent: messages.length > 0, recipients: messages.length }));
 }
 
 // A Pack Activity message. Opens the Pack Activity.

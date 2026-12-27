@@ -85,6 +85,8 @@ export interface BullseyeRow {
   arrows: number;
   bestEnd: number;
   robinHoods: number;
+  // False for someone who's joined but not played yet (0436): no place.
+  played: boolean;
   me: boolean;
 }
 
@@ -234,6 +236,7 @@ export function toBullseyeGame(d: any): BullseyeGame {
       arrows: num(r.arrows),
       bestEnd: num(r.bestEnd),
       robinHoods: num(r.robinHoods),
+      played: r.played !== false,
       me: !!r.me,
     })),
     feed: ((d?.feed ?? []) as any[]).map((f) => ({

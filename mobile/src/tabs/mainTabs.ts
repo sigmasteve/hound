@@ -7,6 +7,8 @@ export interface TabTarget {
   tab: MainTab;
   move?: MoveSide;
   together?: TogetherPart;
+  // Games → Join on this chip (community challenges live there, 0434).
+  join?: 'community';
 }
 
 export function tabTarget(t: MainTabParam): TabTarget {
@@ -20,9 +22,13 @@ export function tabTarget(t: MainTabParam): TabTarget {
       return { tab: 'move', move: 'fast' };
     case 'friends':
     case 'clubs':
-    case 'community':
-    case 'pack':
+    case 'meetups':
       return { tab: 'together', together: t };
+    // Older names (0434): Pack is Meet ups; community challenges are Games'.
+    case 'pack':
+      return { tab: 'together', together: 'meetups' };
+    case 'community':
+      return { tab: 'games', join: 'community' };
     case 'move':
       return { tab: 'move' };
     default:
@@ -31,7 +37,7 @@ export function tabTarget(t: MainTabParam): TabTarget {
 }
 
 // Time in Hound (0310) names each area; the tabs with sides name the side,
-// so Admin's card shows Move and Fast, and Together's four, apart.
+// so Admin's card shows Move and Fast, and Together's three, apart.
 export function tabArea(tab: MainTab, move: MoveSide, together: TogetherPart): string {
   switch (tab) {
     case 'home':
@@ -41,7 +47,7 @@ export function tabArea(tab: MainTab, move: MoveSide, together: TogetherPart): s
     case 'games':
       return 'Games';
     case 'together':
-      return `Together · ${together === 'pack' ? 'Pack' : together[0].toUpperCase() + together.slice(1)}`;
+      return `Together · ${together === 'meetups' ? 'Meet ups' : together[0].toUpperCase() + together.slice(1)}`;
     case 'hound':
       return 'Hound';
   }

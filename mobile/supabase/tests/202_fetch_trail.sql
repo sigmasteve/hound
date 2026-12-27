@@ -4,6 +4,8 @@ select plan(24);
 
 -- The day's first-run Bones (0414) would change the balances counted here.
 update public.daily_play_config set enabled = false where id;
+-- The gear from any 5,000 Move points (0466) would change the counts here; 323 tests it.
+update public.fetch_config set any_per = 0 where id;
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset

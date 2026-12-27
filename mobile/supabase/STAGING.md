@@ -130,7 +130,7 @@ Until production's migration history is recorded (below), it stays manual, in th
 2. Run the release checklist on staging.
 3. Run the new migration files in production's SQL Editor, in number order.
 4. Deploy the changed edge functions to production.
-5. Publish the update with `npm run update:production -- --message "What changed"` (from `mobile/`). It builds into its own folder and stops before uploading if the code points at staging's database. Don't use a bare `eas update`: it shares `dist/` with the staging publish, and on 17 Oct 2026 that sent staging's address to every production phone.
+5. Publish the update with `npm run update:production -- --message "What changed"` (from `mobile/`). It builds into its own folder and stops before uploading if the code points at staging's database. Away from a fast connection (each bundle is about 22 MB, and the upload gives up after 3 minutes without a file finishing), run it from GitHub instead: Actions → Publish update → Run workflow, pick production or staging and say what changed; it runs the same script on master with the `EXPO_TOKEN` secret. Don't use a bare `eas update`: it shares `dist/` with the staging publish, and on 17 Oct 2026 that sent staging's address to every production phone.
 
 ### A new native build, and moving everyone onto it
 

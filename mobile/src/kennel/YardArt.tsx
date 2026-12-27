@@ -49,7 +49,7 @@ const HOUND_AT: Record<'zoomies' | 'house' | 'bed' | 'bowl', { x: number; y: num
   bowl: { x: 318, y: 266 },
 };
 const HOUND_SIZE = [92, 100, 108, 116, 124];
-const GUEST_AT = { x: 358, y: 264 };
+export const GUEST_AT = { x: 358, y: 264 };
 // The garden bed's middle, on the ground between the house and the trophies.
 const GARDEN_AT = { x: 306, y: 228 };
 
@@ -72,12 +72,13 @@ export function yardSeason(d: Date = new Date()): YardSeason {
 
 export function yardTime(d: Date = new Date()): YardTime {
   const h = d.getHours();
-  if (h >= 21 || h < 6) return 'night';
+  // Bedtime at 8, as on Today's yard (yardTimeNow).
+  if (h >= 20 || h < 6) return 'night';
   if (h >= 18 || h < 7) return 'evening';
   return 'day';
 }
 
-const SKY: Record<YardTime, [string, string]> = {
+export const SKY: Record<YardTime, [string, string]> = {
   day: ['#8fc3f0', '#f6d7a8'],
   evening: ['#3d4a8f', '#f0a77a'],
   night: ['#151a3d', '#4a3f7a'],
@@ -92,6 +93,11 @@ const SNOW: Record<YardTime, [string, string]> = {
   evening: ['#c9d3e6', '#b7c2d8'],
   night: ['#4a5272', '#3f4663'],
 };
+// The lawn's colour where a picture runs on past the yard's front (Today's
+// yard in 2D): grass, or snow in winter.
+export function yardLawn(time: YardTime, season: YardSeason = yardSeason()): string {
+  return (season === 'winter' ? SNOW : GRASS)[time][0];
+}
 const FENCE: Record<YardTime, [string, string]> = {
   day: ['#e9dcc4', '#cdbb99'],
   evening: ['#c9b9a4', '#ab9a80'],
@@ -162,7 +168,11 @@ export function YardScene({
   mud,
   fresh,
   bathN,
+  sunInset,
 }: {
+  // How far in from the right the sun or moon sits, in world units (52):
+  // Today's 2D yard moves it in clear of the card's corner.
+  sunInset?: number;
   // Bath day (0169): muddy after a long walk, or fresh from a bath. Each
   // time bathN goes up, the hound has a bath in a tub, with bubbles.
   mud?: boolean;
@@ -637,7 +647,7 @@ export function YardScene({
           </LinearGradient>
         </Defs>
         <Rect x={left} y={top} width={W} height={GROUND_Y - top + 4} fill="url(#yardSky)" />
-        <SkyThings time={t} left={left} top={top} width={W} />
+        <SkyThings time={t} left={left} top={top} width={W} inset={sunInset} />
 
         {place('tree')}
         <Fence time={t} left={left} width={W} />
@@ -1076,8 +1086,8 @@ function Pumpkin({ x, s }: { x: number; s: number }) {
   );
 }
 
-function SkyThings({ time, left, top, width }: { time: YardTime; left: number; top: number; width: number }) {
-  const sx = left + width - 52;
+function SkyThings({ time, left, top, width, inset = 52 }: { time: YardTime; left: number; top: number; width: number; inset?: number }) {
+  const sx = left + width - inset;
   const sy = top + 40;
   if (time === 'night') {
     const stars = [
