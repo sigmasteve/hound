@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha } from '../theme/tokens';
@@ -741,6 +741,17 @@ function Ring({ frac, color, track, streak, ink }: { frac: number; color: string
             {streak}
           </SvgText>
         </>
+      ) : frac >= 1 ? (
+        // Done: a tick, as Classic's Your day rings have (Steve, Dec 2026:
+        // "What happened to the check box in the rings").
+        <Path
+          d={`M${s * 0.32} ${s * 0.52} L${s * 0.45} ${s * 0.65} L${s * 0.69} ${s * 0.38}`}
+          stroke={color}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
       ) : null}
     </Svg>
   );
