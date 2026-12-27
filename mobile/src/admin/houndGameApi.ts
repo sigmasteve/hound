@@ -392,6 +392,8 @@ export interface HoundGameValley {
   points7d: Record<string, number>;
   // Battle points (0499); battlePts null: the server doesn't have 0499 yet.
   battlePts: number | null;
+  // Bigger Valley XP (0512) is on: battle points are retired for its amounts.
+  big: boolean;
   battleCap: number;
   battleAfter: number;
   // Levels reached with battle points send Hound XP.
@@ -425,6 +427,7 @@ export async function getHoundGameValley(): Promise<HoundGameValley | null> {
     peopleSent7d: d.people_sent_7d ?? 0,
     points7d: d.points_7d ?? {},
     battlePts: d.battle_pts ?? null,
+    big: !!d.big_xp,
     battleCap: d.battle_cap ?? 0,
     battleAfter: d.battle_after ?? 0,
     battleXp: d.battle_xp !== false,
