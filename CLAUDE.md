@@ -1846,6 +1846,20 @@ real rings survive a re-toggle and an ended visit keeps all of its. The reward i
 the game's own: Hound pays nothing (`HoundGameBossSection`,
 `admin_hg_boss_overview`, `admin_hg_set_boss`).
 
+Versions (0508; the game's project, Dec 2026, Steve there: "Version list and a
+message", no lock; hound-game PR 95): the game sends hg_hello's `p_version` as
+"1.0.0 android 2026-12-26T21:04Z" (version, ios / ipad / android, when its code
+was published), kept in `game.players.version`; anything else (the old fixed
+"0.1.0") is Not known yet (`hg_version_parts`, which sorts versions as numbers).
+`game.version_config` (the game's own, never app_version_gate) is the version
+that's out and an iPhone and an Android link (https:// or itms-beta://), and
+hg_hello answers `newest` { version, ios, android } (null while the version is
+blank); the phone compares versions itself and shows nothing without a link for
+its kind. Admin → Hound Game → Versions (`HoundGameVersionsSection`,
+`admin_hg_versions_overview`, `admin_hg_set_versions`): everyone by version,
+oldest first, each opening their Admin page, then Not known yet, then the
+setting with how many would see the message.
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:

@@ -2337,7 +2337,7 @@ export function AdminScreen({
                 )}
                 {/* The hound game, the separate app: its own subtab, the card open
                     (players, Paw Coins, levels). Search finds it by SEARCH_PLACES. */}
-                {!searching && overviewTab === 'hgame' && <HoundGameAdminCard />}
+                {!searching && overviewTab === 'hgame' && <HoundGameAdminCard onOpenUser={onOpenUser} />}
               </>
             )}
 

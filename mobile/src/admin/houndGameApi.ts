@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { rowToSummary, type AdminUserRow, type AdminUserSummary } from './adminApi';
 
 // The hound game's numbers and levels for Admin (0486_hound_game.sql, 0487's Free play). The
 // game itself is another app (sigmasteve/hound-game).
@@ -582,4 +583,59 @@ export async function newHoundGameBossVisit(p: {
   });
   if (error) throw new Error(error.message);
   return String(data?.made ?? '');
+}
+
+// Versions (0508): who's on which version of the game, and the newest one's
+// links, which hg_hello hands the phones behind it.
+export type HoundGamePhone = 'ios' | 'ipad' | 'android';
+export interface HoundGameVersionPerson extends AdminUserSummary {
+  phone: HoundGamePhone | null;
+  // When the code it runs was published, as the game sent it.
+  published: string | null;
+  lastAt: string;
+}
+export interface HoundGameVersions {
+  newest: { version: string | null; ios: string | null; android: string | null; updatedAt: string | null };
+  players: number;
+  // null while no version is set.
+  onNewest: number | null;
+  wouldSee: number;
+  versions: { version: string; people: HoundGameVersionPerson[] }[];
+  unknown: HoundGameVersionPerson[];
+}
+
+const versionPerson = (r: AdminUserRow & { phone?: string | null; published?: string | null; last_at: string }): HoundGameVersionPerson => ({
+  ...rowToSummary(r),
+  phone: r.phone === 'ios' || r.phone === 'ipad' || r.phone === 'android' ? r.phone : null,
+  published: r.published ?? null,
+  lastAt: r.last_at,
+});
+
+const versionsOf = (d: any): HoundGameVersions => ({
+  newest: {
+    version: d.newest?.version ?? null,
+    ios: d.newest?.ios ?? null,
+    android: d.newest?.android ?? null,
+    updatedAt: d.newest?.updated_at ?? null,
+  },
+  players: Number(d.players ?? 0),
+  onNewest: d.on_newest == null ? null : Number(d.on_newest),
+  wouldSee: Number(d.would_see ?? 0),
+  versions: ((d.versions ?? []) as any[]).map((v) => ({ version: String(v.version), people: ((v.people ?? []) as any[]).map(versionPerson) })),
+  unknown: ((d.unknown ?? []) as any[]).map(versionPerson),
+});
+
+// null: the server doesn't have 0508 yet.
+export async function getHoundGameVersions(): Promise<HoundGameVersions | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_versions_overview');
+  if (error || !data) return null;
+  return versionsOf(data);
+}
+
+export async function setHoundGameVersions(v: { version: string; ios: string; android: string }): Promise<HoundGameVersions> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_set_versions', { p_version: v.version, p_ios: v.ios, p_android: v.android });
+  if (error) throw new Error(error.message);
+  return versionsOf(data);
 }
