@@ -706,3 +706,71 @@ export async function setHoundGameCalls(c: Partial<HoundGameCalls['config']>): P
   if (error) throw new Error(error.message);
   return callsOf(data);
 }
+
+// ── Game notifications (0513): Hound Legends' own pushes ──
+
+export interface HoundGamePushKind {
+  sent: number;
+  people: number;
+  tapped: number;
+}
+
+export interface HoundGamePushes {
+  config: { giftsEnabled: boolean; visitsEnabled: boolean; fromHour: number; toHour: number; playingMin: number };
+  phones: { people: number; ios: number; ipad: number; android: number };
+  call: HoundGamePushKind & { toHound: number };
+  gift: HoundGamePushKind;
+  boss: HoundGamePushKind;
+  switchedOff: { calls: number; gifts: number; visits: number };
+}
+
+const kindOf = (d: any): HoundGamePushKind => ({
+  sent: Number(d?.sent ?? 0),
+  people: Number(d?.people ?? 0),
+  tapped: Number(d?.tapped ?? 0),
+});
+
+const pushesOf = (d: any): HoundGamePushes => ({
+  config: {
+    giftsEnabled: d.config?.gifts_enabled !== false,
+    visitsEnabled: d.config?.visits_enabled !== false,
+    fromHour: Number(d.config?.from_hour ?? 9),
+    toHour: Number(d.config?.to_hour ?? 20),
+    playingMin: Number(d.config?.playing_min ?? 15),
+  },
+  phones: {
+    people: Number(d.phones?.people ?? 0),
+    ios: Number(d.phones?.ios ?? 0),
+    ipad: Number(d.phones?.ipad ?? 0),
+    android: Number(d.phones?.android ?? 0),
+  },
+  call: { ...kindOf(d.kinds?.call), toHound: Number(d.kinds?.call?.to_hound ?? 0) },
+  gift: kindOf(d.kinds?.gift),
+  boss: kindOf(d.kinds?.boss),
+  switchedOff: {
+    calls: Number(d.switched_off?.calls ?? 0),
+    gifts: Number(d.switched_off?.gifts ?? 0),
+    visits: Number(d.switched_off?.visits ?? 0),
+  },
+});
+
+// null: the server doesn't have 0513 yet.
+export async function getHoundGamePushes(): Promise<HoundGamePushes | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_push_overview');
+  if (error || !data) return null;
+  return pushesOf(data);
+}
+
+export async function setHoundGamePushes(c: Partial<HoundGamePushes['config']>): Promise<HoundGamePushes> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_set_push', {
+    p_gifts: c.giftsEnabled ?? null,
+    p_visits: c.visitsEnabled ?? null,
+    p_from_hour: c.fromHour ?? null,
+    p_to_hour: c.toHour ?? null,
+    p_playing_min: c.playingMin ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return pushesOf(data);
+}
