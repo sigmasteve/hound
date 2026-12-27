@@ -1912,6 +1912,25 @@ in a build) on `call/<game>?from=<id>` (the game's paths; "auth/" is its
 sign-in), and `note_game_call_tap` tells Admin where it went. Anything else in
 Hound that opens the game uses `openLegends`.
 
+The game's own notifications (0513; the game's project, Dec 2026, Steve there
+picked "Calls, gifts and Old Thunder" for the game's 1.2.0): the game registers
+its phones in `game.push_tokens` (`hg_push_on(token, platform, app)`,
+`hg_push_off`), never `device_push_tokens`, which every Hound push reads.
+`hg_call` sends to the game instead of Hound when the friend has a game token
+(`game.calls.via`; then only "Game invites from friends" decides), else as
+before. Two more, game phones only, each with an Admin switch on to start
+(`game.push_config`): `game_gift` ("Sky left something at your doghouse", a
+trigger on `game.left_at_home`; one a day, 9 AM to 8 PM, never while playing)
+and `game_boss` ("Old Thunder is in the valley", once a visit, testers only
+while the visit is). pg_cron `hound-game-pushes` (`hg_push_tick`) sends what
+waited. A person's switches: `hg_push_state` / `hg_push_set` (calls is
+the same switch as `hg_set_calls`; `on` false hides it all in the game); a call
+sounds `howl.wav` on the game's `calls` channel, the rest `default` on `valley`;
+taps `hg_push_tap`. The `send-game-push`
+Edge Function sends grouped by app (the game is its own Expo project) and drops
+DeviceNotRegistered tokens. Admin → Hound Game → Game notifications
+(`HoundGamePushesSection`, `admin_hg_push_overview`, `admin_hg_set_push`).
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:

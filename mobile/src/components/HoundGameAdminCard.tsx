@@ -11,6 +11,7 @@ import { HoundGameVersionsSection } from './HoundGameVersionsSection';
 import { HoundGameValleyXpSection } from './HoundGameValleyXpSection';
 import { HoundGameUsageSection } from './HoundGameUsageSection';
 import { HoundGameCallsSection } from './HoundGameCallsSection';
+import { HoundGamePushesSection } from './HoundGamePushesSection';
 import type { AdminUserSummary } from '../admin/adminApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
@@ -156,6 +157,7 @@ export function HoundGameAdminCard({
       </Card>
       <HoundGameVersionsSection onOpenUser={onOpenUser} />
       <HoundGameCallsSection />
+      <HoundGamePushesSection />
       <CoinsSection />
       <ShopSection />
       <LiveSection />
