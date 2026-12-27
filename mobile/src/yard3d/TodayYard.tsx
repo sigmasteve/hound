@@ -118,6 +118,9 @@ export interface TodayYardProps {
   // the Yard ... once the turn is done, it goes away").
   // `bonus`: the paper's read and the Bonus 5 is open, so it's back for that.
   paper?: { onOpen: () => void; bonus?: boolean } | null;
+  // Hound Legends' signpost by the back fence (0511), only for people who
+  // play the game on this kind of phone: a tap opens the game.
+  legends?: { onOpen: () => void } | null;
   // The Hound streak not kept yet, in the evening (0458, HS2): the action
   // after a request, before everything else.
   streakRisk?: { title: string; sub: string; label: string; onPress: () => void } | null;
@@ -277,9 +280,10 @@ export function TodayYard(p: TodayYardProps) {
       toys: p.toys ? { glow: p.toys.glow } : null,
       gift: p.gift ? { glow: p.gift.glow } : null,
       paper: p.paper ? { glow: true } : null,
+      legends: p.legends ? { glow: true } : null,
       global: featured ? { prop: featured.prop, name: featured.name, glow: featuredNew } : null,
     }),
-    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, !!p.gift, p.gift?.glow, !!p.paper, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.board?.place, p.board?.people, p.board?.total, p.board?.rows, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
+    [featured?.id, featured?.prop, featured?.name, featuredNew, !!p.stick, p.stick?.glow, !!p.pile, p.pile?.glow, !!p.toys, p.toys?.glow, !!p.gift, p.gift?.glow, !!p.paper, !!p.legends, life, p.name, p.look, p.outfit, kennelYard.house, kennelYard.garden, p.board?.place, p.board?.people, p.board?.total, p.board?.rows, p.leagueColor, p.turns, pair, plan, time, p.heart?.minutes, p.heart?.goal, p.water?.frac, teamColor],
   );
 
   // The labels follow the camera while it rests; hidden while it moves.
@@ -320,7 +324,7 @@ export function TodayYard(p: TodayYardProps) {
 
   const open = (key: YardKey) => {
     noteTodayYard(`tap_${key}`);
-    if (key !== 'day' && key !== 'stick' && key !== 'pile' && key !== 'toys' && key !== 'gift' && key !== 'paper') {
+    if (key !== 'day' && key !== 'stick' && key !== 'pile' && key !== 'toys' && key !== 'gift' && key !== 'paper' && key !== 'legends') {
       setPeek(key);
       peekUntil.current = Date.now() + PEEK_MS;
     }
@@ -336,6 +340,7 @@ export function TodayYard(p: TodayYardProps) {
     if (key === 'toys') return p.toys?.onOpen();
     if (key === 'gift') return p.gift?.onOpen();
     if (key === 'paper') return p.paper?.onOpen();
+    if (key === 'legends') return p.legends?.onOpen();
     // The featured Global: yours opens at once, else its sheet with Join.
     if (key === 'global') {
       if (!featured) return;

@@ -32,10 +32,10 @@ import type { YardProp } from './yardGlobals';
 // the window lit, the hound asleep). A tap is read with pick(); the screen puts
 // its labels where screenOf() says; focus() moves the camera to a thing.
 
-export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile' | 'toys' | 'global' | 'gift' | 'paper';
+export type YardKey = 'day' | 'board' | 'games' | 'hound' | 'pair' | 'train' | 'heart' | 'water' | 'team' | 'stick' | 'pile' | 'toys' | 'global' | 'gift' | 'paper' | 'legends';
 // The things with a label. The stick and the bone pile have none (Steve, Dec
 // 2026: "We don't need labels on it, because it will add too many words").
-export type LabelKey = Exclude<YardKey, 'day' | 'stick' | 'pile' | 'toys' | 'gift'>;
+export type LabelKey = Exclude<YardKey, 'day' | 'stick' | 'pile' | 'toys' | 'gift' | 'legends'>;
 export type YardTime = 'day' | 'evening' | 'night';
 
 export interface YardFacts {
@@ -84,6 +84,11 @@ export interface YardFacts {
   // game's short name (a yard sign shows it); a glow while it's new to you
   // (yours and never opened, or one you could join). null: none.
   global?: { prop: YardProp; name: string; glow: boolean } | null;
+  // Hound Legends (the separate game app): a mossy signpost by the back fence,
+  // LEGENDS pointing out of the yard, only for people who play it on this kind
+  // of phone (Steve, Dec 2026: "Today should stay uncluttered and only show
+  // Legends for those who have it"). No label, a soft glow. null: none.
+  legends?: { glow: boolean } | null;
 }
 
 // Where the camera rests, and where it goes for each thing.
@@ -112,6 +117,7 @@ const FOCUS: Record<YardKey, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   toys: REST,
   gift: REST,
   paper: REST,
+  legends: REST,
   global: { pos: new THREE.Vector3(GLOBAL_X - 2, 4.5, GLOBAL_Z + 8), look: new THREE.Vector3(GLOBAL_X, 1.4, GLOBAL_Z) },
 };
 // A tap on the hound while it sleeps: in close on the doghouse's door.
@@ -130,6 +136,10 @@ const GIFT_AT: [number, number, number] = [-6.0, 0, -3.4];
 // (Steve, Dec 2026: "I like the location of the newspaper because most people
 // don't use the heart today").
 const PAPER_AT: [number, number, number] = [-7.3, 0, 15.6];
+// Hound Legends' signpost: by the back fence, right of the Move Board at the
+// top of the driveway, past the garden bed and clear of the hound's spot by it;
+// the lawn on the left is where a pair streak's friend stands (Steve, Dec 2026).
+const LEGENDS_AT: [number, number, number] = [7.0, 0, -9.5];
 // The heart for Breathless minutes stands small on a stake at the lawn's
 // front left: there, not loud (Steve, Dec 2026: "Move the heart to the lower
 // left, since not everyone is going to use it. Make it present but not
@@ -282,6 +292,8 @@ export class YardWorld {
   private toysG = new THREE.Group();
   private toysGlow: THREE.ShaderMaterial;
   private paperG = new THREE.Group();
+  private legendsG = new THREE.Group();
+  private legendsGlow: THREE.ShaderMaterial;
   private paperGlow: THREE.ShaderMaterial;
   private giftG = new THREE.Group();
   private giftGlow: THREE.ShaderMaterial;
@@ -794,6 +806,74 @@ export class YardWorld {
     this.things.set('toys', this.toysG);
     this.root.add(this.toysG);
 
+    // Hound Legends' signpost: a post with two arrow planks, LEGENDS on the top
+    // one pointing left, out past the fence (Steve: "LEGENDS should be pointing
+    // towards outsides the yard"), moss on top and a few stones at its foot.
+    this.legendsGlow = glowMat();
+    {
+      const plankWood = std('#8a5a33', 0.95);
+      plankWood.map = tintTex(woodTint().map, 1, 0.5);
+      const postWood = std('#5e3b20', 1);
+      postWood.map = tintTex(barkTint().map, 1, 0.6);
+      const moss = std('#5f8a45', 1);
+      const moss2 = std('#79a85a', 1);
+      const plank = (len: number, h: number) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, -h / 2);
+        sh.lineTo(len - h * 0.6, -h / 2);
+        sh.lineTo(len, 0);
+        sh.lineTo(len - h * 0.6, h / 2);
+        sh.lineTo(0, h / 2);
+        sh.lineTo(0, -h / 2);
+        const g = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 });
+        g.translate(0, 0, -0.08);
+        return new THREE.Mesh(g, plankWood);
+      };
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, 4.6, 8), postWood);
+      post.position.y = 2.3;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.3, 8), postWood);
+      cap.position.y = 4.75;
+      const top = plank(3.4, 0.95);
+      top.rotation.y = Math.PI;
+      top.position.set(1.3, 3.75, 0.3);
+      const px = drawSign('LEGENDS', '#8a5a33', '#f4e6cc', true);
+      const word = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.62 * (px.w / px.h), 0.62),
+        new THREE.MeshBasicMaterial({ map: ledTexture(px), toneMapped: false }),
+      );
+      word.position.set(-0.15, 3.75, 0.47);
+      const low = plank(2.4, 0.75);
+      low.position.set(-1.0, 2.75, 0.3);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), moss2);
+      leaf.scale.set(1.3, 0.8, 0.3);
+      leaf.position.set(-0.05, 2.75, 0.44);
+      this.legendsG.add(disc(this.legendsGlow, 1.8, 1.4), post, cap, top, word, low, leaf);
+      const tufts: [number, number, number, number, THREE.Material][] = [
+        [-0.05, 4.3, 0.12, 0.3, moss], [0.18, 4.22, 0.05, 0.22, moss2], [1.0, 4.2, 0.35, 0.22, moss],
+        [0.15, 0.25, 0.15, 0.35, moss], [-0.25, 0.2, 0.05, 0.3, moss2],
+      ];
+      for (const [x, y, z, r, m] of tufts) {
+        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m);
+        b.position.set(x, y, z);
+        b.scale.y = 0.7;
+        this.legendsG.add(b);
+      }
+      const stone = std('#9a958a', 1);
+      for (const [x, z, r] of [[0.6, 0.3, 0.22], [-0.55, 0.4, 0.18], [0.2, -0.5, 0.2]]) {
+        const st = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), stone);
+        st.position.set(x, r * 0.5, z);
+        this.legendsG.add(st);
+      }
+      for (const o of [post, cap, top, low]) o.castShadow = true;
+    }
+    this.legendsG.position.set(...LEGENDS_AT);
+    this.legendsG.rotation.y = -0.15;
+    this.legendsG.scale.setScalar(1.3);
+    this.legendsG.userData.key = 'legends';
+    this.legendsG.visible = false;
+    this.things.set('legends', this.legendsG);
+    this.root.add(this.legendsG);
+
     // The Daily Sniff: a rolled newspaper with a red band, its masthead
     // showing, lying on the grass with a soft glow until it's read.
     this.paperGlow = glowMat();
@@ -885,6 +965,7 @@ export class YardWorld {
     pool(this.pileG, PILE_AT[0], PILE_AT[2], 1.6, 1.3);
     pool(this.toysG, TOYS_AT[0], TOYS_AT[2], 1.6, 1.3);
     pool(this.paperG, PAPER_AT[0], PAPER_AT[2], 1.8, 1.3);
+    pool(this.legendsG, LEGENDS_AT[0], LEGENDS_AT[2], 2.2, 1.7);
     pool(this.giftG, GIFT_AT[0], GIFT_AT[2], 1.8, 1.6);
     pool(this.heart, HEART_AT[0], HEART_AT[2], 1.4, 1.1);
     pool(this.shoes, 7.6, 4.3, 1.7, 1.5);
@@ -1006,6 +1087,7 @@ export class YardWorld {
     this.toysG.visible = !!f.toys;
     this.giftG.visible = !!f.gift;
     this.paperG.visible = !!f.paper;
+    this.legendsG.visible = !!f.legends;
     this.setGlobal(f.global ?? null);
     if (this.hound && !lifeOn) {
       // Still (less motion): at its spot, or in bed at night.
@@ -1098,6 +1180,7 @@ export class YardWorld {
     if (this.toysG.visible) objs.push(this.toysG);
     if (this.giftG.visible) objs.push(this.giftG);
     if (this.paperG.visible) objs.push(this.paperG);
+    if (this.legendsG.visible) objs.push(this.legendsG);
     if (this.globalProp && this.globalG.visible) objs.push(this.globalProp);
     const out: { left: number; top: number; w: number; h: number }[] = [];
     const box = new THREE.Box3();
@@ -1289,6 +1372,7 @@ export class YardWorld {
     this.toysGlow.uniforms.a.value = f?.toys?.glow ? soft : 0;
     this.giftGlow.uniforms.a.value = f?.gift?.glow ? soft : 0;
     this.paperGlow.uniforms.a.value = f?.paper?.glow ? soft : 0;
+    this.legendsGlow.uniforms.a.value = f?.legends?.glow ? soft * 0.7 : 0;
     this.giftLid.position.y = 1.18 + (f?.gift?.glow ? Math.max(0, Math.sin(this.t * 2.2)) * 0.08 : 0);
     this.globalGlow.uniforms.a.value = f?.global?.glow ? 0.5 + Math.sin(this.t * 2.6) * 0.25 : 0;
     for (const p of this.pools) p.m.visible = p.of.visible && f?.time === 'night';

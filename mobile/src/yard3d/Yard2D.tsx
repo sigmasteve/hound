@@ -128,6 +128,9 @@ const AT = {
   gift: { x: 252, y: 260 / 270 },
   train: { x: 204, y: 216 / 270 },
   global: { x: 302, y: 262 / 270 },
+  // Hound Legends' signpost (0511): at the back, between the board and the
+  // hoop, as the 3D yard has it by the back fence.
+  legends: { x: 262, y: 176 / 270 },
   hoop: { x: 348, y: 152 / 270 },
   ball: { x: 330, y: 158 / 270 },
 };
@@ -178,6 +181,7 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.pile) boxes.push(['pile', f.around(AT.pile.x, AT.pile.y, 22, 18, 22, 8)]);
     if (facts.toys) boxes.push(['toys', f.around(AT.toys.x, AT.toys.y, 18, 24, 18, 6)]);
     if (facts.paper) boxes.push(['paper', f.around(AT.paper.x, AT.paper.y, 22, 16, 22, 6)]);
+    if (facts.legends) boxes.push(['legends', f.around(AT.legends.x, AT.legends.y, 24, 50, 24, 6)]);
     if (facts.gift) boxes.push(['gift', f.around(AT.gift.x, AT.gift.y, 18, 30, 18, 6)]);
     if (facts.global) boxes.push(['global', f.around(AT.global.x, AT.global.y, 20, 40, 20, 6)]);
     if (facts.heart != null) boxes.push(['heart', f.around(AT.heart.x, AT.heart.y, 16, 44, 16, 4)]);
@@ -228,8 +232,9 @@ export function Yard2D({ w, h, facts, yard, hound, guestName, onWorld }: Yard2DP
     if (facts.toys) keep.push(f.around(AT.toys.x, AT.toys.y, 16, 22, 16, 2));
     if (facts.paper) keep.push(f.around(AT.paper.x, AT.paper.y, 20, 13, 20, 2));
     if (facts.gift) keep.push(f.around(AT.gift.x, AT.gift.y, 15, 28, 15, 2));
+    if (facts.legends) keep.push(f.around(AT.legends.x, AT.legends.y, 22, 46, 22, 2));
     return { boxes, anchors, keep };
-  }, [f, shown, mood, time, showPair, facts.stick, facts.pile, facts.toys, facts.gift, facts.paper, facts.heart, facts.train, facts.team, facts.global]);
+  }, [f, shown, mood, time, showPair, facts.stick, facts.pile, facts.toys, facts.gift, facts.paper, facts.legends, facts.heart, facts.train, facts.team, facts.global]);
 
   useEffect(() => {
     const surface: YardSurface = {
@@ -310,6 +315,7 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
   const pp = P(AT.paper);
   const tr = P(AT.train);
   const gl = P(AT.global);
+  const lg = P(AT.legends);
   const tm = P(AT.team);
   const night = time === 'night';
   const heartPath = (x: number, y: number) =>
@@ -415,6 +421,21 @@ function FrontLawn({ facts, hx, time }: { facts: YardFacts; hx: number; time: Ya
             <Path d={`M${pp.x - 6} ${pp.y - 9} H${pp.x + 6} M${pp.x - 6} ${pp.y - 6} H${pp.x + 4} M${pp.x - 6} ${pp.y - 3.5} H${pp.x + 6}`} stroke="#8a857a" strokeWidth={1} />
             <Rect x={pp.x + 9} y={pp.y - 12.5} width={3} height={12} fill="#d1423a" />
           </G>
+        </G>
+      ) : null}
+      {/* Hound Legends (0511): a mossy signpost, LEGENDS pointing left, out of the yard. */}
+      {facts.legends ? (
+        <G>
+          {facts.legends.glow && <Ellipse cx={lg.x} cy={lg.y - 2} rx={22} ry={6} fill="url(#yard2dGlow)" />}
+          <Rect x={lg.x - 1.8} y={lg.y - 44} width={3.6} height={44} fill="#5e3b20" stroke={INK} strokeWidth={1} />
+          <Path d={`M${lg.x - 22} ${lg.y - 36} l6 -6 h32 v12 h-32 z`} fill="#8a5a33" stroke={INK} strokeWidth={1.1} />
+          <SvgText x={lg.x - 1} y={lg.y - 33} fill="#f4e6cc" fontSize={6.5} fontWeight="bold" textAnchor="middle">
+            LEGENDS
+          </SvgText>
+          <Path d={`M${lg.x + 16} ${lg.y - 22} l-5 -5 h-22 v10 h22 z`} fill="#8a5a33" stroke={INK} strokeWidth={1.1} />
+          <Ellipse cx={lg.x - 1} cy={lg.y - 22} rx={3.2} ry={2} fill="#79a85a" />
+          <Ellipse cx={lg.x} cy={lg.y - 45} rx={4.5} ry={2.6} fill="#5f8a45" />
+          <Ellipse cx={lg.x - 1} cy={lg.y - 1.5} rx={6} ry={2.6} fill="#5f8a45" />
         </G>
       ) : null}
       {/* The year's gift (0453): lavender paper, a gold ribbon and bow. */}
