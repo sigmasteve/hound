@@ -7,17 +7,17 @@
 -- would get all of Hound's fitness messages. Nothing here changes a Hound push.
 --
 --   hg_push_on(p_token text, p_platform text, p_app text default null)
---       -> hg_push_prefs(). p_platform 'ios' | 'ipad' | 'android'. p_app is
+--       -> hg_push_state(). p_platform 'ios' | 'ipad' | 'android'. p_app is
 --       the game's own build id ('production', 'staging', ...), so tokens from
 --       two Expo projects are never sent in one request. Like
 --       claim_push_token: the token belongs to whoever is signed in now.
 --   hg_push_off(p_token text) -> void. At sign-out, or when the phone's
 --       permission goes. Only the caller's own token.
---   hg_push_prefs() -> { registered, calls, gifts, visits,
---                        enabled: { calls, gifts, visits } }
+--   hg_push_state() -> { on, calls, gifts, visits }, all booleans. on false:
+--       every kind is off in Admin for this person, so the game hides it all.
 --       calls is the same switch as hg_set_calls and Hound's Settings ->
---       Notifications -> Game invites from friends. enabled is Admin's.
---   hg_set_push_prefs(p_calls, p_gifts, p_visits boolean) -> hg_push_prefs().
+--       Notifications -> Game invites from friends.
+--   hg_push_set(p_calls, p_gifts, p_visits boolean) -> hg_push_state().
 --       A null keeps that switch as it is.
 --   hg_push_tap(p_push uuid) -> void. A gift's or a visit's push was tapped
 --       (data.pushId); a call's tap is note_game_call_tap(callId, 'game'), as
@@ -39,6 +39,9 @@
 -- Each has an Admin switch, on to start (game.push_config). Test accounts and
 -- real ones never reach each other. No words a player typed, no "come back".
 -- pg_cron 'hound-game-pushes' every 15 minutes (hg_push_tick).
+--
+-- Sound: a call 'howl.wav' on the game's 'calls' channel, a gift or a visit
+-- 'default' on 'valley'.
 --
 -- send-game-push (an Edge Function) sends what Postgres hands it, grouped by
 -- app, and drops a token Expo answers DeviceNotRegistered
@@ -185,7 +188,9 @@ begin
   values (p_user, p_kind, p_ref, public.hg_local_now(p_user)::date, v_n)
   returning id into v_id;
   select jsonb_agg(jsonb_build_object(
-           'to', t.token, 'app', t.app, 'title', 'Hound Legends', 'body', p_body, 'sound', 'default',
+           'to', t.token, 'app', t.app, 'title', 'Hound Legends', 'body', p_body,
+           'sound', case when p_kind = 'call' then 'howl.wav' else 'default' end,
+           'channelId', case when p_kind = 'call' then 'calls' else 'valley' end,
            'data', coalesce(p_data, '{}'::jsonb) || jsonb_build_object('type', p_type, 'pushId', v_id)))
     into v_msgs
     from game.push_tokens t where t.user_id = p_user;
@@ -218,7 +223,7 @@ grant execute on function public.hg_push_drop_tokens(text[]) to service_role;
 
 -- ── The phone's side ──
 
-create or replace function public.hg_push_prefs()
+create or replace function public.hg_push_state()
 returns jsonb
 language plpgsql
 stable
@@ -233,18 +238,16 @@ begin
   end if;
   select * into c from game.push_config where id;
   return jsonb_build_object(
-    'registered', public.hg_has_game_push(me),
+    -- false: nothing to show (every kind is off in Admin for this person).
+    'on', c.gifts_enabled or c.visits_enabled
+          or coalesce((select k.enabled from game.call_config k where k.id), false) or public.hg_boss_tester(me),
     'calls', coalesce((select p.alert_game_call_push_enabled from public.profiles p where p.id = me), true),
     'gifts', coalesce((select x.gifts from game.push_prefs x where x.user_id = me), true),
-    'visits', coalesce((select x.visits from game.push_prefs x where x.user_id = me), true),
-    'enabled', jsonb_build_object(
-      'calls', coalesce((select k.enabled from game.call_config k where k.id), false) or public.hg_boss_tester(me),
-      'gifts', c.gifts_enabled,
-      'visits', c.visits_enabled));
+    'visits', coalesce((select x.visits from game.push_prefs x where x.user_id = me), true));
 end;
 $$;
-revoke execute on function public.hg_push_prefs() from public, anon;
-grant execute on function public.hg_push_prefs() to authenticated;
+revoke execute on function public.hg_push_state() from public, anon;
+grant execute on function public.hg_push_state() to authenticated;
 
 create or replace function public.hg_push_on(p_token text, p_platform text, p_app text default null)
 returns jsonb
@@ -275,7 +278,7 @@ begin
    where t.user_id = me
      and t.token not in (select x.token from game.push_tokens x where x.user_id = me
                           order by x.updated_at desc limit 10);
-  return public.hg_push_prefs();
+  return public.hg_push_state();
 end;
 $$;
 revoke execute on function public.hg_push_on(text, text, text) from public, anon;
@@ -296,7 +299,7 @@ $$;
 revoke execute on function public.hg_push_off(text) from public, anon;
 grant execute on function public.hg_push_off(text) to authenticated;
 
-create or replace function public.hg_set_push_prefs(p_calls boolean, p_gifts boolean, p_visits boolean)
+create or replace function public.hg_push_set(p_calls boolean, p_gifts boolean, p_visits boolean)
 returns jsonb
 language plpgsql
 security definer set search_path = public
@@ -316,11 +319,11 @@ begin
     on conflict (user_id) do update
       set gifts = coalesce(p_gifts, x.gifts), visits = coalesce(p_visits, x.visits), updated_at = now();
   end if;
-  return public.hg_push_prefs();
+  return public.hg_push_state();
 end;
 $$;
-revoke execute on function public.hg_set_push_prefs(boolean, boolean, boolean) from public, anon;
-grant execute on function public.hg_set_push_prefs(boolean, boolean, boolean) to authenticated;
+revoke execute on function public.hg_push_set(boolean, boolean, boolean) from public, anon;
+grant execute on function public.hg_push_set(boolean, boolean, boolean) to authenticated;
 
 create or replace function public.hg_push_tap(p_push uuid)
 returns void
@@ -685,9 +688,9 @@ grant execute on function public.admin_hg_set_push(boolean, boolean, int, int, i
 -- drop function public.hg_push_tick(); drop function public.hg_boss_push_due();
 -- drop function public.hg_on_left_at_home(); drop function public.hg_gift_push(uuid);
 -- drop function public.hg_call_line(text, text);
--- drop function public.hg_push_tap(uuid); drop function public.hg_set_push_prefs(boolean, boolean, boolean);
+-- drop function public.hg_push_tap(uuid); drop function public.hg_push_set(boolean, boolean, boolean);
 -- drop function public.hg_push_off(text); drop function public.hg_push_on(text, text, text);
--- drop function public.hg_push_prefs(); drop function public.hg_push_drop_tokens(text[]);
+-- drop function public.hg_push_state(); drop function public.hg_push_drop_tokens(text[]);
 -- drop function public.hg_push_send(uuid, text, text, text, text, jsonb);
 -- drop function public.hg_boss_name(text); drop function public.hg_playing(uuid);
 -- drop function public.hg_push_hours_ok(uuid); drop function public.hg_local_now(uuid);

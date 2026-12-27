@@ -1923,8 +1923,10 @@ before. Two more, game phones only, each with an Admin switch on to start
 trigger on `game.left_at_home`; one a day, 9 AM to 8 PM, never while playing)
 and `game_boss` ("Old Thunder is in the valley", once a visit, testers only
 while the visit is). pg_cron `hound-game-pushes` (`hg_push_tick`) sends what
-waited. A person's switches: `hg_push_prefs` / `hg_set_push_prefs` (calls is
-the same switch as `hg_set_calls`); taps `hg_push_tap`. The `send-game-push`
+waited. A person's switches: `hg_push_state` / `hg_push_set` (calls is
+the same switch as `hg_set_calls`; `on` false hides it all in the game); a call
+sounds `howl.wav` on the game's `calls` channel, the rest `default` on `valley`;
+taps `hg_push_tap`. The `send-game-push`
 Edge Function sends grouped by app (the game is its own Expo project) and drops
 DeviceNotRegistered tokens. Admin → Hound Game → Game notifications
 (`HoundGamePushesSection`, `admin_hg_push_overview`, `admin_hg_set_push`).

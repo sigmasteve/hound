@@ -32,11 +32,8 @@ select tests.sign_in(:'bob');
 set local role authenticated;
 select throws_ok($$select public.hg_push_on('nope', 'ios')$$, 'That is not a push token.', 'Only a push token');
 select throws_ok($$select public.hg_push_on('ExponentPushToken[bob]', 'watch')$$, 'A phone is ios, ipad or android.', 'Only the three kinds of phone');
-select is((public.hg_push_on('ExponentPushToken[bob]', 'ios') ->> 'registered')::boolean, true, 'Bob''s game phone is registered');
-select is(public.hg_push_prefs() - 'registered' - 'enabled',
-  '{"calls": true, "gifts": true, "visits": true}'::jsonb, 'Every switch starts on');
-select is(public.hg_push_prefs() -> 'enabled', '{"calls": false, "gifts": true, "visits": true}'::jsonb,
-  'Gifts and visits on in Admin to start; calls as 0510 left them (off)');
+select is(public.hg_push_on('ExponentPushToken[bob]', 'ios'),
+  '{"on": true, "calls": true, "gifts": true, "visits": true}'::jsonb, 'Bob''s game phone is registered; every switch starts on');
 reset role;
 select is((select count(*) from public.device_push_tokens where expo_push_token = 'ExponentPushToken[bob]')::int, 0,
   'A game token never goes in Hound''s table');
@@ -62,9 +59,9 @@ select is((select count(*) from game.push_tokens where token = 'ExponentPushToke
 select tests.sign_in(:'bob');
 set local role authenticated;
 select public.hg_push_on('ExponentPushToken[bob]', 'ios');
-select is(public.hg_set_push_prefs(null, false, null) - 'registered' - 'enabled',
+select is(public.hg_push_set(null, false, null) - 'on',
   '{"calls": true, "gifts": false, "visits": true}'::jsonb, 'A null keeps a switch');
-select public.hg_set_push_prefs(null, true, null);
+select public.hg_push_set(null, true, null);
 reset role;
 set local role authenticated;
 select throws_ok($$select public.hg_push_drop_tokens(array['x'])$$, '42501', null, 'Only send-game-push drops tokens');
@@ -165,5 +162,12 @@ select is((public.admin_hg_push_overview() -> 'kinds' -> 'gift' ->> 'tapped')::i
 select throws_ok($$select public.admin_hg_set_push(null, null, 20, 9, null)$$, 'Notifications end after they start.', 'Hours must make sense');
 select is((public.admin_hg_set_push(null, false, null, null, null) -> 'config' ->> 'visits_enabled')::boolean, false, 'Admin turns visits off');
 reset role;
+update game.push_config set gifts_enabled = false, visits_enabled = false where id;
+update game.call_config set enabled = false where id;
+select tests.sign_in(:'ann');
+set local role authenticated;
+select is((public.hg_push_state() ->> 'on')::boolean, false, 'Every kind off in Admin: the game hides it all');
+reset role;
+select ok(public.hg_has_game_push(:'bob'), 'Bob still has his game phone');
 
 select * from finish();
