@@ -37,6 +37,7 @@ import {
   type HoundGameLevel,
   type HoundGameOverview,
 } from '../admin/houndGameApi';
+import { LegendsOpensSection } from '../legends/LegendsOpensSection';
 
 // Admin → Overview → Games → The hound game (0486): the separate game that
 // signs in with a Hound account. Who plays it, who signed up there, and its
@@ -159,6 +160,7 @@ export function HoundGameAdminCard({
       <ValleySection />
       <HoundGameNeighborsSection />
       <HoundGameBossSection />
+      <LegendsOpensSection />
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Puzzles</Text>
         {data.levels.map((l) => (

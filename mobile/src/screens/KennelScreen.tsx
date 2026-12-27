@@ -19,10 +19,14 @@ import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ArrowLeftIcon, BoneIcon, CheckCircleIcon, GhostIcon,
-  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon, SquaresFourIcon, GridNineIcon } from 'phosphor-react-native';
+  LeafIcon, SnowflakeIcon, HeartIcon, CaretRightIcon, PawPrintIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, LockSimpleIcon, PersonSimpleRunIcon, SquaresFourIcon, GridNineIcon, SignpostIcon } from 'phosphor-react-native';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { useBonePileOpen } from '../bonePile/useBonePileOpen';
 import { usePupUpOpen } from '../pupUp/usePupUpOpen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { HAS_3D } from '../health/nativeBuild';
+import { noteLegendsSeen, useHoundLegends } from '../legends/useHoundLegends';
+import { LegendsSheet } from '../legends/LegendsSheet';
 import { useDailyPlayBones, waitingBones, type DailyPlayGame } from '../home/dailyPlayBones';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
@@ -141,6 +145,9 @@ const KENNEL_TABS: { id: KennelTab; label: string }[] = [
 // The places on the scene, in order: the Yard and the Park from day one,
 // the Porch and the Room as they open (kennel/unlocks.ts).
 type PlaceId = 'yard' | 'park' | 'porch' | 'room';
+// Hound Legends' tile (0511): the game's moss green, apart from the Kennel's own games.
+const MOSS_GREEN = '#4e7a48';
+const LEGENDS_TAPPED_KEY = 'hound.legends.kennelTapped';
 const PLACE_NAMES: Record<PlaceId, string> = { yard: 'Yard', park: 'Park', porch: 'Porch', room: 'Room' };
 const MOOD_WORD: Record<Kennel['mood'], string> = { happy: 'Happy', okay: 'Okay', hungry: 'Hungry', sleepy: 'Sleepy' };
 type WardrobeChip = 'holiday' | 'head' | 'neck' | 'face' | 'body' | 'feet' | 'coat' | 'breed' | 'look';
@@ -189,6 +196,30 @@ export function KennelScreen({
   const { open: fetchOpen } = useFetchTrailState();
   const boneOpen = useBonePileOpen();
   const pupOpen = usePupUpOpen();
+  // Hound Legends (0511): a tile for everyone at the end of the games row; it
+  // opens the game for people who play it here, else Moss's sheet. NEW until
+  // it's first tapped on this phone.
+  const legends = useHoundLegends();
+  const [legendsSheet, setLegendsSheet] = useState(false);
+  const [legendsNew, setLegendsNew] = useState(false);
+  useEffect(() => {
+    if (!HAS_3D) return;
+    noteLegendsSeen('kennel');
+    AsyncStorage.getItem(LEGENDS_TAPPED_KEY)
+      .then((v) => setLegendsNew(!v))
+      .catch(() => {});
+  }, []);
+  const openLegendsTile = () => {
+    if (legendsNew) {
+      setLegendsNew(false);
+      AsyncStorage.setItem(LEGENDS_TAPPED_KEY, '1').catch(() => {});
+    }
+    if (legends.playsHere) void legends.open('kennel');
+    else {
+      noteLegendsSeen('kennel');
+      setLegendsSheet(true);
+    }
+  };
   const [daily] = useDailyPlayBones();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currencyName = useCurrencyName();
@@ -317,10 +348,11 @@ export function KennelScreen({
   const level = levelProgressForXp(kennel.xpTotal).level;
   const rank = rankForLevel(level);
   // Your hound's games, in the row under the scene: the ones open to you.
-  const games: { id: DailyPlayGame; label: string; hint: string; Icon: typeof PersonSimpleRunIcon; onPress: () => void }[] = [];
+  const games: { id: DailyPlayGame | 'legends'; label: string; hint: string; Icon: typeof PersonSimpleRunIcon; onPress: () => void }[] = [];
   if (onOpenFetchTrail && fetchOpen) games.push({ id: 'fetch', label: 'Fetch Trail', hint: `take ${kennel.name} for a run`, Icon: PersonSimpleRunIcon, onPress: onOpenFetchTrail });
   if (onOpenBonePile && boneOpen) games.push({ id: 'bone', label: 'Bone Pile', hint: 'match the tiles with your friends', Icon: SquaresFourIcon, onPress: onOpenBonePile });
   if (onOpenPupUp && pupOpen) games.push({ id: 'pup', label: 'Pup Up', hint: 'merge the toys up to the Moon Hound', Icon: GridNineIcon, onPress: onOpenPupUp });
+  if (HAS_3D) games.push({ id: 'legends', label: 'Legends', hint: legends.playsHere ? 'open Hound Legends' : `${kennel.name}'s adventure with Moss`, Icon: SignpostIcon, onPress: openLegendsTile });
   // Just the one step ahead; the ladder sheet has the rest.
   const nextStep = stepsAfter(level, 1)[0] ?? null;
   // What's open at this level (kennel/unlocks.ts). Anyone already using
@@ -1263,20 +1295,26 @@ export function KennelScreen({
           {games.length > 0 && (
             <View style={styles.gameRow}>
               {games.map((g) => {
-                const bones = waitingBones(daily, g.id);
+                const bones = g.id === 'legends' ? 0 : waitingBones(daily, g.id);
+                const moss = g.id === 'legends';
                 const wide = games.length < 3;
                 return (
                   <Pressable
                     key={g.id}
                     onPress={g.onPress}
-                    style={[styles.gameTile, wide && styles.gameTileWide]}
+                    style={[styles.gameTile, wide && styles.gameTileWide, moss && styles.gameTileMoss]}
                     accessibilityRole="button"
                     accessibilityLabel={bones > 0 ? `${g.label}: ${g.hint}. Today's first play pays ${bones} ${currencyName}` : `${g.label}: ${g.hint}`}
                   >
-                    <g.Icon size={wide ? 20 : 22} color={colors.accentActive} weight="bold" />
+                    <g.Icon size={wide ? 20 : 22} color={moss ? MOSS_GREEN : colors.accentActive} weight="bold" />
                     <Text style={[styles.gameName, wide && styles.gameNameWide]} numberOfLines={1}>
                       {g.label}
                     </Text>
+                    {moss && legendsNew && (
+                      <View style={[styles.gameBones, styles.gameNew]}>
+                        <Text style={[styles.gameBonesText, styles.gameNewText]}>NEW</Text>
+                      </View>
+                    )}
                     {bones > 0 && (
                       <View style={styles.gameBones}>
                         <Text style={styles.gameBonesText}>+{bones}</Text>
@@ -1845,6 +1883,7 @@ export function KennelScreen({
           </View>
         </Modal>
       )}
+      {legendsSheet && <LegendsSheet houndName={kennel.name} onClose={() => setLegendsSheet(false)} />}
       {ladderOpen && <HoundLadderSheet kennel={kennel} onClose={() => setLadderOpen(false)} />}
       <AvatarSheet
         visible={avatarOpen}
@@ -1894,6 +1933,9 @@ function makeStyles(colors: Palette) {
     gameNameWide: { fontSize: 14.5 },
     gameBones: { position: 'absolute', top: 4, right: 5, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 8, backgroundColor: '#f6c453' },
     gameBonesText: { fontSize: 10.5, fontFamily: font.headingSemibold, color: '#3d2a00' },
+    gameTileMoss: { backgroundColor: withAlpha(MOSS_GREEN, 0.16) },
+    gameNew: { backgroundColor: MOSS_GREEN },
+    gameNewText: { color: '#ffffff' },
     tabsWrap: { backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 8 },
     // Top left, in the sky: the sun is top right, and your hound, its rug,
     // bowl and ball are along the bottom (Steve, Dec 2026).

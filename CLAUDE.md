@@ -1618,6 +1618,33 @@ chip bottom left and Fed / Feed a small chip bottom right, so none sit on the
 sun, the hound or the props along the bottom. A new hound game joins the games
 row.
 
+## Hound Legends from the yard and the Kennel
+
+Opening the game from Hound (0511; Steve, Dec 2026: "an icon on the Today screen
+(yard view) to open up Hound Legends. As well as a place from the Kennel"; "Today
+should stay uncluttered and only show Legends for those who have it"; he picked a
+signpost in the yard and a tile in the Kennel from renders). Who has it is
+`my_hound_game()` (the caller's `game.players` row: played, `last_at`, the phone
+kind from 0508's version); `useHoundLegends` (`src/legends/`) shows the yard's
+signpost only to someone who played in the last 30 days on this kind of phone
+(iPhone and iPad are one kind), and a tap that finds no game hides it on this
+phone until the game says hello again (`hound.legends.missing`). A phone can't
+ask whether an app is installed without a native build (LSApplicationQueriesSchemes,
+Android's `<queries>`), so the tap is the test; every open goes through PR 1169's
+`openLegends` (houndgame://open, then the download link, then /legends).
+- The yard: a mossy signpost by the back fence at the top of the driveway, past
+  the garden bed (`LEGENDS_AT` in yardWorld.ts; the left lawn is the pair
+  streak's friend's), LEGENDS pointing left, out of the yard (Steve), no label,
+  a soft glow, a warm pool at night; in 2D between the board and the hoop
+  (`AT.legends`). Key 'legends', a tap counts as `tap_legends`.
+- The Kennel: a Legends tile at the end of the games row for everyone on a 1.3.0
+  build, moss green, NEW until first tapped on this phone; it opens the game for
+  players, else `LegendsSheet` (Moss's picture from the website, See the story,
+  "I have it: open it"). No store links while the game is in testing.
+- `note_legends(place, what)` counts it (yard, kennel, sheet; seen once a day,
+  taps, where they went, missing); Admin → Hound Game → Opening Legends from
+  Hound (`LegendsOpensSection`, `admin_hg_legends_opens_overview`).
+
 ## Pup Up
 
 Pup Up (0449; Steve's youngest daughter, Dec 2026: "a 2048-style game inside of
