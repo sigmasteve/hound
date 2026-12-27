@@ -12,6 +12,7 @@ import { HoundGameValleyXpSection } from './HoundGameValleyXpSection';
 import { HoundGameUsageSection } from './HoundGameUsageSection';
 import { HoundGameCallsSection } from './HoundGameCallsSection';
 import { HoundGamePushesSection } from './HoundGamePushesSection';
+import { AdminTabs } from './AdminParts';
 import type { AdminUserSummary } from '../admin/adminApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
@@ -46,6 +47,18 @@ import { LegendsOpensSection } from '../legends/LegendsOpensSection';
 // Admin → Overview → Games → The hound game (0486): the separate game that
 // signs in with a Hound account. Who plays it, who signed up there, and its
 // levels, which are added and changed here with no migration.
+
+// Pills over the card (Steve, Dec 2026: "Create pills, since it's getting
+// larger and I don't want to scroll all the way"): each shows one group of
+// sections. A new section goes in the pill it belongs to, or a new pill.
+export type HoundGamePill = 'players' | 'puzzles' | 'valley' | 'rewards' | 'social';
+export const HOUND_GAME_PILLS: { id: HoundGamePill; label: string }[] = [
+  { id: 'players', label: 'Players' },
+  { id: 'puzzles', label: 'Puzzles' },
+  { id: 'valley', label: 'Valley' },
+  { id: 'rewards', label: 'Rewards' },
+  { id: 'social', label: 'Social' },
+];
 
 const FIELDS: { key: keyof Draft; label: string; words?: boolean }[] = [
   { key: 'id', label: 'Id (the game’s own, like bridge)', words: true },
@@ -86,10 +99,20 @@ const draftOf = (l: HoundGameLevel): Draft => ({
 export function HoundGameAdminCard({
   onLoaded,
   onOpenUser,
+  pill: pillProp,
+  onPill,
 }: {
   onLoaded?: (d: HoundGameOverview) => void;
   onOpenUser?: (u: AdminUserSummary) => void;
+  pill?: HoundGamePill;
+  onPill?: (p: HoundGamePill) => void;
 }) {
+  const [pillOwn, setPillOwn] = useState<HoundGamePill>('players');
+  const pill = pillProp ?? pillOwn;
+  const choosePill = (p: HoundGamePill) => {
+    setPillOwn(p);
+    onPill?.(p);
+  };
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<HoundGameOverview | null | undefined>(undefined);
@@ -147,28 +170,46 @@ export function HoundGameAdminCard({
 
   return (
     <View style={{ gap: 12 }}>
-      <Card style={{ gap: 6 }} elevated={false}>
-        {stats.map(([k, v]) => (
-          <View key={k} style={styles.stat}>
-            <Text style={styles.statK}>{k}</Text>
-            <Text style={styles.statV}>{v}</Text>
-          </View>
-        ))}
-      </Card>
-      <HoundGameVersionsSection onOpenUser={onOpenUser} />
-      <HoundGameCallsSection />
-      <HoundGamePushesSection />
-      <CoinsSection />
-      <ShopSection />
-      <LiveSection />
-      <GearSection />
-      <SavesSection />
-      <ValleySection />
-      <HoundGameValleyXpSection />
-      <HoundGameUsageSection />
-      <HoundGameNeighborsSection />
-      <HoundGameBossSection />
-      <LegendsOpensSection />
+      <AdminTabs tabs={HOUND_GAME_PILLS} value={pill} onChange={choosePill} />
+      {pill === 'players' && (
+        <>
+          <Card style={{ gap: 6 }} elevated={false}>
+            {stats.map(([k, v]) => (
+              <View key={k} style={styles.stat}>
+                <Text style={styles.statK}>{k}</Text>
+                <Text style={styles.statV}>{v}</Text>
+              </View>
+            ))}
+          </Card>
+          <HoundGameVersionsSection onOpenUser={onOpenUser} />
+          <HoundGameUsageSection />
+          <SavesSection />
+          <LegendsOpensSection />
+        </>
+      )}
+      {pill === 'valley' && (
+        <>
+          <ValleySection />
+          <HoundGameValleyXpSection />
+          <HoundGameNeighborsSection />
+          <HoundGameBossSection />
+        </>
+      )}
+      {pill === 'rewards' && (
+        <>
+          <CoinsSection />
+          <ShopSection />
+          <GearSection />
+        </>
+      )}
+      {pill === 'social' && (
+        <>
+          <HoundGameCallsSection />
+          <HoundGamePushesSection />
+          <LiveSection />
+        </>
+      )}
+      {pill === 'puzzles' && (
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Puzzles</Text>
         {data.levels.map((l) => (
@@ -202,7 +243,8 @@ export function HoundGameAdminCard({
           />
         )}
       </Card>
-      {draft && (
+      )}
+      {pill === 'puzzles' && draft && (
         <Card style={{ gap: 8 }} elevated={false}>
           <Text style={text.h4}>{draft.isNew ? 'New puzzle' : draft.name}</Text>
           {FIELDS.filter((f) => f.key !== 'id' || draft.isNew).map((f) => (

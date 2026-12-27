@@ -211,7 +211,7 @@ import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { BonePileAdminCard } from '../components/BonePileAdminCard';
 import { PupUpAdminCard } from '../pupUp/PupUpAdminCard';
-import { HoundGameAdminCard } from '../components/HoundGameAdminCard';
+import { HoundGameAdminCard, HOUND_GAME_PILLS, type HoundGamePill } from '../components/HoundGameAdminCard';
 import { DailySniffAdminCard, sniffSummary } from '../dailySniff/DailySniffAdminCard';
 import { pupSummary } from '../pupUp/pupApi';
 import { HoundIntroAdminCard, houndIntroSummary } from '../components/HoundIntroAdminCard';
@@ -334,6 +334,7 @@ type GlobalView = 'live' | 'soon' | 'ended' | 'calendar';
 type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'quiz' | 'ideas' | 'banner';
 const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'quiz', 'ideas', 'banner'];
 const PUBLISH_TAB_KEY = 'hound:admin-publish-tab';
+const HGAME_PILL_KEY = 'hound:admin-hgame-pill';
 // Admin opens on the tab you last used.
 const TAB_KEY = 'admin:tab';
 
@@ -350,7 +351,7 @@ const PUBLISH_LABEL: Record<PublishTab, string> = {
   ideas: 'Ideas',
   banner: 'Banner',
 };
-type SearchPlace = { label: string; words?: string; tab: AdminTab; overview?: OverviewTab; publish?: PublishTab };
+type SearchPlace = { label: string; words?: string; tab: AdminTab; overview?: OverviewTab; publish?: PublishTab; hgame?: HoundGamePill };
 const SEARCH_PLACES: SearchPlace[] = [
   { label: 'Needs you', words: 'waiting to do', tab: 'overview', overview: 'status' },
   { label: 'Engagement', words: 'opened the app active users today 7 days 30 days', tab: 'overview', overview: 'status' },
@@ -361,7 +362,12 @@ const SEARCH_PLACES: SearchPlace[] = [
   { label: 'Globals in the yard', words: 'featured driveway prop today', tab: 'publish', publish: 'challenges' },
   { label: 'Chase labels', words: 'hunt chaser fox out zombie', tab: 'publish', publish: 'challenges' },
   { label: 'Sponsors', words: 'campaign put on game report price', tab: 'publish', publish: 'sponsors' },
-  { label: 'The Hound Game', words: 'hound-game separate app puzzle bridge match level leaderboard paw coins free play neighbors errands tansy badger game invites calls friends push', tab: 'overview', overview: 'hgame' },
+  { label: 'The Hound Game', words: 'hound-game separate app legends players signed in', tab: 'overview', overview: 'hgame', hgame: 'players' },
+  { label: 'Hound Game · Players', words: 'hound-game legends versions update what gets played usage saved games saves opening legends from hound', tab: 'overview', overview: 'hgame', hgame: 'players' },
+  { label: 'Hound Game · Puzzles', words: 'hound-game legends puzzle bridge match level free play battle add a puzzle', tab: 'overview', overview: 'hgame', hgame: 'puzzles' },
+  { label: 'Hound Game · Valley', words: 'hound-game legends valley level xp bigger battle points ids neighbors errands tansy badger world boss old thunder', tab: 'overview', overview: 'hgame', hgame: 'valley' },
+  { label: 'Hound Game · Rewards', words: 'hound-game legends paw coins trading post shop trade-in battle gear helmet boots bell', tab: 'overview', overview: 'hgame', hgame: 'rewards' },
+  { label: 'Hound Game · Social', words: 'hound-game legends game invites calls friends push notifications gifts walking together live', tab: 'overview', overview: 'hgame', hgame: 'social' },
   { label: 'Daily reasons to open Hound', words: 'move board check-in collect pushes', tab: 'publish', publish: 'daily' },
   { label: "Today as your hound's yard", words: 'yard customize today tour switch', tab: 'publish', publish: 'daily' },
   { label: 'The Daily Sniff', words: 'quiz trivia questions papers drafts', tab: 'publish', publish: 'quiz' },
@@ -427,6 +433,18 @@ export function AdminScreen({
     setOverviewTab(t);
     setOpenKey(null);
     AsyncStorage.setItem(OVERVIEW_TAB_KEY, t).catch(() => {});
+  };
+  const [hgamePill, setHgamePill] = useState<HoundGamePill>('players');
+  useEffect(() => {
+    AsyncStorage.getItem(HGAME_PILL_KEY)
+      .then((t) => {
+        if (t && HOUND_GAME_PILLS.some((p) => p.id === t)) setHgamePill(t as HoundGamePill);
+      })
+      .catch(() => {});
+  }, []);
+  const chooseHgamePill = (p: HoundGamePill) => {
+    setHgamePill(p);
+    AsyncStorage.setItem(HGAME_PILL_KEY, p).catch(() => {});
   };
   const [publishTab, setPublishTab] = useState<PublishTab>('challenges');
   useEffect(() => {
@@ -1700,6 +1718,7 @@ export function AdminScreen({
     chooseTab(p.tab);
     if (p.overview) chooseOverviewTab(p.overview);
     if (p.publish) choosePublishTab(p.publish);
+    if (p.hgame) chooseHgamePill(p.hgame);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
 
@@ -2342,7 +2361,7 @@ export function AdminScreen({
                 )}
                 {/* The hound game, the separate app: its own subtab, the card open
                     (players, Paw Coins, levels). Search finds it by SEARCH_PLACES. */}
-                {!searching && overviewTab === 'hgame' && <HoundGameAdminCard onOpenUser={onOpenUser} />}
+                {!searching && overviewTab === 'hgame' && <HoundGameAdminCard onOpenUser={onOpenUser} pill={hgamePill} onPill={chooseHgamePill} />}
               </>
             )}
 
