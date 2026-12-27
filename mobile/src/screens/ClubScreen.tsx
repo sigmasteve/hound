@@ -43,6 +43,7 @@ import { ClubInviteFriends } from '../clubs/ClubInviteFriends';
 import { CLUB_USERNAME_WHY, useUsernameAsk } from '../profiles/UsernameAsk';
 import { PackActivitiesCard } from '../packFun/PackActivitiesCard';
 import { FastingClubCard } from '../fasting/FastingClubCard';
+import { ClubFastSheet } from '../fasting/ClubFastSheet';
 import { currentPackFuns, myPackFuns, type MyPackFun } from '../packFun/packFunApi';
 import { fmtDist, toUnit } from '../units/distance';
 import { useNavigation } from '@react-navigation/native';
@@ -120,6 +121,8 @@ export function ClubScreen({
   // A Fasting club (0262): what its Fasting card loaded, for the pinned
   // Start a fast / Your fast.
   const [fasting, setFasting] = useState<ClubFasting | null>(null);
+  // Fast with the club (0507, FC3).
+  const [clubFast, setClubFast] = useState(false);
 
   // This club's Pack Activities, on now or coming up.
   const [packActivities, setPackActivities] = useState<MyPackFun[]>([]);
@@ -381,10 +384,10 @@ export function ClubScreen({
           ) : (
             <View style={styles.actions}>
               <View style={{ flex: 1 }}>
-                <Button label="Post a challenge" variant="primary" small onPress={onPostChallenge} />
+                <Button label="Post a challenge" variant="primary" small block onPress={onPostChallenge} />
               </View>
               <View style={{ flex: 1 }}>
-                <Button label={inviteOpen ? 'Hide invite' : 'Invite'} variant="secondary" small onPress={() => setInviteOpen((o) => !o)} />
+                <Button label={inviteOpen ? 'Hide invite' : 'Invite'} variant="secondary" small block onPress={() => setInviteOpen((o) => !o)} />
               </View>
             </View>
           )}
@@ -562,14 +565,25 @@ export function ClubScreen({
       )}
       {/* A Fasting club's members: Start a fast, always in view. */}
       {club?.sport === 'fasting' && member && onOpenFasting && fasting && !fasting.under && (
-        <SafeAreaView edges={['bottom']} style={styles.pinned}>
-          <Button
-            label={fasting.now.some((n) => n.me) ? 'Your fast' : 'Start a fast'}
-            variant="primary"
-            block
-            onPress={onOpenFasting}
-          />
+        <SafeAreaView edges={['bottom']} style={[styles.pinned, fasting.canFast && { flexDirection: 'row', gap: 10 }]}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={fasting.now.some((n) => n.me) ? 'Your fast' : 'Start a fast'}
+              variant={fasting.canFast ? 'secondary' : 'primary'}
+              block
+              onPress={onOpenFasting}
+            />
+          </View>
+          {/* Fast with the club (0507, FC2): the whole club in one tap. */}
+          {fasting.canFast && (
+            <View style={{ flex: 1 }}>
+              <Button label="Fast with the club" variant="primary" block onPress={() => setClubFast(true)} />
+            </View>
+          )}
         </SafeAreaView>
+      )}
+      {clubFast && (
+        <ClubFastSheet clubId={clubId} onClose={() => setClubFast(false)} onOpenPack={(packId) => navigation.navigate('FastingPack', { packId })} />
       )}
     </SafeAreaView>
   );

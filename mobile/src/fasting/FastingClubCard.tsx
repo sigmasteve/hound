@@ -116,7 +116,7 @@ export function FastingClubCard({
         <View style={{ gap: 6 }}>
           <View style={[styles.row, { minHeight: 0 }]}>
             <Text style={[styles.label, { flex: 1 }]}>THIS WEEK</Text>
-            <Text style={[styles.colHead, styles.colWeek]}>Days on plan</Text>
+            <Text style={[styles.colHead, styles.colWeek]} numberOfLines={1}>On plan</Text>
             <Text style={[styles.colHead, styles.colStreak]}>Streak</Text>
             <Text style={[styles.colHead, styles.colLong]}>Longest</Text>
           </View>
@@ -163,7 +163,7 @@ function makeStyles(colors: Palette) {
     rank: { fontSize: 12.5, color: withAlpha(colors.text, 0.6), fontFamily: font.headingSemibold, fontVariant: ['tabular-nums'] },
     num: { fontSize: 13, color: colors.text, fontFamily: font.headingSemibold, fontVariant: ['tabular-nums'], minWidth: 28, textAlign: 'right' },
     colHead: { fontSize: 10.5, lineHeight: 13, color: withAlpha(colors.text, 0.6), textAlign: 'right' },
-    colWeek: { width: 44 },
+    colWeek: { width: 52 },
     colStreak: { width: 44 },
     colLong: { width: 54 },
   });

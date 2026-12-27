@@ -8,7 +8,7 @@ import { TextField } from './TextField';
 import { AdminNote } from './AdminParts';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getFastingConfig, getFastingFixOverview, getFastingOverview, setFastingConfig, type FastingFixOverview, type FastingOverview } from '../fasting/fastingApi';
+import { getClubFastOverview, getFastingConfig, getFastingFixOverview, type ClubFastOverview, getFastingOverview, setFastingConfig, type FastingFixOverview, type FastingOverview } from '../fasting/fastingApi';
 import { planLabel, type FastingConfig } from '../fasting/fasting';
 
 // Admin → Overview → Fitness → Fasting (0261): who's tried it, who's at
@@ -24,12 +24,15 @@ export function FastingAdminCard({ onLoaded }: { onLoaded?: (d: FastingOverview)
   const [error, setError] = useState<string | null>(null);
   // Fixed times (0286): null until it's run.
   const [fixes, setFixes] = useState<FastingFixOverview | null>(null);
+  // Club fasts (0507): null until it's run.
+  const [clubFasts, setClubFasts] = useState<ClubFastOverview | null>(null);
   // A ref, so a new callback each render doesn't refetch.
   const loaded = useRef(onLoaded);
   loaded.current = onLoaded;
 
   useFocusEffect(
     useCallback(() => {
+      getClubFastOverview().then(setClubFasts);
       getFastingFixOverview()
         .then(setFixes)
         .catch(() => setFixes(null));
@@ -73,6 +76,14 @@ export function FastingAdminCard({ onLoaded }: { onLoaded?: (d: FastingOverview)
         ['Plans (last 30 days, people)', plans || '—'],
         ['Streaks of 7+ / 30+ going', `${data.streak7} / ${data.streak30} · best ever ${data.bestStreak}`],
         ['Pack fasts, 7 days', `${data.packs7d} (${data.packPeople7d} people) · ${data.packsPaid7d} everyone made it`],
+        ...(clubFasts
+          ? ([
+              [
+                'Club fasts, 30 days',
+                `${clubFasts.fasts} in ${clubFasts.clubs} ${clubFasts.clubs === 1 ? 'club' : 'clubs'} · ${clubFasts.starters} started one · ${clubFasts.joined} of ${clubFasts.asked} asked joined · ${clubFasts.paid} made it (${clubFasts.bones} Bones)`,
+              ],
+            ] as [string, string, boolean?][])
+          : []),
         ['Cheers / pack notes, 7 days', `${data.cheers7d} / ${data.notes7d}`],
         ['Clubs with 2+ who fast', `${data.clubsFasting} · ${data.fastingClubs} Fasting ${data.fastingClubs === 1 ? 'club' : 'clubs'}`],
         ['How it felt, 7 days', feels || '—'],
