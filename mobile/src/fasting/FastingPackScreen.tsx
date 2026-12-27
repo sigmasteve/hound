@@ -115,7 +115,7 @@ export function FastingPackScreen({ packId, onBack, onOpenFasting }: { packId: s
         <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
           <ArrowLeftIcon size={20} color={colors.accentActive} />
         </Pressable>
-        <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Pack fast</Text>
+        <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>{pack?.club ? 'Club fast' : 'Pack fast'}</Text>
         <View style={{ width: 20 }} />
         <HomeButton />
       </View>
@@ -166,15 +166,23 @@ export function FastingPackScreen({ packId, onBack, onOpenFasting }: { packId: s
               <View style={styles.rowBetween}>
                 <Text style={styles.label}>PACK RING</Text>
                 <Text style={[styles.small, { color: colors.amber, fontFamily: font.headingSemibold }]}>
-                  {pack.bonusPaid ? `Paid +${pack.bonus} each` : `+${pack.bonus} each when all finish`}
+                  {pack.bonusPaid
+                    ? `Paid +${pack.bonus}${pack.each ? '' : ' each'}`
+                    : pack.each
+                      ? `+${pack.bonus} each on plan, from 2`
+                      : `+${pack.bonus} each when all finish`}
                 </Text>
               </View>
               <View style={styles.track}>
                 <View style={[styles.trackFill, { width: `${joined.length ? (finished.length / joined.length) * 100 : 0}%` }]} />
               </View>
               <Text style={styles.small}>
-                {pack.bonusPaid
-                  ? 'Everyone made it. 🐾'
+                {pack.each && !pack.bonusPaid && joined.length >= 2
+                  ? `${finished.length} of ${joined.length} done on plan. Everyone who ends on plan gets the Bones once 2 have; one miss doesn’t cost the rest.`
+                  : pack.bonusPaid
+                  ? pack.each
+                    ? 'You made it on plan. 🐾'
+                    : 'Everyone made it. 🐾'
                   : joined.length < 2
                     ? 'It takes two or more who join.'
                     : `${finished.length} of ${joined.length} done on plan.${open ? ` Friends can join until ${new Date(pack.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''}`}

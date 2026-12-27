@@ -3544,7 +3544,7 @@ export function HomeScreen({
       return {
         key: item.key,
         icon: <NeedsIcon Icon={HourglassMediumIcon} />,
-        title: `${item.fast.from.name} asked you to fast together`,
+        title: item.fast.club ? `${item.fast.from.name} started a club fast in ${item.fast.club}` : `${item.fast.from.name} asked you to fast together`,
         sub: `${item.fast.joined} in · join until ${new Date(item.fast.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
         label: 'See it',
         busy: respondingFastId === item.fast.packId,
@@ -3921,7 +3921,7 @@ export function HomeScreen({
         : item.type === 'club'
           ? `${item.club.clubName}: join ${item.club.challengeName}`
           : item.type === 'fast'
-            ? `${item.fast.from.name}: fast together`
+            ? item.fast.club ? `${item.fast.from.name}: club fast` : `${item.fast.from.name}: fast together`
             : item.type === 'move'
               ? `${item.move.from.name}: move together`
               : item.type === 'pair'
@@ -5148,7 +5148,7 @@ export function HomeScreen({
                     <View style={styles.needsRowMain}>
                       <HourglassMediumIcon size={16} color={color.accent300} weight="fill" />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.inviteTitle}>{item.fast.from.name} asked you to fast together</Text>
+                        <Text style={styles.inviteTitle}>{item.fast.club ? `${item.fast.from.name} started a club fast in ${item.fast.club}` : `${item.fast.from.name} asked you to fast together`}</Text>
                         <Text style={styles.inviteSub}>
                           {item.fast.joined} in · join until{' '}
                           {new Date(item.fast.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}

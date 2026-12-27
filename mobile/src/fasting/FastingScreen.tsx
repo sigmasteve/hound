@@ -5,7 +5,7 @@ import { onSynced } from '../offline/outbox';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, CaretRightIcon, CheckSquareIcon, CoffeeIcon, FlagCheckeredIcon, ListBulletsIcon, SquareIcon, ShareNetworkIcon, UsersThreeIcon, UserPlusIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, CaretRightIcon, CheckSquareIcon, CoffeeIcon, HourglassMediumIcon, FlagCheckeredIcon, ListBulletsIcon, SquareIcon, ShareNetworkIcon, UsersThreeIcon, UserPlusIcon } from 'phosphor-react-native';
 import { ShareSheet } from '../share/ShareSheet';
 import type { ShareContent } from '../share/ShareCard';
 import { Text } from '../components/Text';
@@ -54,6 +54,10 @@ import {
   setFastFeel,
   setFastingAge,
   startFast,
+  startClubFast,
+  getFastingClubs,
+  getPackMates,
+  type FastingClub,
   type BoardRow,
   type FastPackInvite,
   type FastResult,
@@ -154,6 +158,11 @@ export function FastingScreen({
   const [feel, setFeel] = useState<string | null>(null);
   const [allFriends, setAllFriends] = useState<Friend[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  // Fast together with a club (0507, FC1): your clubs first, one picked
+  // at most, and friends you've fasted with leading the list.
+  const [fastClubs, setFastClubs] = useState<FastingClub[] | null>(null);
+  const [pickedClub, setPickedClub] = useState<string | null>(null);
+  const [mates, setMates] = useState<string[]>([]);
   const [compare, setCompare] = useState<FastingCompare | null>(null);
   // The Hound Fasting club, while you're not in it (0262).
   const [club, setClub] = useState<HoundClub | null>(null);
@@ -233,12 +242,19 @@ export function FastingScreen({
 
   useEffect(() => {
     if (sheet === 'together' && allFriends === null) {
-      supabaseFriendsProvider
-        .listFriends()
-        .then((f) => setAllFriends(f.filter((x) => x.status === 'accepted')))
-        .catch(() => setAllFriends([]));
+      Promise.all([supabaseFriendsProvider.listFriends().catch(() => []), getPackMates()]).then(([f, m]) => {
+        // Friends you've fasted with first, most recent first; then the rest as before.
+        const rank = new Map(m.map((id, i) => [id, i]));
+        const ok = f.filter((x) => x.status === 'accepted');
+        const first = ok.filter((x) => rank.has(x.userId)).sort((a, b) => rank.get(a.userId)! - rank.get(b.userId)!);
+        setMates(m);
+        setAllFriends([...first, ...ok.filter((x) => !rank.has(x.userId))]);
+      });
     }
-  }, [sheet, allFriends]);
+    if (sheet === 'together' && fastClubs === null) {
+      getFastingClubs().then(setFastClubs);
+    }
+  }, [sheet, allFriends, fastClubs]);
 
   useEffect(() => {
     if (sheet && typeof sheet === 'object' && 'compare' in sheet) {
@@ -268,9 +284,13 @@ export function FastingScreen({
   const begin = (invite: string[]) =>
     run(async () => {
       const startedAt = backMin > 0 ? new Date(Date.now() - backMin * 60000) : null;
-      const r = await startFast(chosenPlan, startedAt, invite);
+      const r = pickedClub
+        ? await startClubFast(pickedClub, open?.goalHours ?? chosenPlan, open ? null : startedAt, invite)
+        : await startFast(chosenPlan, startedAt, invite);
       setSheet(null);
       setPicked([]);
+      setPickedClub(null);
+      setFastClubs(null);
       setBackMin(0);
       setResult(null);
       await load();
@@ -438,7 +458,7 @@ export function FastingScreen({
           <View style={styles.row}>
             <PersonAvatar p={inv.from} />
             <Text style={[styles.body, { flex: 1 }]}>
-              <Text style={styles.strong}>{inv.from.name}</Text> asked you to fast together
+              <Text style={styles.strong}>{inv.from.name}</Text> {inv.club ? `started a club fast in ${inv.club}` : 'asked you to fast together'}
               {inv.joined > 1 ? ` (${inv.joined} in)` : ''}.
             </Text>
           </View>
@@ -1085,8 +1105,46 @@ export function FastingScreen({
       {sheet === 'together' && (
         <TileSheet title={open ? 'Invite friends' : 'Fast together'} onClose={() => setSheet(null)}>
           <Text style={styles.small}>
-            Each of you fasts your own plan. When everyone who joins ends on plan, you all get {me?.config.packBonus ?? 10} Bones.
+            {pickedClub
+              ? `Each of you fasts your own plan. Everyone who ends on plan gets ${me?.config.packBonus ?? 10} Bones, once 2 of you make it.`
+              : `Each of you fasts your own plan. When everyone who joins ends on plan, you all get ${me?.config.packBonus ?? 10} Bones.`}
           </Text>
+          {/* Your clubs (0507, FC1): one tap asks everyone in it who can fast. */}
+          {!open?.packId && fastClubs && fastClubs.length > 0 && (
+            <View style={{ gap: 6 }}>
+              <Text style={styles.label}>YOUR CLUBS</Text>
+              {fastClubs.map((c) => {
+                const on = pickedClub === c.id;
+                const taken = !!c.today;
+                return (
+                  <Pressable
+                    key={c.id}
+                    style={[styles.clubPick, on && { borderColor: colors.accent, borderWidth: 2 }, taken && { opacity: 0.6 }]}
+                    disabled={taken}
+                    onPress={() => setPickedClub(on ? null : c.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on, disabled: taken }}
+                  >
+                    {on ? <CheckSquareIcon size={22} color={colors.accentActive} weight="fill" /> : <SquareIcon size={22} color={withAlpha(colors.text, 0.4)} />}
+                    <View style={styles.clubIcon}>
+                      <HourglassMediumIcon size={18} color="#fff" weight="fill" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.strong} numberOfLines={1}>
+                        {c.name}
+                      </Text>
+                      <Text style={styles.small} numberOfLines={1}>
+                        {taken
+                          ? `${c.today!.from.name} started today’s · join from Needs you`
+                          : `${c.canJoin} can join${c.fastingNow > 0 ? ` · ${c.fastingNow} fasting now` : ''}`}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+              <Text style={styles.label}>{mates.length > 0 ? 'FASTED WITH YOU FIRST, THEN ALL FRIENDS' : 'FRIENDS'}</Text>
+            </View>
+          )}
           {allFriends === null ? (
             <ActivityIndicator color={colors.accent} />
           ) : allFriends.length === 0 ? (
@@ -1115,18 +1173,27 @@ export function FastingScreen({
               }}
             />
           )}
-          {!open && (
-            <Button
-              label={picked.length ? `Start and invite ${picked.length}` : 'Pick friends to invite'}
-              variant="primary"
-              block
-              disabled={busy || picked.length === 0}
-              onPress={() => begin(picked)}
-            />
-          )}
-          {open && (
+          {(() => {
+            const club = fastClubs?.find((c) => c.id === pickedClub);
+            const n = picked.length + (club?.canJoin ?? 0);
+            if (open && !club) return null;
+            return (
+              <Button
+                label={n === 0 ? 'Pick a club or friends to invite' : open ? `Invite ${n} to fast with you` : `Start and invite ${n}`}
+                variant="primary"
+                block
+                disabled={busy || n === 0}
+                onPress={() => begin(picked)}
+              />
+            );
+          })()}
+          {open && !pickedClub && (
             <Text style={styles.small}>
-              To fast together, start your next fast with “Start together…”. Tonight’s is already going on its own.
+              {open.packId
+                ? 'You’re in a pack fast already.'
+                : fastClubs && fastClubs.length > 0
+                  ? 'Pick a club to bring tonight’s fast to it, or start your next fast with “Start together…” for friends.'
+                  : 'To fast together, start your next fast with “Start together…”. Tonight’s is already going on its own.'}
             </Text>
           )}
         </TileSheet>
@@ -1301,6 +1368,17 @@ function makeStyles(colors: Palette) {
     strong: { fontSize: 14.5, color: colors.text, fontFamily: font.headingSemibold },
     link: { fontSize: 13.5, color: colors.accentActive, fontFamily: font.headingSemibold },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 },
+    clubPick: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      padding: 10,
+      borderRadius: 14,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(colors.text, 0.15),
+      backgroundColor: colors.surface,
+    },
+    clubIcon: { width: 32, height: 32, borderRadius: 9, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     chip: { borderWidth: 1, borderColor: withAlpha(colors.text, 0.18), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },

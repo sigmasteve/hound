@@ -2570,6 +2570,25 @@ before your usual start, only when the next fast reaches a stop that pays).
 `note_fasting_streak` counts the ladder, the pill, the nudge and the moment;
 Admin → Overview → Fitness → Fasting streaks (`admin_fasting_streak_overview`).
 
+## Fast together with a club
+
+A pack fast can be a club's (0507; Steve, Dec 2026: "I want to start a fast
+together with my Fasting club. I have too many friends to select"; FC1-FC4,
+"Both"): Fast together on Fasting lists your clubs first (`fasting_my_clubs`,
+one picked at most, friends you've fasted with leading the friend list,
+`fasting_pack_mates`), and a Fasting club's page has Fast with the club beside
+Start a fast (`fasting/ClubFastSheet.tsx`, `fasting_club_preview`). It asks
+everyone in the club who can fast (16+, Fasting set up), friends or not, up to
+50, never a blocked member (`fasting_club_invitees`); who can't fast just isn't
+listed. One club fast a club in 20 hours (`fasting_club_today`), any member can
+start it, one push each (a muted club gets the invite without the push).
+Anyone already fasting, the starter too, joins with the fast they're on
+(`fasting_start_club`). The Bones: a friends' pack still pays only when
+everyone who joined ends on plan; a club pack (`fast_packs.club_id`) pays each
+member who ends on plan once two have (`fast_pack_members.paid_at`, in
+`fasting_pack_settle`). Admin → Fasting: Club fasts, 30 days
+(`admin_club_fast_overview`).
+
 ## Recording activities and counting reps
 
 Move → Record an activity / Count reps (0317, Steve, Dec 2026; "Record",

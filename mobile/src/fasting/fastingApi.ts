@@ -444,6 +444,34 @@ export interface FastingFixOverview {
   bones7d: number;
 }
 
+// Admin's club fasts (0507), the last 30 days. Null on a server without it.
+export interface ClubFastOverview {
+  fasts: number;
+  clubs: number;
+  starters: number;
+  asked: number;
+  joined: number;
+  paid: number;
+  bones: number;
+}
+
+export async function getClubFastOverview(): Promise<ClubFastOverview | null> {
+  try {
+    const d = await rpc<any>('admin_club_fast_overview');
+    return {
+      fasts: num(d?.fasts_30d),
+      clubs: num(d?.clubs_30d),
+      starters: num(d?.starters_30d),
+      asked: num(d?.asked_30d),
+      joined: num(d?.joined_30d),
+      paid: num(d?.paid_30d),
+      bones: num(d?.bones_30d),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function getFastingFixOverview(): Promise<FastingFixOverview> {
   const d = await rpc<any>('admin_fasting_fix_overview');
   return {
@@ -505,6 +533,9 @@ export interface FastPack {
   joinUntil: string;
   bonus: number;
   bonusPaid: boolean;
+  // A club's fast (0507): pays each one who ends on plan once two have.
+  club: { id: string; name: string } | null;
+  each: boolean;
   members: PackMember[];
   notes: (FastingPerson & { note: string; at: string })[];
 }
@@ -518,6 +549,8 @@ export async function getFastPack(packId: string): Promise<FastPack> {
     joinUntil: String(d.join_until),
     bonus: num(d.bonus),
     bonusPaid: !!d.bonus_paid,
+    club: d.club ? { id: String(d.club.id), name: String(d.club.name) } : null,
+    each: !!d.each,
     members: (d.members ?? []).map((m: any) => ({
       ...person(m),
       status: m.status,
@@ -562,6 +595,8 @@ export interface FastPackInvite {
   createdAt: string;
   joinUntil: string;
   joined: number;
+  // A club fast's club (0507).
+  club: string | null;
 }
 
 export async function getFastingWaiting(): Promise<FastPackInvite[]> {
@@ -572,7 +607,103 @@ export async function getFastingWaiting(): Promise<FastPackInvite[]> {
     createdAt: String(x.created_at),
     joinUntil: String(x.join_until),
     joined: num(x.joined),
+    club: x.club ?? null,
   }));
+}
+
+// ── Fast together with a club (0507) ──
+
+export interface ClubFastToday {
+  packId: string;
+  from: FastingPerson;
+  // Your place in it: 'joined', 'invited', 'declined', or null.
+  mine: string | null;
+  joined: number;
+}
+
+function clubToday(d: any): ClubFastToday | null {
+  if (!d) return null;
+  return { packId: String(d.pack_id), from: person(d.from), mine: d.mine ?? null, joined: num(d.joined) };
+}
+
+export interface FastingClub {
+  id: string;
+  name: string;
+  sport: string | null;
+  // How many it would ask: members who can fast, not you.
+  canJoin: number;
+  fastingNow: number;
+  today: ClubFastToday | null;
+}
+
+// Your clubs with anyone to ask, for the top of Fast together. Empty on
+// a server without 0507.
+export async function getFastingClubs(): Promise<FastingClub[]> {
+  try {
+    const d = await rpc<any[]>('fasting_my_clubs');
+    return (d ?? []).map((c) => ({
+      id: String(c.id),
+      name: String(c.name),
+      sport: c.sport ?? null,
+      canJoin: num(c.can_join),
+      fastingNow: num(c.fasting_now),
+      today: clubToday(c.today),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export interface ClubFastPreview {
+  id: string;
+  name: string;
+  people: (FastingPerson & { fast: OpenFast | null })[];
+  today: ClubFastToday | null;
+  bonus: number;
+}
+
+export async function getClubFastPreview(clubId: string): Promise<ClubFastPreview> {
+  const d = await rpc<any>('fasting_club_preview', { p_club: clubId });
+  return {
+    id: String(d.id),
+    name: String(d.name ?? ''),
+    people: (d.people ?? []).map((x: any) => ({ ...person(x), fast: openFast(x.fast) })),
+    today: clubToday(d.today),
+    bonus: num(d.bonus),
+  };
+}
+
+// Start a club fast, or bring the fast you're on to one. Friends picked
+// beside the club are asked too.
+export async function startClubFast(
+  clubId: string,
+  planHours: number,
+  startedAt: Date | null,
+  invite: string[] = [],
+): Promise<{ fastId: string; packId: string; asked: number }> {
+  try {
+    const d = await rpc<any>('fasting_start_club', {
+      p_club: clubId,
+      p_plan_hours: planHours,
+      p_started_at: startedAt ? startedAt.toISOString() : null,
+      p_invite: invite,
+    });
+    return { fastId: String(d.fast_id), packId: String(d.pack_id), asked: num(d.asked) };
+  } catch (e) {
+    noteFailure('start_failed', e);
+    throw e;
+  }
+}
+
+// Friends you've been in a pack fast with, most recent first (0507), so
+// they lead a long friend list.
+export async function getPackMates(): Promise<string[]> {
+  try {
+    const d = await rpc<string[]>('fasting_pack_mates');
+    return (d ?? []).map(String);
+  } catch {
+    return [];
+  }
 }
 
 export interface ClubFasting {
