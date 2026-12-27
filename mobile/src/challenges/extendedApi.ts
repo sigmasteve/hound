@@ -192,21 +192,44 @@ export function monthTarget(s: ExtendedState, month: string): number {
 
 export type ExtendedLength = 'next_year' | 'year_end' | 'd365' | 'pick';
 
+// The year "All of <year>" means: the first whole calendar year from the
+// start. A start already on Jan 1 is that year (Steve, Dec 2026: a community
+// challenge starting Fri, Jan 1 2027 read "Jan 1 to Dec 31, 2028").
+export function extendedYear(start: Date): number {
+  return start.getMonth() === 0 && start.getDate() === 1 ? start.getFullYear() : start.getFullYear() + 1;
+}
+
 // The first day and length for a choice, from the start Create would use.
-export function extendedSpan(choice: ExtendedLength, start: Date, pickDays: number): { startDay: string | null; days: number; label: string } {
+// `label` is the dates ("Jan 1 to Dec 31, 2027"), `first` the first day and
+// `year` the last day's year, for the goal's year chip (2,027 in 2027).
+export function extendedSpan(
+  choice: ExtendedLength,
+  start: Date,
+  pickDays: number,
+): { startDay: string | null; days: number; label: string; first: Date; year: number } {
   const s = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  let startDay: string | null = null;
+  let first = s;
+  let days: number;
   if (choice === 'next_year') {
-    const y = s.getFullYear() + 1;
-    const a = new Date(y, 0, 1);
-    const b = new Date(y, 11, 31);
-    return { startDay: dayKey(a), days: Math.round((b.getTime() - a.getTime()) / 86_400_000) + 1, label: `Jan 1 to Dec 31, ${y}` };
+    const y = extendedYear(s);
+    first = new Date(y, 0, 1);
+    startDay = dayKey(first);
+    days = Math.round((new Date(y, 11, 31).getTime() - first.getTime()) / 86_400_000) + 1;
+  } else if (choice === 'year_end') {
+    days = Math.max(7, Math.round((new Date(s.getFullYear(), 11, 31).getTime() - s.getTime()) / 86_400_000) + 1);
+  } else if (choice === 'd365') {
+    days = 365;
+  } else {
+    days = Math.max(7, Math.min(366, pickDays));
   }
-  if (choice === 'year_end') {
-    const b = new Date(s.getFullYear(), 11, 31);
-    return { startDay: null, days: Math.max(7, Math.round((b.getTime() - s.getTime()) / 86_400_000) + 1), label: `To Dec 31, ${s.getFullYear()}` };
-  }
-  if (choice === 'd365') return { startDay: null, days: 365, label: '365 days' };
-  return { startDay: null, days: Math.max(7, Math.min(366, pickDays)), label: `${pickDays} days` };
+  const last = new Date(first.getFullYear(), first.getMonth(), first.getDate() + days - 1);
+  const md = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const label =
+    first.getFullYear() === last.getFullYear()
+      ? `${md(first)} to ${md(last)}, ${last.getFullYear()}`
+      : `${md(first)}, ${first.getFullYear()} to ${md(last)}, ${last.getFullYear()}`;
+  return { startDay, days, label, first, year: last.getFullYear() };
 }
 
 // ── Admin ──

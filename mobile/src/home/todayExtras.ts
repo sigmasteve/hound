@@ -211,6 +211,8 @@ export type TodayTap =
   // 0328: Fetch Trail on the Hound card.
   | 'fetch_trail'
   | 'bone_pile'
+  | 'pup_up'
+  | 'daily_sniff'
   // 0356: Your games' hold menu, Unpin, and a drag in the sheet.
   | 'games_hold'
   | 'games_unpin'
@@ -242,7 +244,10 @@ export type TodayTap =
   | 'section_close_train'
   // 0411: the Rivalry card.
   | 'section_open_rivalry'
-  | 'section_close_rivalry';
+  | 'section_close_rivalry'
+  // 0439: the Pair streak card.
+  | 'section_open_pair'
+  | 'section_close_pair';
 
 export function noteTodayTap(what: TodayTap): void {
   if (!supabase) return;

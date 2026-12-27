@@ -14,7 +14,8 @@ import { getBkOverview, setBkConfig, type BkConfig, type BkOverview } from '../c
 // average yards and juice, the water bottles, the tacklers beaten by each
 // move, the runs Move points opened, the touchdowns on few Move points
 // (Steve: someone with less Move points should still have a shot), the
-// prize Bones, and the numbers (breakaway_config) to change.
+// prize Bones, the games on 7 lanes and their pitches (0465), and the
+// numbers (breakaway_config) to change.
 
 type Key = keyof BkConfig;
 const FIELDS: { key: Key; label: string }[] = [
@@ -25,6 +26,10 @@ const FIELDS: { key: Key; label: string }[] = [
   { key: 'runsFree', label: 'Free runs a day (1 to 10)' },
   { key: 'runsPer', label: 'Move points for another run (100 to 50,000)' },
   { key: 'runsMax', label: 'Most runs a day (1 to 10, at least the free ones)' },
+  { key: 'pitchYards', label: 'A pitch costs, in yards of juice (0 to 20; new games)' },
+  { key: 'pitchFree', label: 'Free pitches a run (0 to 5)' },
+  { key: 'pitchPer', label: 'Move points for another pitch (100 to 50,000)' },
+  { key: 'pitchMax', label: 'Most pitches a run (0 to 5)' },
 ];
 
 const HOW_LABEL: Record<string, string> = { block: 'Blockers', spin: 'Spins', hurdle: 'Hurdles', stiff: 'Stiff-arms' };
@@ -116,6 +121,16 @@ export function BreakawayAdminCard({ onChanged }: { onChanged?: (o: BkOverview) 
             {stat('touchdowns on under 2,000 Move points', String(data.lowPointTds7d))}
           </View>
           <View style={styles.grid}>{stat('prize Bones paid, ever', data.prizeBonesAll.toLocaleString())}</View>
+          <Text style={styles.sub}>7 lanes and the pitch (games made since 0465)</Text>
+          <View style={styles.grid}>
+            {stat('games on 7 lanes', String(data.gamesV2))}
+            {stat('their runs this week', data.runsV27d.toLocaleString())}
+          </View>
+          <View style={styles.grid}>
+            {stat('pitches', String(data.pitched7d))}
+            {stat('runs with a pitch', String(data.pitchRuns7d))}
+            {stat('of them touchdowns', String(data.pitchTds7d))}
+          </View>
 
           <Text style={styles.sub}>The numbers</Text>
           <Text style={styles.note}>Each run keeps the numbers it was played with; a change applies to the next runs.</Text>

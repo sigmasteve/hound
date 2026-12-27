@@ -193,7 +193,7 @@ export function LanesScreen({ challengeId, onBack }: { challengeId: string; onBa
     try {
       const steps = await health
         .getSnapshot()
-        .then((x) => x.stepsToday)
+        .then((x) => (x.stepsReadFailed ? null : x.stepsToday))
         .catch(() => null);
       setS(await getLanesState(challengeId, steps));
     } catch (e) {

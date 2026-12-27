@@ -6,7 +6,7 @@ import { offlineOr } from '../offline/cache';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { MoveChallengeNote } from '../move/MoveChallengeNote';
 import { PINNED_ACTION_SPACE, PinnedActionBar, PinnedActionProvider, type PinnedAction } from '../components/PinnedAction';
-import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { Toast, type ToastMessage } from '../components/Toast';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -183,6 +183,7 @@ import { getGolfGame, type GolfGame } from '../challenges/golfApi';
 import { toParText, golfCourseName } from '../challenges/golf';
 import { useFocusEffect } from '@react-navigation/native';
 import { onAppSynced } from '../challenges/appSync';
+import { boardTag, getChallengeStepFreshness, noteStepFresh, type BoardFreshness } from '../health/stepFreshness';
 import { BaseballCard, BaseballField, BaseballLineScore } from '../components/BaseballCard';
 import { awayTeam as baseballAwayTeam } from '../challenges/baseballApi';
 import { SoccerPitch, SoccerScore } from '../components/SoccerCard';
@@ -303,6 +304,7 @@ import {
 import { useHealthProvider } from '../health/HealthContext';
 import { useLabels } from '../labels/LabelsContext';
 import { getMyMove } from '../move/moveApi';
+import { noteYardGlobal } from '../yard3d/yardGlobals';
 import { fmtDist, unitLong, unitShort } from '../units/distance';
 
 // The generic detail view for a real, Supabase-backed challenge of any
@@ -830,6 +832,8 @@ export function ChallengeDetailScreen({
     isGlobalChallenge(challengeId).then((global) => {
       setIsGlobal(global);
       if (global) getChallengeSponsor(challengeId).then(setSponsor).catch(() => {});
+      // Seen now: the yard's "You're in!" goes (0448).
+      if (global) noteYardGlobal(challengeId, 'open');
     });
   }, [challengeId]);
 
@@ -1680,6 +1684,49 @@ export function ChallengeDetailScreen({
   // Coming back to Hound on this page: Main brings every challenge up to
   // date (appSync.ts), this one included, then the page reads it again.
   useEffect(() => onAppSynced(() => void load().catch(() => {})), [load]);
+
+  // A running Most steps race is read again every minute while it's on
+  // screen, so the 3D race moves as people's phones sync (Steve, Dec 2026:
+  // "everything should be updated real time on this one visual").
+  const [boardAt, setBoardAt] = useState(() => Date.now());
+  useEffect(() => setBoardAt(Date.now()), [leaderboard]);
+  const liveRace = challenge?.kind === 'steps' && !!challenge && Date.parse(challenge.startsAt) <= Date.now() && Date.parse(challenge.endsAt) > Date.now();
+  useFocusEffect(
+    useCallback(() => {
+      if (!liveRace) return;
+      const id = setInterval(() => {
+        if (AppState.currentState === 'active') void load().catch(() => {});
+      }, 60_000);
+      return () => clearInterval(id);
+    }, [liveRace, load]),
+  );
+
+  // How fresh each player's steps are (0475; Steve, Dec 2026, Sync5): a
+  // number from a phone that hasn't sent steps in hours says so, so a 0 or a
+  // low count reads as "not synced", not "not moving". Running step boards
+  // only; re-read with the board.
+  const freshBoard = !!challenge && usesDeviceSteps(challenge) && Date.parse(challenge.startsAt) <= Date.now() && Date.parse(challenge.endsAt) > Date.now();
+  const [stepFresh, setStepFresh] = useState<BoardFreshness | null>(null);
+  useEffect(() => {
+    if (!freshBoard) return setStepFresh(null);
+    let live = true;
+    getChallengeStepFreshness(challengeId)
+      .then((f) => live && setStepFresh(f))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [freshBoard, challengeId, leaderboard]);
+  const tagNoted = useRef(false);
+  const freshTagFor = (userId: string, isBot?: boolean): string | null => {
+    if (!stepFresh || isBot || userId === user?.id) return null;
+    const tag = boardTag(stepFresh.at.get(userId), stepFresh);
+    if (tag && !tagNoted.current) {
+      tagNoted.current = true;
+      noteStepFresh('board_tag');
+    }
+    return tag;
+  };
 
   // Auto-sync once whenever a challenge that draws from the device
   // finishes loading — keyed on id/kind/scoringMethod (not the whole
@@ -3580,6 +3627,7 @@ export function ChallengeDetailScreen({
               hounds={raceHounds}
               options={stepOptions}
               finished={finished}
+              boardAt={boardAt}
             />
           )}
           {challenge.kind === 'distance' && !!distanceGoal && !challenge.courseId && challenge.distanceGoalUnit === 'miles' && !challenge.distancePerPerson && noWorld !== challenge.id && (
@@ -3850,6 +3898,10 @@ export function ChallengeDetailScreen({
                               {displayMi > 0 && <Text style={styles.boardDistance}>{fmtDist(displayMi)}</Text>}
                             </>
                           )}
+                          {(() => {
+                            const tag = freshTagFor(row.userId, row.isBot);
+                            return tag ? <Text style={styles.boardFresh}>{tag}</Text> : null;
+                          })()}
                         </View>
                         </View>
                         {renderPersonActions(row.userId, row.name, row.isBot, 22 + 12 + 30 + 12)}
@@ -3860,6 +3912,11 @@ export function ChallengeDetailScreen({
                     );
                   })()}
               {board.length === 0 && <Text style={styles.footNote}>No participants found.</Text>}
+              {stepFresh && board.some((r) => !r.isBot && r.userId !== user?.id && !!boardTag(stepFresh.at.get(r.userId), stepFresh)) && (
+                <Text style={styles.footNote}>
+                  "synced 4h ago" is when that phone last sent steps. iPhones send them when Hound opens, so a low number may just be waiting.
+                </Text>
+              )}
             </Card>
           )}
 
@@ -4329,6 +4386,7 @@ function makeStyles(colors: Palette) {
     boardName: { flex: 1, fontSize: 14, color: colors.text, fontFamily: font.body },
     boardSteps: { fontSize: 14, color: colors.text, fontFamily: font.heading },
     boardDistance: { fontSize: 11, color: withAlpha(colors.text, 0.55) },
+    boardFresh: { fontSize: 10.5, color: colors.amber },
     seventyFiveRow: {
       flexDirection: 'row',
       alignItems: 'center',

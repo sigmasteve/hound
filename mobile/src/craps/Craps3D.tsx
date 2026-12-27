@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CrapsWorld, type CrapsCamera, type CrapsEvent, type CrapsInsets, type PayResult, type ThrowInput } from './crapsWorld';
 import type { BetId, SpotId } from './layout';
 import type { HoundLook } from '../fetchTrail/trailLooks';
+import { useGlLive } from '../three/useGlLive';
 
 export type { CrapsCamera, CrapsEvent, CrapsInsets, PayResult, ThrowInput };
 
@@ -68,6 +69,9 @@ export const Craps3D = forwardRef<CrapsHandle, Craps3DProps>(function Craps3D({ 
   size.current = { w, h };
   const ready = useRef(onReady);
   ready.current = onReady;
+  // Told once per world: the canvas comes and goes with useGlLive, and the
+  // screen's onReady sets the table up again.
+  const told = useRef(false);
   const evt = useRef(onEvent);
   evt.current = onEvent;
   useEffect(() => {
@@ -98,18 +102,21 @@ export const Craps3D = forwardRef<CrapsHandle, Craps3DProps>(function Craps3D({ 
     }),
     [world],
   );
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 42, near: 0.3, far: 200, position: [0, 9, -6] }}>
-        <Scene world={world} size={size} ready={ready} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 42, near: 0.3, far: 200, position: [0, 9, -6] }}>
+          <Scene world={world} size={size} ready={ready} told={told} />
+        </Canvas>
+      ) : null}
     </View>
   );
 });
 
-function Scene({ world, size, ready }: { world: CrapsWorld; size: React.RefObject<{ w: number; h: number }>; ready: React.RefObject<(() => void) | undefined> }) {
+function Scene({ world, size, ready, told }: { told: React.MutableRefObject<boolean>; world: CrapsWorld; size: React.RefObject<{ w: number; h: number }>; ready: React.RefObject<(() => void) | undefined> }) {
   const { scene, camera } = useThree();
-  const told = useRef(false);
   useEffect(() => {
     scene.background = new THREE.Color(world.sky);
   }, [scene, world]);

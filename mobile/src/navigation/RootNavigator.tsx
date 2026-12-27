@@ -1,4 +1,5 @@
 import { noteRoute, useTimeInApp } from '../usage/timeInApp';
+import { frameForRoute } from '../web/wideFrame';
 import { markFreshStart } from '../onboarding/freshStart';
 import { StepsWordProvider } from '../challenges/stepsWord';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -38,8 +39,15 @@ import { BreathlessScreen } from '../screens/BreathlessScreen';
 import { RecordScreen } from '../record/RecordScreen';
 import { FetchTrailScreen } from '../fetchTrail/FetchTrailScreen';
 import { BonePileScreen } from '../bonePile/BonePileScreen';
+import { PupUpScreen } from '../pupUp/PupUpScreen';
+import { DailySniffScreen } from '../dailySniff/DailySniffScreen';
+import { YearRecapScreen } from '../yearRecap/YearRecapScreen';
 import { TrailShopScreen } from '../fetchTrail/TrailShopScreen';
 import { RecordingsScreen } from '../record/RecordingsScreen';
+import { FriendsListScreen } from '../together/FriendsListScreen';
+import { SocialRecordingScreen } from '../together/SocialRecordingScreen';
+import { ChatsScreen } from '../together/ChatsScreen';
+import { ChatScreen } from '../together/ChatScreen';
 import { TrainPlanScreen } from '../train/TrainPlanScreen';
 import { TrainSetupScreen } from '../train/TrainSetupScreen';
 import { cachedRaceState } from '../train/trainApi';
@@ -52,6 +60,9 @@ import { MoveScreen } from '../move/MoveScreen';
 import { MoveSnackScreen } from '../move/MoveSnackScreen';
 import { MoveTogetherScreen } from '../move/MoveTogetherScreen';
 import { MoveRoutineScreen } from '../move/MoveRoutineScreen';
+import { BreatheScreen } from '../breathe/BreatheScreen';
+import { BreatheSessionScreen } from '../breathe/BreatheSessionScreen';
+import { BeStillSessionScreen } from '../still/BeStillSessionScreen';
 import { MoveStrengthScreen } from '../move/MoveStrengthScreen';
 import { FastingPackScreen } from '../fasting/FastingPackScreen';
 import { GolfPlayScreen } from '../screens/GolfPlayScreen';
@@ -99,10 +110,15 @@ import { CONNECT_PROMPT_SEEN_KEY, getWelcome } from '../onboarding/welcomeApi';
 import { loadDistanceUnit } from '../units/distance';
 import { openOverToday } from './openOverToday';
 import { redeemPending } from '../rivalries/rivalriesApi';
+import { redeemInvite, type UsedInvite } from '../invites/pendingInvite';
 import { useRivalryLinks } from '../rivalries/rivalryLinks';
 import { RivalryScreen } from '../rivalries/RivalryScreen';
 import { RivalryCreateScreen } from '../rivalries/RivalryCreateScreen';
 import { TeamCodeScreen } from '../rivalries/TeamCodeScreen';
+import { IdeasScreen } from '../ideas/IdeasScreen';
+import { PairStreaksScreen } from '../pairs/PairStreaksScreen';
+import { LeagueScreen } from '../leagues/LeagueScreen';
+import { openDm } from '../together/socialApi';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 // A separate, untyped single-screen navigator just for the connect-gate
@@ -153,18 +169,31 @@ export function RootNavigator() {
   // otherwise the team's page opens over Today.
   const [teamLane, setTeamLane] = useState<string | null>(null);
   const [openRivalry, setOpenRivalry] = useState<string | null>(null);
+  // An invite pasted or tapped before signing in (0484): used as they
+  // sign in. With the welcome still to do it's the same fast lane as a
+  // team (Health and a username, then the game, the club or Today);
+  // otherwise it opens over Today.
+  const [inviteLane, setInviteLane] = useState<UsedInvite | null>(null);
+  const [openInvite, setOpenInvite] = useState<UsedInvite | null>(null);
   // Lets a tapped push open a screen (src/notifications/notificationTaps.ts).
   // Only the main, signed-in container below carries the ref.
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navReady, setNavReady] = useState(false);
   useNotificationTaps(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady);
-  useChallengeCodeLinks(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady);
+  useChallengeCodeLinks(navigationRef, status === 'signedIn' && connectGate === 'hide', navReady, status === 'signedOut');
   useRivalryLinks(navigationRef, status === 'signedIn' && connectGate !== 'hide' ? 'waiting' : status, navReady);
   useEffect(() => {
     if (!openRivalry || status !== 'signedIn' || connectGate !== 'hide' || !navReady || !navigationRef.isReady()) return;
     openOverToday(navigationRef, 'Rivalry', { rivalryId: openRivalry });
     setOpenRivalry(null);
   }, [openRivalry, status, connectGate, navReady, navigationRef]);
+  useEffect(() => {
+    if (!openInvite || status !== 'signedIn' || connectGate !== 'hide' || !navReady || !navigationRef.isReady()) return;
+    if (openInvite.id && openInvite.kind === 'challenge') openOverToday(navigationRef, 'ChallengeDetail', { challengeId: openInvite.id });
+    else if (openInvite.id && openInvite.kind === 'club') openOverToday(navigationRef, 'Club', { clubId: openInvite.id });
+    else if (openInvite.kind === 'friend') inviteDoneAlert(openInvite);
+    setOpenInvite(null);
+  }, [openInvite, status, connectGate, navReady, navigationRef]);
   // Time in Hound (0310): each visit, split by tab and screen.
   useTimeInApp(status === 'signedIn' ? user?.id : null);
   // Kilometres or miles (0351), ready before anything shows a distance.
@@ -180,6 +209,7 @@ export function RootNavigator() {
       setConnectGate('checking');
       setShowSetup(false);
       setTeamLane(null);
+      setInviteLane(null);
       return;
     }
     let cancelled = false;
@@ -194,7 +224,13 @@ export function RootNavigator() {
       // A team code typed before signing in, or the invite link that signed
       // them in: used now.
       const lane = await redeemPending().catch(() => null);
+      const invite = await redeemInvite(!!welcome?.show && !lane?.rivalryId).catch(() => null);
       if (cancelled) return;
+      if (invite?.error) Alert.alert('Couldn’t use the invite', invite.error);
+      else if (invite && !lane?.rivalryId) {
+        if (welcome?.show) setInviteLane(invite);
+        else setOpenInvite(invite);
+      }
       if (lane?.error) Alert.alert('Couldn’t join the team', lane.error);
       if (lane?.rivalryId) {
         if (welcome?.show) setTeamLane(lane.rivalryId);
@@ -289,8 +325,13 @@ export function RootNavigator() {
       onReady={() => {
         setNavReady(true);
         noteRoute(navigationRef.getCurrentRoute()?.name);
+        frameForRoute(navigationRef.getCurrentRoute()?.name);
       }}
-      onStateChange={() => noteRoute(navigationRef.getCurrentRoute()?.name)}
+      onStateChange={() => {
+        noteRoute(navigationRef.getCurrentRoute()?.name);
+        // On a computer, Admin and a few screens widen the web frame (wideFrame.ts).
+        frameForRoute(navigationRef.getCurrentRoute()?.name);
+      }}
     >
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
@@ -341,6 +382,7 @@ export function RootNavigator() {
                 <CreateScreen
                   rematch={route.params?.rematch}
                   global={route.params?.global}
+                  again={route.params?.again}
                   inviteUserIds={route.params?.inviteUserIds}
                   clubId={route.params?.clubId}
                   // Clubs → Community challenges → Publish your own.
@@ -356,6 +398,9 @@ export function RootNavigator() {
                   // A global challenge is published from Admin, so it
                   // returns there instead.
                   kind={route.params?.kind}
+                  // Games → Start: the game's picked, so it opens on Set the rules.
+                  startAtRules={route.params?.startAtRules}
+                  startPinballDuel={route.params?.pinballDuel}
                   onOpenChallenge={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
                   onCancel={() =>
                     route.params?.global || route.params?.fromSetup
@@ -458,6 +503,27 @@ export function RootNavigator() {
                 />
               )}
             </Stack.Screen>
+            <Stack.Screen name="YearRecap" options={{ animation: 'fade', gestureEnabled: false }}>
+              {({ navigation, route }) => (
+                <YearRecapScreen
+                  from={route.params?.from ?? 'card'}
+                  onClose={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="PupUp" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {({ navigation }) => (
+                <PupUpScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="DailySniff" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
+              {({ navigation, route }) => (
+                <DailySniffScreen
+                  from={route.params?.from ?? 'other'}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                />
+              )}
+            </Stack.Screen>
             <Stack.Screen name="TrailShop" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => <TrailShopScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('FetchTrail'))} />}
             </Stack.Screen>
@@ -470,6 +536,7 @@ export function RootNavigator() {
                   onOpenLocker={() => navigation.navigate('Locker')}
                   onOpenFetchTrail={() => navigation.navigate('FetchTrail')}
                   onOpenBonePile={() => navigation.navigate('BonePile')}
+                  onOpenPupUp={() => navigation.navigate('PupUp')}
                   onOpenFriend={(h) =>
                     navigation.navigate('FriendDetail', {
                       friendshipId: h.friendshipId,
@@ -598,30 +665,48 @@ export function RootNavigator() {
             <Stack.Screen name="HealthData" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (
                 <StackPage onBack={() => navigation.goBack()}>
-                  <ConnectScreen onDone={() => navigation.goBack()} title="Health data" doneLabel="Done" />
+                  <ConnectScreen
+                    onDone={() => navigation.goBack()}
+                    onLog={() => navigation.navigate('Move', { log: true })}
+                    title="Health data"
+                    doneLabel="Done"
+                  />
                 </StackPage>
               )}
             </Stack.Screen>
             <Stack.Screen
               name="Setup"
               options={{ animation: 'slide_from_right', gestureEnabled: false }}
-              initialParams={teamLane ? { rivalryId: teamLane } : undefined}
+              initialParams={
+                teamLane
+                  ? { rivalryId: teamLane }
+                  : inviteLane
+                    ? { invite: { kind: inviteLane.kind, id: inviteLane.id, name: inviteLane.name } }
+                    : undefined
+              }
             >
               {({ navigation, route }) => (
                 <SetupWizardScreen
                   resume={route.params?.resume}
                   rivalryId={route.params?.rivalryId}
+                  invite={route.params?.invite}
                   onOpenGoals={() => navigation.navigate('Goals')}
                   onCreateChallenge={(kind) => navigation.navigate('Create', { kind, fromSetup: true })}
                   onFinish={(joined) => {
                     markFreshStart(user?.id);
                     if (user?.id) AsyncStorage.setItem(welcomeDoneKey(user.id), 'true').catch(() => {});
                     const rid = joined ?? route.params?.rivalryId;
+                    const inv = route.params?.invite;
                     navigation.reset(
                       rid
                         ? { index: 1, routes: [{ name: 'Main' }, { name: 'Rivalry', params: { rivalryId: rid } }] }
-                        : { index: 0, routes: [{ name: 'Main' }] },
+                        : inv?.id && inv.kind === 'challenge'
+                          ? { index: 1, routes: [{ name: 'Main' }, { name: 'ChallengeDetail', params: { challengeId: inv.id } }] }
+                          : inv?.id && inv.kind === 'club'
+                            ? { index: 1, routes: [{ name: 'Main' }, { name: 'Club', params: { clubId: inv.id } }] }
+                            : { index: 0, routes: [{ name: 'Main' }] },
                     );
+                    if (inv?.kind === 'friend') inviteDoneAlert(inv);
                   }}
                 />
               )}
@@ -716,7 +801,74 @@ export function RootNavigator() {
               }}
             </Stack.Screen>
             <Stack.Screen name="Record" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
-              {({ navigation }) => <RecordScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
+              {({ navigation }) => (
+                <RecordScreen
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onCoolDown={(routineId) => navigation.replace('MoveRoutine', { routineId })}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="FriendsList" options={{ animation: 'slide_from_right' }}>
+              {({ navigation }) => <FriendsListScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))} />}
+            </Stack.Screen>
+            <Stack.Screen name="SocialRecording" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <SocialRecordingScreen
+                  sessionId={route.params.sessionId}
+                  focusComment={!!route.params.comment}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Chats" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <ChatsScreen
+                  startNew={!!route.params?.newChat}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'friends' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Chat" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <ChatScreen
+                  chatId={route.params.chatId}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Chats'))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Ideas" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <IdeasScreen
+                  suggest={route.params?.suggest}
+                  topic={route.params?.topic}
+                  game={route.params?.game}
+                  ideaId={route.params?.ideaId}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="PairStreaks" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <PairStreaksScreen
+                  friendId={route.params?.friendId}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onRecord={() => navigation.navigate('Record')}
+                  onChat={(friendId) => {
+                    openDm(friendId)
+                      .then((chatId) => navigation.navigate('Chat', { chatId }))
+                      .catch(() => {});
+                  }}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="League" options={{ animation: 'slide_from_right' }}>
+              {({ navigation, route }) => (
+                <LeagueScreen
+                  from={route.params?.from}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onRecord={() => navigation.navigate('Record')}
+                />
+              )}
             </Stack.Screen>
             <Stack.Screen name="Recordings" options={{ animation: 'slide_from_right' }}>
               {({ navigation }) => (
@@ -777,7 +929,12 @@ export function RootNavigator() {
               )}
             </Stack.Screen>
             <Stack.Screen name="MoveRank" options={{ animation: 'slide_from_right' }}>
-              {({ navigation }) => <MoveRankScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
+              {({ navigation }) => (
+                <MoveRankScreen
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onLeague={() => navigation.navigate('League', { from: 'rank' })}
+                />
+              )}
             </Stack.Screen>
             <Stack.Screen name="Reps" options={{ animation: 'slide_from_right', gestureEnabled: false }}>
               {({ navigation }) => <RepsScreen onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))} />}
@@ -796,6 +953,7 @@ export function RootNavigator() {
                   onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
                   onPlayGame={(fastId, slot) => navigation.navigate('FastingGame', { fastId, slot })}
                   onOpenGamesBoard={() => navigation.navigate('FastingBoard')}
+                  onBreathe={() => navigation.navigate('BreatheSession', { track: 'calm', level: 1, place: 'fast' })}
                 />
               )}
             </Stack.Screen>
@@ -821,8 +979,12 @@ export function RootNavigator() {
               {({ navigation, route }) => (
                 <MoveScreen
                   openLog={!!route.params?.log}
+                  openStretch={!!route.params?.stretch}
+                  openStill={!!route.params?.still}
                   onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
                   onStartRoutine={(routineId) => navigation.navigate('MoveRoutine', { routineId })}
+                  onBreathe={(track) => navigation.navigate('Breathe', { track, place: 'move' })}
+                  onBeStill={(sessionId, sport) => navigation.navigate('BeStillSession', { sessionId, sport, place: route.params?.still ? 'ring' : 'move' })}
                   onStartStrength={(templateId) => navigation.navigate('MoveStrength', { templateId })}
                   onSnack={() => navigation.navigate('MoveSnack', { source: 'self' })}
                   onOpenTogether={(packId) => navigation.navigate('MoveTogether', { packId })}
@@ -830,6 +992,40 @@ export function RootNavigator() {
                   onReps={() => navigation.navigate('Reps')}
                   onPastRecordings={() => navigation.navigate('Recordings')}
                   onTrain={() => navigation.navigate(cachedRaceState()?.plan ? 'Train' : 'TrainSetup')}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Breathe" options={{ animation: 'slide_from_right' }}>
+              {/* Breathe (0469): Calm and Cardio, five levels each. */}
+              {({ navigation, route }) => (
+                <BreatheScreen
+                  initialTrack={route.params?.track}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'home' }))}
+                  onStart={(track, level) => navigation.navigate('BreatheSession', { track, level, place: route.params?.place ?? 'list' })}
+                  onRecord={() => navigation.navigate('Record')}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="BreatheSession" options={{ animation: 'slide_from_bottom', gestureEnabled: false }}>
+              {({ navigation, route }) => (
+                <BreatheSessionScreen
+                  key={`${route.params.track}-${route.params.level}`}
+                  track={route.params.track}
+                  level={route.params.level}
+                  place={route.params.place}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Breathe', { track: route.params.track }))}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="BeStillSession" options={{ animation: 'slide_from_bottom', gestureEnabled: false }}>
+              {/* Be still (0472): wind down and sleep. */}
+              {({ navigation, route }) => (
+                <BeStillSessionScreen
+                  key={route.params.sessionId}
+                  sessionId={route.params.sessionId}
+                  sport={route.params.sport ?? null}
+                  place={route.params.place}
+                  onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.popTo('Main', { tab: 'move' }))}
                 />
               )}
             </Stack.Screen>
@@ -1281,5 +1477,13 @@ export function RootNavigator() {
       </Stack.Navigator>
       {status === 'signedIn' && <PushAskHost />}
     </NavigationContainer>
+  );
+}
+
+// A friend's invite, used as they signed in: say so, since nothing opens.
+function inviteDoneAlert(inv: { name: string | null }) {
+  Alert.alert(
+    inv.name ? `You and ${inv.name} are friends` : 'You’re friends now',
+    'They’re on your Together tab. Invite them to a game from there.',
   );
 }

@@ -1,4 +1,4 @@
--- 0427: Record on the Apple Watch (1.4.1; Steve, Dec 2026: "can my workouts
+-- 0514: Record on the Apple Watch (1.4.1; Steve, Dec 2026: "can my workouts
 -- initiated from Hound, show up on my watch?").
 --
 -- A walk, run, hike or ride started on the watch is a watch workout saved to

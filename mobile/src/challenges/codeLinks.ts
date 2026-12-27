@@ -9,6 +9,7 @@ import { codeFrom } from './communityApi';
 import { clubCodeFrom } from '../clubs/ClubJoinCard';
 import { supabase } from '../lib/supabase';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
+import { keepInvite } from '../invites/pendingInvite';
 
 // A community challenge link (K-04) opens Hound on that challenge's Join
 // card: hound://c/<code> from the website's "Open in Hound" button, and
@@ -22,6 +23,10 @@ export function useChallengeCodeLinks(
   navigationRef: NavigationContainerRefWithCurrent<RootStackParamList>,
   signedIn: boolean,
   navReady: boolean,
+  // Signed out (0484): a friend's, challenge's or club's link is kept on
+  // the phone (invites/pendingInvite.ts) and used the moment they're in,
+  // with the invited fast lane, instead of after the whole welcome.
+  signedOut = false,
 ) {
   // Each link that arrives, numbered: a widget sends the same link every
   // tap, and each tap counts.
@@ -35,6 +40,13 @@ export function useChallengeCodeLinks(
     const sub = Linking.addEventListener('url', (e) => setLink((l) => ({ url: e.url, n: (l?.n ?? 0) + 1 })));
     return () => sub.remove();
   }, []);
+
+  useEffect(() => {
+    if (!link || !signedOut || handled.current >= link.n) return;
+    if (!/(^hound(-staging)?:\/\/[fc]\/|houndchallenge\.net\/[fc]\/)/i.test(link.url)) return;
+    handled.current = link.n;
+    void keepInvite(link.url, 'link');
+  }, [link, signedOut]);
 
   useEffect(() => {
     if (!link || !signedIn || !navReady || !navigationRef.isReady()) return;

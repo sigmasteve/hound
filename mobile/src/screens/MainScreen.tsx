@@ -16,6 +16,7 @@ import { HoundTab } from '../tabs/HoundTab';
 import { tabArea, tabTarget } from '../tabs/mainTabs';
 import { startBackgroundSync } from '../background';
 import { useAppSync } from '../challenges/appSync';
+import { useHealthAskAgain } from '../health/askAgain';
 import { useHealthProvider } from '../health/HealthContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
@@ -29,6 +30,8 @@ export function MainScreen({ route, navigation }: Props) {
   const [tab, setTab] = useState<MainTab>(first.tab);
   const [moveSide, setMoveSideState] = useState<MoveSide>(first.move ?? 'move');
   const [together, setTogetherState] = useState<TogetherPart>(first.together ?? 'friends');
+  // Games → Join on a chip, once (an old 'community' link or push).
+  const [joinOpen, setJoinOpen] = useState<'community' | null>(first.join ?? null);
   const setMoveSide = (s: MoveSide) => {
     setMoveSideState(s);
     AsyncStorage.setItem(MOVE_SIDE_KEY, s).catch(() => {});
@@ -45,7 +48,8 @@ export function MainScreen({ route, navigation }: Props) {
         .catch(() => {});
     if (!first.together)
       AsyncStorage.getItem(TOGETHER_KEY)
-        .then((v) => (v === 'friends' || v === 'clubs' || v === 'community' || v === 'pack') && setTogetherState(v))
+        // A side kept from before 0434: Pack is Meet ups, Community left for Games.
+        .then((v) => (v === 'friends' || v === 'clubs' || v === 'meetups' ? setTogetherState(v) : v === 'pack' && setTogetherState('meetups')))
         .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -55,6 +59,7 @@ export function MainScreen({ route, navigation }: Props) {
     setTab(to.tab);
     if (to.move) setMoveSide(to.move);
     if (to.together) setTogether(to.together);
+    if (to.join) setJoinOpen(to.join);
   };
   // The hound's ladder, from the level chip (HoundLadderSheet).
   const [ladderOpen, setLadderOpen] = useState(false);
@@ -88,7 +93,11 @@ export function MainScreen({ route, navigation }: Props) {
   }, []);
   // And while it's open, steps reach every challenge whichever tab or
   // screen is showing (appSync.ts), not only from Today.
-  useAppSync(useHealthProvider());
+  const healthProvider = useHealthProvider();
+  useAppSync(healthProvider);
+  // An iPhone whose Hound has no answer from Apple Health on Steps (a
+  // reinstall, a new phone) is asked again (0474).
+  useHealthAskAgain(healthProvider);
 
   // Today links to a tab, or to a screen that used to be one.
   const goFromHome = (dest: HomeDestination) => {
@@ -101,6 +110,7 @@ export function MainScreen({ route, navigation }: Props) {
     else if (dest === 'settings') navigation.navigate('Settings');
     else if (dest === 'fetchTrail') navigation.navigate('FetchTrail');
     else if (dest === 'bonePile') navigation.navigate('BonePile');
+    else if (dest === 'pupUp') navigation.navigate('PupUp');
     else go(dest);
   };
 
@@ -117,6 +127,12 @@ export function MainScreen({ route, navigation }: Props) {
             ? navigation.navigate('OrgDetail', { organizationId })
             : navigation.navigate('OrgManagement')
         }
+        onStreakGo={(to) => {
+          if (to === 'record') navigation.navigate('Record');
+          else if (to === 'fasting') navigation.navigate('Fasting', undefined);
+          else if (to === 'breathe') navigation.navigate('Breathe', { place: 'streak' });
+          else setTab('games');
+        }}
       />
       <View style={styles.content}>
         {tab === 'home' && (
@@ -131,9 +147,18 @@ export function MainScreen({ route, navigation }: Props) {
         {tab === 'move' && <MoveTab nav={navigation} side={moveSide} onSide={setMoveSide} />}
         {tab === 'games' && (
           <ChallengesScreen
+            openJoin={joinOpen}
+            onJoinOpened={() => setJoinOpen(null)}
+            onMakeCommunity={() => navigation.navigate('Create', { community: true })}
             onOpenChallenge={(challengeId) => navigation.navigate('ChallengeDetail', { challengeId })}
             onCreate={() => navigation.navigate('Create')}
             onStart={(kind) => navigation.navigate('Create', { kind })}
+            // Games → Start: the game's picked, so Create opens at Set the rules.
+            onPickGame={(kind, o) => navigation.navigate('Create', { kind, startAtRules: true, pinballDuel: o.pinballDuel })}
+            onOpenClub={(clubId) => navigation.navigate('Club', { clubId })}
+            onOpenPack={(packId) => navigation.navigate('PackFun', { packId })}
+            onTeamCode={() => navigation.navigate('TeamCode')}
+            onOpenSniff={() => navigation.navigate('DailySniff', { from: 'games' })}
           />
         )}
         {tab === 'together' && <TogetherTab nav={navigation} part={together} onPart={setTogether} />}

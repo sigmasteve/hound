@@ -89,6 +89,8 @@ export interface LongShotRow {
   hits: number;
   shots: number;
   longest: number;
+  // False for someone who's joined but not played yet (0436): no place.
+  played: boolean;
   me: boolean;
 }
 
@@ -252,6 +254,7 @@ export function toLongShotGame(d: any): LongShotGame {
       hits: num(r.hits),
       shots: num(r.shots),
       longest: num(r.longest),
+      played: r.played !== false,
       me: !!r.me,
     })),
     feed: ((d?.feed ?? []) as any[]).map((f) => ({ name: String(f.name ?? ''), dist: num(f.dist), center: !!f.center, gold: !!f.gold, points: num(f.points), at: String(f.at ?? '') })),

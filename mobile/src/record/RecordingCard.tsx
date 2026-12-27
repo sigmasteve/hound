@@ -173,7 +173,7 @@ export function RecordingCard({
         ) : (
           <View />
         )}
-        {onShare && r.points.length > 1 && (
+        {onShare && (
           <Pressable
             onPress={() => onShare(recordingShare(r), r)}
             hitSlop={6}

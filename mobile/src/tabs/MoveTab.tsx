@@ -18,7 +18,8 @@ import { tabColor } from './tabColors';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 // The Move tab (the five tabs, Dec 2026; Nav2-Nav3 on the design canvas):
-// Move and Fast are its two sides, a switch at the top. Move is the Move
+// Move and Fasting are its two sides, a switch at the top ("Fasting", not
+// "Fast": beside Move it read as moving fast; Steve, Dec 2026). Move is the Move
 // screen (today's total, Record, Count reps, Log, routines, strength, the
 // race plan, snacks) with the steps pages under it that were on You (Goals,
 // Stats & records, Journeys, Health data); Fast is the Fasting screen. The
@@ -47,7 +48,7 @@ export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSid
           onChange={onSide}
           options={[
             { value: 'move', label: 'Move', color: green, Icon: SneakerMoveIcon },
-            { value: 'fast', label: 'Fast', color: tabColor('fast', mode), Icon: TimerIcon },
+            { value: 'fast', label: 'Fasting', color: tabColor('fast', mode), Icon: TimerIcon },
           ]}
         />
       )}
@@ -59,12 +60,15 @@ export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSid
           onOpenClub={(clubId) => nav.navigate('Club', { clubId })}
           onPlayGame={(fastId, slot) => nav.navigate('FastingGame', { fastId, slot })}
           onOpenGamesBoard={() => nav.navigate('FastingBoard')}
+          onBreathe={() => nav.navigate('BreatheSession', { track: 'calm', level: 1, place: 'fast' })}
         />
       ) : (
         <MoveScreen
           embedded
           onBack={() => nav.popTo('Main', { tab: 'home' })}
           onStartRoutine={(routineId) => nav.navigate('MoveRoutine', { routineId })}
+          onBreathe={(track) => nav.navigate('Breathe', { track, place: 'move' })}
+          onBeStill={(sessionId, sport) => nav.navigate('BeStillSession', { sessionId, sport, place: 'move' })}
           onStartStrength={(templateId) => nav.navigate('MoveStrength', { templateId })}
           onSnack={() => nav.navigate('MoveSnack', { source: 'self' })}
           onOpenTogether={(packId) => nav.navigate('MoveTogether', { packId })}

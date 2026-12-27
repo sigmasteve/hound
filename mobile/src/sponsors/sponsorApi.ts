@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 // (views, seconds on screen) and tapped. Counts only: nothing about a person
 // goes to the sponsor.
 
-export type SponsorSurface = 'fetch_trail' | 'range' | 'threept' | 'dunk';
+export type SponsorSurface = 'fetch_trail' | 'range' | 'threept' | 'dunk' | 'football';
 export type SponsorPlacement =
   | 'chip' | 'arch' | 'billboards' | 'bones' | 'crash_visit' | 'after_run'
   // Hound Range (0365).
@@ -15,8 +15,10 @@ export type SponsorPlacement =
   // The 3-Point Contest (0382).
   | 'court' | 'rafters' | 'money' | 'deep'
   // Hound Dunk (0384).
-  | 'car';
-export const PLACEMENTS: SponsorPlacement[] = ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish', 'court', 'rafters', 'money', 'deep', 'car'];
+  | 'car'
+  // Punt, Pass & Kick (0482).
+  | 'posts' | 'endzone' | 'screen' | 'stand' | 'gold_kick' | 'box' | 'extra_try';
+export const PLACEMENTS: SponsorPlacement[] = ['chip', 'arch', 'billboards', 'bones', 'crash_visit', 'after_run', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish', 'court', 'rafters', 'money', 'deep', 'car', 'posts', 'endzone', 'screen', 'stand', 'gold_kick', 'box', 'extra_try'];
 
 // Each surface's own placements, in the order Admin lists them.
 export const SURFACE_PLACEMENTS: Record<SponsorSurface, SponsorPlacement[]> = {
@@ -24,8 +26,9 @@ export const SURFACE_PLACEMENTS: Record<SponsorSurface, SponsorPlacement[]> = {
   range: ['chip', 'target', 'golden', 'bay_screen', 'wall', 'prizes', 'finish'],
   threept: ['chip', 'court', 'rafters', 'money', 'deep', 'finish'],
   dunk: ['chip', 'court', 'rafters', 'car', 'finish'],
+  football: ['chip', 'posts', 'endzone', 'screen', 'stand', 'gold_kick', 'box', 'extra_try', 'finish'],
 };
-export const SURFACE_LABEL: Record<SponsorSurface, string> = { fetch_trail: 'Fetch Trail', range: 'Hound Range', threept: '3-Point Contest', dunk: 'Hound Dunk' };
+export const SURFACE_LABEL: Record<SponsorSurface, string> = { fetch_trail: 'Fetch Trail', range: 'Hound Range', threept: '3-Point Contest', dunk: 'Hound Dunk', football: 'Punt, Pass & Kick' };
 // The named target's yards on Hound Range.
 export const RANGE_TARGET_YARDS = [25, 50, 75, 100, 125, 150, 200];
 
@@ -47,6 +50,13 @@ export const PLACEMENT_LABEL: Record<SponsorPlacement, string> = {
   money: 'The money balls in their colour',
   deep: 'A visit to their link earns the deep ball (worth 3)',
   car: 'Their car under the rim: a visit parks it for the day, +3 to jump it',
+  posts: 'The goalposts: a pad on the post and a banner under the crossbar',
+  endzone: 'Their name in the far end zone',
+  screen: 'The big screen over the stand',
+  stand: 'Boards along the sideline walls',
+  gold_kick: 'The golden ball in their colour (the day\'s first try, ×2)',
+  box: 'A box in the punt\'s coffin corner (a punt that stops in it, ×2)',
+  extra_try: 'A visit to their link earns an extra try today',
 };
 
 export interface LiveSponsor {

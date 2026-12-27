@@ -1,3 +1,4 @@
+import { noteRaceChase } from '../race3d/raceChaseApi';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -7,9 +8,13 @@ import { openOverToday } from '../navigation/openOverToday';
 import { markBroadcastOpened } from '../admin/broadcastApi';
 import { noteRecordingLive } from '../record/recordApi';
 import { noteBoardPushOpen } from '../rank/moveBoardApi';
+import { openStreakSheet } from '../houndStreak/useHoundStreak';
 import { noteWorldPushOpen } from '../world/worldApi';
 import { noteStreak } from '../fasting/fastingApi';
 import { noteGameLevel } from '../challenges/gameLevels';
+import { noteIdea } from '../ideas/ideasApi';
+import { noteStepFresh } from '../health/stepFreshness';
+import { openGameCall } from '../legends/openLegends';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -30,6 +35,8 @@ import { noteGameLevel } from '../challenges/gameLevels';
 //   pack_fun             → that Pack Activity (0192)
 //   hoops / horse        → that game's challenge (0195, 0196)
 //   game_levels          → New challenge, after a level that opened games (0421)
+//   game_call            → Hound Legends itself, on the friend's call (0510);
+//                          its download link or page without it
 //   broadcast            → a push from Hound (0228): the Global challenge
 //                          it invites to (with Join), or Today; the tap is
 //                          counted for Admin
@@ -53,6 +60,14 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   }
   if (data.type === 'admin_signup_digest') return () => ['Admin', undefined];
   if (data.type === 'friend_request') return () => ['Main', { tab: 'friends' }];
+  // Together (0433): a chat message opens the chat; a comment opens the
+  // recording it's on, or the Friends feed.
+  if (data.type === 'chat' && typeof data.chatId === 'string') return () => ['Chat', { chatId: data.chatId }];
+  if (data.type === 'social_comment' && typeof data.item === 'string') {
+    const item = data.item;
+    if (item.startsWith('rec:')) return () => ['SocialRecording', { sessionId: item.slice(4), comment: true }];
+    return () => ['Main', { tab: 'friends' }];
+  }
   if (data.type === 'friend_accepted' && typeof data.friendshipId === 'string' && typeof data.friendUserId === 'string') {
     return () => [
       'FriendDetail',
@@ -121,13 +136,30 @@ function routeFor(data: Record<string, unknown> | undefined): (() => [keyof Root
   // Walk Around the World (0402): the pack reached a big country; its page
   // shows the moment.
   if (data.type === 'world' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
+  // The chase in a Most steps race (0471): tagged, caught, held off.
+  if (data.type === 'race_chase' && typeof data.challenge_id === 'string') return () => ['ChallengeDetail', { challengeId: data.challenge_id }];
   // Extended distance (0423): the month's push and the finish open the challenge.
   if (data.type === 'extended' && typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
   // Bone Pile (0390): passed, waved at, dared, given a Dig, or a friend's ask.
   // Rivalries (0413): the lead changing, the evening's standing, the result.
   if (data.type === 'rivalry' && typeof data.rivalryId === 'string') return () => ['Rivalry', { rivalryId: data.rivalryId }];
+  // Ideas for Hound (0438): an idea you hearted shipped; its card on the board.
+  if (data.type === 'ideas') return () => ['Ideas', typeof data.idea_id === 'string' ? { ideaId: data.idea_id } : undefined];
+  // The Hound streak (0458): today isn't kept yet. Today, with the streak's sheet open.
+  if (data.type === 'hound_streak') return () => ['Main', { tab: 'home' }];
+  // Pair streaks (0439): asked to pair up, your turn, or a streak ending tonight.
+  if (data.type === 'pair') return () => ['PairStreaks', undefined];
+  // Weekly leagues (0440): a step from the line on Sunday, or the week's result.
+  if (data.type === 'league') return () => ['League', { from: 'push' }];
   // A level that opened games (0421): New challenge, where they now show.
   if (data.type === 'game_levels') return () => ['Create', {}];
+  if (data.type === 'pup_up') return () => ['PupUp', undefined];
+  // The Daily Sniff (0455): a friend passed you, a wave or a dare, the morning paper.
+  // Steps stopped (0475): the 6 PM nudge. Opening Today syncs them.
+  if (data.type === 'steps_nudge') return () => ['Main', { tab: 'home' }];
+  if (data.type === 'daily_sniff') return () => ['DailySniff', { from: 'push' }];
+  // 2026 in Hound (0453): the one push on Dec 27 to people who hadn't opened Hound.
+  if (data.type === 'year_recap') return () => ['YearRecap', { from: 'push' }];
   if (data.type === 'bone_pile') return () => ['BonePile', typeof data.ask === 'number' ? { ask: data.ask } : undefined];
   if (data.type === 'nudge' || data.type === 'reaction') {
     if (typeof data.challengeId === 'string') return () => ['ChallengeDetail', { challengeId: data.challengeId }];
@@ -172,11 +204,24 @@ export function useNotificationTaps(
     const data = response.notification.request.content.data as Record<string, unknown> | undefined;
     if (data?.type === 'broadcast' && typeof data.broadcastId === 'string') markBroadcastOpened(data.broadcastId).catch(() => {});
     if (data?.type === 'game_levels') noteGameLevel('push_open');
-    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels') && typeof data.kind === 'string' && typeof data.day === 'string') {
+    if (data?.type === 'ideas') noteIdea('push_open');
+    if (data?.type === 'steps_nudge') noteStepFresh('nudge_open');
+    if ((data?.type === 'move_board' || data?.type === 'fetch_trail' || data?.type === 'bone_pile' || data?.type === 'rivalry' || data?.type === 'game_levels' || data?.type === 'pair' || data?.type === 'league' || data?.type === 'year_recap' || data?.type === 'hound_streak' || data?.type === 'race_chase') && typeof data.kind === 'string' && typeof data.day === 'string') {
       noteBoardPushOpen(data.kind, data.day);
     }
     if (data?.type === 'world' && typeof data.challengeId === 'string' && typeof data.stop === 'number') {
       noteWorldPushOpen(data.challengeId, typeof data.lap === 'number' ? data.lap : 1, data.stop);
+    }
+    if (data?.type === 'hound_streak') setTimeout(openStreakSheet, 700);
+    if (data?.type === 'race_chase' && typeof data.challenge_id === 'string') noteRaceChase(data.challenge_id, 'push_open');
+    if (data?.type === 'game_call') {
+      try {
+        Notifications.clearLastNotificationResponse();
+      } catch {
+        // `handled` already stops a repeat this session.
+      }
+      openGameCall(data).catch(() => {});
+      return;
     }
     const route = routeFor(data);
     try {

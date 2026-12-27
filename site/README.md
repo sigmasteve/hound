@@ -3,16 +3,65 @@
 A small, static (no build step) site. The home page (`index.html`, styled
 by `home.css` on top of `styles.css`) shows what Hound does, with the
 promo tour and screenshots in `media/`, sends people to `/get` for the
-app (the App Store on iPhone, the beta APK on Android), and keeps real sign-up/
-log-in against the same Supabase project the mobile app uses. Not a preview of the app — an account created here
-is a real account, the same one the app signs in with once it's
-installed.
+app, and keeps real sign-up/log-in against the same Supabase project the
+mobile app uses. Not a preview of the app: an account created here is a
+real account, the same one the app signs in with once it's installed.
 
-Visually it borrows the app's own dark theme (`mobile/src/theme/tokens.ts`'s
-color values) but is otherwise a completely separate, hand-written page —
-no shared code with `mobile/`, deliberately kept lightweight rather than
-reusing the Expo app's web build. See `mobile/README.md`'s own note on
-this tradeoff if you're wondering why.
+The new home page (`new.html`, at `/new`) runs beside it for now (Steve,
+Dec 2026: launch it as "check out the new site", not a replacement): a day
+in the life of Scout, the hound, a 3D world fixed behind the page with the
+words over it, a chapter a stop (see "The new home page's 3D world" below).
+The current home page links to it ("Check out the new site", `.try-new`),
+it links back ("Current site" in its menu, "Back to the current site"
+under the hero), installs from it count as `site-new`, and it's `noindex`
+with its canonical on `/` until it takes over. To make it the home page:
+move `new.html` / `new.css` / `new.js` over `index.html` / `home.css` /
+`home.js`, drop the `noindex`, the way back and `.try-new`, and the `/new`
+rewrite.
+
+It is a completely separate, hand-written site: no shared code with `mobile/`,
+deliberately kept lightweight rather than reusing the Expo app's web build. Its
+colours, and Scout's coats, are copied by value from the app. See
+`mobile/README.md`'s own note on this tradeoff if you're wondering why.
+
+## The new home page's 3D world
+
+| File | What it is |
+|---|---|
+| `new.html`, `new.css`, `new.js` | The words, their look, and the scrolling, clock, coats and pause button |
+| `world/world.js` | The parts: maths, the trail, the light by time of day, the shaders, the props, Scout's bones and poses |
+| `world/stage.js` | The camera, what happens at each stop, and the drawing |
+| `world/hound.pack`, `world/letters.js` | Scout, and the letters that stand in the grass. Both are generated |
+| `media/day/` | A still of each stop, generated: shown while the 3D loads, or instead of it. `share.jpg` is the picture for shared links. `games.mp4` is the clip on the phone at the Games stop, cut from the promo tour. `sound/` is the app's own barks and crickets, played only once someone turns the sound on |
+| `media/qr-*.svg` | The codes a visitor on a computer scans, generated. Installs from them are counted as `home-qr` and `get-qr` |
+| `robots.txt`, `sitemap.xml` | For search engines. Add a page to the sitemap when you add one to the site |
+
+There is no library. It's WebGL 2 drawn from those two scripts, so it fits the
+Content-Security-Policy in `vercel.json` as it is. About 210 KB travels for the
+world, most of it Scout, who is packed (`tools/site-world/pack-hound.mjs`)
+because Vercel doesn't compress a file of a type it doesn't know.
+
+**To change something:**
+
+- *The words:* `new.html`. Each `<section class="chapter">` is a stop, in order.
+- *The light at a stop:* its line in `LIGHT` (`world.js`). *The camera:* its line
+  in `CAM` (`stage.js`), `w` for wide screens and `n` for phones.
+- *How the camera travels between two stops:* its line in `MOVES` (`stage.js`).
+- *What the app would send at each reminder setting:* `PINGS` in `new.js`. The
+  titles and times are copied from `mobile/src/goals/hound.ts`; keep them the same.
+- *What Scout does there:* `act()` in `stage.js`. *How he sits or lies:* `POSE`
+  in `world.js`.
+- *Scout's shape:* `tools/site-world/build-hound.mjs`, then
+  `node tools/site-world/build-hound.mjs`. *His person:* `Person` in `world.js`.
+- After changing how the world looks, `python3 tools/site-world/build-stills.py`.
+
+**It looks after the device.** The words are on screen first and never wait for
+the 3D. Sharpness, fur and grass drop a step at a time if frames come slowly,
+and a device that still can't keep up gets still pictures that change by
+chapter. Nothing is drawn when the tab is hidden or the reader is past the walk.
+Reduced motion gets the same stills, and Pause does it for anyone. With no fast
+WebGL 2 there's a picture behind each chapter instead (`.flat` in `new.css`).
+Add `?3d=1` to try the 3D on a machine without a graphics card.
 
 The Supabase client library (`vendor/supabase-js/`) is vendored locally
 rather than loaded from a CDN, same as the root `vendor/` directory's fonts
@@ -134,6 +183,23 @@ which doesn't reliably preserve the `?f=` query param, so that specific
 path (sign up with confirmation on, then confirm via email) can lose
 the pending code. Confirmed working: an existing account logging in, or
 a project with email confirmation off.
+
+## Hound Legends links (`/play/<code>`)
+
+A friend's link into Hound Legends (the separate game, `app.hound.game`) is
+`houndchallenge.net/play/<code>`. With the game installed the phone opens the
+game itself: `/.well-known/apple-app-site-association` has a second entry, for
+the game, with only `/play/*` (`/f/`, `/c/`, `/j/` and `/r/` stay Hound's, and
+neither testers' app is listed). Android's entry in `assetlinks.json` has the
+game's Expo keystore fingerprint (its APK builds); if the game goes through
+Google Play with Play App Signing, add Play's app signing fingerprint beside
+it, as Hound's entry has two. On Android the file covers the whole domain, so
+the game's own intent filters must ask for `/play` only, or it would also
+claim Hound's links. Everyone else gets `play.html` (`vercel.json`'s
+rewrite): Moss, "Come and play" and See the story (`/legends`). It never looks
+the code up, so it shows nothing about whose link it is. When the game is in
+the stores, put its links in `STORES` at the top of `play.js`: the page then
+shows the phone's store button. Not in the sitemap (noindex).
 
 ## What this page deliberately doesn't do
 

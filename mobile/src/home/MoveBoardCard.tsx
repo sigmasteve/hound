@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { ArrowUpIcon, CaretRightIcon, FireIcon } from 'phosphor-react-native';
+import { ArrowUpIcon, CaretRightIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { flagOf } from '../regional/countries';
 import type { BoardRow, MoveCheckin } from '../rank/moveBoardApi';
+import { BOARD_COUNT_FROM, boardPlace } from '../rank/boardPlace';
 import { SectionHead, SectionLabel, sectionCard, sectionColor } from './sections';
+import { daysLeftLine, leagueLine, leagueShort, type League } from '../leagues/leaguesApi';
 
 // The Move board on Today (0359; Steve, Dec 2026: "Build both", the mock-up
 // rows Daily1 and Daily2 of claude.ai/artifact/1W66rA2yLuZSamTVXSJRqY). Two
@@ -60,7 +62,6 @@ export function MoveBoardMorning({
   const bones = y.bones + state.daily.bones;
   const moved = y.place != null && y.total > 0;
   const change = moved && y.before != null ? y.before - (y.place as number) : null;
-  const streak = state.daily.streak;
   return (
     <View style={[styles.card, sectionCard('move', colors, mode)]}>
       <Pressable onPress={onOpen} style={styles.head} accessibilityRole="button" accessibilityLabel="Open the Move board">
@@ -76,7 +77,8 @@ export function MoveBoardMorning({
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.big}>
-              You finished {ordinal(y.place as number)} of {y.people.toLocaleString()}
+              You finished {ordinal(y.place as number)}
+              {y.people >= BOARD_COUNT_FROM ? ` of ${y.people.toLocaleString()}` : ''}
             </Text>
             <Text style={styles.sub}>
               {y.total.toLocaleString()} Move points
@@ -99,14 +101,6 @@ export function MoveBoardMorning({
       >
         {collecting ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.collectText}>{bones > 0 ? `Collect +${bones} Bones` : 'Check in'}</Text>}
       </Pressable>
-      {streak >= 2 && (
-        <View style={styles.streak}>
-          <FireIcon size={15} color={ORANGE} weight="fill" />
-          <Text style={styles.streakText}>
-            Collecting keeps your <Text style={styles.streakBold}>{streak}-day streak</Text>
-          </Text>
-        </View>
-      )}
     </View>
   );
 }
@@ -122,9 +116,14 @@ export function MoveBoardToday({
   onOpen,
   open = true,
   onToggle,
+  league,
+  onLeague,
 }: {
   state: MoveCheckin;
   onOpen: () => void;
+  // Weekly leagues (0440): your league this week, one row that opens it.
+  league?: League | null;
+  onLeague?: () => void;
   // Opened and closed by its label on Today (sectionOpen.ts).
   open?: boolean;
   onToggle?: () => void;
@@ -133,22 +132,23 @@ export function MoveBoardToday({
   const styles = useMemo(() => makeStyles(colors, mode), [colors, mode]);
   const t = state.today;
   if (!t) return null;
-  const place = `#${t.place} of ${t.people.toLocaleString()}`;
+  // The count only from 50 people (rank/boardPlace.ts).
+  const place = boardPlace(t)?.placeOf ?? ordinal(t.place);
   // Closed: the label and your place, a slim bar.
   if (onToggle && !open)
     return (
       <View style={[styles.card, styles.slim, sectionCard('move', colors, mode)]}>
-        <SectionHead kind="move" text="Move board" open={false} onToggle={onToggle} summary={t.passed ? `${place} · ${t.passed.name} passed you` : place} />
+        <SectionHead kind="move" text="Move board" open={false} onToggle={onToggle} summary={t.passed ? `${place} today · ${t.passed.name} passed you` : league ? `${place} today · ${leagueShort(league)}` : `${place} today`} />
       </View>
     );
   const toBoard = (
-    <Pressable onPress={onOpen} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel={`Open the Move board: ${ordinal(t.place)} of ${t.people}`}>
+    <Pressable onPress={onOpen} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel={`Open the Move board: ${place}`}>
       <Text style={styles.placeText}>{place}</Text>
       <CaretRightIcon size={13} color={withAlpha(colors.text, 0.5)} />
     </Pressable>
   );
   return (
-    <Pressable onPress={onOpen} style={[styles.card, sectionCard('move', colors, mode)]} accessibilityRole="button" accessibilityLabel={`Move board: ${ordinal(t.place)} of ${t.people} today`}>
+    <Pressable onPress={onOpen} style={[styles.card, sectionCard('move', colors, mode)]} accessibilityRole="button" accessibilityLabel={`Move board: ${place} today`}>
       {onToggle ? (
         <SectionHead kind="move" text="Move board · today" open onToggle={onToggle} right={toBoard} />
       ) : (
@@ -157,6 +157,14 @@ export function MoveBoardToday({
           {toBoard}
         </View>
       )}
+      {league && onLeague ? (
+        <Pressable onPress={onLeague} style={styles.league} accessibilityRole="button" accessibilityLabel={`Your league: ${leagueLine(league)}, ${daysLeftLine(league.daysLeft)}`}>
+          <Text style={styles.leagueText} numberOfLines={1}>
+            {leagueLine(league)} <Text style={styles.when}>· {daysLeftLine(league.daysLeft)}</Text>
+          </Text>
+          <CaretRightIcon size={13} color={withAlpha(colors.text, 0.5)} />
+        </Pressable>
+      ) : null}
       {t.passed && (
         <View style={styles.passed}>
           <ArrowUpIcon size={16} color={deepOrange(mode)} weight="bold" />
@@ -253,6 +261,8 @@ function makeStyles(colors: Palette, mode: string) {
     streak: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
     streakText: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     streakBold: { fontFamily: font.headingSemibold, color: ORANGE_DEEP },
+    league: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: withAlpha(MOVE, 0.1) },
+    leagueText: { flex: 1, fontSize: 14.5, fontFamily: font.headingSemibold, color: colors.text },
     passed: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: withAlpha(ORANGE, 0.14), borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
     passedText: { flex: 1, fontSize: 13.5, color: colors.text },
     gapRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },

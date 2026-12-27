@@ -89,6 +89,22 @@ async function sendPushBatch(entries: { token: string; body: string }[]): Promis
   }
 }
 
+// Who of these to email (0437's email_plan: push first, nobody quiet past
+// Admin's days, bounced addresses, test accounts, the daily cap). Without the
+// migration yet, everyone as before.
+async function planEmails(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  kind: string,
+  users: string[],
+  pushReach: string[],
+): Promise<{ send: Set<string>; winback: Set<string> }> {
+  if (users.length === 0) return { send: new Set(), winback: new Set() };
+  const { data, error } = await supabase.rpc('email_plan', { p_kind: kind, p_users: users, p_push: pushReach });
+  if (error || !data) return { send: new Set(users), winback: new Set() };
+  return { send: new Set<string>(data.send ?? []), winback: new Set<string>(data.winback ?? []) };
+}
+
 async function sendAlertEmail(resendApiKey: string, email: string, body: string): Promise<void> {
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -255,6 +271,15 @@ Deno.serve(async (req) => {
 
     const pushEntries: { token: string; body: string }[] = [];
     const emailSends: Promise<void>[] = [];
+    // Push first, nobody quiet, no bounced addresses, under the cap (0437).
+    const plan = resendApiKey
+      ? await planEmails(
+          supabase,
+          'standings',
+          optedIn.filter((p) => p.profiles?.alert_daily_standings_email_enabled && p.profiles.email).map((p) => p.user_id),
+          [...tokensByUser.keys()],
+        )
+      : { send: new Set<string>(), winback: new Set<string>() };
     for (const p of optedIn) {
       const rank = rankByUser.get(p.user_id) ?? participants.length;
       const steps = totalsByUser.get(p.user_id) ?? 0;
@@ -262,7 +287,7 @@ Deno.serve(async (req) => {
       if (p.profiles?.alert_daily_standings_push_enabled) {
         for (const token of tokensByUser.get(p.user_id) ?? []) pushEntries.push({ token, body });
       }
-      if (p.profiles?.alert_daily_standings_email_enabled && resendApiKey && p.profiles.email) {
+      if (resendApiKey && plan.send.has(p.user_id) && p.profiles?.email) {
         emailSends.push(sendAlertEmail(resendApiKey, p.profiles.email, body));
       }
     }

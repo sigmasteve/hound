@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { FlagPennantIcon, MegaphoneIcon, PersonSimpleHikeIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { FlagPennantIcon, PersonSimpleHikeIcon, UsersThreeIcon } from 'phosphor-react-native';
+import { Text } from '../components/Text';
+import { withAlpha } from '../theme/tokens';
 import { FriendsScreen } from '../screens/FriendsScreen';
 import { ClubsScreen } from '../screens/ClubsScreen';
 import { PackFunHubScreen } from '../packFun/PackFunHubScreen';
@@ -15,15 +17,22 @@ import { tabColor } from './tabColors';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-// The Together tab (the five tabs, Dec 2026; Nav4 on the design canvas):
-// Friends and Clubs were two tabs; now they're one, with Community
-// challenges and Pack Activities as its other two sides. All in the tab's
-// blue; Clubs carries the clubs badge (new club challenges and public
-// clubs), Community its new ones.
+// The Together tab (the five tabs, Dec 2026; Nav4 on the design canvas) is
+// people (0434; Steve, Dec 2026, after a user asked for "clear lines of what's
+// the difference between Friends, Club, community and packs"; TP1-TP5 on the
+// design canvas): Friends, Clubs and Meet ups (Pack Activities: moving
+// together, live), each with one line saying what it is. Community challenges
+// live in Games → Join. All in the tab's blue; Clubs carries the clubs badge
+// (new club challenges, invites and public clubs).
+const LINES: Record<TogetherPart, string> = {
+  friends: 'People you know: their walks and runs, cheers and chats',
+  clubs: 'Groups around a sport, place or team: their games, chat and races',
+  meetups: 'Meet up and move together, live: walks, hikes and rides',
+};
+
 export function TogetherTab({ nav, part, onPart }: { nav: Nav; part: TogetherPart; onPart: (p: TogetherPart) => void }) {
-  const { mode } = useTheme();
+  const { mode, colors } = useTheme();
   const blue = tabColor('together', mode);
-  const [community, setCommunity] = useState(0);
   const [clubsNew, setClubsNew] = useState(0);
   const refresh = useCallback(() => {
     if (!isSupabaseConfigured) return;
@@ -37,9 +46,6 @@ export function TogetherTab({ nav, part, onPart }: { nav: Nav; part: TogetherPar
     const sub = AppState.addEventListener('change', (st) => st === 'active' && refresh());
     return () => sub.remove();
   }, [refresh]);
-  // The clubs badge counts the new community ones too (0306): what's left is
-  // the clubs' own.
-  const clubsOnly = Math.max(0, clubsNew - community);
 
   return (
     <View style={{ flex: 1 }}>
@@ -48,11 +54,11 @@ export function TogetherTab({ nav, part, onPart }: { nav: Nav; part: TogetherPar
         onChange={onPart}
         options={[
           { value: 'friends', label: 'Friends', color: blue, Icon: UsersThreeIcon },
-          { value: 'clubs', label: 'Clubs', color: blue, Icon: FlagPennantIcon, count: part === 'clubs' ? 0 : clubsOnly },
-          { value: 'community', label: 'Community', color: blue, Icon: MegaphoneIcon, count: part === 'community' ? 0 : community },
-          { value: 'pack', label: 'Pack', color: blue, Icon: PersonSimpleHikeIcon },
+          { value: 'clubs', label: 'Clubs', color: blue, Icon: FlagPennantIcon, count: part === 'clubs' ? 0 : clubsNew },
+          { value: 'meetups', label: 'Meet ups', color: blue, Icon: PersonSimpleHikeIcon },
         ]}
       />
+      <Text style={{ fontSize: 12.5, color: withAlpha(colors.text, 0.6), paddingHorizontal: 18, paddingBottom: 2, marginTop: -2 }}>{LINES[part]}</Text>
       {part === 'friends' && (
         <FriendsScreen
           onOpenFriend={(friend) =>
@@ -68,10 +74,9 @@ export function TogetherTab({ nav, part, onPart }: { nav: Nav; part: TogetherPar
           }
         />
       )}
-      {(part === 'clubs' || part === 'community') && (
+      {part === 'clubs' && (
         <ClubsScreen
-          part={part}
-          onCommunityNew={setCommunity}
+          part="clubs"
           onOpenClub={(clubId) => nav.navigate('Club', { clubId })}
           onStartClub={() => nav.navigate('StartClub')}
           onOpenChallenge={(challengeId) => nav.navigate('ChallengeDetail', { challengeId })}
@@ -82,7 +87,7 @@ export function TogetherTab({ nav, part, onPart }: { nav: Nav; part: TogetherPar
           onSeeAll={() => nav.navigate('YourClubs')}
         />
       )}
-      {part === 'pack' && (
+      {part === 'meetups' && (
         <PackFunHubScreen
           embedded
           onBack={() => onPart('friends')}

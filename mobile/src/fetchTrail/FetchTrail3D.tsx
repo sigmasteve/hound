@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { TrailWorld, type DoorsUsed, type SponsorSeen, type TrailEvent, type TrailSponsor, type TrailSpeed } from './trailWorld';
 import type { GearKey } from './gear';
 import type { HoundLook, TrailLooks } from './trailLooks';
+import { useGlLive } from '../three/useGlLive';
 
 // Fetch Trail in 3D (0325): React Three Fiber around trailWorld.ts. Loaded
 // by a lazy require behind HAS_3D (1.3.0), like Kennel Lanes' 3D lane, so
@@ -92,11 +93,15 @@ export const FetchTrail3D = forwardRef<TrailHandle, FetchTrail3DProps>(function 
     }),
     [world],
   );
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }}>
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: preview ? 42 : 58, near: 0.1, far: 160, position: [0, 3, -5.5] }}>
-        <Scene world={world} sky={world.sky} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: preview ? 42 : 58, near: 0.1, far: 160, position: [0, 3, -5.5] }}>
+          <Scene world={world} sky={world.sky} />
+        </Canvas>
+      ) : null}
     </View>
   );
 });

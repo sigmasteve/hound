@@ -876,6 +876,24 @@ function NeckItem({ item, y, width }: { item: KennelItem; y: number; width: numb
       </G>
     );
   }
+  if (item.kind === 'bell') {
+    // Hound Legends' Brass Bell (0500): a leather strap with a buckle and a
+    // brass bell hanging under the chin, its mouth and clapper at the bottom.
+    const bell = item.accent ?? '#e2b23c';
+    const by = y + 12;
+    return (
+      <G>
+        <Rect x={100 - width / 2} y={y} width={width} height={9} rx={4.5} fill={item.color} />
+        <Path d={`M ${100 - width / 2 + 6} ${y + 4.5} H ${100 + width / 2 - 6}`} stroke="#5a3418" strokeWidth={1.2} strokeDasharray="2.5 2.5" />
+        <Rect x={100 + width / 2 - 20} y={y + 1} width={8} height={7} rx={1.5} fill="none" stroke={bell} strokeWidth={1.6} />
+        <Circle cx={100} cy={y + 9.5} r={2.6} fill="none" stroke="#a8841f" strokeWidth={1.6} />
+        <Path d={`M ${100 - 7} ${by + 4} Q ${100 - 7} ${by - 2} 100 ${by - 2} Q ${100 + 7} ${by - 2} ${100 + 7} ${by + 4} L ${100 + 10} ${by + 14} Q 100 ${by + 17} ${100 - 10} ${by + 14} Z`} fill={bell} stroke="#a8841f" strokeWidth={1.5} strokeLinejoin="round" />
+        <Path d={`M ${100 - 9} ${by + 11} Q 100 ${by + 13.5} ${100 + 9} ${by + 11}`} stroke="#a8841f" strokeWidth={1.4} fill="none" />
+        <Circle cx={100} cy={by + 15.5} r={2.6} fill="#6b4f12" />
+        <Ellipse cx={100 - 3} cy={by + 3} rx={1.6} ry={3} fill="#fff3c0" opacity={0.7} />
+      </G>
+    );
+  }
   if (item.kind === 'bandana') {
     return (
       <G>
@@ -905,6 +923,26 @@ function HeadItem({ item, headCy, headR }: { item: KennelItem; headCy: number; h
         />
         <Rect x={100 - headR * 0.9} y={top + headR * 0.42} width={headR * 1.8} height={11} rx={5.5} fill="#2f8f5a" />
         <Circle cx={100} cy={top - headR * 0.08} r={8} fill="#fff" />
+      </G>
+    );
+  }
+  if (item.kind === 'miner') {
+    // Hound Legends' Miner's Helmet (0500): a hard hat with a ridge and a
+    // brim, the lamp on the front, lit.
+    const brim = top + headR * 0.5;
+    const lamp = item.accent ?? '#fff3c0';
+    return (
+      <G>
+        <Path
+          d={`M ${100 - headR * 0.88} ${brim} Q ${100 - headR * 0.9} ${top - headR * 0.55} 100 ${top - headR * 0.58} Q ${100 + headR * 0.9} ${top - headR * 0.55} ${100 + headR * 0.88} ${brim} Z`}
+          fill={item.color}
+        />
+        <Path d={`M 100 ${top - headR * 0.56} L 100 ${brim - 2}`} stroke="#b98222" strokeWidth={5} strokeLinecap="round" />
+        <Ellipse cx={100} cy={brim + 1} rx={headR * 1.02} ry={6} fill={item.color} stroke="#b98222" strokeWidth={1.5} />
+        <Rect x={100 - 11} y={brim - 22} width={22} height={17} rx={5} fill="#3a3a42" />
+        <Circle cx={100} cy={brim - 13.5} r={7} fill={lamp} stroke="#c9a74a" strokeWidth={1.5} />
+        <Circle cx={98} cy={brim - 15.5} r={2.2} fill="#ffffff" />
+        <Ellipse cx={100 - headR * 0.45} cy={top - headR * 0.18} rx={5} ry={9} fill="#ffffff" opacity={0.25} transform={`rotate(-25 ${100 - headR * 0.45} ${top - headR * 0.18})`} />
       </G>
     );
   }
@@ -1263,6 +1301,23 @@ function FeetItem({ item }: { item: KennelItem }) {
               <Rect x={x - 12} y={174} width={24} height={22} rx={5} fill={c} />
               <Ellipse cx={x} cy={198} rx={15} ry={8} fill={c} />
               <Rect x={x - 13} y={172} width={26} height={6} rx={3} fill="#c79a16" />
+            </G>
+          );
+        }
+        if (item.kind === 'gripboots') {
+          // Hound Legends' Grip Boots (0500): laced leather boots on thick,
+          // dark lugged soles.
+          const sole = item.accent ?? '#3a2c22';
+          return (
+            <G key={x}>
+              <Rect x={x - 12} y={176} width={24} height={20} rx={6} fill={c} />
+              <Ellipse cx={x} cy={197} rx={15} ry={7.5} fill={c} />
+              <Rect x={x - 13} y={174} width={26} height={5} rx={2.5} fill={sole} opacity={0.55} />
+              <Path d={`M ${x - 5} ${181} L ${x + 5} ${184} M ${x + 5} ${181} L ${x - 5} ${184} M ${x - 5} ${187} L ${x + 5} ${190} M ${x + 5} ${187} L ${x - 5} ${190}`} stroke="#e8d6b8" strokeWidth={1.6} strokeLinecap="round" />
+              <Path
+                d={`M ${x - 16} ${200} L ${x - 12} ${205} L ${x - 8} ${200} L ${x - 4} ${205} L ${x} ${200} L ${x + 4} ${205} L ${x + 8} ${200} L ${x + 12} ${205} L ${x + 16} ${200} L ${x + 16} ${199} Q ${x} ${203} ${x - 16} ${199} Z`}
+                fill={sole}
+              />
             </G>
           );
         }

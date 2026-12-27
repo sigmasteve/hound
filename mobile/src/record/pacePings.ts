@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Notifications from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
-import { buzz, resetAudioMode } from '../celebrate/feedback';
+import { buzz } from '../celebrate/feedback';
+import { voiceCue } from './voiceCue';
 import { HAS_SPEECH } from '../health/nativeBuild';
 import { distanceUnit, type DistanceUnit } from '../units/distance';
 import { mileSplits, type Track } from './track';
@@ -105,8 +105,6 @@ export function splitLine(s: Split): string {
   return `${u} ${s.n} · ${paceClock(s.ms)} · avg ${paceClock(s.avgMs)}`;
 }
 
-let player: ReturnType<typeof createAudioPlayer> | null = null;
-
 const SPLIT_ID = 'hound-pace-split';
 const SPLIT_CHANNEL = 'pace-pings';
 let channelReady: Promise<unknown> | null = null;
@@ -159,26 +157,11 @@ export async function announceSplit(s: Split): Promise<void> {
   note(true, null);
   buzz('success');
   notifySplit(s).catch(() => {});
-  try {
-    // Heard with the phone on silent and over music, which dips for it.
-    await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'duckOthers', shouldPlayInBackground: true });
-    resetAudioMode();
-    player?.remove();
-    player = createAudioPlayer(require('../../assets/sounds/pace_ping.m4a'));
-    player.play();
-  } catch {
-    // The buzz and the screen still say it.
-  }
-  if (HAS_SPEECH) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const Speech = require('expo-speech') as typeof import('expo-speech');
-      const word = s.unit === 'km' ? 'kilometer' : 'mile';
-      setTimeout(() => {
-        Speech.speak(`${s.unit === 'km' ? 'Kilometer' : 'Mile'} ${s.n}. Last ${word}, ${paceWords(s.ms)}. Average, ${paceWords(s.avgMs)}.`, { rate: 1.0 });
-      }, 900);
-    } catch {
-      // No voice on this build.
-    }
-  }
+  // Heard with the phone on silent and over music, which dips for the chime
+  // and the words and comes back up after (voiceCue.ts).
+  const word = s.unit === 'km' ? 'kilometer' : 'mile';
+  voiceCue(
+    require('../../assets/sounds/pace_ping.m4a'),
+    `${s.unit === 'km' ? 'Kilometer' : 'Mile'} ${s.n}. Last ${word}, ${paceWords(s.ms)}. Average, ${paceWords(s.avgMs)}.`,
+  ).catch(() => {});
 }

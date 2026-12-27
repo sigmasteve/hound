@@ -3,11 +3,11 @@
 
 export type GearKey = 'board' | 'rocket' | 'jump' | 'magnet';
 
-export const GEAR: { key: GearKey; name: string; earn: (per: number) => string }[] = [
+export const GEAR: { key: GearKey; name: string; earn: (per: number, any?: number) => string }[] = [
   { key: 'board', name: 'Hoverboard', earn: (per) => `1 per ${per.toLocaleString()} Move points` },
   { key: 'rocket', name: 'Rocket', earn: (per) => `1 per ${per.toLocaleString()} Move points` },
-  { key: 'jump', name: 'Spring paws', earn: (per) => `1 per ${per.toLocaleString()} strength points` },
-  { key: 'magnet', name: 'Treat magnet', earn: (per) => `1 per ${per.toLocaleString()} cardio points` },
+  { key: 'jump', name: 'Spring paws', earn: (per, any) => `1 per ${per.toLocaleString()} strength${any ? ` or ${any.toLocaleString()} Move` : ''} points` },
+  { key: 'magnet', name: 'Treat magnet', earn: (per, any) => `1 per ${per.toLocaleString()} cardio${any ? ` or ${any.toLocaleString()} Move` : ''} points` },
 ];
 
 export const GEAR_SAYS: Record<GearKey, string> = {

@@ -183,6 +183,28 @@ export async function setSocialPushEnabled(userId: string, enabled: boolean): Pr
   if (error) throw new Error(error.message);
 }
 
+// Game invites from friends (0510): a friend calling you into Hound Legends.
+// The same switch as the game's own Friends screen. Null before 0510 has run.
+export async function getGameCallPushEnabled(userId: string): Promise<boolean | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('alert_game_call_push_enabled')
+    .eq('id', userId)
+    .single<{ alert_game_call_push_enabled: boolean }>();
+  if (error || !data) return null;
+  return data.alert_game_call_push_enabled;
+}
+
+export async function setGameCallPushEnabled(userId: string, enabled: boolean): Promise<void> {
+  if (enabled) await registerForPushNotifications(userId);
+  const { error } = await requireClient()
+    .from('profiles')
+    .update({ alert_game_call_push_enabled: enabled })
+    .eq('id', userId);
+  if (error) throw new Error(error.message);
+}
+
 // News and challenge invites (0228): pushes from Hound itself, at most one
 // a day. Null if it can't be read (before 0228 has run): Settings leaves
 // the row out.

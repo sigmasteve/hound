@@ -1,4 +1,5 @@
 import { BackRow } from '../components/HomeButton';
+import { useWideWeb } from '../web/wideFrame';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -21,6 +22,7 @@ import { buildLabel, getUserApp, SOURCE_NAME, updateLabel, type ReportedApp } fr
 import { getUserPushReach, REACH_LABEL, REACH_NOTE, type PushReach } from '../admin/pushReach';
 import { HistoryCard } from '../move/HistoryCard';
 import { TestAccountSwitch } from '../components/TestAccountsAdminCard';
+import { DefaultFriendSwitch } from '../components/FirstFriendAdminCard';
 import { PersonTimeInAppCard } from '../components/TimeInAppAdminCard';
 import { getPersonTimeInApp, type PersonTime } from '../usage/timeInAppApi';
 import { getUserMoveHistory, type MoveHistory } from '../move/moveApi';
@@ -88,6 +90,8 @@ export function AdminUserDetailScreen({
   const { user: currentUser } = useAuth();
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // The web frame widens for Admin's screens on a computer (wideFrame.ts).
+  const { wide } = useWideWeb();
   const isSelf = currentUser?.id === userId;
 
   const [overview, setOverview] = useState<AdminUserOverview | null>(null);
@@ -238,7 +242,7 @@ export function AdminUserDetailScreen({
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, wide && { width: '100%', maxWidth: 980, alignSelf: 'center', paddingHorizontal: 24 }]}>
         <BackRow label="Admin" onBack={onBack} />
 
         <View style={styles.headerRow}>
@@ -380,6 +384,7 @@ export function AdminUserDetailScreen({
 
         {/* Google Play's pre-launch robots (0319). */}
         {!isSelf && <TestAccountSwitch userId={userId} name={name} onChanged={setIsTest} />}
+        <DefaultFriendSwitch userId={userId} name={name} />
 
         {isSelf ? (
           <Text style={[styles.footNote, { textAlign: 'center' }]}>You can't ban or delete your own account from here.</Text>

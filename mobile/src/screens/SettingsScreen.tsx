@@ -33,7 +33,14 @@ import { getMyEquippedCosmetics, type EquippedCosmetics } from '../cosmetics/cos
 import type { Organization } from '../organizations/types';
 import { getDiscoverable, setDiscoverable } from '../friends/discovery';
 import { getFeatureNewest, setFeatureNewest } from '../challenges/todayFeature';
-import { getNewsPushEnabled, getSocialPushEnabled, setNewsPushEnabled, setSocialPushEnabled } from '../social/social';
+import {
+  getGameCallPushEnabled,
+  getNewsPushEnabled,
+  getSocialPushEnabled,
+  setGameCallPushEnabled,
+  setNewsPushEnabled,
+  setSocialPushEnabled,
+} from '../social/social';
 import { WatchSettings } from '../watch/WatchSettings';
 import { AvatarSheet } from '../dogPhotos/AvatarSheet';
 import { photoTokenFromIcon } from '../dogPhotos/dogPhotos';
@@ -47,6 +54,8 @@ import {
 } from '../notifications/pushPermission';
 import { getBoardPushEnabled, setBoardPushEnabled } from '../rank/moveBoardApi';
 import { getRivalryPushEnabled, setRivalryPushEnabled } from '../rivalries/rivalriesApi';
+import { getStreakPushEnabled, setStreakPushEnabled } from '../houndStreak/houndStreakApi';
+import { ChatPushSwitch, TogetherPrivacySettings } from '../together/chatPieces';
 
 
 const PROVIDER_LABEL: Record<AuthProviderId, string> = {
@@ -452,6 +461,26 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       setSavingRivalryPush(false);
     }
   };
+  // The Hound streak (0458): the 7 PM reminder while today isn't kept.
+  const [streakPushEnabled, setStreakPushEnabledState] = useState<boolean | null>(null);
+  const [savingStreakPush, setSavingStreakPush] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSupabaseConfigured || !user?.id) return;
+      getStreakPushEnabled(user.id).then(setStreakPushEnabledState);
+    }, [user?.id]),
+  );
+  const toggleStreakPush = async (next: boolean) => {
+    setSavingStreakPush(true);
+    try {
+      await setStreakPushEnabled(next);
+      setStreakPushEnabledState(next);
+    } catch (err) {
+      Alert.alert('Hound streak', err instanceof Error ? err.message : 'Something went wrong.');
+    } finally {
+      setSavingStreakPush(false);
+    }
+  };
   const toggleBoardPush = async (next: boolean) => {
     if (!user?.id) return;
     setSavingBoardPush(true);
@@ -555,6 +584,29 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
   };
 
   // The six toggles above used to show as two separate cards with no
+  // A friend calling you into Hound Legends (0510). Null before 0510 has run:
+  // the row is left out.
+  const [gameCallPushEnabled, setGameCallPushEnabledState] = useState<boolean | null>(null);
+  const [savingGameCallPush, setSavingGameCallPush] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSupabaseConfigured || !user?.id) return;
+      getGameCallPushEnabled(user.id).then(setGameCallPushEnabledState);
+    }, [user?.id]),
+  );
+  const toggleGameCallPush = async (next: boolean) => {
+    if (!user?.id) return;
+    setSavingGameCallPush(true);
+    try {
+      await setGameCallPushEnabled(user.id, next);
+      setGameCallPushEnabledState(next);
+    } catch (err) {
+      Alert.alert('Game invites from friends', err instanceof Error ? err.message : 'Something went wrong.');
+    } finally {
+      setSavingGameCallPush(false);
+    }
+  };
+
   // single on/off switch — every user had to visit three group headers
   // just to turn push (or email) off entirely. These two "everything at
   // once" toggles drive all three category toggles together; the
@@ -567,9 +619,11 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
     staleDataPushEnabled === true &&
     dailyStandingsPushEnabled === true &&
     socialPushEnabled !== false &&
+    gameCallPushEnabled !== false &&
     newsPushEnabled !== false &&
     boardPushEnabled !== false &&
-    rivalryPushEnabled !== false;
+    rivalryPushEnabled !== false &&
+    streakPushEnabled !== false;
   const allEmailEnabled =
     emailEnabled === true && staleDataEmailEnabled === true && dailyStandingsEmailEnabled === true;
 
@@ -580,9 +634,11 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       toggleStaleDataPush(next),
       toggleDailyStandingsPush(next),
       socialPushEnabled !== null ? toggleSocialPush(next) : Promise.resolve(),
+      gameCallPushEnabled !== null ? toggleGameCallPush(next) : Promise.resolve(),
       newsPushEnabled !== null ? toggleNewsPush(next) : Promise.resolve(),
       boardPushEnabled !== null ? toggleBoardPush(next) : Promise.resolve(),
       rivalryPushEnabled !== null ? toggleRivalryPush(next) : Promise.resolve(),
+      streakPushEnabled !== null ? toggleStreakPush(next) : Promise.resolve(),
     ]);
     setMasterToggling(null);
   };
@@ -787,6 +843,9 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
         </Card>
       )}
 
+      {/* Together (0433): sharing walks and runs, and who's blocked. */}
+      {isSupabaseConfigured && user && <TogetherPrivacySettings />}
+
       <TodaySettings featureNewest={featureNewest} onToggleFeatureNewest={toggleFeatureNewest} />
       <CelebrationSettings />
       {user && (
@@ -875,6 +934,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
               value={allEmailEnabled}
               onChange={toggleMasterEmail}
             />
+            <ChatPushSwitch />
 
             <Pressable
               style={styles.collapsibleHeader}
@@ -941,6 +1001,17 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
                         },
                       ]
                     : []),
+                  ...(gameCallPushEnabled !== null
+                    ? [
+                        {
+                          key: 'game_call',
+                          title: 'Game invites from friends',
+                          sub: 'When a friend calls you into Hound Legends, 9 AM to 8 PM, 3 a day at most',
+                          push: { on: gameCallPushEnabled, saving: savingGameCallPush, toggle: toggleGameCallPush },
+                          email: null,
+                        },
+                      ]
+                    : []),
                   ...(boardPushEnabled !== null
                     ? [
                         {
@@ -948,6 +1019,17 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
                           title: 'Move board & Fetch Trail',
                           sub: 'When someone passes you, and yesterday’s place at 10 AM: at most one of each a day',
                           push: { on: boardPushEnabled, saving: savingBoardPush, toggle: toggleBoardPush },
+                          email: null,
+                        },
+                      ]
+                    : []),
+                  ...(streakPushEnabled !== null
+                    ? [
+                        {
+                          key: 'hound_streak',
+                          title: 'Hound streak',
+                          sub: 'At 7 PM if today isn’t kept yet, for streaks of 3 days or more',
+                          push: { on: streakPushEnabled, saving: savingStreakPush, toggle: toggleStreakPush },
                           email: null,
                         },
                       ]

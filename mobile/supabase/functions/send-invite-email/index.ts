@@ -144,6 +144,18 @@ Deno.serve(async (req) => {
       });
     }
 
+    // An address that bounced or marked Hound as spam gets no more email
+    // (0437); everything else that was asked for goes, and is counted.
+    const { data: emailOk, error: noteError } = await admin.rpc('email_note', {
+      p_kind: 'invite', p_email: address, p_user: null,
+    });
+    if (!noteError && emailOk === false) {
+      await admin.from('pending_invites').update({ email_sent_at: null }).eq('id', invite.id);
+      return new Response(JSON.stringify({ sent: false, reason: 'bounced' }), {
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      });
+    }
+
     const { data: profile } = await supabase.from('profiles').select('name').eq('id', user.id).single();
     const inviterName = oneLine(profile?.name ?? 'Someone');
 

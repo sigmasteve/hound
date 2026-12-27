@@ -139,6 +139,28 @@ export function checkpoints(totalsAt: Totals[], ids: string[], course: number): 
   });
 }
 
+// The 3D trail's flags (Steve, Dec 2026: the ¼ ½ ¾ flags read as shares
+// of the old fixed course): round totals every `step` (flagStep), each
+// with who passed it first and the day; every one reached and the next.
+export function milestones(totalsAt: Totals[], ids: string[], step: number): Checkpoint[] {
+  const top = Math.max(0, ...totalsAt.flatMap((t) => [...t.values()]));
+  const out: Checkpoint[] = [];
+  for (let at = step; at <= top + step; at += step) {
+    let cp: Checkpoint = { frac: 0, label: `${+(at / 1000).toFixed(1)}K`, at, firstId: null, day: null };
+    for (let d = 0; d < totalsAt.length; d++) {
+      const past = ids.filter((id) => (totalsAt[d].get(id) ?? 0) >= at);
+      if (past.length) {
+        const firstId = past.sort((a, b) => (totalsAt[d].get(b) ?? 0) - (totalsAt[d].get(a) ?? 0))[0];
+        cp = { ...cp, firstId, day: d };
+        break;
+      }
+    }
+    out.push(cp);
+    if (out.length > 60) break;
+  }
+  return out;
+}
+
 export interface PersonTally {
   stars: number;
   rivalWins: number;

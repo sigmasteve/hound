@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { CaretDownIcon, HeartbeatIcon, LightningIcon, PawPrintIcon, TrophyIcon } from 'phosphor-react-native';
+import { CaretDownIcon, FlagBannerIcon, HeartbeatIcon, LightningIcon, PawPrintIcon, TrophyIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
@@ -13,11 +13,13 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 // wash and edge in its colour, and its label a chip with the section's icon.
 // Full colour only on the label and progress; orange stays the Play buttons'.
 
-export type SectionKind = 'day' | 'move' | 'hound' | 'games';
+// team: a rivalry, your side against theirs (red with a flag: it shared the
+// Move board's blue and bolt until Steve's staging review, Dec 2026).
+export type SectionKind = 'day' | 'move' | 'hound' | 'games' | 'team';
 
 // Lighter on dark, deeper on light so labels keep their contrast.
-const DARK: Record<SectionKind, string> = { day: '#62d39b', move: '#5aa9ff', hound: '#f0b25a', games: '#a991ff' };
-const LIGHT: Record<SectionKind, string> = { day: '#1f8a57', move: '#2a73c9', hound: '#a8741c', games: '#6b5bd6' };
+const DARK: Record<SectionKind, string> = { day: '#62d39b', move: '#5aa9ff', hound: '#f0b25a', games: '#a991ff', team: '#ff7d7d' };
+const LIGHT: Record<SectionKind, string> = { day: '#1f8a57', move: '#2a73c9', hound: '#a8741c', games: '#6b5bd6', team: '#c63d3d' };
 
 export function sectionColor(kind: SectionKind, mode: string): string {
   return (mode === 'light' ? LIGHT : DARK)[kind];
@@ -47,7 +49,7 @@ export function useSectionColor(kind: SectionKind): string {
   return sectionColor(kind, mode);
 }
 
-const ICON = { day: HeartbeatIcon, move: LightningIcon, hound: PawPrintIcon, games: TrophyIcon } as const;
+const ICON = { day: HeartbeatIcon, move: LightningIcon, hound: PawPrintIcon, games: TrophyIcon, team: FlagBannerIcon } as const;
 
 // The section's label: its icon in a chip and the words in its colour.
 export function SectionLabel({ kind, text, style }: { kind: SectionKind; text: string; style?: ViewStyle }) {
@@ -103,7 +105,11 @@ export function SectionHead({
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${text}${!open && summary ? `. ${summary}` : ''}. ${open ? 'Close' : 'Open'}`}
       >
-        <SectionLabel kind={kind} text={text} />
+        {/* The label keeps its whole width; the summary gives way
+            ("PAIR STREAK..." was cut off, Dec 2026). */}
+        <View style={{ flexShrink: 0 }}>
+          <SectionLabel kind={kind} text={text} />
+        </View>
         <View style={{ flex: 1 }} />
         {!open && summary ? (
           <Text style={[s.summary, { color: summaryColor ?? withAlpha(colors.text, 0.7) }]} numberOfLines={1}>
@@ -130,7 +136,7 @@ export function SectionHead({
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
-  summary: { fontSize: 13, fontFamily: font.body, flexShrink: 1, maxWidth: '55%' },
+  summary: { fontSize: 13, fontFamily: font.body, flexShrink: 1 },
   caret: { paddingLeft: 2 },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d' },
   badgeText: { color: '#fff', fontSize: 12, fontFamily: font.heading },

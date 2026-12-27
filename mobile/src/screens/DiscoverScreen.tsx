@@ -89,17 +89,35 @@ export function DiscoverContent({
   onStart,
   top,
   onOpenCount,
+  joinOnly,
+  onGoStart,
+  query: outerQuery,
+  onQuery,
 }: {
   onOpenChallenge: (challengeId: string) => void;
   onStart: (kind: ChallengeKind) => void;
+  // Games → Join (Dec 2026): only what's open to join. Starting one is the
+  // Start tab's (Steve: "Why is half of the join tab 'Start your own'").
+  joinOnly?: boolean;
+  onGoStart?: () => void;
   // Shown first in the scroll, over the search.
   top?: React.ReactNode;
   // How many global challenges are open to join, for the Join tab's dot.
   onOpenCount?: (n: number) => void;
+  // Games → Join's own search box, over its chips (Dec 2026: every chip has
+  // the same top, so this screen's search field steps aside for it).
+  query?: string;
+  onQuery?: (q: string) => void;
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [ownFilters, setFilters] = useState<Filters>(NO_FILTERS);
+  const outer = outerQuery !== undefined;
+  const filters: Filters = outer ? { ...ownFilters, query: outerQuery } : ownFilters;
+  const clearAll = () => {
+    setFilters(NO_FILTERS);
+    onQuery?.('');
+  };
   const [interests, setInterests] = useState<Interest[]>([]);
   const [globals, setGlobals] = useState<GlobalChallenge[]>([]);
   const [joiningId, setJoiningId] = useState<string | null>(null);
@@ -164,10 +182,11 @@ export function DiscoverContent({
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView contentContainerStyle={[styles.container, joinOnly && { gap: 12 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {top}
 
         <View style={styles.searchRow}>
+          {!outer && (
           <TextField
             label=""
             style={{ flex: 1 }}
@@ -179,6 +198,7 @@ export function DiscoverContent({
             autoCorrect={false}
             accessibilityLabel="Search challenges"
           />
+          )}
           <Pressable
             onPress={() => setShowFilters((v) => !v)}
             style={[styles.filtersButton, (showFilters || chipCount > 0) && styles.filtersButtonOn]}
@@ -226,7 +246,7 @@ export function DiscoverContent({
             </View>
           ))}
           {filtered && (
-            <Pressable onPress={() => setFilters(NO_FILTERS)} hitSlop={8} style={styles.clear} accessibilityRole="button">
+            <Pressable onPress={clearAll} hitSlop={8} style={styles.clear} accessibilityRole="button">
               <XIcon size={14} color={colors.accentActive} />
               <Text style={styles.clearText}>Clear search and filters</Text>
             </Pressable>
@@ -281,6 +301,21 @@ export function DiscoverContent({
           </View>
         )}
 
+        {/* The same empty line as Join's other chips. */}
+        {/* Join's Games chip: All says when there's nothing to join, so an
+            empty chip only says that a search or filter missed. */}
+        {joinOnly && openGlobals.length === 0 && filtered && (
+          <View style={{ gap: 4, paddingVertical: 12 }}>
+            <Text style={styles.name}>Nothing matches that.</Text>
+          </View>
+        )}
+        {joinOnly && onGoStart && (
+          <Pressable onPress={onGoStart} hitSlop={8} accessibilityRole="button" style={{ paddingVertical: 6 }}>
+            <Text style={[styles.note, { color: colors.accentActive }]}>Want your own game? Start one ›</Text>
+          </Pressable>
+        )}
+
+        {!joinOnly && (
         <View style={{ gap: 8 }}>
           <Text style={text.h4}>Start your own</Text>
           <Text style={styles.note}>
@@ -292,7 +327,7 @@ export function DiscoverContent({
             <Card elevated={false} style={{ gap: 8, alignItems: 'flex-start' }}>
               <Text style={styles.name}>Nothing matches that.</Text>
               <Text style={styles.note}>Try fewer filters, or another word.</Text>
-              <Button label="Clear search and filters" variant="ghost" small onPress={() => setFilters(NO_FILTERS)} />
+              <Button label="Clear search and filters" variant="ghost" small onPress={clearAll} />
             </Card>
           ) : (
             kinds.map((info) => {
@@ -327,6 +362,7 @@ export function DiscoverContent({
             />
           )}
         </View>
+        )}
       </ScrollView>
 
       {lockedKind && lockOf(gameLevels, lockedKind) && (

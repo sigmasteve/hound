@@ -1,6 +1,8 @@
-import React, { useMemo } from 'react';
-import { Modal, Pressable, Share, StyleSheet, View } from 'react-native';
-import { CheckIcon } from 'phosphor-react-native';
+import React, { useMemo, useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { CheckIcon, ShareNetworkIcon } from 'phosphor-react-native';
+import { ShareSheet } from '../share/ShareSheet';
+import type { ShareContent } from '../share/ShareCard';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { HoundArt } from '../kennel/HoundArt';
@@ -39,12 +41,15 @@ export function StreakLadderCard({
   extra,
   fasting,
   onAll,
+  onShare,
 }: {
   me: MyFasting;
   extra: MyStreakExtra | null;
   // On a fast now: "Finish today's fast..."; between fasts: "Start a fast...".
   fasting: boolean;
   onAll: () => void;
+  // Opens Hound's share card for the last stop passed.
+  onShare?: (c: ShareContent) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -64,6 +69,8 @@ export function StreakLadderCard({
         ? `Finish this fast to keep it going`
         : `Fast today to keep it going`;
   const left = next ? next.at - streak : 0;
+  // The last stop passed: shareable any time, not only from its one-time pop-up.
+  const passed = [...stops].reverse().find((s) => s.day <= streak) ?? null;
   return (
     <View style={styles.card}>
       <Pressable onPress={onAll} style={styles.head} accessibilityRole="button" accessibilityLabel={`Your streak: ${streak} days. See every milestone`}>
@@ -75,6 +82,18 @@ export function StreakLadderCard({
           </Text>
           <Text style={styles.small}>{sub}</Text>
         </View>
+        {passed && onShare && (
+          <Pressable
+            onPress={() => onShare(fastingShare(streak, passed.bones, mult))}
+            hitSlop={8}
+            style={[styles.sharePill, { backgroundColor: withAlpha(GOLD, 0.22) }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Share your ${streak}-day streak`}
+          >
+            <ShareNetworkIcon size={15} color={colors.amber} weight="bold" />
+            <Text style={[styles.sharePillText, { color: colors.amber }]}>Share</Text>
+          </Pressable>
+        )}
         <Text style={styles.link}>All ›</Text>
       </Pressable>
       <View style={styles.ladder}>
@@ -265,6 +284,9 @@ export function StreakLadderList({ me, extra }: { me: MyFasting; extra: MyStreak
 // A milestone reached: shown once, over Fasting.
 export function StreakMomentModal({ moment, onClose, onShare }: { moment: StreakMoment; onClose: () => void; onShare: () => void }) {
   const { colors } = useTheme();
+  // The share card opens inside this pop-up (a second modal beside it can't
+  // show on iPhone while this one is up), and closing it closes both.
+  const [sharing, setSharing] = useState(false);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const title = moment.streak === 7 ? 'A week of fasting!' : moment.streak === 30 ? 'A month of fasting!' : `${moment.streak} days in a row!`;
   return (
@@ -296,7 +318,15 @@ export function StreakMomentModal({ moment, onClose, onShare }: { moment: Streak
           )}
           <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
             <View style={{ flex: 1 }}>
-              <Button label="Share" block onPress={onShare} />
+              <Button
+                label="Share"
+                block
+                icon={<ShareNetworkIcon size={16} color={colors.text} />}
+                onPress={() => {
+                  onShare();
+                  setSharing(true);
+                }}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <Button label="Nice!" variant="primary" block onPress={onClose} />
@@ -304,21 +334,36 @@ export function StreakMomentModal({ moment, onClose, onShare }: { moment: Streak
           </View>
         </View>
       </View>
+      {sharing && (
+        <ShareSheet
+          content={fastingShare(moment.streak, moment.bones, moment.mult)}
+          onClose={() => {
+            setSharing(false);
+            onClose();
+          }}
+        />
+      )}
     </Modal>
   );
 }
 
-export function shareStreakMoment(m: StreakMoment): void {
-  Share.share({
-    message: `🔥 ${m.streak} days of fasting in a row on Hound. +${m.bones.toLocaleString()} Bones${m.mult > 100 ? ` and ${multText(m.mult)} on every fast now` : ''}. https://houndchallenge.net/get?c=fasting-streak`,
-  }).catch(() => {});
+// A streak milestone as Hound's share card (the picture, with your hound).
+export function fastingShare(streak: number, bones: number, mult = 100): ShareContent {
+  return {
+    kind: 'fasting',
+    streak,
+    bones,
+    mult,
+    line: `🔥 ${streak} days of fasting in a row on Hound. +${bones.toLocaleString()} Bones${mult > 100 ? ` and ${multText(mult)} on every fast now` : ''}.`,
+  };
 }
 
 // Today: "🔥 5 · 2 to +100" under Your day's Fasting ring, from a 2-day streak.
 export function streakPillText(streak: number, c: FastingConfig): string | null {
   if (streak < 2) return null;
   const next = nextStreakBonus(streak, c);
-  return next ? `🔥 ${streak} · ${next.at - streak} to +${next.bones.toLocaleString()}` : `🔥 ${streak}`;
+  // A moon, not a flame: the top bar's flame is the Hound streak (0458).
+  return next ? `🌙 ${streak} · ${next.at - streak} to +${next.bones.toLocaleString()}` : `🌙 ${streak}`;
 }
 
 export function StreakPill({ text, onPress }: { text: string; onPress: () => void }) {
@@ -352,6 +397,8 @@ function makeStyles(colors: Palette) {
     card: { borderRadius: 16, backgroundColor: colors.surface, padding: 12, gap: 10 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    sharePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999 },
+    sharePillText: { fontSize: 14, fontFamily: font.headingSemibold },
     title: { fontSize: 15.5, color: colors.text, fontFamily: font.headingSemibold },
     strong: { fontSize: 14, color: colors.text, fontFamily: font.headingSemibold },
     body: { fontSize: 13.5, lineHeight: 19, color: colors.text, fontFamily: font.body },

@@ -4,7 +4,7 @@ import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 
-// The pill switch at the top of a tab with sides (Move | Fast; Friends,
+// The pill switch at the top of a tab with sides (Move | Fasting; Friends,
 // Clubs, Community, Pack): each side in its own colour, the one showing
 // filled. A count after a label is a red dot with the number.
 export function TabSwitch<T extends string>({

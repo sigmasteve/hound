@@ -3,11 +3,12 @@ import { HoundMark } from '../brand/HoundMark';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
-import { AndroidLogoIcon, AppleLogoIcon, ArrowsClockwiseIcon } from 'phosphor-react-native';
+import { AndroidLogoIcon, AppleLogoIcon } from 'phosphor-react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataSourcesCard } from '../components/DataSourcesCard';
 import { WorkoutSyncCard } from '../components/WorkoutSyncCard';
+import { LiveHealthCheck } from '../health/LiveHealthCheck';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useHealthProvider } from '../health/HealthContext';
@@ -27,24 +28,19 @@ const MANAGE_INSTRUCTIONS: Record<'ios' | 'android', string> = {
     'Already connected. To review or revoke access, open the Health Connect app → Data and access → App permissions → Hound on this device.',
 };
 
-function timeAgo(d: Date): string {
-  const mins = Math.round((Date.now() - d.getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 48) return `${hours}h ago`;
-  return `${Math.round(hours / 24)} days ago`;
-}
 
 // Right after sign-up it asks ("Hound needs your health data", "Skip for
 // now"); opened later from You → Health data it's a plain settings page
 // (title "Health data", "Done").
 export function ConnectScreen({
   onDone,
+  onLog,
   title = 'Hound needs your health data',
   doneLabel = 'Skip for now',
 }: {
   onDone: () => void;
+  // Health data's "Log a workout" (an iPad with nothing in Health).
+  onLog?: () => void;
   title?: string;
   doneLabel?: string;
 }) {
@@ -59,26 +55,16 @@ export function ConnectScreen({
   // of whatever was true the first time this screen mounted.
   const [authStatus, setAuthStatus] = useState<HealthAuthStatus | null>(null);
 
-  // When this phone last synced, with Sync now. It used to be Settings'
-  // "Connected sources" card; this is its one home now.
-  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const syncNow = useCallback(() => {
-    setSyncing(true);
-    health
-      .getSnapshot()
-      .then((snap) => setLastSyncedAt(snap.lastSyncedAt))
-      .catch(() => {
-        // Leave the last known time.
-      })
-      .finally(() => setSyncing(false));
-  }, [health]);
+  // The live check (HC1-HC6) runs again each time this screen is focused,
+  // at most once a minute; it replaced "Synced just now", which was only
+  // the time the screen asked.
+  const [checkKey, setCheckKey] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
       health.getAuthorizationStatus().then(setAuthStatus);
-      syncNow();
-    }, [health, syncNow]),
+      setCheckKey((k) => k + 1);
+    }, [health]),
   );
 
   const alreadyAuthorized = authStatus === 'authorized' && health.platform !== 'mock';
@@ -113,6 +99,13 @@ export function ConnectScreen({
         Connect the platform your phone already uses. Your friends connect theirs. Hound lines the
         numbers up so a Pixel and an iPhone can race fairly.
       </Text>
+
+      {/* What Health actually hands over, line by line (HC3-HC6). */}
+      {(health.platform === 'ios' || health.platform === 'android') && authStatus !== null && (
+        <View style={styles.check}>
+          <LiveHealthCheck health={health} place="health_data" runKey={checkKey} onLog={onLog} />
+        </View>
+      )}
 
       {/* The card for this phone's platform; the other platform is a line
           under it, since friends on the other kind of phone connect theirs. */}
@@ -160,25 +153,6 @@ export function ConnectScreen({
         <Button label="Open Settings" small variant="secondary" onPress={openPhoneSettings} style={styles.settingsButton} />
       )}
 
-      {(alreadyAuthorized || health.platform === 'mock') && (
-        <Card style={styles.syncCard} elevated={false}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.syncTitle}>{health.platformLabel} on this phone</Text>
-            <Text style={styles.syncSub}>
-              {syncing ? 'Syncing…' : lastSyncedAt ? `Synced ${timeAgo(lastSyncedAt)}` : 'Not synced yet'}
-            </Text>
-          </View>
-          <Button
-            label="Sync now"
-            small
-            variant="secondary"
-            icon={<ArrowsClockwiseIcon size={13} color={colors.accent} />}
-            disabled={syncing}
-            onPress={syncNow}
-          />
-        </Card>
-      )}
-
       {/* What Health handed over and what reached Hound (Dec 2026). */}
       {alreadyAuthorized && <WorkoutSyncCard health={health} />}
 
@@ -205,9 +179,7 @@ export function ConnectScreen({
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    syncCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, alignSelf: 'stretch' },
-    syncTitle: { fontFamily: font.heading, fontSize: 14.5, color: colors.text },
-    syncSub: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
+    check: { alignSelf: 'stretch' },
     container: { padding: 16, paddingTop: 24, gap: 20, alignItems: 'center', paddingBottom: 48 },
     badge: {
       width: 52,

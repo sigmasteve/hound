@@ -73,6 +73,13 @@ export function routeAt(spot: number, depth: number, t: number): Spot {
   return over > 0 ? { yard: p.yard, x: p.x + 0.015 * Math.sin(over * 0.5 + depth) } : p;
 }
 
+// When a receiver finishes his route (seconds after the snap): the 3D
+// game's ring for him closes then (football3d/rules.ts).
+export function routeEndS(depth: number): number {
+  const total = ROUTES[depth].reduce((a, [y, x], i, all) => (i === 0 ? 0 : a + Math.hypot(y - all[i - 1][0], (x - all[i - 1][1]) * WIDTH)), 0);
+  return total / SPEED;
+}
+
 // The route drawn on the ground before the snap: the play call.
 export function routeLine(spot: number, depth: number): Spot[] {
   return ROUTES[depth].map(([y, x]) => ({ yard: spot + y, x }));

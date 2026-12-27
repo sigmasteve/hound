@@ -13,7 +13,6 @@ import {
   CrosshairIcon,
   EnvelopeOpenIcon,
   FireIcon,
-  ShieldCheckIcon,
   FlagCheckeredIcon,
   GlobeHemisphereWestIcon,
   MedalIcon,
@@ -37,6 +36,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { Tag } from '../components/Tag';
 import { useTheme } from '../theme/ThemeContext';
 import { color, font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
+import { syncYearRecapHealth } from '../yearRecap/healthSync';
 import { useHealthProvider } from '../health/HealthContext';
 import { syncJourney } from '../journeys/journeySync';
 import { friendsOnCourse, getMyJourney, type MyJourney } from '../journeys/journeyApi';
@@ -84,7 +84,7 @@ import { StepNeighbors, type ChallengeIconItem } from '../home/TodayPictures';
 import { YourGamesCard, type GamesPart, type YourGame } from '../home/YourGamesCard';
 import { useTodaySections, type CollapsibleSection } from '../home/sectionOpen';
 import { useSectionOrder } from '../home/todayExtras';
-import { WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
+import { WHATS_NEW, getMyTodayGames, getWhatsNew, markWhatsNewShown, tourFor, noteWhatsNew, useWhatsNewOpen, whatsNewTurn, orderGames, setTodayGameHidden, setTodayGameOrder, type TodayGamePref } from '../home/todayGames';
 import { GameHoldMenu } from '../home/GameHoldMenu';
 import { ReorderRows } from '../home/ReorderRows';
 import {
@@ -203,7 +203,20 @@ import { claimDailyBonus, type DailyBonusResult } from '../bones/dailyBonusApi';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { DailyBonusModal } from '../components/DailyBonusModal';
 import { MoveBoardMorning, MoveBoardToday } from '../home/MoveBoardCard';
+import { getLeague, useLeague, type LeagueMoment } from '../leagues/leaguesApi';
+import { LeagueMomentModal } from '../leagues/LeagueMoment';
+import { getYearRecapState, noteYearRecap, type YearRecapState } from '../yearRecap/yearRecapApi';
+import { YearRecapPopup } from '../yearRecap/YearRecapPopup';
+import { currentHoundStreak, openStreakSheet, patchHoundStreak, refreshHoundStreak, useHoundStreak } from '../houndStreak/useHoundStreak';
+import { noteHoundStreak } from '../houndStreak/houndStreakApi';
+import { HoundStreakMoment } from '../houndStreak/HoundStreakMoment';
+import { PawFlame } from '../houndStreak/PawFlame';
+import { YearRecapCard } from '../yearRecap/YearRecapCard';
+import { NeedsYouCard, useNeedsHidden, useNeedsNotNow, type NeedsRow } from '../home/NeedsYouCard';
+import { GameIconBox, clubRowText, inviteRowText } from '../games/JoinRows';
+import { loadJoinable, noteJoin, shareJoinable } from '../games/joinable';
 import { collectMoveCheckin, getMoveCheckin, type MoveCheckin } from '../rank/moveBoardApi';
+import { BOARD_COUNT_FROM } from '../rank/boardPlace';
 import { AchievementUnlockedModal } from '../components/AchievementUnlockedModal';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { MoonSequence, lookFromKennel } from '../kennel/MoonScene';
@@ -229,15 +242,22 @@ import { TryThisCard } from '../home/TryThisCard';
 import { StarterCard } from '../home/StarterCard';
 import { TrainingToday } from '../train/TrainingToday';
 import { RivalryToday } from '../rivalries/RivalryToday';
+import { IdeasToday } from '../ideas/IdeasToday';
+import { PairToday } from '../pairs/PairToday';
+import { cachedPairs, getPairs, goalLine, matchLine, onPairs, respondPair, type Pair } from '../pairs/pairsApi';
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
-import { claimStarter, getStarterPath, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
+import { claimStarter, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
 import { getTryThis, isNewGlobal, tryThisNotNow, tryThisOrder, type TryThisState } from '../home/tryThis';
 import { HoundStrip, houndStripOnTop } from '../home/HoundStrip';
 import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
 import { KennelTrailPair } from '../home/KennelTrailPair';
 import { useBonePileToday } from '../bonePile/useBonePileOpen';
+import { usePupUpToday } from '../pupUp/usePupUpOpen';
+import { noteLegendsSeen, useHoundLegends } from '../legends/useHoundLegends';
+import { useDailySniff } from '../dailySniff/useDailySniff';
+import { useDailyPlayBones, waitingBones } from '../home/dailyPlayBones';
 import { fastingPillar, movePillar } from '../home/pillars';
 import { useHoundProfile } from '../growth/useHoundProfile';
 import { SlotsJoinSheet } from '../components/SlotsJoinSheet';
@@ -252,8 +272,6 @@ import {
 } from '../challenges/globalChallenges';
 import { changePct, fetchWeeklyRecap, isRecapWindow, recapEndsAt, recapHasMove, recapTotal, recapWeekKey, stepsChangePct, type WeeklyRecap } from '../home/weeklyRecap';
 import {
-  getLocalRemindersEnabled,
-  getReminderPermission,
   scheduleDailyBonusReminder,
   schedulePendingActionsNudge,
 } from '../notifications/localReminders';
@@ -263,7 +281,6 @@ import type { Challenge, ChallengeInvite, TagRound } from '../challenges/types';
 import { useLabels } from '../labels/LabelsContext';
 import { useGoalProgress, useYesterdayGoalsEarned } from '../goals/useGoalProgress';
 import { useGoalStreak } from '../goals/useGoalStreak';
-import { buyStreakShield } from '../goals/goalStreakApi';
 import { updateHound } from '../goals/hound';
 import { GoalsSheet } from '../home/GoalsSheet';
 import { WaterRow, WaterSheet } from '../water/WaterCards';
@@ -272,6 +289,8 @@ import { useBreathless } from '../breathless/useBreathless';
 import { useWater } from '../water/WaterContext';
 import { amountNumber, amountText, glassName, type WaterEntry } from '../water/water';
 import { getKennel, getNewGifts, type Kennel } from '../kennel/kennelApi';
+import { introHungry, introNeedsName, noteHoundIntro, useHoundIntro } from '../kennel/houndIntro';
+import { NameHoundCard, NameHoundSheet } from '../home/NameHoundCard';
 import { BoneDigCard } from '../components/BoneDigCard';
 import { BoneDigModal } from '../components/BoneDigModal';
 import { digBone, getBoneDig, type BoneDigResult, type BoneDigState } from '../goals/boneDigApi';
@@ -283,7 +302,19 @@ import { GoalSetupCard } from '../components/GoalSetupCard';
 import { GoalsTile, SheetLink, Tile, TileSheet, TileValue, tileGrid, tileRow } from '../home/TodayTiles';
 import { useGoalsTileStyle, useTodayTopCard, type TodayTopCard } from '../home/todayPrefs';
 import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../home/todayExtras';
+import { StepsArrivedPill } from '../home/StepsArrivedPill';
 import { YourDayCard } from '../home/YourDayCard';
+import { TodayYard, type YardRing } from '../yard3d/TodayYard';
+import { cachedYardGlobals, getYardGlobals, onYardGlobals, type YardGlobal } from '../yard3d/yardGlobals';
+import { YardTour } from '../yard3d/YardTour';
+import { requestPopup, slotLate, takeSlot, useDailySlot } from '../home/dailySlot';
+import { setTodayView, setYardLook, useTodayView } from '../yard3d/todayView';
+import type { YardKey } from '../yard3d/yardWorld';
+import { houndLookOf } from '../fetchTrail/houndLook';
+import { outfitOf } from '../yard3d/outfit';
+import { tierOf } from '../leagues/leaguesApi';
+import { hoursSince } from '../fasting/fastingApi';
+import { leftText } from '../fasting/fasting';
 import { CustomizeTodaySheet } from '../home/CustomizeTodaySheet';
 import { NoticeSlot, NoticeTurn } from '../components/NoticeSlot';
 import { TodayFastingCard, TodayTopPager } from '../home/TodayFastingCard';
@@ -302,8 +333,10 @@ import { refreshSnackNudges } from '../move/snackNudges';
 import { useMyUses } from '../onboarding/myUses';
 import { declineFastPack, endFast, getFastingWaiting, getMyFasting, noteStreak, startFast, type FastPackInvite, type MyFasting } from '../fasting/fastingApi';
 import { RingHoldMenu, type RingAction } from '../home/RingHoldMenu';
+import { noteStretch } from '../move/stretchApi';
 import type { RingKind } from '../home/YourDayCard';
 import { useActiveRecording } from '../record/useActiveRecording';
+import { useLiveSession } from '../home/liveSession';
 import { PLANS, planLabel as fastPlanLabel } from '../fasting/fasting';
 import { scheduleFastingReminders } from '../fasting/fastingReminders';
 import { DEFAULT_HUNT_LABELS, type HuntLabels } from '../labels/types';
@@ -959,12 +992,10 @@ function heroCopy(
   return { eyebrow, headline: `You're ${ordinal(rank)} of ${board.length} in ${challenge.name}.` };
 }
 
-// At most one pop-up (daily bonus, achievement or new record) per app
-// open; anything after that becomes a toast. Testers found the stack of
-// pop-ups on open overwhelming. Module-level so switching tabs doesn't
-// reset it; coming back to the app from the background does (see the
-// AppState listener below).
-let popupUsedThisOpen = false;
+// Today's pop-ups share one slot a day with What's new and the notifications
+// ask (home/dailySlot.ts; Steve, Dec 2026: "limit things by days, not open or
+// bringing to the foreground"). Small earned moments (achievements, records,
+// goals done, the daily bonus) are toasts.
 // Kinds where "3rd of 12" means something, for Today's one-line rows.
 // A Daily Streak isn't ranked by total steps (who's still in is what
 // counts), so it shows its type instead. Bingo is ranked, but by squares
@@ -975,6 +1006,8 @@ function timeLeftLabel(endsAt: string, now: number = Date.now()): string {
   const days = Math.ceil((new Date(endsAt).getTime() - now) / 86_400_000);
   return days <= 1 ? 'Ends today' : `${days} days left`;
 }
+// Finish setting up (and its Bones) is retired with Your first week (Dec 2026).
+const GET_STARTED_ON = false as boolean;
 const NEEDS_YOU_LIMIT = 3;
 const TRY_NOT_NOW_KEY = 'today:try-not-now';
 
@@ -989,16 +1022,10 @@ function clubGameSub(w: ClubWaiting): string {
   const by = sameDay ? time : `${closes.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
   return `${kind} · ${days} ${days === 1 ? 'day' : 'days'} · ${w.players} in · join by ${by}`;
 }
-function takePopup(): boolean {
-  // A new account's first day (freshStart.ts): toasts only.
-  if (popupUsedThisOpen || isFreshStart()) return false;
-  popupUsedThisOpen = true;
-  return true;
-}
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
 // now opens from You.
-export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile';
+export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile' | 'pupUp';
 
 // The last day the Goals card was counted as showing (0287).
 let goalsCardSeenDay: string | null = null;
@@ -1019,6 +1046,8 @@ export function HomeScreen({
 }) {
   const { user } = useAuth();
   const quietDay = useFreshStart(user?.id);
+  // The day's one slot (home/dailySlot.ts): re-renders as it's taken.
+  useDailySlot(user?.id);
   const health = useHealthProvider();
   // Breathless minutes (0315): the row under Your day's rings once it's on.
   const breathless = useBreathless(health);
@@ -1129,6 +1158,8 @@ export function HomeScreen({
   // Hold a Your day ring for its shortcuts (0357).
   const [ringHold, setRingHold] = useState<RingKind | null>(null);
   const recordingNow = useActiveRecording();
+  // A recording or Just stretch going: the yard's Move ring shows it.
+  const liveNow = useLiveSession();
   const ringAct = (a: RingAction) => {
     noteTodayTap(`ring_${a}` as TodayTap);
     switch (a) {
@@ -1137,6 +1168,13 @@ export function HomeScreen({
         return onOpenAction(['Record', undefined]);
       case 'reps':
         return onOpenAction(['Reps', undefined]);
+      case 'breathe':
+        return onOpenAction(['Breathe', { place: 'ring' }]);
+      case 'still':
+        return onOpenAction(['Move', { still: true }]);
+      case 'stretch':
+        noteStretch('ring_tap');
+        return onOpenAction(['Move', { stretch: true }]);
       case 'log':
         return onOpenAction(['Move', { log: true }]);
       case 'move':
@@ -1201,16 +1239,12 @@ export function HomeScreen({
   useFocusEffect(
     useCallback(() => {
       if (!isSupabaseConfigured) return;
-      getStarterPath()
-        .then((p) => {
-          setStarter(p);
-          for (const id of p?.justDone ?? []) {
-            const step = p?.steps.find((x) => x.id === id);
-            pushStarterToast(`✓ ${STARTER_TEXT[id].title} · +${step?.bones ?? 0} Bones`, id);
-          }
-        })
-        .catch(() => {})
-        .finally(() => setStarterChecked(true));
+      // Your first week (0282) is retired (Steve, Dec 2026, for the launch:
+      // "do not need to have the first 3-5 things that pop up that give you
+      // bones, that's excessive now"). Not asking the server also means no
+      // path is started and no step is paid. The card's code stays for now.
+      setStarter(null);
+      setStarterChecked(true);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -1223,6 +1257,12 @@ export function HomeScreen({
   // Move together invites (0275), and keeping Movement snacks' nudges
   // filled in for the next days.
   const [moveInvites, setMoveInvites] = useState<MovePackInvite[]>([]);
+  // Asked to pair up (0439): a row in Needs you.
+  const [pairInvites, setPairInvites] = useState<Pair[]>(cachedPairs()?.invites ?? []);
+  useEffect(() => {
+    getPairs().catch(() => {});
+    return onPairs((p) => setPairInvites(p.invites));
+  }, []);
   // Today's Move points, for Your day.
   const [movePts, setMovePts] = useState<number | null>(null);
   const loadMoveInvites = useCallback(() => {
@@ -1348,7 +1388,6 @@ export function HomeScreen({
       )
       .catch((e: Error) => Alert.alert('Couldn’t hide them', e.message));
   }, []);
-  const pushStarterToast = (text: string, id: string) => pushToast({ id: `starter-${id}`, text, Icon: BoneIcon });
   // A challenge from the Your challenges sheet becomes the one pinned on
   // Today (the old one is unpinned), and the sheet shows it at once.
   const pinning = useRef(false);
@@ -1430,35 +1469,6 @@ export function HomeScreen({
 
   // Goal days in a row, and the Bones for hitting every daily (or
   // weekly) goal, claimed as soon as the card shows them done.
-  // Streak Shield (0101_streak_shield.sql): asks, spends the Bones,
-  // then shows the new count on the goals card.
-  const buyShield = () => {
-    if (!goalStreak) return;
-    const cost = goalStreak.shieldCost;
-    const currency = currencyNameRef.current;
-    Alert.alert(
-      'Get a Streak Shield?',
-      `It costs ${cost} ${currency}. Miss a day and it covers it, so your goal streak keeps going. You can hold 2, and one covers a miss each week.`,
-      [
-        { text: 'Not now', style: 'cancel' },
-        {
-          text: `Spend ${cost}`,
-          onPress: () => {
-            buyStreakShield()
-              .then(() => {
-                refreshGoalStreak();
-                pushToast({
-                  id: `shield-${Date.now()}`,
-                  text: 'Shield ready: your streak is covered for one missed day',
-                  Icon: ShieldCheckIcon,
-                });
-              })
-              .catch((e) => Alert.alert('Couldn’t get a shield', e instanceof Error ? e.message : 'Try again in a moment.'));
-          },
-        },
-      ],
-    );
-  };
 
   const { streak: goalStreak, refresh: refreshGoalStreak } = useGoalStreak(user?.id, goalProgress, (award) => {
     const bones = `+${award.bones} ${currencyNameRef.current}`;
@@ -1555,9 +1565,7 @@ export function HomeScreen({
         await syncPersonalRecords(health, userId);
         const pending = await takePendingNewRecords(userId);
         if (cancelled || pending.length === 0) return;
-        if (takePopup()) {
-          setNewRecords((cur) => [...cur, ...pending]);
-        } else {
+        {
           for (const rec of pending) {
             pushToast({
               id: `record-${rec.kind}-${rec.achievedOn}`,
@@ -1582,7 +1590,11 @@ export function HomeScreen({
   const [nudges, setNudges] = useState<ReceivedNudge[]>([]);
   const [nudgesDismissedAt, setNudgesDismissedAt] = useState<string | null>(null);
   // Which tile's sheet is open (TodayTiles.tsx).
-  const [openTile, setOpenTile] = useState<'goals' | 'water' | 'needs' | 'challenges' | 'week' | 'customize' | null>(null);
+  const [openTile, setOpenTile] = useState<'goals' | 'water' | 'needs' | 'challenges' | 'week' | 'customize' | 'yard' | null>(null);
+  // Today as your hound's yard (0441): what's open from the yard.
+  const [yardFocus, setYardFocus] = useState<YardKey | null>(null);
+  const todayView = useTodayView(user?.id);
+  const yardOn = HAS_3D && todayView.view === 'yard';
   // Goals or Fasting across the top, for people who fast (remembered on
   // this phone; swipe between them).
   const [topCard, setTopCard] = useTodayTopCard();
@@ -1646,6 +1658,20 @@ export function HomeScreen({
   const [lastClaim, setLastClaim] = useState<DailyBonusResult | null>(null);
   // The Move board check-in (0359): null while Admin has it off.
   const [checkin, setCheckin] = useState<MoveCheckin | null>(null);
+  // Weekly leagues (0440): your league on the Move board's line, and last
+  // week's result once, as this open's pop-up.
+  const league = useLeague();
+  const [leagueMoment, setLeagueMoment] = useState<LeagueMoment | null>(null);
+  const leagueMomentShown = useRef<string | null>(null);
+  // 2026 in Hound (0453): the recap's window, its one pop-up, the yard's gift
+  // and Classic's card.
+  const [yearRecap, setYearRecap] = useState<YearRecapState | null>(null);
+  const [yearPopup, setYearPopup] = useState(false);
+  const yearPopupShown = useRef(false);
+  // The Hound streak (0458): the top bar has its number; Today has its
+  // moments (a stop, the launch), its evening action and Needs you's row.
+  const { streak: houndStreak } = useHoundStreak(user?.id);
+  const [streakMoment, setStreakMoment] = useState<'stop' | 'launch' | null>(null);
   const [collecting, setCollecting] = useState(false);
   const collectCheckin = async () => {
     if (collecting) return;
@@ -1658,7 +1684,7 @@ export function HomeScreen({
       if (got > 0) {
         pushToast({
           id: `checkin-${Date.now()}`,
-          text: `+${got} ${currencyNameRef.current}${s.collected && s.collected.streak > 1 ? ` · ${s.collected.streak}-day streak` : ''}`,
+          text: `+${got} ${currencyNameRef.current}`,
           Icon: BoneIcon,
         });
       }
@@ -1798,11 +1824,15 @@ export function HomeScreen({
     AsyncStorage.getItem(TRY_NOT_NOW_KEY).then(setTryNotNowDay).catch(() => {});
   }, []);
   const trySeen = useRef<string | null>(null);
+  // The Globals Admin features in the yard (0448): first in Try this too.
+  const [yardGlobals, setYardGlobals] = useState<YardGlobal[]>(cachedYardGlobals() ?? []);
+  useEffect(() => onYardGlobals(setYardGlobals), []);
   const loadGlobalChallenges = useCallback(() => {
     if (!isSupabaseConfigured || !user?.id) return;
     getTryThis()
       .then(setTryThis)
       .catch(() => {});
+    getYardGlobals().catch(() => {});
     listGlobalChallenges()
       .then((list) => setGlobalChallenges(list.filter((c) => c.joined || canJoin(c))))
       .catch(() => {
@@ -1820,6 +1850,40 @@ export function HomeScreen({
       // While Admin has the Move board check-in on (0359), the daily bonus
       // waits for its Collect instead of paying on open. Off, or before
       // 0359 has run, it's claimed on open as before.
+      getLeague()
+        .then((l) => {
+          if (!l.on || !l.moment || leagueMomentShown.current === l.moment.week) return;
+          return requestPopup('league').then((ok) => {
+            if (!ok || !l.moment) return;
+            leagueMomentShown.current = l.moment.week;
+            setLeagueMoment(l.moment);
+          });
+        })
+        .catch(() => {});
+      refreshHoundStreak(true)
+        .then(() => {
+          const hs = currentHoundStreak();
+          if (!hs?.enabled) return;
+          const kind = hs.launch ? 'launch' : hs.moment ? 'stop' : null;
+          if (!kind) return;
+          return requestPopup('hound_streak').then((ok) => {
+            if (ok) setStreakMoment(kind);
+          });
+        })
+        .catch(() => {});
+      getYearRecapState()
+        .then((y) => {
+          setYearRecap(y.on ? y : null);
+          // The recap's numbers from Health, once a day while it's on (0476).
+          if (y.on) syncYearRecapHealth(health).catch(() => {});
+          if (!y.on || !y.popup || yearPopupShown.current) return;
+          return requestPopup('year_recap').then((ok) => {
+            if (!ok || yearPopupShown.current) return;
+            yearPopupShown.current = true;
+            setYearPopup(true);
+          });
+        })
+        .catch(() => {});
       getMoveCheckin()
         .catch(() => null)
         .then((board) => {
@@ -1830,16 +1894,9 @@ export function HomeScreen({
           if (!result) return;
           setLastClaim(result);
           if (!result.awarded) return;
-          // The full pop-up only while it can still offer "Remind me
-          // tomorrow" (reminders on, permission never asked) and nothing
-          // else has popped up this open. Every other day it's a toast.
-          const [remindersOn, permission] = await Promise.all([
-            getLocalRemindersEnabled(),
-            getReminderPermission(),
-          ]).catch(() => [false, 'denied'] as const);
-          if (remindersOn && permission === 'undetermined' && takePopup()) {
-            setDailyBonus(result);
-          } else {
+          // A toast (one a day, home/dailySlot.ts): the notifications ask
+          // has its own turn.
+          {
             pushToast({
               id: `bonus-${result.streak}-${Date.now()}`,
               text: `+${result.bonesAwarded} ${currencyNameRef.current} daily bonus${
@@ -1855,9 +1912,7 @@ export function HomeScreen({
         .then(() => checkAchievements())
         .then((earned) => {
           if (earned.length === 0) return;
-          if (takePopup()) {
-            setUnlocked((cur) => [...cur, ...earned]);
-          } else {
+          {
             for (const a of earned) {
               pushToast({
                 id: `achievement-${a.id}`,
@@ -1886,7 +1941,7 @@ export function HomeScreen({
           const unlockedNames = [...FRAMES, ...BACKGROUNDS, ...ICONS]
             .filter((i) => i.unlockXp != null && i.unlockXp > seenXp && i.unlockXp <= xpTotal)
             .map((i) => i.name);
-          if (takePopup()) {
+          if (await requestPopup('level_up')) {
             const newForms = MOON_FORMS.filter((f) => f.level > from && f.level <= to);
             if (newForms.length > 0) setMoonPlay({ forms: newForms, how: 'rankup' });
             setLevelUp({ from, to, unlockedNames });
@@ -1905,7 +1960,7 @@ export function HomeScreen({
           const ms = await getMoonState();
           if (!ms.catchupDue) return;
           const forms = MOON_FORMS.filter((f) => (ms.reached as string[]).includes(f.rank));
-          if (forms.length > 0 && takePopup()) setMoonCatchup(forms);
+          if (forms.length > 0 && (await requestPopup('moon_catchup'))) setMoonCatchup(forms);
         })
         .catch(() => {})
         .then(() => getOnboardingStatus())
@@ -1927,7 +1982,8 @@ export function HomeScreen({
       // Today's total feeds everyone's Hound-users rank, which the Data
       // tab shows (0027_daily_step_totals.sql).
       // Then your rank among everyone today, for the step rank tile.
-      recordDailyStepTotal(user.id, s.stepsToday)
+      // A refused read isn't 0 steps (0474): show it, don't save it.
+      (s.stepsReadFailed ? Promise.resolve() : recordDailyStepTotal(user.id, s.stepsToday))
         .catch(() => {
           // Same "never break the screen" convention as the rest of
           // Home's own fetches.
@@ -1963,7 +2019,7 @@ export function HomeScreen({
           const course = j ? courseById(j.courseId) : undefined;
           if (!j || !course) return;
           const stop = await pendingStopMoment(j, course);
-          if (!stop || !takePopup()) return;
+          if (!stop || !(await requestPopup('journey'))) return;
           await markStopMomentShown(j.id, stop);
           const friendsHere = await friendsOnCourse(course.id)
             .then((fs) => fs.filter((f) => f.finishedAt || f.miles >= stop.mi).map((f) => f.name))
@@ -2092,7 +2148,17 @@ export function HomeScreen({
   }, [user?.id, refreshKey, goalDayHit]);
   // Your hound (0104_kennel.sql), re-read when the goal day lands so its
   // mood updates straight away.
-  const [kennel, setKennel] = useState<Kennel | null>(null);
+  const [kennelRaw, setKennel] = useState<Kennel | null>(null);
+  // Meeting your hound after sign-up (0483, On7-On8): the first Today asks
+  // its name, and on its first days it's hungry until its first meal, which
+  // is in the Kennel (a gentle hound is never hungry otherwise).
+  const { intro: houndIntro, reload: reloadHoundIntro } = useHoundIntro();
+  const firstMeal = introHungry(houndIntro);
+  const kennel = useMemo(() => (kennelRaw && firstMeal ? { ...kennelRaw, mood: 'hungry' as const } : kennelRaw), [kennelRaw, firstMeal]);
+  const [namingHound, setNamingHound] = useState(false);
+  useEffect(() => {
+    if (firstMeal) noteHoundIntro('feed_seen');
+  }, [firstMeal]);
   // Its age and birthday, for the strip (0281: "Meet <name>" the first
   // three days, up top on its birthday).
   const houndProfile = useHoundProfile().profile;
@@ -2167,7 +2233,8 @@ export function HomeScreen({
     getKennel()
       .then(setKennel)
       .catch(() => {});
-  }, []);
+    reloadHoundIntro();
+  }, [reloadHoundIntro]);
   reloadKennelRef.current = reloadKennel;
   useEffect(() => {
     if (!isSupabaseConfigured || !user?.id) return;
@@ -2199,7 +2266,10 @@ export function HomeScreen({
     if (!isSupabaseConfigured || !user?.id || hasUsername) return;
     let cancelled = false;
     wasAskedForUsername(user.id).then((asked) => {
-      if (!cancelled && !asked && takePopup()) setAskUsername(true);
+      if (cancelled || asked) return;
+      void requestPopup('username').then((ok) => {
+        if (ok && !cancelled) setAskUsername(true);
+      });
     });
     return () => {
       cancelled = true;
@@ -2213,7 +2283,8 @@ export function HomeScreen({
     progress: goalsSet ? goalProgress : null,
     streak: goalStreak,
     houndName: kennel?.name ?? 'Your hound',
-    takePopup,
+    // Its cards are toasts now: goals done every day would take the day's slot.
+    takePopup: () => false,
     pushToast,
     yesterdayEarned: yesterdayGoalsEarned,
   });
@@ -2381,9 +2452,6 @@ export function HomeScreen({
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'active') {
-        // Coming back to the app counts as a new open: it may have one
-        // pop-up again.
-        popupUsedThisOpen = false;
         refreshAll();
       }
     });
@@ -3288,8 +3356,9 @@ export function HomeScreen({
   // needs its board fetched and the counts/primary card recomputed),
   // Decline only needs the invite list itself refreshed.
   // A club game in Needs you (0252): Join (then straight to it) or Not now.
-  const respondToClubGame = async (w: ClubWaiting, join: boolean) => {
+  const respondToClubGame = async (w: ClubWaiting, join: boolean, fromCard = false) => {
     setRespondingClubId(w.challengeId);
+    if (fromCard) noteJoin('today', join ? 'join' : 'decline');
     try {
       if (join) {
         await joinClubChallenge(w.clubId, w.challengeId, 'needs_you');
@@ -3300,6 +3369,7 @@ export function HomeScreen({
         setClubWaiting((l) => l.filter((x) => x.challengeId !== w.challengeId));
         await dismissClubWaiting(w.challengeId);
       }
+      loadJoinable({ fresh: true }).catch(() => {});
     } catch (e) {
       Alert.alert(join ? 'Couldn’t join' : 'Couldn’t hide it', e instanceof Error ? e.message : 'Try again.');
       loadClubWaiting();
@@ -3308,19 +3378,25 @@ export function HomeScreen({
     }
   };
 
-  const respondToInvite = async (invite: ChallengeInvite, accept: boolean) => {
+  const respondToInvite = async (invite: ChallengeInvite, accept: boolean, fromCard = false) => {
     setRespondingId(invite.id);
     try {
       if (accept) {
         await supabaseChallengesProvider.acceptChallengeInvite(invite.id);
         setRefreshKey((k) => k + 1);
+        if (fromCard) {
+          noteJoin('today', 'join');
+          onOpenChallenge(invite.challengeId);
+        }
       } else {
+        if (fromCard) noteJoin('today', 'decline');
         await supabaseChallengesProvider.declineChallengeInvite(invite.id);
         // Declined here, so it doesn't come back as a club game in Needs you.
         dismissClubWaiting(invite.challengeId).catch(() => {});
       }
       await loadInvites();
       loadClubWaiting();
+      loadJoinable({ fresh: true }).catch(() => {});
     } catch {
       // No error UI for this yet — same as ChallengesScreen's own
       // respondToInvite: a stale invite silently stops responding
@@ -3402,7 +3478,8 @@ export function HomeScreen({
     | { key: string; type: 'friend'; friend: Friend }
     | { key: string; type: 'club'; club: ClubWaiting }
     | { key: string; type: 'fast'; fast: FastPackInvite }
-    | { key: string; type: 'move'; move: MovePackInvite };
+    | { key: string; type: 'move'; move: MovePackInvite }
+    | { key: string; type: 'pair'; pair: Pair };
   const needsYou: NeedsYouItem[] = [
     ...(liveInvites ?? []).map((invite) => ({ key: `invite-${invite.id}`, type: 'invite' as const, invite })),
     ...(friendRequests ?? []).map((friend) => ({ key: `friend-${friend.friendshipId}`, type: 'friend' as const, friend })),
@@ -3412,8 +3489,118 @@ export function HomeScreen({
       .map((club) => ({ key: `club-${club.challengeId}`, type: 'club' as const, club })),
     ...fastInvites.map((fast) => ({ key: `fast-${fast.packId}`, type: 'fast' as const, fast })),
     ...moveInvites.map((move) => ({ key: `move-${move.packId}`, type: 'move' as const, move })),
+    // Asked to pair up (0439).
+    ...pairInvites.map((pair) => ({ key: `pair-${pair.id}`, type: 'pair' as const, pair })),
   ];
   const shownNeedsYou = needsYouExpanded ? needsYou : needsYou.slice(0, NEEDS_YOU_LIMIT);
+  // The Games tab's count reads the same lists (games/joinable.ts).
+  useEffect(() => {
+    shareJoinable(liveInvites, clubWaiting);
+  }, [liveInvites, clubWaiting]);
+  // Needs you as its own card on Today (Dec 2026, Inv1): one row each, its
+  // one button; hold for the other answer. Not now hides it till tomorrow.
+  const needsNotNow = useNeedsNotNow(user?.id);
+  // A row's ✕ hides it from Today only (Steve, Dec 2026); Join's ✕ declines.
+  const needsHidden = useNeedsHidden(user?.id);
+  const needsShown = needsYou.filter((n) => needsHidden.hidden !== null && !needsHidden.hidden.has(n.key));
+  const needsCardOn = needsNotNow.hidden === false && needsShown.length > 0;
+  const holdAsk = (title: string, no: string, onNo: () => void) =>
+    Alert.alert(title, undefined, [
+      { text: 'Keep it', style: 'cancel' },
+      { text: no, style: 'destructive', onPress: onNo },
+    ]);
+  const needsRows: NeedsRow[] = needsShown.map((item): NeedsRow => {
+    if (item.type === 'invite') {
+      const t = inviteRowText(item.invite);
+      return {
+        key: item.key,
+        icon: <GameIconBox kind={item.invite.challengeKind} />,
+        ...t,
+        label: 'Join',
+        busy: respondingId === item.invite.id,
+        onPress: () => void respondToInvite(item.invite, true, true),
+        onHold: () => holdAsk(item.invite.challengeName, 'Decline', () => void respondToInvite(item.invite, false, true)),
+      };
+    }
+    if (item.type === 'club') {
+      const t = clubRowText(item.club);
+      return {
+        key: item.key,
+        icon: <ClubBadge sport={item.club.clubSport} color={item.club.clubColor} size={40} games={[item.club.kind]} />,
+        ...t,
+        label: 'Join',
+        busy: respondingClubId === item.club.challengeId,
+        onPress: () => void respondToClubGame(item.club, true, true),
+        onHold: () => holdAsk(item.club.challengeName, 'Not for me', () => void respondToClubGame(item.club, false, true)),
+      };
+    }
+    if (item.type === 'fast') {
+      const noFast = () => {
+        setRespondingFastId(item.fast.packId);
+        declineFastPack(item.fast.packId)
+          .then(loadFasting)
+          .catch(() => {})
+          .finally(() => setRespondingFastId(null));
+      };
+      return {
+        key: item.key,
+        icon: <NeedsIcon Icon={HourglassMediumIcon} />,
+        title: item.fast.club ? `${item.fast.from.name} started a club fast in ${item.fast.club}` : `${item.fast.from.name} asked you to fast together`,
+        sub: `${item.fast.joined} in · join until ${new Date(item.fast.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
+        label: 'See it',
+        busy: respondingFastId === item.fast.packId,
+        onPress: () => onOpenAction(['FastingPack', { packId: item.fast.packId }]),
+        onHold: () => holdAsk('Fast together', 'Not now', noFast),
+      };
+    }
+    if (item.type === 'pair') {
+      const noPair = () => {
+        respondPair(item.pair.id, false).catch(() => {});
+      };
+      return {
+        key: item.key,
+        icon: <NeedsIcon Icon={FireIcon} />,
+        title: `${item.pair.friend.name} wants a pair streak with you`,
+        sub: item.pair.match ? `${goalLine(item.pair)} · ${matchLine(item.pair)?.replace('Hound matched you: ', '')}` : goalLine(item.pair),
+        label: 'Pair up',
+        onPress: () => {
+          respondPair(item.pair.id, true)
+            .then(() => onOpenAction(['PairStreaks', undefined]))
+            .catch((e) => Alert.alert('Couldn’t pair up', e instanceof Error ? e.message : 'Try again.'));
+        },
+        onHold: () => holdAsk('Pair streak', 'Not now', noPair),
+      };
+    }
+    if (item.type === 'move') {
+      const noMove = () => {
+        setRespondingFastId(item.move.packId);
+        declineMovePack(item.move.packId)
+          .then(loadMoveInvites)
+          .catch(() => {})
+          .finally(() => setRespondingFastId(null));
+      };
+      return {
+        key: item.key,
+        icon: <NeedsIcon Icon={UsersThreeIcon} />,
+        title: `${item.move.from.name}: the ${item.move.routineName}, together?`,
+        sub: `${item.move.joined} in · join until ${new Date(item.move.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
+        label: 'See it',
+        busy: respondingFastId === item.move.packId,
+        onPress: () => onOpenAction(['MoveTogether', { packId: item.move.packId }]),
+        onHold: () => holdAsk('Move together', 'Not now', noMove),
+      };
+    }
+    return {
+      key: item.key,
+      icon: <NeedsIcon Icon={UserPlusIcon} />,
+      title: `${item.friend.name} wants to be friends`,
+      label: 'Accept',
+      quiet: true,
+      busy: respondingFriendId === item.friend.friendshipId,
+      onPress: () => void respondToFriendRequest(item.friend.friendshipId, true),
+      onHold: () => holdAsk(item.friend.name, 'Decline', () => void respondToFriendRequest(item.friend.friendshipId, false)),
+    };
+  });
   // Global challenges, split for the Your challenges card: ones you've
   // joined are already among your challenges (marked with the globe);
   // running ones you could still join get a Join row; ones that haven't
@@ -3428,8 +3615,15 @@ export function HomeScreen({
   // published in the last 3 days (Steve, Nov 2026: "how would folks know
   // to join it"): those still show, once, to people already playing.
   const tryCandidates = [...upcomingGlobals, ...joinableGlobals];
-  const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs));
-  const tryList = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
+  // A Global Admin features in the yard comes first and never steps aside
+  // (0448): Classic's way to the same Globals.
+  const featuredIds = new Set(yardGlobals.map((g) => g.id));
+  const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs) || featuredIds.has(c.id));
+  const tryOrdered = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
+  const tryList = [
+    ...yardGlobals.map((g) => tryOrdered.find((c) => c.id === g.id)).filter((c): c is GlobalChallenge => !!c),
+    ...tryOrdered.filter((c) => !featuredIds.has(c.id)),
+  ];
   // A new account's first day (freshStart.ts): the wizard just picked their
   // Globals, and nothing new comes in yet.
   const freshStart = quietDay;
@@ -3509,6 +3703,23 @@ export function HomeScreen({
   const trailState = useFetchTrailState();
   // Bone Pile (0390) joins them, three across, while it's open.
   const boneToday = useBonePileToday();
+  const pupToday = usePupUpToday();
+  // Hound Legends' signpost in the yard (0511): only for people who play it on
+  // this kind of phone.
+  const legends = useHoundLegends();
+  const legendsSign = yardOn && legends.playsHere;
+  useEffect(() => {
+    if (legendsSign) noteLegendsSeen('yard');
+  }, [legendsSign]);
+  // The Daily Sniff (0455): today's paper, in the yard and first in Classic's
+  // Your games until it's read.
+  const sniff = useDailySniff();
+  const openSniff = (from: 'yard' | 'classic') => {
+    noteTodayTap('daily_sniff');
+    onOpenAction(['DailySniff', { from }]);
+  };
+  // The yard's stick and bone pile glow while each game's day's Bones wait.
+  const [dailyPlay] = useDailyPlayBones();
   // Today's sections open and close by their label, closed to start (Steve,
   // Dec 2026: "always show Your Day and make the other cards collapsible";
   // home/sectionOpen.ts). A tour that points inside one opens it while it
@@ -3521,6 +3732,10 @@ export function HomeScreen({
   const forcedOpen = new Set<CollapsibleSection>(
     tourOn ? ['hound', 'move', 'games'] : (wnCandidate?.steps ?? []).flatMap((st) => (st.key.startsWith('games') ? ['games' as const] : st.key === 'board' ? ['move' as const] : [])),
   );
+  // In the yard, the section a tap opened shows open in its sheet.
+  if (yardFocus === 'hound') forcedOpen.add('hound');
+  if (yardFocus === 'board') forcedOpen.add('move');
+  if (yardFocus === 'games') forcedOpen.add('games');
   const isOpen = (k: CollapsibleSection) => forcedOpen.has(k) || sections.open(k);
   const kennelTrail =
     kennel && trailState.open && trailState.st ? (
@@ -3545,6 +3760,17 @@ export function HomeScreen({
                 onOpen: () => {
                   noteTodayTap('bone_pile');
                   onGoTab('bonePile');
+                },
+              }
+            : null
+        }
+        pup={
+          pupToday
+            ? {
+                line: pupToday.line,
+                onOpen: () => {
+                  noteTodayTap('pup_up');
+                  onGoTab('pupUp');
                 },
               }
             : null
@@ -3628,16 +3854,18 @@ export function HomeScreen({
   // window by the bar (tabs/tabRects.ts), not at Today's parts.
   const tabRects = useTabRects();
   const wnRects: Record<string, TourRect> = wnTour?.onTabs ? tabRects : tourRects;
-  const wnSteps: TourStep[] = wnTour ? wnTour.steps.filter((st) => wnRects[st.key]) : [];
+  const wnPlan = wnTour ? tourFor(wnTour, whatsNew) : null;
+  const wnSteps: TourStep[] = wnPlan ? wnPlan.steps.filter((st) => wnRects[st.key]) : [];
   const wnShowing =
     !!wnTour &&
+    !yardOn &&
     !freshStart &&
     !tourShowing &&
     !youreIn?.show &&
     !setupOpen &&
     openTile === null &&
     !holdGame &&
-    wnSteps.length === wnTour.steps.length &&
+    wnSteps.length === (wnPlan?.steps.length ?? 0) &&
     (!wnTour.needsGames || (challengeCounts?.active ?? 0) >= 2) &&
     scrollSize.h > 0 &&
     wnAt < wnSteps.length;
@@ -3647,14 +3875,15 @@ export function HomeScreen({
     if (wnShown.current !== wnTour.id) {
       wnShown.current = wnTour.id;
       markWhatsNewShown(wnTour.id);
-      noteWhatsNew(wnTour.id, 'shown');
+      for (const id of wnPlan?.ids ?? [wnTour.id]) noteWhatsNew(id, 'shown');
     }
     if (!wnTour.onTabs) scrollRef.current?.scrollTo({ y: Math.max(0, wnRect.y - 90), animated: true });
   }, [wnShowing, wnAt, wnRect?.y]); // eslint-disable-line react-hooks/exhaustive-deps
   const wnFinish = (what: 'done' | 'skip') => {
     if (!wnTour) return;
-    noteWhatsNew(wnTour.id, what, what === 'skip' ? wnAt + 1 : undefined);
-    setWhatsNew((w) => w.filter((id) => id !== wnTour.id));
+    const ids = wnPlan?.ids ?? [wnTour.id];
+    for (const id of ids) noteWhatsNew(id, what, what === 'skip' ? wnAt + 1 : undefined);
+    setWhatsNew((w) => w.filter((id) => !ids.includes(id)));
     setWnAt(0);
     if (!wnTour.onTabs) scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
@@ -3662,7 +3891,10 @@ export function HomeScreen({
 
   // Leaving Today from inside a sheet closes the sheet first, so it isn't
   // still open on the way back.
-  const closeTile = useCallback(() => setOpenTile(null), []);
+  const closeTile = useCallback(() => {
+    setOpenTile(null);
+    setYardFocus(null);
+  }, []);
   const sheetGoTab: typeof onGoTab = (tab) => {
     setOpenTile(null);
     onGoTab(tab);
@@ -3690,16 +3922,19 @@ export function HomeScreen({
     );
   const needsLines = [
     ...packLines,
-    ...needsYou.map((item) =>
+    // On their own card while it shows (Inv1), so not counted twice.
+    ...(needsCardOn ? [] : needsShown).map((item) =>
       item.type === 'invite'
         ? `${item.invite.inviterName} invited you`
         : item.type === 'club'
           ? `${item.club.clubName}: join ${item.club.challengeName}`
           : item.type === 'fast'
-            ? `${item.fast.from.name}: fast together`
+            ? item.fast.club ? `${item.fast.from.name}: club fast` : `${item.fast.from.name}: fast together`
             : item.type === 'move'
               ? `${item.move.from.name}: move together`
-              : `${item.friend.name} wants to be friends`,
+              : item.type === 'pair'
+                ? `${item.pair.friend.name}: a pair streak`
+                : `${item.friend.name} wants to be friends`,
     ),
     ...(digReady ? ['Bone Dig is ready'] : []),
     ...visibleNudges.map((n) => `${n.name} nudged you`),
@@ -3743,6 +3978,8 @@ export function HomeScreen({
     if (fastsLeft > 0) parts.push(fastsLeft === 1 ? 'a pack fast' : `${fastsLeft} pack fasts`);
     const movesLeft = take(needsYou.filter((x) => x.type === 'move').length);
     if (movesLeft > 0) parts.push(movesLeft === 1 ? 'a Move together' : `${movesLeft} Move togethers`);
+    const pairsLeft = take(needsYou.filter((x) => x.type === 'pair').length);
+    if (pairsLeft > 0) parts.push(pairsLeft === 1 ? 'a pair streak' : `${pairsLeft} pair streaks`);
     if (take(digReady ? 1 : 0) > 0) parts.push('Bone Dig');
     const nudgesLeft = take(visibleNudges.length);
     if (nudgesLeft > 0) parts.push(nudgesLeft === 1 ? 'a nudge' : `${nudgesLeft} nudges`);
@@ -3759,7 +3996,30 @@ export function HomeScreen({
     // Nothing to open (the turns changed under it): the list instead.
     if (first) onOpenAction(actionRoute(first));
     else setOpenTile('needs');
-  };
+  };  // The Hound streak not kept yet, from Admin's hour (HS2): the yard's action
+  // after a request, and first in Classic's Needs you. A turn waiting is the
+  // quickest way to keep it, else a walk.
+  const streakRisk: { title: string; sub: string; label: string; onPress: () => void } | null =
+    houndStreak?.enabled && houndStreak.atRisk && houndStreak.streak > 0 && new Date().getHours() >= houndStreak.riskHour
+      ? {
+          title: `Keep your ${houndStreak.streak}-day streak`,
+          sub:
+            turnGroups.length > 0
+              ? `Play a turn, or ${houndStreak.moveLeft.toLocaleString()} Move points`
+              : `${houndStreak.moveLeft.toLocaleString()} Move points. ${houndStreak.walk}`,
+          label: turnGroups.length > 0 ? 'Play' : 'Walk',
+          onPress: () => {
+            noteHoundStreak('action');
+            if (turnGroups.length > 0) playTurns();
+            else onOpenAction(['Record', undefined]);
+          },
+        }
+      : null;
+  const streakRow: NeedsRow | null =
+    streakRisk && !(needsHidden.hidden?.has('streak') ?? false)
+      ? { key: 'streak', icon: <PawFlame size={30} solid={false} />, title: streakRisk.title, sub: streakRisk.sub, label: streakRisk.label, onPress: streakRisk.onPress, onHold: openStreakSheet }
+      : null;
+
   const quietOne = (challengeId: string, quiet: boolean) => {
     setChallengeQuiet(challengeId, quiet).catch((e) => Alert.alert('Up next', e instanceof Error ? e.message : 'Couldn’t save that.'));
   };
@@ -3775,7 +4035,7 @@ export function HomeScreen({
     fastDoneToday: !fasting?.open && !!fasting?.days.some((d) => d.day === todayKey && d.hours > 0),
     games: turnGroups.length,
     topGame: upNext ? `your turn in ${upNext.challengeName}` : null,
-    streak: goalStreak?.streak ?? 0,
+    streak: houndStreak?.streak ?? 0,
     houndName: kennel?.name ?? null,
     houndMood: kennel ? { happy: 'happy', okay: 'doing okay', hungry: 'hungry', sleepy: 'sleepy' }[kennel.mood] : null,
   };
@@ -3872,7 +4132,14 @@ export function HomeScreen({
   // engagement and it allows them hit collect and see a streak").
   const moveBoard = !checkin?.collected ? null : checkin.today ? (
     <View onLayout={tourMark('board', true)}>
-      <MoveBoardToday state={checkin} open={isOpen('move')} onToggle={() => sections.toggle('move')} onOpen={() => onOpenAction(['MoveRank', undefined])} />
+      <MoveBoardToday
+        state={checkin}
+        open={isOpen('move')}
+        onToggle={() => sections.toggle('move')}
+        onOpen={() => onOpenAction(['MoveRank', undefined])}
+        league={league?.on ? league : null}
+        onLeague={() => onOpenAction(['League', { from: 'today' }])}
+      />
     </View>
   ) : null;
 
@@ -3909,6 +4176,7 @@ export function HomeScreen({
         setHoldGame(g);
       }}
       onMark={markGamesPart}
+      paper={sniff?.unread || sniff?.bonus ? { onOpen: () => openSniff('classic'), bonus: !sniff.unread } : null}
     />
     </View>
   );
@@ -3930,14 +4198,16 @@ export function HomeScreen({
                   stepRank && stepNeighbors.length > 1
                     ? countryRank
                       ? `Move rank · #${countryRank.rank.toLocaleString()} in ${flagOf(countryRank.code)} ${countryRank.name}`
-                      : `Move rank · #${stepRank.rank.toLocaleString()} of ${stepRank.totalUsers.toLocaleString()}`
+                      : `Move rank · #${stepRank.rank.toLocaleString()}${stepRank.totalUsers >= BOARD_COUNT_FROM ? ` of ${stepRank.totalUsers.toLocaleString()}` : ''}`
                     : 'Move rank'
                 }
                 wide={wide}
                 // The Move rank screen (0355): everyone, the countries, your friends.
                 onPress={() => onOpenAction(['MoveRank', undefined])}
                 accessibilityLabel={
-                  stepRank ? `Move rank today, steps and Move points, ${stepRank.rank} of ${stepRank.totalUsers}. Open Move rank` : 'Move rank. Open Move rank'
+                  stepRank
+                    ? `Move rank today, steps and Move points, ${ordinalOf(stepRank.rank)}${stepRank.totalUsers >= BOARD_COUNT_FROM ? ` of ${stepRank.totalUsers}` : ''}. Open Move rank`
+                    : 'Move rank. Open Move rank'
                 }
               >
                 {stepRank && stepNeighbors.length > 1 ? (
@@ -3953,7 +4223,11 @@ export function HomeScreen({
                     countryRank && stepRank
                       ? [`in ${flagOf(countryRank.code)} ${countryRank.name}`, `${ordinalOf(stepRank.rank)} worldwide`, ...(rankMove ? [rankMove] : [])]
                       : stepRank
-                        ? [`of ${stepRank.totalUsers.toLocaleString()} on Hound today`, ...(rankMove ? [rankMove] : [])]
+                        ? [
+                            // Under 50 people, the place alone (Steve, Dec 2026: "hide the count there as well").
+                            stepRank.totalUsers >= BOARD_COUNT_FROM ? `of ${stepRank.totalUsers.toLocaleString()} on Hound today` : 'on Hound today',
+                            ...(rankMove ? [rankMove] : []),
+                          ]
                         : ['Shows once your day syncs']
                   }
                 />
@@ -4007,10 +4281,376 @@ export function HomeScreen({
     </View>
   );
 
+  // Your day, in Classic's grid or the yard's sheet.
+  // Breathless minutes and water: in Your day, or under the yard (0441).
+  const breathlessEl = breathless.prefs?.enabled ? (
+                    <BreathlessRow
+                      minutes={breathless.today ? breathless.today.minutes : null}
+                      goal={breathless.prefs.goal}
+                      noHeartRate={!!breathless.today && !breathless.today.hasHeartRate}
+                      onOpen={() => {
+                        noteTodayTap('breathless');
+                        onOpenAction(['Breathless', undefined]);
+                      }}
+                    />
+                  ) : null;
+  const waterEl = (
+    // The slim row, or the big panel (Customize Today, 0318).
+                  <WaterRow
+                    compact={extras.water_big}
+                    slim={!extras.water_big}
+                    noOffer={inFirstWeek}
+                    onOpen={() => {
+                      noteTodayTap('water');
+                      setOpenTile('water');
+                    }}
+                    onAdded={waterAdded}
+                    onOfferDismissed={() =>
+                      pushToast({
+                        id: 'water-offer',
+                        text: 'You can add water any time under Move → Goals.',
+                        Icon: DropIcon,
+                        onPress: () => navRef.current.onGoTab('goals'),
+                      })
+                    }
+                  />
+  );
+  const yourDayBlock = !setupOpen && goalProgress ? (() => {
+            // Your day (the streamlining): Steps & workouts, Fasting and
+            // Move side by side, in place of the Goals tile and the Fasting
+            // tile. Fasting shows for people who fast or ticked it; Move for
+            // people who said they log activities, strength or workouts, who
+            // already have Move points, or who answered before those
+            // checkboxes existed.
+            const fastingOn = fastingPillar(fasting, myUses);
+            const moveOn = movePillar(myUses, movePts);
+            const dayKey = new Date().toDateString();
+            const workoutsToday = workouts.filter((w) => w.when.toDateString() === dayKey).length;
+            const yourDay = (
+              <YourDayCard
+                progress={goalProgress}
+                // The goal streak is retired (0458): the Hound streak is in the top bar.
+                streak={null}
+                steps={snap ? snap.stepsToday : null}
+                workouts={workoutsToday}
+                fasting={fasting}
+                now={fastNow}
+                // What activities earned on top of steps; the card shows the
+                // total (steps + this, the Move screen's number; Steve, Dec 2026).
+                movePts={movePts}
+                pillars={{ fasting: fastingOn, move: moveOn }}
+                needsSetup={!goalsSet}
+                onOpenSteps={() => {
+                  noteTodayTap('steps');
+                  setOpenTile('goals');
+                }}
+                onOpenFasting={() => {
+                  noteTodayTap('fasting');
+                  onOpenAction(['Fasting', undefined]);
+                }}
+                onOpenStreak={() => {
+                  noteStreak('pill_tap');
+                  onOpenAction(['Fasting', { ladder: true }]);
+                }}
+                onOpenMove={() => {
+                  noteTodayTap('move');
+                  onOpenAction(['Move', undefined]);
+                }}
+                onOpenRecording={() => {
+                  noteTodayTap('recording');
+                  onOpenAction(['Record', undefined]);
+                }}
+                onRecordingSeen={() => noteTodayTap('recording_seen')}
+                onOpenStretch={() => {
+                  noteTodayTap('recording');
+                  onOpenAction(['MoveRoutine', { routineId: 'stretch_open' }]);
+                }}
+                onSetGoals={() => setSetupOpen(true)}
+                onHold={(ring) => {
+                  noteTodayTap(`ring_hold_${ring}` as TodayTap);
+                  setRingHold(ring);
+                }}
+                breathless={
+                  <>
+                    {/* What Today's sync just brought in (0475). */}
+                    {!yardOn && <StepsArrivedPill />}
+                    {breathlessEl}
+                  </>
+                }
+                water={waterEl}
+              />
+            );
+            // The cards to swipe to, extras (Customize Today): the Goals
+            // card (0287, the Goals tile from before Your day) and the
+            // Fasting card.
+            const pages: { id: TodayTopCard; node: React.ReactNode }[] = [{ id: 'goals', node: yourDay }];
+            if (extras.goals_card && goalsTileStyle && goalProgress) {
+              pages.push({
+                id: 'classic',
+                node: (
+                  <GoalsTile
+                    key="classic"
+                    progress={goalProgress}
+                    streak={null}
+                    tileStyle={goalsTileStyle}
+                    avatar={{ initials: user?.initials ?? '', frameId: myLook?.frameId, backgroundId: myLook?.backgroundId, iconId: myLook?.iconId }}
+                    needsSetup={!goalsSet}
+                    onOpen={() => {
+                      noteTodayTap('goals_card');
+                      setOpenTile('goals');
+                    }}
+                    onSetGoals={() => setSetupOpen(true)}
+                    water={<WaterRow onOpen={() => setOpenTile('water')} onAdded={waterAdded} />}
+                  />
+                ),
+              });
+            }
+            if (extras.fasting_card && topFasting && fasting) {
+              pages.push({
+                id: 'fasting',
+                node: <TodayFastingCard key="fasting" fasting={fasting} now={fastNow} onOpen={() => onOpenAction(['Fasting', undefined])} />,
+              });
+            }
+            if (pages.length === 1 || topCard === null) return yourDay;
+            const at = Math.max(0, pages.findIndex((p) => p.id === topCard));
+            return (
+              <TodayTopPager
+                // A new set of cards starts over in the right place.
+                key={pages.map((p) => p.id).join(',')}
+                page={at}
+                onPage={(i) => setTopCard(pages[i].id)}
+                pages={pages.map((p) => p.node)}
+              />
+            );
+          })() : null;
+
+  // Today as your hound's yard (0441): the four parts as things in the yard,
+  // Your day over the sky and one action under it. 3D builds only, picked in
+  // Customize Today or from the tour.
+  const yardBlock = (() => {
+    if (!yardOn) return null;
+    const stepG = goalProgress?.find((g) => g.goal.metric === 'steps' && g.goal.period === 'day') ?? null;
+    const steps0 = snap?.stepsToday ?? 0;
+    const target = stepG?.goal.target ?? 10000;
+    // Each ring opens where it's done in one tap, as Classic's do (Steve, Dec
+    // 2026: "there's 2 clicks when it can be 1 to get to the details"), and
+    // holds for its shortcuts.
+    const ringTap = {
+      steps: () => {
+        noteTodayTap('steps');
+        setOpenTile('goals');
+      },
+      fasting: () => {
+        noteTodayTap('fasting');
+        onOpenAction(['Fasting', undefined]);
+      },
+      move: () => {
+        noteTodayTap('move');
+        onOpenAction(['Move', undefined]);
+      },
+    };
+    const ringHoldOf = (ring: RingKind) => () => {
+      noteTodayTap(`ring_hold_${ring}` as TodayTap);
+      setRingHold(ring);
+    };
+    const rings: YardRing[] = [
+      { label: 'STEPS', onPress: ringTap.steps, onHold: ringHoldOf('steps'), frac: stepG ? stepG.pct / 100 : 0, color: '#2fa36b', big: stepG?.done ? 'Goal hit' : steps0.toLocaleString(), small: stepG?.done ? 'steps' : `of ${target >= 10000 ? `${Math.round(target / 1000)}k` : target.toLocaleString()}` },
+    ];
+    const o = fasting?.open ?? null;
+    if (o) {
+      const fh = hoursSince(o.startedAt, fastNow);
+      rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: Math.min(1, fh / o.goalHours), color: '#f08a24', big: fh >= o.goalHours ? 'Goal hit' : leftText(o.goalHours - fh).replace(/ ([hm])/g, '$1'), small: fh >= o.goalHours ? 'fasted' : 'left' });
+    } else if (fastingPillar(fasting, myUses)) {
+      rings.push({ label: 'FASTING', onPress: ringTap.fasting, onHold: ringHoldOf('fasting'), frac: 0, color: '#f08a24', big: 'Start', small: 'a fast' });
+    }
+    // The fasting streak inside its ring (0415's pill in Classic; Steve, Dec
+    // 2026: "add the streak inside the ring for fasting").
+    const fastRing = rings.find((r) => r.label === 'FASTING');
+    const streak = fasting?.numbers.streak ?? 0;
+    if (fastRing && streak >= 2) fastRing.streak = streak;
+    if (liveNow) {
+      // A recording or Just stretch going (Steve, Dec 2026: "When I'm
+      // stretching, something on today should highlight it"): the Move ring
+      // is it, its clock running, and a tap goes back to it.
+      const total = steps0 + (movePts ?? 0);
+      rings.push({
+        label: liveNow.paused ? 'PAUSED' : liveNow.doing.toUpperCase(),
+        onPress: () => {
+          noteTodayTap('recording');
+          onOpenAction(liveNow.route);
+        },
+        onHold: ringHoldOf('move'),
+        frac: Math.min(1, total / target),
+        color: '#3b6fd8',
+        big: '',
+        small: liveNow.sub,
+        live: liveNow,
+      });
+    } else if (movePts !== null) {
+      const total = steps0 + movePts;
+      rings.push({ label: 'MOVE', onPress: ringTap.move, onHold: ringHoldOf('move'), frac: Math.min(1, total / target), color: '#3b6fd8', big: total.toLocaleString(), small: 'with workouts' });
+    }
+    const done = (goalProgress ?? []).filter((g) => g.goal.period === 'day' && g.done).length;
+    const daily = (goalProgress ?? []).filter((g) => g.goal.period === 'day').length;
+    const lg = league?.on ? tierOf(league.tier) : null;
+    // One word, so the label never cuts it off (Steve's screenshot, Dec 2026:
+    // "Calliope · doing…").
+    const moodWord = kennel ? { happy: 'happy', okay: 'okay', hungry: 'hungry', sleepy: 'sleepy' }[kennel.mood] ?? null : null;
+    const firstTurn = turnGroups[0];
+    return (
+      <TodayYard
+        stepsPill={<StepsArrivedPill compact />}
+        view={todayView.look}
+        onView={(v) => setYardLook(v).catch(() => {})}
+        kennelHound={
+          kennel
+            ? {
+                name: kennel.name,
+                rank: rankForLevel(levelProgressForXp(kennel.xpTotal ?? 0).level).id,
+                mood: kennel.mood,
+                neckId: kennel.neckId,
+                headId: kennel.headId,
+                faceId: kennel.faceId,
+                coatId: kennel.coatId,
+                breedId: kennel.breedId,
+                bodyId: kennel.bodyId,
+                feetId: kennel.feetId,
+                ears: kennel.ears,
+                tail: kennel.tail,
+                markings: kennel.markings,
+              }
+            : null
+        }
+        look={houndLookOf(kennel)}
+        outfit={kennel ? outfitOf(kennel) : null}
+        name={kennel?.name ?? 'Your hound'}
+        mood={moodWord}
+        hungry={kennel?.mood === 'hungry'}
+        steps={steps0}
+        movePts={movePts ?? 0}
+        rings={rings}
+        goalsLine={daily ? `${done} of ${daily} goals today` : 'Your day'}
+        board={checkin?.today ?? null}
+        leagueName={lg?.name ?? null}
+        leagueColor={lg?.color ?? null}
+        turns={turnGroups.length}
+        running={activeCount}
+        nextGame={firstTurn ? (turnGroups.length > 1 ? `${firstTurn.challengeName}, then ${turnGroups.length - 1} more` : firstTurn.challengeName) : null}
+        needs={needsRows}
+        streakRisk={streakRisk}
+        onNameHound={introNeedsName(houndIntro) ? () => setNamingHound(true) : null}
+        onFirstMeal={
+          firstMeal
+            ? () => {
+                noteHoundIntro('feed_tap');
+                onGoTab('kennel');
+              }
+            : null
+        }
+        heart={breathless.prefs?.enabled ? { minutes: breathless.today?.minutes ?? 0, goal: breathless.prefs.goal } : null}
+        water={
+          water.goal
+            ? { frac: water.todayMl / water.goal.targetMl, text: `${amountNumber(water.todayMl, water.goal.units)} of ${amountText(water.goal.targetMl, water.goal.units)}` }
+            : null
+        }
+        onWater={() => {
+          if (!water.goal) return setOpenTile('water');
+          water
+            .add()
+            .then((e) => e && waterAdded(e))
+            .catch(() => {});
+        }}
+        stick={
+          trailState.open
+            ? {
+                glow: waitingBones(dailyPlay, 'fetch') > 0,
+                onOpen: () => {
+                  noteTodayTap('fetch_trail');
+                  onGoTab('fetchTrail');
+                },
+              }
+            : null
+        }
+        pile={
+          boneToday
+            ? {
+                glow: waitingBones(dailyPlay, 'bone') > 0,
+                onOpen: () => {
+                  noteTodayTap('bone_pile');
+                  onGoTab('bonePile');
+                },
+              }
+            : null
+        }
+        toys={
+          pupToday
+            ? {
+                glow: waitingBones(dailyPlay, 'pup') > 0,
+                onOpen: () => {
+                  noteTodayTap('pup_up');
+                  onGoTab('pupUp');
+                },
+              }
+            : null
+        }
+        paper={sniff?.unread || sniff?.bonus ? { onOpen: () => openSniff('yard'), bonus: !sniff.unread } : null}
+        legends={legendsSign ? { onOpen: () => void legends.open('yard') } : null}
+        gift={
+          yearRecap && !yearRecap.hidden
+            ? { glow: !yearRecap.opened, onOpen: () => onOpenAction(['YearRecap', { from: 'box' }]) }
+            : null
+        }
+        focused={yardFocus}
+        onOpen={(k) => {
+          if (k === 'pair') return onOpenAction(['PairStreaks', undefined]);
+          if (k === 'train') return onOpenAction(['Train', undefined]);
+          if (k === 'heart') return onOpenAction(['Breathless', undefined]);
+          setYardFocus(k);
+          setOpenTile('yard');
+        }}
+        onRivalry={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
+        onPlayTurns={playTurns}
+        onRecord={() => onOpenAction(['Record', undefined])}
+        onMoreNeeds={() => setOpenTile('needs')}
+        onOpenChallenge={onOpenChallenge}
+        onJoinGlobal={(id) =>
+          joinGlobalChallenge(id)
+            .then(() => {
+              loadGlobalChallenges();
+              return true;
+            })
+            .catch((e) => {
+              const msg = e instanceof Error ? e.message : 'Try again in a moment.';
+              if (/username/i.test(msg)) {
+                const c = globalChallenges.find((x) => x.id === id);
+                if (c) askUsernameHere(COMMUNITY_USERNAME_WHY, () => joinGlobal(c));
+              } else Alert.alert('Couldn’t join', msg);
+              return false;
+            })
+        }
+      />
+    );
+  })();
+  // Today's notifications card takes the day's slot too (home/dailySlot.ts),
+  // once this open's pop-ups have had their chance.
+  const pushCardTurn =
+    offerPush && !freshStart && !!user?.id && !!onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && slotLate('push_card');
+  useEffect(() => {
+    if (pushCardTurn) takeSlot('push_card');
+  }, [pushCardTurn]);
+  // The yard's tour (0441): on the next open once Admin's tour switch is on,
+  // one pop-up an open like What's new, never on the quiet first day.
+  const yardTourOn =
+    HAS_3D && todayView.tour && !yardOn && tourChecked && !tourOn && !wnCandidate && !freshStart && !youreIn?.show && openTile === null && whatsNewTurn('yard-tour');
+  useEffect(() => {
+    if (yardTourOn) markWhatsNewShown('yard-tour');
+  }, [yardTourOn]);
+
   return (
     <HolidayProvider enabled={extras.holiday} onHide={hideHoliday}>
     <View style={{ flex: 1 }}>
       {sharing && <ShareSheet content={sharing} onClose={() => setSharing(null)} />}
+      {namingHound && <NameHoundSheet current={kennel?.name ?? 'Scout'} onNamed={reloadKennel} onClose={() => setNamingHound(false)} />}
       {kennel && <WidgetHound kennel={kennel} />}
       {/* Offline mode (0271): no connection, or things waiting to sync. */}
       {/* One notice at a time (the streamlining): the most important
@@ -4028,6 +4668,11 @@ export function HomeScreen({
         {announcementBar}
       </NoticeTurn>
       </NoticeSlot>
+      {/* The theme's snow, leaves or confetti, behind Today's cards so it
+          falls in the gaps and never over their words (Steve, Dec 2026: snow
+          over "0 of 2 goals" and Water's cups). */}
+      <View style={{ flex: 1 }}>
+      <HolidayParticles />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.container}
@@ -4113,6 +4758,13 @@ export function HomeScreen({
         />
       )}
 
+      {/* Needs you (Dec 2026, Inv1): above Your day while something waits. */}
+      {(needsCardOn || (!!streakRow && needsNotNow.hidden === false)) && !yardOn && <NeedsYouCard
+          rows={streakRow ? [streakRow, ...needsRows] : needsRows}
+          onNotNow={needsNotNow.notNow}
+          onHide={(key) => needsHidden.hide(key, needsYou.map((n) => n.key))}
+        />}
+
       {setupOpen && (
         <GoalSetupCard
           canDismiss
@@ -4135,138 +4787,27 @@ export function HomeScreen({
           placeTour();
         }}
       >
-        {!setupOpen && goalProgress && (
+        {yardBlock}
+        {!yardOn && !setupOpen && goalProgress && (
           <View onLayout={tourMark('day', true)}>
-          {(() => {
-            // Your day (the streamlining): Steps & workouts, Fasting and
-            // Move side by side, in place of the Goals tile and the Fasting
-            // tile. Fasting shows for people who fast or ticked it; Move for
-            // people who said they log activities, strength or workouts, who
-            // already have Move points, or who answered before those
-            // checkboxes existed.
-            const fastingOn = fastingPillar(fasting, myUses);
-            const moveOn = movePillar(myUses, movePts);
-            const dayKey = new Date().toDateString();
-            const workoutsToday = workouts.filter((w) => w.when.toDateString() === dayKey).length;
-            const yourDay = (
-              <YourDayCard
-                progress={goalProgress}
-                streak={goalStreak}
-                steps={snap ? snap.stepsToday : null}
-                workouts={workoutsToday}
-                fasting={fasting}
-                now={fastNow}
-                // What activities earned on top of steps; the card shows the
-                // total (steps + this, the Move screen's number; Steve, Dec 2026).
-                movePts={movePts}
-                pillars={{ fasting: fastingOn, move: moveOn }}
-                needsSetup={!goalsSet}
-                onOpenSteps={() => {
-                  noteTodayTap('steps');
-                  setOpenTile('goals');
-                }}
-                onOpenFasting={() => {
-                  noteTodayTap('fasting');
-                  onOpenAction(['Fasting', undefined]);
-                }}
-                onOpenStreak={() => {
-                  noteStreak('pill_tap');
-                  onOpenAction(['Fasting', { ladder: true }]);
-                }}
-                onOpenMove={() => {
-                  noteTodayTap('move');
-                  onOpenAction(['Move', undefined]);
-                }}
-                onOpenRecording={() => {
-                  noteTodayTap('recording');
-                  onOpenAction(['Record', undefined]);
-                }}
-                onRecordingSeen={() => noteTodayTap('recording_seen')}
-                onSetGoals={() => setSetupOpen(true)}
-                onHold={(ring) => {
-                  noteTodayTap(`ring_hold_${ring}` as TodayTap);
-                  setRingHold(ring);
-                }}
-                breathless={
-                  breathless.prefs?.enabled ? (
-                    <BreathlessRow
-                      minutes={breathless.today ? breathless.today.minutes : null}
-                      goal={breathless.prefs.goal}
-                      noHeartRate={!!breathless.today && !breathless.today.hasHeartRate}
-                      onOpen={() => {
-                        noteTodayTap('breathless');
-                        onOpenAction(['Breathless', undefined]);
-                      }}
-                    />
-                  ) : null
-                }
-                water={
-                  // The slim row, or the big panel (Customize Today, 0318).
-                  <WaterRow
-                    compact={extras.water_big}
-                    slim={!extras.water_big}
-                    noOffer={inFirstWeek}
-                    onOpen={() => {
-                      noteTodayTap('water');
-                      setOpenTile('water');
-                    }}
-                    onAdded={waterAdded}
-                    onOfferDismissed={() =>
-                      pushToast({
-                        id: 'water-offer',
-                        text: 'You can add water any time under Move → Goals.',
-                        Icon: DropIcon,
-                        onPress: () => navRef.current.onGoTab('goals'),
-                      })
-                    }
-                  />
-                }
-              />
-            );
-            // The cards to swipe to, extras (Customize Today): the Goals
-            // card (0287, the Goals tile from before Your day) and the
-            // Fasting card.
-            const pages: { id: TodayTopCard; node: React.ReactNode }[] = [{ id: 'goals', node: yourDay }];
-            if (extras.goals_card && goalsTileStyle && goalProgress) {
-              pages.push({
-                id: 'classic',
-                node: (
-                  <GoalsTile
-                    key="classic"
-                    progress={goalProgress}
-                    streak={goalStreak}
-                    tileStyle={goalsTileStyle}
-                    avatar={{ initials: user?.initials ?? '', frameId: myLook?.frameId, backgroundId: myLook?.backgroundId, iconId: myLook?.iconId }}
-                    needsSetup={!goalsSet}
-                    onOpen={() => {
-                      noteTodayTap('goals_card');
-                      setOpenTile('goals');
-                    }}
-                    onSetGoals={() => setSetupOpen(true)}
-                    water={<WaterRow onOpen={() => setOpenTile('water')} onAdded={waterAdded} />}
-                  />
-                ),
-              });
-            }
-            if (extras.fasting_card && topFasting && fasting) {
-              pages.push({
-                id: 'fasting',
-                node: <TodayFastingCard key="fasting" fasting={fasting} now={fastNow} onOpen={() => onOpenAction(['Fasting', undefined])} />,
-              });
-            }
-            if (pages.length === 1 || topCard === null) return yourDay;
-            const at = Math.max(0, pages.findIndex((p) => p.id === topCard));
-            return (
-              <TodayTopPager
-                // A new set of cards starts over in the right place.
-                key={pages.map((p) => p.id).join(',')}
-                page={at}
-                onPage={(i) => setTopCard(pages[i].id)}
-                pages={pages.map((p) => p.node)}
-              />
-            );
-          })()}
+          {yourDayBlock}
           </View>
+        )}
+        {/* The first Today asks the hound's name (0483, On7). */}
+        {!yardOn && introNeedsName(houndIntro) && (
+          <NameHoundCard current={kennel?.name ?? 'Scout'} onNamed={reloadKennel} />
+        )}
+        {/* 2026 in Hound (0453): a small card under Your day until Jan 7. */}
+        {!yardOn && yearRecap && !yearRecap.hidden && (
+          <YearRecapCard
+            year={yearRecap.year}
+            houndName={kennel?.name ?? 'Your hound'}
+            onOpen={() => onOpenAction(['YearRecap', { from: 'card' }])}
+            onHide={() => {
+              noteYearRecap('hide');
+              setYearRecap((y) => (y ? { ...y, hidden: true } : y));
+            }}
+          />
         )}
         {starter?.show && (
           <StarterCard
@@ -4278,21 +4819,7 @@ export function HomeScreen({
             onClaim={claimStarterPath}
           />
         )}
-        {/* Rivalries (0411): your team against theirs, only while you're in one. */}
-        <RivalryToday
-          onOpen={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
-          open={sections.open('rivalry')}
-          onToggle={() => sections.toggle('rivalry')}
-        />
-        {/* Training for a race (0404): the day's workout, only with a plan. */}
-        <TrainingToday
-          onOpen={() => onOpenAction(['Train', undefined])}
-          onRecord={() => onOpenAction(['Record', undefined])}
-          wantsRace={!!myUses?.includes('race')}
-          onSetup={() => onOpenAction(['TrainSetup', undefined])}
-          open={sections.open('train')}
-          onToggle={() => sections.toggle('train')}
-        />
+        {!yardOn && (<>
         {/* Your hound, the Move board and Your games in the order chosen in
             Customize Today (0400; Your day stays first). */}
         {sectionOrder.map((k) =>
@@ -4307,6 +4834,34 @@ export function HomeScreen({
             <React.Fragment key="games">{gamesSection}</React.Fragment>
           ),
         )}
+        </>)}
+        {/* The optional sections come after the core four, so Your games
+            stays on the first screen (Steve's staging review, Dec 2026); in
+            the yard they sit under it, closed (0441). */}
+        {/* Pair streaks (0439): you and a friend, only once you're in one. */}
+        {/* In the yard, pairs and the rivalry are things in it (the friend's
+            dog at the gate, the flagpole), so their sections are Classic's. */}
+        {!yardOn && <PairToday onOpen={() => onOpenAction(['PairStreaks', undefined])} open={sections.open('pair')} onToggle={() => sections.toggle('pair')} />}
+        {/* Ideas for Hound (0438): your idea shipping, else the monthly question. */}
+        <IdeasToday hidden={freshStart} onOpenIdeas={(suggest) => onOpenAction(['Ideas', suggest ? { suggest: true } : undefined])} />
+        {/* Rivalries (0411): your team against theirs, only while you're in one. */}
+        {!yardOn && (
+          <RivalryToday
+            onOpen={(rivalryId) => onOpenAction(['Rivalry', { rivalryId }])}
+            open={sections.open('rivalry')}
+            onToggle={() => sections.toggle('rivalry')}
+          />
+        )}
+        {/* Training for a race (0404): the day's workout, only with a plan. */}
+        <TrainingToday
+          onOpen={() => onOpenAction(['Train', undefined])}
+          onRecord={() => onOpenAction(['Record', undefined])}
+          wantsRace={!!myUses?.includes('race')}
+          onSetup={() => onOpenAction(['TrainSetup', undefined])}
+          open={sections.open('train')}
+          onToggle={() => sections.toggle('train')}
+          inYard={yardOn}
+        />
         {/* Two to a row, in rows of their own: a wrapping row let a tile
             with long text take the whole width on some phones. */}
         {smallTiles
@@ -4325,11 +4880,12 @@ export function HomeScreen({
         {extras.journey && journey && <JourneyTile journey={journey} onOpen={() => onGoTab('journey')} />}
       </View>
 
-      {offerPush && !freshStart && user?.id && onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && (
+      {offerPush && pushCardTurn && !freshStart && user?.id && onboarding && (onboarding.hasFriend || onboarding.joinedChallenge) && (
         <PushAskCard userId={user.id} onDone={() => setOfferPush(false)} />
       )}
 
-      {onboarding && !onboarding.rewardClaimed && !getStartedDismissed && !(starter && starter.steps.length > 0) && (
+      {/* Finish setting up and its Bones are retired with Your first week. */}
+      {GET_STARTED_ON && onboarding && !onboarding.rewardClaimed && !getStartedDismissed && !(starter && starter.steps.length > 0) && (
         <GetStartedCard
           status={onboarding}
           currencyName={currencyName}
@@ -4342,7 +4898,7 @@ export function HomeScreen({
         />
       )}
 
-      {!kennelTrail && !houndOnTop && houndStrip && <View onLayout={tourMark('hound', false)}>{houndStrip}</View>}
+      {!yardOn && !kennelTrail && !houndOnTop && houndStrip && <View onLayout={tourMark('hound', false)}>{houndStrip}</View>}
 
       {/* Customize Today (0278): the extras, off until turned on. */}
       <Pressable
@@ -4357,13 +4913,13 @@ export function HomeScreen({
         <Text style={styles.customizeText}>Customize Today ›</Text>
       </Pressable>
 
-      {tourShowing && tourRect && (
+      {!yardOn && tourShowing && tourRect && (
         <TodayTour steps={tourSteps} at={tourAt} rect={tourRect} contentW={scrollSize.w} contentH={scrollSize.h} kennel={kennel} onNext={tourNext} onSkip={tourSkip} />
       )}
-      {wnShowing && wnRect && wnTour?.onTabs && (
+      {!yardOn && wnShowing && wnRect && wnTour?.onTabs && (
         <TabsTour steps={wnTour.steps} at={wnAt} rect={wnRect} kennel={kennel} onNext={wnNext} onSkip={() => wnFinish('skip')} />
       )}
-      {wnShowing && wnRect && !wnTour?.onTabs && (
+      {!yardOn && wnShowing && wnRect && !wnTour?.onTabs && (
         <TodayTour
           badge="New on Today"
           steps={wnSteps}
@@ -4377,11 +4933,33 @@ export function HomeScreen({
         />
       )}
     </ScrollView>
-    {/* The theme's snow, leaves or confetti, over Today but under the
-        sheets, letting every tap through. */}
-    <HolidayParticles />
+    </View>
     {/* Play your turns (0279): back from one game, the next. */}
     <PlayTurnsBar onOpen={(a) => onOpenAction(actionRoute(a))} />
+    {openTile === 'yard' && yardFocus && (
+      <TileSheet
+        title={{ day: 'Your day', board: 'Move board', games: 'Your games', hound: 'Your hound', pair: 'Pair streaks', train: 'Training', heart: 'Breathless minutes', water: 'Water', team: 'Rivalry', stick: 'Fetch Trail', pile: 'Bone Pile', toys: 'Pup Up', paper: 'The Daily Sniff', gift: '2026 in Hound', legends: 'Hound Legends', global: 'Global challenge' }[yardFocus]}
+        onClose={closeTile}
+      >
+        {yardFocus === 'day'
+          ? yourDayBlock
+          : yardFocus === 'board'
+            ? moveBoard ?? <Text style={{ color: colors.text }}>Collect this morning's check-in to see today's board.</Text>
+            : yardFocus === 'games'
+              ? gamesSection
+              : kennelTrail ?? houndStrip}
+      </TileSheet>
+    )}
+    {yardTourOn && (
+      <YardTour
+        name={kennel?.name ?? 'Your hound'}
+        look={houndLookOf(kennel)}
+        outfit={kennel ? outfitOf(kennel) : null}
+        onAnswer={(a) => {
+          setTodayView(a === 'yes' ? 'yard' : 'classic', a).catch(() => {});
+        }}
+      />
+    )}
     {openTile === 'goals' && goalProgress && (
       <TileSheet title="Goals" onClose={closeTile}>
         <GoalsSheet
@@ -4400,9 +4978,10 @@ export function HomeScreen({
               : undefined
           }
           progress={goalProgress}
-          streak={goalStreak}
+          // The goal streak and its shields are retired (0458): freezes are earned.
+          streak={null}
           currencyName={currencyName}
-          onBuyShield={isSupabaseConfigured ? buyShield : null}
+          onBuyShield={null}
           avatar={{
             initials: user?.initials ?? '',
             frameId: myLook?.frameId,
@@ -4578,7 +5157,7 @@ export function HomeScreen({
                     <View style={styles.needsRowMain}>
                       <HourglassMediumIcon size={16} color={color.accent300} weight="fill" />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.inviteTitle}>{item.fast.from.name} asked you to fast together</Text>
+                        <Text style={styles.inviteTitle}>{item.fast.club ? `${item.fast.from.name} started a club fast in ${item.fast.club}` : `${item.fast.from.name} asked you to fast together`}</Text>
                         <Text style={styles.inviteSub}>
                           {item.fast.joined} in · join until{' '}
                           {new Date(item.fast.joinUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -4607,6 +5186,30 @@ export function HomeScreen({
                             .finally(() => setRespondingFastId(null));
                         }}
                       />
+                    </View>
+                  </>
+                ) : item.type === 'pair' ? (
+                  <>
+                    <View style={styles.needsRowMain}>
+                      <FireIcon size={16} color={color.accent300} weight="fill" />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.inviteTitle}>{item.pair.friend.name} wants a pair streak with you</Text>
+                        <Text style={styles.inviteSub}>{goalLine(item.pair)}, every day{item.pair.match ? `. ${matchLine(item.pair)}` : ''}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.needsButtons}>
+                      <Button
+                        label="Pair up"
+                        variant="primary"
+                        small
+                        onPress={() => {
+                          setOpenTile(null);
+                          respondPair(item.pair.id, true)
+                            .then(() => onOpenAction(['PairStreaks', undefined]))
+                            .catch(() => {});
+                        }}
+                      />
+                      <Button label="Not now" small onPress={() => respondPair(item.pair.id, false).catch(() => {})} />
                     </View>
                   </>
                 ) : item.type === 'move' ? (
@@ -5196,6 +5799,42 @@ export function HomeScreen({
           notifyBonesChanged();
         }}
         onStartGame={() => onOpenAction(['Create', {}])}
+      />
+    )}
+    {streakMoment && houndStreak?.enabled && !dailyBonus && !levelUp && (
+      <HoundStreakMoment
+        s={houndStreak}
+        kind={streakMoment}
+        houndName={kennel?.name ?? 'Your hound'}
+        onClose={() => {
+          noteHoundStreak(streakMoment === 'launch' ? 'launch' : 'moment');
+          // The launch covers any stop the count-back passed.
+          patchHoundStreak(streakMoment === 'launch' ? { launch: null, moment: null } : { moment: null });
+          if (streakMoment === 'launch' && houndStreak.moment) noteHoundStreak('moment');
+          setStreakMoment(null);
+          notifyBonesChanged();
+        }}
+      />
+    )}
+    {yearPopup && yearRecap && !dailyBonus && !levelUp && (
+      <YearRecapPopup
+        year={yearRecap.year}
+        yard={yardOn}
+        onClose={() => setYearPopup(false)}
+        onOpen={() => {
+          setYearPopup(false);
+          onOpenAction(['YearRecap', { from: 'popup' }]);
+        }}
+      />
+    )}
+    {leagueMoment && !dailyBonus && !levelUp && (
+      <LeagueMomentModal
+        m={leagueMoment}
+        onClose={() => setLeagueMoment(null)}
+        onSee={() => {
+          setLeagueMoment(null);
+          onOpenAction(['League', { from: 'today' }]);
+        }}
       />
     )}
     {stopMoment && !dailyBonus && unlocked.length === 0 && !levelUp && (
@@ -6345,7 +6984,7 @@ function makeStyles(colors: Palette) {
     mutedBtnText: { fontFamily: font.headingSemibold, fontSize: 14, color: '#1b1d29' },
     challengesLoading: { paddingVertical: 18 },
     featuredLoading: { gap: 4 },
-    customizeLink: { alignSelf: 'center', paddingVertical: 10 },
+  customizeLink: { alignSelf: 'center', paddingVertical: 10 },
     customizeText: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
     announcementBar: {
       flexDirection: 'row',
@@ -6505,3 +7144,13 @@ function makeStyles(colors: Palette) {
 }
 
 type HomeStyles = ReturnType<typeof makeStyles>;
+
+// A round-cornered square with a Phosphor icon, the size of a game's (Needs you's rows).
+function NeedsIcon({ Icon }: { Icon: React.ComponentType<any> }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) }}>
+      <Icon size={20} color={colors.text} weight="fill" />
+    </View>
+  );
+}

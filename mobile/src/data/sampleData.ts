@@ -352,7 +352,7 @@ export const CHALLENGE_TYPES: {
   {
     id: 'breakaway',
     name: 'Breakaway',
-    desc: 'Run back the kickoff through 12 tacklers. Juke, spin and stiff-arm your way up the field, hurdle the divers, follow your blockers and grab water bottles for more juice. Two runs a day are free and every 5,000 Move points opens another, up to 4; cardio Move points add spins and strength Move points stiff-arms. Each day counts its best run (yards, +20 a touchdown), and the most over the days wins.',
+    desc: 'Run back the kickoff through a field of tacklers. Juke, spin and stiff-arm your way up the field, hurdle the divers, follow your blockers, pitch it to your trailer and grab water bottles for more juice. Two runs a day are free and every 5,000 Move points opens another, up to 4; cardio Move points add spins and strength Move points stiff-arms. Each day counts its best run (yards, +20 a touchdown), and the most over the days wins.',
     tint: '#1f4a2a',
     iconColor: '#e4f6c8',
   },

@@ -31,7 +31,7 @@ export function LoginScreen({ onBack, onCreateAccount }: { onBack: () => void; o
     setError(null);
     setSubmitting(true);
     try {
-      await signInWithEmail(email, password);
+      await signInWithEmail(email.trim(), password);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {

@@ -5,6 +5,8 @@ import {
   canAddInput,
   LENGTH,
   MS_PER_YARD,
+  pitchSide,
+  rulesFor,
   startRun,
   stepTo,
   type BkAction,
@@ -12,6 +14,7 @@ import {
   type BkInput,
   type BkKit,
   type BkResult,
+  type BkRules,
   type BkRunState,
 } from '../challenges/breakawayRun';
 
@@ -31,7 +34,12 @@ export interface BkView {
   shownLane: number;
   s: BkRunState;
   // This yard's moves applied (what's showing before the yard is played).
-  pending: { lane: number; spinUntil: number; spinsLeft: number; hurdleUntil: number; hurdlesLeft: number };
+  pending: { lane: number; spinUntil: number; spinsLeft: number; hurdleUntil: number; hurdlesLeft: number; pitchesLeft: number; juice: number };
+  rules: BkRules;
+  // Rules v2: the side your trailer runs on (where a pitch goes; 0 none),
+  // and the latest pitch (when, from and to which lane) for its toss.
+  trailer: -1 | 0 | 1;
+  pitch: { at: number; from: number; to: number } | null;
   spinning: boolean;
   hurdling: number; // 0..1 through the hurdle, -1 when not
   // The latest thing beaten (blocker, spin, hurdle, stiff-arm), its word, for a moment.
@@ -50,10 +58,12 @@ const FRAME_MS = 32;
 const WORD_MS = 900;
 const WORDS = { block: 'BLOCKED!', spin: 'SPIN!', hurdle: 'HURDLE!', stiff: 'STIFF-ARM!', bottle: '+ JUICE' } as const;
 
-export function useBkRun(field: BkField, kit: BkKit, runKey: string, onDone: (inputs: BkInput[], local: BkResult) => void, disabled = false) {
+export function useBkRun(field: BkField, kit: BkKit, runKey: string, onDone: (inputs: BkInput[], local: BkResult) => void, disabled = false, v: 1 | 2 = 1) {
+  const rules = rulesFor(v);
   const [phase, setPhase] = useState<BkPhase>('ready');
   const [, setFrame] = useState(0);
-  const run = useRef<BkRunState>(startRun(field, kit));
+  const run = useRef<BkRunState>(startRun(field, kit, rules));
+  const pitch = useRef<{ at: number; from: number; to: number } | null>(null);
   const inputs = useRef<BkInput[]>([]);
   const t0 = useRef(0);
   const endAt = useRef(0);
@@ -64,16 +74,17 @@ export function useBkRun(field: BkField, kit: BkKit, runKey: string, onDone: (in
   const word = useRef<{ text: string; key: number } | null>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
-  const setup = useRef({ field, kit });
-  setup.current = { field, kit };
+  const setup = useRef({ field, kit, rules });
+  setup.current = { field, kit, rules };
 
   // A new run (another field, kit or run number) starts over.
   const firstKey = useRef(runKey);
   useEffect(() => {
     if (firstKey.current === runKey) return;
     firstKey.current = runKey;
-    run.current = startRun(setup.current.field, setup.current.kit);
+    run.current = startRun(setup.current.field, setup.current.kit, setup.current.rules);
     inputs.current = [];
+    pitch.current = null;
     beatenAt.current = {};
     takenAt.current = {};
     word.current = null;
@@ -147,7 +158,18 @@ export function useBkRun(field: BkField, kit: BkKit, runKey: string, onDone: (in
       const y = Math.floor((Date.now() - t0.current) / MS_PER_YARD);
       const yard = Math.max(y, run.current.y);
       if (!canAddInput(inputs.current, yard)) return;
+      const before = a === 'P' ? applyInputs(run.current, yard, inputs.current) : null;
       inputs.current.push({ y: yard, a });
+      if (a === 'P' && before) {
+        const after = applyInputs(run.current, yard, inputs.current);
+        if (after.pitchesLeft < before.pitchesLeft) {
+          const now = Date.now();
+          pitch.current = { at: now, from: before.lane, to: after.lane };
+          // The ball goes to the trailer: the runner on screen is him now.
+          shownLane.current = after.lane;
+          word.current = { text: 'LATERAL!', key: now };
+        }
+      }
       buzz('light');
       setFrame((f) => f + 1);
     },
@@ -171,12 +193,16 @@ export function useBkRun(field: BkField, kit: BkKit, runKey: string, onDone: (in
     const spinning = phase !== 'ready' && spinUntil >= 0 && pos >= spinUntil - 2 && pos < spinUntil + 0.6;
     const hurdling = phase !== 'ready' && hurdleUntil >= 0 && pos >= hurdleUntil - 1 && pos < hurdleUntil + 0.6 ? (pos - (hurdleUntil - 1)) / 1.6 : -1;
     const w = word.current && now - word.current.key < WORD_MS ? word.current : null;
+    const trailer = s.end || pending.pitchesLeft <= 0 ? 0 : pitchSide(s.rules, pending.lane, s.tacklers, s.y);
     return {
       phase,
       pos,
       shownLane: shownLane.current,
       s,
       pending,
+      rules: s.rules,
+      trailer,
+      pitch: pitch.current,
       spinning,
       hurdling,
       word: w,
@@ -185,7 +211,7 @@ export function useBkRun(field: BkField, kit: BkKit, runKey: string, onDone: (in
       now,
       end: s.end,
       endAt: endAt.current,
-      juiceLeft: Math.max(0, s.juice - Math.min(pos, s.juice)),
+      juiceLeft: Math.max(0, (s.end ? s.juice : pending.juice) - Math.min(pos, s.juice)),
     };
   }, [phase]);
 

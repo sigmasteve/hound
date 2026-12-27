@@ -4,6 +4,8 @@ import { fastingAt, type WidgetFasting } from '../widgets/widgetModel';
 import { DEFAULT_CONFIG, localDayKey, planLabel, type FastingConfig } from './fasting';
 import { cachedRead } from '../offline/cache';
 import { pendingItems, runOrQueue } from '../offline/outbox';
+import { Platform } from 'react-native';
+import { APP_VERSION } from '../lib/appVersion';
 
 // The client half of Fasting (0261_fasting.sql). The server keeps the
 // fasts, works out the streak and pays the Bones; the phone only asks.
@@ -209,7 +211,24 @@ export async function saveFastingSettings(s: { planHours?: number; restDays?: nu
   });
 }
 
+// A start, end or cancel that failed goes in the fasting log (0456), so
+// a fast someone says went missing can be traced. Best effort: with no
+// connection it's lost like the start was.
+function noteFailure(kind: 'start_failed' | 'end_failed' | 'cancel_failed', e: unknown): void {
+  const detail = e instanceof Error ? e.message : String(e);
+  rpc('note_fasting_event', { p_kind: kind, p_detail: detail, p_platform: Platform.OS, p_version: APP_VERSION }).catch(() => {});
+}
+
 export async function startFast(planHours: number, startedAt: Date | null, invite: string[] = []): Promise<{ fastId: string; packId: string | null }> {
+  try {
+    return await startFastNow(planHours, startedAt, invite);
+  } catch (e) {
+    noteFailure('start_failed', e);
+    throw e;
+  }
+}
+
+async function startFastNow(planHours: number, startedAt: Date | null, invite: string[]): Promise<{ fastId: string; packId: string | null }> {
   const direct = async () => {
     const d = await rpc<any>('fasting_start', {
       p_plan_hours: planHours,
@@ -247,6 +266,15 @@ export interface FastResult {
 }
 
 export async function endFast(endedAt: Date | null, now = new Date(), me: MyFasting | null = null): Promise<FastResult> {
+  try {
+    return await endFastNow(endedAt, now, me);
+  } catch (e) {
+    noteFailure('end_failed', e);
+    throw e;
+  }
+}
+
+async function endFastNow(endedAt: Date | null, now: Date, me: MyFasting | null): Promise<FastResult> {
   const end = endedAt ?? now;
   const r = await runOrQueue('fasting_end', { local_date: localDayKey(now), ended_at: end.toISOString() }, 'Your fast’s end', () =>
     rpc<any>('fasting_end', { p_local_date: localDayKey(now), p_ended_at: endedAt ? endedAt.toISOString() : null }),
@@ -295,7 +323,12 @@ export async function setFastGoal(hours: number): Promise<void> {
 }
 
 export async function cancelFast(): Promise<void> {
-  await rpc('fasting_cancel');
+  try {
+    await rpc('fasting_cancel');
+  } catch (e) {
+    noteFailure('cancel_failed', e);
+    throw e;
+  }
 }
 
 export async function setFastFeel(fastId: string, feel: string): Promise<void> {
@@ -411,6 +444,34 @@ export interface FastingFixOverview {
   bones7d: number;
 }
 
+// Admin's club fasts (0507), the last 30 days. Null on a server without it.
+export interface ClubFastOverview {
+  fasts: number;
+  clubs: number;
+  starters: number;
+  asked: number;
+  joined: number;
+  paid: number;
+  bones: number;
+}
+
+export async function getClubFastOverview(): Promise<ClubFastOverview | null> {
+  try {
+    const d = await rpc<any>('admin_club_fast_overview');
+    return {
+      fasts: num(d?.fasts_30d),
+      clubs: num(d?.clubs_30d),
+      starters: num(d?.starters_30d),
+      asked: num(d?.asked_30d),
+      joined: num(d?.joined_30d),
+      paid: num(d?.paid_30d),
+      bones: num(d?.bones_30d),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function getFastingFixOverview(): Promise<FastingFixOverview> {
   const d = await rpc<any>('admin_fasting_fix_overview');
   return {
@@ -472,6 +533,9 @@ export interface FastPack {
   joinUntil: string;
   bonus: number;
   bonusPaid: boolean;
+  // A club's fast (0507): pays each one who ends on plan once two have.
+  club: { id: string; name: string } | null;
+  each: boolean;
   members: PackMember[];
   notes: (FastingPerson & { note: string; at: string })[];
 }
@@ -485,6 +549,8 @@ export async function getFastPack(packId: string): Promise<FastPack> {
     joinUntil: String(d.join_until),
     bonus: num(d.bonus),
     bonusPaid: !!d.bonus_paid,
+    club: d.club ? { id: String(d.club.id), name: String(d.club.name) } : null,
+    each: !!d.each,
     members: (d.members ?? []).map((m: any) => ({
       ...person(m),
       status: m.status,
@@ -529,6 +595,8 @@ export interface FastPackInvite {
   createdAt: string;
   joinUntil: string;
   joined: number;
+  // A club fast's club (0507).
+  club: string | null;
 }
 
 export async function getFastingWaiting(): Promise<FastPackInvite[]> {
@@ -539,7 +607,103 @@ export async function getFastingWaiting(): Promise<FastPackInvite[]> {
     createdAt: String(x.created_at),
     joinUntil: String(x.join_until),
     joined: num(x.joined),
+    club: x.club ?? null,
   }));
+}
+
+// ── Fast together with a club (0507) ──
+
+export interface ClubFastToday {
+  packId: string;
+  from: FastingPerson;
+  // Your place in it: 'joined', 'invited', 'declined', or null.
+  mine: string | null;
+  joined: number;
+}
+
+function clubToday(d: any): ClubFastToday | null {
+  if (!d) return null;
+  return { packId: String(d.pack_id), from: person(d.from), mine: d.mine ?? null, joined: num(d.joined) };
+}
+
+export interface FastingClub {
+  id: string;
+  name: string;
+  sport: string | null;
+  // How many it would ask: members who can fast, not you.
+  canJoin: number;
+  fastingNow: number;
+  today: ClubFastToday | null;
+}
+
+// Your clubs with anyone to ask, for the top of Fast together. Empty on
+// a server without 0507.
+export async function getFastingClubs(): Promise<FastingClub[]> {
+  try {
+    const d = await rpc<any[]>('fasting_my_clubs');
+    return (d ?? []).map((c) => ({
+      id: String(c.id),
+      name: String(c.name),
+      sport: c.sport ?? null,
+      canJoin: num(c.can_join),
+      fastingNow: num(c.fasting_now),
+      today: clubToday(c.today),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export interface ClubFastPreview {
+  id: string;
+  name: string;
+  people: (FastingPerson & { fast: OpenFast | null })[];
+  today: ClubFastToday | null;
+  bonus: number;
+}
+
+export async function getClubFastPreview(clubId: string): Promise<ClubFastPreview> {
+  const d = await rpc<any>('fasting_club_preview', { p_club: clubId });
+  return {
+    id: String(d.id),
+    name: String(d.name ?? ''),
+    people: (d.people ?? []).map((x: any) => ({ ...person(x), fast: openFast(x.fast) })),
+    today: clubToday(d.today),
+    bonus: num(d.bonus),
+  };
+}
+
+// Start a club fast, or bring the fast you're on to one. Friends picked
+// beside the club are asked too.
+export async function startClubFast(
+  clubId: string,
+  planHours: number,
+  startedAt: Date | null,
+  invite: string[] = [],
+): Promise<{ fastId: string; packId: string; asked: number }> {
+  try {
+    const d = await rpc<any>('fasting_start_club', {
+      p_club: clubId,
+      p_plan_hours: planHours,
+      p_started_at: startedAt ? startedAt.toISOString() : null,
+      p_invite: invite,
+    });
+    return { fastId: String(d.fast_id), packId: String(d.pack_id), asked: num(d.asked) };
+  } catch (e) {
+    noteFailure('start_failed', e);
+    throw e;
+  }
+}
+
+// Friends you've been in a pack fast with, most recent first (0507), so
+// they lead a long friend list.
+export async function getPackMates(): Promise<string[]> {
+  try {
+    const d = await rpc<string[]>('fasting_pack_mates');
+    return (d ?? []).map(String);
+  } catch {
+    return [];
+  }
 }
 
 export interface ClubFasting {

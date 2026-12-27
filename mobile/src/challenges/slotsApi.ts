@@ -36,6 +36,8 @@ export interface SlotsRow {
   name: string;
   coins: number;
   team: string | null;
+  // False for someone who's joined but not played yet (0436): no place.
+  played: boolean;
   me: boolean;
 }
 
@@ -148,6 +150,7 @@ export function toSlotsGame(d: any): SlotsGame {
       name: String(r.name ?? 'A hound'),
       coins: num(r.coins),
       team: r.team ?? null,
+      played: r.played !== false,
       me: !!r.me,
     })),
     teamBoard: ((d?.teamBoard ?? []) as any[]).map((r) => ({

@@ -28,8 +28,8 @@ select throws_ok(format($$select public.fasting_fix(%L, now() - interval '48 hou
   'That time hasn''t happened yet.', 'No end in the future');
 select throws_ok(format($$select public.fasting_fix(%L, now() - interval '30 hours', now() - interval '31 hours', %L)$$, :'f1', (((now() - interval '31 hours') at time zone 'utc')::date)::text),
   'It has to end after it starts.', 'The end comes after the start');
-select throws_ok(format($$select public.fasting_fix(%L, now() - interval '61 hours', now() - interval '30 hours', %L)$$, :'f1', :'today'),
-  'A fast can start up to 12 hours before you pressed Start.', 'A start goes back 12 hours before Start at most');
+select throws_ok(format($$select public.fasting_fix(%L, now() - interval '73 hours', now() - interval '30 hours', %L)$$, :'f1', :'today'),
+  'A fast can start up to 24 hours before you pressed Start.', 'A start goes back 24 hours before Start at most (0456)');
 select throws_ok(format($$select public.fasting_fix(%L, now() - interval '48 hours', now() - interval '30 hours', %L)$$, :'f1', (:'today'::date - 5)::text),
   'Invalid date.', 'The day has to be the new end''s');
 -- She really ate 30 hours ago: an 18-hour fast.
@@ -52,8 +52,8 @@ select id as f2 from public.fasts where user_id = :'ann' and ended_at is null \g
 select tests.sign_in(:'ann');
 set local role authenticated;
 select is((public.fasting_fix(:'f2', now() - interval '2 hours') ->> 'bones_change')::int, 0, 'She stopped eating 2 hours earlier: the start moves');
-select throws_ok(format($$select public.fasting_fix(%L, now() - interval '13 hours')$$, :'f2'),
-  'A fast can start up to 12 hours before you pressed Start.', 'Not more than 12 hours before Start');
+select throws_ok(format($$select public.fasting_fix(%L, now() - interval '25 hours')$$, :'f2'),
+  'A fast can start up to 24 hours before you pressed Start.', 'Not more than 24 hours before Start (0456)');
 select throws_ok(format($$select public.fasting_fix(%L, now() - interval '2 hours', now())$$, :'f2'),
   'End it with End fast.', 'The open fast ends with End fast');
 select throws_ok(format($$select public.fasting_fix(%L, now() - interval '48 hours', now() - interval '1 hour', %L)$$, :'f1', :'today'),

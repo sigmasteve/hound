@@ -1,13 +1,16 @@
 import { BackRow } from '../components/HomeButton';
 import { canCountMove } from '../challenges/scoring';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import {
+  ArrowCounterClockwiseIcon,
+  XIcon,
   ArrowLeftIcon,
+  CaretDownIcon,
   CaretRightIcon,
   FlagCheckeredIcon,
   GlobeHemisphereWestIcon,
@@ -65,9 +68,17 @@ import { GoalsAdminCard } from '../components/GoalsAdminCard';
 import { WaterAdminCard } from '../components/WaterAdminCard';
 import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
 import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
+import { WorkoutShareAdminCard, workoutShareSummary } from '../components/WorkoutShareAdminCard';
+import { getWorkoutShareOverview } from '../workoutShare/workoutShareApi';
+import { StretchAdminCard, stretchAdminLine } from '../components/StretchAdminCard';
+import { BreatheAdminCard } from '../components/BreatheAdminCard';
+import { BeStillAdminCard } from '../components/BeStillAdminCard';
+import { stillAdminLine } from '../still/stillApi';
+import { breathAdminLine } from '../breathe/breatheApi';
 import { RaceAdminCard, raceSummary } from '../components/RaceAdminCard';
 import { RaceCheckAdminCard, raceCheckSummary } from '../components/RaceCheckAdminCard';
 import { RivalriesAdminCard, rivalriesSummary } from '../components/RivalriesAdminCard';
+import { SocialAdminCard, socialSummary } from '../components/SocialAdminCard';
 import { ExtendedAdminCard } from '../components/ExtendedAdminCard';
 import { extendedSummary } from '../challenges/extendedApi';
 import { getRecordRepsOverview, recordRepsSummary } from '../record/recordApi';
@@ -81,6 +92,9 @@ import { OfflineAdminCard, offlineSummary } from '../components/OfflineAdminCard
 import { UsesAdminCard, usesSummary } from '../components/UsesAdminCard';
 import { TodayAdminCard, todaySummary } from '../components/TodayAdminCard';
 import { TestAccountsAdminCard } from '../components/TestAccountsAdminCard';
+import { FirstFriendAdminCard, firstFriendSummary } from '../components/FirstFriendAdminCard';
+import { AdminsAdminCard, adminsSummary } from '../components/AdminsAdminCard';
+import { ReturnRatesAdminCard, returnRatesSummary } from '../components/ReturnRatesAdminCard';
 import { testAccountsSummary } from '../admin/testAccounts';
 import { TimeInAppAdminCard } from '../components/TimeInAppAdminCard';
 import { timeInAppSummary } from '../usage/timeInAppApi';
@@ -108,6 +122,18 @@ import { getPackFunOverview, packFunSummary } from '../packFun/packFunApi';
 import { ClubsAdminCard, clubsSummary } from '../components/ClubsAdminCard';
 import { ClubGamesAdminCard } from '../components/ClubGamesAdminCard';
 import { ServerSpeedAdminCard } from '../components/ServerSpeedAdminCard';
+import { AppErrorsAdminCard, appErrorsSummary } from '../components/AppErrorsAdminCard';
+import { EmailAdminCard, emailSummary } from '../components/EmailAdminCard';
+import { IdeasAdminCard } from '../ideas/IdeasAdminCard';
+import { ideasSummary } from '../ideas/ideasApi';
+import { YardAdminCard, yardSummary } from '../yard3d/YardAdminCard';
+import { YearRecapAdminCard, yearRecapSummary } from '../yearRecap/YearRecapAdminCard';
+import { HoundStreakAdminCard, houndStreakSummary } from '../houndStreak/HoundStreakAdminCard';
+import { YardGlobalsAdminCard, yardGlobalsSummary } from '../yard3d/YardGlobalsAdminCard';
+import { PairAdminCard } from '../pairs/PairAdminCard';
+import { pairsSummary } from '../pairs/pairsApi';
+import { LeagueAdminCard } from '../leagues/LeagueAdminCard';
+import { leagueSummary } from '../leagues/leaguesApi';
 import { serverSpeedSummary } from '../admin/serverSpeedApi';
 import { ClubsTabAdminCard } from '../components/ClubsTabAdminCard';
 import { clubGamesSummary, clubsTabSummary } from '../clubs/clubsApi';
@@ -170,6 +196,7 @@ import { getRampOverview, rampSummary } from '../challenges/rampApi';
 import { PuttAdminCard } from '../components/PuttAdminCard';
 import { getPuttOverview, puttSummary } from '../challenges/puttApi';
 import { BreakawayAdminCard } from '../components/BreakawayAdminCard';
+import { RaceChaseAdminCard, chaseSummary } from '../race3d/RaceChaseAdminCard';
 import { getBkOverview, bkSummary } from '../challenges/breakawayApi';
 import { NetsAdminCard } from '../components/NetsAdminCard';
 import { getNetsOverview, netsSummary } from '../challenges/netsApi';
@@ -183,6 +210,11 @@ import { getFetchOverview, fetchSummary, getGhostOverview, ghostSummary } from '
 import { FetchGhostAdminCard } from '../components/FetchGhostAdminCard';
 import { FetchTrailAdminCard } from '../components/FetchTrailAdminCard';
 import { BonePileAdminCard } from '../components/BonePileAdminCard';
+import { PupUpAdminCard } from '../pupUp/PupUpAdminCard';
+import { HoundGameAdminCard, HOUND_GAME_PILLS, type HoundGamePill } from '../components/HoundGameAdminCard';
+import { DailySniffAdminCard, sniffSummary } from '../dailySniff/DailySniffAdminCard';
+import { pupSummary } from '../pupUp/pupApi';
+import { HoundIntroAdminCard, houndIntroSummary } from '../components/HoundIntroAdminCard';
 import { DailyPlayAdminCard, dailyPlaySummary } from '../components/DailyPlayAdminCard';
 import { boneSummary, getBoneOverview } from '../bonePile/bonePileApi';
 import { MilesAdminCard } from '../components/MilesAdminCard';
@@ -195,11 +227,14 @@ import { getTitleBoutOverview, titleBoutSummary } from '../challenges/titleBoutA
 import { SportBonusAdminCard } from '../components/SportBonusAdminCard';
 import { LoggedWorkoutsAdminCard } from '../components/LoggedWorkoutsAdminCard';
 import { HealthZeroAdminCard } from '../components/HealthZeroAdminCard';
+import { HealthSyncAdminCard } from '../components/HealthSyncAdminCard';
 import { AutoJoinAdminCard } from '../components/AutoJoinAdminCard';
 import { WhereAdminCard } from '../components/WhereAdminCard';
 import { MoveRankAdminCard } from '../components/MoveRankAdminCard';
 import { TodayGamesAdminCard } from '../components/TodayGamesAdminCard';
 import { PushAskAdminCard } from '../components/PushAskAdminCard';
+import { InviteFlagsAdminCard, inviteFlagsSummary } from '../components/InviteFlagsAdminCard';
+import { PasteInviteAdminCard, pasteInviteSummary } from '../components/PasteInviteAdminCard';
 import { DailyReasonsAdminCard } from '../components/DailyReasonsAdminCard';
 import { SponsorsCard } from '../components/SponsorsCard';
 import { dailyReasonsSummary } from '../rank/moveBoardApi';
@@ -244,7 +279,9 @@ import { SignupAlertsCard } from '../components/SignupAlertsCard';
 import { FindPeopleAdminCard } from '../components/FindPeopleAdminCard';
 import { TrashTalkAdminCard } from '../components/TrashTalkAdminCard';
 import { CommunityAdminCard } from '../components/CommunityAdminCard';
-import { AdminFold, AdminNote, AdminTabs } from '../components/AdminParts';
+import { AdminFold, AdminGrid, AdminLayoutProvider, AdminNote, AdminTabs, adminMatches, type AdminLayout } from '../components/AdminParts';
+import { useWideWeb } from '../web/wideFrame';
+import { listSponsors, type Sponsor } from '../sponsors/sponsorApi';
 import { listTrashTalkReports } from '../social/trashTalk';
 import { groupApps, listActiveApps } from '../admin/appVersions';
 import {
@@ -257,16 +294,21 @@ import { getDailyBonusConfig, setDailyBonusConfig } from '../bones/dailyBonusApi
 import { getGoalRewardConfig, setGoalRewardConfig } from '../goals/goalStreakApi';
 import {
   deleteGlobalChallenge,
-  globalTimingLine,
   getSponsorClickCounts,
   listGlobalChallenges,
   setChallengeSponsor,
   getChallengeSponsor,
   setChallengeSponsorV2,
   setGlobalCountsMove,
+  globalAgainFrom,
+  globalDayLine,
+  globalPhase,
+  matchesGlobal,
+  sortForAdmin,
   type GlobalChallenge,
   type SponsorClicks,
 } from '../challenges/globalChallenges';
+import { GlobalsCalendar } from '../components/GlobalsCalendar';
 import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIcons';
 
 // Reachable only via TopNav's own admin icon, which is itself only
@@ -279,17 +321,69 @@ import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIc
 type AdminTab = 'overview' | 'people' | 'publish' | 'social' | 'bones';
 const ADMIN_TABS: AdminTab[] = ['overview', 'people', 'publish', 'social', 'bones'];
 // Overview's own tabs, so its folds aren't one long list: the app's
-// health first, then the games, fitness and the hound.
-type OverviewTab = 'status' | 'games' | 'fitness' | 'hound';
-const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound'];
+// health first, then the games, fitness and the hound. The hound game (the
+// separate app) has its own (Steve, Dec 2026: "I need 'The Hound Game' to be
+// it's own pill/tab, not mixed in with the other games").
+type OverviewTab = 'status' | 'games' | 'fitness' | 'hound' | 'hgame';
+const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound', 'hgame'];
 const OVERVIEW_TAB_KEY = 'hound:admin-overview-tab';
 // Publish's own tabs, like Overview's (Steve, Dec 2026: "make this cleaner
 // ... create sub-tabs for challenges, sponsors, etc."), kept on the phone.
-type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'banner';
-const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'banner'];
+// Admin's Global challenges list (GA1): which chip is showing.
+type GlobalView = 'live' | 'soon' | 'ended' | 'calendar';
+type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'quiz' | 'ideas' | 'banner';
+const PUBLISH_TABS: PublishTab[] = ['challenges', 'sponsors', 'daily', 'quiz', 'ideas', 'banner'];
 const PUBLISH_TAB_KEY = 'hound:admin-publish-tab';
+const HGAME_PILL_KEY = 'hound:admin-hgame-pill';
 // Admin opens on the tab you last used.
 const TAB_KEY = 'admin:tab';
+
+// Admin's search (Steve, Dec 2026: "Search across all of Admin now"): besides
+// every fold, which AdminGrid finds by its title and line, the cards and
+// sections that aren't folds, by name and a few words, each opening its tab.
+const TAB_LABEL: Record<AdminTab, string> = { overview: 'Overview', people: 'People', publish: 'Publish', social: 'Social', bones: 'Bones' };
+const OVERVIEW_LABEL: Record<OverviewTab, string> = { status: 'Status', games: 'Games', fitness: 'Fitness', hound: 'Hound', hgame: 'Hound Game' };
+const PUBLISH_LABEL: Record<PublishTab, string> = {
+  challenges: 'Challenges',
+  sponsors: 'Sponsors',
+  daily: 'Daily',
+  quiz: 'Quiz',
+  ideas: 'Ideas',
+  banner: 'Banner',
+};
+type SearchPlace = { label: string; words?: string; tab: AdminTab; overview?: OverviewTab; publish?: PublishTab; hgame?: HoundGamePill };
+const SEARCH_PLACES: SearchPlace[] = [
+  { label: 'Needs you', words: 'waiting to do', tab: 'overview', overview: 'status' },
+  { label: 'Engagement', words: 'opened the app active users today 7 days 30 days', tab: 'overview', overview: 'status' },
+  { label: 'User directory', words: 'people search name email person account', tab: 'people' },
+  { label: 'Organizations', words: 'orgs members roles labels company', tab: 'people' },
+  { label: 'Signup alerts', words: 'new user sign up push', tab: 'people' },
+  { label: 'Global challenges', words: 'new global run it again calendar live ended starting soon announce power users', tab: 'publish', publish: 'challenges' },
+  { label: 'Globals in the yard', words: 'featured driveway prop today', tab: 'publish', publish: 'challenges' },
+  { label: 'Chase labels', words: 'hunt chaser fox out zombie', tab: 'publish', publish: 'challenges' },
+  { label: 'Sponsors', words: 'campaign put on game report price', tab: 'publish', publish: 'sponsors' },
+  { label: 'The Hound Game', words: 'hound-game separate app legends players signed in', tab: 'overview', overview: 'hgame', hgame: 'players' },
+  { label: 'Hound Game · Players', words: 'hound-game legends versions update what gets played usage saved games saves opening legends from hound', tab: 'overview', overview: 'hgame', hgame: 'players' },
+  { label: 'Hound Game · Puzzles', words: 'hound-game legends puzzle bridge match level free play battle add a puzzle', tab: 'overview', overview: 'hgame', hgame: 'puzzles' },
+  { label: 'Hound Game · Valley', words: 'hound-game legends valley level xp bigger battle points ids neighbors errands tansy badger world boss old thunder', tab: 'overview', overview: 'hgame', hgame: 'valley' },
+  { label: 'Hound Game · Rewards', words: 'hound-game legends paw coins trading post shop trade-in battle gear helmet boots bell', tab: 'overview', overview: 'hgame', hgame: 'rewards' },
+  { label: 'Hound Game · Social', words: 'hound-game legends game invites calls friends push notifications gifts walking together live', tab: 'overview', overview: 'hgame', hgame: 'social' },
+  { label: 'Daily reasons to open Hound', words: 'move board check-in collect pushes', tab: 'publish', publish: 'daily' },
+  { label: "Today as your hound's yard", words: 'yard customize today tour switch', tab: 'publish', publish: 'daily' },
+  { label: 'The Daily Sniff', words: 'quiz trivia questions papers drafts', tab: 'publish', publish: 'quiz' },
+  { label: 'Ideas for Hound', words: 'approve merge label ship reply monthly question', tab: 'publish', publish: 'ideas' },
+  { label: 'Home banner', words: 'banner announcement new version update', tab: 'publish', publish: 'banner' },
+  { label: 'Reported messages', words: 'trash talk reports chat', tab: 'social' },
+  { label: 'Trash talk', words: 'filter words settings', tab: 'social' },
+  { label: 'Community challenges', words: 'feature queue paused reported popular', tab: 'social' },
+  { label: 'Find people', words: 'people you may know suggestions', tab: 'social' },
+  { label: 'Developer tools', words: 'debug test', tab: 'bones' },
+  { label: 'Daily bonus', words: 'bones each day weekly', tab: 'bones' },
+  { label: 'Goal rewards', words: 'bones goal streak', tab: 'bones' },
+];
+function placeWhere(p: SearchPlace): string {
+  return [TAB_LABEL[p.tab], p.overview && OVERVIEW_LABEL[p.overview], p.publish && PUBLISH_LABEL[p.publish]].filter(Boolean).join(' · ');
+}
 
 // Admin, in five tabs: Overview (what needs you, and the numbers),
 // People (the directory, organizations, signup alerts), Publish (global
@@ -324,6 +418,7 @@ export function AdminScreen({
   }, []);
   const chooseTab = (t: AdminTab) => {
     setTab(t);
+    setOpenKey(null);
     AsyncStorage.setItem(TAB_KEY, t).catch(() => {});
   };
   const [overviewTab, setOverviewTab] = useState<OverviewTab>('status');
@@ -336,7 +431,20 @@ export function AdminScreen({
   }, []);
   const chooseOverviewTab = (t: OverviewTab) => {
     setOverviewTab(t);
+    setOpenKey(null);
     AsyncStorage.setItem(OVERVIEW_TAB_KEY, t).catch(() => {});
+  };
+  const [hgamePill, setHgamePill] = useState<HoundGamePill>('players');
+  useEffect(() => {
+    AsyncStorage.getItem(HGAME_PILL_KEY)
+      .then((t) => {
+        if (t && HOUND_GAME_PILLS.some((p) => p.id === t)) setHgamePill(t as HoundGamePill);
+      })
+      .catch(() => {});
+  }, []);
+  const chooseHgamePill = (p: HoundGamePill) => {
+    setHgamePill(p);
+    AsyncStorage.setItem(HGAME_PILL_KEY, p).catch(() => {});
   };
   const [publishTab, setPublishTab] = useState<PublishTab>('challenges');
   useEffect(() => {
@@ -348,8 +456,51 @@ export function AdminScreen({
   }, []);
   const choosePublishTab = (t: PublishTab) => {
     setPublishTab(t);
+    setOpenKey(null);
     AsyncStorage.setItem(PUBLISH_TAB_KEY, t).catch(() => {});
   };
+
+  // On a computer (W1-W2): a sidebar for the tabs, Overview's folds as cards,
+  // and what's opened in a pane beside them. A phone keeps Admin as it was.
+  const { wide } = useWideWeb();
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [detailNode, setDetailNode] = useState<unknown>(null);
+  // One search across all of Admin: the folds (AdminGrid), the other cards,
+  // Globals, sponsors and people.
+  const [adminQuery, setAdminQuery] = useState('');
+  const searching = adminQuery.trim().length > 0;
+  const [matchCounts, setMatchCounts] = useState<Record<string, number>>({});
+  const noteMatches = useCallback((group: string, n: number) => {
+    setMatchCounts((m) => (m[group] === n ? m : { ...m, [group]: n }));
+  }, []);
+  const layout: AdminLayout = useMemo(
+    () => ({ wide, query: adminQuery, openKey, setOpenKey, detail: detailNode, noteMatches }),
+    [wide, adminQuery, openKey, detailNode, noteMatches],
+  );
+  // People for the search: a few, once typing stops.
+  const [searchPeople, setSearchPeople] = useState<AdminUserSummary[]>([]);
+  useEffect(() => {
+    const q = adminQuery.trim();
+    if (q.length < 2) {
+      setSearchPeople([]);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      searchUsers(q, 0, 6, 'all')
+        .then((rows) => live && setSearchPeople(rows.slice(0, 6)))
+        .catch(() => live && setSearchPeople([]));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [adminQuery]);
+  // Sponsors for the search, read the first time it's used.
+  const [searchSponsors, setSearchSponsors] = useState<Sponsor[] | null>(null);
+  useEffect(() => {
+    if (searching && searchSponsors === null) listSponsors().then(setSearchSponsors).catch(() => setSearchSponsors([]));
+  }, [searching, searchSponsors]);
 
   // For "Needs you" and the Social tab's badge: reported messages waiting,
   // and who isn't on the latest code.
@@ -363,9 +514,14 @@ export function AdminScreen({
   const [waterSummary, setWaterSummary] = useState<string | null>(null);
   const [breathlessLine, setBreathlessLine] = useState<string | null>(null);
   const [recordLine, setRecordLine] = useState<string | null>(null);
+  const [shareLine, setShareLine] = useState<string | null>(null);
+  const [stretchLine, setStretchLine] = useState<string | null>(null);
+  const [breathLine, setBreathLine] = useState<string | null>(null);
+  const [stillLine, setStillLine] = useState<string | null>(null);
   const [raceLine, setRaceLine] = useState<string | null>(null);
   const [raceCheckLine, setRaceCheckLine] = useState<string | null>(null);
   const [rivalriesLine, setRivalriesLine] = useState<string | null>(null);
+  const [socialLine, setTogetherLine] = useState<string | null>(null);
   const [extendedLine, setExtendedLine] = useState<string | null>(null);
   // The Walks fold's line: who walked this week (0161).
   const [walksSummary, setWalksSummary] = useState<string | null>(null);
@@ -406,6 +562,7 @@ export function AdminScreen({
   const [golfLine, setGolfLine] = useState<string | null>(null);
   // Walk Around the World (0402).
   const [worldLine, setWorldLine] = useState<string | null>(null);
+  const [yardGlobalsLine, setYardGlobalsLine] = useState<string | null>(null);
   const [derbyLine, setDerbyLine] = useState<string | null>(null);
   const [shootoutLine, setShootoutLine] = useState<string | null>(null);
   const [footballLine, setFootballLine] = useState<string | null>(null);
@@ -416,13 +573,17 @@ export function AdminScreen({
   const [golferLine, setGolferLine] = useState<string | null>(null);
   const [puttLine, setPuttLine] = useState<string | null>(null);
   const [bkLine, setBkLine] = useState<string | null>(null);
+  const [chaseLine, setChaseLine] = useState<string | null>(null);
   const [netsLine, setNetsLine] = useState<string | null>(null);
   const [threePtLine, setThreePtLine] = useState<string | null>(null);
   const [dunkLine, setDunkLine] = useState<string | null>(null);
   const [crapsLine, setCrapsLine] = useState<string | null>(null);
   const [fetchLine, setFetchLine] = useState<string | null>(null);
   const [boneLine, setBoneLine] = useState<string | null>(null);
+  const [pupLine, setPupLine] = useState<string | null>(null);
+  const [sniffLine, setSniffLine] = useState<string | null>(null);
   const [dailyPlayLine, setDailyPlayLine] = useState<string | null>(null);
+  const [houndIntroLine, setHoundIntroLine] = useState<string | null>(null);
   const [ghostLine, setGhostLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
@@ -450,6 +611,9 @@ export function AdminScreen({
   const [usesLine, setUsesLine] = useState<string | null>(null);
   const [todayLine, setTodayLine] = useState<string | null>(null);
   const [testLine, setTestLine] = useState<string | null>(null);
+  const [firstFriendLine, setFirstFriendLine] = useState<string | null>(null);
+  const [adminsLine, setAdminsLine] = useState<string | null>(null);
+  const [returnLine, setReturnLine] = useState<string | null>(null);
   const [timeInLine, setTimeInLine] = useState<string | null>(null);
   const [upNextLine, setUpNextLine] = useState<string | null>(null);
   const [tryThisLine, setTryThisLine] = useState<string | null>(null);
@@ -457,15 +621,26 @@ export function AdminScreen({
   const [houndClubsLine, setHoundClubsLine] = useState<string | null>(null);
   const [clubGamesLine, setClubGamesLine] = useState<string | null>(null);
   const [serverSpeedLine, setServerSpeedLine] = useState<string | null>(null);
+  const [appErrorsLine, setAppErrorsLine] = useState<string | null>(null);
+  const [emailLine, setEmailLine] = useState<string | null>(null);
+  const [ideasLine, setIdeasLine] = useState<string | null>(null);
+  const [yardLine, setYardLine] = useState<string | null>(null);
+  const [yearRecapLine, setYearRecapLine] = useState<string | null>(null);
+  const [houndStreakLine, setHoundStreakLine] = useState<string | null>(null);
+  const [pairsLine, setPairsLine] = useState<string | null>(null);
+  const [leagueLine, setLeagueLine] = useState<string | null>(null);
   const [clubsTabLine, setClubsTabLine] = useState<string | null>(null);
   const [moonLine, setMoonLine] = useState<string | null>(null);
   // The Not seeing steps fold's line (0205).
   const [healthZeroLine, setHealthZeroLine] = useState<string | null>(null);
+  const [healthSyncLine, setHealthSyncLine] = useState<string | null>(null);
   const [autoJoinLine, setAutoJoinLine] = useState<string | null>(null);
   const [whereLine, setWhereLine] = useState<string | null>(null);
   const [moveRankLine, setMoveRankLine] = useState<string | null>(null);
   const [todayGamesLine, setTodayGamesLine] = useState<string | null>(null);
   const [pushAskLine, setPushAskLine] = useState<string | null>(null);
+  const [inviteFlagsLine, setInviteFlagsLine] = useState<string | null>(null);
+  const [pasteInviteLine, setPasteInviteLine] = useState<string | null>(null);
   const [dailyReasonsLine, setDailyReasonsLine] = useState<string | null>(null);
   const [stepStoryLine, setStepStoryLine] = useState<string | null>(null);
   const [cricketLine, setCricketLine] = useState<string | null>(null);
@@ -502,6 +677,9 @@ export function AdminScreen({
         .catch(() => {});
       getRecordRepsOverview()
         .then((o) => o && setRecordLine(recordRepsSummary(o)))
+        .catch(() => {});
+      getWorkoutShareOverview()
+        .then((o) => setShareLine(workoutShareSummary(o)))
         .catch(() => {});
       getFastingOverview()
         .then((f) => setFastingLine(fastingSummary(f)))
@@ -721,7 +899,7 @@ export function AdminScreen({
   const [totalUsers, setTotalUsers] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AdminUserSummary[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [dirSearching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   // Activity filters (0267): who's opened the app lately, with counts that
   // follow the search. Tap a tile to filter, tap it again for everyone.
@@ -935,6 +1113,230 @@ export function AdminScreen({
           },
         },
       ],
+    );
+  };
+
+  // Count Move points (0289): a switch until it starts, or (0299) until anyone joins.
+  const canToggleMove = (c: GlobalChallenge) =>
+    (Date.now() < new Date(c.startsAt).getTime() || c.participantCount === 0) && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit });
+  const toggleCountsMove = (c: GlobalChallenge) => {
+    const on = !c.countsMove;
+    Alert.alert(
+      on ? `Count Move points in ${c.name}?` : `Back to steps only in ${c.name}?`,
+      on
+        ? 'Steps plus every workout, by how hard it is. You can change it until it starts or anyone joins.'
+        : 'Only steps will count. You can change it until it starts or anyone joins.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: on ? 'Count Move points' : 'Steps only',
+          onPress: () =>
+            setGlobalCountsMove(c.id, on)
+              .then(loadGlobal)
+              .catch((e) => Alert.alert('Couldn’t change it', e instanceof Error ? e.message : 'Try again.')),
+        },
+      ],
+    );
+  };
+
+  // The list's search, its chip (GA1) and the Global that's open (GA2).
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [globalView, setGlobalView] = useState<GlobalView>('live');
+  const [openGlobal, setOpenGlobal] = useState<string | null>(null);
+  const globalSearching = globalQuery.trim().length > 0;
+  const gameName = (k: ChallengeKind) => CHALLENGE_TYPES.find((t) => t.id === k)?.name ?? '';
+  const globalSorted = useMemo(() => sortForAdmin(globalChallenges ?? []), [globalChallenges]);
+  const globalCounts = useMemo(() => {
+    const n = { live: 0, soon: 0, ended: 0 };
+    for (const c of globalSorted) n[globalPhase(c)] += 1;
+    return n;
+  }, [globalSorted]);
+  const globalShown = globalSearching
+    ? globalSorted.filter((c) => matchesGlobal(c, globalQuery, gameName(c.kind)))
+    : globalSorted.filter((c) => {
+        const p = globalPhase(c);
+        return globalView === 'live' ? p === 'live' : p === globalView;
+      });
+  // A computer's window (Hound on the web, once Admin can use the room): two columns,
+  // or one while the open Global is in the pane beside the list (W1).
+  const { width: windowWidth } = useWindowDimensions();
+  const wideAdmin = windowWidth >= 900;
+  const globalTwoCol = wideAdmin && !(wide && openGlobal);
+  // Run it again (GA3): New Global filled in from this one, the sponsor left out.
+  const runGlobalAgain = (c: GlobalChallenge) => navigation.navigate('Create', { global: true, again: globalAgainFrom(c) });
+
+  const globalAction = (key: string, title: string, line: string | null, onPress: () => void, right?: React.ReactNode) => (
+    <Pressable key={key} onPress={onPress} style={styles.globalAction} accessibilityRole="button" accessibilityLabel={line ? `${title}. ${line}` : title}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={styles.globalActionTitle}>{title}</Text>
+        {line ? <Text style={styles.footNote}>{line}</Text> : null}
+      </View>
+      {right ?? <CaretRightIcon size={15} color={withAlpha(colors.text, 0.45)} />}
+    </Pressable>
+  );
+
+  const closeGlobal = () => {
+    setOpenGlobal(null);
+    setMembersFor(null);
+    setAnnounceFor(null);
+    setPowerFor(null);
+    setSponsorFor(null);
+  };
+
+  const renderGlobal = (c: GlobalChallenge) => {
+    const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
+    const phase = globalPhase(c);
+    const ended = phase === 'ended';
+    const open = openGlobal === c.id;
+    const endsToday = phase === 'live' && new Date(c.endsAt).getTime() - Date.now() < 86_400_000;
+    const joinOpen = !ended && Date.now() < new Date(c.joinClosesAt).getTime();
+    const tags: { label: string; tone: 'accent' | 'amber' | 'green' }[] = [];
+    if (globalSearching && phase === 'live') tags.push({ label: 'Live', tone: 'green' });
+    if (phase === 'soon') tags.push({ label: 'Starting soon', tone: 'accent' });
+    if (endsToday) tags.push({ label: 'Ends today', tone: 'amber' });
+    if (c.sponsor) tags.push({ label: 'Sponsor', tone: 'accent' });
+    if (c.audienceCountries && c.audienceCountries.length > 0) tags.push({ label: c.audienceCountries.join(' · '), tone: 'accent' });
+    const toneColor = { accent: colors.accentActive, amber: colors.amber, green: colors.green };
+    const close = closeGlobal;
+    return (
+      <View style={[styles.globalItem, open && styles.globalItemOpen]}>
+        <Pressable
+          onPress={() => (open ? close() : setOpenGlobal(c.id))}
+          style={styles.globalRow}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${c.name}. ${globalDayLine(c)}. ${c.participantCount} in.`}
+        >
+          <View style={styles.globalIcon}>
+            <KindIcon size={18} color={withAlpha(colors.text, ended ? 0.45 : 0.85)} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Text style={[styles.globalName, ended && { color: withAlpha(colors.text, 0.6) }]} numberOfLines={1}>
+                {c.name}
+              </Text>
+              {tags.map((t) => (
+                <View key={t.label} style={[styles.globalTag, { backgroundColor: withAlpha(toneColor[t.tone], 0.15) }]}>
+                  <Text style={[styles.globalTagText, { color: toneColor[t.tone] }]}>{t.label}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.footNote}>
+              {globalDayLine(c)} · {c.participantCount} {ended ? 'played' : 'in'}
+              {c.countsMove ? ' · Move points' : ''}
+            </Text>
+          </View>
+          {open ? <CaretDownIcon size={15} color={colors.accent} /> : <CaretRightIcon size={15} color={withAlpha(colors.text, 0.45)} />}
+        </Pressable>
+        {ended && !open && (
+          <View style={styles.globalEndedButtons}>
+            <Button label="Run it again" variant="secondary" small onPress={() => runGlobalAgain(c)} />
+            <Button label="Results" variant="ghost" small onPress={() => navigation.navigate('ChallengeDetail', { challengeId: c.id })} />
+          </View>
+        )}
+        {open && !wide && globalPanel(c)}
+      </View>
+    );
+  };
+
+  // A Global's actions (GA2): under its row on a phone, in the pane beside
+  // the list on a computer (W1).
+  const globalPanel = (c: GlobalChallenge) => {
+    const phase = globalPhase(c);
+    const ended = phase === 'ended';
+    const joinOpen = !ended && Date.now() < new Date(c.joinClosesAt).getTime();
+    return (
+          <View style={[styles.globalPanel, wide && styles.globalPanelPane]}>
+            <Text style={styles.globalSection}>PEOPLE</Text>
+            {globalAction('members', `Members · ${c.participantCount}`, 'Who’s in, what they’ve synced, add or take someone out', () =>
+              setMembersFor(membersFor === c.id ? null : c.id),
+            )}
+            {membersFor === c.id && (
+              <GlobalMembersPanel
+                challengeId={c.id}
+                word={c.countsMove ? 'Move points' : 'steps'}
+                open={!ended}
+                onOpenUser={onOpenUser}
+                onChanged={loadGlobal}
+              />
+            )}
+            {joinOpen &&
+              globalAction(
+                'announce',
+                'Announce it',
+                announced.get(c.id) ? announceLine(announced.get(c.id)!) : 'A push to everyone not in it · not sent yet',
+                () => setAnnounceFor(announceFor === c.id ? null : c.id),
+              )}
+            {announceFor === c.id && joinOpen && (
+              <AnnounceGlobalPanel
+                challenge={c}
+                onSent={() => {
+                  setAnnounceFor(null);
+                  loadGlobal();
+                }}
+              />
+            )}
+            {!ended && globalAction('power', 'Add power users', 'Put people straight in', () => setPowerFor(powerFor === c.id ? null : c.id))}
+            {powerFor === c.id && !ended && (
+              <PowerUsersPanel
+                challengeId={c.id}
+                challengeName={c.name}
+                onAdded={() => {
+                  setPowerFor(null);
+                  loadGlobal();
+                }}
+              />
+            )}
+            <Text style={styles.globalSection}>SETUP</Text>
+            {!ended &&
+              globalAction(
+                'sponsor',
+                'Sponsor and price',
+                c.sponsor ? c.sponsor.name : 'None · pick a sponsor, prizes, what they pay',
+                () => (sponsorFor === c.id ? setSponsorFor(null) : editSponsor(c)),
+              )}
+            {sponsorFor === c.id && (
+              <View style={{ gap: 8 }}>
+                <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={c.kind === 'golf'} withPrice />
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                  <Button label="Cancel" variant="ghost" small onPress={() => setSponsorFor(null)} />
+                  <Button
+                    label={savingSponsor ? 'Saving…' : 'Save sponsor'}
+                    variant="primary"
+                    small
+                    disabled={savingSponsor}
+                    onPress={() => saveSponsor(c)}
+                  />
+                </View>
+              </View>
+            )}
+            {c.sponsor?.sponsorId &&
+              globalAction('report', `${c.sponsor.name}’s report`, c.sponsor.url ? sponsorClicksLine(sponsorClicks.get(c.id)) : null, () =>
+                openSponsorReport(c.sponsor!.sponsorId!),
+              )}
+            {canToggleMove(c)
+              ? globalAction(
+                  'move',
+                  c.countsMove ? 'Counts Move points' : 'Steps only',
+                  c.countsMove ? 'Change to steps only' : 'Change to Move points',
+                  () => toggleCountsMove(c),
+                )
+              : globalAction('move', c.countsMove ? 'Counts Move points' : 'Steps only', 'Locked: people have joined', () => {}, <View />)}
+            {globalAction('page', 'Open the challenge page', ended ? 'The results, as players see them' : 'What players see', () =>
+              navigation.navigate('ChallengeDetail', { challengeId: c.id }),
+            )}
+            {globalAction('again', 'Run it again', 'New Global filled in from this one, no sponsor', () => runGlobalAgain(c))}
+            <View style={styles.globalDanger}>
+              {phase === 'live' && (
+                <View style={{ flex: 1 }}>
+                  <Button label="End it today" variant="secondary" small onPress={() => confirmEndEarly(c)} />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Button label="Take it down" variant="secondary" small onPress={() => confirmTakeDown(c)} />
+              </View>
+            </View>
+          </View>
     );
   };
 
@@ -1292,24 +1694,213 @@ export function AdminScreen({
           .map((t) => `${t.id === 'hunt' ? huntKindName() : t.name} at ${savedGates[t.id]}`)
           .join(', ');
 
-  return (
-    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      {/* Lifts the fields above the keyboard (the Find people links sat
-          under it), and lets a drag put the keyboard away. */}
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.container}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <BackRow label="Back" onBack={onBack} />
-        <Text style={text.h2}>Admin</Text>
+  // The pane beside the list on a computer: the open Global (W1), or a fold
+  // opened from the grid (W2), drawn into `detailNode` by AdminFold.
+  const paneGlobal =
+    wide && !searching && tab === 'publish' && publishTab === 'challenges' && openGlobal
+      ? (globalChallenges ?? []).find((c) => c.id === openGlobal) ?? null
+      : null;
+  const paneOpen = !!paneGlobal || !!openKey;
 
+  const sectionTitle =
+    tab === 'overview'
+      ? `Overview · ${OVERVIEW_LABEL[overviewTab]}`
+      : tab === 'publish'
+        ? `Publish · ${PUBLISH_LABEL[publishTab]}`
+        : TAB_LABEL[tab];
+
+  const clearSearch = () => {
+    setAdminQuery('');
+    setOpenKey(null);
+  };
+  const goPlace = (p: SearchPlace) => {
+    clearSearch();
+    chooseTab(p.tab);
+    if (p.overview) chooseOverviewTab(p.overview);
+    if (p.publish) choosePublishTab(p.publish);
+    if (p.hgame) chooseHgamePill(p.hgame);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const adminSearchBox = user?.isAdmin ? (
+    <TextField
+      label=""
+      icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+      placeholder="Search Admin: a card, a game, a person"
+      value={adminQuery}
+      onChangeText={(v) => {
+        setAdminQuery(v);
+        setOpenKey(null);
+      }}
+      autoCorrect={false}
+      autoCapitalize="none"
+      returnKeyType="search"
+      accessibilityLabel="Search all of Admin"
+    />
+  ) : null;
+
+  const resultRow = (key: string, title: string, line: string, onPress: () => void, icon?: React.ReactNode) => (
+    <Pressable key={key} onPress={onPress} style={styles.resultRow} accessibilityRole="button" accessibilityLabel={`${title}. ${line}`}>
+      {icon ?? null}
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={styles.globalName} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={styles.footNote} numberOfLines={1}>
+          {line}
+        </Text>
+      </View>
+      <CaretRightIcon size={14} color={withAlpha(colors.text, 0.45)} />
+    </Pressable>
+  );
+
+  const searchResults = (() => {
+    if (!searching) return null;
+    const q = adminQuery;
+    const places = SEARCH_PLACES.filter((p) => adminMatches(q, p.label, p.words, placeWhere(p)));
+    const tabs: { label: string; go: () => void; where: string }[] = [];
+    for (const t of ADMIN_TABS)
+      if (adminMatches(q, TAB_LABEL[t])) tabs.push({ label: TAB_LABEL[t], where: 'Admin tab', go: () => goPlace({ label: '', tab: t }) });
+    for (const o of OVERVIEW_TABS)
+      if (adminMatches(q, OVERVIEW_LABEL[o]))
+        tabs.push({ label: OVERVIEW_LABEL[o], where: 'Overview', go: () => goPlace({ label: '', tab: 'overview', overview: o }) });
+    for (const pt of PUBLISH_TABS)
+      if (adminMatches(q, PUBLISH_LABEL[pt]))
+        tabs.push({ label: PUBLISH_LABEL[pt], where: 'Publish', go: () => goPlace({ label: '', tab: 'publish', publish: pt }) });
+    // A subtab and a card of the same name (Sponsors) show once.
+    const placeNames = new Set(places.map((p) => p.label));
+    const tabsShown = tabs.filter((t) => !placeNames.has(t.label));
+    const globals = globalSorted.filter((c) => matchesGlobal(c, q, gameName(c.kind))).slice(0, 8);
+    const sponsors = (searchSponsors ?? []).filter((x) => adminMatches(q, x.name)).slice(0, 6);
+    const cards = Object.values(matchCounts).reduce((a, b) => a + b, 0);
+    const nothing = !places.length && !tabsShown.length && !globals.length && !sponsors.length && !searchPeople.length && cards === 0;
+    return (
+      <View style={{ gap: 12 }}>
+        {(places.length > 0 || tabsShown.length > 0) && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>IN ADMIN</Text>
+            {tabsShown.map((t) => resultRow(`tab:${t.where}:${t.label}`, t.label, t.where, t.go))}
+            {places.map((p) => resultRow(`place:${p.label}`, p.label, placeWhere(p), () => goPlace(p)))}
+          </Card>
+        )}
+        {globals.length > 0 && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>GLOBAL CHALLENGES</Text>
+            {globals.map((c) => {
+              const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
+              const phase = globalPhase(c);
+              return resultRow(
+                `g:${c.id}`,
+                c.name,
+                `${phase === 'live' ? 'Live' : phase === 'soon' ? 'Starting soon' : 'Ended'} · ${globalDayLine(c)} · ${c.participantCount} ${phase === 'ended' ? 'played' : 'in'}`,
+                () => {
+                  clearSearch();
+                  chooseTab('publish');
+                  choosePublishTab('challenges');
+                  setGlobalQuery('');
+                  setGlobalView(phase);
+                  setOpenGlobal(c.id);
+                },
+                <View style={styles.globalIcon}>
+                  <KindIcon size={16} color={withAlpha(colors.text, 0.8)} />
+                </View>,
+              );
+            })}
+          </Card>
+        )}
+        {sponsors.length > 0 && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>SPONSORS</Text>
+            {sponsors.map((x) => resultRow(`s:${x.id}`, x.name, 'Their report: every game and Global, and what they paid', () => openSponsorReport(x.id)))}
+          </Card>
+        )}
+        {searchPeople.length > 0 && (
+          <Card style={styles.resultCard} elevated={false}>
+            <Text style={styles.globalSection}>PEOPLE</Text>
+            {searchPeople.map((u) =>
+              resultRow(`u:${u.id}`, u.displayName + (u.isAdmin ? ' · Admin' : ''), u.email ?? activeAgo(u.lastActiveAt), () => onOpenUser(u)),
+            )}
+          </Card>
+        )}
+        {cards > 0 && <Text style={styles.globalSection}>CARDS</Text>}
+        {nothing && <Text style={styles.footNote}>Nothing in Admin matches that.</Text>}
+      </View>
+    );
+  })();
+
+  // The sidebar on a computer (W1): the five tabs, and the one you're on's own.
+  const sideItem = (key: string, label: string, on: boolean, onPress: () => void, sub?: boolean, badge?: number) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      style={[sub ? styles.sideSub : styles.sideItem, on && !sub && styles.sideItemOn]}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+    >
+      <Text style={[sub ? styles.sideSubText : styles.sideText, on && (sub ? styles.sideSubTextOn : styles.sideTextOn)]} numberOfLines={1}>
+        {label}
+      </Text>
+      {!!badge && (
+        <View style={styles.sideBadge}>
+          <Text style={styles.sideBadgeText}>{badge}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+  const statusBadge = needs.filter((n) => !n.good).length;
+  const sidebar = (
+    <View style={styles.sidebar}>
+      <Text style={styles.sideBrand}>Hound Admin</Text>
+      {ADMIN_TABS.map((t) => (
+        <React.Fragment key={t}>
+          {sideItem(
+            t,
+            TAB_LABEL[t],
+            !searching && tab === t,
+            () => {
+              clearSearch();
+              chooseTab(t);
+            },
+            false,
+            t === 'social' ? reportCount + communityQueue : t === 'overview' ? statusBadge : undefined,
+          )}
+          {!searching && tab === t && t === 'overview' && (
+            <View style={styles.sideSubs}>
+              {OVERVIEW_TABS.map((o) =>
+                sideItem(`o:${o}`, OVERVIEW_LABEL[o], overviewTab === o, () => chooseOverviewTab(o), true, o === 'status' ? statusBadge : undefined),
+              )}
+            </View>
+          )}
+          {!searching && tab === t && t === 'publish' && (
+            <View style={styles.sideSubs}>
+              {PUBLISH_TABS.map((pt) => sideItem(`p:${pt}`, PUBLISH_LABEL[pt], publishTab === pt, () => choosePublishTab(pt), true))}
+            </View>
+          )}
+        </React.Fragment>
+      ))}
+      <View style={{ flex: 1 }} />
+      <Pressable onPress={onBack} style={styles.sideBack} accessibilityRole="button">
+        <Text style={styles.sideSubText}>← Back to Hound</Text>
+      </Pressable>
+    </View>
+  );
+
+  const body = (
+  <>
         {!user?.isAdmin ? (
           <Text style={styles.footNote}>This page is for admins only.</Text>
         ) : (
           <>
+            {wide && (
+              <View style={styles.wideHead}>
+                <Text style={[text.h2, { flex: 1 }]} numberOfLines={1}>
+                  {searching ? 'Search' : sectionTitle}
+                </Text>
+              </View>
+            )}
+            {adminSearchBox}
+            {searching && searchResults}
+            {!wide && !searching && (
             <AdminTabs
               tabs={[
                 { id: 'overview', label: 'Overview' },
@@ -1321,21 +1912,25 @@ export function AdminScreen({
               value={tab}
               onChange={chooseTab}
             />
+            )}
 
-            {tab === 'overview' && (
+            {(tab === 'overview' || searching) && (
               <>
+                {!wide && !searching && (
                 <AdminTabs
                   tabs={[
                     { id: 'status', label: 'Status', badge: needs.filter((n) => !n.good).length },
                     { id: 'games', label: 'Games' },
                     { id: 'fitness', label: 'Fitness' },
                     { id: 'hound', label: 'Hound' },
+                    { id: 'hgame', label: 'Hound Game' },
                   ]}
                   value={overviewTab}
                   onChange={chooseOverviewTab}
                 />
-                {overviewTab === 'status' && (
-                  <>
+                )}
+                {(searching || overviewTab === 'status') && (
+                  <AdminGrid group="Overview · Status">
                   <Card style={{ gap: 6 }} elevated={false}>
                     <Text style={text.h4}>Needs you</Text>
                     {needs.length === 0 ? (
@@ -1355,7 +1950,10 @@ export function AdminScreen({
                       ))
                     )}
                   </Card>
-                  <EngagementAdminCard />
+                  <EngagementAdminCard onOpenUser={onOpenUser} />
+                  <AdminFold title="Return rates" summary={returnLine ?? 'Of who joined, how many came back on day 1, 7 and 30'} words="retention cohort day 1 day 7 day 30 came back return churn d1 d7 d30">
+                    <ReturnRatesAdminCard onOpenUser={onOpenUser} onLoaded={(o) => setReturnLine(returnRatesSummary(o))} />
+                  </AdminFold>
                   <View onLayout={(e) => setVersionsY(e.nativeEvent.layout.y)}>
                   <AdminFold
                     title="App versions"
@@ -1366,6 +1964,9 @@ export function AdminScreen({
                     <AppVersionsCard />
                   </AdminFold>
                   </View>
+                  <AdminFold title="App errors" summary={appErrorsLine ?? 'What broke on people\u2019s phones, by message and version'} words="crash crashes bug broken something went wrong stack fatal">
+                    <AppErrorsAdminCard onLoaded={(o) => setAppErrorsLine(appErrorsSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Server speed" summary={serverSpeedLine ?? 'How fast the app\u2019s busiest calls are, against before'}>
                     <ServerSpeedAdminCard onChanged={(d) => setServerSpeedLine(serverSpeedSummary(d))} />
                   </AdminFold>
@@ -1393,6 +1994,12 @@ export function AdminScreen({
                   <AdminFold title="Time in Hound" summary={timeInLine ?? 'How long people spend in Hound, and where'}>
                     <TimeInAppAdminCard onChanged={(o) => setTimeInLine(timeInAppSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Everyone’s first friend" summary={firstFriendLine ?? 'Every new account’s first friend, and which friends are real'} words="default friend real friends automatic steve">
+                    <FirstFriendAdminCard onLoaded={(o) => setFirstFriendLine(firstFriendSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Admins" summary={adminsLine ?? 'Who has admin, and pausing or removing it'} words="admin pause remove resume owner access">
+                    <AdminsAdminCard onLoaded={(o) => setAdminsLine(adminsSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'}>
                     <TestAccountsAdminCard onChanged={(t) => setTestLine(testAccountsSummary(t))} />
                   </AdminFold>
@@ -1417,8 +2024,33 @@ export function AdminScreen({
                   <AdminFold title="Daily reasons to open Hound" summary={dailyReasonsLine ?? 'The Move board check-in and its pushes'}>
                     <DailyReasonsAdminCard onChanged={(o) => setDailyReasonsLine(dailyReasonsSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Today as your hound's yard" summary={yardLine ?? 'Who picks the yard, the tour, what they tap'}>
+                    <YardAdminCard onLoaded={(o) => setYardLine(yardSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound streak" summary={houndStreakLine ?? 'One streak: days kept, freezes, the push, Bones'}>
+                    <HoundStreakAdminCard onLoaded={(o) => setHoundStreakLine(houndStreakSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="2026 in Hound" summary={yearRecapLine ?? 'The year recap: the pop-up, the gift, the card, shares'}>
+                    <YearRecapAdminCard onLoaded={(o) => setYearRecapLine(yearRecapSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Ideas for Hound" summary={ideasLine ?? 'What people suggest and heart; approve and label them on Publish → Ideas'}>
+                    <IdeasAdminCard part="overview" onLoaded={(o) => setIdeasLine(ideasSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Emails" summary={emailLine ?? 'What Resend sends, what the rules hold back, bounced addresses'}>
+                    <EmailAdminCard onLoaded={(o) => setEmailLine(emailSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Asking for notifications" summary={pushAskLine ?? 'Who pushes reach, and each place Hound asks'}>
                     <PushAskAdminCard onChanged={(o) => setPushAskLine(pushAskSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Invites and joining" summary={inviteFlagsLine ?? 'Needs you on Today, the Games count, club flags'}>
+                    <InviteFlagsAdminCard onChanged={(o) => setInviteFlagsLine(inviteFlagsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold
+                    title="Invites that survive the install"
+                    summary={pasteInviteLine ?? 'Pasted on the welcome screen, or a link tapped signed out'}
+                    words="paste invite link clipboard sign up fast lane connected"
+                  >
+                    <PasteInviteAdminCard onLoaded={(d) => setPasteInviteLine(pasteInviteSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Push reach" summary="Who pushes can reach">
                     <PushReachCard />
@@ -1435,6 +2067,9 @@ export function AdminScreen({
                   <AdminFold title="Not seeing steps" summary={healthZeroLine ?? 'Phones sending 0 steps for days'}>
                     <HealthZeroAdminCard onChanged={(o) => setHealthZeroLine(healthZeroSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Health syncs" summary={healthSyncLine ?? 'Refused Health reads and skipped background syncs'} words="steps synced fresh last arrived nudge 6 PM stopped board tag">
+                    <HealthSyncAdminCard onLine={setHealthSyncLine} />
+                  </AdminFold>
                   <AdminFold title="New users in Global challenges" summary={autoJoinLine ?? 'Auto-joined, played, left'}>
                     <AutoJoinAdminCard onChanged={(o) => setAutoJoinLine(autoJoinSummary(o))} />
                   </AdminFold>
@@ -1447,10 +2082,10 @@ export function AdminScreen({
                   <AdminFold title="Your games and ring shortcuts" summary={todayGamesLine ?? 'Hide, pin, your own order, hold menus, tours'}>
                     <TodayGamesAdminCard onChanged={(o) => setTodayGamesLine(todayGamesSummary(o))} />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
-                {overviewTab === 'games' && (
-                  <>
+                {(searching || overviewTab === 'games') && (
+                  <AdminGrid group="Overview · Games">
                   <AdminFold title="Challenges" summary={challengesSummary ?? 'What’s running, by game'}>
                     <ChallengesAdminCard />
                   </AdminFold>
@@ -1529,6 +2164,9 @@ export function AdminScreen({
                   <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Move races: the chase" summary={chaseLine ?? 'Most steps races in 3D: who picked a chase, catches, holds, Bones'} words="steps race rival tag chase 3D trail">
+                    <RaceChaseAdminCard onLoaded={(o) => setChaseLine(chaseSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Breakaway" summary={bkLine ?? 'Runs, touchdowns and how the tacklers were beaten'}>
                     <BreakawayAdminCard onChanged={(o) => setBkLine(bkSummary(o))} />
                   </AdminFold>
@@ -1543,6 +2181,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Hound Craps" summary={crapsLine ?? 'Rolls, every bet won and lost, levels and where the chips came from'}>
                     <CrapsAdminCard onChanged={(o) => setCrapsLine(crapsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Globals in the yard" summary={yardGlobalsLine ?? 'Featured Globals on the driveway: seen, tapped, joined'}>
+                    <YardGlobalsAdminCard onLoaded={(o) => setYardGlobalsLine(yardGlobalsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Walk Around the World" summary={worldLine ?? 'The pack round the globe, laps and records'}>
                     <WorldAdminCard onChanged={(o) => setWorldLine(worldSummary(o))} />
@@ -1569,10 +2210,10 @@ export function AdminScreen({
                   <AdminFold title="Sponsor prizes" summary={prizesSummary(sponsorPrizes)}>
                     <SponsorPrizesAdminCard onChanged={setSponsorPrizes} />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
-                {overviewTab === 'fitness' && (
-                  <>
+                {(searching || overviewTab === 'fitness') && (
+                  <AdminGrid group="Overview · Fitness">
                   <AdminFold title="Goals" summary="Who sets goals and hits them">
                     <GoalsAdminCard />
                   </AdminFold>
@@ -1585,6 +2226,18 @@ export function AdminScreen({
                   <AdminFold title="Record & reps" summary={recordLine ?? 'Walks, runs, hikes and rides, and counted reps'}>
                     <RecordRepsAdminCard onLoaded={(d) => setRecordLine(recordRepsSummary(d))} />
                   </AdminFold>
+                  <AdminFold title="Workout share card" summary={shareLine ?? 'Sharing a recorded walk or run'} words="share card track sticker photo social instagram">
+                    <WorkoutShareAdminCard onLoaded={(d) => setShareLine(workoutShareSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Recover" summary={stretchLine ?? 'Stretching: by sport, Just stretch, cool-downs'} words="stretch stretching recovery cool down mobility">
+                    <StretchAdminCard onLoaded={(d) => setStretchLine(stretchAdminLine(d))} />
+                  </AdminFold>
+                  <AdminFold title="Breathe" summary={breathLine ?? 'Calm and Cardio breathing: levels, holds, safety'} words="breathe breathing breath work holds calm cardio nose meditation">
+                    <BreatheAdminCard onLoaded={(d) => setBreathLine(breathAdminLine(d))} />
+                  </AdminFold>
+                  <AdminFold title="Be still" summary={stillLine ?? 'Wind down and sleep: sessions, voices, sounds, timers'} words="be still sleep wind down meditation body scan rain night">
+                    <BeStillAdminCard onLoaded={(d) => setStillLine(stillAdminLine(d))} />
+                  </AdminFold>
                   <AdminFold title="Training for a race" summary={raceLine ?? 'Race plans, their runs, finishers and club race groups'}>
                     <RaceAdminCard onLoaded={(d) => setRaceLine(raceSummary(d))} />
                   </AdminFold>
@@ -1593,6 +2246,15 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Extended distance" summary={extendedLine ?? 'Long miles challenges with goals each: on pace, late joiners, finishers'}>
                     <ExtendedAdminCard onLoaded={(d) => setExtendedLine(extendedSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Together: feed and chats" summary={socialLine ?? 'Friends\' recordings, cheers, comments and chats; sharing and reports'}>
+                    <SocialAdminCard onLoaded={(d) => setTogetherLine(socialSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Pair streaks" summary={pairsLine ?? 'Two friends, one goal each a day: pairs, streaks, freezes, pushes'}>
+                    <PairAdminCard onLoaded={(o) => setPairsLine(pairsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Weekly leagues" summary={leagueLine ?? 'Leagues of ~30 on Move points, Monday to Sunday: tiers, who moved, pushes'}>
+                    <LeagueAdminCard onLoaded={(o) => setLeagueLine(leagueSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Rivalries" summary={rivalriesLine ?? 'Teams against teams: codes, email invites, the fast lane'}>
                     <RivalriesAdminCard
@@ -1631,15 +2293,24 @@ export function AdminScreen({
                   <AdminFold title="Together tab" summary={clubsTabLine ?? 'Pinned clubs, Something new, Your clubs and new public clubs'}>
                     <ClubsTabAdminCard onChanged={(o) => setClubsTabLine(clubsTabSummary(o))} />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
-                {overviewTab === 'hound' && (
-                  <>
+                {(searching || overviewTab === 'hound') && (
+                  <AdminGrid group="Overview · Hound">
                   <AdminFold title="Fetch Trail" summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
                     <FetchTrailAdminCard onLoaded={(o) => setFetchLine(fetchSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Bone Pile" summary={boneLine ?? 'The tile game: players, piles cleared, friends, pack piles'}>
                     <BonePileAdminCard onLoaded={(o) => setBoneLine(boneSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Pup Up" summary={pupLine ?? 'The merge-tile game: testers, the switch, players'}>
+                    <PupUpAdminCard onLoaded={(o) => setPupLine(pupSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="The Daily Sniff" summary={sniffLine ?? 'The daily quiz: who reads the paper, scores, the question store'}>
+                    <DailySniffAdminCard part="overview" onLoaded={(o) => setSniffLine(sniffSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Meeting your hound" summary={houndIntroLine ?? 'New accounts name and feed their hound after sign-up'} words="name first meal kennel onboarding wizard">
+                    <HoundIntroAdminCard onLoaded={(o) => setHoundIntroLine(houndIntroSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Daily play Bones" summary={dailyPlayLine ?? 'Bones for the day’s first Fetch Trail run and Bone Pile pile'}>
                     <DailyPlayAdminCard onLoaded={(o) => setDailyPlayLine(dailyPlaySummary(o))} />
@@ -1686,12 +2357,15 @@ export function AdminScreen({
                   <AdminFold title="Bones given" summary={bonesGivenLine ?? 'Bones admins gave members'}>
                     <BonesGivenAdminCard />
                   </AdminFold>
-                  </>
+                  </AdminGrid>
                 )}
+                {/* The hound game, the separate app: its own subtab, the card open
+                    (players, Paw Coins, levels). Search finds it by SEARCH_PLACES. */}
+                {!searching && overviewTab === 'hgame' && <HoundGameAdminCard onOpenUser={onOpenUser} pill={hgamePill} onPill={chooseHgamePill} />}
               </>
             )}
 
-            {tab === 'people' && (
+            {tab === 'people' && !searching && (
               <>
                 <Card style={{ gap: 12 }} elevated={false}>
                   <View style={styles.directoryHeader}>
@@ -1708,7 +2382,7 @@ export function AdminScreen({
                   />
                   <UserActivityTiles counts={activityCounts} active={activeFilter} onPick={pickActive} searching={!!query.trim()} />
                   {searchError && <Text style={styles.loadError}>{searchError}</Text>}
-                  {searching && results.length === 0 ? (
+                  {dirSearching && results.length === 0 ? (
                     <ActivityIndicator color={colors.accent} />
                   ) : results.length === 0 ? (
                     <Text style={styles.footNote}>
@@ -1775,210 +2449,124 @@ export function AdminScreen({
               </>
             )}
 
-            {tab === 'publish' && (
+            {tab === 'publish' && !searching && (
               <>
+                {!wide && (
                 <AdminTabs
                   tabs={[
                     { id: 'challenges', label: 'Challenges' },
                     { id: 'sponsors', label: 'Sponsors' },
                     { id: 'daily', label: 'Daily' },
+                    { id: 'quiz', label: 'Quiz' },
+                    { id: 'ideas', label: 'Ideas' },
                     { id: 'banner', label: 'Banner' },
                   ]}
                   value={publishTab}
                   onChange={choosePublishTab}
                 />
+                )}
                 {/* Daily reasons to open Hound (0359): each part off until turned on here. */}
                 {publishTab === 'daily' && <DailyReasonsAdminCard editable />}
+                {/* Today as your hound's yard (0441): in Customize Today, and the tour on next open. */}
+                {publishTab === 'daily' && <YardAdminCard editable />}
+                {/* The Daily Sniff (0455): the switch, the question store, the next papers. */}
+                {publishTab === 'quiz' && <DailySniffAdminCard part="publish" />}
+                {/* Ideas for Hound (0438): approve, label, reply, ship; the monthly question. */}
+                {publishTab === 'ideas' && <IdeasAdminCard part="publish" />}
                 {/* Sponsors (0367): each entered once, then put on a game (Fetch Trail, Hound Range) with the game's own dates, spots and extras. */}
                 {publishTab === 'sponsors' && <SponsorsCard editable />}
                 {publishTab === 'challenges' && (
                 <Card style={{ gap: 12 }} elevated={false}>
+                  {/* Global challenges (Dec 2026, GA1-GA5 on the design canvas; Steve: "Search functionality, Create
+                      new challenge should be on top of the admin screen, not scrolling past 30-40 challenges"):
+                      New Global and the search first, then only what's on; ended ones are a chip of their own. */}
                   <View style={styles.directoryHeader}>
                     <Text style={text.h4}>Global challenges</Text>
-                    <GlobeHemisphereWestIcon size={18} color={colors.accent} />
+                    <Button
+                      label="New Global"
+                      variant="primary"
+                      small
+                      icon={<PlusIcon size={13} color={colors.accent} />}
+                      onPress={onNewGlobalChallenge}
+                    />
                   </View>
-                  <Text style={styles.footNote}>
-                    Challenges open to everyone, shown on Today under Global Hound Challenges. Anyone can join until
-                    joining closes.
-                  </Text>
+                  <TextField
+                    label=""
+                    icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+                    placeholder="Search Globals, live or ended"
+                    value={globalQuery}
+                    onChangeText={setGlobalQuery}
+                    autoCorrect={false}
+                    returnKeyType="search"
+                    accessibilityLabel="Search Global challenges"
+                  />
+                  {!globalSearching && (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                      {(
+                        [
+                          ['live', `Live ${globalCounts.live}`],
+                          ['soon', `Starting soon ${globalCounts.soon}`],
+                          ['ended', `Ended ${globalCounts.ended}`],
+                          ['calendar', 'Calendar'],
+                        ] as [GlobalView, string][]
+                      ).map(([v, label]) => (
+                        <RadioPill key={v} label={label} selected={globalView === v} onPress={() => setGlobalView(v)} />
+                      ))}
+                    </ScrollView>
+                  )}
                   {globalChallenges === null && !globalError ? (
                     <ActivityIndicator color={colors.accent} />
+                  ) : globalView === 'calendar' && !globalSearching ? (
+                    <GlobalsCalendar
+                      list={globalChallenges ?? []}
+                      wide={wideAdmin}
+                      kindIcon={(c) => {
+                        const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
+                        return <KindIcon size={14} color={withAlpha(colors.text, 0.7)} />;
+                      }}
+                      onOpen={(c) => {
+                        setGlobalView(globalPhase(c) === 'soon' ? 'soon' : 'live');
+                        setOpenGlobal(c.id);
+                      }}
+                      onRunAgain={runGlobalAgain}
+                    />
                   ) : (
-                    (globalChallenges ?? []).map((c) => {
-                      const KindIcon = CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
-                      const ended = Date.now() >= new Date(c.endsAt).getTime();
-                      return (
-                        <View key={c.id} style={{ gap: 8 }}>
-                          <View style={styles.userRow}>
-                            <KindIcon size={18} color={withAlpha(colors.text, ended ? 0.4 : 0.8)} />
-                            <View style={{ flex: 1, gap: 1 }}>
-                              <Text style={[styles.userName, ended && { color: withAlpha(colors.text, 0.5) }]} numberOfLines={1}>
-                                {c.name}
-                              </Text>
-                              <Text style={styles.footNote}>
-                                {globalTimingLine(c)} · {c.durationDays} days{c.countsMove ? ' · Move points' : ''}
-                              </Text>
-                              {/* Who's in it (0296): tap to see the members. */}
-                              <Pressable
-                                onPress={() => setMembersFor(membersFor === c.id ? null : c.id)}
-                                hitSlop={6}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${c.participantCount} joined ${c.name}. ${membersFor === c.id ? 'Hide' : 'See'} the members`}
-                              >
-                                <Text style={[styles.footNote, { color: colors.accentActive }]}>
-                                  {c.participantCount} joined · {membersFor === c.id ? 'hide members' : 'see members'}
-                                </Text>
-                              </Pressable>
-                              {announced.get(c.id) && <Text style={styles.footNote}>{announceLine(announced.get(c.id)!)}</Text>}
-                              {c.sponsor && <Text style={styles.footNote}>Sponsored by {c.sponsor.name}</Text>}
-                              {/* Count Move points (0289): a switch until it starts, or (0299) until anyone joins. */}
-                              {(Date.now() < new Date(c.startsAt).getTime() || c.participantCount === 0) && canCountMove({ kind: c.kind, distanceGoalUnit: c.distanceGoalUnit }) && (
-                                <Pressable
-                                  onPress={() => {
-                                    const on = !c.countsMove;
-                                    Alert.alert(
-                                      on ? `Count Move points in ${c.name}?` : `Back to steps only in ${c.name}?`,
-                                      on
-                                        ? 'Steps plus every workout, by how hard it is. You can change it until it starts or anyone joins.'
-                                        : 'Only steps will count. You can change it until it starts or anyone joins.',
-                                      [
-                                        { text: 'Cancel', style: 'cancel' },
-                                        {
-                                          text: on ? 'Count Move points' : 'Steps only',
-                                          onPress: () =>
-                                            setGlobalCountsMove(c.id, on)
-                                              .then(loadGlobal)
-                                              .catch((e) => Alert.alert('Couldn’t change it', e instanceof Error ? e.message : 'Try again.')),
-                                        },
-                                      ],
-                                    );
-                                  }}
-                                  hitSlop={6}
-                                  accessibilityRole="button"
-                                >
-                                  <Text style={[styles.footNote, { color: colors.accentActive }]}>
-                                    {c.countsMove ? 'Counts Move points · change' : 'Steps only · count Move points'}
-                                  </Text>
-                                </Pressable>
-                              )}
-                              {c.sponsor?.url && <Text style={styles.footNote}>{sponsorClicksLine(sponsorClicks.get(c.id))}</Text>}
-                            </View>
-                            {!ended && Date.now() < new Date(c.joinClosesAt).getTime() && (
-                              <Pressable
-                                onPress={() => setAnnounceFor(announceFor === c.id ? null : c.id)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Announce ${c.name}: a push to everyone not in it`}
-                              >
-                                <MegaphoneIcon size={17} color={announceFor === c.id || announced.has(c.id) ? colors.accent : withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            {!ended && (
-                              <Pressable
-                                onPress={() => setPowerFor(powerFor === c.id ? null : c.id)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Add power users to ${c.name}`}
-                              >
-                                <UserPlusIcon size={17} color={powerFor === c.id ? colors.accent : withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            {!ended && (
-                              <Pressable
-                                onPress={() => (sponsorFor === c.id ? setSponsorFor(null) : editSponsor(c))}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Sponsor for ${c.name}`}
-                              >
-                                <HandshakeIcon size={17} color={c.sponsor ? colors.accent : withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            {c.sponsor?.sponsorId && (
-                              <Pressable
-                                onPress={() => openSponsorReport(c.sponsor!.sponsorId!)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${c.sponsor.name}'s report`}
-                              >
-                                <ChartBarIcon size={17} color={colors.accent} />
-                              </Pressable>
-                            )}
-                            {!ended && Date.now() >= new Date(c.startsAt).getTime() && (
-                              <Pressable
-                                onPress={() => confirmEndEarly(c)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={`End ${c.name} today`}
-                              >
-                                <FlagCheckeredIcon size={17} color={withAlpha(colors.text, 0.5)} />
-                              </Pressable>
-                            )}
-                            <Pressable
-                              onPress={() => confirmTakeDown(c)}
-                              hitSlop={8}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Take down ${c.name}`}
-                            >
-                              <TrashIcon size={17} color={withAlpha(colors.text, 0.5)} />
-                            </Pressable>
-                          </View>
-                          {membersFor === c.id && (
-                            <GlobalMembersPanel
-                              challengeId={c.id}
-                              word={c.countsMove ? 'Move points' : 'steps'}
-                              open={!ended}
-                              onOpenUser={onOpenUser}
-                              onChanged={loadGlobal}
-                            />
-                          )}
-                          {announceFor === c.id && !ended && (
-                            <AnnounceGlobalPanel
-                              challenge={c}
-                              onSent={() => {
-                                setAnnounceFor(null);
-                                loadGlobal();
-                              }}
-                            />
-                          )}
-                          {powerFor === c.id && !ended && (
-                            <PowerUsersPanel
-                              challengeId={c.id}
-                              challengeName={c.name}
-                              onAdded={() => {
-                                setPowerFor(null);
-                                loadGlobal();
-                              }}
-                            />
-                          )}
-                          {sponsorFor === c.id && (
-                            <View style={{ gap: 8 }}>
-                              <SponsorEditor value={sponsorDraft} onChange={setSponsorDraft} golf={c.kind === 'golf'} withPrice />
-                              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                                <Button label="Cancel" variant="ghost" small onPress={() => setSponsorFor(null)} />
-                                <Button
-                                  label={savingSponsor ? 'Saving…' : 'Save sponsor'}
-                                  variant="primary"
-                                  small
-                                  disabled={savingSponsor}
-                                  onPress={() => saveSponsor(c)}
-                                />
-                              </View>
-                            </View>
-                          )}
+                    <View style={globalTwoCol ? styles.globalGrid : undefined}>
+                      {globalShown.map((c) => (
+                        <View key={c.id} style={globalTwoCol ? styles.globalGridCell : undefined}>
+                          {renderGlobal(c)}
                         </View>
-                      );
-                    })
+                      ))}
+                    </View>
                   )}
-                  {globalChallenges?.length === 0 && <Text style={styles.footNote}>None published yet.</Text>}
+                  {globalChallenges !== null && globalView !== 'calendar' && globalShown.length === 0 && (
+                    <Text style={styles.footNote}>
+                      {globalSearching
+                        ? 'No Global matches that.'
+                        : globalView === 'live'
+                          ? 'Nothing on right now.'
+                          : globalView === 'soon'
+                            ? 'Nothing coming up. Start one with New Global.'
+                            : 'None ended yet.'}
+                    </Text>
+                  )}
+                  {!globalSearching && globalView === 'live' && globalCounts.ended > 0 && (
+                    <Pressable onPress={() => setGlobalView('ended')} style={styles.globalRow} accessibilityRole="button">
+                      <View style={styles.globalIcon}>
+                        <ArrowCounterClockwiseIcon size={17} color={withAlpha(colors.text, 0.6)} />
+                      </View>
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Text style={styles.globalName}>Ended · {globalCounts.ended}</Text>
+                        <Text style={styles.footNote}>Run one again, see results</Text>
+                      </View>
+                      <CaretRightIcon size={15} color={withAlpha(colors.text, 0.45)} />
+                    </Pressable>
+                  )}
                   {globalError && <Text style={styles.loadError}>{globalError}</Text>}
-                  <Button
-                    label="New global challenge"
-                    variant="primary"
-                    icon={<PlusIcon size={13} color={colors.accent} />}
-                    onPress={onNewGlobalChallenge}
-                  />
                 </Card>
                 )}
+                {/* Globals in the yard (0448): up to 3 featured on Today's driveway. Under the list since GA1. */}
+                {publishTab === 'challenges' && <YardGlobalsAdminCard editable />}
 
                 {publishTab === 'banner' && (
                 <Card style={{ gap: 12 }} elevated={false}>
@@ -2060,7 +2648,7 @@ export function AdminScreen({
               </>
             )}
 
-            {tab === 'social' && (
+            {tab === 'social' && !searching && (
               <>
                 <TrashTalkAdminCard part="reports" onReportsChange={setReportCount} />
                 <TrashTalkAdminCard part="settings" />
@@ -2069,8 +2657,8 @@ export function AdminScreen({
               </>
             )}
 
-            {tab === 'bones' && (
-              <>
+            {(tab === 'bones' || searching) && (
+              <AdminGrid group="Bones" grid={false}>
                 <DeveloperToolsCard />
                 <Card style={{ gap: 12 }} elevated={false}>
                   <Text style={text.h4}>Daily bonus</Text>
@@ -2189,18 +2777,124 @@ export function AdminScreen({
                   </Card>
 
                 </AdminFold>
-              </>
+              </AdminGrid>
             )}
           </>
         )}
+  </>
+  );
+  // On a computer (W1-W2): the sidebar, the page, and the pane beside it.
+  if (wide) {
+    return (
+      <AdminLayoutProvider value={layout}>
+        <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+          <View style={styles.wideRow}>
+            {user?.isAdmin ? sidebar : null}
+            <ScrollView
+              ref={scrollRef}
+              style={{ flex: 1 }}
+              contentContainerStyle={[styles.container, styles.wideMain]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {!user?.isAdmin && <BackRow label="Back" onBack={onBack} />}
+              {body}
+            </ScrollView>
+            <View style={[styles.pane, !paneOpen && styles.paneHidden]}>
+              <ScrollView contentContainerStyle={styles.paneInner} keyboardShouldPersistTaps="handled">
+                {paneGlobal && (
+                  <View style={{ gap: 12 }}>
+                    <View style={styles.paneHead}>
+                      <Text style={[text.h4, { flex: 1 }]} numberOfLines={2}>
+                        {paneGlobal.name}
+                      </Text>
+                      <Pressable onPress={closeGlobal} hitSlop={8} style={styles.paneClose} accessibilityRole="button" accessibilityLabel="Close">
+                        <XIcon size={16} color={withAlpha(colors.text, 0.7)} />
+                      </Pressable>
+                    </View>
+                    <Text style={styles.footNote}>
+                      {globalDayLine(paneGlobal)} · {paneGlobal.participantCount} {globalPhase(paneGlobal) === 'ended' ? 'played' : 'in'}
+                      {paneGlobal.countsMove ? ' · Move points' : ''}
+                    </Text>
+                    {globalPanel(paneGlobal)}
+                  </View>
+                )}
+                <View ref={(n) => setDetailNode(n)} style={{ gap: 12 }} />
+              </ScrollView>
+            </View>
+          </View>
+        </SafeAreaView>
+      </AdminLayoutProvider>
+    );
+  }
+  return (
+    <AdminLayoutProvider value={layout}>
+    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      {/* Lifts the fields above the keyboard (the Find people links sat
+          under it), and lets a drag put the keyboard away. */}
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.container}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <BackRow label="Back" onBack={onBack} />
+        <Text style={text.h2}>Admin</Text>
+        {body}
       </ScrollView>
     </SafeAreaView>
+    </AdminLayoutProvider>
   );
 }
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     container: { padding: 16, gap: 14, paddingBottom: 48 },
+    // On a computer (W1-W2).
+    wideRow: { flex: 1, flexDirection: 'row' },
+    wideMain: { padding: 22, gap: 14 },
+    wideHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    sidebar: {
+      width: 212,
+      paddingVertical: 18,
+      paddingHorizontal: 12,
+      gap: 3,
+      backgroundColor: colors.surface,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: withAlpha(colors.text, 0.12),
+    },
+    sideBrand: { fontSize: 19, fontFamily: font.headingSemibold, color: colors.text, paddingHorizontal: 8, paddingBottom: 12 },
+    sideItem: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10 },
+    sideItemOn: { backgroundColor: withAlpha(colors.accent, 0.16) },
+    sideText: { flex: 1, fontSize: 14, fontFamily: font.heading, color: colors.text },
+    sideTextOn: { fontFamily: font.headingSemibold, color: colors.accent400 },
+    sideSubs: { paddingBottom: 6, gap: 1 },
+    sideSub: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 20, paddingRight: 10 },
+    sideSubText: { flex: 1, fontSize: 13, color: withAlpha(colors.text, 0.6) },
+    sideSubTextOn: { fontFamily: font.headingSemibold, color: colors.accent400 },
+    sideBadge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' },
+    sideBadgeText: { fontSize: 11, fontFamily: font.headingSemibold, color: '#1b1d29' },
+    sideBack: { paddingVertical: 8, paddingHorizontal: 10 },
+    pane: {
+      width: 480,
+      backgroundColor: colors.surface,
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: withAlpha(colors.text, 0.12),
+    },
+    paneHidden: { display: 'none' },
+    paneInner: { padding: 20, gap: 12, paddingBottom: 48 },
+    paneHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    paneClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.08) },
+    resultCard: { gap: 2 },
+    resultRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minHeight: 48,
+      paddingVertical: 6,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: withAlpha(colors.text, 0.08),
+    },
     footNote: { fontSize: 12.5, color: withAlpha(colors.text, 0.55) },
     loadError: { fontSize: 12.5, color: colors.amber },
     successNote: { fontSize: 12.5, color: colors.green },
@@ -2217,6 +2911,23 @@ function makeStyles(colors: Palette) {
       borderTopColor: withAlpha(colors.text, 0.07),
     },
     userName: { fontFamily: font.body, fontSize: 14.5, color: colors.text },
+    // Admin's Global challenges (GA1-GA5).
+    globalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    globalGridCell: { width: '49%' },
+    globalItem: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.08) },
+    globalItemOpen: { borderRadius: 12, borderTopWidth: 0, backgroundColor: withAlpha(colors.accent, 0.06), marginVertical: 4 },
+    globalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 4, minHeight: 52 },
+    globalIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: withAlpha(colors.text, 0.07), alignItems: 'center', justifyContent: 'center' },
+    globalName: { fontFamily: font.headingSemibold, fontSize: 14.5, color: colors.text, flexShrink: 1 },
+    globalTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+    globalTagText: { fontFamily: font.headingSemibold, fontSize: 10.5 },
+    globalEndedButtons: { flexDirection: 'row', gap: 8, paddingLeft: 48, paddingBottom: 10 },
+    globalPanel: { paddingHorizontal: 8, paddingBottom: 10, gap: 2 },
+    globalPanelPane: { paddingHorizontal: 0 },
+    globalSection: { fontFamily: font.headingSemibold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.text, 0.5), paddingTop: 8, paddingBottom: 2 },
+    globalAction: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.text, 0.07) },
+    globalActionTitle: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
+    globalDanger: { flexDirection: 'row', gap: 8, paddingTop: 12 },
     needRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
     needDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     needDot: { width: 8, height: 8, borderRadius: 4 },

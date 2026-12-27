@@ -6,9 +6,12 @@
     { "source": "/c/:code", "destination": "/c.html" },
     { "source": "/j/:token", "destination": "/j.html" },
     { "source": "/r/:code", "destination": "/j.html" },
+    { "source": "/play/:code", "destination": "/play.html" },
     { "source": "/get", "destination": "/download.html" },
     { "source": "/whats-new", "destination": "/whats-new.html" },
     { "source": "/guide", "destination": "/guide.html" },
+    { "source": "/legends", "destination": "/legends.html" },
+    { "source": "/new", "destination": "/new.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/delete-account", "destination": "/delete-account.html" }

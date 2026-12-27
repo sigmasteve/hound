@@ -38,6 +38,7 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
           rocket_per: String(d.config.rocketPer),
           jump_per: String(d.config.jumpPer),
           magnet_per: String(d.config.magnetPer),
+          any_per: String(d.config.anyPer),
           speed_start: String(d.config.speed.start),
           speed_per100: String(d.config.speed.per100),
           speed_max: String(d.config.speed.max),
@@ -129,12 +130,13 @@ export function FetchTrailAdminCard({ onLoaded }: { onLoaded?: (d: FetchOverview
       {field('board_per', 'Hoverboard: Move points')}
       {field('rocket_per', 'Rocket: Move points')}
       {field('jump_per', 'Spring paws: strength Move points')}
-      {field('magnet_per', 'Treat magnet: cardio Move points')}
+      {field('magnet_per', 'Treat magnet: cardio Move points (a run counts in full)')}
+      {field('any_per', 'Plus one of each, every: Move points, steps included (0 is off)')}
       <Button
         label="Save gear rates"
         small
         disabled={saving}
-        onPress={() => save({ board_per: Number(rates.board_per), rocket_per: Number(rates.rocket_per), jump_per: Number(rates.jump_per), magnet_per: Number(rates.magnet_per) })}
+        onPress={() => save({ board_per: Number(rates.board_per), rocket_per: Number(rates.rocket_per), jump_per: Number(rates.jump_per), magnet_per: Number(rates.magnet_per), any_per: Math.round(Number(rates.any_per)) })}
       />
       <Text style={styles.label}>How fast the trail runs, in meters a second (a rocket is half again, up to 25)</Text>
       {field('speed_start', 'Starting speed (4 to 15)', true)}

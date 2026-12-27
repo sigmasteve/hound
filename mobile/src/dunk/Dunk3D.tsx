@@ -6,6 +6,7 @@ import { DunkWorld } from './dunkWorld';
 import type { DunkView } from './geom';
 import type { HoundLook } from '../fetchTrail/trailLooks';
 import type { GolferPref } from '../three/golferPref';
+import { useGlLive } from '../three/useGlLive';
 
 export type { DunkView };
 
@@ -35,11 +36,15 @@ export function Dunk3D({ w, h, look, golfer, view }: Dunk3DProps) {
   viewRef.current = view;
   useEffect(() => () => world.dispose(), [world]);
   world.setShooter(golfer);
+  // The GL view only while this screen shows and Hound is in front (useGlLive).
+  const live = useGlLive();
   return (
     <View style={{ width: w, height: h, backgroundColor: world.sky }} pointerEvents="none">
-      <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 60, near: 0.3, far: 600, position: [0, 9, 43] }}>
-        <Scene world={world} view={viewRef} w={w} h={h} />
-      </Canvas>
+      {live ? (
+        <Canvas flat shadows style={{ flex: 1 }} camera={{ fov: 60, near: 0.3, far: 600, position: [0, 9, 43] }}>
+          <Scene world={world} view={viewRef} w={w} h={h} />
+        </Canvas>
+      ) : null}
     </View>
   );
 }

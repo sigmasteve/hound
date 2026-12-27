@@ -30,7 +30,7 @@ import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { Button } from '../components/Button';
 import { RadioPill } from '../components/Selectable';
-import { extendedSetup, extendedSpan, type ExtendedLength } from '../challenges/extendedApi';
+import { extendedSetup, extendedSpan, extendedYear, type ExtendedLength } from '../challenges/extendedApi';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/ThemeContext';
@@ -115,7 +115,7 @@ import { DEFAULT_SHOOTOUT_PRIZES, setupGlobalShootout } from '../challenges/shoo
 import { ALL_EVENTS, DEFAULT_FOOTBALL_PRIZES, EVENT_NAMES, setupGlobalFootball, type FootballEvent } from '../challenges/footballApi';
 import { DEFAULT_LANES_PRIZES, setupGlobalLanes } from '../challenges/lanesApi';
 import { DEFAULT_RAMP_PRIZES, setupGlobalRamp } from '../challenges/rampApi';
-import { DEFAULT_PUTT_PRIZES, setupGlobalPutt, setupPutt } from '../challenges/puttApi';
+import { DEFAULT_PUTT_PRIZES, setPuttParty, setupGlobalPutt, setupPutt } from '../challenges/puttApi';
 import { DEFAULT_PINBALL_PRIZES, pinballSetup, setupGlobalPinball, type DayScore } from '../challenges/pinballApi';
 import { DEFAULT_RANGE_PRIZES, GAME_LINE as RANGE_GAME_LINE, GAME_NAME as RANGE_GAME_NAME, GAMES as RANGE_GAMES, setupGlobalRange, setupRange, type RangeGame } from '../range/rangeApi';
 import { DEFAULT_BK_PRIZES, setupGlobalBreakaway } from '../challenges/breakawayApi';
@@ -179,9 +179,19 @@ import {
   setChallengeSponsorV2,
   deleteGlobalChallenge,
   startsLabel,
+  listGlobalChallenges,
+  matchesTemplate,
+  recentGlobals,
+  globalAgainFrom,
+  globalDayLine,
+  TEMPLATE_GROUPS,
+  type GlobalAgain,
+  type GlobalChallenge,
   type GlobalTemplate,
+  type TemplateGroup,
   type JoinWindow,
 } from '../challenges/globalChallenges';
+import { globalGroup } from '../home/tryThis';
 import {
   confirmCommunityAge,
   getCommunityStatus,
@@ -261,7 +271,7 @@ const TAGLINES: Record<ChallengeKind, string> = {
   pinball: 'A pinball table in 3D: 3 free balls a day, Move points add more. Spell H-O-U-N-D for multiball.',
   range: 'A target driving range: a bucket of balls a day, Move points add more. A new game each day.',
   puttputt: '18 holes of mini golf in 3D, opened by Move points. Lowest to par wins.',
-  breakaway: 'Run back the kickoff through 12 tacklers. Your best run a day counts.',
+  breakaway: 'Run back the kickoff through 16 tacklers in 7 lanes, and pitch it to your trailer. Your best run a day counts.',
   nets: 'Learn cricket an over a day: a lesson, then 6 balls to face. Best over a day counts.',
   threept: 'Five racks round the arc in 60 seconds, money balls worth 2. Best round a day counts.',
   dunk: 'A dunk contest in 3D: swipe on the beat, five judges score it. Best two of three dunks a round.',
@@ -286,12 +296,23 @@ export function CreateScreen({
   onFinish,
   rematch,
   global = false,
+  again,
   kind,
   inviteUserIds,
   clubId,
   onOpenChallenge,
   startCommunity = false,
+  picker,
+  startAtRules = false,
+  startPinballDuel = false,
 }: {
+  // Games → Start (Dec 2026, Inv2 on the design canvas): only "Pick the
+  // game", inside the tab (no Cancel, steps or Continue); tapping a game
+  // you can start hands it on, and Create opens at Set the rules.
+  picker?: { onPicked: (kind: ChallengeKind, opts: { pinballDuel: boolean }) => void };
+  // Opened from Games → Start with the game already picked.
+  startAtRules?: boolean;
+  startPinballDuel?: boolean;
   // Opened from Clubs → Community challenges → Publish your own: starts on
   // "Anyone with the code" (Steve, Dec 2026), once the account may publish.
   startCommunity?: boolean;
@@ -314,6 +335,9 @@ export function CreateScreen({
   // field below starts from it instead of the usual defaults, and the
   // wizard opens on "Set the rules" since the game's already picked.
   rematch?: RematchDraft;
+  // Admin's Run it again (Dec 2026, GA3): a past Global's setup, the
+  // sponsor left out; opens on Set the rules.
+  again?: GlobalAgain;
   // The kind to start with (the setup wizard's suggestion).
   kind?: ChallengeKind;
 }) {
@@ -327,7 +351,7 @@ export function CreateScreen({
   const { colors, text } = useTheme();
   const { labelsForOrg } = useLabels();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [step, setStep] = useState<1 | 2 | 3>(rematch ? 2 : 1);
+  const [step, setStep] = useState<1 | 2 | 3>(rematch || (startAtRules && kind) ? 2 : 1);
   // A Step Race to start with: four fields, the simplest kind, so a
   // first challenge doesn't open on the chase's six controls.
   const [draftType, setDraftType] = useState<ChallengeKind>(rematch?.kind ?? kind ?? 'steps');
@@ -609,7 +633,7 @@ export function CreateScreen({
   // Hound Pinball (0353): a day's best ball or all its balls, and 4th-10th's Bones.
   const [pinballDayScore, setPinballDayScore] = useState<DayScore>('best');
   // Hound Pinball one on one (Steve, Dec 2026: "can pinball also be a 1 on 1 game"): one friend, head to head.
-  const [pinballDuel, setPinballDuel] = useState(false);
+  const [pinballDuel, setPinballDuel] = useState(startPinballDuel);
   const [pinballTop10Text, setPinballTop10Text] = useState(String(DEFAULT_PINBALL_PRIZES.top10));
   // Hound Range (0365): the games, in turn, day by day; 4th-10th for a Global.
   const [rangeGames, setRangeGames] = useState<RangeGame[]>([...RANGE_GAMES]);
@@ -617,6 +641,8 @@ export function CreateScreen({
   // Putt-Putt (0331): 3 holes a day or Unlimited, and Bones past the top
   // three and for every hole in one.
   const [puttUnlimited, setPuttUnlimited] = useState(false);
+  // Putt-Putt's course (0446): Classic, or the Party course with nine novelty holes.
+  const [puttParty, setPuttPartyOn] = useState(false);
   const [puttTop10Text, setPuttTop10Text] = useState(String(DEFAULT_PUTT_PRIZES.top10));
   const [puttAceText, setPuttAceText] = useState(String(DEFAULT_PUTT_PRIZES.ace));
   // Breakaway (0334): Bones past the top three and for every touchdown.
@@ -1024,6 +1050,40 @@ export function CreateScreen({
     setStep(2);
   };
 
+  // Run it again (GA3): the template's fields, then what's the Global's own:
+  // its prizes, who sees it and Move points. The sponsor starts empty
+  // (Steve, Dec 2026: "Run it again starts with an empty slate for sponsor").
+  const appliedAgain = useRef(false);
+  const [againSource, setAgainSource] = useState<string | null>(null);
+  const applyAgain = (a: GlobalAgain) => {
+    applyTemplate(a);
+    if (a.prizes) setPrizeText(a.prizes.map(String) as [string, string, string]);
+    setAudience(a.audienceCountries);
+    setStepCountsMove(a.countsMove);
+  };
+  useEffect(() => {
+    if (!again || appliedAgain.current) return;
+    appliedAgain.current = true;
+    applyAgain(again);
+    setAgainSource(again.sourceName);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [again]);
+  // New Global's step 1 (GA4): your last Globals to run again, and the
+  // templates' chip.
+  const [pastGlobals, setPastGlobals] = useState<GlobalChallenge[]>([]);
+  useEffect(() => {
+    if (!global || again) return;
+    let live = true;
+    listGlobalChallenges(true)
+      .then((list) => live && setPastGlobals(recentGlobals(list)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [global, again]);
+  const [templateGroup, setTemplateGroup] = useState<TemplateGroup | null>(null);
+  const groupOfTemplate = (t: GlobalTemplate): TemplateGroup => (t.seasonal ? 'seasonal' : globalGroup(t.kind));
+
   // "At start" closes joining before anyone could have — only offered
   // for a challenge that starts on a later day.
   const joinWindowOptions = (['start', '1', '3', '7', 'end'] as JoinWindow[]).filter(
@@ -1166,14 +1226,21 @@ export function CreateScreen({
   const milesOnly = draftType === 'distance' && distanceGoalUnit === 'miles' && !global;
   // Extended distance (0423): made at Create's usual length (a community one
   // up to 31 days, a friends' one 45), then extendedSetup stretches it.
-  const extActive = milesOnly && extOn;
-  const extSpan = extendedSpan(extLength, crowd ? globalStartsAt : startsAtFor(startOption), extPickDays);
+  // Globals too (0430; Steve, Dec 2026: "Add Extended distance to Globals",
+  // for 2,027 in 2027): the switch shows for any miles Distance.
+  const extAllowed = draftType === 'distance' && distanceGoalUnit === 'miles';
+  const extActive = extAllowed && extOn;
+  const extStart = crowd ? globalStartsAt : startsAtFor(startOption);
+  const extSpan = extendedSpan(extLength, extStart, extPickDays);
   const extGoalUnit = Math.max(0, Math.min(99999, Number(extGoalText) || 0));
   const extGoalMi = km ? kmGoal(extGoalUnit) : extGoalUnit;
-  const extYear = new Date().getFullYear() + (extLength === 'next_year' ? 1 : 0);
+  const extYear = extSpan.year;
   useEffect(() => {
     if (!extActive) return;
     setMilesEach(true);
+    // Goals each: no group map or world tour.
+    setPoolCourseId(null);
+    setWorldPick(false);
     setLength(String(Math.min(extSpan.days, community ? 31 : 45)));
     setDistanceGoalMi(Math.max(10, Math.min(1000, extGoalMi || 10)));
   }, [extActive, extSpan.days, community, extGoalMi]);
@@ -1248,6 +1315,9 @@ export function CreateScreen({
           await setupPutt(published.id, puttUnlimited || puttShort).catch((e: Error) =>
             Alert.alert('Published, but Unlimited didn’t save', e.message),
           );
+          if (puttParty) {
+            await setPuttParty(published.id, true).catch((e: Error) => Alert.alert('Published, but the Party course didn’t save', e.message));
+          }
         }
         if (draftType === 'checklist') {
           await addChecklistItems(published.id, checklistToSave).catch((e: Error) =>
@@ -1293,6 +1363,16 @@ export function CreateScreen({
           courseId: isJourney ? course.id : isDistance && distanceGoalUnit === 'miles' ? (poolCourseId ?? undefined) : undefined,
           distanceSource: isDistance && distanceGoalUnit === 'miles' ? distanceSource : undefined,
         });
+        // Extended distance (0430): its real length, the goal each and its
+        // first day, before anyone sees it; a failure takes it back down.
+        if (extActive) {
+          try {
+            await extendedSetup(globalId, extSpan.days, extGoalMi, extSpan.startDay);
+          } catch (e) {
+            await deleteGlobalChallenge(globalId).catch(() => {});
+            throw e;
+          }
+        }
         // Count Move points (0289), when it's on: right away, before
         // anyone joins. A failure takes it back down.
         if (moveEligible && stepCountsMove) {
@@ -1436,6 +1516,7 @@ export function CreateScreen({
               unlimited: puttUnlimited,
               prizes: { places: [prizes[0], prizes[1], prizes[2]], top10: bonesOf(puttTop10Text, 500), ace: bonesOf(puttAceText, 500) },
             });
+            if (puttParty) await setPuttParty(globalId, true);
           } catch (e) {
             await deleteGlobalChallenge(globalId).catch(() => {});
             throw e;
@@ -1828,6 +1909,7 @@ export function CreateScreen({
       if (draftType === 'puttputt') {
         try {
           await setupPutt(created.id, puttUnlimited || puttShort);
+          if (puttParty) await setPuttParty(created.id, true);
         } catch (e) {
           await supabaseChallengesProvider.deleteChallenge(created.id).catch(() => {});
           throw e;
@@ -2050,7 +2132,7 @@ export function CreateScreen({
   const shownCount = visibleGroups.reduce((n, g) => n + g.sections.reduce((m, sec) => m + sec.kinds.length, 0), 0);
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+    <SafeAreaView edges={picker ? [] : ['top']} style={{ flex: 1 }}>
     <View style={{ flex: 1 }}>
     <ScrollView
       ref={scrollRef}
@@ -2061,18 +2143,21 @@ export function CreateScreen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <BackRow label="Cancel" onBack={onCancel} icon="close" />
-
-      <View style={styles.stepsBar}>
-        {[1, 2, 3].map((n) => (
-          <View key={n} style={[styles.stepDot, n <= step && styles.stepDotOn]} />
-        ))}
-      </View>
-      <Text style={text.eyebrow}>STEP {step} OF 3</Text>
+      {!picker && (
+        <>
+          <BackRow label="Cancel" onBack={onCancel} icon="close" />
+          <View style={styles.stepsBar}>
+            {[1, 2, 3].map((n) => (
+              <View key={n} style={[styles.stepDot, n <= step && styles.stepDotOn]} />
+            ))}
+          </View>
+          <Text style={text.eyebrow}>STEP {step} OF 3</Text>
+        </>
+      )}
 
       {step === 1 && (
         <View style={{ gap: 20 }}>
-          {!global && !rematch && communityStatus?.enabled && (
+          {!global && !rematch && !picker && communityStatus?.enabled && (
             // Two clear choices (Steve, Dec 2026: "make that more prominent,
             // the difference between invite with friends and anyone with a
             // code"), not a small switch.
@@ -2137,33 +2222,106 @@ export function CreateScreen({
                   closes.
                 </Text>
               </View>
+              {/* New Global (Dec 2026, GA4): one search for templates and games, your last Globals
+                  to run again, then the templates a kind at a time. */}
+              <TextField
+                label=""
+                icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
+                placeholder="Search templates and games"
+                value={pick.query}
+                onChangeText={(query) => setPick((f) => ({ ...f, query }))}
+                returnKeyType="search"
+                autoCorrect={false}
+                accessibilityLabel="Search templates and games"
+              />
+              {pastGlobals.length > 0 && !filtering && (
+                <View style={{ gap: 8 }}>
+                  <Text style={styles.groupLabel}>Run one again</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                    {pastGlobals.map((c) => {
+                      const PastIcon = CHALLENGE_KIND_ICON[c.kind];
+                      const type = CHALLENGE_TYPES.find((ct) => ct.id === c.kind);
+                      return (
+                        <Pressable
+                          key={c.id}
+                          onPress={() => {
+                            applyAgain(globalAgainFrom(c));
+                            setAgainSource(c.name);
+                          }}
+                          style={styles.againCard}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Run ${c.name} again`}
+                        >
+                          <View style={[styles.againIcon, { backgroundColor: type?.tint }]}>
+                            <PastIcon size={16} color={type?.iconColor} />
+                          </View>
+                          <View style={{ gap: 1, maxWidth: 170 }}>
+                            <Text style={styles.typeName} numberOfLines={1}>
+                              {c.name}
+                            </Text>
+                            <Text style={styles.againLast} numberOfLines={1}>
+                              {c.durationDays} days · {globalDayLine(c)} · {c.participantCount} played
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
               <Text style={text.h2}>Start from a template</Text>
-              {GLOBAL_TEMPLATES.map((t, i) => {
-                const TypeIcon = CHALLENGE_KIND_ICON[t.kind];
-                const type = CHALLENGE_TYPES.find((ct) => ct.id === t.kind);
-                // Seasonal ones come last, under their own heading.
-                const firstSeasonal = !!t.seasonal && !GLOBAL_TEMPLATES[i - 1]?.seasonal;
-                return (
-                  <React.Fragment key={t.id}>
-                    {firstSeasonal && <Text style={styles.groupLabel}>Seasonal</Text>}
-                    <Pressable onPress={() => applyTemplate(t)} style={styles.typeRow}>
-                      <View style={[styles.typeIcon, { backgroundColor: type?.tint }]}>
-                        <TypeIcon size={19} color={type?.iconColor} />
+              {!filtering && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {TEMPLATE_GROUPS.map((g) => {
+                    const n = GLOBAL_TEMPLATES.filter((t) => groupOfTemplate(t) === g.id).length;
+                    if (n === 0) return null;
+                    const on = templateGroup === g.id;
+                    return (
+                      <Pressable
+                        key={g.id}
+                        onPress={() => setTemplateGroup(on ? null : g.id)}
+                        style={[styles.chip, styles.pickChip, on && styles.chip3DOn]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                      >
+                        <Text style={[styles.chipText, on && { color: '#fff' }]}>
+                          {g.title} · {n}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
+              {(() => {
+                const shown = GLOBAL_TEMPLATES.filter(
+                  (t) => matchesTemplate(t, pick.query) && (filtering || templateGroup === null || groupOfTemplate(t) === templateGroup),
+                );
+                if (shown.length === 0) return <Text style={styles.typeDesc}>No template matches that. The games below do.</Text>;
+                return shown.map((t) => {
+                  const TypeIcon = CHALLENGE_KIND_ICON[t.kind];
+                  const type = CHALLENGE_TYPES.find((ct) => ct.id === t.kind);
+                  return (
+                    <Pressable key={t.id} onPress={() => applyTemplate(t)} style={styles.templateRow} accessibilityRole="button" accessibilityLabel={`${t.name}. ${t.blurb} ${t.durationDays} days.`}>
+                      <View style={[styles.templateIcon, { backgroundColor: type?.tint }]}>
+                        <TypeIcon size={16} color={type?.iconColor} />
                       </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.typeName}>{t.name}</Text>
-                        <Text style={styles.typeDesc}>
-                          {t.blurb} {t.durationDays} days.
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Text style={styles.typeName} numberOfLines={1}>
+                          {t.name}
+                          <Text style={styles.typeDesc}> · {t.durationDays} days</Text>
+                        </Text>
+                        <Text style={styles.typeDesc} numberOfLines={1}>
+                          {t.blurb}
                         </Text>
                       </View>
-                      <ArrowRightIcon size={15} color={withAlpha(colors.text, 0.5)} />
+                      <ArrowRightIcon size={14} color={withAlpha(colors.text, 0.45)} />
                     </Pressable>
-                  </React.Fragment>
-                );
-              })}
+                  );
+                });
+              })()}
             </View>
           )}
-          <Text style={text.h2}>{global ? 'Or pick the game' : 'Pick the game'}</Text>
+          {!picker && <Text style={text.h2}>{global ? 'Or pick the game' : 'Pick the game'}</Text>}
           {playAgain.length > 0 && !filtering && (
             <View style={{ gap: 8 }}>
               <Text style={styles.groupLabel}>Play again</Text>
@@ -2172,11 +2330,11 @@ export function CreateScreen({
                   const t = CHALLENGE_TYPES.find((ct) => ct.id === r.kind);
                   if (!t) return null;
                   const TypeIcon = CHALLENGE_KIND_ICON[t.id];
-                  const picked = draftType === t.id;
+                  const picked = !picker && draftType === t.id;
                   return (
                     <Pressable
                       key={r.kind}
-                      onPress={() => setDraftType(t.id)}
+                      onPress={() => (picker ? picker.onPicked(t.id, { pinballDuel: false }) : setDraftType(t.id))}
                       style={[styles.againCard, picked && styles.typeRowOn]}
                       accessibilityRole="button"
                       accessibilityLabel={`${t.name}, last: ${r.lastName}`}
@@ -2200,6 +2358,7 @@ export function CreateScreen({
           )}
           {/* Find a game: search, who, what kind, and only what you can start. */}
           <View style={{ gap: 10 }}>
+            {!global && (
             <TextField
               label=""
               icon={<MagnifyingGlassIcon size={18} color={withAlpha(colors.text, 0.55)} />}
@@ -2210,6 +2369,7 @@ export function CreateScreen({
               autoCorrect={false}
               accessibilityLabel="Search games"
             />
+            )}
             <PickChips label="Who’s playing" options={WHO_NAMES} value={pick.who} onChange={(who) => setPick((f) => ({ ...f, who }))} styles={styles} />
             <PickChips label="What kind" options={WHAT_NAMES} value={pick.what} onChange={(what) => setPick((f) => ({ ...f, what }))} styles={styles} />
             <View style={styles.pickCountRow}>
@@ -2238,7 +2398,7 @@ export function CreateScreen({
                   if (!t) return null;
                   const lock = lockedAt(t.id);
                   const locked = lock !== null;
-                  const picked = draftType === t.id;
+                  const picked = !picker && draftType === t.id;
                   const TypeIcon = CHALLENGE_KIND_ICON[t.id];
                   return (
                     <Pressable
@@ -2250,6 +2410,10 @@ export function CreateScreen({
                           return;
                         }
                         // Hound Pinball from One on one starts as 1 on 1.
+                        if (picker) {
+                          picker.onPicked(t.id, { pinballDuel: t.id === 'pinball' && group.id === 'one' });
+                          return;
+                        }
                         if (t.id === 'pinball') setPinballDuel(group.id === 'one');
                         setDraftType(t.id);
                       }}
@@ -2309,6 +2473,8 @@ export function CreateScreen({
                       </View>
                       {locked ? (
                         <LockSimpleIcon size={16} color={withAlpha(colors.text, 0.4)} />
+                      ) : picker ? (
+                        <CaretRightIcon size={16} color={withAlpha(colors.text, 0.4)} />
                       ) : picked ? (
                         <CheckCircleIcon size={18} color={colors.accent} weight="fill" />
                       ) : (
@@ -2363,6 +2529,15 @@ export function CreateScreen({
 
       {step === 2 && (
         <View style={{ gap: 16 }}>
+          {global && againSource && (
+            <View style={styles.rematchNote}>
+              <ArrowsClockwiseIcon size={15} color={colors.accentActive} />
+              <Text style={[styles.typeDesc, { flex: 1 }]}>
+                Again: {againSource}, with its game, length, prizes and who sees it. Pick the start day, and a sponsor if
+                there is one.
+              </Text>
+            </View>
+          )}
           {rematch && (
             <View style={styles.rematchNote}>
               <ArrowsClockwiseIcon size={15} color={colors.accentActive} />
@@ -2621,7 +2796,7 @@ export function CreateScreen({
           {draftType === 'distance' && (
             <View style={styles.huntBlock}>
               <View style={styles.huntBlockHeader}>
-                <Text style={styles.huntBlockLabel}>{milesOnly && milesEach ? 'Each person’s goal' : 'Group target'}</Text>
+                <Text style={styles.huntBlockLabel}>{(milesOnly && milesEach) || extActive ? 'Each person’s goal' : 'Group target'}</Text>
                 <Text style={styles.huntBlockValue}>
                   {extActive ? fmtDist(extGoalMi, { whole: true }) : distanceGoalUnit === 'miles' ? fmtDist(distanceGoalMi, { whole: true }) : `${distanceGoalSteps.toLocaleString()} steps`}
                 </Text>
@@ -2661,7 +2836,7 @@ export function CreateScreen({
                   thumbTintColor={colors.accent}
                 />
               )}
-              {milesOnly && (
+              {extAllowed && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.fieldLabel}>Extended distance</Text>
@@ -2683,7 +2858,7 @@ export function CreateScreen({
                     {(['next_year', 'year_end', 'd365', 'pick'] as ExtendedLength[]).map((k) => (
                       <RadioPill
                         key={k}
-                        label={k === 'next_year' ? `All of ${new Date().getFullYear() + 1}` : k === 'year_end' ? 'To Dec 31' : k === 'd365' ? '365 days' : 'Pick days'}
+                        label={k === 'next_year' ? `All of ${extendedYear(extStart)}` : k === 'year_end' ? 'To Dec 31' : k === 'd365' ? '365 days' : 'Pick days'}
                         selected={extLength === k}
                         onPress={() => setExtLength(k)}
                       />
@@ -2760,7 +2935,7 @@ export function CreateScreen({
                   </Text>
                 </View>
               )}
-              {draftType === 'distance' && distanceGoalUnit === 'miles' && !(milesOnly && milesEach) && (
+              {draftType === 'distance' && distanceGoalUnit === 'miles' && !(milesOnly && milesEach) && !extActive && (
                 <View style={{ gap: 8 }}>
                   <Text style={styles.fieldLabel}>{km ? 'Show the distance on a map' : 'Show the miles on a map'}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -3155,6 +3330,28 @@ export function CreateScreen({
 
           {draftType === 'puttputt' && (
             <View style={styles.huntBlock}>
+              {/* The Party course (0446; Steve, Dec 2026: "Party course should be
+                  the option like Extreme and half the holes should be novelty
+                  items"). */}
+              <View style={styles.huntBlockHeader}>
+                <Text style={styles.huntBlockLabel}>Course</Text>
+                <Text style={styles.huntBlockValue}>{puttParty ? '9 party holes' : 'The 18 holes'}</Text>
+              </View>
+              <SegmentedControl
+                options={[
+                  { value: 'classic', label: 'Classic' },
+                  { value: 'party', label: '🎉 Party' },
+                ]}
+                value={puttParty ? 'party' : 'classic'}
+                onChange={(v) => setPuttPartyOn(v === 'party')}
+              />
+              {puttParty && (
+                <Text style={styles.huntBlockNote}>
+                  Every other hole is a party hole: doghouse doors, a goalie, a hydrant, water bowls you score in, a ski
+                  jump, a bone tube for a hole in one, a leash belt, pins and a pinball alley. Still par 51.
+                  {global ? ' With a sponsor, they’re on every hole, and a visit to their page gives a do-over, 2 a course.' : ''}
+                </Text>
+              )}
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.friendName}>Unlimited</Text>
@@ -3916,27 +4113,32 @@ export function CreateScreen({
           <View style={styles.huntBlock}>
             {(() => {
               const endsAt = new Date(globalStartsAt.getTime() + (Number(length) || 1) * 86_400_000);
-              const fmt = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+              const fmt = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: extActive ? 'numeric' : undefined });
+              // Extended distance is made at Create's usual length and then
+              // stretched (extendedSetup), so Review shows what it becomes.
+              const firstDay = extActive ? extSpan.first : globalStartsAt;
+              const lastDay = extActive
+                ? new Date(extSpan.first.getFullYear(), extSpan.first.getMonth(), extSpan.first.getDate() + extSpan.days - 1)
+                : new Date(endsAt.getTime() - 86_400_000); // ends_at is the midnight after the last day.
               const rows: [string, string][] = [
                 ['Name', draftName.trim()],
                 ['Game', CHALLENGE_TYPES.find((t) => t.id === draftType)?.name ?? draftType],
-                ['Starts', fmt(globalStartsAt)],
-                // ends_at is the midnight after the last day.
-                ['Last day', fmt(new Date(endsAt.getTime() - 86_400_000))],
+                ['Starts', fmt(firstDay)],
+                ['Last day', fmt(lastDay)],
                 ['Joining closes', effectiveJoinWindow === 'end' ? 'When it ends' : fmt(globalJoinClosesAt)],
               ];
               if (draftType === 'streak') rows.push(['Daily goal', `${dailyGoalSteps.toLocaleString()} steps`]);
               if (draftType === 'distance')
                 rows.push([
-                  milesOnly && milesEach ? 'Each person' : 'Group target',
+                  (milesOnly && milesEach) || extActive ? 'Each person' : 'Group target',
                   distanceGoalUnit === 'miles'
-                    ? fmtDist(distanceGoalMi, { whole: true })
+                    ? fmtDist(extActive ? extGoalMi : distanceGoalMi, { whole: true })
                     : `${distanceGoalSteps.toLocaleString()} steps`,
                 ]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles')
                 rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : milesOnFoot ? 'Walks, runs and hikes' : 'Workouts, rides too']);
               if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${fmtDist(handCap, { whole: km })} a day`]);
-              if (extActive) rows.push(['Extended distance', `${extSpan.label}, ${fmtDist(extGoalMi, { whole: true })} each`]);
+              if (extActive) rows.push(['Extended distance', `${extSpan.days} days`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)
                 rows.push(['Map', courseById(poolCourseId)?.name ?? poolCourseId]);
               else if (worldTour) rows.push(['Map', 'Around the world']);
@@ -3984,6 +4186,7 @@ export function CreateScreen({
                 else rows.push(['Also', 'Paw Coins come with Global games only']);
               }
               if (draftType === 'puttputt') {
+                rows.push(['Course', puttParty ? 'Party: 9 novelty holes' : 'Classic']);
                 rows.push(['Holes', puttUnlimited || puttShort ? 'Unlimited: 1 free a day, then 1 per 2,000 Move points' : '1 free a day, then 1 per 2,000 Move points, up to 3']);
                 if (global) rows.push(['Also', `4th–10th ${bonesOf(puttTop10Text, 500)} · ${bonesOf(puttAceText, 500)} a hole in one`]);
               }
@@ -4805,6 +5008,7 @@ export function CreateScreen({
     </ScrollView>
     {/* Pinned under the form (Steve, Dec 2026: "the Continue button is way at the bottom"): Back and
         Continue / Start are always in view, whatever the step's length. */}
+    {!picker && (
     <View style={[styles.pinnedBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       {saveError && <Text style={styles.saveError}>{saveError}</Text>}
       <View style={styles.footer}>
@@ -4849,6 +5053,7 @@ export function CreateScreen({
         />
       </View>
     </View>
+    )}
     {lockedSheet && lockedAt(lockedSheet) && (
       <LockedGameSheet
         name={CHALLENGE_TYPES.find((ct) => ct.id === lockedSheet)?.name ?? 'This game'}
@@ -4887,6 +5092,9 @@ function makeStyles(colors: Palette) {
       backgroundColor: colors.surface,
     },
     typeRowOn: { borderWidth: 1, borderColor: colors.accent },
+    // New Global's templates, one line each (GA4).
+    templateRow: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.surface, minHeight: 52 },
+    templateIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
     typeRowLocked: { opacity: 0.5 },
     typeNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     threeDTag: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(colors.accent, 0.14) },

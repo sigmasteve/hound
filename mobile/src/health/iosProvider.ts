@@ -1,6 +1,8 @@
 import {
   authorizationStatusFor,
+  AuthorizationRequestStatus,
   AuthorizationStatus,
+  getRequestStatusForAuthorization,
   getMostRecentQuantitySample,
   isHealthDataAvailableAsync,
   queryCategorySamples,
@@ -17,6 +19,7 @@ import type {
   HealthAuthStatus,
   HealthProvider,
   HealthSnapshot,
+  LiveReads,
   StepBucket,
   WorkoutSample,
   WorkoutToSave,
@@ -24,6 +27,7 @@ import type {
 import { HAS_HEALTH_WRITE } from './nativeBuild';
 import { activeKcal } from '../record/calories';
 import { appLabel, pickSessions } from './dedupeWorkouts';
+import { noteReadFailed, reasonOf } from './syncLog';
 import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
 
@@ -100,15 +104,27 @@ function startOfDay(d: Date): Date {
 // so a source that writes long step samples (common for third-party
 // trackers) inflates every day it touches. Anchored at local midnight, so
 // each bucket is a local calendar day.
-async function dailyStepTotals(start: Date, end: Date): Promise<Map<string, number>> {
-  const buckets = await orDefault(
-    queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], start, { day: 1 }, {
+//
+// A read HealthKit refuses (a locked phone, code 6; no decision on access,
+// code 5) is not 0 steps (0474; Dec 2026, iPhones saving 0 with nothing
+// logged): it's logged, and null, so nothing saves it. "No data" (code 11)
+// isn't an error: the library answers it with no buckets, a real 0.
+async function dailyStepTotalsOrNull(start: Date, end: Date, what: string): Promise<Map<string, number> | null> {
+  try {
+    const buckets = await queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], start, { day: 1 }, {
       filter: { date: { startDate: start, endDate: end } },
       unit: 'count',
-    }),
-    [],
-  );
-  return totalsByDay(buckets, start);
+    });
+    return totalsByDay(buckets, start);
+  } catch (e) {
+    noteReadFailed(what, e);
+    return null;
+  }
+}
+
+// For what only shows steps (a chart, a count): a refused read shows 0.
+async function dailyStepTotals(start: Date, end: Date): Promise<Map<string, number>> {
+  return (await dailyStepTotalsOrNull(start, end, 'Steps')) ?? new Map();
 }
 
 async function dailyDistanceTotalsMi(start: Date, end: Date): Promise<Map<string, number>> {
@@ -245,7 +261,7 @@ export const iosHealthProvider: HealthProvider = {
     const now = new Date();
 
     const [steps, distance, restingHr, weight] = await Promise.all([
-      dailyStepTotals(todayStart, now),
+      dailyStepTotalsOrNull(todayStart, now, 'Steps today'),
       dailyDistanceTotalsMi(todayStart, now),
       orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierRestingHeartRate', 'count/min'), undefined),
       orDefault(getMostRecentQuantitySample('HKQuantityTypeIdentifierBodyMass', 'lb'), undefined),
@@ -253,7 +269,8 @@ export const iosHealthProvider: HealthProvider = {
     const todayKey = dateKey(todayStart);
 
     return {
-      stepsToday: Math.round(steps.get(todayKey) ?? 0),
+      stepsToday: Math.round(steps?.get(todayKey) ?? 0),
+      ...(steps ? {} : { stepsReadFailed: true }),
       distanceTodayMi: Math.round((distance.get(todayKey) ?? 0) * 10) / 10,
       restingHeartRateBpm: restingHr ? Math.round(restingHr.quantity) : null,
       latestWeightLb: weight ? Math.round(weight.quantity * 10) / 10 : null,
@@ -439,7 +456,10 @@ export const iosHealthProvider: HealthProvider = {
     const now = new Date();
     const today = startOfDay(now);
     const start = startOfDay(since);
-    const [steps, distance] = await Promise.all([dailyStepTotals(start, now), dailyDistanceTotalsMi(start, now)]);
+    // A refused read throws (as on Android), so no challenge or day is
+    // saved as 0 from it; dailyStepTotalsOrNull has logged it.
+    const [steps, distance] = await Promise.all([dailyStepTotalsOrNull(start, now, 'Steps by day'), dailyDistanceTotalsMi(start, now)]);
+    if (!steps) throw new Error('Apple Health refused the steps read.');
 
     const out: DailyStepsWithDate[] = [];
     for (const d = new Date(start); d.getTime() <= today.getTime(); d.setDate(d.getDate() + 1)) {
@@ -462,9 +482,86 @@ export const iosHealthProvider: HealthProvider = {
         unit: 'count',
       });
       return true;
+    } catch (e) {
+      noteReadFailed('Steps (can read now)', e);
+      return false;
+    }
+  },
+
+  // No decision yet on reading Steps for this copy of Hound (HealthKit's
+  // code 5): a reinstall, or a new iPhone restored from a backup, brings
+  // back Hound's own settings but not Apple Health's answer, so Hound never
+  // asked again (0474; Dec 2026, Dee_Man). True only when asking would
+  // show Apple's sheet; Apple never shows it twice.
+  async needsHealthAsk(): Promise<boolean> {
+    try {
+      const st = await getRequestStatusForAuthorization({ toRead: ['HKQuantityTypeIdentifierStepCount'], toShare: [] });
+      return st === AuthorizationRequestStatus.shouldRequest;
     } catch {
       return false;
     }
+  },
+
+  // The live check (liveCheck.ts): today's steps, the newest step sample
+  // with its app and device, the newest workouts and the newest heart rate.
+  // A handful of small queries, about a second.
+  async liveReads(): Promise<LiveReads> {
+    const now = new Date();
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+    const notAsked = await iosHealthProvider.needsHealthAsk!().catch(() => false);
+    let stepsToday: number | null = null;
+    let stepsError: string | undefined;
+    try {
+      const buckets = await queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], midnight, { day: 1 }, {
+        filter: { date: { startDate: midnight, endDate: now } },
+        unit: 'count',
+      });
+      let sum = 0;
+      for (const v of totalsByDay(buckets, midnight).values()) sum += v;
+      stepsToday = Math.round(sum);
+    } catch (e) {
+      stepsError = reasonOf(e);
+    }
+    const [steps, workouts, heart] = await Promise.all([
+      orDefault(
+        queryQuantitySamples('HKQuantityTypeIdentifierStepCount', {
+          limit: 1,
+          ascending: false,
+          unit: 'count',
+          filter: { date: { startDate: weekAgo, endDate: now } },
+        }),
+        [],
+      ),
+      orDefault(iosHealthProvider.getRecentWorkouts(5), []),
+      orDefault(
+        queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', {
+          limit: 1,
+          ascending: false,
+          unit: 'count/min',
+          filter: { date: { startDate: new Date(now.getTime() - 86_400_000), endDate: now } },
+        }),
+        [],
+      ),
+    ]);
+    const s = steps[0];
+    const recent = workouts.filter((w) => w.when.getTime() >= weekAgo.getTime());
+    // pickSessions hands sessions back oldest first, so take the latest
+    // (Dec 2026: the check said this morning's ride while a 3:23 PM walk
+    // was newer).
+    const w = recent.reduce<WorkoutSample | undefined>((a, b) => (!a || b.when > a.when ? b : a), undefined);
+    const h = heart[0];
+    return {
+      stepsToday,
+      stepsError,
+      notAsked,
+      lastStep: s ? { at: s.endDate, app: appLabel(s.sourceRevision?.source?.name), device: typeof s.device?.name === 'string' ? s.device.name : undefined } : null,
+      lastWorkout: w ? { name: w.name, at: w.when, app: w.app, mi: w.distanceMi, min: w.durationMin } : null,
+      workouts7: recent.length,
+      onlyHounds: recent.length > 0 && recent.every((x) => x.app === 'Hound'),
+      heart: h ? { at: h.endDate, bpm: Math.round(h.quantity) } : null,
+    };
   },
 
   async getStepsSince(since: Date): Promise<number> {
