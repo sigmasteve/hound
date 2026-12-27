@@ -1757,7 +1757,14 @@ without Hound (Steve): `game.players.made_here`, and with no
 `profiles.last_active_at` `email_plan` sends them no daily emails. It pays no
 Bones and doesn't count for the Hound streak yet. Admin → Overview → Hound Game, its
 own subtab with the card open (Steve, Dec 2026: "its own pill/tab, not mixed in
-with the other games"; `admin_hg_overview`; a new level is added there,
+with the other games"; `admin_hg_overview`). The card has pills (Steve, Dec 2026:
+"Create pills, since it's getting larger and I don't want to scroll all the
+way"; `HOUND_GAME_PILLS` in HoundGameAdminCard, kept on the phone): Players (who
+plays, Versions, What gets played, Saved games, Opening Legends), Puzzles,
+Valley (Valley level, Bigger Valley XP, Neighbors, World boss), Rewards (Paw
+Coins, Trading post, Battle gear) and Social (Game invites, Game notifications,
+Walking together); a new section goes in the pill it belongs to, and each pill
+is a place in Admin's search (`SEARCH_PLACES`' `hgame`). A new level is added
 under Puzzles, which is what Admin calls levels (Steve: "name it Puzzles"; the
 database and the game keep "level"), `admin_hg_set_level`, no migration).
 
