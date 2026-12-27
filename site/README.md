@@ -184,6 +184,19 @@ path (sign up with confirmation on, then confirm via email) can lose
 the pending code. Confirmed working: an existing account logging in, or
 a project with email confirmation off.
 
+## Hound Legends links (`/play/<code>`)
+
+A friend's link into Hound Legends (the separate game, `app.hound.game`) is
+`houndchallenge.net/play/<code>`. With the game installed the phone opens the
+game itself: `/.well-known/apple-app-site-association` has a second entry, for
+the game, with only `/play/*` (`/f/`, `/c/`, `/j/` and `/r/` stay Hound's, and
+neither testers' app is listed). Android's entry in `assetlinks.json` waits for
+the game's signing fingerprint. Everyone else gets `play.html` (`vercel.json`'s
+rewrite): Moss, "Come and play" and See the story (`/legends`). It never looks
+the code up, so it shows nothing about whose link it is. When the game is in
+the stores, put its links in `STORES` at the top of `play.js`: the page then
+shows the phone's store button. Not in the sitemap (noindex).
+
 ## What this page deliberately doesn't do
 
 - **No app experience.** This is sign-up/log-in plus the tester

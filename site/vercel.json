@@ -6,6 +6,7 @@
     { "source": "/c/:code", "destination": "/c.html" },
     { "source": "/j/:token", "destination": "/j.html" },
     { "source": "/r/:code", "destination": "/j.html" },
+    { "source": "/play/:code", "destination": "/play.html" },
     { "source": "/get", "destination": "/download.html" },
     { "source": "/whats-new", "destination": "/whats-new.html" },
     { "source": "/guide", "destination": "/guide.html" },

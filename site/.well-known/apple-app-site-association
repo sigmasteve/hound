@@ -31,6 +31,21 @@
             "comment": "A rivalry team code: opens Hound on Join your team"
           }
         ]
+      },
+      {
+        "appID": "CL3XC87U77.app.hound.game",
+        "appIDs": [
+          "CL3XC87U77.app.hound.game"
+        ],
+        "paths": [
+          "/play/*"
+        ],
+        "components": [
+          {
+            "/": "/play/*",
+            "comment": "A friend's link into Hound Legends: opens the game"
+          }
+        ]
       }
     ]
   }
