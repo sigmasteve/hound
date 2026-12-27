@@ -190,8 +190,12 @@ A friend's link into Hound Legends (the separate game, `app.hound.game`) is
 `houndchallenge.net/play/<code>`. With the game installed the phone opens the
 game itself: `/.well-known/apple-app-site-association` has a second entry, for
 the game, with only `/play/*` (`/f/`, `/c/`, `/j/` and `/r/` stay Hound's, and
-neither testers' app is listed). Android's entry in `assetlinks.json` waits for
-the game's signing fingerprint. Everyone else gets `play.html` (`vercel.json`'s
+neither testers' app is listed). Android's entry in `assetlinks.json` has the
+game's Expo keystore fingerprint (its APK builds); if the game goes through
+Google Play with Play App Signing, add Play's app signing fingerprint beside
+it, as Hound's entry has two. On Android the file covers the whole domain, so
+the game's own intent filters must ask for `/play` only, or it would also
+claim Hound's links. Everyone else gets `play.html` (`vercel.json`'s
 rewrite): Moss, "Come and play" and See the story (`/legends`). It never looks
 the code up, so it shows nothing about whose link it is. When the game is in
 the stores, put its links in `STORES` at the top of `play.js`: the page then
