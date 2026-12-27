@@ -639,3 +639,67 @@ export async function setHoundGameVersions(v: { version: string; ios: string; an
   if (error) throw new Error(error.message);
   return versionsOf(data);
 }
+
+// Admin → Hound Game → Game invites (0510): a friend calling a friend into the
+// game by push. Counts are the last 7 days, test accounts left out.
+export interface HoundGameCalls {
+  config: {
+    enabled: boolean;
+    friendGapMin: number;
+    sentDay: number;
+    receivedDay: number;
+    quietFrom: number;
+    quietTo: number;
+  };
+  sent: number;
+  tapped: number;
+  opened: { game: number; download: number; site: number };
+  games: { flag: number; crates: number; play: number };
+  callers: number;
+  called: number;
+  misses: Record<string, number>;
+  switchedOff: number;
+  players: number;
+}
+
+const callsOf = (d: any): HoundGameCalls => ({
+  config: {
+    enabled: !!d.config?.enabled,
+    friendGapMin: Number(d.config?.friend_gap_min ?? 120),
+    sentDay: Number(d.config?.sent_day ?? 5),
+    receivedDay: Number(d.config?.received_day ?? 3),
+    quietFrom: Number(d.config?.quiet_from ?? 20),
+    quietTo: Number(d.config?.quiet_to ?? 9),
+  },
+  sent: Number(d.sent ?? 0),
+  tapped: Number(d.tapped ?? 0),
+  opened: { game: Number(d.opened?.game ?? 0), download: Number(d.opened?.download ?? 0), site: Number(d.opened?.site ?? 0) },
+  games: { flag: Number(d.games?.flag ?? 0), crates: Number(d.games?.crates ?? 0), play: Number(d.games?.play ?? 0) },
+  callers: Number(d.callers ?? 0),
+  called: Number(d.called ?? 0),
+  misses: Object.fromEntries(Object.entries((d.misses ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)])),
+  switchedOff: Number(d.switched_off ?? 0),
+  players: Number(d.players ?? 0),
+});
+
+// null: the server doesn't have 0510 yet.
+export async function getHoundGameCalls(): Promise<HoundGameCalls | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_calls_overview');
+  if (error || !data) return null;
+  return callsOf(data);
+}
+
+export async function setHoundGameCalls(c: Partial<HoundGameCalls['config']>): Promise<HoundGameCalls> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_set_calls', {
+    p_enabled: c.enabled ?? null,
+    p_friend_gap_min: c.friendGapMin ?? null,
+    p_sent_day: c.sentDay ?? null,
+    p_received_day: c.receivedDay ?? null,
+    p_quiet_from: c.quietFrom ?? null,
+    p_quiet_to: c.quietTo ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return callsOf(data);
+}

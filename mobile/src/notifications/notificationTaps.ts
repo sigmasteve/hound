@@ -14,6 +14,7 @@ import { noteStreak } from '../fasting/fastingApi';
 import { noteGameLevel } from '../challenges/gameLevels';
 import { noteIdea } from '../ideas/ideasApi';
 import { noteStepFresh } from '../health/stepFreshness';
+import { openGameCall } from '../legends/openLegends';
 
 // Where tapping a push takes you. Pushes without one of these types just
 // open the app, as before.
@@ -34,6 +35,8 @@ import { noteStepFresh } from '../health/stepFreshness';
 //   pack_fun             → that Pack Activity (0192)
 //   hoops / horse        → that game's challenge (0195, 0196)
 //   game_levels          → New challenge, after a level that opened games (0421)
+//   game_call            → Hound Legends itself, on the friend's call (0510);
+//                          its download link or page without it
 //   broadcast            → a push from Hound (0228): the Global challenge
 //                          it invites to (with Join), or Today; the tap is
 //                          counted for Admin
@@ -211,6 +214,15 @@ export function useNotificationTaps(
     }
     if (data?.type === 'hound_streak') setTimeout(openStreakSheet, 700);
     if (data?.type === 'race_chase' && typeof data.challenge_id === 'string') noteRaceChase(data.challenge_id, 'push_open');
+    if (data?.type === 'game_call') {
+      try {
+        Notifications.clearLastNotificationResponse();
+      } catch {
+        // `handled` already stops a repeat this session.
+      }
+      openGameCall(data).catch(() => {});
+      return;
+    }
     const route = routeFor(data);
     try {
       Notifications.clearLastNotificationResponse();

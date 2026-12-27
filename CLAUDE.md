@@ -1860,6 +1860,31 @@ its kind. Admin → Hound Game → Versions (`HoundGameVersionsSection`,
 oldest first, each opening their Admin page, then Not known yet, then the
 setting with how many would see the message.
 
+Calling a friend into the game (0510; the game's project, Dec 2026; Steve, on
+GC1-GC4: "I'm good with this as a start"): the game calls `hg_call(friend,
+game, day)` (game 'flag', 'crates' or 'play'; never words) and Hound sends the
+push, send-social-push's 'game_call' kind: "Hound Legends / Steve wants to play
+capture the flag" (the name is `board_name`). Who can be called
+(`hg_call_can`): an accepted, not automatic, unblocked friend who has opened the
+game, with a phone in `device_push_tokens`, "Nudges, reactions & trash talk" on
+and "Game invites from friends" on (`profiles.alert_game_call_push_enabled`,
+Settings → Notifications, the same switch as the game's `hg_set_calls`); a test
+account and a real one never call each other. Limits are `game.call_config`
+(Admin → Hound Game → Game invites, `HoundGameCallsSection`,
+`admin_hg_calls_overview`, `admin_hg_set_calls`; off to start, admins and test
+accounts can call each other while it's off): the same friend every 2 hours, 5
+sent and 3 received a day, received 9 AM to 8 PM by the friend's clock;
+`hg_call` answers why ('off', 'cant', 'friend_wait', 'sent_limit',
+'their_limit', 'quiet') with `next_at`, and `hg_callable(day)` lists who can be
+called and when. A tap opens the game (`legends/openLegends.ts`: `openLegends`
+tries houndgame:// or, from Hound Staging, houndgame-staging://, then
+`legends_links()`'s download link for the phone, then
+houndchallenge.net/legends; Linking.openURL fails cleanly when nothing handles
+the scheme, so no native change; never canOpenURL, which would need the scheme
+in a build) on `call/<game>?from=<id>` (the game's paths; "auth/" is its
+sign-in), and `note_game_call_tap` tells Admin where it went. Anything else in
+Hound that opens the game uses `openLegends`.
+
 ## Starting games opens by level
 
 Starting a game opens by Hound level, not Bones (0421; Steve, Dec 2026:
