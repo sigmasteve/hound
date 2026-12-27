@@ -7,6 +7,8 @@ import { Button } from './Button';
 import { useTheme } from '../theme/ThemeContext';
 import { HoundGameNeighborsSection } from './HoundGameNeighborsSection';
 import { HoundGameBossSection } from './HoundGameBossSection';
+import { HoundGameVersionsSection } from './HoundGameVersionsSection';
+import type { AdminUserSummary } from '../admin/adminApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
   getHoundGameCoins,
@@ -76,7 +78,13 @@ const draftOf = (l: HoundGameLevel): Draft => ({
   isNew: false,
 });
 
-export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverview) => void }) {
+export function HoundGameAdminCard({
+  onLoaded,
+  onOpenUser,
+}: {
+  onLoaded?: (d: HoundGameOverview) => void;
+  onOpenUser?: (u: AdminUserSummary) => void;
+}) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<HoundGameOverview | null | undefined>(undefined);
@@ -142,6 +150,7 @@ export function HoundGameAdminCard({ onLoaded }: { onLoaded?: (d: HoundGameOverv
           </View>
         ))}
       </Card>
+      <HoundGameVersionsSection onOpenUser={onOpenUser} />
       <CoinsSection />
       <ShopSection />
       <LiveSection />
