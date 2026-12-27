@@ -1618,6 +1618,33 @@ chip bottom left and Fed / Feed a small chip bottom right, so none sit on the
 sun, the hound or the props along the bottom. A new hound game joins the games
 row.
 
+## Hound Legends from the yard and the Kennel
+
+Opening the game from Hound (0511; Steve, Dec 2026: "an icon on the Today screen
+(yard view) to open up Hound Legends. As well as a place from the Kennel"; "Today
+should stay uncluttered and only show Legends for those who have it"; he picked a
+signpost in the yard and a tile in the Kennel from renders). Who has it is
+`my_hound_game()` (the caller's `game.players` row: played, `last_at`, the phone
+kind from 0508's version); `useHoundLegends` (`src/legends/`) shows the yard's
+signpost only to someone who played in the last 30 days on this kind of phone
+(iPhone and iPad are one kind), and a tap that finds no game hides it on this
+phone until the game says hello again (`hound.legends.missing`). A phone can't
+ask whether an app is installed without a native build (LSApplicationQueriesSchemes,
+Android's `<queries>`), so the tap is the test; every open goes through PR 1169's
+`openLegends` (houndgame://open, then the download link, then /legends).
+- The yard: a mossy signpost by the back fence at the top of the driveway, past
+  the garden bed (`LEGENDS_AT` in yardWorld.ts; the left lawn is the pair
+  streak's friend's), LEGENDS pointing left, out of the yard (Steve), no label,
+  a soft glow, a warm pool at night; in 2D between the board and the hoop
+  (`AT.legends`). Key 'legends', a tap counts as `tap_legends`.
+- The Kennel: a Legends tile at the end of the games row for everyone on a 1.3.0
+  build, moss green, NEW until first tapped on this phone; it opens the game for
+  players, else `LegendsSheet` (Moss's picture from the website, See the story,
+  "I have it: open it"). No store links while the game is in testing.
+- `note_legends(place, what)` counts it (yard, kennel, sheet; seen once a day,
+  taps, where they went, missing); Admin → Hound Game → Opening Legends from
+  Hound (`LegendsOpensSection`, `admin_hg_legends_opens_overview`).
+
 ## Pup Up
 
 Pup Up (0449; Steve's youngest daughter, Dec 2026: "a 2048-style game inside of
@@ -1859,6 +1886,31 @@ its kind. Admin → Hound Game → Versions (`HoundGameVersionsSection`,
 `admin_hg_versions_overview`, `admin_hg_set_versions`): everyone by version,
 oldest first, each opening their Admin page, then Not known yet, then the
 setting with how many would see the message.
+
+Calling a friend into the game (0510; the game's project, Dec 2026; Steve, on
+GC1-GC4: "I'm good with this as a start"): the game calls `hg_call(friend,
+game, day)` (game 'flag', 'crates' or 'play'; never words) and Hound sends the
+push, send-social-push's 'game_call' kind: "Hound Legends / Steve wants to play
+capture the flag" (the name is `board_name`). Who can be called
+(`hg_call_can`): an accepted, not automatic, unblocked friend who has opened the
+game, with a phone in `device_push_tokens`, "Nudges, reactions & trash talk" on
+and "Game invites from friends" on (`profiles.alert_game_call_push_enabled`,
+Settings → Notifications, the same switch as the game's `hg_set_calls`); a test
+account and a real one never call each other. Limits are `game.call_config`
+(Admin → Hound Game → Game invites, `HoundGameCallsSection`,
+`admin_hg_calls_overview`, `admin_hg_set_calls`; off to start, admins and test
+accounts can call each other while it's off): the same friend every 2 hours, 5
+sent and 3 received a day, received 9 AM to 8 PM by the friend's clock;
+`hg_call` answers why ('off', 'cant', 'friend_wait', 'sent_limit',
+'their_limit', 'quiet') with `next_at`, and `hg_callable(day)` lists who can be
+called and when. A tap opens the game (`legends/openLegends.ts`: `openLegends`
+tries houndgame:// or, from Hound Staging, houndgame-staging://, then
+`legends_links()`'s download link for the phone, then
+houndchallenge.net/legends; Linking.openURL fails cleanly when nothing handles
+the scheme, so no native change; never canOpenURL, which would need the scheme
+in a build) on `call/<game>?from=<id>` (the game's paths; "auth/" is its
+sign-in), and `note_game_call_tap` tells Admin where it went. Anything else in
+Hound that opens the game uses `openLegends`.
 
 ## Starting games opens by level
 

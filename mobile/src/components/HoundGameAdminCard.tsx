@@ -10,6 +10,7 @@ import { HoundGameBossSection } from './HoundGameBossSection';
 import { HoundGameVersionsSection } from './HoundGameVersionsSection';
 import { HoundGameValleyXpSection } from './HoundGameValleyXpSection';
 import { HoundGameUsageSection } from './HoundGameUsageSection';
+import { HoundGameCallsSection } from './HoundGameCallsSection';
 import type { AdminUserSummary } from '../admin/adminApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
@@ -39,6 +40,7 @@ import {
   type HoundGameLevel,
   type HoundGameOverview,
 } from '../admin/houndGameApi';
+import { LegendsOpensSection } from '../legends/LegendsOpensSection';
 
 // Admin → Overview → Games → The hound game (0486): the separate game that
 // signs in with a Hound account. Who plays it, who signed up there, and its
@@ -153,6 +155,7 @@ export function HoundGameAdminCard({
         ))}
       </Card>
       <HoundGameVersionsSection onOpenUser={onOpenUser} />
+      <HoundGameCallsSection />
       <CoinsSection />
       <ShopSection />
       <LiveSection />
@@ -163,6 +166,7 @@ export function HoundGameAdminCard({
       <HoundGameUsageSection />
       <HoundGameNeighborsSection />
       <HoundGameBossSection />
+      <LegendsOpensSection />
       <Card style={{ gap: 8 }} elevated={false}>
         <Text style={text.h4}>Puzzles</Text>
         {data.levels.map((l) => (
