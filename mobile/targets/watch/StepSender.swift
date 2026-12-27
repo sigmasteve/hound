@@ -41,10 +41,11 @@ enum StepSender {
     request.timeoutInterval = 10
     request.httpBody = try? JSONSerialization.data(withJSONObject: [
       "p_device": device, "p_secret": secret, "p_day": day, "p_steps": count,
-    ])
+    ] as [String: Any])
     guard let (_, response) = try? await URLSession.shared.data(for: request),
           let status = (response as? HTTPURLResponse)?.statusCode, status < 300 else { return }
-    defaults.set(["day": day, "steps": count, "at": Date().timeIntervalSince1970], forKey: lastKey)
+    let stamp: [String: Any] = ["day": day, "steps": count, "at": Date().timeIntervalSince1970]
+    defaults.set(stamp, forKey: lastKey)
   }
 
   private static func stepDayKey() -> String {
