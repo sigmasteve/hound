@@ -3121,6 +3121,18 @@ has an Everyone's first friend switch (`admin_set_default_friend`), so the
 role can move to another account. A new way for one person to ask another
 for something checks `friend_held`.
 
+## Return rates
+
+Admin → Overview → Status → Return rates (0509; Steve, Dec 2026, from Roshan's
+plan, for the Jan 1 group): of the people who joined on a day, how many opened
+Hound again exactly 1, 7 and 30 days later, each on their own calendar day
+(`admin_return_rates`: the last 90 days' joiners, all time, by join week and
+day; `admin_return_people` for who, with a dot a day). An open is Engagement's
+(0445's sources, with no 75-day limit: `retention_opens`), so before Time in
+Hound's visits began (`since`) only the daily bonus marks one. A day counts once
+it's over. Test accounts, the default friend and game-made accounts are out.
+Admin only.
+
 ## Admins
 
 Admin → Overview → Status → Admins (0506; Steve, Dec 2026: "remove or pause an
