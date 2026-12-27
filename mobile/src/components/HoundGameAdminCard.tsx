@@ -8,6 +8,8 @@ import { useTheme } from '../theme/ThemeContext';
 import { HoundGameNeighborsSection } from './HoundGameNeighborsSection';
 import { HoundGameBossSection } from './HoundGameBossSection';
 import { HoundGameVersionsSection } from './HoundGameVersionsSection';
+import { HoundGameValleyXpSection } from './HoundGameValleyXpSection';
+import { HoundGameUsageSection } from './HoundGameUsageSection';
 import type { AdminUserSummary } from '../admin/adminApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
@@ -157,6 +159,8 @@ export function HoundGameAdminCard({
       <GearSection />
       <SavesSection />
       <ValleySection />
+      <HoundGameValleyXpSection />
+      <HoundGameUsageSection />
       <HoundGameNeighborsSection />
       <HoundGameBossSection />
       <Card style={{ gap: 8 }} elevated={false}>
@@ -829,7 +833,7 @@ function ValleySection() {
           <Text style={styles.statV}>{val}</Text>
         </View>
       ))}
-      {v.battlePts != null && <BattleNumbers v={v} onChanged={load} />}
+      {v.battlePts != null && !v.big && <BattleNumbers v={v} onChanged={load} />}
       <ValleyIds ids={v.ids} onChanged={load} />
     </Card>
   );
