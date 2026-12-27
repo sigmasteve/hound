@@ -33,7 +33,14 @@ import { getMyEquippedCosmetics, type EquippedCosmetics } from '../cosmetics/cos
 import type { Organization } from '../organizations/types';
 import { getDiscoverable, setDiscoverable } from '../friends/discovery';
 import { getFeatureNewest, setFeatureNewest } from '../challenges/todayFeature';
-import { getNewsPushEnabled, getSocialPushEnabled, setNewsPushEnabled, setSocialPushEnabled } from '../social/social';
+import {
+  getGameCallPushEnabled,
+  getNewsPushEnabled,
+  getSocialPushEnabled,
+  setGameCallPushEnabled,
+  setNewsPushEnabled,
+  setSocialPushEnabled,
+} from '../social/social';
 import { WatchSettings } from '../watch/WatchSettings';
 import { AvatarSheet } from '../dogPhotos/AvatarSheet';
 import { photoTokenFromIcon } from '../dogPhotos/dogPhotos';
@@ -577,6 +584,29 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
   };
 
   // The six toggles above used to show as two separate cards with no
+  // A friend calling you into Hound Legends (0510). Null before 0510 has run:
+  // the row is left out.
+  const [gameCallPushEnabled, setGameCallPushEnabledState] = useState<boolean | null>(null);
+  const [savingGameCallPush, setSavingGameCallPush] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSupabaseConfigured || !user?.id) return;
+      getGameCallPushEnabled(user.id).then(setGameCallPushEnabledState);
+    }, [user?.id]),
+  );
+  const toggleGameCallPush = async (next: boolean) => {
+    if (!user?.id) return;
+    setSavingGameCallPush(true);
+    try {
+      await setGameCallPushEnabled(user.id, next);
+      setGameCallPushEnabledState(next);
+    } catch (err) {
+      Alert.alert('Game invites from friends', err instanceof Error ? err.message : 'Something went wrong.');
+    } finally {
+      setSavingGameCallPush(false);
+    }
+  };
+
   // single on/off switch — every user had to visit three group headers
   // just to turn push (or email) off entirely. These two "everything at
   // once" toggles drive all three category toggles together; the
@@ -589,6 +619,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
     staleDataPushEnabled === true &&
     dailyStandingsPushEnabled === true &&
     socialPushEnabled !== false &&
+    gameCallPushEnabled !== false &&
     newsPushEnabled !== false &&
     boardPushEnabled !== false &&
     rivalryPushEnabled !== false &&
@@ -603,6 +634,7 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
       toggleStaleDataPush(next),
       toggleDailyStandingsPush(next),
       socialPushEnabled !== null ? toggleSocialPush(next) : Promise.resolve(),
+      gameCallPushEnabled !== null ? toggleGameCallPush(next) : Promise.resolve(),
       newsPushEnabled !== null ? toggleNewsPush(next) : Promise.resolve(),
       boardPushEnabled !== null ? toggleBoardPush(next) : Promise.resolve(),
       rivalryPushEnabled !== null ? toggleRivalryPush(next) : Promise.resolve(),
@@ -965,6 +997,17 @@ export function SettingsScreen({ onOpenLocker }: { onOpenLocker?: () => void } =
                           title: 'Nudges, reactions & trash talk',
                           sub: 'When someone nudges you, reacts, or talks trash',
                           push: { on: socialPushEnabled, saving: savingSocialPush, toggle: toggleSocialPush },
+                          email: null,
+                        },
+                      ]
+                    : []),
+                  ...(gameCallPushEnabled !== null
+                    ? [
+                        {
+                          key: 'game_call',
+                          title: 'Game invites from friends',
+                          sub: 'When a friend calls you into Hound Legends, 9 AM to 8 PM, 3 a day at most',
+                          push: { on: gameCallPushEnabled, saving: savingGameCallPush, toggle: toggleGameCallPush },
                           email: null,
                         },
                       ]

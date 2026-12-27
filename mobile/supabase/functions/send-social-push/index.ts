@@ -72,7 +72,8 @@ type Kind =
   | 'move'
   | 'global_added'
   | 'social_comment'
-  | 'chat';
+  | 'chat'
+  | 'game_call';
 
 interface RequestBody {
   kind: Kind;
@@ -108,6 +109,11 @@ interface RequestBody {
   // chat (0433)
   chat_id?: string;
   chat_name?: string | null;
+  // game_call (0510): flag | crates | play, the call's id, and the caller's
+  // name as the friend sees it (board_name)
+  game?: string;
+  call_id?: string;
+  name?: string;
 }
 
 interface ProfileRow {
@@ -134,7 +140,7 @@ function displayName(p: { name: string; username: string | null; use_username: b
 // from real friends (0480's social_held_recipients).
 const HELD_KINDS = new Set([
   'nudge', 'reaction', 'yard_pawprint', 'yard_treat', 'gift', 'trash_talk',
-  'bounty_posted', 'journey_finished', 'club_invite', 'social_comment',
+  'bounty_posted', 'journey_finished', 'club_invite', 'social_comment', 'game_call',
 ]);
 
 Deno.serve(async (req) => {
@@ -172,6 +178,7 @@ Deno.serve(async (req) => {
   if (body?.kind === 'pack_fun') return packFun(supabase, body);
   if (body?.kind === 'social_comment') return socialComment(supabase, body);
   if (body?.kind === 'chat') return chat(supabase, body);
+  if (body?.kind === 'game_call') return gameCall(supabase, body);
   if (body?.kind === 'fasting') return fasting(supabase, body);
   if (body?.kind === 'move') return move(supabase, body);
   if (body?.kind === 'global_added') return globalAdded(supabase, body);
@@ -409,6 +416,51 @@ async function chat(supabase: SupabaseClient, body: RequestBody): Promise<Respon
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(messages.slice(i, i + 100)),
+    }).catch(() => {});
+  }
+  return new Response(JSON.stringify({ sent: messages.length > 0, recipients: messages.length }));
+}
+
+// A friend calling you into Hound Legends (0510). hg_call already checked the
+// friendship, both switches, the limits and the friend's clock; the switches
+// are read again here in case one changed since. A tap opens the game
+// (notificationTaps.ts, legends/openLegends.ts).
+const GAME_CALL_LINES: Record<string, (name: string) => string> = {
+  flag: (name) => `${name} wants to play capture the flag`,
+  crates: (name) => `${name} wants to raid with you`,
+  play: (name) => `${name} is in the valley. Come play`,
+};
+
+async function gameCall(supabase: SupabaseClient, body: RequestBody): Promise<Response> {
+  const line = GAME_CALL_LINES[body.game ?? ''];
+  if (!line || !body.from_user || !body.to_user || !body.call_id) {
+    return new Response(JSON.stringify({ error: 'Missing or invalid fields' }), { status: 400 });
+  }
+  const [{ data: recipient }, { data: tokenRows }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('alert_social_push_enabled, alert_game_call_push_enabled')
+      .eq('id', body.to_user)
+      .single<{ alert_social_push_enabled: boolean; alert_game_call_push_enabled: boolean }>(),
+    supabase.from('device_push_tokens').select('expo_push_token').eq('user_id', body.to_user),
+  ]);
+  if (!recipient?.alert_social_push_enabled || !recipient?.alert_game_call_push_enabled) {
+    return new Response(JSON.stringify({ sent: false, reason: 'Turned off by the recipient' }));
+  }
+  const name = (body.name ?? '').trim() || 'A friend';
+  const data = { type: 'game_call', callId: body.call_id, game: body.game, fromUserId: body.from_user };
+  const messages = ((tokenRows ?? []) as { expo_push_token: string }[]).map((t) => ({
+    to: t.expo_push_token,
+    title: 'Hound Legends',
+    body: line(name),
+    sound: 'default',
+    data,
+  }));
+  if (messages.length > 0) {
+    await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(messages),
     }).catch(() => {});
   }
   return new Response(JSON.stringify({ sent: messages.length > 0, recipients: messages.length }));

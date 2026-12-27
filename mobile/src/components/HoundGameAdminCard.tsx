@@ -8,6 +8,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { HoundGameNeighborsSection } from './HoundGameNeighborsSection';
 import { HoundGameBossSection } from './HoundGameBossSection';
 import { HoundGameVersionsSection } from './HoundGameVersionsSection';
+import { HoundGameCallsSection } from './HoundGameCallsSection';
 import type { AdminUserSummary } from '../admin/adminApi';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
@@ -151,6 +152,7 @@ export function HoundGameAdminCard({
         ))}
       </Card>
       <HoundGameVersionsSection onOpenUser={onOpenUser} />
+      <HoundGameCallsSection />
       <CoinsSection />
       <ShopSection />
       <LiveSection />
