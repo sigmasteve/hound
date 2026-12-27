@@ -10,8 +10,9 @@ import WidgetKit
 //                 fast's clock (it runs from the start, between updates)
 //                 and the ring to the goal
 // They read the watch app's last snapshot (Snapshot.swift); steps are read
-// from Health here too, so they stay current between app opens. Tapping
-// any of them opens the watch app.
+// from Health here too, so they stay current between app opens, and sent
+// to Hound (1.4.1, StepSender.swift). Tapping any of them opens the watch
+// app.
 
 let houndPurple = Color(red: 0.57, green: 0.52, blue: 0.85)
 let waterBlue = Color(red: 0.31, green: 0.70, blue: 0.94)
@@ -51,7 +52,17 @@ struct HoundProvider: TimelineProvider {
     readSteps { steps in
       if let steps { snap.steps = steps }
       let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
-      completion(Timeline(entries: [HoundEntry(date: Date(), snap: snap)], policy: .after(next)))
+      let timeline = Timeline(entries: [HoundEntry(date: Date(), snap: snap)], policy: .after(next))
+      // And to Hound (1.4.1, StepSender.swift), while the phone may be
+      // locked. Only once the watch is linked; at most every 10 minutes.
+      guard let steps, snap.linked else {
+        completion(timeline)
+        return
+      }
+      Task {
+        await StepSender.send(steps: steps)
+        completion(timeline)
+      }
     }
   }
 

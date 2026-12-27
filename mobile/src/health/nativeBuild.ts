@@ -67,3 +67,11 @@ export const HAS_HEALTH_BACKGROUND =
 // keep the web sign-in.
 export const HAS_APPLE_NATIVE =
   Platform.OS === 'ios' && APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.1') >= 0;
+
+// Whether this iPhone build lets Apple Health wake Hound for new steps and
+// workouts (1.4.1: the HealthKit plugin's `background: true`, which adds
+// the healthkit.background-delivery entitlement). Without the entitlement
+// HealthKit refuses to turn it on, so 1.4.0 and older never ask
+// (background/healthWake.ts).
+export const HAS_HEALTH_WAKE =
+  Platform.OS === 'ios' && APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.1') >= 0;
