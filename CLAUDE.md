@@ -3940,7 +3940,7 @@ does (a walk, run or hike's steps, a ride by heart rate). The watch's
 Info.plist has `WKBackgroundModes` workout-processing and the location
 wording; Health asks to save workouts, routes, distance, energy and heart rate
 the first time. Admin → Overview → Fitness → Record & reps: "Recorded on the
-Apple Watch (1.4.1)" (`admin_watch_record_overview`, 0427).
+Apple Watch (1.4.1)" (`admin_watch_record_overview`, 0515).
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).

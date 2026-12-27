@@ -1,4 +1,4 @@
--- 0427: Admin's count of walks, runs, hikes and rides recorded on the watch.
+-- 0515: Admin's count of walks, runs, hikes and rides recorded on the watch.
 select plan(4);
 
 select tests.new_user('Ann') as ann \gset

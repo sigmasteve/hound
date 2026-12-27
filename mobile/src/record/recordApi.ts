@@ -112,7 +112,7 @@ export interface RecordRepsOverview {
   pings: { heard: number; heard7d: number; splits: number; muted: number } | null;
   // Auto-pause (0426): recordings this week with it on and off, the people, the stops and minutes paused.
   auto: { on7d: number; off7d: number; people7d: number; stops7d: number; pausedMin7d: number; withStops7d: number } | null;
-  // Recorded on the Apple Watch (0427, 1.4.1): this week and ever.
+  // Recorded on the Apple Watch (0515, 1.4.1): this week and ever.
   watch: { workouts7d: number; people7d: number; miles7d: number; minutes7d: number; workouts: number; people: number; byKind7d: Record<string, number> } | null;
   record: {
     tried: number;
@@ -161,7 +161,7 @@ export async function getRecordRepsOverview(): Promise<RecordRepsOverview | null
     const pings = await rpc<any>('admin_pace_pings_overview').catch(() => null);
     // 0426's auto-pause, when it has run.
     const auto = await rpc<any>('admin_auto_pause_overview').catch(() => null);
-    // 0427's watch recordings, when it has run.
+    // 0515's watch recordings, when it has run.
     const watch = await rpc<any>('admin_watch_record_overview').catch(() => null);
     const r = d?.record ?? {};
     const p = d?.reps ?? {};
