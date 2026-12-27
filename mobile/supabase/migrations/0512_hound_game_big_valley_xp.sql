@@ -835,7 +835,10 @@ begin
   if p_kind = 'keepsake' and public.hg_valley_big() then
     if not exists (select 1 from game.valley_points v where v.user_id = me and v.kind = 'keepsake' and v.ref = v_id)
        and not exists (select 1 from game.valley_goes g where g.user_id = me and g.thing = 'keepsake' and g.ref = v_id) then
-      perform public.hg_valley_go(me, d, 'keepsake', v_id, null, true, false, null, 'mark');
+      -- With the day full it isn't kept: later tells the game to send it another day.
+      if coalesce((public.hg_valley_go(me, d, 'keepsake', v_id, null, true, false, null, 'mark') ->> 'later')::boolean, false) then
+        return public.hg_valley_json(me, d) || jsonb_build_object('later', true);
+      end if;
     end if;
   else
     perform public.hg_valley_award(me, p_kind, v_id, d, p_kind);

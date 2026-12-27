@@ -1,6 +1,6 @@
 -- 0512: bigger Valley XP (the switch, the copy and undo, one cap, hg_earn,
 -- What gets played).
-select plan(48);
+select plan(50);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Boss', true) as boss \gset
@@ -109,6 +109,11 @@ select is((public.hg_earn(gen_random_uuid(), 'friend-crates', null, true, false,
 select is((public.hg_earn(gen_random_uuid(), 'raid-lake-1', null, true, false, 60, :'d') ->> 'got')::int, 20, 'Then what''s left under the cap');
 select is((public.hg_earn(gen_random_uuid(), 'tale', 'tale-1', true, false, 30, :'d') ->> 'later')::boolean, true, 'A story part with the day full waits');
 reset role;
+insert into game.valley_ids (id, kind) values ('t-keepsake', 'keepsake') on conflict do nothing;
+set local role authenticated;
+select is((public.hg_valley_mark('keepsake', 't-keepsake', :'d') ->> 'later')::boolean, true, 'A keepsake with the day full waits');
+reset role;
+select is((select count(*)::int from game.valley_goes where user_id = :'eve' and thing = 'keepsake'), 0, 'and isn''t used up');
 select is((select count(*)::int from game.valley_goes where user_id = :'eve' and capped), 1, 'The capped go is kept for Admin');
 update game.valley_config set day_xp_cap = 500 where id;
 
