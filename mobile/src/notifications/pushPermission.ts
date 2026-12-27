@@ -3,7 +3,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { registerForPushNotifications } from './supabaseNotifications';
+import { ensureDefaultChannel, registerForPushNotifications } from './supabaseNotifications';
 
 // Getting people onto push (0081_push_permission.sql). Server pushes only
 // reach a phone registered in device_push_tokens, so:
@@ -61,6 +61,7 @@ export async function syncPushRegistration(userId: string): Promise<void> {
 export async function askForPush(userId: string): Promise<PushPermission | null> {
   if (!pushSupported()) return null;
   try {
+    await ensureDefaultChannel();
     await Notifications.requestPermissionsAsync();
   } catch {
     // Read back whatever the phone ended up with below.

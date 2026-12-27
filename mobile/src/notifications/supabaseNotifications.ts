@@ -47,6 +47,19 @@ export async function setPushEnabled(userId: string, enabled: boolean): Promise<
   if (error) throw new Error(error.message);
 }
 
+// Server pushes carry no channelId, so Android shows them on 'default'.
+// Android 13+ shows its "Allow notifications?" prompt only once the app has
+// a channel, so this runs before every ask too (pushPermission.ts). The
+// name is what Android's settings list; re-creating a channel may rename it
+// but never changes the importance it was made with.
+export async function ensureDefaultChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync('default', {
+    name: 'Hound',
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+}
+
 // Also called on every app open once notifications are allowed (see
 // pushPermission.ts), so a phone that allowed them anywhere — the daily
 // bonus popup, the Today card — gets registered, not just one that
@@ -60,12 +73,7 @@ export async function registerForPushNotifications(userId: string): Promise<void
     throw new Error('Push notifications need a physical device — try email reminders instead.');
   }
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
+  await ensureDefaultChannel();
 
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let status = existingStatus;

@@ -100,7 +100,13 @@
           }
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#8371d1"
+        }
+      ],
       [
         "expo-camera",
         {
