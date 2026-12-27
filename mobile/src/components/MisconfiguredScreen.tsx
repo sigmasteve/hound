@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { color, font } from '../theme/tokens';
+import { isStagingWebHost } from '../lib/serverConfig';
 
 // Guards the one failure mode mockAuth.ts's own fallback doesn't cover:
 // isSupabaseConfigured being false is a legitimate, intended path in
@@ -29,6 +30,12 @@ export function MisconfiguredScreen() {
           (EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY). Without it, the app would otherwise show
           sample data as if you were already signed in — so it's stopped here instead.
         </Text>
+        {isStagingWebHost() ? (
+          <Text style={styles.body}>
+            This is the staging address: set EXPO_PUBLIC_STAGING_SUPABASE_URL and
+            EXPO_PUBLIC_STAGING_SUPABASE_PUBLISHABLE_KEY in the web project's settings on Vercel, then redeploy.
+          </Text>
+        ) : null}
         <Text style={styles.body}>
           This should never happen in a real build. Screenshot this message and pass it to the developer.
         </Text>
