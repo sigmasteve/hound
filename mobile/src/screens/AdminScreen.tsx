@@ -94,6 +94,7 @@ import { TodayAdminCard, todaySummary } from '../components/TodayAdminCard';
 import { TestAccountsAdminCard } from '../components/TestAccountsAdminCard';
 import { FirstFriendAdminCard, firstFriendSummary } from '../components/FirstFriendAdminCard';
 import { AdminsAdminCard, adminsSummary } from '../components/AdminsAdminCard';
+import { ReturnRatesAdminCard, returnRatesSummary } from '../components/ReturnRatesAdminCard';
 import { testAccountsSummary } from '../admin/testAccounts';
 import { TimeInAppAdminCard } from '../components/TimeInAppAdminCard';
 import { timeInAppSummary } from '../usage/timeInAppApi';
@@ -594,6 +595,7 @@ export function AdminScreen({
   const [testLine, setTestLine] = useState<string | null>(null);
   const [firstFriendLine, setFirstFriendLine] = useState<string | null>(null);
   const [adminsLine, setAdminsLine] = useState<string | null>(null);
+  const [returnLine, setReturnLine] = useState<string | null>(null);
   const [timeInLine, setTimeInLine] = useState<string | null>(null);
   const [upNextLine, setUpNextLine] = useState<string | null>(null);
   const [tryThisLine, setTryThisLine] = useState<string | null>(null);
@@ -1930,6 +1932,9 @@ export function AdminScreen({
                     )}
                   </Card>
                   <EngagementAdminCard onOpenUser={onOpenUser} />
+                  <AdminFold title="Return rates" summary={returnLine ?? 'Of who joined, how many came back on day 1, 7 and 30'} words="retention cohort day 1 day 7 day 30 came back return churn d1 d7 d30">
+                    <ReturnRatesAdminCard onOpenUser={onOpenUser} onLoaded={(o) => setReturnLine(returnRatesSummary(o))} />
+                  </AdminFold>
                   <View onLayout={(e) => setVersionsY(e.nativeEvent.layout.y)}>
                   <AdminFold
                     title="App versions"
