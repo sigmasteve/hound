@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { supabase } from '../lib/supabase';
 import type { HealthProvider } from '../health/types';
 import { thin } from './track';
+import { HAS_WATCH_RECORD } from '../health/nativeBuild';
 
 // Walks, runs, hikes and rides recorded on Hound's Apple Watch app (1.4.1)
 // are saved to Apple Health, not to Hound's server, so Move counts them like
@@ -25,7 +26,7 @@ async function sent(): Promise<Record<string, number>> {
 }
 
 export async function syncWatchRecordings(health: HealthProvider): Promise<void> {
-  if (!supabase || !health.getHoundWatchRecordings || AppState.currentState !== 'active') return;
+  if (!HAS_WATCH_RECORD || !supabase || !health.getHoundWatchRecordings || AppState.currentState !== 'active') return;
   const recs = await health.getHoundWatchRecordings().catch(() => []);
   if (recs.length === 0) return;
   const done = await sent();

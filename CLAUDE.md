@@ -3965,7 +3965,18 @@ does (a walk, run or hike's steps, a ride by heart rate). The watch's
 Info.plist has `WKBackgroundModes` workout-processing and the location
 wording; Health asks to save workouts, routes, distance, energy and heart rate
 the first time. Admin → Overview → Fitness → Record & reps: "Recorded on the
-Apple Watch (1.4.1)" (`admin_watch_record_overview`, 0515).
+Apple Watch (1.4.1)" (`admin_watch_record_overview`, 0515). Each Watch recording is
+known by the workout's own metadata (`HoundRecordedOn: watch`, iosProvider's
+`workoutApp`; Health names the source plain "Hound"), and the phone copies it
+into Your walks & rides with its route read from Health (0516,
+`watch_recording_save`, `record/watchRecordings.ts`, `HAS_WATCH_RECORD`; route
+read permission asked once, on the first): a session and route only, no
+workout, so it counts for nothing itself. Move shows a Hound Watch walk though
+it earns 0 (`byHound` in MoveScreen). Of two copies of a walk, run or hike, the
+one with a distance counts (0517's `move_dup_of`; Steve, Dec 2026: "it should
+count the one that has the distance_mi ... not based on name"; WHOOP's
+auto-detected copy of his Watch walk had won as the longer); heart rate still
+ranks first, so rated workouts score as before.
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).

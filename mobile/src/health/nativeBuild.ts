@@ -75,3 +75,8 @@ export const HAS_APPLE_NATIVE =
 // (background/healthWake.ts).
 export const HAS_HEALTH_WAKE =
   Platform.OS === 'ios' && APP_VERSION !== 'unknown' && compareVersions(APP_VERSION, '1.4.1') >= 0;
+
+// Hound's Watch app records walks, runs, hikes and rides from 1.4.1, and the
+// Watch app ships with the phone's build, so only a 1.4.1 iPhone looks for
+// them (record/watchRecordings.ts): older ones skip the extra Health read.
+export const HAS_WATCH_RECORD = HAS_HEALTH_WAKE;
