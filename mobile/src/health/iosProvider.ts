@@ -33,7 +33,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Routes of Hound's Watch recordings (1.4.1): asked for once, on the first.
 const ROUTE_TYPE = 'HKWorkoutRouteTypeIdentifier' as const;
-const ROUTE_ASK_KEY = 'hound.watch.routeAsked';
+// v2: the first ask (routes alone) closed Hound: Apple refuses a route
+// request that doesn't also ask for workouts, so it asks once more.
+const ROUTE_ASK_KEY = 'hound.watch.routeAsked2';
 // HealthKit's activity types for the four the Watch records.
 const WATCH_KINDS: Record<number, 'walk' | 'run' | 'hike' | 'ride'> = { 52: 'walk', 37: 'run', 24: 'hike', 13: 'ride' };
 import { noteReadFailed, reasonOf } from './syncLog';
@@ -185,6 +187,23 @@ export function totalMiles(q: { quantity: number; unit: string } | undefined | n
 // own recordings (HoundRecordedOn, WorkoutRecorder.swift), since Health may
 // name the source plain "Hound", the same as the phone's recordings (Steve,
 // Dec 2026: Fitness showed his Watch walk's source as "Hound").
+// A workout's pauses from Health's events: pause or motion paused, until
+// the next resume or motion resumed (or the end).
+function pausesOf(events: readonly { type: number; startDate: Date }[] | undefined, end: Date): { start: Date; end: Date }[] {
+  const out: { start: Date; end: Date }[] = [];
+  let from: Date | null = null;
+  for (const e of [...(events ?? [])].sort((a, b) => a.startDate.getTime() - b.startDate.getTime())) {
+    if (e.type === 1 || e.type === 5) {
+      if (!from) from = e.startDate;
+    } else if ((e.type === 2 || e.type === 6) && from) {
+      if (e.startDate > from) out.push({ start: from, end: e.startDate });
+      from = null;
+    }
+  }
+  if (from && end > from) out.push({ start: from, end });
+  return out;
+}
+
 function workoutApp(w: { metadata?: unknown; sourceRevision?: { source?: { name?: string; bundleIdentifier?: string } } }): string | undefined {
   const meta = (w.metadata ?? {}) as Record<string, unknown>;
   if (meta.HoundRecordedOn === 'watch') return HOUND_WATCH_APP;
@@ -438,6 +457,7 @@ export const iosHealthProvider: HealthProvider = {
           when: w.startDate,
           source: 'Apple Health',
           endedAt: w.endDate,
+          paused: pausesOf(w.events, w.endDate),
           app: workoutApp(w),
           copies: copies.map((c) => ({
             id: c.uuid,
@@ -663,9 +683,11 @@ export const iosHealthProvider: HealthProvider = {
     if (mine.length === 0) return [];
     // Routes need their own read permission, asked once, the first time a
     // Watch recording turns up (only Hound's foreground sync gets here).
+    // Always with workouts beside it: HealthKit throws (and Hound closes)
+    // when routes are asked for without workouts (Dec 2026, build 19).
     if (!(await AsyncStorage.getItem(ROUTE_ASK_KEY).catch(() => null))) {
       await AsyncStorage.setItem(ROUTE_ASK_KEY, String(Date.now())).catch(() => {});
-      await requestAuthorization({ toRead: [ROUTE_TYPE], toShare: [] }).catch(() => {});
+      await requestAuthorization({ toRead: [...READ_TYPES, ROUTE_TYPE], toShare: [] }).catch(() => {});
     }
     const out: WatchRecording[] = [];
     for (const w of mine) {

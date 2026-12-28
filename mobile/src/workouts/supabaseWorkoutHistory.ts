@@ -94,7 +94,7 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
     for (const w of recent) {
       const e: Extra = {};
       const end = w.endedAt && w.endedAt.getTime() > w.when.getTime() ? w.endedAt : new Date(w.when.getTime() + w.durationMin! * 60000);
-      const n = await phoneStepsBetween(health, w.when, end);
+      const n = await stepsMoving(health, w.when, end, w.paused);
       if (n !== null) e.steps_during = n;
       const rest = wantsEffort(w) ? (readings.length > 0 ? restingFor(readings, w.when.getTime()) : latest) : null;
       if (rest && wantsEffort(w)) {
@@ -145,3 +145,27 @@ async function walkStepsPerMinute(client: ReturnType<typeof requireClient>): Pro
 }
 
 const STEPS_DAYS = 3;
+
+// The workout's steps while it was going: its pauses left out (by hand or
+// auto-pause), so steps taken in a pause stay the day's, not the walk's.
+async function stepsMoving(
+  health: HealthProvider, start: Date, end: Date, paused?: { start: Date; end: Date }[],
+): Promise<number | null> {
+  let total = 0;
+  let from = start;
+  for (const p of [...(paused ?? [])].sort((a, b) => a.start.getTime() - b.start.getTime())) {
+    if (p.end <= from || p.start >= end) continue;
+    if (p.start > from) {
+      const n = await phoneStepsBetween(health, from, p.start);
+      if (n === null) return null;
+      total += n;
+    }
+    if (p.end > from) from = p.end;
+  }
+  if (end > from) {
+    const n = await phoneStepsBetween(health, from, end);
+    if (n === null) return null;
+    total += n;
+  }
+  return total;
+}

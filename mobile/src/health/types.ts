@@ -60,6 +60,10 @@ export interface WorkoutSample {
   // durationMin, which leaves the pauses out: a Watch walk of 3:59 over 8
   // minutes read only its first 4 minutes' steps (47 for 0.11 mi; Dec 2026).
   endedAt?: Date;
+  // Its pauses, by hand or automatic (iPhone, from Health's pause / resume
+  // events). Steps taken in a pause aren't the workout's (Steve, Dec 2026:
+  // he paused a Watch walk to fix a TV): they still count for the day.
+  paused?: { start: Date; end: Date }[];
   // The app that recorded it (Peloton, WHOOP, Strava), from Health (0293).
   app?: string;
   // Other apps' copies of the same session, left out of everything on
