@@ -33,7 +33,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Routes of Hound's Watch recordings (1.4.1): asked for once, on the first.
 const ROUTE_TYPE = 'HKWorkoutRouteTypeIdentifier' as const;
-const ROUTE_ASK_KEY = 'hound.watch.routeAsked';
+// v2: the first ask (routes alone) closed Hound: Apple refuses a route
+// request that doesn't also ask for workouts, so it asks once more.
+const ROUTE_ASK_KEY = 'hound.watch.routeAsked2';
 // HealthKit's activity types for the four the Watch records.
 const WATCH_KINDS: Record<number, 'walk' | 'run' | 'hike' | 'ride'> = { 52: 'walk', 37: 'run', 24: 'hike', 13: 'ride' };
 import { noteReadFailed, reasonOf } from './syncLog';
@@ -663,9 +665,11 @@ export const iosHealthProvider: HealthProvider = {
     if (mine.length === 0) return [];
     // Routes need their own read permission, asked once, the first time a
     // Watch recording turns up (only Hound's foreground sync gets here).
+    // Always with workouts beside it: HealthKit throws (and Hound closes)
+    // when routes are asked for without workouts (Dec 2026, build 19).
     if (!(await AsyncStorage.getItem(ROUTE_ASK_KEY).catch(() => null))) {
       await AsyncStorage.setItem(ROUTE_ASK_KEY, String(Date.now())).catch(() => {});
-      await requestAuthorization({ toRead: [ROUTE_TYPE], toShare: [] }).catch(() => {});
+      await requestAuthorization({ toRead: [...READ_TYPES, ROUTE_TYPE], toShare: [] }).catch(() => {});
     }
     const out: WatchRecording[] = [];
     for (const w of mine) {
