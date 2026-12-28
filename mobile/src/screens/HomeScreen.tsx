@@ -289,7 +289,7 @@ import { useBreathless } from '../breathless/useBreathless';
 import { useWater } from '../water/WaterContext';
 import { amountNumber, amountText, glassName, type WaterEntry } from '../water/water';
 import { getKennel, getNewGifts, type Kennel } from '../kennel/kennelApi';
-import { introHungry, introNeedsName, noteHoundIntro, useHoundIntro } from '../kennel/houndIntro';
+import { introHungry, introNeedsName, nameHound, noteHoundIntro, useHoundIntro } from '../kennel/houndIntro';
 import { NameHoundCard, NameHoundSheet } from '../home/NameHoundCard';
 import { BoneDigCard } from '../components/BoneDigCard';
 import { BoneDigModal } from '../components/BoneDigModal';
@@ -2156,6 +2156,15 @@ export function HomeScreen({
   const firstMeal = introHungry(houndIntro);
   const kennel = useMemo(() => (kennelRaw && firstMeal ? { ...kennelRaw, mood: 'hungry' as const } : kennelRaw), [kennelRaw, firstMeal]);
   const [namingHound, setNamingHound] = useState(false);
+  // A hound already called something other than Scout was named (the
+  // wizard's Meet your hound page set the name without telling 0483, so
+  // the card kept asking; Dec 2026). Today doesn't ask, and quietly marks
+  // it named with the name it has.
+  const askName = introNeedsName(houndIntro) && !!kennelRaw && kennelRaw.name === 'Scout';
+  const namedElsewhere = introNeedsName(houndIntro) && !!kennelRaw && kennelRaw.name !== 'Scout';
+  useEffect(() => {
+    if (namedElsewhere && kennelRaw) nameHound(kennelRaw.name).catch(() => undefined);
+  }, [namedElsewhere, kennelRaw]);
   useEffect(() => {
     if (firstMeal) noteHoundIntro('feed_seen');
   }, [firstMeal]);
@@ -4538,7 +4547,7 @@ export function HomeScreen({
         nextGame={firstTurn ? (turnGroups.length > 1 ? `${firstTurn.challengeName}, then ${turnGroups.length - 1} more` : firstTurn.challengeName) : null}
         needs={needsRows}
         streakRisk={streakRisk}
-        onNameHound={introNeedsName(houndIntro) ? () => setNamingHound(true) : null}
+        onNameHound={askName ? () => setNamingHound(true) : null}
         onFirstMeal={
           firstMeal
             ? () => {
@@ -4794,7 +4803,7 @@ export function HomeScreen({
           </View>
         )}
         {/* The first Today asks the hound's name (0483, On7). */}
-        {!yardOn && introNeedsName(houndIntro) && (
+        {!yardOn && askName && (
           <NameHoundCard current={kennel?.name ?? 'Scout'} onNamed={reloadKennel} />
         )}
         {/* 2026 in Hound (0453): a small card under Your day until Jan 7. */}
