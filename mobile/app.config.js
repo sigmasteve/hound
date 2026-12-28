@@ -13,6 +13,8 @@
 // environment's EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID to it), use email sign-in
 // in Hound Staging.
 
+const fs = require('fs');
+
 const STAGING_ID = 'app.hound.mobile.staging';
 
 // HOUND_PUBLISH_VERSION, set only by scripts/publish-update.sh while an
@@ -31,7 +33,34 @@ function withMapsKey(config) {
   return { ...config, plugins, extra: { ...(config.extra ?? {}), androidMaps: !!key } };
 }
 
-module.exports = ({ config: input }) => {
+// GOOGLE_SERVICES_JSON (an Expo organization-wide file variable, never in
+// the repo; Firebase project hound-challenge): Firebase Cloud Messaging,
+// which Android needs for a push token at all. On an EAS build it's the
+// path of the downloaded google-services.json. Left out whenever the file
+// isn't there (local runs, CI, `npx expo export` for an update) or doesn't
+// list this app's package (Hound Staging's app.hound.mobile.staging until
+// it's added to the Firebase project): Expo's prebuild and the Gradle
+// plugin both fail outright on a missing file or a package with no client.
+// It only changes the native build: the runtime version is app.json's
+// version (policy appVersion), so updates to 1.3.0 and 1.4.0 are as before.
+function withGoogleServices(config) {
+  const file = process.env.GOOGLE_SERVICES_JSON;
+  if (!file || !fs.existsSync(file)) return config;
+  const pkg = config.android?.package;
+  let listed = false;
+  try {
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    listed = (json.client ?? []).some((c) => c?.client_info?.android_client_info?.package_name === pkg);
+  } catch {
+    return config;
+  }
+  if (!listed) return config;
+  return { ...config, android: { ...config.android, googleServicesFile: file } };
+}
+
+module.exports = (ctx) => withGoogleServices(houndConfig(ctx));
+
+function houndConfig({ config: input }) {
   const base = withMapsKey(input);
   const config = process.env.HOUND_PUBLISH_VERSION ? { ...base, version: process.env.HOUND_PUBLISH_VERSION } : base;
   if (process.env.APP_VARIANT !== 'staging') return config;
@@ -53,4 +82,4 @@ module.exports = ({ config: input }) => {
     android: { ...config.android, package: STAGING_ID, intentFilters: [] },
     plugins,
   };
-};
+}

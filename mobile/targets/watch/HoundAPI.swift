@@ -105,27 +105,42 @@ enum HoundAPI {
   }
 }
 
-// The watch's own id and secret, kept on the watch.
+// The watch's own id and secret, kept in the App Group (1.4.1) so the
+// complications can send steps (StepSender.swift). Older builds kept them
+// in the watch app's own defaults: moved over on first read.
 enum WatchIdentity {
-  private static let deviceKey = "houndWatchDevice"
-  private static let secretKey = "houndWatchSecret"
+  private static let deviceKey = StepSender.deviceKey
+  private static let secretKey = StepSender.secretKey
+  private static var shared: UserDefaults { StepSender.group ?? UserDefaults.standard }
+
+  private static func read(_ key: String) -> String? {
+    if let v = shared.string(forKey: key) { return v }
+    guard let old = UserDefaults.standard.string(forKey: key) else { return nil }
+    shared.set(old, forKey: key)
+    return old
+  }
 
   static var deviceId: String? {
-    get { UserDefaults.standard.string(forKey: deviceKey) }
-    set { UserDefaults.standard.set(newValue, forKey: deviceKey) }
+    get { read(deviceKey) }
+    set {
+      shared.set(newValue, forKey: deviceKey)
+      UserDefaults.standard.set(newValue, forKey: deviceKey)
+    }
   }
 
   // Made once: 32 random bytes as hex.
   static var secret: String {
-    if let s = UserDefaults.standard.string(forKey: secretKey) { return s }
+    if let s = read(secretKey) { return s }
     var bytes = [UInt8](repeating: 0, count: 32)
     _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
     let s = bytes.map { String(format: "%02x", $0) }.joined()
+    shared.set(s, forKey: secretKey)
     UserDefaults.standard.set(s, forKey: secretKey)
     return s
   }
 
   static func forget() {
+    shared.removeObject(forKey: deviceKey)
     UserDefaults.standard.removeObject(forKey: deviceKey)
   }
 }

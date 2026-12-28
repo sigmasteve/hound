@@ -2868,7 +2868,8 @@ top of Move, which becomes "Your walk is recording" while one is going).
   the live view turns it off for that recording (and puts the GPS back to a fix every 5 m, `restartLocation`; Dec 2026, the climb kept adding up after it was off), Pause / Resume by hand still
   work (a pause during a stop starts at the stop), a wait before the first
   step isn't counted as a stop, and the summary says "Auto-paused 2 times ·
-  1:24" with the elapsed time. A gap between fixes isn't a stop (Steve, Dec
+  1:24" with the elapsed time. The Apple Watch records the same way from
+  1.4.1 (Widgets and the Watch). A gap between fixes isn't a stop (Steve, Dec
   2026: a 10-minute run read 3:25 and a quarter mile, with 344 ft of climb on
   the flat: a locked phone can go 10-20 s between deliveries, and each gap was
   counted as a stop and its distance dropped): only a still fix starts one, a
@@ -3734,6 +3735,30 @@ Health syncs card shows the asks and iPhones against iPads
 (`admin_health_sync_extra`). iPhone background runs mostly can't read (a locked
 phone, code 6), so a day is mostly what the last open saved.
 
+Syncing while Hound is closed (1.4.1, held until Steve says go; 0514; Steve,
+Dec 2026: "Yes do the syncing while Hound is closed into 1.4.1"; the research
+doc claude.ai/artifact/K1YNQMuy71eTzjDvnefuBh). iPhone: Apple Health wakes
+Hound for new steps and workouts (HealthKit background delivery: the
+@kingstinct plugin's `background: true` in app.json adds the entitlement;
+`background/healthWake.ts`, behind `HAS_HEALTH_WAKE`, iPhone 1.4.1 or later).
+The library keeps the types (`configureBackgroundTypes`, from Main once a
+launch) and registers its observers natively at launch; `listenForHealthWakes`
+(from `defineBackgroundSync`, every start) takes the wake and runs the
+background task's own sync (`syncNow` in backgroundSync.ts, one at a time),
+skipped with Hound on screen or within 5 minutes of the last; iOS holds steps
+to hourly at most and a locked phone still can't be read. Each wake is
+`note_health_sync`'s 'bg_wake'. The Apple Watch sends the steps it reads
+(`StepSender.swift`, one copy in each of `targets/watch` and
+`targets/watch-widget`: the app's refresh and the complications' timeline,
+every 10 minutes at most and only when higher) to `watch_steps`, which only
+raises: today's `daily_step_totals` (with `steps_at`) and today's saved day in
+each running challenge that counts the phone's steps (`watch_steps_kind_ok`,
+the server's `usesDeviceSteps`: change them together); it never makes a
+challenge day the phone hasn't written. The watch's id and secret moved to the
+App Group so the complications can send. Android's background and history
+permissions (above) ship in the same build. Admin → Status → Health syncs shows
+the wakes and the watch's sends (`admin_health_sync_extra`).
+
 Steps you can trust (0475; Steve, Dec 2026: "when Today loads, mock up a way to
 highlight the last time steps or move > 0 was sync'd"; Sync1-6 on the design
 canvas; "reminder at 6pm is ok"). `daily_step_totals.steps_at` is when the phone
@@ -3853,7 +3878,8 @@ last draw, every 30 minutes). The app hands them everything
 `useChallengeCodeLinks` (`codeLinks.ts`), which notes each tap
 (`note_widget_tap`, 0274). The Apple Watch (`targets/watch`, 0189) has
 Today, Fasting (start on your plan or pick one, the clock, End fast),
-Log activity (`log_workout`'s limits, Undo for 15 minutes) and Water;
+Log activity (`log_workout`'s limits, Undo for 15 minutes), Water and,
+from 1.4.1, Record (below);
 `targets/watch-widget` has the complications, Hound fasting among them.
 Each watch call is `watch_*` acting as its person (`watch_act_as`). Admin
 → Overview → Status → Apple Watch & widgets has the numbers. Anything
@@ -3894,8 +3920,9 @@ gate, never a top-level import):
   and Android's foreground service (Pack Activities). Health Connect's
   declaration in the Play Console needs the writes added.
 
-1.4.0 (Steve, Dec 2026: "Let's build 1.4.0"; app.json says 1.4.0, and
-1.3.0 is in `scripts/also-publish.txt` until the minimum version moves):
+1.4.0 (Steve, Dec 2026: "Let's build 1.4.0"; with 1.4.1's PR app.json says
+1.4.1, and 1.3.0 and 1.4.0 are in `scripts/also-publish.txt` until the minimum
+version moves):
 expo-speech (spoken pace pings, the race plans' coach and the reps coach,
 `HAS_SPEECH`), `UIBackgroundModes` audio in app.json's ios.infoPlist (so the
 pings sound with the phone locked), expo-screen-capture (no screenshots of a
@@ -3912,6 +3939,44 @@ without a Photo and video permissions declaration (Dec 2026, 1.4.0's first
 bundle): app.json's `android.blockedPermissions` strips them, with
 `READ_MEDIA_VIDEO`. A new library that adds a permission Hound doesn't need
 goes there too.
+
+1.4.1 (Steve, Dec 2026: "can my workouts initiated from Hound, show up on my
+watch?", built while 1.4.0 was in review; app.json says 1.4.1, and 1.3.0 and
+1.4.0 are in `scripts/also-publish.txt`): Record on the Apple Watch, the
+watch app only (the phone's JavaScript is the same as 1.4.0's). The second
+page of the watch app (`RecordView.swift`): pick Walk, Run, Hike or Ride, with
+Auto-pause (each activity's switch, the phone's defaults) and Talk & buzz; the
+live workout (`WorkoutRecorder.swift`: an HKWorkoutSession with its live
+builder, so the watch's own heart rate and distance, and the GPS into an
+HKWorkoutRouteBuilder) with the clock, distance, pace and heart rate, Pause /
+Resume and Finish (save or discard); then what it saved. While one is going
+the watch shows only it. Auto-pause is the phone's rule (`stopSec` 8 and each
+kind's `moveSpeed` mirror `record/autoPause.ts`'s `STOP_MS` and
+`MOVE_SPEED`: change them together), done with the session's own pause and
+resume, so Health's time leaves the stops out; a mile or km is a buzz and
+the split said out loud ("Mile 3. Last mile, 9 42. Average, 9 55"), and
+"Run paused" / "Run resumed" too. The unit is the region's
+(`MILE_REGIONS`). Nothing goes to Hound's server from the watch: the workout
+is saved to Health with its route and metadata (`HoundAutoPauses` ...), the
+phone reads it like any watch workout, and `appLabel` names it "Hound on
+Apple Watch" by its bundle (`.watchkitapp`), which `isHoundApp` treats as
+Hound's own (the Health-access warnings). It counts as every watch workout
+does (a walk, run or hike's steps, a ride by heart rate). The watch's
+Info.plist has `WKBackgroundModes` workout-processing and the location
+wording; Health asks to save workouts, routes, distance, energy and heart rate
+the first time. Admin → Overview → Fitness → Record & reps: "Recorded on the
+Apple Watch (1.4.1)" (`admin_watch_record_overview`, 0515). Each Watch recording is
+known by the workout's own metadata (`HoundRecordedOn: watch`, iosProvider's
+`workoutApp`; Health names the source plain "Hound"), and the phone copies it
+into Your walks & rides with its route read from Health (0516,
+`watch_recording_save`, `record/watchRecordings.ts`, `HAS_WATCH_RECORD`; route
+read permission asked once, on the first): a session and route only, no
+workout, so it counts for nothing itself. Move shows a Hound Watch walk though
+it earns 0 (`byHound` in MoveScreen). Of two copies of a walk, run or hike, the
+one with a distance counts (0517's `move_dup_of`; Steve, Dec 2026: "it should
+count the one that has the distance_mi ... not based on name"; WHOOP's
+auto-detected copy of his Watch walk had won as the longer); heart rate still
+ranks first, so rated workouts score as before.
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).

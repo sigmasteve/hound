@@ -17,6 +17,7 @@ import { Button } from '../components/Button';
 import { TileSheet } from '../home/TodayTiles';
 import { useHealthProvider } from '../health/HealthContext';
 import { restingExplained, useRestingHeartRate } from '../health/useRestingHeartRate';
+import { isHoundApp } from '../health/dedupeWorkouts';
 import { LogWorkoutSheet } from '../workouts/LogWorkoutSheet';
 import { invalidateLoggedSamples } from '../workouts/loggedWorkouts';
 import { useTheme } from '../theme/ThemeContext';
@@ -144,7 +145,7 @@ export function MoveScreen({
       .then((c) => setShortCap(c?.short ?? null))
       .catch(() => {});
   }, []);
-  const onlyHound = !!syncLog && syncLog.read > 0 && Object.keys(syncLog.byApp).every((a) => a === 'Hound');
+  const onlyHound = !!syncLog && syncLog.read > 0 && Object.keys(syncLog.byApp).every((a) => isHoundApp(a));
   const [asking, setAsking] = useState(false);
   const askHealthAgain = async () => {
     if (!health.requestWorkoutAccess) return;
@@ -325,7 +326,10 @@ export function MoveScreen({
   // recording has its own row at the top (which opens its card), so not a
   // second one.
   const recorded = new Set(recordings.map((r) => r.sourceId).filter(Boolean));
-  const byHound = (i: MoveItem) => i.kind === 'hound' || i.kind === 'covered';
+  // Hound's own: timed or recorded on the phone, or recorded on the Apple
+  // Watch (1.4.1, saved to Health and read back like any watch workout). A
+  // walk's points are its steps, so a Watch walk scores 0 and must still show.
+  const byHound = (i: MoveItem) => i.kind === 'hound' || i.kind === 'covered' || (i.kind === 'device' && isHoundApp(i.app));
   const items = (me?.items ?? []).filter(
     (i) => !recorded.has(i.sourceId) && !(byHound(i) && i.ref && RECORD_REFS.has(i.ref)) && (i.activity !== 'steps' || i.pts > 0 || byHound(i)),
   );

@@ -57,3 +57,7 @@ scripts/courses/.cache/
 
 # Python
 __pycache__/
+
+# Written by targets/*/expo-target.config.js on every build (production by default).
+targets/watch/HoundConfig.swift
+targets/watch-widget/HoundConfig.swift

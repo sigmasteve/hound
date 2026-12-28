@@ -55,7 +55,18 @@ TaskManager.defineTask(TASK_NAME, async () => {
   }
 });
 
-async function syncNow(): Promise<string> {
+// One sync at a time: a HealthKit wake (healthWake.ts, 1.4.1) and the
+// scheduled task can land together, and both would read and write the same
+// days. A second caller shares the first one's run.
+let running: Promise<string> | null = null;
+export function syncNow(): Promise<string> {
+  running ??= syncOnce().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function syncOnce(): Promise<string> {
   if (!supabase) return 'no_session';
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;

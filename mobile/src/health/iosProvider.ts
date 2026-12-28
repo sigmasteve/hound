@@ -20,13 +20,22 @@ import type {
   HealthProvider,
   HealthSnapshot,
   LiveReads,
+  RoutePoint,
   StepBucket,
+  WatchRecording,
   WorkoutSample,
   WorkoutToSave,
 } from './types';
 import { HAS_HEALTH_WRITE } from './nativeBuild';
 import { activeKcal } from '../record/calories';
-import { appLabel, pickSessions } from './dedupeWorkouts';
+import { appLabel, HOUND_WATCH_APP, pickSessions } from './dedupeWorkouts';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// Routes of Hound's Watch recordings (1.4.1): asked for once, on the first.
+const ROUTE_TYPE = 'HKWorkoutRouteTypeIdentifier' as const;
+const ROUTE_ASK_KEY = 'hound.watch.routeAsked';
+// HealthKit's activity types for the four the Watch records.
+const WATCH_KINDS: Record<number, 'walk' | 'run' | 'hike' | 'ride'> = { 52: 'walk', 37: 'run', 24: 'hike', 13: 'ride' };
 import { noteReadFailed, reasonOf } from './syncLog';
 import { cleanMap, cleanValue, shortType, type WorkoutSignals } from './workoutSignals';
 import { nightsFromPieces, type SleepNight } from './sleep';
@@ -170,6 +179,16 @@ export function totalMiles(q: { quantity: number; unit: string } | undefined | n
   if (!q || !Number.isFinite(q.quantity) || q.quantity <= 0) return undefined;
   const k = MI_PER[q.unit] ?? MI_PER[q.unit?.toLowerCase?.() ?? ''];
   return k != null ? Math.round(q.quantity * k * 100) / 100 : undefined;
+}
+
+// The app a workout came from, as Hound shows it. Hound's Watch app marks its
+// own recordings (HoundRecordedOn, WorkoutRecorder.swift), since Health may
+// name the source plain "Hound", the same as the phone's recordings (Steve,
+// Dec 2026: Fitness showed his Watch walk's source as "Hound").
+function workoutApp(w: { metadata?: unknown; sourceRevision?: { source?: { name?: string; bundleIdentifier?: string } } }): string | undefined {
+  const meta = (w.metadata ?? {}) as Record<string, unknown>;
+  if (meta.HoundRecordedOn === 'watch') return HOUND_WATCH_APP;
+  return appLabel(w.sourceRevision?.source?.name, w.sourceRevision?.source?.bundleIdentifier);
 }
 
 export const iosHealthProvider: HealthProvider = {
@@ -418,13 +437,14 @@ export const iosHealthProvider: HealthProvider = {
           name: workoutActivityName(w.workoutActivityType),
           when: w.startDate,
           source: 'Apple Health',
-          app: appLabel(w.sourceRevision?.source?.name),
+          endedAt: w.endDate,
+          app: workoutApp(w),
           copies: copies.map((c) => ({
             id: c.uuid,
             name: workoutActivityName(c.workoutActivityType),
             when: c.startDate,
             source: 'Apple Health' as const,
-            app: appLabel(c.sourceRevision?.source?.name),
+            app: workoutApp(c),
             durationMin: c.duration?.quantity != null ? Math.round(c.duration.quantity / 60) : undefined,
           })),
           // The walking and running samples recorded during it, or else the
@@ -635,6 +655,44 @@ export const iosHealthProvider: HealthProvider = {
   // Ask again to read workouts (and everything else Hound reads), with what
   // it saves on a 1.3.0 build: iOS shows its sheet for any type it hasn't
   // asked about, so Workouts comes back if it fell off the read list.
+  async getHoundWatchRecordings(): Promise<WatchRecording[]> {
+    const endDate = new Date();
+    const startDate = new Date(endDate.getTime() - 14 * 86_400_000);
+    const all = await orDefault(queryWorkoutSamples({ limit: 100, ascending: false, filter: { date: { startDate, endDate } } }), []);
+    const mine = all.filter((w) => workoutApp(w) === HOUND_WATCH_APP);
+    if (mine.length === 0) return [];
+    // Routes need their own read permission, asked once, the first time a
+    // Watch recording turns up (only Hound's foreground sync gets here).
+    if (!(await AsyncStorage.getItem(ROUTE_ASK_KEY).catch(() => null))) {
+      await AsyncStorage.setItem(ROUTE_ASK_KEY, String(Date.now())).catch(() => {});
+      await requestAuthorization({ toRead: [ROUTE_TYPE], toShare: [] }).catch(() => {});
+    }
+    const out: WatchRecording[] = [];
+    for (const w of mine) {
+      const kind = WATCH_KINDS[Number(w.workoutActivityType)];
+      if (!kind) continue;
+      const routes = await orDefault(w.getWorkoutRoutes(), [] as readonly { locations: readonly { latitude: number; longitude: number; altitude: number; date: Date; horizontalAccuracy: number }[] }[]);
+      const points: RoutePoint[] = routes
+        .flatMap((r) => r.locations)
+        .filter((l) => l.horizontalAccuracy >= 0 && l.horizontalAccuracy <= 50)
+        .map((l) => ({ at: new Date(l.date).getTime(), lat: l.latitude, lng: l.longitude, alt: l.altitude }))
+        .sort((a, b) => a.at - b.at);
+      out.push({
+        id: w.uuid,
+        kind,
+        start: w.startDate,
+        end: w.endDate,
+        minutes: Math.max(0, Math.round((w.duration?.quantity ?? (w.endDate.getTime() - w.startDate.getTime()) / 1000) / 60)),
+        distanceMi: totalMiles(w.totalDistance) ?? 0,
+        // Not worked out: a watch's raw altitude wobbles (the phone smooths
+        // its own, track.ts), and a wrong climb is worse than none.
+        climbFt: null,
+        points,
+      });
+    }
+    return out;
+  },
+
   async requestWorkoutAccess(): Promise<boolean> {
     try {
       await requestAuthorization({ toRead: READ_TYPES, toShare: HAS_HEALTH_WRITE ? WRITE_TYPES : [] });

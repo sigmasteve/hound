@@ -83,9 +83,13 @@ echo "Checked: iPhone and Android code both point at the $target database."
 
 npx eas-cli update --branch "$branch" --environment "$environment" --skip-bundler --input-dir "$out" "$@"
 
-# The same update for older versions' phones (also-publish.txt).
+# The same update for older versions' phones (also-publish.txt), unless
+# ONLY_CURRENT=1: then only phones on app.json's version get it, as when
+# testing a new version's TestFlight build from its branch before it's out.
 also_file="scripts/also-publish.txt"
-if [ -f "$also_file" ]; then
+if [ "${ONLY_CURRENT:-}" = "1" ]; then
+  echo "ONLY_CURRENT=1: published for $(node -p "require('./app.json').expo.version") only."
+elif [ -f "$also_file" ]; then
   current=$(node -p "require('./app.json').expo.version")
   for v in $(grep -v '^[[:space:]]*#' "$also_file" | tr ',' ' '); do
     v=$(echo "$v" | tr -d '[:space:]')

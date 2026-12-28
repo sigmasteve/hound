@@ -11,6 +11,7 @@ import {
 } from './deviceSync';
 import { recordDailyStepTotal, recordYesterdayStepTotal } from '../leaderboard/supabaseStepsRank';
 import { recordWorkoutHistory } from '../workouts/supabaseWorkoutHistory';
+import { syncWatchRecordings } from '../record/watchRecordings';
 import { localDayKey } from '../goals/goals';
 import { isSupabaseConfigured, signedInUserId } from '../lib/supabase';
 import type { Challenge } from './types';
@@ -66,6 +67,9 @@ export function syncAllChallenges(health: HealthProvider, opts: { challenges?: C
       .getRecentWorkouts(50)
       .then((w) => recordWorkoutHistory(userId, w, health))
       .catch(() => {});
+    // Then the Watch's own recordings into Your walks & rides (1.4.1, 0516),
+    // after their workouts so the server has their steps and Move points.
+    await syncWatchRecordings(health).catch(() => {});
     const challenges = opts.challenges ?? (await supabaseChallengesProvider.listMyChallenges().catch(() => [] as Challenge[]));
     const toSync = challenges.filter((c) => isWorthSyncing(c));
     const shared = sharedHealthReads(health, toSync);

@@ -1529,32 +1529,42 @@ data alert', err.message)`), something like:
 > not initialized in this process app.hound.mobile. Make sure to call
 > FirebaseApp.initializeApp(Context) first.
 
-Setting this up needs a real Firebase project — an account and console
-Claude can't create or click through on your behalf:
+Set up (Dec 2026, for the 1.4.1 build). What's in place and what's left:
 
-1. [Firebase Console](https://console.firebase.google.com/) → create
-   (or pick) a project → **Add app → Android**, package name
-   `app.hound.mobile` (`app.json`'s `android.package`) → download the
-   resulting `google-services.json` into `mobile/` (repo root of this
-   package, alongside `app.json` — never committed, see `.gitignore`).
-2. Add `"googleServicesFile": "./google-services.json"` to `app.json`'s
-   `android` block, in the same edit as step 1 — this key makes Expo's
-   Android prebuild step fail outright if the file it points at doesn't
-   exist yet, so don't add one without the other.
-3. Same Firebase project → **Project settings → Service accounts →
-   Generate new private key** (a different JSON file — this one
-   authorizes sending, step 1's authorizes the app to receive). Upload
-   it to Expo via `eas credentials` → Android → **Push Notifications:
-   Google Service Account Key** → Upload, so Expo's push service can
-   call FCM's v1 API using *your* project rather than a shared one.
-4. Needs a native rebuild either way (`npx expo prebuild --clean` +
-   `expo run:android`, or a fresh EAS build) — `google-services.json` is
-   read at prebuild time, not just JS reload, same as every other native
-   config change in this project (see "Google Sign-In (native)" above).
+- [x] Firebase project **hound-challenge** (free Spark plan; deleting it
+  deletes its Google Cloud project), with an Android app for
+  `app.hound.mobile`.
+- [x] Its `google-services.json` is an Expo organization-wide **file**
+  environment variable, `GOOGLE_SERVICES_JSON` (Sensitive; development,
+  preview and production). Never commit the file (`.gitignore`).
+- [x] `app.config.js`'s `withGoogleServices` sets
+  `android.googleServicesFile` to that file on an EAS build. It leaves it
+  out when the variable or file is missing (local runs, CI, `npx expo
+  export` in `publish-update.sh`) or the file doesn't list the build's
+  package, so nothing else needs it. It's native only: the runtime
+  version is still app.json's version, so updates keep reaching older
+  builds. To build locally, download the file and run with
+  `GOOGLE_SERVICES_JSON=./google-services.json`.
+- [x] The notification icon is the paw H in white
+  (`assets/notification-icon.png`, `expo-notifications`' `icon`, lavender
+  `color`); Android draws a grey square without one.
+  `POST_NOTIFICATIONS` comes from expo-notifications' own manifest, and
+  the `default` channel ("Hound" in Android's settings) is made before
+  every ask (`ensureDefaultChannel`), since Android 13+ only shows its
+  prompt once an app has a channel.
+- [ ] The **FCM V1 service account key**: Firebase → Project settings →
+  Service accounts → Generate new private key, then expo.dev →
+  hound → Credentials → Android → `app.hound.mobile` → FCM V1 service
+  account key → Upload (or `eas credentials`). Without it Expo's push
+  service can't send to Android even with a token.
+- [ ] A new Android build (1.4.1): Android phones on 1.4.0 and older have
+  no Firebase, so they get no push token until they update.
+- [ ] Hound Staging (`app.hound.mobile.staging`) has no Firebase app: add
+  one to hound-challenge and replace the variable's file with the new
+  `google-services.json` (it lists both packages) when staging Android
+  needs pushes.
 
-Not set up yet in this pass — every Android push toggle fails with the
-native error above until someone runs this checklist against a real
-Firebase project. iOS push has no equivalent gap.
+iOS push has no equivalent gap.
 
 **Challenge data**: `src/challenges/supabaseChallenges.ts` implements
 `listMyChallenges`, `getChallenge`, `listParticipants`, `getLeaderboard`,
@@ -1939,7 +1949,8 @@ edit in `app.json`, and a native rebuild before it does anything either
 — see "The backend (Supabase)" → "Google Sign-In (native)" for the full
 checklist either way.
 
-Every Android push toggle (Login reminders, either "Alerts" card) fails
-with a native Firebase error until a real Firebase project is set up —
+Android pushes need a 1.4.1 or later build (Firebase is only in builds
+made with `GOOGLE_SERVICES_JSON`) and the FCM V1 key in Expo; before
+that, every Android push toggle fails with a native Firebase error —
 see "The backend (Supabase)" → "Android push notifications (FCM
 credentials)" for the full checklist. iOS push has no equivalent gap.
