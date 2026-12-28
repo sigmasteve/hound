@@ -3257,6 +3257,26 @@ Hound's visits began (`since`) only the daily bonus marks one. A day counts once
 it's over. Test accounts, the default friend and game-made accounts are out.
 Admin only.
 
+## Signup alerts by app
+
+The new-user admin push says which app someone joined (0521; Steve, Dec 2026:
+"indicate if they sign up for normal Hound or Hound Legends"; he picked N1
+with the launch-week grouping, N2, sending Legends ones from the game, later).
+A new profile waits in `admin_signup_alerts` until the app is known
+(`admin_signup_app`: Legends from `game.players.made_here` or the game's
+`from: 'hound-game'` sign-up metadata, then up to 2 minutes for its username;
+Hound from `last_active_at`), else after 10 minutes "hasn't opened either app
+yet". pg_cron `hound-admin-signup-alerts` every minute (`admin_signup_tick`)
+hands what's ready to send-admin-signup-alerts' 'batch'; 3 or more sign-ups in
+10 minutes go as one alert split by app, one every 10 minutes. A row is done
+only when the function says Expo took it (`admin_signup_sent`), else it goes
+again after 5 minutes, up to 12 tries. The numbers are `admin_signup_config`.
+Each admin's switches: `admin_signup_push` and, under it, `admin_signup_hound` /
+`admin_signup_legends` (Admin → Signup alerts); a person's Admin page says
+"Joined in Hound" or "Joined in Hound Legends" (`admin_signup_app_of`). The
+daily summary is split by app with who tried both. The alert never shows an
+Apple relay address.
+
 ## Admins
 
 Admin → Overview → Status → Admins (0506; Steve, Dec 2026: "remove or pause an
