@@ -2868,7 +2868,8 @@ top of Move, which becomes "Your walk is recording" while one is going).
   the live view turns it off for that recording (and puts the GPS back to a fix every 5 m, `restartLocation`; Dec 2026, the climb kept adding up after it was off), Pause / Resume by hand still
   work (a pause during a stop starts at the stop), a wait before the first
   step isn't counted as a stop, and the summary says "Auto-paused 2 times ·
-  1:24" with the elapsed time. A gap between fixes isn't a stop (Steve, Dec
+  1:24" with the elapsed time. The Apple Watch records the same way from
+  1.4.1 (Widgets and the Watch). A gap between fixes isn't a stop (Steve, Dec
   2026: a 10-minute run read 3:25 and a quarter mile, with 344 ft of climb on
   the flat: a locked phone can go 10-20 s between deliveries, and each gap was
   counted as a stop and its distance dropped): only a still fix starts one, a
@@ -3877,7 +3878,8 @@ last draw, every 30 minutes). The app hands them everything
 `useChallengeCodeLinks` (`codeLinks.ts`), which notes each tap
 (`note_widget_tap`, 0274). The Apple Watch (`targets/watch`, 0189) has
 Today, Fasting (start on your plan or pick one, the clock, End fast),
-Log activity (`log_workout`'s limits, Undo for 15 minutes) and Water;
+Log activity (`log_workout`'s limits, Undo for 15 minutes), Water and,
+from 1.4.1, Record (below);
 `targets/watch-widget` has the complications, Hound fasting among them.
 Each watch call is `watch_*` acting as its person (`watch_act_as`). Admin
 → Overview → Status → Apple Watch & widgets has the numbers. Anything
@@ -3937,6 +3939,33 @@ without a Photo and video permissions declaration (Dec 2026, 1.4.0's first
 bundle): app.json's `android.blockedPermissions` strips them, with
 `READ_MEDIA_VIDEO`. A new library that adds a permission Hound doesn't need
 goes there too.
+
+1.4.1 (Steve, Dec 2026: "can my workouts initiated from Hound, show up on my
+watch?", built while 1.4.0 was in review; app.json says 1.4.1, and 1.3.0 and
+1.4.0 are in `scripts/also-publish.txt`): Record on the Apple Watch, the
+watch app only (the phone's JavaScript is the same as 1.4.0's). The second
+page of the watch app (`RecordView.swift`): pick Walk, Run, Hike or Ride, with
+Auto-pause (each activity's switch, the phone's defaults) and Talk & buzz; the
+live workout (`WorkoutRecorder.swift`: an HKWorkoutSession with its live
+builder, so the watch's own heart rate and distance, and the GPS into an
+HKWorkoutRouteBuilder) with the clock, distance, pace and heart rate, Pause /
+Resume and Finish (save or discard); then what it saved. While one is going
+the watch shows only it. Auto-pause is the phone's rule (`stopSec` 8 and each
+kind's `moveSpeed` mirror `record/autoPause.ts`'s `STOP_MS` and
+`MOVE_SPEED`: change them together), done with the session's own pause and
+resume, so Health's time leaves the stops out; a mile or km is a buzz and
+the split said out loud ("Mile 3. Last mile, 9 42. Average, 9 55"), and
+"Run paused" / "Run resumed" too. The unit is the region's
+(`MILE_REGIONS`). Nothing goes to Hound's server from the watch: the workout
+is saved to Health with its route and metadata (`HoundAutoPauses` ...), the
+phone reads it like any watch workout, and `appLabel` names it "Hound on
+Apple Watch" by its bundle (`.watchkitapp`), which `isHoundApp` treats as
+Hound's own (the Health-access warnings). It counts as every watch workout
+does (a walk, run or hike's steps, a ride by heart rate). The watch's
+Info.plist has `WKBackgroundModes` workout-processing and the location
+wording; Health asks to save workouts, routes, distance, energy and heart rate
+the first time. Admin → Overview → Fitness → Record & reps: "Recorded on the
+Apple Watch (1.4.1)" (`admin_watch_record_overview`, 0515).
 
 Admin → Overview → Status → 1.3.0 checks opens the 3D check (a spinning
 cube) and the camera check (frames through a frame processor).
