@@ -28,7 +28,10 @@ export function markAskedForUsername(userId: string): void {
 // Usernames to suggest from the name someone signed up with: "Stephen
 // Washington" gives StephenW, Stephen_Washington and Stephen23. Only
 // letters, numbers and underscores, 3 to 20 long (USERNAME_FORMAT).
+// "Hound user" is the name an account gets when sign-up brought none
+// (0520), so it suggests nothing.
 function usernameIdeas(name: string): string[] {
+  if (name.trim() === 'Hound user') return [];
   const words = name
     .normalize('NFKD')
     .replace(/[^A-Za-z0-9 ]/g, '')
