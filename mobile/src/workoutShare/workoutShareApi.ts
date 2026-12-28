@@ -37,6 +37,34 @@ export function noteWorkoutShare(p: {
     .catch(() => {});
 }
 
+// The video (0518): shared, or failed, and how long it took to make.
+export function noteWorkoutVideo(p: {
+  sessionId: string | null;
+  sky: SkyPick;
+  shown: 'dawn' | 'day' | 'night' | null;
+  weather: 'rain' | 'snow' | null;
+  metrics: string[];
+  ok: boolean;
+  ms: number;
+}): void {
+  if (!supabase) return;
+  Promise.resolve(
+    supabase.rpc('note_workout_video', {
+      p_session: p.sessionId,
+      p_sky: p.sky,
+      p_shown: p.shown,
+      p_weather: p.weather,
+      p_metrics: p.metrics,
+      p_ok: p.ok,
+      p_ms: Math.round(p.ms),
+    }),
+  )
+    .then(({ error }) => {
+      if (error && p.ok && p.sessionId) noteRecordingShare(p.sessionId);
+    })
+    .catch(() => {});
+}
+
 export interface WorkoutShareOverview {
   tried: number;
   people_7d: number;
@@ -48,6 +76,12 @@ export interface WorkoutShareOverview {
   sizes: Record<string, number>;
   skies: Record<string, number>;
   metrics: { metric: string; count: number }[];
+  // 0518: the video (missing on a server without it).
+  videos_7d?: number;
+  video_people_7d?: number;
+  video_failed_7d?: number;
+  video_tried?: number;
+  video_make_s?: number | null;
 }
 
 export async function getWorkoutShareOverview(): Promise<WorkoutShareOverview> {

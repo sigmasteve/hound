@@ -1,0 +1,73 @@
+# Compiles the whole iPhone app (Hound, its Apple Watch app, the Watch's
+# complications, the widgets and every native module, Hound's own
+# modules/hound-video included) on one of GitHub's Macs, before anyone pays
+# for an EAS build (Steve, Dec 2026: "I have to pay for it"). Free: the repo
+# is public. Nothing is signed or uploaded; a red run means the next EAS iOS
+# build would fail the same way.
+#
+# It runs on a pull request that touches native code, and by hand from the
+# Actions tab (Run workflow, pick the branch). macos-26 has Xcode 26.6
+# (17F113), the same Xcode as Steve's Mac.
+name: iPhone build check
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/modules/**'
+      - 'mobile/targets/**'
+      - 'mobile/plugins/**'
+      - 'mobile/app.json'
+      - 'mobile/app.config.js'
+      - 'mobile/package.json'
+      - 'mobile/package-lock.json'
+      - '.github/workflows/native-ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: native-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Compile iPhone + Watch (Release, unsigned)
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Use Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app || true
+          xcodebuild -version
+      - run: npm ci
+      - name: Prebuild the ios folder
+        run: npx expo prebuild --platform ios --clean --no-install
+        env:
+          CI: '1'
+      - name: Pods
+        run: cd ios && pod install
+      - name: Compile for an iPhone (as EAS does, without signing)
+        run: |
+          set -o pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "Workspace $WS, scheme $SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            build | tee build.log | grep -E 'error:|warning: .*HoundVideo|\*\* BUILD' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' build.log
+      - name: Keep the log when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: mobile/build.log
+          if-no-files-found: ignore
