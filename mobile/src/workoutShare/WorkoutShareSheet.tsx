@@ -38,7 +38,9 @@ import type { StillMode } from './trackScene';
 // weather, or Dawn / Day / Night), the size, and the four numbers on it. The
 // picks are kept on the phone. Video (iPhone 1.4.1 on, where the encoder
 // module is there) makes a 15 s story of your hound running the track while
-// the miles and the time count up, ending on the card's numbers.
+// the miles and the time count up, ending on the card's numbers; with the
+// Route picture it runs your own route, trimmed the same way (Steve, Dec
+// 2026: "have my Hound run the purple line").
 
 const PREFS_KEY = 'hound.workoutShare.prefs';
 interface Prefs {
@@ -111,7 +113,10 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
     AsyncStorage.setItem(PREFS_KEY, JSON.stringify(p)).catch(() => {});
   };
 
-  const hasRoute = r.points.length >= 4;
+  // The route with its ends near home gone (route.ts); nothing left, no Route
+  // picture or video.
+  const trimmed = useMemo(() => trimRoute(r.points), [r.points]);
+  const hasRoute = trimmed.length >= 2;
   const pictures: SharePicture[] = [...(HAS_3D ? (['track'] as const) : []), ...(hasRoute ? (['route'] as const) : []), 'photo', 'sticker'];
   const picture: SharePicture = prefs.picture && pictures.includes(prefs.picture) ? prefs.picture : pictures[0];
   const size: ShareSize = prefs.size ?? 'story';
@@ -127,7 +132,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   // What the 3D picture needs right now.
   const mode: StillMode | null = !HAS_3D || !kennel ? null : picture === 'track' ? 'track' : picture === 'route' ? 'route' : picture === 'sticker' ? 'sticker' : 'hound';
   const stillKey = mode ? `${mode}|${mode === 'track' || mode === 'route' ? `${sky}|${precip ?? ''}` : ''}` : null;
-  const route = useMemo(() => (hasRoute ? flatRoute(trimRoute(r.points)) : []), [r.points, hasRoute]);
+  const route = useMemo(() => (hasRoute ? flatRoute(trimmed) : []), [trimmed, hasRoute]);
   const lap = ((r.distanceMi * 1609.344) / 400) % 1 || 1;
   if (stillKey && stills[stillKey] === undefined && !Still3D) Still3D = require('./TrackStill3D').TrackStill3D as React.ComponentType<TrackStill3DProps>;
   const StillView = Still3D;
@@ -170,7 +175,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
     <Image source={{ uri: still }} style={mode === 'hound' ? { width: CORNER, height: CORNER } : { width: ART_W, height: '100%' }} resizeMode={mode === 'hound' || mode === 'sticker' ? 'contain' : 'cover'} />
   ) : drawing ? null : picture === 'route' ? (
     <View style={{ width: ART_W - 44, alignSelf: 'center' }}>
-      <RouteMap points={trimRoute(r.points)} height={size === 'story' ? 300 : size === 'post' ? 180 : 140} drawing finish={hound2D(40)} />
+      <RouteMap points={trimmed} height={size === 'story' ? 300 : size === 'post' ? 180 : 140} drawing finish={hound2D(40)} />
     </View>
   ) : (
     hound2D(picture === 'photo' ? 100 : size === 'story' ? 240 : 150)
@@ -246,6 +251,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   // The video: the two see-through layers first, then the frames.
   const videoOk = Platform.OS === 'ios' && HAS_3D && !!kennel && canMakeVideo();
   const unitLabel = u === 'km' ? 'KILOMETERS' : 'MILES';
+  const videoMode: StillMode = picture === 'route' && route.length >= 2 ? 'route' : 'track';
   const videoNote = (ok: boolean) =>
     noteWorkoutVideo({ sessionId: r.id, sky: skyPick, shown: sky, weather: precip, metrics: shown, ok, ms: Date.now() - madeFrom.current });
   const makeVideo = () => {
@@ -379,7 +385,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
             ) : null}
             {videoOk ? (
               <Button
-                label="Video"
+                label={videoMode === 'route' ? 'Route video' : 'Video'}
                 variant="ghost"
                 disabled={busy != null || making != null}
                 icon={<FilmStripIcon size={16} color={colors.accent} />}
@@ -425,7 +431,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
         {making?.stage === 'frames' && kennel && Video3D ? (
           <View style={styles.offstage} pointerEvents="none">
             <Video3D
-              opts={{ mode: 'track', sky, precip, look: houndLookOf(kennel), outfit: outfitOf(kennel), lap, route: [] }}
+              opts={{ mode: videoMode, sky, precip, look: houndLookOf(kennel), outfit: outfitOf(kennel), lap, route: videoMode === 'route' ? route : [] }}
               base={making.base}
               end={making.end}
               total={toUnit(r.distanceMi, u)}

@@ -2929,7 +2929,18 @@ Friends" and the paw H, never a QR code or store links.
 - Video (0518; Steve, Dec 2026: "I want the video in 1.4.1", "for video round
   1, only iphones"): a 15 s, 720 x 1280, 30 fps MP4 of the hound running a lap
   and a bit of the track, the miles and the time counting up, ending on the
-  card's numbers; the sky as the card's; no music. The timeline is
+  card's numbers; the sky as the card's; no music. With the Route picture it's
+  "Route video" (Steve, Dec 2026: "have my Hound run the purple line"): the
+  hound runs the share card's trimmed route (route.ts drops every point within
+  322 m in a straight line of the start and of the end, the feed's
+  `social_trim_route` rule; nothing left means no Route picture or video;
+  `route.test.mjs`, run in CI) (`videoRoute.ts`: scaled to 200 m,
+  smoothed against GPS wobble, many laps of one loop run as the last lap and a
+  quarter, like the Track video), the whole line pale ahead, on open ground
+  with trees kept 55 m off it. Both: the hound framed above the numbers (a lens
+  shift), a low front shot partway, two hops and a spin at the end, and the
+  running count gone before the card's numbers come in (the first phone video,
+  Dec 2026). The timeline is
   `videoTimeline.ts`, the world `videoScene.ts` (`frame(t)` draws any second on
   its own), drawn out of sight by `TrackVideo3D` (each frame a JPEG from
   takeSnapshotAsync) and put together by Hound's own Expo module

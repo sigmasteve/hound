@@ -1,8 +1,11 @@
 // A route for a public picture (Steve, Dec 2026, WS2 on the design canvas):
 // where someone starts and finishes is often home, so the share card's route
-// loses its first and last stretch, like the friends' feed (0433's
-// social_trim_route, 322 m), and never more than a sixth of the route at each
-// end. Pure.
+// (its picture and its video) loses every point within 322 m, in a straight
+// line, of where it started and of where it ended, the same rule as the
+// friends' feed (0433's social_trim_route, on the server). A walk that never
+// goes 322 m from home leaves nothing, and then there's no Route picture at
+// all. (It first trimmed 322 m along the path, and only a sixth of a short
+// one, which kept the middle of a walk round the house.) Pure.
 
 const R = 6371000;
 
@@ -15,13 +18,12 @@ export function metres(a: { lat: number; lng: number }, b: { lat: number; lng: n
 }
 
 export function trimRoute<T extends { lat: number; lng: number }>(pts: T[], trimM = 322): T[] {
-  if (pts.length < 3) return pts;
-  const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + metres(pts[i - 1], pts[i]));
-  const total = cum[cum.length - 1];
-  const cut = Math.min(trimM, total / 6);
-  const kept = pts.filter((_, i) => cum[i] >= cut && cum[i] <= total - cut);
-  return kept.length >= 2 ? kept : pts.slice(Math.floor(pts.length / 3), Math.ceil((pts.length * 2) / 3) + 1);
+  if (pts.length < 2) return [];
+  let a = 0;
+  while (a < pts.length && metres(pts[0], pts[a]) < trimM) a++;
+  let b = pts.length - 1;
+  while (b >= 0 && metres(pts[pts.length - 1], pts[b]) < trimM) b--;
+  return b - a >= 1 ? pts.slice(a, b + 1) : [];
 }
 
 // Flat x / z in metres around the route's middle (x east, z south), for the 3D picture.
