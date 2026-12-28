@@ -2931,7 +2931,10 @@ Friends" and the paw H, never a QR code or store links.
   and a bit of the track, the miles and the time counting up, ending on the
   card's numbers; the sky as the card's; no music. With the Route picture it's
   "Route video" (Steve, Dec 2026: "have my Hound run the purple line"): the
-  hound runs the share card's trimmed route (`videoRoute.ts`: scaled to 200 m,
+  hound runs the share card's trimmed route (route.ts drops every point within
+  322 m in a straight line of the start and of the end, the feed's
+  `social_trim_route` rule; nothing left means no Route picture or video;
+  `route.test.mjs`, run in CI) (`videoRoute.ts`: scaled to 200 m,
   smoothed against GPS wobble, many laps of one loop run as the last lap and a
   quarter, like the Track video), the whole line pale ahead, on open ground
   with trees kept 55 m off it. Both: the hound framed above the numbers (a lens

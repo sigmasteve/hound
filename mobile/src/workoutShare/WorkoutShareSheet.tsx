@@ -113,7 +113,10 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
     AsyncStorage.setItem(PREFS_KEY, JSON.stringify(p)).catch(() => {});
   };
 
-  const hasRoute = r.points.length >= 4;
+  // The route with its ends near home gone (route.ts); nothing left, no Route
+  // picture or video.
+  const trimmed = useMemo(() => trimRoute(r.points), [r.points]);
+  const hasRoute = trimmed.length >= 2;
   const pictures: SharePicture[] = [...(HAS_3D ? (['track'] as const) : []), ...(hasRoute ? (['route'] as const) : []), 'photo', 'sticker'];
   const picture: SharePicture = prefs.picture && pictures.includes(prefs.picture) ? prefs.picture : pictures[0];
   const size: ShareSize = prefs.size ?? 'story';
@@ -129,7 +132,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   // What the 3D picture needs right now.
   const mode: StillMode | null = !HAS_3D || !kennel ? null : picture === 'track' ? 'track' : picture === 'route' ? 'route' : picture === 'sticker' ? 'sticker' : 'hound';
   const stillKey = mode ? `${mode}|${mode === 'track' || mode === 'route' ? `${sky}|${precip ?? ''}` : ''}` : null;
-  const route = useMemo(() => (hasRoute ? flatRoute(trimRoute(r.points)) : []), [r.points, hasRoute]);
+  const route = useMemo(() => (hasRoute ? flatRoute(trimmed) : []), [trimmed, hasRoute]);
   const lap = ((r.distanceMi * 1609.344) / 400) % 1 || 1;
   if (stillKey && stills[stillKey] === undefined && !Still3D) Still3D = require('./TrackStill3D').TrackStill3D as React.ComponentType<TrackStill3DProps>;
   const StillView = Still3D;
@@ -172,7 +175,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
     <Image source={{ uri: still }} style={mode === 'hound' ? { width: CORNER, height: CORNER } : { width: ART_W, height: '100%' }} resizeMode={mode === 'hound' || mode === 'sticker' ? 'contain' : 'cover'} />
   ) : drawing ? null : picture === 'route' ? (
     <View style={{ width: ART_W - 44, alignSelf: 'center' }}>
-      <RouteMap points={trimRoute(r.points)} height={size === 'story' ? 300 : size === 'post' ? 180 : 140} drawing finish={hound2D(40)} />
+      <RouteMap points={trimmed} height={size === 'story' ? 300 : size === 'post' ? 180 : 140} drawing finish={hound2D(40)} />
     </View>
   ) : (
     hound2D(picture === 'photo' ? 100 : size === 'story' ? 240 : 150)

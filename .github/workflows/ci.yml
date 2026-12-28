@@ -28,6 +28,8 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit -p .
+      - name: Pure logic checks
+        run: node --experimental-strip-types --test src/workoutShare/*.test.mjs
 
   functions:
     name: Edge functions typecheck
