@@ -187,6 +187,23 @@ export function totalMiles(q: { quantity: number; unit: string } | undefined | n
 // own recordings (HoundRecordedOn, WorkoutRecorder.swift), since Health may
 // name the source plain "Hound", the same as the phone's recordings (Steve,
 // Dec 2026: Fitness showed his Watch walk's source as "Hound").
+// A workout's pauses from Health's events: pause or motion paused, until
+// the next resume or motion resumed (or the end).
+function pausesOf(events: readonly { type: number; startDate: Date }[] | undefined, end: Date): { start: Date; end: Date }[] {
+  const out: { start: Date; end: Date }[] = [];
+  let from: Date | null = null;
+  for (const e of [...(events ?? [])].sort((a, b) => a.startDate.getTime() - b.startDate.getTime())) {
+    if (e.type === 1 || e.type === 5) {
+      if (!from) from = e.startDate;
+    } else if ((e.type === 2 || e.type === 6) && from) {
+      if (e.startDate > from) out.push({ start: from, end: e.startDate });
+      from = null;
+    }
+  }
+  if (from && end > from) out.push({ start: from, end });
+  return out;
+}
+
 function workoutApp(w: { metadata?: unknown; sourceRevision?: { source?: { name?: string; bundleIdentifier?: string } } }): string | undefined {
   const meta = (w.metadata ?? {}) as Record<string, unknown>;
   if (meta.HoundRecordedOn === 'watch') return HOUND_WATCH_APP;
@@ -440,6 +457,7 @@ export const iosHealthProvider: HealthProvider = {
           when: w.startDate,
           source: 'Apple Health',
           endedAt: w.endDate,
+          paused: pausesOf(w.events, w.endDate),
           app: workoutApp(w),
           copies: copies.map((c) => ({
             id: c.uuid,
