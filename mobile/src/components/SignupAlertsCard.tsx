@@ -73,7 +73,7 @@ export function SignupAlertsCard() {
         <BellRingingIcon size={18} color={colors.accent} />
       </View>
       <Text style={styles.footNote}>
-        Get a push when someone new joins Hound. Tapping one opens that person&rsquo;s page here.
+        Get a push when someone new joins Hound or Hound Legends: it says which once they open it, and launch-week rushes come as one. Tapping one opens that person&rsquo;s page here.
       </Text>
       {prefs && (
         <View style={{ gap: 12 }}>
@@ -83,6 +83,22 @@ export function SignupAlertsCard() {
             value={prefs.instant}
             onChange={(v) => update({ ...prefs, instant: v })}
           />
+          {prefs.instant && prefs.hound !== null && prefs.legends !== null && (
+            <>
+              <ToggleRow
+                label="Joined in Hound"
+                note={prefs.hound ? 'On' : 'Off'}
+                value={prefs.hound}
+                onChange={(v) => update({ ...prefs, hound: v })}
+              />
+              <ToggleRow
+                label="Joined in Hound Legends"
+                note={prefs.legends ? 'On' : 'Off'}
+                value={prefs.legends}
+                onChange={(v) => update({ ...prefs, legends: v })}
+              />
+            </>
+          )}
           <ToggleRow
             label="Daily summary"
             note={prefs.digest ? 'Around 9am PT' : 'Off'}

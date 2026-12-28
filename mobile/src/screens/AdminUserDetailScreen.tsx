@@ -19,6 +19,7 @@ import { blockDogUploads } from '../dogPhotos/dogPhotos';
 import { banUser, deleteUser, getMemberItems, getUserOverview, giveItems, isBanned, takeItems, unbanUser, type AdminUserOverview, getUserStepsRecent, type UserStepsRecent } from '../admin/adminApi';
 import { PORCH_ITEMS, PORCH_UNLOCK } from '../kennel/yardItems';
 import { buildLabel, getUserApp, SOURCE_NAME, updateLabel, type ReportedApp } from '../admin/appVersions';
+import { getJoinedApp, type JoinedApp } from '../admin/signupAlerts';
 import { getUserPushReach, REACH_LABEL, REACH_NOTE, type PushReach } from '../admin/pushReach';
 import { HistoryCard } from '../move/HistoryCard';
 import { TestAccountSwitch } from '../components/TestAccountsAdminCard';
@@ -122,6 +123,11 @@ export function AdminUserDetailScreen({
   const [app, setApp] = useState<ReportedApp | null>(null);
   useEffect(() => {
     getUserApp(userId).then(setApp);
+  }, [userId]);
+  // Which app they joined in (0521).
+  const [joined, setJoined] = useState<{ app: JoinedApp; both: boolean } | null>(null);
+  useEffect(() => {
+    getJoinedApp(userId).then(setJoined);
   }, [userId]);
   // Whether a push can reach them (0081).
   const [push, setPush] = useState<PushReach | null>(null);
@@ -255,6 +261,12 @@ export function AdminUserDetailScreen({
             </Text>
             {banned && <Text style={styles.bannedBadge}>Banned</Text>}
             {isTest && <Text style={styles.bannedBadge}>Test account</Text>}
+            {joined?.app && (
+              <Text style={styles.appTag}>
+                {joined.app === 'legends' ? 'Joined in Hound Legends' : 'Joined in Hound'}
+                {joined.both ? ' · uses both' : ''}
+              </Text>
+            )}
           </View>
         </View>
 
@@ -441,6 +453,7 @@ function makeStyles(colors: Palette) {
     statValue: { fontFamily: font.heading, fontSize: 22, color: colors.text },
     footNote: { fontSize: 12.5, color: withAlpha(colors.text, 0.6) },
     bannedBadge: { fontSize: 11, fontFamily: font.heading, color: colors.amber, marginTop: 2 },
+    appTag: { fontSize: 11, fontFamily: font.heading, color: colors.accent, marginTop: 2 },
     errorNote: { fontSize: 12.5, color: colors.amber },
     deleteRow: {
       flexDirection: 'row',
