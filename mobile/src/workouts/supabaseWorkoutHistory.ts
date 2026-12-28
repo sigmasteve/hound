@@ -93,7 +93,8 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
     const walkSpm = scoring && (readings.length > 0 || latest) ? await walkStepsPerMinute(client) : 60;
     for (const w of recent) {
       const e: Extra = {};
-      const n = await phoneStepsBetween(health, w.when, new Date(w.when.getTime() + w.durationMin! * 60000));
+      const end = w.endedAt && w.endedAt.getTime() > w.when.getTime() ? w.endedAt : new Date(w.when.getTime() + w.durationMin! * 60000);
+      const n = await phoneStepsBetween(health, w.when, end);
       if (n !== null) e.steps_during = n;
       const rest = wantsEffort(w) ? (readings.length > 0 ? restingFor(readings, w.when.getTime()) : latest) : null;
       if (rest && wantsEffort(w)) {

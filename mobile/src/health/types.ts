@@ -56,6 +56,10 @@ export interface WorkoutSample {
   // "missing means missing, not zero" convention distanceMi/avgHeartRate
   // already use.
   durationMin?: number;
+  // When it ended (iPhone). A paused workout ends later than its start plus
+  // durationMin, which leaves the pauses out: a Watch walk of 3:59 over 8
+  // minutes read only its first 4 minutes' steps (47 for 0.11 mi; Dec 2026).
+  endedAt?: Date;
   // The app that recorded it (Peloton, WHOOP, Strava), from Health (0293).
   app?: string;
   // Other apps' copies of the same session, left out of everything on
