@@ -17,7 +17,12 @@ export const VIDEO_FRAMES = VIDEO_FPS * VIDEO_SECONDS;
 
 export const RUN_FROM = 1.2;
 export const RUN_TO = 12.5;
-export const END_FADE_FROM = 12.3;
+// The counting numbers fade out completely before the card's numbers come in,
+// so the two never show on top of each other (Dec 2026, the first video from a
+// phone: the running 2.09 ghosted behind the card's 2.1).
+export const COUNT_OUT_FROM = 11.9;
+export const COUNT_OUT_TO = 12.4;
+export const END_FADE_FROM = 12.4;
 export const END_FADE_TO = 13.1;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -47,7 +52,7 @@ export function countShare(t: number): number {
 
 // The counting numbers' opacity, and the card's numbers' that replace them.
 export function countAlpha(t: number): number {
-  return 1 - smooth((t - END_FADE_FROM) / (END_FADE_TO - END_FADE_FROM));
+  return 1 - smooth((t - COUNT_OUT_FROM) / (COUNT_OUT_TO - COUNT_OUT_FROM));
 }
 export function endAlpha(t: number): number {
   return smooth((t - END_FADE_FROM) / (END_FADE_TO - END_FADE_FROM));

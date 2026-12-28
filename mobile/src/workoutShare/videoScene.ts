@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { disposeTree } from '../three/hound3d';
 import { addTrack, HALF, hound, LANE1, lights, precipitation, skyDome, SKY, trackAt, type SceneOpts } from './trackScene';
 import { RUN_FROM, RUN_TO, runPace, runShare, smooth } from './videoTimeline';
+import { routeAt, routeSlice, SPAN, videoRoute, type VideoRoute } from './videoRoute';
 
 // The workout share video's 3D world (Steve, Dec 2026; the night sample he
 // liked, WS6): your hound in its Kennel look running lane 1 of the share
@@ -9,6 +10,10 @@ import { RUN_FROM, RUN_TO, runPace, runShare, smooth } from './videoTimeline';
 // a low stand, in the run's own sky (or the one picked), rain or snow falling
 // when it really did. frame(t) poses everything for second t of the video;
 // nothing depends on the frame before, so any frame can be drawn on its own.
+// With the Route picture (Steve, Dec 2026: "have my Hound run the purple
+// line") the hound runs the walk's own trimmed route instead, the whole line
+// faint ahead of it and lavender behind, on open ground with trees
+// (videoRoute.ts makes the path).
 // Plain three.js, behind HAS_3D (TrackVideo3D's lazy require).
 
 export interface VideoScene {
@@ -27,26 +32,222 @@ const TRAVEL = 1.25;
 const CHASE_BACK = 20;
 const CHASE_OUT = 40;
 const CHASE_UP = 15;
-const END_OUT = 80;
-const END_UP = 75;
-const END_IN = 10;
-const END_LOOK_Y = -40;
+const END_BACK = 14;
+const END_OUT = 34;
+const END_UP = 14;
+// The front shot partway through: ahead of the hound, low, its face to us.
+const FRONT_AHEAD = 30;
+const FRONT_SIDE = 9;
+const FRONT_UP = 5;
+const FRONT_IN = 5.0;
+const FRONT_OUT = 8.6;
+// The picture slides down (a lens shift) while it runs and at the end, so
+// the hound sits in the top half, clear of the numbers over the bottom
+// (Dec 2026, the first video from a phone: the MILES covered its legs).
+const SHIFT = 0.19;
+// After it stops: two hops, a spin on the first (seconds after RUN_TO).
+const PARTY_FROM = 0.25;
+const HOP_S = 0.75;
+const HOP_M = 2.6;
 const HOUND_SCALE = 4;
+// Trees stand at least this far from the route, so the chase and front
+// cameras (40 m out and 30 m ahead) never end up inside one.
+const TREE_CLEAR = 55;
 
 export function buildVideoScene(o: SceneOpts, w: number, h: number): VideoScene {
   const s = new THREE.Scene();
   const wet = o.precip != null;
   lights(s, o.sky, wet);
   s.add(skyDome(o.sky));
-  addTrack(s, o, true);
+  const vr = o.mode === 'route' ? videoRoute(o.route) : null;
+  if (vr) addRouteWorld(s, o, vr);
+  else addTrackWorld(s, o);
   // The ground past the apron, so a high camera never sees under the world.
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(420, 48), new THREE.MeshStandardMaterial({ color: o.precip === 'snow' ? '#cfd6dc' : SKY[o.sky].ground, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(vr ? 900 : 420, 48), new THREE.MeshStandardMaterial({ color: o.precip === 'snow' ? '#cfd6dc' : SKY[o.sky].ground, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.05;
   ground.receiveShadow = true;
   s.add(ground);
-  if (o.sky === 'night') s.fog = new THREE.Fog(SKY.night.top, 330, 900);
+  if (o.sky === 'night') s.fog = vr ? new THREE.Fog(SKY.night.top, 700, 1500) : new THREE.Fog(SKY.night.top, 330, 900);
 
+  // Rain or snow: two sheets, one above the other, falling and wrapping.
+  const SPAN = 140;
+  const fall: THREE.Object3D[] = [];
+  for (let i = 0; i < 2; i++) {
+    const fx = precipitation(o.precip, new THREE.Vector3(0, 0, 0), SPAN);
+    if (fx) {
+      s.add(fx);
+      fall.push(fx);
+    }
+  }
+  const fallH = SPAN * 0.5;
+  const fallSpeed = o.precip === 'snow' ? 6 : 38;
+
+  const hd = hound(o);
+  hd.g.scale.setScalar(HOUND_SCALE);
+  s.add(hd.g);
+  const cam = new THREE.PerspectiveCamera(40, w / h, 1, 2000);
+  let trailMesh: THREE.Mesh | null = null;
+  const trailM = new THREE.MeshStandardMaterial({ color: '#9d8ff0', emissive: '#6f5fd0', emissiveIntensity: o.sky === 'night' ? 0.9 : 0.6 });
+
+  const over = new THREE.Vector3(150, 215, 0);
+  const overLook = new THREE.Vector3(-10, 0, 0);
+  const chase = new THREE.Vector3();
+  const chaseLook = new THREE.Vector3();
+  const endCam = new THREE.Vector3();
+  const look = new THREE.Vector3();
+
+  // Where the hound is at second t: round the track, or along the route.
+  const at = (t: number) => {
+    const e = runShare(t);
+    if (vr) {
+      const d = vr.from + e * (vr.length - vr.from);
+      return { d, u: 0, p: routeAt(vr, d, 4), cam: routeAt(vr, d, 18) };
+    }
+    const u = START + e * TRAVEL;
+    const p = trackAt(u, LANE1);
+    return { d: 0, u, p, cam: p };
+  };
+  const routeFit = vr ? fitRoute(vr, cam.fov, w / h) : null;
+
+  const capG = new THREE.SphereGeometry(vr ? 1.3 : 0.7, 12, 8);
+  const caps = [new THREE.Mesh(capG, trailM), new THREE.Mesh(capG, trailM)];
+  caps.forEach((c) => s.add(c));
+  const capAt = (i: number, v: THREE.Vector3) => {
+    caps[i].position.copy(v);
+    caps[i].visible = true;
+  };
+  const endLook = new THREE.Vector3();
+  const front = new THREE.Vector3();
+  const frontLook = new THREE.Vector3();
+
+  const frame = (t: number) => {
+    const { d, u, p, cam: ch } = at(t);
+    // Once it's stopped, a little party: two hops, spinning round on the first.
+    const pt = t - RUN_TO - PARTY_FROM;
+    const hop = pt > 0 && pt < HOP_S * 2 ? Math.abs(Math.sin((pt / HOP_S) * Math.PI)) * HOP_M : 0;
+    const spin = pt > 0 ? smooth(pt / HOP_S) * Math.PI * 2 : 0;
+    hd.g.position.set(p.x, 0.05 + hop, p.z);
+    hd.g.rotation.y = p.a + spin;
+
+    // A gallop while running; standing, a wagging tail.
+    const pace = runPace(t);
+    const ph = (t - RUN_FROM) * 14 * (0.3 + 0.7 * pace);
+    const swing = pace > 0 ? 1 : 0;
+    hd.legs[0].rotation.x = Math.sin(ph) * 0.7 * swing;
+    hd.legs[1].rotation.x = Math.sin(ph + 0.6) * 0.7 * swing;
+    hd.legs[2].rotation.x = -Math.sin(ph) * 0.6 * swing;
+    hd.legs[3].rotation.x = -Math.sin(ph + 0.6) * 0.6 * swing;
+    hd.rig.position.y = Math.abs(Math.sin(ph)) * 0.08 * swing;
+    hd.rig.rotation.x = 0.06 * swing + (hop > 0 ? -0.25 : 0);
+    if (hop > 0) {
+      // Legs tucked in the air.
+      hd.legs[0].rotation.x = -0.9;
+      hd.legs[1].rotation.x = -0.9;
+      hd.legs[2].rotation.x = 0.8;
+      hd.legs[3].rotation.x = 0.8;
+    }
+    hd.tail.rotation.z = Math.sin(t * (swing ? 7 : 18)) * (swing ? 0.4 : 0.7);
+
+    // The trail: from the start to just behind the hound, a lap at most.
+    if (trailMesh) {
+      s.remove(trailMesh);
+      trailMesh.geometry.dispose();
+      trailMesh = null;
+    }
+    // Right up to the hound (a gap showed under it once it stopped), with a
+    // round cap on each end rather than the tube's open, stepped edge.
+    caps[0].visible = false;
+    caps[1].visible = false;
+    if (vr) {
+      const pts = routeSlice(vr, vr.from, d).map((q) => new THREE.Vector3(q.x, 0.2, q.z));
+      if (pts.length >= 2) {
+        trailMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.min(1000, pts.length * 2), 1.3, 8), trailM);
+        s.add(trailMesh);
+        capAt(0, pts[0]);
+        capAt(1, pts[pts.length - 1]);
+      }
+    }
+    const from = Math.max(START, u - 0.999);
+    const to = u;
+    if (!vr && to - from > 0.004) {
+      const n = Math.max(4, Math.ceil((to - from) * 200));
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= n; i++) {
+        const q = trackAt(from + ((to - from) * i) / n, LANE1);
+        pts.push(new THREE.Vector3(q.x, 0.12, q.z));
+      }
+      trailMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, 0.7, 8), trailM);
+      s.add(trailMesh);
+      capAt(0, pts[0]);
+      capAt(1, pts[pts.length - 1]);
+    }
+
+    // The camera: the whole stadium (or route) from above at the start, a
+    // chase from the side while it runs, a low shot from in front partway
+    // (its face; Dec 2026: the chase alone hardly changed), and at the end in
+    // close from behind and to the side for its hops. Off to the side is the
+    // outside of the bend on the track, the hound's right on a route (its
+    // heading looked at over 36 m, so the camera swings gently).
+    const fx = Math.sin(ch.a);
+    const fz = Math.cos(ch.a);
+    let ox: number;
+    let oz: number;
+    if (vr) {
+      ox = -fz;
+      oz = fx;
+    } else {
+      const cx = p.x - Math.max(-HALF, Math.min(HALF, p.x));
+      const ol = Math.hypot(cx, p.z) || 1;
+      ox = cx / ol;
+      oz = p.z / ol;
+    }
+    chase.set(p.x - fx * CHASE_BACK + ox * CHASE_OUT, CHASE_UP, p.z - fz * CHASE_BACK + oz * CHASE_OUT);
+    chaseLook.set(p.x, 2.5, p.z);
+    const hx = Math.sin(p.a);
+    const hz = Math.cos(p.a);
+    front.set(p.x + hx * FRONT_AHEAD + ox * FRONT_SIDE, FRONT_UP, p.z + hz * FRONT_AHEAD + oz * FRONT_SIDE);
+    frontLook.set(p.x, 3, p.z);
+    endCam.set(p.x - hx * END_BACK + ox * END_OUT, END_UP, p.z - hz * END_BACK + oz * END_OUT);
+    if (routeFit) {
+      over.copy(routeFit.pos);
+      overLook.copy(routeFit.look);
+    }
+    const into = smooth((t - RUN_FROM) / 1.8);
+    const toFront = smooth((t - FRONT_IN) / 1.0) * (1 - smooth((t - FRONT_OUT) / 1.0));
+    const outof = smooth((t - RUN_TO + 0.8) / 2.0);
+    cam.position.copy(over).lerp(chase, into).lerp(front, toFront).lerp(endCam, outof);
+    endLook.set(p.x, 5, p.z);
+    look.copy(overLook).lerp(chaseLook, into).lerp(frontLook, toFront).lerp(endLook, outof);
+    cam.lookAt(look);
+    const shift = SHIFT * Math.max(into, outof);
+    cam.setViewOffset(w, h, 0, shift * h, w, h);
+
+    for (let i = 0; i < fall.length; i++) {
+      const y = -((t * fallSpeed) % fallH) + i * fallH;
+      fall[i].position.set(vr ? p.x : p.x * 0.6, y, vr ? p.z : p.z * 0.6);
+    }
+  };
+
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+  frame(0);
+  return {
+    scene: s,
+    camera: cam,
+    frame,
+    dispose: () => {
+      disposeTree(s);
+      trailM.dispose();
+      capG.dispose();
+    },
+  };
+}
+
+// The track's floodlights at the corners, their heads lit at night, and a low
+// stand of seats behind the far straight.
+function addTrackWorld(s: THREE.Scene, o: SceneOpts) {
+  addTrack(s, o, true);
   // Floodlights at the corners, their heads lit at night, and a low stand of
   // seats behind the far straight.
   const poleM = new THREE.MeshStandardMaterial({ color: '#555b70' });
@@ -70,107 +271,69 @@ export function buildVideoScene(o: SceneOpts, w: number, h: number): VideoScene 
   stand.receiveShadow = true;
   s.add(stand);
 
-  // Rain or snow: two sheets, one above the other, falling and wrapping.
-  const SPAN = 140;
-  const fall: THREE.Object3D[] = [];
-  for (let i = 0; i < 2; i++) {
-    const fx = precipitation(o.precip, new THREE.Vector3(0, 0, 0), SPAN);
-    if (fx) {
-      s.add(fx);
-      fall.push(fx);
-    }
+}
+
+// The route's world: the whole line faint, and trees scattered round it (never
+// on it), so the ground moves past as the camera follows.
+function addRouteWorld(s: THREE.Scene, o: SceneOpts, vr: VideoRoute) {
+  const pts = routeSlice(vr, 0, vr.length, 1500).map((q) => new THREE.Vector3(q.x, 0.08, q.z));
+  s.add(
+    new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.min(3000, pts.length * 2), vr.laps > 2.5 ? 0.6 : 1.1, 6),
+      new THREE.MeshStandardMaterial({ color: '#d6d0fa', emissive: '#6f63b8', emissiveIntensity: o.sky === 'night' ? 0.7 : 0.25, roughness: 0.9 }),
+    ),
+  );
+  if (o.precip === 'snow') return addTrees(s, vr, '#e9eef2');
+  addTrees(s, vr, o.sky === 'night' ? '#244a35' : '#2f6b3f');
+}
+
+function addTrees(s: THREE.Scene, vr: VideoRoute, leaf: string) {
+  // A fixed generator, so the same route always gets the same trees.
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const near = vr.pts.filter((_, i) => i % 3 === 0);
+  const spots: { x: number; z: number; k: number }[] = [];
+  const R = SPAN * 1.6;
+  for (let i = 0; i < 2000 && spots.length < 260; i++) {
+    const x = (rnd() * 2 - 1) * R;
+    const z = (rnd() * 2 - 1) * R;
+    if (near.some((q) => Math.abs(q.x - x) < TREE_CLEAR && Math.abs(q.z - z) < TREE_CLEAR)) continue;
+    spots.push({ x, z, k: 0.7 + rnd() * 0.8 });
   }
-  const fallH = SPAN * 0.5;
-  const fallSpeed = o.precip === 'snow' ? 6 : 38;
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 6), new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 1 }), spots.length);
+  const top = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 7, 7), new THREE.MeshStandardMaterial({ color: leaf, roughness: 1 }), spots.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  spots.forEach((p, i) => {
+    m.compose(new THREE.Vector3(p.x, 1.5 * p.k, p.z), q, new THREE.Vector3(p.k, p.k, p.k));
+    trunk.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(p.x, 6 * p.k, p.z), q, new THREE.Vector3(p.k, p.k, p.k));
+    top.setMatrixAt(i, m);
+  });
+  trunk.castShadow = true;
+  top.castShadow = true;
+  s.add(trunk, top);
+}
 
-  const hd = hound(o);
-  hd.g.scale.setScalar(HOUND_SCALE);
-  s.add(hd.g);
-  const cam = new THREE.PerspectiveCamera(40, w / h, 1, 1200);
-  let trailMesh: THREE.Mesh | null = null;
-  const trailM = new THREE.MeshStandardMaterial({ color: '#9d8ff0', emissive: '#6f5fd0', emissiveIntensity: o.sky === 'night' ? 0.9 : 0.6 });
-
-  const over = new THREE.Vector3(150, 215, 0);
-  const overLook = new THREE.Vector3(-10, 0, 0);
-  const chase = new THREE.Vector3();
-  const chaseLook = new THREE.Vector3();
-  const endCam = new THREE.Vector3();
-  const endLook = new THREE.Vector3();
-  const look = new THREE.Vector3();
-
-  const frame = (t: number) => {
-    const e = runShare(t);
-    const u = START + e * TRAVEL;
-    const p = trackAt(u, LANE1);
-    hd.g.position.set(p.x, 0.05, p.z);
-    hd.g.rotation.y = p.a;
-
-    // A gallop while running; standing, a wagging tail.
-    const pace = runPace(t);
-    const ph = (t - RUN_FROM) * 14 * (0.3 + 0.7 * pace);
-    const swing = pace > 0 ? 1 : 0;
-    hd.legs[0].rotation.x = Math.sin(ph) * 0.7 * swing;
-    hd.legs[1].rotation.x = Math.sin(ph + 0.6) * 0.7 * swing;
-    hd.legs[2].rotation.x = -Math.sin(ph) * 0.6 * swing;
-    hd.legs[3].rotation.x = -Math.sin(ph + 0.6) * 0.6 * swing;
-    hd.rig.position.y = Math.abs(Math.sin(ph)) * 0.08 * swing;
-    hd.rig.rotation.x = 0.06 * swing;
-    hd.tail.rotation.z = Math.sin(t * (swing ? 7 : 14)) * (swing ? 0.4 : 0.6);
-
-    // The trail: from the start to just behind the hound, a lap at most.
-    if (trailMesh) {
-      s.remove(trailMesh);
-      trailMesh.geometry.dispose();
-      trailMesh = null;
-    }
-    const from = Math.max(START, u - 0.999);
-    const to = u - 0.006;
-    if (to - from > 0.004) {
-      const n = Math.max(4, Math.ceil((to - from) * 200));
-      const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= n; i++) {
-        const q = trackAt(from + ((to - from) * i) / n, LANE1);
-        pts.push(new THREE.Vector3(q.x, 0.12, q.z));
-      }
-      trailMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, 0.7, 8), trailM);
-      s.add(trailMesh);
-    }
-
-    // The camera: the whole stadium from above at the start, a chase from
-    // the outside of the bend while it runs, and at the end up high on the
-    // outside with the hound in the top half, over the card's numbers.
-    const fx = Math.sin(p.a);
-    const fz = Math.cos(p.a);
-    const cx = p.x - Math.max(-HALF, Math.min(HALF, p.x));
-    const ol = Math.hypot(cx, p.z) || 1;
-    const ox = cx / ol;
-    const oz = p.z / ol;
-    chase.set(p.x - fx * CHASE_BACK + ox * CHASE_OUT, CHASE_UP, p.z - fz * CHASE_BACK + oz * CHASE_OUT);
-    chaseLook.set(p.x + fx * 5, 9, p.z + fz * 5);
-    endCam.set(p.x - fx * 8 + ox * END_OUT, END_UP, p.z - fz * 8 + oz * END_OUT);
-    endLook.set(p.x - ox * END_IN, END_LOOK_Y, p.z - oz * END_IN);
-    const into = smooth((t - RUN_FROM) / 1.8);
-    const outof = smooth((t - RUN_TO + 0.8) / 2.2);
-    cam.position.copy(over).lerp(chase, into).lerp(endCam, outof);
-    look.copy(overLook).lerp(chaseLook, into).lerp(endLook, outof);
-    cam.lookAt(look);
-
-    for (let i = 0; i < fall.length; i++) {
-      const y = -((t * fallSpeed) % fallH) + i * fallH;
-      fall[i].position.set(p.x * 0.6, y, p.z * 0.6);
-    }
-  };
-
-  cam.aspect = w / h;
-  cam.updateProjectionMatrix();
-  frame(0);
-  return {
-    scene: s,
-    camera: cam,
-    frame,
-    dispose: () => {
-      disposeTree(s);
-      trailM.dispose();
-    },
-  };
+// The opening shot: high over the route, back far enough that all of it fits.
+function fitRoute(vr: VideoRoute, fov: number, aspect: number): { pos: THREE.Vector3; look: THREE.Vector3 } {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  for (const p of vr.pts) {
+    x0 = Math.min(x0, p.x);
+    x1 = Math.max(x1, p.x);
+    z0 = Math.min(z0, p.z);
+    z1 = Math.max(z1, p.z);
+  }
+  const half = Math.max((x1 - x0) / 2, ((z1 - z0) / 2) * aspect) * 1.25;
+  const hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect);
+  const dist = half / Math.tan(hHalf);
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  return { pos: new THREE.Vector3(cx, dist * 0.9, cz + dist * 0.45), look: new THREE.Vector3(cx, 0, cz + 6) };
 }

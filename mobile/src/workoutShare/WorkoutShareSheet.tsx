@@ -38,7 +38,9 @@ import type { StillMode } from './trackScene';
 // weather, or Dawn / Day / Night), the size, and the four numbers on it. The
 // picks are kept on the phone. Video (iPhone 1.4.1 on, where the encoder
 // module is there) makes a 15 s story of your hound running the track while
-// the miles and the time count up, ending on the card's numbers.
+// the miles and the time count up, ending on the card's numbers; with the
+// Route picture it runs your own route, trimmed the same way (Steve, Dec
+// 2026: "have my Hound run the purple line").
 
 const PREFS_KEY = 'hound.workoutShare.prefs';
 interface Prefs {
@@ -246,6 +248,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   // The video: the two see-through layers first, then the frames.
   const videoOk = Platform.OS === 'ios' && HAS_3D && !!kennel && canMakeVideo();
   const unitLabel = u === 'km' ? 'KILOMETERS' : 'MILES';
+  const videoMode: StillMode = picture === 'route' && route.length >= 2 ? 'route' : 'track';
   const videoNote = (ok: boolean) =>
     noteWorkoutVideo({ sessionId: r.id, sky: skyPick, shown: sky, weather: precip, metrics: shown, ok, ms: Date.now() - madeFrom.current });
   const makeVideo = () => {
@@ -379,7 +382,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
             ) : null}
             {videoOk ? (
               <Button
-                label="Video"
+                label={videoMode === 'route' ? 'Route video' : 'Video'}
                 variant="ghost"
                 disabled={busy != null || making != null}
                 icon={<FilmStripIcon size={16} color={colors.accent} />}
@@ -425,7 +428,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
         {making?.stage === 'frames' && kennel && Video3D ? (
           <View style={styles.offstage} pointerEvents="none">
             <Video3D
-              opts={{ mode: 'track', sky, precip, look: houndLookOf(kennel), outfit: outfitOf(kennel), lap, route: [] }}
+              opts={{ mode: videoMode, sky, precip, look: houndLookOf(kennel), outfit: outfitOf(kennel), lap, route: videoMode === 'route' ? route : [] }}
               base={making.base}
               end={making.end}
               total={toUnit(r.distanceMi, u)}
