@@ -49,8 +49,13 @@ const FRONT_SHIFT_LESS = 0.06;
 // After it stops: two hops, a spin on the first (seconds after RUN_TO).
 const PARTY_FROM = 0.25;
 const HOP_S = 0.75;
-const HOP_M = 2.6;
+// Low enough that a tall hat stays under the brand line at the top.
+const HOP_M = 1.5;
 const HOUND_SCALE = 4;
+// A route's open field at dawn, greener and lighter than the track's infield.
+const DAWN_FIELD = '#6d9a5f';
+// And at night, moonlit: the track's dark blue infield read as black.
+const NIGHT_FIELD = '#2f3b55';
 // Trees stand at least this far from the route, so the chase and front
 // cameras (40 m out and 30 m ahead) never end up inside one.
 const TREE_CLEAR = 55;
@@ -59,12 +64,15 @@ export function buildVideoScene(o: SceneOpts, w: number, h: number): VideoScene 
   const s = new THREE.Scene();
   const wet = o.precip != null;
   lights(s, o.sky, wet);
+  // Dawn's sun is low, so the open ground and trees went dark olive on a
+  // phone (Dec 2026, the first route video): a warm fill lifts them.
+  if (o.sky === 'dawn') s.add(new THREE.HemisphereLight('#ffe0c4', '#6d5c4a', wet ? 0.45 : 0.6));
   s.add(skyDome(o.sky));
   const vr = o.mode === 'route' ? videoRoute(o.route) : null;
   if (vr) addRouteWorld(s, o, vr);
   else addTrackWorld(s, o);
   // The ground past the apron, so a high camera never sees under the world.
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(vr ? 900 : 420, 48), new THREE.MeshStandardMaterial({ color: o.precip === 'snow' ? '#cfd6dc' : SKY[o.sky].ground, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(vr ? 900 : 420, 48), new THREE.MeshStandardMaterial({ color: o.precip === 'snow' ? '#cfd6dc' : vr && o.sky === 'dawn' ? DAWN_FIELD : vr && o.sky === 'night' ? NIGHT_FIELD : SKY[o.sky].ground, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.05;
   ground.receiveShadow = true;
@@ -121,6 +129,7 @@ export function buildVideoScene(o: SceneOpts, w: number, h: number): VideoScene 
   const endLook = new THREE.Vector3();
   const front = new THREE.Vector3();
   const frontLook = new THREE.Vector3();
+  const mid = new THREE.Vector3();
 
   const frame = (t: number) => {
     const { d, u, p, cam: ch } = at(t);
@@ -217,7 +226,11 @@ export function buildVideoScene(o: SceneOpts, w: number, h: number): VideoScene 
     const into = smooth((t - RUN_FROM) / 1.8);
     const toFront = smooth((t - FRONT_IN) / 1.0) * (1 - smooth((t - FRONT_OUT) / 1.0));
     const outof = smooth((t - RUN_TO + 0.8) / 2.0);
-    cam.position.copy(over).lerp(chase, into).lerp(front, toFront).lerp(endCam, outof);
+    // Into the front shot the camera swings round the hound at its distance
+    // rather than cutting across, which passed close enough for the head to
+    // reach the brand line (Dec 2026, the first route video, at 5 s).
+    orbit(chase, front, p.x, p.z, toFront, mid);
+    cam.position.copy(over).lerp(mid, into).lerp(endCam, outof);
     endLook.set(p.x, 5, p.z);
     look.copy(overLook).lerp(chaseLook, into).lerp(frontLook, toFront).lerp(endLook, outof);
     cam.lookAt(look);
@@ -275,6 +288,18 @@ function addTrackWorld(s: THREE.Scene, o: SceneOpts) {
 
 }
 
+// From a to b round (cx, cz): the angle, the distance and the height each
+// eased on their own, the angle the short way round.
+function orbit(a: THREE.Vector3, b: THREE.Vector3, cx: number, cz: number, k: number, out: THREE.Vector3) {
+  const aa = Math.atan2(a.z - cz, a.x - cx);
+  let ba = Math.atan2(b.z - cz, b.x - cx);
+  if (ba - aa > Math.PI) ba -= 2 * Math.PI;
+  else if (aa - ba > Math.PI) ba += 2 * Math.PI;
+  const ang = aa + (ba - aa) * k;
+  const r = Math.hypot(a.x - cx, a.z - cz) * (1 - k) + Math.hypot(b.x - cx, b.z - cz) * k;
+  out.set(cx + Math.cos(ang) * r, a.y + (b.y - a.y) * k, cz + Math.sin(ang) * r);
+}
+
 // The route's world: the whole line faint, and trees scattered round it (never
 // on it), so the ground moves past as the camera follows.
 function addRouteWorld(s: THREE.Scene, o: SceneOpts, vr: VideoRoute) {
@@ -286,7 +311,7 @@ function addRouteWorld(s: THREE.Scene, o: SceneOpts, vr: VideoRoute) {
     ),
   );
   if (o.precip === 'snow') return addTrees(s, vr, '#e9eef2');
-  addTrees(s, vr, o.sky === 'night' ? '#244a35' : '#2f6b3f');
+  addTrees(s, vr, o.sky === 'night' ? '#244a35' : o.sky === 'dawn' ? '#3f8a4c' : '#2f6b3f');
 }
 
 function addTrees(s: THREE.Scene, vr: VideoRoute, leaf: string) {

@@ -2940,7 +2940,11 @@ Friends" and the paw H, never a QR code or store links.
   with trees kept 55 m off it. Both: the hound framed above the numbers (a lens
   shift), a low front shot partway, two hops and a spin at the end, and the
   running count gone before the card's numbers come in (the first phone video,
-  Dec 2026). The timeline is
+  Dec 2026). Into and out of the front shot the camera swings round the hound
+  at its distance (`orbit`), and the hops are low, so the head, hat and all,
+  never reaches the brand line (the first route video, Dec 2026: it did at 5 s
+  and 9 s); a route's field is lighter at dawn and moonlit at night
+  (`DAWN_FIELD`, `NIGHT_FIELD`, a warm fill at dawn). The timeline is
   `videoTimeline.ts`, the world `videoScene.ts` (`frame(t)` draws any second on
   its own), drawn out of sight by `TrackVideo3D` (each frame a JPEG from
   takeSnapshotAsync) and put together by Hound's own Expo module
