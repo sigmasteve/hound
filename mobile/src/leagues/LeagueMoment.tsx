@@ -17,6 +17,7 @@ export function momentTitle(m: Moment): string {
   const next = tierOf(m.nextTier).name;
   if (m.result === 'up') return `You're moving up to ${next}`;
   if (m.result === 'down') return `${next} next week`;
+  if (m.held) return `You earned ${tierOf(m.tier + 1).name}`;
   return `You're staying in ${next}`;
 }
 
@@ -25,6 +26,8 @@ export function momentLine(m: Moment): string {
   if (m.total <= 0) return `No Move points in ${was} last week. A new week, a new league.`;
   const base = `${ordinal(m.place)} of ${m.people} in ${was} with ${m.total.toLocaleString()} Move points.`;
   if (m.result === 'down') return `${base} Your hound believes in you.`;
+  if (m.held)
+    return `${base} ${tierOf(m.tier + 1).name} opens when ${m.held.need} have earned it (${m.held.have} so far). You'll move up the week it does.`;
   return base;
 }
 

@@ -4,7 +4,7 @@
 -- tier with room.
 select plan(7);
 
-update public.league_config set enabled = true, size = 30, up = 1, down = 1, bones_up = 150,
+update public.league_config set enabled = true, open_min = 0, seasons_on = false, size = 30, up = 1, down = 1, bones_up = 150,
   bones_place = '{"1": 100, "2": 60, "3": 30}'::jsonb where id;
 
 select tests.new_user('Ann') as ann \gset
