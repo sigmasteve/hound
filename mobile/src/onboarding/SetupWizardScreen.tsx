@@ -30,7 +30,7 @@ import { CHALLENGE_TYPES, type ChallengeKind } from '../data/sampleData';
 import { HoundArt } from '../kennel/HoundArt';
 import { EAR_OPTIONS, KENNEL_ITEMS, TAN_SWATCH, type HoundEars } from '../kennel/kennelItems';
 import { buyKennelItem, equipKennelItem, getKennel, setHoundAvatar, setKennel, setKennelLook, type Kennel } from '../kennel/kennelApi';
-import { introAfterSignUp, noteHoundIntro } from '../kennel/houndIntro';
+import { introAfterSignUp, nameHound, noteHoundIntro } from '../kennel/houndIntro';
 import { notifyBonesChanged } from '../bones/bonesChanged';
 import { Image } from 'react-native';
 import { canAddPhoto, checkPhoto, chooseDogPhoto, pickPhoto, type DogLook } from '../dogPhotos/dogPhotos';
@@ -1152,7 +1152,17 @@ function HoundStep({
     setSaving(true);
     try {
       const trimmed = name.trim();
-      if (trimmed && trimmed !== kennel.name) await setKennel(trimmed, null);
+      if (withName) {
+        // Through 0483's call, so the first Today knows the hound has its
+        // name and doesn't ask again (a wizard that kept this page, e.g. when
+        // the intro check failed as it opened, used to set only the Kennel).
+        await nameHound(trimmed && trimmed !== kennel.name ? trimmed : null).catch(async (e) => {
+          // A server without hound_intro_name: the Kennel's own call, as before.
+          if (/hound_intro_name|function/i.test(e instanceof Error ? e.message : '') && trimmed && trimmed !== kennel.name) {
+            await setKennel(trimmed, null);
+          } else throw e;
+        });
+      } else if (trimmed && trimmed !== kennel.name) await setKennel(trimmed, null);
       if (coatId !== kennel.coatId) {
         if (coatId && !kennel.owned.includes(coatId)) await buyKennelItem(coatId);
         await equipKennelItem('coat', coatId);

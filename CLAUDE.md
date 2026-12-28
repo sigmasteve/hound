@@ -1976,7 +1976,7 @@ first Today", "and On8 as well"; On7-On8 on the design canvas;
 (`introAfterSignUp`; a server without 0483 keeps the page) and makes the hound
 the avatar quietly; the first Today asks its name (`NameHoundCard` under Your
 day in Classic, the yard's action "Name your hound" opening `NameHoundSheet`;
-Keep Scout keeps it; `hound_intro_name`); for its first `days` (7) the hound is
+Keep Scout keeps it; `hound_intro_name`; a hound already called something other than Scout, named in the Kennel, isn't asked, and Today marks it named, and the wizard's Meet your hound page, when it still shows, names it through `hound_intro_name` too); for its first `days` (7) the hound is
 hungry until its first meal (Today and the Kennel show `mood` 'hungry', the
 yard's action "Feed <name>" goes straight to the Kennel), which is free there
 (`hound_intro_feed`, give_treat without the Bones), and then that visit opens
