@@ -56,7 +56,8 @@ export function TrackStill3D({ opts, w, h, onDone }: TrackStill3DProps) {
       renderer.setSize(bw, bh, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      const { scene, camera, clear } = buildScene(opts, w, h);
+      // The camera takes the buffer's own shape, so nothing is stretched or cut.
+      const { scene, camera, clear } = buildScene(opts, bw, bh);
       renderer.setClearColor(0x000000, clear ? 0 : 1);
       renderer.render(scene, camera);
       gl.endFrameEXP();

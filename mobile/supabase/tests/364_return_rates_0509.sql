@@ -53,7 +53,7 @@ select is(:'r'::jsonb -> 'recent' -> 'd30', '{"back": 1, "of": 2}'::jsonb, 'Day 
 select is((:'r'::jsonb -> 'all' ->> 'joined')::int, 5, 'All time adds the admin');
 select is((:'r'::jsonb ->> 'since')::date, :'today'::date - 39, 'Visits are counted from the first one');
 select ok(jsonb_array_length(:'r'::jsonb -> 'weeks') between 2 and 12, 'Weeks are grouped');
-select is((:'r'::jsonb -> 'weeks' -> 0 ->> 'from')::date, date_trunc('week', :'today'::date)::date, 'newest week first');
+select is((:'r'::jsonb -> 'weeks' -> 0 ->> 'from')::date, date_trunc('week', :'today'::date - 1)::date, 'newest week first (Dan''s, yesterday)');
 select is(jsonb_array_length(:'r'::jsonb -> 'days'), 14, 'and the last 14 days');
 
 select tests.sign_in(:'boss');

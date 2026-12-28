@@ -34,18 +34,18 @@ export interface SceneOpts {
 }
 
 const STRAIGHT = 84.39;
-const HALF = STRAIGHT / 2;
+export const HALF = STRAIGHT / 2;
 const R1 = 36.5;
 const LANE_W = 1.22;
-const LANE1 = R1 + LANE_W / 2;
+export const LANE1 = R1 + LANE_W / 2;
 
-const SKY: Record<Sky, { top: string; horizon: string; ground: string; apron: string }> = {
+export const SKY: Record<Sky, { top: string; horizon: string; ground: string; apron: string }> = {
   dawn: { top: '#33406e', horizon: '#f2a27a', ground: '#4f6a4a', apron: '#6c6670' },
   day: { top: '#5d9be0', horizon: '#d4e7f8', ground: '#5f8f55', apron: '#7d8a74' },
   night: { top: '#0b0d1b', horizon: '#2a3057', ground: '#232842', apron: '#2a2f45' },
 };
 
-function stadiumShape(r: number): THREE.Shape {
+export function stadiumShape(r: number): THREE.Shape {
   const sh = new THREE.Shape();
   sh.moveTo(-HALF, -r);
   sh.lineTo(HALF, -r);
@@ -84,7 +84,7 @@ export function trackAt(t: number, r: number): { x: number; z: number; a: number
   return { x: -HALF - Math.sin(a) * r, z: -Math.cos(a) * r, a: a - Math.PI / 2 };
 }
 
-function skyDome(sky: Sky): THREE.Mesh {
+export function skyDome(sky: Sky): THREE.Mesh {
   const g = new THREE.SphereGeometry(450, 24, 12);
   const top = new THREE.Color(SKY[sky].top);
   const hor = new THREE.Color(SKY[sky].horizon);
@@ -100,7 +100,7 @@ function skyDome(sky: Sky): THREE.Mesh {
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
 }
 
-function lights(s: THREE.Scene, sky: Sky, wet: boolean) {
+export function lights(s: THREE.Scene, sky: Sky, wet: boolean) {
   const dim = wet ? 0.75 : 1;
   let sun: THREE.DirectionalLight;
   if (sky === 'day') {
@@ -128,7 +128,7 @@ function lights(s: THREE.Scene, sky: Sky, wet: boolean) {
   s.add(sun);
 }
 
-function precipitation(kind: Precip, at: THREE.Vector3, span: number): THREE.Object3D | null {
+export function precipitation(kind: Precip, at: THREE.Vector3, span: number): THREE.Object3D | null {
   if (!kind) return null;
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -151,7 +151,7 @@ function precipitation(kind: Precip, at: THREE.Vector3, span: number): THREE.Obj
   return new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.45, transparent: true, opacity: 0.9 }));
 }
 
-function hound(o: SceneOpts): Hound3D {
+export function hound(o: SceneOpts): Hound3D {
   const h = makeHound3D(o.look);
   dressHound(h, o.outfit);
   // Mid-stride.
@@ -167,7 +167,7 @@ function hound(o: SceneOpts): Hound3D {
   return h;
 }
 
-function addTrack(s: THREE.Scene, o: SceneOpts, apron: boolean) {
+export function addTrack(s: THREE.Scene, o: SceneOpts, apron: boolean) {
   const snow = o.precip === 'snow';
   s.add(ring(R1, R1 + 8 * LANE_W, '#c4553d', 0.02));
   for (let i = 0; i <= 8; i++) s.add(ring(R1 + i * LANE_W - 0.05, R1 + i * LANE_W + 0.05, '#f4efe6', 0.03));
@@ -188,7 +188,7 @@ function addTrack(s: THREE.Scene, o: SceneOpts, apron: boolean) {
   if (apron) s.add(ring(R1 + 8 * LANE_W, 75, snow ? '#cfd6dc' : SKY[o.sky].apron, 0));
 }
 
-function trail(fromT: number, toT: number): THREE.Mesh | null {
+export function trail(fromT: number, toT: number): THREE.Mesh | null {
   if (toT - fromT < 0.004) return null;
   const n = Math.max(8, Math.ceil((toT - fromT) * 240));
   const pts: THREE.Vector3[] = [];
@@ -232,7 +232,13 @@ export function buildScene(o: SceneOpts, w: number, h: number): { scene: THREE.S
     hd.g.position.set(at.x, 0.05, at.z + 4);
     hd.g.rotation.y = at.a - 0.35;
     s.add(hd.g);
-    cam.position.set(0, 100, 168);
+    // Back far enough that the whole oval fits across, whatever the
+    // picture's shape (Steve, Dec 2026: the Story sticker cut off both ends).
+    const halfW = HALF + R1 + 8 * LANE_W + 6;
+    const hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+    const dist = Math.max(196, (halfW * 1.12) / Math.tan(hHalf));
+    const dir = new THREE.Vector3(0, 100, 162).normalize();
+    cam.position.set(dir.x * dist, dir.y * dist, 6 + dir.z * dist);
     cam.lookAt(0, 0, 6);
   } else if (o.mode === 'track') {
     addTrack(s, o, true);

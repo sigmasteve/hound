@@ -2926,8 +2926,27 @@ Friends" and the paw H, never a QR code or store links.
 - `note_workout_share` counts each share and sticker copy (and bumps the
   route's share count, as 0321 did); Admin → Overview → Fitness → Workout share
   card (`admin_workout_share_overview`).
-- The video (15-20 s of the hound running the track, the miles counting up) is
-  on the 1.4.1 list: it needs a native encoder.
+- Video (0518; Steve, Dec 2026: "I want the video in 1.4.1", "for video round
+  1, only iphones"): a 15 s, 720 x 1280, 30 fps MP4 of the hound running a lap
+  and a bit of the track, the miles and the time counting up, ending on the
+  card's numbers; the sky as the card's; no music. The timeline is
+  `videoTimeline.ts`, the world `videoScene.ts` (`frame(t)` draws any second on
+  its own), drawn out of sight by `TrackVideo3D` (each frame a JPEG from
+  takeSnapshotAsync) and put together by Hound's own Expo module
+  `modules/hound-video` (AVAssetWriter, Swift, `platforms: ["apple"]`), which
+  draws the two see-through layers (`VideoOverlay`: the shade and the brand,
+  then the card's words fading in) and the counting numbers on each frame. The
+  Video button shows only where the module is really there
+  (`requireOptionalNativeModule` in `houndVideo.ts`, never the version: 1.4.1
+  build 19 and older get the same updates without it), so never on Android or
+  the web. Saving to Photos from the share sheet needs
+  `NSPhotoLibraryAddUsageDescription` (app.json). Counted by `note_workout_video`
+  (shared, failed, seconds to make) on Admin's Workout share card. Android's
+  encoder (MediaCodec) waits for a later build.
+- `.github/workflows/native-ios.yml` compiles the whole iPhone app (Watch,
+  complications, widgets, native modules) unsigned on GitHub's macos-26 (Xcode
+  26.6), free, on any PR touching native code or by hand: run it before paying
+  for an EAS iOS build.
 
 ## Training for a race
 

@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
-import { CheckSquareIcon, CopyIcon, ImageIcon, ShareNetworkIcon, SquareIcon } from 'phosphor-react-native';
+import { CheckSquareIcon, CopyIcon, FilmStripIcon, ImageIcon, ShareNetworkIcon, SquareIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { Button } from '../components/Button';
 import { useTheme } from '../theme/ThemeContext';
@@ -20,12 +20,15 @@ import { RouteMap } from '../record/RouteMap';
 import type { Recording } from '../record/recordApi';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { outfitOf } from '../yard3d/outfit';
-import { distNumber, unitShort, useDistanceUnit } from '../units/distance';
+import { distNumber, toUnit, unitShort, useDistanceUnit } from '../units/distance';
 import { CARD_W, SIZE_H, WorkoutCard } from './WorkoutCard';
 import { DEFAULT_METRICS, MAX_METRICS, METRICS, metricValues, runTitle, shownMetrics, togglePick, type MetricKey } from './metrics';
 import { getRunWeather, skyByHour, type RunWeather, type Sky } from './weather';
 import { flatRoute, trimRoute } from './route';
-import { noteWorkoutShare, type SharePicture, type ShareSize, type SkyPick } from './workoutShareApi';
+import { noteWorkoutShare, noteWorkoutVideo, type SharePicture, type ShareSize, type SkyPick } from './workoutShareApi';
+import { canMakeVideo } from './houndVideo';
+import { VideoOverlay } from './VideoOverlay';
+import type { TrackVideo3DProps } from './TrackVideo3D';
 import type { TrackStill3DProps } from './TrackStill3D';
 import type { StillMode } from './trackScene';
 
@@ -33,7 +36,9 @@ import type { StillMode } from './trackScene';
 // on the design canvas, "Build now with my picks"): the card first, then the
 // picture (Track, Route, Photo, Sticker), the sky (Auto by the run's time and
 // weather, or Dawn / Day / Night), the size, and the four numbers on it. The
-// picks are kept on the phone. The video is a later build's.
+// picks are kept on the phone. Video (iPhone 1.4.1 on, where the encoder
+// module is there) makes a 15 s story of your hound running the track while
+// the miles and the time count up, ending on the card's numbers.
 
 const PREFS_KEY = 'hound.workoutShare.prefs';
 interface Prefs {
@@ -48,6 +53,9 @@ const CORNER = 110;
 
 // The 3D still for each picture, loaded only on a 3D build.
 let Still3D: React.ComponentType<TrackStill3DProps> | null = null;
+let Video3D: React.ComponentType<TrackVideo3DProps> | null = null;
+
+type Making = { stage: 'layers'; k: 0 } | { stage: 'frames'; k: number; base: string; end: string };
 
 export function WorkoutShareSheet({ recording: r, onClose }: { recording: Recording; onClose: () => void }) {
   const { colors } = useTheme();
@@ -66,6 +74,12 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   const [busy, setBusy] = useState<'share' | 'copy' | null>(null);
   // Each 3D still by what it draws: undefined while drawing, null if this phone couldn't.
   const [stills, setStills] = useState<Record<string, string | null>>({});
+  // The video while it's being made, and the two layers drawn over it.
+  const [making, setMaking] = useState<Making | null>(null);
+  const cancelled = useRef(false);
+  const madeFrom = useRef(0);
+  const baseRef = useRef<View>(null);
+  const endRef = useRef<View>(null);
 
   useEffect(() => {
     let off = false;
@@ -153,7 +167,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
 
   const drawing = stillKey != null && stills[stillKey] === undefined;
   const art = still ? (
-    <Image source={{ uri: still }} style={mode === 'hound' ? { width: CORNER, height: CORNER } : { width: ART_W, height: '100%' }} resizeMode={mode === 'hound' ? 'contain' : 'cover'} />
+    <Image source={{ uri: still }} style={mode === 'hound' ? { width: CORNER, height: CORNER } : { width: ART_W, height: '100%' }} resizeMode={mode === 'hound' || mode === 'sticker' ? 'contain' : 'cover'} />
   ) : drawing ? null : picture === 'route' ? (
     <View style={{ width: ART_W - 44, alignSelf: 'center' }}>
       <RouteMap points={trimRoute(r.points)} height={size === 'story' ? 300 : size === 'post' ? 180 : 140} drawing finish={hound2D(40)} />
@@ -227,6 +241,62 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
     } finally {
       setBusy(null);
     }
+  };
+
+  // The video: the two see-through layers first, then the frames.
+  const videoOk = Platform.OS === 'ios' && HAS_3D && !!kennel && canMakeVideo();
+  const unitLabel = u === 'km' ? 'KILOMETERS' : 'MILES';
+  const videoNote = (ok: boolean) =>
+    noteWorkoutVideo({ sessionId: r.id, sky: skyPick, shown: sky, weather: precip, metrics: shown, ok, ms: Date.now() - madeFrom.current });
+  const makeVideo = () => {
+    cancelled.current = false;
+    madeFrom.current = Date.now();
+    setMaking({ stage: 'layers', k: 0 });
+  };
+  useEffect(() => {
+    if (making?.stage !== 'layers') return;
+    let off = false;
+    // A beat for the layers to lay out before they're saved.
+    const t = setTimeout(async () => {
+      try {
+        if (!baseRef.current || !endRef.current) throw new Error('No layers.');
+        const opt = { format: 'png' as const, result: 'tmpfile' as const, width: 720, height: 1280 };
+        const base = await captureRef(baseRef, opt);
+        const end = await captureRef(endRef, opt);
+        if (off || cancelled.current) return setMaking(null);
+        if (!Video3D) Video3D = require('./TrackVideo3D').TrackVideo3D as React.ComponentType<TrackVideo3DProps>;
+        setMaking({ stage: 'frames', k: 0, base, end });
+      } catch (e) {
+        if (off) return;
+        setMaking(null);
+        videoNote(false);
+        Alert.alert("Couldn't make the video", e instanceof Error ? e.message : 'Try again.');
+      }
+    }, 120);
+    return () => {
+      off = true;
+      clearTimeout(t);
+    };
+  }, [making?.stage]);
+  const videoDone = async (uri: string | null, error?: string) => {
+    setMaking(null);
+    if (!uri) {
+      if (error) {
+        videoNote(false);
+        Alert.alert("Couldn't make the video", error);
+      }
+      return;
+    }
+    try {
+      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'Share your video' });
+      videoNote(true);
+    } catch (e) {
+      Alert.alert("Couldn't share", e instanceof Error ? e.message : 'Try again.');
+    }
+  };
+  const cancelVideo = () => {
+    cancelled.current = true;
+    setMaking(null);
   };
 
   const chip = (on: boolean, label: string, onPress: () => void, key: string) => (
@@ -307,6 +377,15 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
                 onPress={copy}
               />
             ) : null}
+            {videoOk ? (
+              <Button
+                label="Video"
+                variant="ghost"
+                disabled={busy != null || making != null}
+                icon={<FilmStripIcon size={16} color={colors.accent} />}
+                onPress={makeVideo}
+              />
+            ) : null}
             <Button
               label={busy === 'share' ? 'Sharing…' : 'Share'}
               variant="primary"
@@ -317,6 +396,48 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
           </View>
         </View>
         {offstage}
+        {making ? (
+          <View style={styles.making}>
+            <View style={styles.makingCard}>
+              <FilmStripIcon size={28} color={colors.accent} />
+              <Text style={styles.makingTitle}>Making your video…</Text>
+              <View style={styles.bar}>
+                <View style={[styles.barFill, { width: `${Math.round(making.k * 100)}%` }]} />
+              </View>
+              <Text style={styles.label}>{Math.round(making.k * 100)}%</Text>
+              <Button label="Cancel" variant="ghost" onPress={cancelVideo} />
+            </View>
+          </View>
+        ) : null}
+        {making && kennel ? (
+          <View style={styles.offstageLayers} pointerEvents="none">
+            <VideoOverlay part="base" viewRef={baseRef} title={runTitle(r.kind, r.startedAt)} dateText={dateText} distance={distance} metrics={[]} />
+            <VideoOverlay
+              part="end"
+              viewRef={endRef}
+              title={runTitle(r.kind, r.startedAt)}
+              dateText={dateText}
+              distance={distance}
+              metrics={shown.map((k) => ({ key: k, value: values[k]! }))}
+            />
+          </View>
+        ) : null}
+        {making?.stage === 'frames' && kennel && Video3D ? (
+          <View style={styles.offstage} pointerEvents="none">
+            <Video3D
+              opts={{ mode: 'track', sky, precip, look: houndLookOf(kennel), outfit: outfitOf(kennel), lap, route: [] }}
+              base={making.base}
+              end={making.end}
+              total={toUnit(r.distanceMi, u)}
+              unitLabel={unitLabel}
+              seconds={r.minutes * 60}
+              statRows={Math.ceil(shown.length / 2)}
+              cancelled={cancelled}
+              onProgress={(k) => setMaking((m) => (m && m.stage === 'frames' ? { ...m, k } : m))}
+              onDone={videoDone}
+            />
+          </View>
+        ) : null}
       </View>
     </Modal>
   );
@@ -343,5 +464,12 @@ function makeStyles(colors: Palette) {
     metricV: { fontFamily: font.heading, fontSize: 13, color: withAlpha(colors.text, 0.6) },
     buttons: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
     offstage: { position: 'absolute', left: -2000, top: 0, opacity: 0 },
+    // Laid out out of sight but drawn (view-shot saves them), not see-through.
+    offstageLayers: { position: 'absolute', left: -3000, top: 0 },
+    making: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
+    makingCard: { alignItems: 'center', gap: 10, padding: 20, borderRadius: 20, backgroundColor: colors.surface, width: 260 },
+    makingTitle: { fontFamily: font.heading, fontSize: 16, color: colors.text },
+    bar: { alignSelf: 'stretch', height: 8, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.12), overflow: 'hidden' },
+    barFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
   });
 }
