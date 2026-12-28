@@ -3953,7 +3953,7 @@ Resume and Finish (save or discard); then what it saved. While one is going
 the watch shows only it. Auto-pause is the phone's rule (`stopSec` 8 and each
 kind's `moveSpeed` mirror `record/autoPause.ts`'s `STOP_MS` and
 `MOVE_SPEED`: change them together), done with the session's own pause and
-resume, so Health's time leaves the stops out; a mile or km is a buzz and
+resume, so Health's time leaves the stops out, and the step counter decides too, as on the phone (CMPedometer: 8 steps in 10 s is moving whatever the GPS says, so an indoor walk isn't paused mid-stride; not for rides; the Watch asks for Motion & Fitness the first time); a mile or km is a buzz and
 the split said out loud ("Mile 3. Last mile, 9 42. Average, 9 55"), and
 "Run paused" / "Run resumed" too. The unit is the region's
 (`MILE_REGIONS`). Nothing goes to Hound's server from the watch: the workout

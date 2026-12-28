@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreLocation
+import CoreMotion
 import Foundation
 import HealthKit
 import WatchKit
@@ -15,6 +16,11 @@ import WatchKit
 // Auto-pause follows the phone's rules (src/record/autoPause.ts: STOP_MS,
 // MOVE_SPEED): about 8 s under the activity's moving speed pauses the
 // session, the first moving fix resumes it. Change them together.
+// The step counter decides too, as on the phone (src/record/stepMotion.ts:
+// STEP_WINDOW_MS, STEP_MIN): 8 steps in the last 10 s is moving whatever the
+// GPS says, so a walk indoors, under trees or between tall buildings isn't
+// paused while you walk (Steve, Dec 2026, a Watch walk in his house). Not for
+// rides (pedalling isn't steps).
 
 enum RecordKind: String, CaseIterable, Identifiable {
   case walk, run, hike, ride
@@ -82,6 +88,9 @@ struct RecordSummary {
 
 final class WorkoutRecorder: NSObject, ObservableObject {
   static let stopSec: Double = 8
+  /// The phone's STEP_WINDOW_MS and STEP_MIN.
+  static let stepWindowSec: Double = 10
+  static let stepMin: Int = 8
 
   @Published var state: RecordState = .idle
   @Published var kind: RecordKind = .run
@@ -110,6 +119,8 @@ final class WorkoutRecorder: NSObject, ObservableObject {
   private var lastSplitMoving: Double = 0
   private var timer: Timer?
   private let speech = AVSpeechSynthesizer()
+  private let pedometer = CMPedometer()
+  private var stepLog: [(at: Date, total: Int)] = []
 
   override init() {
     super.init()
@@ -238,6 +249,7 @@ final class WorkoutRecorder: NSObject, ObservableObject {
         location.requestWhenInUseAuthorization()
       }
       location.startUpdatingLocation()
+      startSteps(from: now)
       timer?.invalidate()
       timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
       state = .recording
@@ -310,6 +322,7 @@ final class WorkoutRecorder: NSObject, ObservableObject {
     timer?.invalidate()
     timer = nil
     location.stopUpdatingLocation()
+    stopSteps()
     state = .saving
     let moving = movingSec(at: end)
     let elapsed = elapsedSec(at: end)
@@ -357,6 +370,7 @@ final class WorkoutRecorder: NSObject, ObservableObject {
 
   /// Throw it away: nothing goes to Health.
   func discard() {
+    stopSteps()
     timer?.invalidate()
     timer = nil
     location.stopUpdatingLocation()
@@ -462,6 +476,48 @@ extension WorkoutRecorder: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegat
         self.meters = d
         self.checkSplit()
       }
+    }
+  }
+}
+
+// MARK: - Steps
+
+extension WorkoutRecorder {
+  fileprivate func startSteps(from start: Date) {
+    stepLog = []
+    guard kind != .ride, CMPedometer.isStepCountingAvailable() else { return }
+    pedometer.startUpdates(from: start) { [weak self] data, _ in
+      guard let data = data else { return }
+      let at = data.endDate
+      let total = data.numberOfSteps.intValue
+      DispatchQueue.main.async { self?.takeSteps(at: at, total: total) }
+    }
+  }
+
+  fileprivate func stopSteps() {
+    pedometer.stopUpdates()
+    stepLog = []
+  }
+
+  private func takeSteps(at: Date, total: Int) {
+    guard state == .recording else { return }
+    stepLog.append((at, total))
+    // A minute is plenty to look back 10 s.
+    while stepLog.count > 1, at.timeIntervalSince(stepLog[0].at) > 60 { stepLog.removeFirst() }
+    // Steps since the last reading at least 10 s before this one (or the
+    // oldest kept), scaled to 10 s when the readings are further apart.
+    guard let base = stepLog.last(where: { at.timeIntervalSince($0.at) >= Self.stepWindowSec }) ?? stepLog.first,
+          at.timeIntervalSince(base.at) > 0 else { return }
+    let span = at.timeIntervalSince(base.at)
+    let steps = Double(total - base.total) * min(1, Self.stepWindowSec / span)
+    guard steps >= Double(Self.stepMin) else { return }
+    moved = true
+    lastMoveAt = at
+    if autoPaused {
+      endStop(at: at)
+      session?.resume()
+      if sounds { WKInterfaceDevice.current().play(.start) }
+      say("\(kind.label) resumed.")
     }
   }
 }

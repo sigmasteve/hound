@@ -12,6 +12,8 @@
   <string>Hound saves the walks, runs, hikes and rides you record on your watch to Health, with their route, heart rate and distance.</string>
   <key>NSLocationWhenInUseUsageDescription</key>
   <string>Hound uses your location while you record a walk, run, hike or ride, for its distance, pace and route.</string>
+  <key>NSMotionUsageDescription</key>
+  <string>Hound uses your watch's step counter while you record, so a walk isn't paused while you're still moving.</string>
   <key>WKBackgroundModes</key>
   <array>
     <string>workout-processing</string>
