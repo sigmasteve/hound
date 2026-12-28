@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
+import { PactsAdminSection } from '../pacts/PactsAdminSection';
 import { getStreakAdmin, setStreakAdmin, type StreakAdmin } from './houndStreakApi';
 
 // One Hound streak (0458) on Admin → Overview → Status: who has one and how
@@ -162,6 +163,7 @@ export function HoundStreakAdminCard({ onLoaded }: { onLoaded?: (o: StreakAdmin)
         {o.bones_7.toLocaleString()} this week, {o.bones_all.toLocaleString()} in all. Stops: {stops}, then every {c.stop_every} days{' '}
         {c.stop_every_bones}.
       </Text>
+      <PactsAdminSection />
       <Text style={styles.h}>The numbers</Text>
       {NUMS.map(([k, l, d]) => (
         <View key={k} style={styles.row}>

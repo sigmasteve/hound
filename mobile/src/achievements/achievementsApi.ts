@@ -25,14 +25,26 @@ export interface NewlyEarnedAchievement {
 // Awards anything newly earned (and its Bones) and returns just those —
 // empty on almost every call. Safe to call on every Home load.
 export async function checkAchievements(): Promise<NewlyEarnedAchievement[]> {
-  const { data, error } = await requireClient().rpc('check_achievements');
+  const client = requireClient();
+  const [{ data, error }, pacts] = await Promise.all([
+    client.rpc('check_achievements'),
+    // A pact's badges (0519) are earned from the streaks; claimed once, the
+    // same toasts. A server without 0519 just has none.
+    client.rpc('pact_claim').then(
+      (r) => (r.error ? [] : (r.data ?? [])),
+      () => [],
+    ),
+  ]);
   if (error) throw new Error(error.message);
-  return ((data ?? []) as { achievement_id: string; name: string; bones: number }[]).map((r) => ({
+  const rows = [...((data ?? []) as AchievementRow[]), ...(pacts as AchievementRow[])];
+  return rows.map((r) => ({
     id: r.achievement_id,
     name: r.name,
     bones: r.bones,
   }));
 }
+
+type AchievementRow = { achievement_id: string; name: string; bones: number };
 
 // The milestone badges' (0151) count of finishes, for "37 of 50". Null
 // before 0151 has run, or when it can't be read.

@@ -131,6 +131,7 @@ export function MainScreen({ route, navigation }: Props) {
           if (to === 'record') navigation.navigate('Record');
           else if (to === 'fasting') navigation.navigate('Fasting', undefined);
           else if (to === 'breathe') navigation.navigate('Breathe', { place: 'streak' });
+          else if (to === 'pairs') navigation.navigate('PairStreaks');
           else setTab('games');
         }}
       />

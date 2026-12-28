@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { PactCard } from '../pacts/PactCard';
+import { usePact } from '../pacts/pactApi';
 import Svg, { Circle } from 'react-native-svg';
 import { ChatCircleIcon, CheckIcon, FireIcon, PersonSimpleWalkIcon, PlusIcon, SnowflakeIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -134,6 +136,8 @@ export function PairStreaksScreen({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const green = sectionColor('day', mode);
   const [state, setState] = useState<PairState | null | undefined>(undefined);
+  // A pact on now (0519): its card on top, and the ask says pact.
+  const { pact, reload: reloadPact } = usePact();
   const [picking, setPicking] = useState(false);
   const [friend, setFriend] = useState<{ id: string; name: string } | null>(null);
   const [goal, setGoal] = useState(goalKey(GOALS[0]));
@@ -180,7 +184,12 @@ export function PairStreaksScreen({
         .catch(() => setMatches((m) => (m === undefined ? null : m)));
     }
   }, []);
-  useFocusEffect(useCallback(() => void load(), [load]));
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      reloadPact();
+    }, [load, reloadPact]),
+  );
   const friends = matches ? matches.friends : null;
   const top = useMemo(() => (friends ?? []).filter((f) => f.match), [friends]);
   const shownMatch = top.length ? top[matchAt % top.length] : null;
@@ -439,9 +448,15 @@ export function PairStreaksScreen({
         <Text style={[styles.sub, { padding: 16 }]}>Couldn’t load your pairs. Check your connection and try again.</Text>
       ) : (
         <ScrollView ref={scroller} contentContainerStyle={{ padding: 12, paddingBottom: 40, gap: 12 }}>
+          {pact && (
+            <PactCard
+              pact={pact}
+              onMakePact={state.enabled && live < state.maxPairs ? () => setPicking(true) : undefined}
+            />
+          )}
           {state.invites.map((p) => (
             <View key={p.id} style={[styles.card, { borderColor: withAlpha(ACT_ORANGE, 0.6), backgroundColor: withAlpha(ACT_ORANGE, 0.08) }]}>
-              <Text style={styles.pairTitle}>{p.friend.name} wants a pair streak with you</Text>
+              <Text style={styles.pairTitle}>{p.friend.name} {pact?.asking ? `wants to make a ${pact.name} with you` : 'wants a pair streak with you'}</Text>
               <Text style={styles.meta}>{goalLine(p)}, every day. One freeze a week each.</Text>
               {matchLine(p) && <Text style={styles.line}>{matchLine(p)}</Text>}
               <View style={styles.btnRow}>
@@ -483,7 +498,13 @@ export function PairStreaksScreen({
               })}
               {err && <Text style={{ color: colors.amber, fontSize: 13 }}>{err}</Text>}
               <Pressable onPress={ask} disabled={busy} style={[styles.solidBtn, { alignSelf: 'stretch' }, busy && { opacity: 0.6 }]} accessibilityRole="button">
-                <Text style={styles.solidText}>{friend ? `Ask ${firstName(friend.name)} to pair up` : 'Ask a friend to pair up'}</Text>
+                <Text style={styles.solidText}>{pact?.asking
+                    ? friend
+                      ? `Make a pact with ${firstName(friend.name)}`
+                      : 'Make a pact with a friend'
+                    : friend
+                      ? `Ask ${firstName(friend.name)} to pair up`
+                      : 'Ask a friend to pair up'}</Text>
               </Pressable>
               <Text style={styles.meta}>Bones for both of you at 7, 30 and 100 days.</Text>
             </View>
