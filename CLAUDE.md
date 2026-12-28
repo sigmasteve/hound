@@ -1757,7 +1757,14 @@ without Hound (Steve): `game.players.made_here`, and with no
 `profiles.last_active_at` `email_plan` sends them no daily emails. It pays no
 Bones and doesn't count for the Hound streak yet. Admin → Overview → Hound Game, its
 own subtab with the card open (Steve, Dec 2026: "its own pill/tab, not mixed in
-with the other games"; `admin_hg_overview`; a new level is added there,
+with the other games"; `admin_hg_overview`). The card has pills (Steve, Dec 2026:
+"Create pills, since it's getting larger and I don't want to scroll all the
+way"; `HOUND_GAME_PILLS` in HoundGameAdminCard, kept on the phone): Players (who
+plays, Versions, What gets played, Saved games, Opening Legends), Puzzles,
+Valley (Valley level, Bigger Valley XP, Neighbors, World boss), Rewards (Paw
+Coins, Trading post, Battle gear) and Social (Game invites, Game notifications,
+Walking together); a new section goes in the pill it belongs to, and each pill
+is a place in Admin's search (`SEARCH_PLACES`' `hgame`). A new level is added
 under Puzzles, which is what Admin calls levels (Steve: "name it Puzzles"; the
 database and the game keep "level"), `admin_hg_set_level`, no migration).
 
@@ -1969,7 +1976,7 @@ first Today", "and On8 as well"; On7-On8 on the design canvas;
 (`introAfterSignUp`; a server without 0483 keeps the page) and makes the hound
 the avatar quietly; the first Today asks its name (`NameHoundCard` under Your
 day in Classic, the yard's action "Name your hound" opening `NameHoundSheet`;
-Keep Scout keeps it; `hound_intro_name`); for its first `days` (7) the hound is
+Keep Scout keeps it; `hound_intro_name`; a hound already called something other than Scout, named in the Kennel, isn't asked, and Today marks it named, and the wizard's Meet your hound page, when it still shows, names it through `hound_intro_name` too); for its first `days` (7) the hound is
 hungry until its first meal (Today and the Kennel show `mood` 'hungry', the
 yard's action "Feed <name>" goes straight to the Kennel), which is free there
 (`hound_intro_feed`, give_treat without the Bones), and then that visit opens
