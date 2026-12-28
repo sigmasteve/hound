@@ -95,6 +95,10 @@ export interface HealthProvider {
   requestAuthorization(): Promise<HealthAuthStatus>;
   // iPhone: ask again to read workouts, with what Hound saves (Dec 2026).
   requestWorkoutAccess?(): Promise<boolean>;
+  // iPhone: walks, runs, hikes and rides recorded on Hound's Apple Watch app
+  // (1.4.1) in the last two weeks, with their routes, for Your walks & rides
+  // (0516, record/watchRecordings.ts).
+  getHoundWatchRecordings?(): Promise<WatchRecording[]>;
 
   getSnapshot(): Promise<HealthSnapshot>;
   getWeeklySteps(): Promise<DailySteps[]>;
@@ -184,6 +188,17 @@ export interface HealthProvider {
 }
 
 // A workout Hound saves to Health (0317).
+export interface WatchRecording {
+  id: string; // the Health workout's uuid (workout_history.source_id)
+  kind: 'walk' | 'run' | 'hike' | 'ride';
+  start: Date;
+  end: Date;
+  minutes: number;
+  distanceMi: number;
+  climbFt: number | null;
+  points: RoutePoint[];
+}
+
 export interface RoutePoint {
   at: number; // ms
   lat: number;
