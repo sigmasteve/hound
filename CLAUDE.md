@@ -3526,6 +3526,41 @@ both at 7, 30 and 100 days (`pair_config.bones`), once a pair.
   match part (`admin_pair_matches_overview`: who saw one, asks and yeses from a
   match against the rest, best streaks).
 
+## Pacts
+
+A pact is a badge window counted from the streaks Hound already keeps (0519;
+Steve, Dec 2026, from the competitor brief: "I like the pact streak. I think it
+should be 7 days, entire month, etc. Make it for new Year's but open enough to be
+used for any pact"; NY1-NY6 on the design canvas, "Any 7 in a row in January").
+A pact is a row, not code: `pacts` (name, line, first and last day, `ask_from`,
+the day-before push, a switch each) and `pact_stops` (a badge from
+`achievements` and how many days in a row, or null for every day). The New Year
+pact (`newyear2027`, Jan 1-31, asking from Dec 28, the push Dec 31 at 11 AM) is
+the first: `pact_ny27_7` and `pact_ny27_all`, 0 Bones. Another pact is a new row
+and its badges. No new streak and nothing on Today:
+- A day counts from your own Hound streak (`hound_streak_kept`; a freeze row is
+  held) or any pair streak you're in (`pair_days`, today live once both are
+  done), each on the person's own day. Days in a row: a freeze holds the count,
+  a miss starts it over. Every day: from the first day, or the day you joined
+  Hound if later, as long as that leaves at least the shortest stop's days; a
+  miss ends it, a freeze holds it (`pact_walk`, `pact_progress`).
+- Awarded as it's read (`pact_state`, from the Hound streak sheet and Pair
+  streaks) and by `pact_claim`, which `checkAchievements` calls so a badge is the
+  usual Achievement toast; `pact_awards` keeps how (solo or pair). Test accounts
+  earn none.
+- On screen (`pacts/PactCard.tsx`): the two badges, seven paws a row (your
+  streak and each pair) and the whole pact as a bar; on the streak sheet "Make a
+  pact with a friend" opens Pair streaks, where the ask says "Make a pact" and
+  its push "wants to make a New Year pact with you" during the ask window
+  (0519's `pair_invite`).
+- The push the day before (`pact_push_due`, pg_cron `hound-pacts`,
+  `daily_push_log` kind 'pact', News and challenge invites' switch, opened Hound
+  in 14 days): with a pair it names the friend and opens Pair streaks, else the
+  streak sheet.
+- Admin → Overview → Status → Hound streak → Pacts (`admin_pact_overview`,
+  `admin_set_pact`). Later: friends naming their own pacts, and making pacts
+  from Admin (a row and its achievements for now, in the SQL Editor).
+
 ## Weekly leagues
 
 The Move board in leagues (0440; Steve, Dec 2026: "start to build leagues";

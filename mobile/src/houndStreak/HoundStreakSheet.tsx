@@ -7,12 +7,14 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { PawFlame, STREAK_ORANGE } from './PawFlame';
 import { noteHoundStreak, type HoundStreak, type StreakDayState } from './houndStreakApi';
 import { patchHoundStreak } from './useHoundStreak';
+import { PactCard } from '../pacts/PactCard';
+import { usePact } from '../pacts/pactApi';
 
 // Tapping the paw-flame in the top bar (HS3 and HS7 on the design canvas): the
 // streak, the week, the three ways to keep today, freezes and what they are,
 // the next stop and friends' streaks.
 
-export type StreakGo = 'record' | 'games' | 'fasting' | 'breathe';
+export type StreakGo = 'record' | 'games' | 'fasting' | 'breathe' | 'pairs';
 
 const ICE = '#5aa9ff';
 
@@ -50,6 +52,8 @@ export function HoundStreakSheet({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [freezeInfo, setFreezeInfo] = useState(startOnFreeze);
   const ink = mode === 'dark' ? '#161826' : '#ffffff';
+  // A pact on now (0519, the New Year pact first): its badges and paws.
+  const { pact } = usePact();
 
   useEffect(() => {
     noteHoundStreak(startOnFreeze ? 'freeze_info' : 'sheet');
@@ -169,6 +173,8 @@ export function HoundStreakSheet({
                   <Text style={[styles.sub, { color: ICE }]}>A freeze saved your streak on {weekdayLong(s.freezeSaved)}.</Text>
                 )}
               </View>
+
+              {pact && <PactCard pact={pact} onMakePact={() => go('pairs')} />}
 
               <View style={styles.card}>
                 {s.keptToday ? (

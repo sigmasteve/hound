@@ -51,10 +51,17 @@ export const ACHIEVEMENT_ICONS: Record<string, React.ComponentType<any>> = {
   // 0401: finishing a round of Extreme Golf.
   storm_chaser: CloudLightningIcon,
   globetrotter: GlobeHemisphereWestIcon,
+  // 0519's pacts: any pact's 7-day badge is a handshake, its whole-pact one a
+  // calendar star (achievementIcon falls back by the id's end).
+  pact_ny27_7: HandshakeIcon,
+  pact_ny27_all: CalendarStarIcon,
 };
 
 export const DEFAULT_ACHIEVEMENT_ICON: React.ComponentType<any> = MedalIcon;
 
 export function achievementIcon(id: string): React.ComponentType<any> {
-  return ACHIEVEMENT_ICONS[id] ?? DEFAULT_ACHIEVEMENT_ICON;
+  return (
+    ACHIEVEMENT_ICONS[id] ??
+    (id.startsWith('pact_') ? (id.endsWith('_all') ? CalendarStarIcon : HandshakeIcon) : DEFAULT_ACHIEVEMENT_ICON)
+  );
 }
