@@ -36,15 +36,16 @@ const END_BACK = 14;
 const END_OUT = 34;
 const END_UP = 14;
 // The front shot partway through: ahead of the hound, low, its face to us.
-const FRONT_AHEAD = 30;
+const FRONT_AHEAD = 44;
 const FRONT_SIDE = 9;
-const FRONT_UP = 5;
+const FRONT_UP = 6;
 const FRONT_IN = 5.0;
 const FRONT_OUT = 8.6;
 // The picture slides down (a lens shift) while it runs and at the end, so
 // the hound sits in the top half, clear of the numbers over the bottom
 // (Dec 2026, the first video from a phone: the MILES covered its legs).
 const SHIFT = 0.19;
+const FRONT_SHIFT_LESS = 0.06;
 // After it stops: two hops, a spin on the first (seconds after RUN_TO).
 const PARTY_FROM = 0.25;
 const HOP_S = 0.75;
@@ -207,7 +208,7 @@ export function buildVideoScene(o: SceneOpts, w: number, h: number): VideoScene 
     const hx = Math.sin(p.a);
     const hz = Math.cos(p.a);
     front.set(p.x + hx * FRONT_AHEAD + ox * FRONT_SIDE, FRONT_UP, p.z + hz * FRONT_AHEAD + oz * FRONT_SIDE);
-    frontLook.set(p.x, 3, p.z);
+    frontLook.set(p.x, 3.4, p.z);
     endCam.set(p.x - hx * END_BACK + ox * END_OUT, END_UP, p.z - hz * END_BACK + oz * END_OUT);
     if (routeFit) {
       over.copy(routeFit.pos);
@@ -220,7 +221,8 @@ export function buildVideoScene(o: SceneOpts, w: number, h: number): VideoScene 
     endLook.set(p.x, 5, p.z);
     look.copy(overLook).lerp(chaseLook, into).lerp(frontLook, toFront).lerp(endLook, outof);
     cam.lookAt(look);
-    const shift = SHIFT * Math.max(into, outof);
+    // Less shift in the front shot, so a tall hat stays under the brand line.
+    const shift = SHIFT * Math.max(into, outof) - FRONT_SHIFT_LESS * toFront * (1 - outof);
     cam.setViewOffset(w, h, 0, shift * h, w, h);
 
     for (let i = 0; i < fall.length; i++) {
