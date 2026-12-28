@@ -167,7 +167,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
 
   const drawing = stillKey != null && stills[stillKey] === undefined;
   const art = still ? (
-    <Image source={{ uri: still }} style={mode === 'hound' ? { width: CORNER, height: CORNER } : { width: ART_W, height: '100%' }} resizeMode={mode === 'hound' ? 'contain' : 'cover'} />
+    <Image source={{ uri: still }} style={mode === 'hound' ? { width: CORNER, height: CORNER } : { width: ART_W, height: '100%' }} resizeMode={mode === 'hound' || mode === 'sticker' ? 'contain' : 'cover'} />
   ) : drawing ? null : picture === 'route' ? (
     <View style={{ width: ART_W - 44, alignSelf: 'center' }}>
       <RouteMap points={trimRoute(r.points)} height={size === 'story' ? 300 : size === 'post' ? 180 : 140} drawing finish={hound2D(40)} />

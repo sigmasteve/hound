@@ -61,7 +61,9 @@ export function WorkoutCard(p: WorkoutCardProps) {
   const h = SIZE_H[p.size];
   const clear = p.picture === 'sticker';
   const photo = p.picture === 'photo';
-  const shadow = clear || photo ? styles.shadow : null;
+  // Text shadows only over a photo: on the see-through sticker iOS saves each
+  // shadow as a faint box (Steve's screenshot, Dec 2026).
+  const shadow = photo ? styles.shadow : null;
   const square = p.size === 'square';
   // The picture's share of the card: most of a story, less of a post.
   const artH = p.size === 'story' ? 330 : p.size === 'post' ? 200 : 150;

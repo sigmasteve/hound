@@ -232,7 +232,13 @@ export function buildScene(o: SceneOpts, w: number, h: number): { scene: THREE.S
     hd.g.position.set(at.x, 0.05, at.z + 4);
     hd.g.rotation.y = at.a - 0.35;
     s.add(hd.g);
-    cam.position.set(0, 100, 168);
+    // Back far enough that the whole oval fits across, whatever the
+    // picture's shape (Steve, Dec 2026: the Story sticker cut off both ends).
+    const halfW = HALF + R1 + 8 * LANE_W + 6;
+    const hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+    const dist = Math.max(196, (halfW * 1.12) / Math.tan(hHalf));
+    const dir = new THREE.Vector3(0, 100, 162).normalize();
+    cam.position.set(dir.x * dist, dir.y * dist, 6 + dir.z * dist);
     cam.lookAt(0, 0, 6);
   } else if (o.mode === 'track') {
     addTrack(s, o, true);

@@ -80,7 +80,7 @@ export function TrackVideo3D(props: TrackVideo3DProps) {
       renderer.setSize(bw, bh, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      v = buildVideoScene(props.opts, VIDEO_W, VIDEO_H);
+      v = buildVideoScene(props.opts, bw, bh);
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
       const out = new File(Paths.cache, 'hound-workout.mp4');
