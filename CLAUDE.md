@@ -3626,6 +3626,23 @@ on (`league_config.enabled`).
   and :47.
 - Admin → Overview → Fitness → Weekly leagues (`admin_league_overview`,
   `admin_set_league_config`; opens through `note_league`).
+- The ladder (0523; Steve, Dec 2026: "At this rate, I will max out in 2 more
+  weeks"; LG1-LG4 on the design canvas, "Build is as designed"): each tier's
+  own up and down shares and Bones (`league_tiers`; Diamond's Bones are the
+  champion's), under `league_config.up` / `down` as the most. A tier opens
+  once `open_min` (6) have earned it (`league_tier_open`): until then they
+  stay where they are with the Bones (`league_members.held`) and all move up
+  the week it opens. 1st in Diamond on Sunday is the champion (a crown on the
+  rows that week, `champion`), and the League screen's champion card counts
+  weeks in Diamond. Moon seasons (`league_seasons`, Hound's own names, each
+  ending with the league week that holds a full moon; the first starts Jan 4
+  2027): at a season's end everyone goes `season_drop` (2) tiers back
+  (`league_next_tier`; 4 is everyone to Bronze), the best tier reached is a
+  badge (`league_season_results`, `season_bones`), shown once as a moment and
+  under Your seasons on the League screen (`leagues/LeagueSeason.tsx`). Admin's
+  card has the ladder and the seasons (`admin_league_ladder`,
+  `admin_set_league_tier`, `admin_save_league_season`). Tests that expect
+  every tier open set `open_min = 0, seasons_on = false`.
 - A week settles at 12:00 UTC Monday, after people are already in the next
   week's leagues (placed at their midnight), so settling moves each mover's
   next-week row onto the tier they earned (0450, `league_move`; Week 51's

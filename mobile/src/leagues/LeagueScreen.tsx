@@ -12,6 +12,7 @@ import { ACT_ORANGE } from '../games/JoinRows';
 import { flagOf } from '../regional/countries';
 import { useAuth } from '../auth/AuthContext';
 import { LeagueMomentBody } from './LeagueMoment';
+import { ChampionCard, SeasonMomentBody, SeasonStrip, YourSeasons } from './LeagueSeason';
 import {
   TIERS,
   adminLeagueTier,
@@ -42,6 +43,7 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
   const [err, setErr] = useState<string | null>(null);
   const [how, setHow] = useState(false);
   const [moment, setMoment] = useState<League['moment']>(null);
+  const [seasonMoment, setSeasonMoment] = useState<League['seasonMoment']>(null);
   const { user } = useAuth();
   const isAdmin = !!user?.isAdmin;
   const [viewTier, setViewTier] = useState<number | null>(null);
@@ -66,6 +68,8 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
             setMoment(s.moment);
             seenLeagueMoment(s.moment.week).catch(() => {});
           }
+          // The season's end shows here until Got it (league_season_seen).
+          if (s.on && s.seasonMoment) setSeasonMoment(s.seasonMoment);
         })
         .catch((e) => setErr(e instanceof Error ? e.message : 'Couldn’t load.'));
     }, [from]),
@@ -88,6 +92,7 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
       ) : (
         <>
           <ScrollView contentContainerStyle={styles.scroll}>
+            {seasonMoment && <SeasonMomentBody m={seasonMoment} onClose={() => setSeasonMoment(null)} />}
             {moment && <LeagueMomentBody m={moment} onClose={() => setMoment(null)} />}
             <View style={styles.header}>
               <View style={[styles.badge, { backgroundColor: withAlpha(t!.color, 0.18), borderColor: t!.color }]}>
@@ -100,6 +105,8 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
                 </Text>
               </View>
             </View>
+
+            {state.season && <SeasonStrip s={state.season} />}
 
             <Ladder tier={viewTier ?? state.tier} mine={state.tier} onTap={isAdmin ? openTier : undefined} styles={styles} colors={colors} />
 
@@ -123,6 +130,8 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
                   </View>
                 )}
 
+                {state.champion && <ChampionCard c={state.champion} />}
+
                 <Standings l={state} styles={styles} colors={colors} />
               </>
             )}
@@ -145,6 +154,12 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
                   Each week, Monday to Sunday, you’re in a league of about 30 people at your tier. Your Move points (steps and every workout, the same as the
                   Move board) are your score.
                 </Text>
+                {state.season && state.season.drop > 0 && (
+                  <Text style={styles.body}>
+                    Seasons end on a full moon. Your best tier that season is your badge, and everyone starts the next one {state.season.drop}{' '}
+                    {state.season.drop === 1 ? 'tier' : 'tiers'} back. 1st in Diamond wears the crown for a week.
+                  </Text>
+                )}
                 <Text style={styles.body}>
                   When Sunday ends, the top {state.up || 5} move up a tier and the bottom {state.down || 5} move down. No Move points all week moves you down
                   too. Everyone starts in Bronze.
@@ -161,6 +176,8 @@ export function LeagueScreen({ from, onBack, onRecord }: { from?: 'today' | 'ran
                 </Text>
               </View>
             )}
+
+            {state.seasons.length > 0 && <YourSeasons seasons={state.seasons} />}
 
             {state.history.length > 0 && (
               <View style={{ gap: 6 }}>
@@ -294,6 +311,7 @@ function Standings({ l, styles, colors }: { l: Pick<League, 'rows' | 'people'>; 
         <Text style={styles.faceText}>{r.initial}</Text>
       </View>
       <Text style={[styles.name, r.me && { fontFamily: font.heading }]} numberOfLines={1}>
+        {r.crown ? '👑 ' : ''}
         {r.name}
         {r.country ? `  ${flagOf(r.country)}` : ''}
       </Text>

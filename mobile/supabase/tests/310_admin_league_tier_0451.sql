@@ -2,7 +2,7 @@
 -- who's moving up; nobody else can.
 select plan(6);
 
-update public.league_config set enabled = true, size = 30, up = 1, down = 1 where id;
+update public.league_config set enabled = true, open_min = 0, seasons_on = false, size = 30, up = 1, down = 1 where id;
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset

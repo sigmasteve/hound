@@ -5,7 +5,7 @@
 -- admins.
 select plan(18);
 
-update public.league_config set enabled = false, size = 30, up = 5, down = 5, bones_up = 150,
+update public.league_config set enabled = false, size = 30, up = 5, down = 5, bones_up = 150, open_min = 0, seasons_on = false,
   bones_place = '{"1": 100, "2": 60, "3": 30}'::jsonb where id;
 
 select tests.new_user('Ann') as ann \gset

@@ -16,7 +16,7 @@ export const TIERS = [
 ] as const;
 export const tierOf = (t: number) => TIERS[Math.max(1, Math.min(5, t)) - 1];
 
-export type LeagueRow = BoardRow & { zone: 'up' | 'down' | null };
+export type LeagueRow = BoardRow & { zone: 'up' | 'down' | null; crown?: boolean };
 export type LeagueGap = { kind: 'up' | 'next' | 'safe' | 'lead'; name: string; points: number; walk: string | null };
 export type LeagueMoment = {
   week: string;
@@ -28,7 +28,14 @@ export type LeagueMoment = {
   people: number;
   total: number;
   bones: number;
+  // Earned the next tier, which opens once openNeed have earned it (0523).
+  held?: { need: number; have: number };
 };
+// Diamond's champion card (0523): last week's champion, your weeks in Diamond.
+export type LeagueChampion = { me: boolean; name: string | null; weeks: number; times: number; bones: number };
+// The moon season this week is in (0523).
+export type LeagueSeason = { id: number; name: string; moon: string | null; ends: string; week: number; weeks: number; best: number | null; drop: number; starts?: string };
+export type SeasonMoment = { id: number; name: string; best: number; bones: number; weeks: number; tier: number; next: { name: string; weeks: number } | null };
 export type LeagueHistory = { week: string; tier: number; place: number; people: number; result: 'up' | 'stay' | 'down' };
 export type League = {
   on: true;
@@ -45,6 +52,10 @@ export type League = {
   moment: LeagueMoment | null;
   bones: { up: number; place: Record<string, number> };
   history: LeagueHistory[];
+  champion: LeagueChampion | null;
+  season: LeagueSeason | null;
+  seasonMoment: SeasonMoment | null;
+  seasons: { name: string; best: number }[];
 };
 export type LeagueState = { on: false } | League;
 
@@ -60,6 +71,7 @@ function parseRow(r: Row): LeagueRow {
     country: r.country ?? null,
     total: Number(r.total) || 0,
     zone: r.zone === 'up' || r.zone === 'down' ? r.zone : null,
+    crown: !!r.crown,
   };
 }
 
@@ -91,6 +103,7 @@ function parse(d: Row | null): LeagueState {
           people: Number(m.people) || 0,
           total: Number(m.total) || 0,
           bones: Number(m.bones) || 0,
+          held: m.held ? { need: Number(m.open_need) || 0, have: Number(m.open_have) || 0 } : undefined,
         }
       : null,
     bones: { up: Number(d.bones?.up) || 0, place: (d.bones?.place ?? {}) as Record<string, number> },
@@ -101,6 +114,40 @@ function parse(d: Row | null): LeagueState {
       people: Number(h.people) || 0,
       result: h.result,
     })),
+    champion: d.champion
+      ? {
+          me: !!d.champion.me,
+          name: d.champion.name ?? null,
+          weeks: Number(d.champion.weeks) || 0,
+          times: Number(d.champion.times) || 0,
+          bones: Number(d.champion.bones) || 0,
+        }
+      : null,
+    season: d.season
+      ? {
+          id: Number(d.season.id),
+          name: String(d.season.name ?? ''),
+          moon: d.season.moon ?? null,
+          ends: String(d.season.ends ?? ''),
+          week: Number(d.season.week) || 0,
+          weeks: Number(d.season.weeks) || 0,
+          best: d.season.best == null ? null : Number(d.season.best),
+          drop: Number(d.season.drop) || 0,
+          starts: d.season.starts ?? undefined,
+        }
+      : null,
+    seasonMoment: d.season_moment
+      ? {
+          id: Number(d.season_moment.id),
+          name: String(d.season_moment.name ?? ''),
+          best: Number(d.season_moment.best) || 1,
+          bones: Number(d.season_moment.bones) || 0,
+          weeks: Number(d.season_moment.weeks) || 0,
+          tier: Number(d.season_moment.tier) || 1,
+          next: d.season_moment.next ? { name: String(d.season_moment.next.name ?? ''), weeks: Number(d.season_moment.next.weeks) || 0 } : null,
+        }
+      : null,
+    seasons: ((d.seasons ?? []) as Row[]).map((x) => ({ name: String(x.name ?? ''), best: Number(x.best) || 1 })),
   };
 }
 
@@ -144,6 +191,23 @@ export async function seenLeagueMoment(week: string, shared = false): Promise<vo
     listeners.forEach((f) => f(c));
   }
   await supabase.rpc('league_seen', { p_week: week, p_shared: shared });
+}
+
+export async function seenSeasonMoment(id: number, shared = false): Promise<void> {
+  if (!supabase) return;
+  if (cache?.on && cache.seasonMoment?.id === id) {
+    cache = { ...cache, seasonMoment: null };
+    const c = cache;
+    listeners.forEach((f) => f(c));
+  }
+  await supabase.rpc('league_season_seen', { p_season: id, p_shared: shared });
+}
+
+// "Mon Mar 29" from a date string.
+export function shortDay(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export function noteLeague(what: 'open' | 'open_today' | 'open_rank' | 'open_push' | 'how'): void {
@@ -234,6 +298,48 @@ export async function getLeagueOverview(): Promise<LeagueOverview> {
   const { data, error } = await supabase.rpc('admin_league_overview');
   if (error) throw new Error(error.message);
   return data as LeagueOverview;
+}
+
+// Admin: the ladder and the seasons (0523).
+export type LadderTier = { tier: number; up_share: number; down_share: number; bones_up: number; open: boolean; waiting: number };
+export type LadderSeason = { id: number; name: string; moon: string | null; ends_week: string; starts: string; weeks: number; closed: boolean; players: number; diamond: number; bones: number };
+export type Ladder = {
+  open_min: number;
+  seasons_on: boolean;
+  season_drop: number;
+  season_start: string;
+  season_bones: Record<string, number>;
+  tiers: LadderTier[];
+  champions: number;
+  seasons: LadderSeason[];
+};
+
+export async function getLadder(): Promise<Ladder | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('admin_league_ladder');
+  if (error) {
+    if (/admin_league_ladder/.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return data as Ladder;
+}
+
+export async function adminSetLeagueTier(tier: number, p: Record<string, unknown>): Promise<void> {
+  if (!supabase) throw new Error('No connection.');
+  const { error } = await supabase.rpc('admin_set_league_tier', { p_tier: tier, p });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminSaveSeason(id: number | null, name: string, endsWeek: string): Promise<void> {
+  if (!supabase) throw new Error('No connection.');
+  const { error } = await supabase.rpc('admin_save_league_season', { p_id: id, p_name: name, p_ends_week: endsWeek });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminDeleteSeason(id: number): Promise<void> {
+  if (!supabase) throw new Error('No connection.');
+  const { error } = await supabase.rpc('admin_delete_league_season', { p_id: id });
+  if (error) throw new Error(error.message);
 }
 
 export async function adminSetLeagueConfig(p: Record<string, unknown>): Promise<void> {
