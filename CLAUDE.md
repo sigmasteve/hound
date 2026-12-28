@@ -1769,6 +1769,17 @@ under Puzzles, which is what Admin calls levels (Steve: "name it Puzzles"; the
 database and the game keep "level"), `admin_hg_set_level`, no migration).
 
 
+Usernames (0520; Steve, Dec 2026: an Apple sign-up in the game showed as
+"58v9cr4fn2", the start of its relay email): a new account with no name is
+"Hound user" (`handle_new_user`), never a piece of its email. `hg_hello` also
+answers `username` and `ask_username` (no username, and made in the game or
+`profile_name_is_default`: blank, "Hound user" or the start of their own
+email), and `hg_set_username(p_username)` sets it with Hound's rules, refusals
+as `{ ok: false, why: 'format' | 'not_allowed' | 'taken' }`, turning
+use_username on and, only while the name is a default, making it the name;
+the sign-in metadata is left alone, so Hound's welcome still asks for a real
+name. Older accounts keep their email-start names until Steve decides.
+
 Free play (0487; Steve, Dec 2026: "I like the Free play"): today's puzzle is one
 deal for everyone, and every reshuffled round goes to its own board instead
 (`hg_submit_free`, `hg_submit_score`'s parameters with any deal;
