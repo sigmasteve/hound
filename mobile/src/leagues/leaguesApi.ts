@@ -187,6 +187,7 @@ export type LeagueOverview = {
     size: number;
     up: number;
     down: number;
+    up_share?: number;
     bones_up: number;
     bones_place: Record<string, number>;
     push_line: boolean;
@@ -195,6 +196,7 @@ export type LeagueOverview = {
   };
   week: string;
   this_week: { leagues: number; people: number; moved: number; by_tier: Record<string, { leagues: number; people: number }> };
+  leagues_now?: { tier: number; people: number; up: number; down: number }[];
   last_week: { week: string; people: number; up: number; stay: number; down: number; bones: number; seen: number; shared: number; came_back: number } | null;
   weeks: number;
   bones_paid: number;

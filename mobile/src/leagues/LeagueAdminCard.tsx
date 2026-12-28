@@ -98,6 +98,15 @@ export function LeagueAdminCard({ onLoaded }: { onLoaded?: (o: LeagueOverview) =
         {stat(w.moved, 'moved this week')}
       </View>
       <Text style={styles.sub}>{tiers ? `By tier (leagues): ${tiers}.` : 'No leagues yet this week.'}</Text>
+      {o.leagues_now?.length ? (
+        <Text style={styles.sub}>
+          This Monday, with today's numbers:{' '}
+          {o.leagues_now
+            .map((l) => `${TIERS.find((t) => t.tier === l.tier)?.name ?? l.tier} of ${l.people}: ${l.up} up, ${l.down} down`)
+            .join(' · ')}
+          .
+        </Text>
+      ) : null}
       {lw ? (
         <Text style={styles.sub}>
           Week of {lw.week}: {lw.people} people, {lw.up} moved up, {lw.stay} stayed, {lw.down} moved down. {lw.bones.toLocaleString()} Bones. The result seen by {lw.seen},
@@ -119,6 +128,8 @@ export function LeagueAdminCard({ onLoaded }: { onLoaded?: (o: LeagueOverview) =
       {sw('Monday push for moving up or the top 3', c.push_result, 'push_result')}
       {step('People a league', c.size, (v) => save({ size: v }), 5, 100, 5)}
       {step('Move up each week', c.up, (v) => save({ up: v }), 0, 20)}
+      {c.up_share != null ? step('…but at most this % of a league', c.up_share, (v) => save({ up_share: v }), 10, 100, 5) : null}
+      <Text style={styles.sub}>Moving down: at most a third of a league.</Text>
       {step('Move down each week', c.down, (v) => save({ down: v }), 0, 20)}
       {step('Sunday push from (hour)', c.line_hour, (v) => save({ line_hour: v }), 9, 19)}
       {step('Bones for moving up', c.bones_up, (v) => save({ bones_up: v }), 0, 5000, 25)}
