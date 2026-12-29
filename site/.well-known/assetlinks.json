@@ -20,7 +20,10 @@
       "namespace": "android_app",
       "package_name": "app.hound.game",
       "sha256_cert_fingerprints": [
-        "72:B0:0E:D0:E5:9C:D5:A3:95:C9:8E:52:1D:76:F2:C6:CC:B6:D1:6A:2E:54:C0:7D:37:9D:42:39:09:C8:A0:2F"
+        "72:B0:0E:D0:E5:9C:D5:A3:95:C9:8E:52:1D:76:F2:C6:CC:B6:D1:6A:2E:54:C0:7D:37:9D:42:39:09:C8:A0:2F",
+        "39:09:75:CD:98:FB:DE:BA:30:7B:BD:C5:CD:71:FF:37:0C:8E:9F:46:42:11:07:DB:C5:17:6B:60:2C:84:CC:D8",
+        "92:1E:58:DD:10:1C:9A:C4:7E:F4:CA:C7:06:11:E2:87:A0:83:17:B5:C7:F0:F9:05:FD:44:7D:8C:4A:D8:C7:E4",
+        "B7:72:86:43:99:36:BC:41:D2:9D:67:10:7A:75:7B:3F:DB:55:C4:1E:BD:91:AE:7D:E2:11:50:25:56:7B:29:46"
       ]
     }
   }
