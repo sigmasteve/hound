@@ -191,9 +191,9 @@ A friend's link into Hound Legends (the separate game, `app.hound.game`) is
 game itself: `/.well-known/apple-app-site-association` has a second entry, for
 the game, with only `/play/*` (`/f/`, `/c/`, `/j/` and `/r/` stay Hound's, and
 neither testers' app is listed). Android's entry in `assetlinks.json` has the
-game's Expo keystore fingerprint (its APK builds); if the game goes through
-Google Play with Play App Signing, add Play's app signing fingerprint beside
-it, as Hound's entry has two. On Android the file covers the whole domain, so
+game's Expo keystore fingerprint (its APK builds, the family's) and Play
+Console's three app signing fingerprints (Dec 2026: the current key, the
+post-quantum key and the previous key), so Google Play installs open it too. On Android the file covers the whole domain, so
 the game's own intent filters must ask for `/play` only, or it would also
 claim Hound's links. Everyone else gets `play.html` (`vercel.json`'s
 rewrite): Moss, "Come and play" and See the story (`/legends`). It never looks
