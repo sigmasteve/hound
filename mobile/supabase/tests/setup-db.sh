@@ -8,7 +8,7 @@
 # Then run the tests:  PSQL="docker exec -i hounddb psql -U postgres" mobile/supabase/tests/run.sh
 set -euo pipefail
 CONTAINER=${CONTAINER:-hounddb}
-TAG=17.11.0.002
+TAG=17.12.0.012
 MIGRATIONS="$(cd "$(dirname "$0")/../migrations" && pwd)"
 
 # The image, from Amazon's public registry first, then Docker Hub, each
