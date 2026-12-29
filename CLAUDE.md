@@ -1769,6 +1769,26 @@ under Puzzles, which is what Admin calls levels (Steve: "name it Puzzles"; the
 database and the game keep "level"), `admin_hg_set_level`, no migration).
 
 
+Inviting friends into the game (0524; Steve, Dec 2026: "Yes, build it now",
+the game's invites and lanterns): `hg_invite_code()` (10 characters, a-z and
+2-9, one a person, separate from Hound's friend code), `hg_invite_who(code)`
+({name} by board_name, signed out too, for houndchallenge.net/play/<code>:
+`site/play.js`, the App Store button and Open the game, houndgame://play/<code>;
+no Google Play button until the game is approved there) and
+`hg_invite_use(code)` ({ok, why: not_found / self / already / limit, name}): a
+normal pending friend request the inviter answers; with the default friend's
+automatic friendship the friendship stays and an ask waits beside it
+(`game.invite_asks`, listed by `hg_friend_requests`, answered by
+`hg_answer_friend`: yes makes it real, no keeps it automatic). Who brought whom
+(`game.invites`, one row an invitee) only for someone new to Legends (first
+opened it in the last 7 days or not yet, no bridge won before), never a test
+account; complete once they're friends and the invitee has won 'bridge'
+(triggers on friendships and game.scores). `hg_friends` rows add `fitness`
+(opened Hound: Fitness) and `invited`; `plays` was already there. Signed-out
+misses are capped for everyone (600 in 10 minutes). Admin → Hound Game →
+Social → Inviting friends (`admin_hg_invites_overview`, `admin_hg_set_invites`,
+on to start).
+
 Usernames (0520; Steve, Dec 2026: an Apple sign-up in the game showed as
 "58v9cr4fn2", the start of its relay email): a new account with no name is
 "Hound user" (`handle_new_user`), never a piece of its email. `hg_hello` also

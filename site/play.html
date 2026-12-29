@@ -45,20 +45,22 @@
     <div class="friends" aria-hidden="true">
       <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40" fill="#b5abfc" stroke="#161826" stroke-width="4"/><g fill="#161826"><ellipse cx="42" cy="53" rx="14" ry="11"/><ellipse cx="22" cy="40" rx="6" ry="8"/><ellipse cx="34" cy="28" rx="6" ry="8"/><ellipse cx="50" cy="28" rx="6" ry="8"/><ellipse cx="62" cy="40" rx="6" ry="8"/></g></svg>
       <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40" fill="#ffd98c" stroke="#161826" stroke-width="4"/><g fill="#161826"><ellipse cx="42" cy="53" rx="14" ry="11"/><ellipse cx="22" cy="40" rx="6" ry="8"/><ellipse cx="34" cy="28" rx="6" ry="8"/><ellipse cx="50" cy="28" rx="6" ry="8"/><ellipse cx="62" cy="40" rx="6" ry="8"/></g></svg>
-      <span>A friend is waiting</span>
+      <span id="who">A friend is waiting</span>
     </div>
-    <div class="stores" id="stores" hidden>
-      <a class="btn" id="ios" href="#">App Store</a>
-      <a class="btn" id="android" href="#">Google Play</a>
+    <div class="stores" id="stores">
+      <a class="btn" id="ios" href="https://apps.apple.com/app/id6852155783">App Store</a>
+      <a class="btn ghost" id="open" href="#">Open the game</a>
+      <a class="btn ghost" href="/legends">See the story</a>
     </div>
-    <div class="stores" id="soon">
-      <a class="btn" href="/legends">See the story</a>
-    </div>
-    <div class="soon" id="soon-line">Coming soon to iPhone and Android</div>
+    <div class="soon" id="soon-line">Coming soon to Android</div>
   </div></div>
 </section>
 </main>
 
+<!-- Absolute paths here too: a relative src under /play/ would hit the
+     rewrite rule instead of the script. -->
+<script src="/vendor/supabase-js/supabase.js"></script>
+<script src="/config.js"></script>
 <script src="/play.js"></script>
 </body>
 </html>

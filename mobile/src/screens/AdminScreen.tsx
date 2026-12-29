@@ -367,7 +367,7 @@ const SEARCH_PLACES: SearchPlace[] = [
   { label: 'Hound Game · Puzzles', words: 'hound-game legends puzzle bridge match level free play battle add a puzzle', tab: 'overview', overview: 'hgame', hgame: 'puzzles' },
   { label: 'Hound Game · Valley', words: 'hound-game legends valley level xp bigger battle points ids neighbors errands tansy badger world boss old thunder', tab: 'overview', overview: 'hgame', hgame: 'valley' },
   { label: 'Hound Game · Rewards', words: 'hound-game legends paw coins trading post shop trade-in battle gear helmet boots bell', tab: 'overview', overview: 'hgame', hgame: 'rewards' },
-  { label: 'Hound Game · Social', words: 'hound-game legends game invites calls friends push notifications gifts walking together live', tab: 'overview', overview: 'hgame', hgame: 'social' },
+  { label: 'Hound Game · Social', words: 'hound-game legends game invites invite codes brought in calls friends push notifications gifts walking together live', tab: 'overview', overview: 'hgame', hgame: 'social' },
   { label: 'Daily reasons to open Hound', words: 'move board check-in collect pushes', tab: 'publish', publish: 'daily' },
   { label: "Today as your hound's yard", words: 'yard customize today tour switch', tab: 'publish', publish: 'daily' },
   { label: 'The Daily Sniff', words: 'quiz trivia questions papers drafts', tab: 'publish', publish: 'quiz' },

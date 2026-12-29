@@ -11,6 +11,7 @@ import { HoundGameVersionsSection } from './HoundGameVersionsSection';
 import { HoundGameValleyXpSection } from './HoundGameValleyXpSection';
 import { HoundGameUsageSection } from './HoundGameUsageSection';
 import { HoundGameCallsSection } from './HoundGameCallsSection';
+import { HoundGameInvitesSection } from './HoundGameInvitesSection';
 import { HoundGamePushesSection } from './HoundGamePushesSection';
 import { AdminTabs } from './AdminParts';
 import type { AdminUserSummary } from '../admin/adminApi';
@@ -204,6 +205,7 @@ export function HoundGameAdminCard({
       )}
       {pill === 'social' && (
         <>
+          <HoundGameInvitesSection />
           <HoundGameCallsSection />
           <HoundGamePushesSection />
           <LiveSection />

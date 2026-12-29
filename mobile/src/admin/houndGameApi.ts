@@ -774,3 +774,54 @@ export async function setHoundGamePushes(c: Partial<HoundGamePushes['config']>):
   if (error) throw new Error(error.message);
   return pushesOf(data);
 }
+
+// ── Inviting friends (0524): invite codes, who brought whom ──
+
+export interface HoundGameInvites {
+  config: { enabled: boolean; triesDay: number };
+  codes: number;
+  invites: number;
+  invitesWeek: number;
+  newAccounts: number;
+  accepted: number;
+  bridge: number;
+  complete: number;
+  completeWeek: number;
+  inviters: number;
+  triesWeek: Record<string, number>;
+  missesDay: number;
+  top: { id: string; name: string; invites: number; complete: number }[];
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const invitesOf = (d: any): HoundGameInvites => ({
+  config: { enabled: d.config?.enabled !== false, triesDay: Number(d.config?.tries_day ?? 20) },
+  codes: Number(d.codes ?? 0),
+  invites: Number(d.invites ?? 0),
+  invitesWeek: Number(d.invites_week ?? 0),
+  newAccounts: Number(d.new_accounts ?? 0),
+  accepted: Number(d.accepted ?? 0),
+  bridge: Number(d.bridge ?? 0),
+  complete: Number(d.complete ?? 0),
+  completeWeek: Number(d.complete_week ?? 0),
+  inviters: Number(d.inviters ?? 0),
+  triesWeek: Object.fromEntries(Object.entries((d.tries_week ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)])),
+  missesDay: Number(d.misses_day ?? 0),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  top: ((d.top ?? []) as any[]).map((r) => ({ id: String(r.id), name: String(r.name ?? ''), invites: Number(r.invites ?? 0), complete: Number(r.complete ?? 0) })),
+});
+
+// null: the server doesn't have 0524 yet.
+export async function getHoundGameInvites(): Promise<HoundGameInvites | null> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_invites_overview');
+  if (error || !data) return null;
+  return invitesOf(data);
+}
+
+export async function setHoundGameInvites(enabled: boolean): Promise<HoundGameInvites> {
+  if (!supabase) throw new Error('No connection to Hound.');
+  const { data, error } = await supabase.rpc('admin_hg_set_invites', { p_enabled: enabled, p_tries_day: null });
+  if (error) throw new Error(error.message);
+  return invitesOf(data);
+}
