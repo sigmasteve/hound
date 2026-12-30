@@ -2766,7 +2766,9 @@ export function ChallengeDetailScreen({
           )}
 
           {/* The sponsor's own prizes (0391): what's up for grabs, then your code once it ends. */}
-          {isGlobal && <SponsorPrizesCard challengeId={challengeId} sponsor={sponsor} />}
+          {isGlobal && (
+            <SponsorPrizesCard challengeId={challengeId} sponsor={sponsor} challengeName={challenge.name} startsAt={challenge.startsAt} endsAt={challenge.endsAt} />
+          )}
 
           <ChallengePotCard
             challengeId={challengeId}

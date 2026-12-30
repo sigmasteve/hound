@@ -198,6 +198,8 @@ export type RootStackParamList = {
   HoundRange: { challengeId: string };
   // A sponsor's report and its PDF (0370), from Admin.
   SponsorReport: { sponsorId: string };
+  // Every sponsor prize you've won (0532), from the Hound tab.
+  YourPrizes: undefined;
   // Every sponsor's money (0371), from Admin.
   SponsorFinance: undefined;
   // Hound Bout, in the ring (0225): throwing, or slipping what's incoming.

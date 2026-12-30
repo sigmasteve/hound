@@ -2191,6 +2191,31 @@ challenge's own sponsor (0111/0203).
   codes short) and Needs you when a Global ends within 3 days, or has ended,
   short of codes; the sponsor's report and PDF get a line a Global (counts
   only, never who won).
+- Giveaways (0532; Steve, Dec 2026, from the partners plan: "3 milestones is
+  enough", "A plain I'm 18+ tick is enough (do not want to store or take in PII
+  data)", "tangible prizes should stay US-only, unless the brand is outside the
+  U.S.", "Shipping will initially come from brand"; GV1-GV7 on the design
+  canvas). A prize is for places, everyone, or a goal (`sponsor_prizes.goal`, up
+  to 3 a Global, Steps, Distance and Journey only: miles for a miles Distance or
+  a Journey, else steps, `prize_goal_unit`), awarded as it's reached
+  (`sponsor_goal_award`, as the page is read and by pg_cron
+  `hound-sponsor-goals`, until 2 days after the end; one push for the biggest
+  goal reached). Its kind is a code, a gift card link (the code is the
+  https:// link) or mailed by the brand (`ship`: a claim code and the brand's
+  link; Hound never takes an address; countries default to US), with its value
+  (`value_cents`, for the tax line), a use-by day and countries
+  (`prize_country_ok`: a winner elsewhere isn't awarded, and the place doesn't
+  pass on). Codes show only after the one-time "I'm 18 or older" + official
+  rules tick (`prize_ok`, `sponsor_prize_confirm`; `prize_json`'s `check`): the
+  award is made either way, pool codes wait. The challenge page
+  (`SponsorPrizesCard`): the goals as a bar with a gift each and your total, the
+  places, "Prizes for adults 18+ in the US · No purchase needed", Official rules
+  (`PrizeRulesSheet`, made from the prizes; says Apple and Google aren't
+  involved), and an unseen prize as its moment (`PrizeMoment`). Your prizes
+  (`YourPrizesScreen`, the Hound tab's tile once there's one, `my_prizes`).
+  Never on Paw Slots, Craps or Roulette (`prize_kind_ok`: the stores' gambling
+  rules). Admin's Sponsor prizes card: goal prizes, winners waiting on the tick,
+  and anyone with $2,000+ in prizes this year (`taxPeople`).
 - The report (0370, Steve, Dec 2026: "build the mechanisms to get to the
   reports easy for me, as well as make a shareable PDF"): one per sponsor,
   everything it's on together, every game's campaign and every Global

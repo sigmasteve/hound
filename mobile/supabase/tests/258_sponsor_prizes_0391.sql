@@ -11,6 +11,8 @@ select tests.new_user('Bob') as bob \gset
 select tests.new_user('Cat') as cat \gset
 select tests.new_user('Dan') as dan \gset
 select (now() at time zone 'utc')::date as today \gset
+-- 0532: codes show once a winner has ticked 18+.
+insert into public.prize_ok (user_id) values (:'ann'), (:'bob'), (:'cat');
 
 insert into public.sponsors (name, link_url) values ('Acme Shoes', 'https://acme.example/shop') returning id as sp \gset
 insert into public.challenges (name, kind, created_by, duration_days, starts_at, ends_at, start_day, is_global, sponsor_id, sponsor_name, sponsor_url)
