@@ -17,7 +17,7 @@ import { fmtDist } from '../units/distance';
 // likely fix, never "you denied access".
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'off';
-export type Fix = 'allow' | 'open_health' | 'open_hc' | 'get_hc' | 'ask_workouts' | 'background' | 'log';
+export type Fix = 'allow' | 'open_health' | 'open_hc' | 'get_hc' | 'ask_workouts' | 'background' | 'log' | 'walk_watch' | 'walk_phone';
 export type Place = 'welcome' | 'health_data';
 
 export interface CheckRow {
@@ -252,7 +252,28 @@ let running: Promise<CheckResult | null> | null = null;
 
 // At most once a minute unless `force` (Check again), so opening Health
 // data again and again stays clear of Health Connect's limits.
-export function runLiveCheck(health: HealthProvider, place: Place, opts: { force?: boolean } = {}): Promise<CheckResult | null> {
+// NW6 (Steve, Dec 2026: a player in a walks-only miles challenge opened
+// Health data three times, saw green, and no walk had ever reached Hound):
+// in a challenge that counts walks only, "none in 7 days" isn't grey, it's
+// the reason nothing counts, so it turns amber, names the challenge and
+// offers the challenge card's two answers.
+export function walksRow(rows: CheckRow[], reads: Pick<LiveReads, 'lastWorkout'>, walksOnly: string | null | undefined): CheckRow[] {
+  if (!walksOnly || reads.lastWorkout) return rows;
+  return rows.map((r) =>
+    r.key === 'workouts' && r.tone === 'off'
+      ? {
+          key: 'workouts',
+          tone: 'warn',
+          code: 'walks_missing',
+          title: 'Walks: none reaching Hound',
+          detail: `${walksOnly} counts walks only. Yours aren’t counting.`,
+          fixes: ['walk_watch', 'walk_phone'],
+        }
+      : r,
+  );
+}
+
+export function runLiveCheck(health: HealthProvider, place: Place, opts: { force?: boolean; walksOnly?: string | null } = {}): Promise<CheckResult | null> {
   if (!health.liveReads) return Promise.resolve(null);
   if (!opts.force && last && Date.now() - last.result.at.getTime() < 60_000) return Promise.resolve(last.result);
   if (running) return running;
@@ -262,7 +283,7 @@ export function runLiveCheck(health: HealthProvider, place: Place, opts: { force
         health.liveReads!(),
         place === 'welcome' ? Promise.resolve(null) : getMyStepFreshness().catch(() => null),
       ]);
-      const rows = health.platform === 'android' ? androidRows(reads) : iosRows(reads);
+      const rows = walksRow(health.platform === 'android' ? androidRows(reads) : iosRows(reads), reads, place === 'health_data' ? opts.walksOnly : null);
       const server = place === 'welcome' ? null : serverRow(reads, fresh);
       if (server) rows.push(server);
       const result: CheckResult = { at: new Date(), tone: worst(rows), rows, behind: server?.code === 'server_behind' };

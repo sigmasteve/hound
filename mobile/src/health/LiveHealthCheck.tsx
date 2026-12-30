@@ -9,6 +9,8 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import type { HealthProvider } from './types';
 import { applyFix, noteLiveFix, runLiveCheck, whenText, type CheckResult, type CheckRow, type Fix, type Place, type Tone } from './liveCheck';
 import { syncAllChallenges } from '../challenges/appSync';
+import { walksOnlyChallenge, noteWalks } from '../walks/walksMissing';
+import { WalkHelpSheet, type WalkHelpMode } from '../walks/WalkHelpSheet';
 
 // The live check's card (HC1-HC6 on the design canvas): what Apple Health or
 // Health Connect actually handed over, line by line, each problem with its
@@ -25,6 +27,8 @@ const FIX_LABEL: Record<Fix, string> = {
   ask_workouts: 'Ask Apple Health again',
   background: 'Allow with Hound closed',
   log: 'Log a workout',
+  walk_watch: 'I start a workout',
+  walk_phone: 'I just walk',
 };
 
 export function LiveHealthCheck({
@@ -54,11 +58,21 @@ export function LiveHealthCheck({
   const [failed, setFailed] = useState(false);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  // NW6: the walks-only challenge you're in, named on the workouts line.
+  const walksOnly = useRef<Promise<string | null> | null>(null);
+  const [walkSheet, setWalkSheet] = useState<WalkHelpMode | null>(null);
+  const backFromHealth = useRef(false);
 
   const run = useCallback(
     async (force: boolean) => {
       setBusy(true);
-      const r = await runLiveCheck(health, place, { force });
+      if (place === 'health_data' && !walksOnly.current) walksOnly.current = walksOnlyChallenge().then((c) => c?.name ?? null).catch(() => null);
+      const name = walksOnly.current ? await walksOnly.current : null;
+      if (backFromHealth.current) {
+        backFromHealth.current = false;
+        await syncAllChallenges(health, { force: true }).catch(() => {});
+      }
+      const r = await runLiveCheck(health, place, { force, walksOnly: name });
       setBusy(false);
       setFailed(!r);
       if (!r) return;
@@ -67,7 +81,7 @@ export function LiveHealthCheck({
       // The phone has steps Hound doesn't: send them, then look again.
       if (r.behind) {
         await syncAllChallenges(health, { force: true }).catch(() => {});
-        const again = await runLiveCheck(health, place, { force: true });
+        const again = await runLiveCheck(health, place, { force: true, walksOnly: name });
         if (again) {
           setResult(again);
           onResultRef.current?.(again);
@@ -95,6 +109,12 @@ export function LiveHealthCheck({
 
   const fix = useCallback(
     async (f: Fix) => {
+      if (f === 'walk_watch' || f === 'walk_phone') {
+        noteLiveFix(f);
+        noteWalks('health_data', f === 'walk_watch' ? 'watch' : 'phone');
+        setWalkSheet(f === 'walk_watch' ? 'watch' : 'phone');
+        return;
+      }
       if (f === 'log') {
         noteLiveFix(f);
         onLog?.();
@@ -129,6 +149,13 @@ export function LiveHealthCheck({
           <Button label={busy ? 'Checking…' : 'Check again'} small variant="secondary" disabled={busy} onPress={() => void run(true)} />
         </View>
       )}
+      <WalkHelpSheet
+        mode={walkSheet}
+        onClose={() => setWalkSheet(null)}
+        onOpenedHealth={() => {
+          backFromHealth.current = true;
+        }}
+      />
     </Card>
   );
 }
