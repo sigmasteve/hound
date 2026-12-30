@@ -58,3 +58,12 @@ begin
   update public.game_level_config set enabled = false, push = false where id;
 exception when undefined_table then null;
 end $$;
+
+-- The miles check (0526) caps a day's miles at what its steps and workouts
+-- explain. Most tests write miles with no steps, so it's off for them unless
+-- a test turns it on (379_miles_check_0526).
+do $$
+begin
+  update public.miles_check_config set enabled = false where id;
+exception when undefined_table then null;
+end $$;

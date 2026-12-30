@@ -218,6 +218,8 @@ import { HoundIntroAdminCard, houndIntroSummary } from '../components/HoundIntro
 import { DailyPlayAdminCard, dailyPlaySummary } from '../components/DailyPlayAdminCard';
 import { boneSummary, getBoneOverview } from '../bonePile/bonePileApi';
 import { MilesAdminCard } from '../components/MilesAdminCard';
+import { MilesCheckAdminCard } from '../components/MilesCheckAdminCard';
+import { getMilesCheck, milesCheckSummary } from '../admin/milesCheck';
 import { getMilesOverview, milesSummary } from '../challenges/handMilesApi';
 import { footballSummary, getFootballOverview } from '../challenges/footballApi';
 import { BoutAdminCard } from '../components/BoutAdminCard';
@@ -587,6 +589,8 @@ export function AdminScreen({
   const [ghostLine, setGhostLine] = useState<string | null>(null);
   // Miles challenges (0304): a goal each, and miles by hand.
   const [milesLine, setMilesLine] = useState<string | null>(null);
+  // Miles checks (0526): days with more miles than steps or workouts explain.
+  const [milesCheckLine, setMilesCheckLine] = useState<string | null>(null);
   const [boutLine, setBoutLine] = useState<string | null>(null);
   const [titleBoutLine, setTitleBoutLine] = useState<string | null>(null);
   const [broadcastLine, setBroadcastLine] = useState<string | null>(null);
@@ -812,6 +816,9 @@ export function AdminScreen({
         .catch(() => {});
       getMilesOverview()
         .then((o) => o && setMilesLine(milesSummary(o)))
+        .catch(() => {});
+      getMilesCheck()
+        .then((o) => setMilesCheckLine(milesCheckSummary(o)))
         .catch(() => {});
       getBoutOverview()
         .then((o) => setBoutLine(boutSummary(o)))
@@ -2000,7 +2007,7 @@ export function AdminScreen({
                   <AdminFold title="Admins" summary={adminsLine ?? 'Who has admin, and pausing or removing it'} words="admin pause remove resume owner access">
                     <AdminsAdminCard onLoaded={(o) => setAdminsLine(adminsSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'}>
+                  <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'} words="app in review reviewer apple google play store review">
                     <TestAccountsAdminCard onChanged={(t) => setTestLine(testAccountsSummary(t))} />
                   </AdminFold>
                   <AdminFold title="Customize Today" summary={todayLine ?? 'Your day and the extras on Today'}>
@@ -2190,6 +2197,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Miles challenges" summary={milesLine ?? 'A goal each, and miles added by hand'}>
                     <MilesAdminCard onChanged={(o) => setMilesLine(milesSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Miles checks" summary={milesCheckLine ?? 'Miles their steps or workouts don’t explain'} words="fake miles cheat distance cut flagged health connect steps">
+                    <MilesCheckAdminCard onChanged={(o) => setMilesCheckLine(milesCheckSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Hound Bout" summary={boutLine ?? 'Fights, punches, slips and knockdowns'}>
                     <BoutAdminCard onChanged={(o) => setBoutLine(boutSummary(o))} />

@@ -3332,6 +3332,45 @@ the new-user push's "that's N users"), `admin_engagement`, the step ranks
 and People you may know. Anything new that counts people or ranks them
 leaves `is_test` out too (`is_test_account()`).
 
+## Miles have to be explained
+
+A day's miles from the phone count up to what explains them (0526; Steve, Dec
+2026, after Google's reviewer login put 1,164 miles of a review phone's
+made-up Health Connect history into Walk Around the World on about 105 miles
+of steps: "What are potential ways to game the system and we must stop it";
+he picked "miles must be backed, big days flagged"). On Android the phone
+reads Health Connect's Distance from every app, and 0090's 150 a day was the
+only limit, so: `progress_snapshots_miles_check` (a BEFORE trigger, named to
+run after `progress_snapshots_miles_by_hand`) counts the phone's miles
+(distance_mi less hand miles) up to the day's steps at a long stride
+(`miles_check_config.steps_per_mile`, 1,300) plus that day's workout miles
+from Health or Hound (`miles_workout_mi`: workout_history, never 'manual',
+each at most `max_mph` (36) for its minutes, on the person's own day). Every
+writer, the phone's direct writes included. What the phone sent stays in
+`sent_mi`; sending it again keeps the checked number, and a workout with
+miles arriving later puts its day right (`workout_history_miles_recheck` →
+`miles_recheck`, under the `hound.miles_recheck` setting). Hand miles (Add
+miles, the creator's cap) are never checked. A day cut, or counting more than
+`flag_mi` (50), is a row in `miles_flags`: Admin → Overview → Games → Miles
+checks (`MilesCheckAdminCard`, `admin_miles_check_overview`,
+`admin_miles_decide`: Count it all ('all'), Steps only ('steps') or back to
+automatic, kept as `progress_snapshots.miles_rule`; `admin_set_miles_check`:
+the switch and the three numbers). Tests run with it off (`_helpers.sql`);
+379 turns it on. Still open: steps themselves come from the phone (150,000 a
+day at most), so a big day of steps is the next thing to watch.
+
+App in review (0526; Steve: "an option for 'App in review whether iOS /
+Android' ... the two major test accounts have full access and then when app
+is approved, I can turn one flag off again"): reviewer accounts
+(`review_accounts`, one store each, picked with Apple / Google on a marked
+row of Admin → Status → Test accounts) are test accounts except while their
+store's switch is on (`review_mode`, `admin_set_review_mode`): on unmarks
+them, so they can join Globals; off marks them again, which takes them out of
+running Globals (`review_apply` over `admin_set_test_account`). Their miles
+go through the miles check like anyone's. 0526 adds applereview@ and googlereview@houndchallenge.net as they are, each
+store's switch on when its account wasn't marked a test account, so running it
+changes no one's access.
+
 ## Time in Hound
 
 How long people spend in Hound, and where (0310, Steve, Dec 2026): the
