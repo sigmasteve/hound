@@ -81,6 +81,18 @@ now, and how. Build it in the same PR as the feature:
   report, a miles day) is a row in Home's Needs you that opens its pill.
   A game's fold takes `glance` (its 0528 game ids), so it opens with the same
   four numbers (`GameGlanceStrip`); a new game's fold does too.
+  A person's page is in pills too (0529, AR4; `AdminUserDetailScreen`,
+  `PERSON_PILLS` in `admin/personPage.ts`, one read `admin_person_page`):
+  Summary (last open, the Hound streak's week, Move points, games, friends,
+  Bones, Lately), Moving, Games (in now, and every game from its play table:
+  `admin_play_tables()` is the one list 0528 and 0529 read; a new game's play
+  table joins it), Friends, Bones (Give Bones, bought, Testing) and Flags
+  (miles days, reports, app errors, test account, ban and delete); something
+  new about a person goes in the pill it belongs to. Miles checks' names open
+  Flags (the route's `pill`). People → Growth → Stopped coming
+  (`admin_stopped_coming`, `StoppedComingAdminCard`): opened Hound on 3+ days
+  in the 4 weeks before the last 7 (or 14) days and not since, Return rates'
+  opens.
 
 Admin on a computer (Steve, Dec 2026: "Widen admin, sponsor reports and
 challenge page", "Sidebar as drawn", "Search across all of Admin now"; W1-W2

@@ -219,6 +219,8 @@ import { DailyPlayAdminCard, dailyPlaySummary } from '../components/DailyPlayAdm
 import { boneSummary, getBoneOverview } from '../bonePile/bonePileApi';
 import { MilesAdminCard } from '../components/MilesAdminCard';
 import { MilesCheckAdminCard } from '../components/MilesCheckAdminCard';
+import { StoppedComingAdminCard } from '../components/StoppedComingAdminCard';
+import { stoppedComingSummary, type PersonPill } from '../admin/personPage';
 import { getMilesCheck, milesCheckSummary } from '../admin/milesCheck';
 import { getMilesOverview, milesSummary } from '../challenges/handMilesApi';
 import { footballSummary, getFootballOverview } from '../challenges/footballApi';
@@ -439,7 +441,7 @@ export function AdminScreen({
   onOpenCameraCheck,
 }: {
   onBack: () => void;
-  onOpenUser: (user: AdminUserSummary) => void;
+  onOpenUser: (user: AdminUserSummary, pill?: PersonPill) => void;
   onNewGlobalChallenge: () => void;
   onOpenOrgs: () => void;
   onOpenGLCheck: () => void;
@@ -673,6 +675,7 @@ export function AdminScreen({
   const [firstFriendLine, setFirstFriendLine] = useState<string | null>(null);
   const [adminsLine, setAdminsLine] = useState<string | null>(null);
   const [returnLine, setReturnLine] = useState<string | null>(null);
+  const [stoppedLine, setStoppedLine] = useState<string | null>(null);
   const [timeInLine, setTimeInLine] = useState<string | null>(null);
   const [upNextLine, setUpNextLine] = useState<string | null>(null);
   const [tryThisLine, setTryThisLine] = useState<string | null>(null);
@@ -2127,6 +2130,9 @@ export function AdminScreen({
                   <AdminFold title="Return rates" summary={returnLine ?? 'Of who joined, how many came back on day 1, 7 and 30'} words="retention cohort day 1 day 7 day 30 came back return churn d1 d7 d30">
                     <ReturnRatesAdminCard onOpenUser={onOpenUser} onLoaded={(o) => setReturnLine(returnRatesSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Stopped coming" summary={stoppedLine ?? 'Regulars who went quiet, with their last open'} words="churn quiet lapsed inactive gone left stopped drifted win back">
+                    <StoppedComingAdminCard onOpenUser={onOpenUser} onLoaded={(o) => setStoppedLine(stoppedComingSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Where people are" summary={whereLine ?? 'Countries, from each phone’s time zone'}>
                     <WhereAdminCard onChanged={(o) => setWhereLine(whereSummary(o))} />
                   </AdminFold>
@@ -2259,7 +2265,7 @@ export function AdminScreen({
             {(searching || at('people', 'safety')) && (
               <AdminGrid group="People · Safety">
                   <AdminFold title="Miles checks" summary={milesCheckLine ?? 'Miles their steps or workouts don’t explain'} words="fake miles cheat distance cut flagged health connect steps">
-                    <MilesCheckAdminCard onChanged={(o) => setMilesCheckLine(milesCheckSummary(o))} />
+                    <MilesCheckAdminCard onChanged={(o) => setMilesCheckLine(milesCheckSummary(o))} onOpenUser={onOpenUser} />
                   </AdminFold>
                   <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'} words="app in review reviewer apple google play store review">
                     <TestAccountsAdminCard onChanged={(t) => setTestLine(testAccountsSummary(t))} />

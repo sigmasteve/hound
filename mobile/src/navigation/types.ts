@@ -59,6 +59,8 @@ export type RootStackParamList = {
     email: string;
     lastActiveAt: string | null;
     createdAt: string;
+    // Open on one of the page's pills (0529): Miles checks opens Flags.
+    pill?: 'summary' | 'moving' | 'games' | 'friends' | 'bones' | 'flags';
   };
   OrgManagement: undefined;
   OrgDetail: { organizationId: string };
