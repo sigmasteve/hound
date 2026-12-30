@@ -62,6 +62,8 @@ export function SponsorPrizesAdminCard({ onChanged }: { onChanged?: (o: PrizesOv
               ? `Given · ${g.won} won · ${g.seen} saw · ${g.copied} copied · ${g.visited} opened`
               : `Ends ${new Date(g.endsAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${g.codesLeft} ${g.codesLeft === 1 ? 'code' : 'codes'} ready`}
           </Text>
+          {(g.goals ?? 0) > 0 && <Text style={styles.note}>{`${g.goals} goal ${g.goals === 1 ? 'prize' : 'prizes'}, given as people reach them`}</Text>}
+          {(g.waiting ?? 0) > 0 && <Text style={styles.note}>{`${g.waiting} ${g.waiting === 1 ? 'winner hasn’t' : 'winners haven’t'} ticked 18+ yet, so no code shows`}</Text>}
           {g.short > 0 && (
             <Text style={[styles.note, { color: colors.amber }]}>
               {g.given ? `${g.short} ${g.short === 1 ? 'winner is' : 'winners are'} waiting for a code: add them on its sponsor button` : `${g.short} more ${g.short === 1 ? 'code' : 'codes'} needed for its places`}
@@ -69,6 +71,15 @@ export function SponsorPrizesAdminCard({ onChanged }: { onChanged?: (o: PrizesOv
           )}
         </View>
       ))}
+      {o.taxPeople && o.taxPeople.length > 0 && (
+        <View style={styles.row}>
+          <Text style={styles.name}>{`$2,000 or more in prizes, ${o.taxYear ?? new Date().getFullYear()}`}</Text>
+          {o.taxPeople.map((t) => (
+            <Text key={t.userId} style={styles.note}>{`${t.name} · $${(t.cents / 100).toLocaleString()}`}</Text>
+          ))}
+          <Text style={styles.note}>Prizes past $600 a year need a 1099 from whoever gives them (usually the brand). Hound has no address or tax number for these people: ask your accountant before reaching out.</Text>
+        </View>
+      )}
       <Text style={styles.note}>The sponsor’s report has these counts too. Who won is here only, never on the report.</Text>
     </View>
   );

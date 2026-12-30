@@ -84,6 +84,7 @@ import { PuttPuttScreen } from '../screens/PuttPuttScreen';
 import { PinballScreen } from '../screens/PinballScreen';
 import { HoundRangeScreen } from '../screens/HoundRangeScreen';
 import { SponsorReportScreen } from '../screens/SponsorReportScreen';
+import { YourPrizesScreen } from '../screens/YourPrizesScreen';
 import { SponsorFinanceScreen } from '../screens/SponsorFinanceScreen';
 import { BreakawayScreen } from '../screens/BreakawayScreen';
 import { NetsScreen } from '../screens/NetsScreen';
@@ -1287,6 +1288,10 @@ export function RootNavigator() {
               {({ navigation }) => (
                 <SponsorFinanceScreen onBack={() => navigation.goBack()} onOpenSponsor={(id) => navigation.navigate('SponsorReport', { sponsorId: id })} />
               )}
+            </Stack.Screen>
+            <Stack.Screen name="YourPrizes" options={{ animation: 'slide_from_right' }}>
+              {/* Every sponsor prize you've won (0532), from the Hound tab. */}
+              {({ navigation }) => <YourPrizesScreen onBack={() => navigation.goBack()} onOpenChallenge={(id) => navigation.navigate('ChallengeDetail', { challengeId: id })} />}
             </Stack.Screen>
             <Stack.Screen name="SponsorReport" options={{ animation: 'slide_from_right' }}>
               {/* A sponsor's report and its PDF (0370), from Admin. */}

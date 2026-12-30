@@ -19,6 +19,7 @@ import {
   TargetIcon,
   TimerIcon,
   TrophyIcon,
+  GiftIcon,
 } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { ProgressBar } from '../components/ProgressBar';
@@ -52,6 +53,7 @@ import { sectionCard } from '../home/sections';
 import type { MoveSide, RootStackParamList, TogetherPart } from '../navigation/types';
 import { LinkRows } from './LinkRows';
 import { tabColor } from './tabColors';
+import { getMyPrizes } from '../sponsors/sponsorPrizes';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -89,6 +91,8 @@ export function HoundTab({
   const [fasting, setFasting] = useState<MyFasting | null>(null);
   const [movePts, setMovePts] = useState<number | null>(null);
   const [badges, setBadges] = useState<{ earned: number; total: number } | null>(null);
+  // Sponsor prizes you've won (0532): a tile once there's one.
+  const [prizes, setPrizes] = useState<{ n: number; waiting: number } | null>(null);
   const [rivalries, setRivalries] = useState<RivalryRow[] | null>(cachedRivalries());
   const [bonesOpen, setBonesOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -117,6 +121,9 @@ export function HoundTab({
         .then(([all, mine]) => setBadges({ earned: all.filter((a) => mine.has(a.id)).length, total: all.length }))
         .catch(() => {});
       myRivalries().then(setRivalries).catch(() => {});
+      getMyPrizes()
+        .then((p) => setPrizes(p && p.prizes.length ? { n: p.prizes.length, waiting: p.prizes.filter((x) => x.check).length } : null))
+        .catch(() => {});
     }, [user?.id]),
   );
   // A fast's clock moves while the tab is open.
@@ -234,6 +241,18 @@ export function HoundTab({
 
   const tiles: { key: string; label: string; line: string; Icon: React.ComponentType<any>; tint: string; onPress: () => void }[] = [
     { key: 'badges', label: 'Badges', line: badges ? `${badges.earned} of ${badges.total}` : 'What you’ve earned', Icon: TrophyIcon, tint: tabColor('games', mode), onPress: () => nav.navigate('Achievements') },
+    ...(prizes
+      ? [
+          {
+            key: 'prizes',
+            label: 'Your prizes',
+            line: prizes.waiting ? 'Get your code' : `${prizes.n} won`,
+            Icon: GiftIcon,
+            tint: gold,
+            onPress: () => nav.navigate('YourPrizes'),
+          },
+        ]
+      : []),
     { key: 'look', label: 'Your look', line: 'Avatar, frames, icons', Icon: CoatHangerIcon, tint: gold, onPress: () => setAvatarOpen(true) },
     { key: 'pack', label: 'Meet ups', line: 'Walk, run or hike together, live', Icon: PersonSimpleHikeIcon, tint: tabColor('together', mode), onPress: () => onGoTogether('meetups') },
     rivalry
