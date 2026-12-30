@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
 import { Card } from './Card';
 import { StepFreshAdminSection } from './StepFreshAdminSection';
+import { WalksAdminSection } from './WalksAdminSection';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
@@ -278,6 +279,7 @@ export function HealthSyncAdminCard({
             </>
           )}
           <StepFreshAdminSection />
+          <WalksAdminSection />
 
           <Text style={styles.head}>Refused or failed reads</Text>
           {data.refused.length ? table(data.refused, 'times') : <Text style={styles.note}>None.</Text>}
