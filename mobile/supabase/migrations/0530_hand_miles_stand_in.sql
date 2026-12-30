@@ -24,7 +24,10 @@
 -- when they typed (nothing with miles synced in the 7 days before;
 -- hand_miles_walks_syncing). Someone whose walks sync every day typed miles
 -- for another walk (Steve, Dec 30: Draeesq walks from his car to work, types
--- it, and records a different walk), so both count.
+-- it, and records a different walk), so both count. And only once Hound
+-- could see those 7 days: the account and their place in the challenge both
+-- 7 days old when they typed (hand_miles_saw_week; Steve, Dec 30: Draeesq
+-- joined the last week of November, so his Dec 1 had no week behind it).
 -- So nobody ends up with fewer miles than they typed, nor
 -- fewer than their walks.
 --
@@ -74,6 +77,23 @@ as $$
                    and w.synced_at < p_at and w.synced_at >= p_at - interval '7 days');
 $$;
 revoke execute on function public.hand_miles_walks_syncing(uuid, timestamptz) from public, anon, authenticated;
+
+-- Whether Hound could see the 7 days before p_at: the account and the
+-- person's place in the challenge were both made at least 7 days before.
+-- Before that, no walks syncing is missing history, not missing walks.
+create or replace function public.hand_miles_saw_week(p_challenge uuid, p_user uuid, p_at timestamptz)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+  select exists (select 1 from public.profiles p
+                 join public.challenge_participants cp on cp.user_id = p.id and cp.challenge_id = p_challenge
+                 where p.id = p_user
+                   and p.created_at <= p_at - interval '7 days'
+                   and cp.joined_at <= p_at - interval '7 days');
+$$;
+revoke execute on function public.hand_miles_saw_week(uuid, uuid, timestamptz) from public, anon, authenticated;
 
 -- Walk miles Hound has on the person's own day that started before p_before
 -- and first reached Hound after it (missing when the miles were typed), one
@@ -166,7 +186,9 @@ begin
     -- Only for someone whose walks weren't reaching Hound when they typed:
     -- nothing with miles had synced in the 7 days before. Someone whose walks
     -- sync typed the miles for another walk, so both count.
-    if not public.hand_miles_walks_syncing(new.user_id, typed_at) then
+    -- And only once Hound could see that week (hand_miles_saw_week).
+    if public.hand_miles_saw_week(new.challenge_id, new.user_id, typed_at)
+       and not public.hand_miles_walks_syncing(new.user_id, typed_at) then
       overlap := least(typed, raw, before_mi);
     end if;
   end if;

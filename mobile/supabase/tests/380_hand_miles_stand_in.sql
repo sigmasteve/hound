@@ -1,7 +1,7 @@
 -- 0530: in a miles challenge that counts workouts, typed miles stand in for
 -- the walks that were missing when they were typed (started before, reached
 -- Hound after; the higher counts), and every other walk counts on top.
-select plan(17);
+select plan(18);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -18,6 +18,10 @@ insert into public.challenge_participants (challenge_id, user_id) values
   ('00000000-0000-0000-0000-0000000052a1', :'ann'), ('00000000-0000-0000-0000-0000000052a1', :'bob'),
   ('00000000-0000-0000-0000-0000000052a1', :'cat'),
   ('00000000-0000-0000-0000-0000000052a2', :'ann');
+-- On Hound and in the challenge for more than a week, so Hound can see
+-- whether their walks were syncing.
+update public.profiles set created_at = now() - interval '10 days' where id in (:'ann', :'bob', :'cat');
+update public.challenge_participants set joined_at = now() - interval '10 days' where user_id in (:'ann', :'bob', :'cat');
 
 -- Ann's morning walk (3.0 mi) didn't reach Hound, so she typed 3.1.
 select tests.sign_in(:'ann');
@@ -120,6 +124,8 @@ select is((select distance_mi from public.progress_snapshots where challenge_id 
 select tests.new_user('Dee') as dee \gset
 update public.profiles set time_zone = 'UTC' where id = :'dee';
 insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000052a1', :'dee');
+update public.profiles set created_at = now() - interval '10 days' where id = :'dee';
+update public.challenge_participants set joined_at = now() - interval '10 days' where user_id = :'dee';
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, distance_mi, duration_min, synced_at) values
   (:'dee', 'd-old', 'Walking', now() - interval '2 days', 'healthkit', 3.0, 60, :'t1'::timestamptz - interval '1 day'),
   (:'dee', 'd-1', 'Walking', :'t1'::timestamptz, 'healthkit', 0.58, 12, :'t1'::timestamptz + interval '6 hours');
@@ -152,6 +158,25 @@ select is((select distance_mi from public.progress_snapshots where challenge_id 
 select is((select hand_overlap_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'cat' and day = :'today'),
   0::numeric, '... nothing taken off');
 
-select is((select count(*)::int from public.miles_flags where user_id in (:'ann', :'bob', :'cat', :'dee')), 0, 'No miles check flags');
+-- Eve joined Hound and the challenge 3 days ago: no week behind her typing,
+-- so Hound can't tell whether her walks were syncing. Both count.
+select tests.new_user('Eve') as eve \gset
+update public.profiles set time_zone = 'UTC', created_at = now() - interval '3 days' where id = :'eve';
+insert into public.challenge_participants (challenge_id, user_id, joined_at) values ('00000000-0000-0000-0000-0000000052a1', :'eve', now() - interval '3 days');
+insert into public.workout_history (user_id, source_id, name, occurred_at, source, distance_mi, duration_min, synced_at) values
+  (:'eve', 'e-1', 'Walking', :'t1'::timestamptz, 'healthkit', 0.58, 12, :'t1'::timestamptz + interval '6 hours');
+select tests.sign_in(:'eve');
+set local role authenticated;
+select public.add_hand_miles('00000000-0000-0000-0000-0000000052a1', :'today', 'walk', 0.5);
+insert into public.progress_snapshots (challenge_id, user_id, day, steps, distance_mi)
+  values ('00000000-0000-0000-0000-0000000052a1', :'eve', :'today', 0, 0.58)
+  on conflict (challenge_id, user_id, day) do update set steps = excluded.steps, distance_mi = excluded.distance_mi;
+reset role;
+update public.hand_miles set created_at = :'t1'::timestamptz + interval '2 hours' where user_id = :'eve';
+select public.hand_miles_refresh('00000000-0000-0000-0000-0000000052a1', :'eve', :'today');
+select is((select distance_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'eve' and day = :'today'),
+  1.08, 'New this week: no history to go on, so the typed miles and the walk both count');
+
+select is((select count(*)::int from public.miles_flags where user_id in (:'ann', :'bob', :'cat', :'dee', :'eve')), 0, 'No miles check flags');
 
 select * from finish();
