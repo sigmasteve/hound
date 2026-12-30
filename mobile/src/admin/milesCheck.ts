@@ -14,7 +14,7 @@ export interface MilesDay {
   name: string;
   isTest: boolean;
   day: string;
-  kind: 'cut' | 'big';
+  kind: 'cut' | 'big' | 'nosteps';
   sentMi: number;
   steps: number;
   stepsMi: number;
@@ -63,7 +63,7 @@ export async function getMilesCheck(): Promise<MilesCheckOverview> {
       name: String(r.name ?? ''),
       isTest: !!r.is_test,
       day: String(r.day),
-      kind: r.kind === 'big' ? 'big' : 'cut',
+      kind: r.kind === 'big' || r.kind === 'nosteps' ? r.kind : 'cut',
       sentMi: num(r.sent_mi),
       steps: num(r.steps),
       stepsMi: num(r.steps_mi),

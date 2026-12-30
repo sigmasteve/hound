@@ -96,6 +96,7 @@ export function MilesCheckAdminCard({ onChanged }: { onChanged?: (o: MilesCheckO
         <Text style={styles.label}>
           {d.steps.toLocaleString()} steps ({mi(d.stepsMi)}){d.workoutMi > 0 ? ` + workouts ${mi(d.workoutMi)}` : ' · no workout with miles'}
           {d.kind === 'big' && d.countedMi >= d.sentMi - 0.05 ? ' · explained, but a big day' : ''}
+          {d.kind === 'nosteps' ? ' · no steps on file, so it counts until you decide' : ''}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {d.decided ? (

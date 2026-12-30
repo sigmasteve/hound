@@ -3359,6 +3359,21 @@ the switch and the three numbers). Tests run with it off (`_helpers.sql`);
 379 turns it on. Still open: steps themselves come from the phone (150,000 a
 day at most), so a big day of steps is the next thing to watch.
 
+Workout-miles challenges aren't checked (0527; Steve, Dec 30 2026: 0526 cut
+enerJeanne's December 100 Mile Target days to 0 with "0 steps"): a miles
+Distance or Tag, a Journey or a workout Hunt that doesn't count every mile
+(`distance_source` 'all') takes its miles from the phone's Health workouts and
+saves steps 0 (deviceSync.ts), and `workout_history` has only what synced
+since someone joined, so nothing explained them (`miles_check_applies`). A
+day with no steps on file is never cut either: it counts what was sent and is
+listed as 'nosteps' for Admin to decide.
+
+Two rules for any check that changes people's numbers (Steve: "How do we
+avoid this in the future"): missing data (no steps, no workouts on file) is
+flagged, never read as 0 or as fake; and before its migration Steve gets a
+read-only query listing everyone it would change (0527's is
+/mnt/project-files/fake-miles/0527-preview.sql), run in production first.
+
 App in review (0526; Steve: "an option for 'App in review whether iOS /
 Android' ... the two major test accounts have full access and then when app
 is approved, I can turn one flag off again"): reviewer accounts

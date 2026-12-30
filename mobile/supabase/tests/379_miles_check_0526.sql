@@ -1,6 +1,6 @@
 -- 0526: miles have to be explained by steps or a workout; big and cut days
 -- on Admin's list; Admin's decisions; App in review.
-select plan(26);
+select plan(31);
 
 update public.miles_check_config set enabled = true, steps_per_mile = 1300, flag_mi = 50, max_mph = 36 where id;
 
@@ -9,8 +9,8 @@ select tests.new_user('Rev') as rev \gset
 select tests.new_user('Boss', true) as boss \gset
 update public.profiles set time_zone = 'UTC' where id in (:'ann', :'rev');
 
-insert into public.challenges (id, name, kind, created_by, duration_days, starts_at, ends_at, distance_goal_unit, distance_goal_mi)
-  values ('00000000-0000-0000-0000-0000000026a1', 'Walk', 'distance', :'ann', 31, now() - interval '5 days', now() + interval '26 days', 'miles', 24901);
+insert into public.challenges (id, name, kind, created_by, duration_days, starts_at, ends_at, distance_goal_unit, distance_goal_mi, distance_source)
+  values ('00000000-0000-0000-0000-0000000026a1', 'Walk', 'distance', :'ann', 31, now() - interval '5 days', now() + interval '26 days', 'miles', 24901, 'all');
 insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000026a1', :'ann');
 
 -- The phone writes its day as a signed-in client does.
@@ -142,5 +142,30 @@ reset role;
 select is((select is_test from public.profiles where id = :'rev'), true, 'Approved: a test account again');
 select is((select count(*)::int from public.challenge_participants where user_id = :'rev'), 0, '... out of the running Global');
 select is((:'m'::jsonb) -> 'android' -> 'accounts' -> 0 ->> 'id', :'rev', 'Admin lists the reviewer under Android');
+
+
+-- 0527: a miles challenge that counts workouts sends steps 0, so it isn't checked.
+insert into public.challenges (id, name, kind, created_by, duration_days, starts_at, ends_at, distance_goal_unit, distance_goal_mi)
+  values ('00000000-0000-0000-0000-0000000027b1', 'December 100', 'distance', :'ann', 31, now() - interval '20 days', now() + interval '5 days', 'miles', 100);
+insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000027b1', :'ann');
+select ok(not public.miles_check_applies('00000000-0000-0000-0000-0000000027b1'), 'A workout-miles challenge isn''t checked');
+select ok(public.miles_check_applies('00000000-0000-0000-0000-0000000026a1'), '... an every-mile one is');
+select tests.sign_in(:'ann');
+set local role authenticated;
+insert into public.progress_snapshots (challenge_id, user_id, day, steps, distance_mi)
+  values ('00000000-0000-0000-0000-0000000027b1', :'ann', current_date - 12, 0, 4.2);
+reset role;
+select is((select distance_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000027b1' and day = current_date - 12),
+  4.20::numeric(6,2), 'Workout miles from before someone joined count with no steps');
+
+select tests.sign_in(:'ann');
+set local role authenticated;
+insert into public.progress_snapshots (challenge_id, user_id, day, steps, distance_mi)
+  values ('00000000-0000-0000-0000-0000000026a1', :'ann', current_date - 3, 0, 9);
+reset role;
+select is((select distance_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000026a1' and day = current_date - 3),
+  9.00::numeric(6,2), 'No steps on file: counted, never cut');
+select is((select kind from public.miles_flags where challenge_id = '00000000-0000-0000-0000-0000000026a1' and day = current_date - 3),
+  'nosteps', '... and on Admin''s list to decide');
 
 select * from finish();
