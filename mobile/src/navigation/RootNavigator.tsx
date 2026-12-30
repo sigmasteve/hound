@@ -582,8 +582,9 @@ export function RootNavigator() {
                   onOpenOrgs={() => navigation.navigate('OrgManagement')}
                   onOpenGLCheck={() => navigation.navigate('GLCheck')}
                   onOpenCameraCheck={() => navigation.navigate('CameraCheck')}
-                  onOpenUser={(u) =>
+                  onOpenUser={(u, pill) =>
                     navigation.navigate('AdminUserDetail', {
+                      pill,
                       userId: u.id,
                       name: u.name,
                       initials: u.initials,
@@ -610,6 +611,7 @@ export function RootNavigator() {
                   email={route.params.email}
                   lastActiveAt={route.params.lastActiveAt}
                   createdAt={route.params.createdAt}
+                  pill={route.params.pill}
                   onBack={() => navigation.goBack()}
                 />
               )}

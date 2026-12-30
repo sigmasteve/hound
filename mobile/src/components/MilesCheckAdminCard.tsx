@@ -5,6 +5,9 @@ import { Text } from './Text';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
+import type { AdminUserSummary } from '../admin/adminApi';
+import type { PersonPill } from '../admin/personPage';
+import { getUserSummary } from '../admin/personPage';
 import { decideMilesDay, getMilesCheck, setMilesCheck, type MilesCheckOverview, type MilesDay, type MilesRule } from '../admin/milesCheck';
 
 // Admin → Overview → Games → Miles checks (0526): a day's phone miles count
@@ -14,7 +17,14 @@ import { decideMilesDay, getMilesCheck, setMilesCheck, type MilesCheckOverview, 
 const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const mi = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} mi`;
 
-export function MilesCheckAdminCard({ onChanged }: { onChanged?: (o: MilesCheckOverview) => void }) {
+export function MilesCheckAdminCard({
+  onChanged,
+  onOpenUser,
+}: {
+  onChanged?: (o: MilesCheckOverview) => void;
+  // A name opens their page on its Flags pill (0529).
+  onOpenUser?: (u: AdminUserSummary, pill?: PersonPill) => void;
+}) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<MilesCheckOverview | null>(null);
@@ -79,10 +89,18 @@ export function MilesCheckAdminCard({ onChanged }: { onChanged?: (o: MilesCheckO
     );
     return (
       <View key={key} style={styles.row}>
-        <Text style={styles.value} numberOfLines={1}>
-          {d.name}
-          {d.isTest ? ' · test' : ''}
-        </Text>
+        <Pressable
+          onPress={() => getUserSummary(d.userId).then((u) => u && onOpenUser?.(u, 'flags'))}
+          disabled={!onOpenUser}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${d.name}'s page`}
+        >
+          <Text style={[styles.value, onOpenUser && { color: colors.accent }]} numberOfLines={1}>
+            {d.name}
+            {d.isTest ? ' · test' : ''}
+            {onOpenUser ? ' ›' : ''}
+          </Text>
+        </Pressable>
         <Text style={styles.label} numberOfLines={1}>
           {d.challenge} · {dayLabel(d.day)}
         </Text>
