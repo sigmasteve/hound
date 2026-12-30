@@ -44,6 +44,7 @@ import { getChallengeHounds } from '../hunt/huntApi';
 import { blackoutActive, PoolTrailCard, StepStoryPanel } from '../components/StepStoryPanel';
 import { WorldCard } from '../world/WorldCard';
 import { MilesCard } from '../components/MilesCard';
+import { WalksMissingCard } from '../walks/WalksMissingCard';
 import { ExtendedDistanceCard } from '../components/ExtendedDistanceCard';
 import { DEFAULT_STEP_OPTIONS, getStepOptions, type StepOptions } from '../challenges/stepStoryApi';
 import { houndFromCode } from '../tag/tagChaseApi';
@@ -2905,6 +2906,17 @@ export function ChallengeDetailScreen({
                 </Card>
               );
             })()}
+
+          {/* Walks not reaching Hound (NW1): a walks-only miles challenge you're
+              in, with no workout with miles in two weeks. Shows nothing otherwise. */}
+          {challenge.kind === 'distance' && challenge.distanceGoalUnit === 'miles' && (
+            <WalksMissingCard
+              challenge={challenge}
+              joined={participants.some((p) => p.userId === user?.id)}
+              userId={user?.id}
+              onChanged={() => void load().catch(() => {})}
+            />
+          )}
 
           {/* Extended distance (0423): you against your goal and the pace, a bar a
               month, everyone against their own goal. It reads the server and

@@ -28,7 +28,8 @@ export type SyncKind =
   | 'health_ask'
   | 'live_check'
   | 'live_fix'
-  | 'bg_wake';
+  | 'bg_wake'
+  | 'walk_prompt';
 
 interface Row {
   day: string;
