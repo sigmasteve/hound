@@ -17,7 +17,16 @@ import type { WorkoutSample } from '../health/types';
 // a slow Cross Training counts only when it has miles. Without a speed,
 // the name decides, as before.
 
-export type MilesCount = 'counts' | 'not_on_foot' | 'left_out';
+export type MilesCount = 'counts' | 'not_on_foot' | 'not_ride' | 'left_out';
+
+// Which workouts a miles challenge counts: walks, runs and hikes (the
+// default), rides only (0525, Steve, Dec 2026: "2027 bike miles"), or both.
+export type MilesMode = 'foot' | 'rides' | 'both';
+
+export function milesModeOf(c: Partial<Pick<Challenge, 'milesOnFoot' | 'milesRidesOnly'>>): MilesMode {
+  if (c.milesRidesOnly) return 'rides';
+  return c.milesOnFoot !== false ? 'foot' : 'both';
+}
 
 // The Peloton Tread's top speed, 12.5 mph, in m/s.
 export const TREAD_MAX_MPS = 12.5 * 0.44704;
@@ -42,14 +51,28 @@ export function isOnFoot(w: Foot): boolean {
   return onFootWhy(w).onFoot;
 }
 
+// A bike ride: Cycling, Spin, an indoor ride, or a Peloton workout faster
+// than the Tread goes (a bike bootcamp). Never one that's on foot.
+export function isRide(w: Foot): boolean {
+  const why = onFootWhy(w);
+  if (why.onFoot) return false;
+  return why.by === 'speed_ride' || classifyWorkout(w.name, 'variety') === 'cycling';
+}
+
 // Only a miles Distance challenge has these choices (Tag and Hunt don't).
 export function hasMilesChoices(challenge: Pick<Challenge, 'kind' | 'distanceGoalUnit' | 'distanceSource'>): boolean {
   return challenge.kind === 'distance' && challenge.distanceGoalUnit === 'miles' && challenge.distanceSource !== 'all';
 }
 
-export function milesCount(challenge: Pick<Challenge, 'milesOnFoot'>, w: Foot & Pick<WorkoutSample, 'id'>, skips: Set<string>): MilesCount {
+export function milesCount(
+  challenge: Partial<Pick<Challenge, 'milesOnFoot' | 'milesRidesOnly'>>,
+  w: Foot & Pick<WorkoutSample, 'id'>,
+  skips: Set<string>,
+): MilesCount {
   if (skips.has(w.id)) return 'left_out';
-  if (challenge.milesOnFoot !== false && !isOnFoot(w)) return 'not_on_foot';
+  const mode = milesModeOf(challenge);
+  if (mode === 'foot' && !isOnFoot(w)) return 'not_on_foot';
+  if (mode === 'rides' && !isRide(w)) return 'not_ride';
   return 'counts';
 }
 

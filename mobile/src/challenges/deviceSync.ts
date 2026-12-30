@@ -15,7 +15,7 @@ import { GALLON_ML } from '../water/water';
 import { isMindfulnessWorkout } from './checklist';
 import { listChecklistItems, recordDeviceTicks } from './checklistApi';
 import { getChallengeDays, localDayKey as dateKey, workoutCounts } from './challengeDays';
-import { hasMilesChoices, milesCount } from './milesCount';
+import { hasMilesChoices, isRide, milesCount } from './milesCount';
 import { getWorkoutSkips, setMyMilesDays } from './handMilesApi';
 import type { Challenge } from './types';
 import type { DailyStepsWithDate, HealthProvider, WorkoutSample } from '../health/types';
@@ -175,9 +175,19 @@ export async function syncChallengeProgressFromDevice(challenge: Challenge, heal
           d.date <= endCap &&
           (d.date === todayKey || d.steps > 0 || d.distanceMi > 0),
       );
+      // Every mile on Android (0525): Health Connect's Distance is every
+      // app's, so a Peloton or Strava ride's miles would count as step
+      // miles. Its rides come off their days, down to the steps' own miles
+      // at the usual stride. iPhone's walking + running distance never has
+      // a ride's miles.
+      const rideMi = await androidRideMiles(challenge, health, startDayKey);
       await supabaseChallengesProvider.recordProgressDays(
         challenge.id,
-        daily.map((d) => ({ day: d.date, steps: d.steps, distanceMi: d.distanceMi })),
+        daily.map((d) => {
+          const ride = rideMi.get(d.date) ?? 0;
+          const distanceMi = ride > 0 ? Math.max(d.distanceMi - ride, d.steps / STEPS_PER_MILE, 0) : d.distanceMi;
+          return { day: d.date, steps: d.steps, distanceMi: Math.round(distanceMi * 100) / 100 };
+        }),
       );
       // A Rally's return is checked server-side from the rows just
       // written — right away, so a return lands from a background sync
@@ -190,6 +200,25 @@ export async function syncChallengeProgressFromDevice(challenge: Challenge, heal
     // progress" card left to surface an error on; HomeScreen's own load
     // already swallows failures the same way for its other fetches).
   }
+}
+
+// A day's ride miles, for an every-mile miles challenge on Android (above).
+const STEPS_PER_MILE = 2112;
+async function androidRideMiles(challenge: Challenge, health: HealthProvider, startDayKey: string): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (health.platform !== 'android' || challenge.kind !== 'distance' || challenge.distanceGoalUnit !== 'miles' || challenge.distanceSource !== 'all') {
+    return out;
+  }
+  try {
+    for (const w of await health.getRecentWorkouts(200)) {
+      const day = dateKey(w.when);
+      if (day < startDayKey || !((w.distanceMi ?? 0) > 0) || !isRide(w)) continue;
+      out.set(day, (out.get(day) ?? 0) + (w.distanceMi ?? 0));
+    }
+  } catch {
+    // Workouts unread: the day's distance as Health Connect has it.
+  }
+  return out;
 }
 
 // Bingo's own sync path — deliberately separate from

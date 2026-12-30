@@ -145,7 +145,8 @@ import { addChecklistItems, getChecklistMaxItems, type NewChecklistItem } from '
 import { DEFAULT_HOUNDOPOLY_DAYS } from '../challenges/houndopoly';
 import { DEFAULT_GLOBAL_PRIZES, POT_CHOICES, POT_KINDS, setChallengePot, setGlobalPrizes } from '../challenges/potApi';
 import type { DistanceGoalUnit, DistanceSource, HuntRole, ScoringMethod } from '../challenges/types';
-import { setMilesOnFoot } from '../challenges/handMilesApi';
+import { setMilesCounts } from '../challenges/handMilesApi';
+import { milesModeOf, type MilesMode } from '../challenges/milesCount';
 import type { RematchDraft } from '../challenges/rematch';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -456,8 +457,9 @@ export function CreateScreen({
   // and miles by hand up to a cap a day (null: off). Friends' challenges.
   const [milesEach, setMilesEach] = useState<boolean>(rematch?.kind === 'distance' ? !!rematch.distancePerPerson : false);
   const [handCap, setHandCap] = useState<number | null>(rematch?.kind === 'distance' ? (rematch.handMilesCap ?? null) : null);
-  // 0307: which workouts' miles count, walks, runs and hikes (the default) or rides too.
-  const [milesOnFoot, setMilesOnFootDraft] = useState<boolean>(rematch?.milesOnFoot !== false);
+  // 0307: which workouts' miles count: walks, runs and hikes (the default),
+  // rides only (0525) or both.
+  const [milesMode, setMilesMode] = useState<MilesMode>(milesModeOf(rematch ?? {}));
   // Extended distance (0423; Steve, Dec 2026: "choose any mileage as well as
   // time, with defaults to end of year, 365 days"): a miles challenge with
   // goals each that runs up to a year. In November and December the default
@@ -1325,8 +1327,8 @@ export function CreateScreen({
           );
         }
         // Rides too (0307): on foot is the server's default.
-        if (isDistance && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && !milesOnFoot) {
-          await setMilesOnFoot(published.id, false).catch(() => {});
+        if (isDistance && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && milesMode !== 'foot') {
+          await setMilesCounts(published.id, milesMode).catch(() => {});
         }
         if (onOpenChallenge) onOpenChallenge(published.id);
         else onFinish();
@@ -1383,8 +1385,8 @@ export function CreateScreen({
             throw e;
           }
         }
-        if (isDistance && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && !milesOnFoot) {
-          await setMilesOnFoot(globalId, false).catch(() => {});
+        if (isDistance && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && milesMode !== 'foot') {
+          await setMilesCounts(globalId, milesMode).catch(() => {});
         }
         // Who it's for (0351), before anyone sees it: a failure takes it
         // back down rather than show it to everyone.
@@ -1866,7 +1868,8 @@ export function CreateScreen({
         distanceSource: draftType === 'distance' && distanceGoalUnit === 'miles' ? distanceSource : undefined,
         distancePerPerson: milesOnly ? milesEach : undefined,
         handMilesCap: milesOnly ? handCap : undefined,
-        milesOnFoot: draftType === 'distance' && distanceGoalUnit === 'miles' && distanceSource === 'workouts' ? milesOnFoot : undefined,
+        milesOnFoot: draftType === 'distance' && distanceGoalUnit === 'miles' && distanceSource === 'workouts' ? milesMode === 'foot' : undefined,
+        milesRidesOnly: draftType === 'distance' && distanceGoalUnit === 'miles' && distanceSource === 'workouts' && milesMode === 'rides' ? true : undefined,
         bingoCardType: draftType === 'bingo' ? bingoCardType : undefined,
         bingoSize: draftType === 'bingo' ? bingoSize : undefined,
         checklistItems: draftType === 'checklist' ? checklistToSave : undefined,
@@ -3001,19 +3004,22 @@ export function CreateScreen({
                       <SegmentedControl
                         options={[
                           { value: 'foot' as const, label: 'On foot' },
-                          { value: 'rides' as const, label: 'Rides too' },
+                          { value: 'rides' as const, label: 'Rides only' },
+                          { value: 'both' as const, label: 'Both' },
                         ]}
-                        value={milesOnFoot ? 'foot' : 'rides'}
-                        onChange={(v) => setMilesOnFootDraft(v === 'foot')}
+                        value={milesMode}
+                        onChange={setMilesMode}
                       />
                       <Text style={styles.huntBlockNote}>
-                        {milesOnFoot
+                        {milesMode === 'foot'
                           ? km
                             ? 'Walks, runs and hikes. A bike ride’s distance doesn’t count.'
                             : 'Walks, runs and hikes. A bike ride’s miles don’t count.'
-                          : km
-                            ? 'Every workout’s distance, bike rides too.'
-                            : 'Every workout’s miles, bike rides too.'}{' '}
+                          : milesMode === 'rides'
+                            ? 'Bike rides only: Cycling, Spin and Peloton rides. Walks and runs don’t count.'
+                            : km
+                              ? 'Every workout’s distance, bike rides too.'
+                              : 'Every workout’s miles, bike rides too.'}{' '}
                         Anyone can leave out a workout of theirs, and you can change this later on the challenge.
                       </Text>
                     </>
@@ -4136,7 +4142,7 @@ export function CreateScreen({
                     : `${distanceGoalSteps.toLocaleString()} steps`,
                 ]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles')
-                rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : milesOnFoot ? 'Walks, runs and hikes' : 'Workouts, rides too']);
+                rows.push(['Counts', distanceSource === 'all' ? 'Every mile' : milesMode === 'foot' ? 'Walks, runs and hikes' : milesMode === 'rides' ? 'Bike rides only' : 'Workouts, rides too']);
               if (milesOnly) rows.push(['By hand', handCap == null ? 'Off' : `Up to ${fmtDist(handCap, { whole: km })} a day`]);
               if (extActive) rows.push(['Extended distance', `${extSpan.days} days`]);
               if (draftType === 'distance' && distanceGoalUnit === 'miles' && poolCourseId)

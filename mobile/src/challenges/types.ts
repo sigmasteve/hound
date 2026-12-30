@@ -149,6 +149,8 @@ export interface Challenge {
   // A miles challenge counting logged workouts (0307): walks, runs and
   // hikes only (true, the default) or rides too. The creator's choice.
   milesOnFoot?: boolean;
+  // 0525: only rides count (milesOnFoot is then false).
+  milesRidesOnly?: boolean;
   // Only meaningful for kind 'bingo' — see BingoCardType's own comment.
   // Null means 'variety', the only type that existed before the picker
   // did.
@@ -309,6 +311,8 @@ export interface CreateChallengeInput {
   handMilesCap?: number | null;
   // 0307: see Challenge.milesOnFoot.
   milesOnFoot?: boolean;
+  // 0525: see Challenge.milesRidesOnly.
+  milesRidesOnly?: boolean;
   // Only meaningful for kind 'bingo' — see Challenge.bingoCardType.
   bingoCardType?: BingoCardType;
   // A hound card's size (0179); leave out to size it by length.
