@@ -6,6 +6,7 @@ import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getTestAccounts, isTestAccount, setTestAccount, setTestAccounts, type TestAccount, type TestAccounts } from '../admin/testAccounts';
+import { getReviewMode, setReviewer, setReviewMode, type ReviewMode, type Store } from '../admin/milesCheck';
 
 // Admin → Overview → Status → Test accounts (0319): the ones marked, and
 // the ones (any age, 0443) that look like Google Play's pre-launch robots (check them
@@ -22,7 +23,11 @@ export function TestAccountsAdminCard({ onChanged }: { onChanged?: (t: TestAccou
   const changed = useRef(onChanged);
   changed.current = onChanged;
 
+  const [review, setReview] = useState<ReviewMode | null>(null);
   const load = useCallback(() => {
+    getReviewMode()
+      .then(setReview)
+      .catch(() => setReview(null));
     getTestAccounts()
       .then((t) => {
         setData(t);
@@ -64,6 +69,59 @@ export function TestAccountsAdminCard({ onChanged }: { onChanged?: (t: TestAccou
     ]);
   };
 
+  const reviewSave = (key: string, run: () => Promise<void>) => {
+    setBusy(key);
+    run()
+      .then(load)
+      .catch((e) => Alert.alert('App in review', e instanceof Error ? e.message : 'Couldn’t save that.'))
+      .finally(() => setBusy(null));
+  };
+  const reviewerIds = new Set(review ? [...review.ios.accounts, ...review.android.accounts].map((a) => a.id) : []);
+  const STORE_NAME: Record<Store, string> = { ios: 'iPhone', android: 'Android' };
+
+  const reviewBlock = (store: Store) => {
+    const r = review?.[store];
+    if (!r) return null;
+    return (
+      <View key={store} style={styles.reviewBox}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={[styles.value, { flex: 1 }]}>{STORE_NAME[store]} app in review</Text>
+          <Switch
+            value={r.on}
+            onValueChange={(v) => reviewSave(`review-${store}`, () => setReviewMode(store, v))}
+            disabled={busy !== null}
+            trackColor={{ true: colors.accent, false: withAlpha(colors.text, 0.3) }}
+            ios_backgroundColor={withAlpha(colors.text, 0.3)}
+            accessibilityLabel={`${STORE_NAME[store]} app in review`}
+          />
+        </View>
+        {r.accounts.length === 0 ? (
+          <Text style={styles.footNote}>No reviewer account yet: tap Apple or Google on one under Marked below.</Text>
+        ) : (
+          r.accounts.map((a) => (
+            <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.label} numberOfLines={1}>
+                  {a.name} · {a.email}
+                </Text>
+                <Text style={styles.label}>{a.isTest ? 'Test account now' : 'Full access now'}</Text>
+              </View>
+              <Pressable
+                onPress={() => reviewSave(a.id, () => setReviewer(a.id, null))}
+                disabled={busy !== null}
+                style={({ pressed }) => [styles.btn, styles.btnQuiet, pressed && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Stop using ${a.name} as the ${STORE_NAME[store]} reviewer`}
+              >
+                <Text style={[styles.btnText, { color: colors.text }]}>Remove</Text>
+              </Pressable>
+            </View>
+          ))
+        )}
+      </View>
+    );
+  };
+
   const person = (p: TestAccount, isTest: boolean) => (
     <View key={p.id} style={styles.row}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -79,6 +137,20 @@ export function TestAccountsAdminCard({ onChanged }: { onChanged?: (t: TestAccou
           {isTest && p.markedAt ? ` · marked ${when(p.markedAt)}` : ''}
         </Text>
       </View>
+      {isTest && review && !reviewerIds.has(p.id)
+        ? (['ios', 'android'] as Store[]).map((st) => (
+            <Pressable
+              key={st}
+              onPress={() => reviewSave(p.id, () => setReviewer(p.id, st))}
+              disabled={busy === p.id}
+              style={({ pressed }) => [styles.btn, styles.btnQuiet, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Make ${p.name} the ${STORE_NAME[st]} reviewer account`}
+            >
+              <Text style={[styles.btnText, { color: colors.text }]}>{st === 'ios' ? 'Apple' : 'Google'}</Text>
+            </Pressable>
+          ))
+        : null}
       <Pressable
         onPress={() => flip(p, !isTest)}
         disabled={busy === p.id}
@@ -105,6 +177,15 @@ export function TestAccountsAdminCard({ onChanged }: { onChanged?: (t: TestAccou
         <ActivityIndicator color={colors.accent} />
       ) : (
         <>
+          {review ? (
+            <>
+              <Text style={styles.label}>
+                App in review: the reviewer account gets everything (Globals too) while its switch is on, and is a test account again when you turn it off.
+              </Text>
+              {reviewBlock('ios')}
+              {reviewBlock('android')}
+            </>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
             <Text style={[styles.label, { flex: 1 }]}>Look like a robot&rsquo;s ({data.maybe.length}): name.12345@gmail.com, no steps</Text>
             {data.maybe.length > 1 ? (
@@ -180,5 +261,6 @@ function makeStyles(colors: Palette) {
     btn: { minHeight: 36, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
     btnQuiet: { borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.text, 0.3) },
     btnText: { fontFamily: font.headingSemibold, fontSize: 13 },
+    reviewBox: { gap: 8, padding: 12, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.04) },
   });
 }
