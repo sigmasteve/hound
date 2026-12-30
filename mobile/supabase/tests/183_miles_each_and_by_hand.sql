@@ -85,7 +85,7 @@ select is((select sum(distance_mi) from public.progress_snapshots where challeng
 -- Change an entry: move the first day's jog to yesterday, as a 4-mile run.
 select tests.sign_in(:'ann');
 set local role authenticated;
-select (public.hand_miles_state('00000000-0000-0000-0000-0000000010a1') -> 'entries' -> 0 ->> 'id') as first_entry \gset
+select (select e ->> 'id' from jsonb_array_elements(public.hand_miles_state('00000000-0000-0000-0000-0000000010a1') -> 'entries') e where (e ->> 'day')::date = :'first'::date) as first_entry \gset
 select is((public.hand_miles_state('00000000-0000-0000-0000-0000000010a1') -> 'entries' -> 0 ->> 'can_edit'), 'true', 'Entries can be changed while it runs');
 select public.update_hand_miles(:'first_entry', (:'today'::date - 1), 'run', 4);
 reset role;
