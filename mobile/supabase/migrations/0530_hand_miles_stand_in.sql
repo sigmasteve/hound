@@ -7,18 +7,25 @@
 -- them in with Add miles. Once their walks sync, the same walk would count
 -- twice. Now, each day:
 --
---   counted = greatest(typed, walks started before the typing)
---           + walks started after the typing
+--   counted = greatest(typed, walks that were missing when it was typed)
+--           + every other walk
 --
 -- "The typing" is the latest created_at of that day's hand_miles rows (an
--- edit keeps created_at). A walk that started before it may be the one that
--- was typed in, so the higher of the two counts, never both; one that
--- started after it can't have been typed, so it counts on top. So nobody
--- ends up with fewer miles than they typed, nor fewer than their walks.
+-- edit keeps created_at). A walk was missing when it was typed if it started
+-- before the typing but first reached Hound after it
+-- (workout_history.synced_at, set once, as the row is first saved): that's
+-- the walk the miles were typed for, so the higher of the two counts, never
+-- both. A walk already in Hound when the miles were typed was showing, so
+-- the typed miles were more on top (Steve, Dec 30: "I did 6.83 miles on my
+-- watch and then I did more and add 1.25 afterwards"), and a walk that
+-- started after the typing can't have been typed. Both count in full. Of two
+-- apps' copies of one walk only the one that counts is looked at
+-- (move_dup_of). So nobody ends up with fewer miles than they typed, nor
+-- fewer than their walks.
 --
 -- The phone's own miles (raw_distance_mi) stay what the phone counted
 -- (its on-foot / rides rules and skips). The server takes off the walks it
--- knows started before the typing: workouts with miles on that day of the
+-- knows were missing when the miles were typed: workouts with miles on that day of the
 -- person's own calendar in workout_history, from Health or Hound ('manual'
 -- left out), counted by name the challenge's way (on foot, or rides only)
 -- and not skipped, at most the typed miles and at most the phone's miles.
@@ -49,7 +56,9 @@ as $$
 $$;
 revoke execute on function public.hand_miles_stand_in_applies(uuid) from public, anon, authenticated;
 
--- Walk miles Hound has on the person's own day that started before p_before:
+-- Walk miles Hound has on the person's own day that started before p_before
+-- and first reached Hound after it (missing when the miles were typed), one
+-- copy a walk:
 -- workouts with miles from Health or Hound ('manual' left out), the ones
 -- the challenge counts by name (on foot, or rides only), not left out by
 -- the person (challenge_workout_skips).
@@ -79,13 +88,15 @@ begin
       and coalesce(w.distance_mi, 0) > 0
       and w.source <> 'manual'
       and w.occurred_at < p_before
+      and w.synced_at > p_before
       and w.occurred_at >= (p_day - 1)::timestamptz and w.occurred_at < (p_day + 2)::timestamptz
       and (w.occurred_at at time zone tz)::date = p_day
       and case when rides then coalesce(w.name, '') ~* '(cycl|bike|biking|ride|spin)'
                when foot then public.race_on_foot(w.name)
                else true end
       and not exists (select 1 from public.challenge_workout_skips k
-                      where k.challenge_id = p_challenge and k.user_id = p_user and k.workout_key = w.source_id);
+                      where k.challenge_id = p_challenge and k.user_id = p_user and k.workout_key = w.source_id)
+      and public.move_dup_of(w.user_id, w.source_id) is null;
   return coalesce(total, 0);
 end;
 $$;
