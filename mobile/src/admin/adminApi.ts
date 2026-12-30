@@ -683,3 +683,27 @@ export async function setStepFreshConfig(c: { nudgeEnabled?: boolean; staleHours
   });
   if (error) throw new Error(error.message);
 }
+
+// 0531: the walks card on workout-miles challenges (NW5). Null on a server
+// without 0531.
+export interface WalksPromptOverview {
+  days: number;
+  needNow: number;
+  need: { userId: string; name: string; phone: string | null }[];
+  seen: number;
+  fixed: number;
+  taps: { what: string; times: number; people: number }[];
+}
+export async function getWalksPromptOverview(days = 30): Promise<WalksPromptOverview | null> {
+  const { data, error } = await requireClient().rpc('admin_walks_prompt_overview', { p_days: days });
+  if (error || !data) return null;
+  const d = data as any;
+  return {
+    days: Number(d.days ?? days),
+    needNow: Number(d.need_now ?? 0),
+    need: ((d.need ?? []) as any[]).map((p) => ({ userId: String(p.user_id), name: String(p.name ?? ''), phone: p.phone ?? null })),
+    seen: Number(d.seen ?? 0),
+    fixed: Number(d.fixed ?? 0),
+    taps: ((d.taps ?? []) as any[]).map((t) => ({ what: String(t.what ?? ''), times: Number(t.times ?? 0), people: Number(t.people ?? 0) })),
+  };
+}
