@@ -123,22 +123,26 @@ export function AdminTabs<T extends string>({
   tabs,
   value,
   onChange,
+  wrap,
 }: {
   tabs: { id: T; label: string; badge?: number }[];
   value: T;
   onChange: (id: T) => void;
+  // More than fit on one row (Admin's eight tabs, People's six pills): wrap
+  // onto a second row rather than shrink the words.
+  wrap?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
-    <View style={styles.tabs}>
+    <View style={[styles.tabs, wrap && styles.tabsWrap]}>
       {tabs.map((t) => {
         const on = t.id === value;
         return (
           <Pressable
             key={t.id}
             onPress={() => onChange(t.id)}
-            style={[styles.tab, on && styles.tabOn]}
+            style={[styles.tab, wrap && styles.tabWrap, on && styles.tabOn]}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={t.badge ? `${t.label}, ${t.badge} waiting` : t.label}
@@ -146,7 +150,7 @@ export function AdminTabs<T extends string>({
             <Text
               style={[styles.tabLabel, on && styles.tabLabelOn]}
               numberOfLines={1}
-              adjustsFontSizeToFit
+              adjustsFontSizeToFit={!wrap}
               minimumFontScale={0.75}
               maxFontSizeMultiplier={1.2}
             >
@@ -323,6 +327,8 @@ function makeStyles(colors: Palette) {
     // One row: each tab as wide as its label, sharing what's left over,
     // so all five fit on a phone.
     tabs: { flexDirection: 'row', gap: 4 },
+    tabsWrap: { flexWrap: 'wrap', rowGap: 6 },
+    tabWrap: { flexGrow: 0, flexShrink: 0, paddingHorizontal: 11, minHeight: 34 },
     tab: {
       flexGrow: 1,
       flexShrink: 1,

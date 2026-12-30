@@ -54,15 +54,28 @@ now, and how. Build it in the same PR as the feature:
 - An admin-only read on the server (`admin_<feature>_overview()`,
   security definer, checking `profiles.is_admin`, with pgTAP tests),
   like `admin_goals_overview` (0098) and `admin_water_overview` (0154).
-- A fold on Admin → Overview with a one-line summary that shows without
-  opening it (e.g. "12 with a water goal"), and a card inside with the
-  detail, like `GoalsAdminCard` and `WaterAdminCard`. Overview has
-  subtabs; put the fold in the one it belongs to: Status (Needs you,
-  engagement, versions, maintenance, pushes, the Watch, holiday themes),
-  Games (challenges, the games, sports bonuses, sponsors), Hound Game (the
-  separate app's card, open, not a fold), Fitness (goals,
-  water, logged workouts, Pack Activities, clubs) or Hound (the Kennel's
-  walks, garden, growth, care, the house, together, dog photos, the shop).
+- A fold on Admin with a one-line summary that shows without opening it
+  (e.g. "12 with a water goal"), and a card inside with the detail, like
+  `GoalsAdminCard` and `WaterAdminCard`. Admin is by subject (Steve, Dec
+  2026: "I need more user-centric data in people and game-centric data in
+  games"; AR1-AR8 on the design canvas, option A): Home (Needs you,
+  Engagement) · People · Games · Fitness · Hound · Legends · Publish ·
+  Settings, and People, Games and Fitness have pills (`PILLS` in
+  AdminScreen, the pill kept on the phone). Put the fold where it belongs:
+  People → Directory (people, admins, the default friend), Growth (signups,
+  return rates, where people are, first week), In the app (Today, time in
+  Hound, streaks, tours, ideas), Phones (versions, Health syncs, errors,
+  the Watch, offline), Reach (pushes, emails) or Safety (Miles checks,
+  reports, test accounts); Games → Running now (Globals, step and distance
+  challenges, community), Each game (one fold a game, A–Z), Rules (levels,
+  unlocks, bonuses) or Sponsors; Fitness → Move, Fasting, Together or
+  Clubs; Hound (the Kennel's games, walks, garden, care, the shop); Legends
+  (the separate app's card, open); Settings (server speed, maintenance,
+  Bones). Elsewhere in this file "Admin → Overview → Status" means People
+  or Home, "Overview → Games" Games, "Overview → Fitness" Fitness,
+  "Overview → Hound" Hound, "Overview → Hound Game" Legends, Social is
+  People → Safety and Bones is Settings. Something waiting on an admin (a
+  report, a miles day) is a row in Home's Needs you that opens its pill.
 
 Admin on a computer (Steve, Dec 2026: "Widen admin, sponsor reports and
 challenge page", "Sidebar as drawn", "Search across all of Admin now"; W1-W2

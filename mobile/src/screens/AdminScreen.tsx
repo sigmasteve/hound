@@ -320,17 +320,44 @@ import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIc
 // navigated to some other way. Every card this screen grows should be
 // backed by its own admin-gated RLS policy the same way Chase labels is
 // (0022_admin_gate_app_labels.sql) — this check is belt, that's braces.
-type AdminTab = 'overview' | 'people' | 'publish' | 'social' | 'bones';
-const ADMIN_TABS: AdminTab[] = ['overview', 'people', 'publish', 'social', 'bones'];
-// Overview's own tabs, so its folds aren't one long list: the app's
-// health first, then the games, fitness and the hound. The hound game (the
-// separate app) has its own (Steve, Dec 2026: "I need 'The Hound Game' to be
-// it's own pill/tab, not mixed in with the other games").
-type OverviewTab = 'status' | 'games' | 'fitness' | 'hound' | 'hgame';
-const OVERVIEW_TABS: OverviewTab[] = ['status', 'games', 'fitness', 'hound', 'hgame'];
-const OVERVIEW_TAB_KEY = 'hound:admin-overview-tab';
-// Publish's own tabs, like Overview's (Steve, Dec 2026: "make this cleaner
-// ... create sub-tabs for challenges, sponsors, etc."), kept on the phone.
+// Admin by subject (Steve, Dec 2026: "As an admin, this should be a pill
+// under Admin -> People ... I need more user-centric data in people and
+// game-centric data in games"; AR1-AR8 on the design canvas, option A): Home
+// (Needs you and the headline numbers), then a tab for each subject, each with
+// its pills. A new card goes in the tab of what it's about: how people use
+// Hound in People, a game in Games, never a catch-all.
+type AdminTab = 'home' | 'people' | 'games' | 'fitness' | 'hound' | 'legends' | 'publish' | 'settings';
+const ADMIN_TABS: AdminTab[] = ['home', 'people', 'games', 'fitness', 'hound', 'legends', 'publish', 'settings'];
+// Tabs from before, kept on phones as the last tab used.
+const OLD_TAB: Record<string, AdminTab> = { overview: 'home', social: 'people', bones: 'settings' };
+type PillTab = 'people' | 'games' | 'fitness';
+const PILLS: Partial<Record<AdminTab, { id: string; label: string }[]>> = {
+  people: [
+    { id: 'directory', label: 'Directory' },
+    { id: 'growth', label: 'Growth' },
+    { id: 'inapp', label: 'In the app' },
+    { id: 'phones', label: 'Phones' },
+    { id: 'reach', label: 'Reach' },
+    { id: 'safety', label: 'Safety' },
+  ],
+  games: [
+    { id: 'running', label: 'Running now' },
+    { id: 'each', label: 'Each game' },
+    { id: 'rules', label: 'Rules' },
+    { id: 'sponsors', label: 'Sponsors' },
+  ],
+  fitness: [
+    { id: 'move', label: 'Move' },
+    { id: 'fasting', label: 'Fasting' },
+    { id: 'together', label: 'Together' },
+    { id: 'clubs', label: 'Clubs' },
+  ],
+};
+const PILL_KEY = 'hound:admin-pills';
+// Needs you's dot for what's waiting on a person (a report, a miles day).
+const URGENT = '#e0605a';
+// Publish's own tabs (Steve, Dec 2026: "make this cleaner ... create sub-tabs
+// for challenges, sponsors, etc."), kept on the phone.
 // Admin's Global challenges list (GA1): which chip is showing.
 type GlobalView = 'live' | 'soon' | 'ended' | 'calendar';
 type PublishTab = 'challenges' | 'sponsors' | 'daily' | 'quiz' | 'ideas' | 'banner';
@@ -343,8 +370,16 @@ const TAB_KEY = 'admin:tab';
 // Admin's search (Steve, Dec 2026: "Search across all of Admin now"): besides
 // every fold, which AdminGrid finds by its title and line, the cards and
 // sections that aren't folds, by name and a few words, each opening its tab.
-const TAB_LABEL: Record<AdminTab, string> = { overview: 'Overview', people: 'People', publish: 'Publish', social: 'Social', bones: 'Bones' };
-const OVERVIEW_LABEL: Record<OverviewTab, string> = { status: 'Status', games: 'Games', fitness: 'Fitness', hound: 'Hound', hgame: 'Hound Game' };
+const TAB_LABEL: Record<AdminTab, string> = {
+  home: 'Home',
+  people: 'People',
+  games: 'Games',
+  fitness: 'Fitness',
+  hound: 'Hound',
+  legends: 'Legends',
+  publish: 'Publish',
+  settings: 'Settings',
+};
 const PUBLISH_LABEL: Record<PublishTab, string> = {
   challenges: 'Challenges',
   sponsors: 'Sponsors',
@@ -353,44 +388,45 @@ const PUBLISH_LABEL: Record<PublishTab, string> = {
   ideas: 'Ideas',
   banner: 'Banner',
 };
-type SearchPlace = { label: string; words?: string; tab: AdminTab; overview?: OverviewTab; publish?: PublishTab; hgame?: HoundGamePill };
+function pillLabel(tab: AdminTab, pill?: string): string | undefined {
+  return pill ? PILLS[tab]?.find((p) => p.id === pill)?.label : undefined;
+}
+type SearchPlace = { label: string; words?: string; tab: AdminTab; pill?: string; publish?: PublishTab; hgame?: HoundGamePill };
 const SEARCH_PLACES: SearchPlace[] = [
-  { label: 'Needs you', words: 'waiting to do', tab: 'overview', overview: 'status' },
-  { label: 'Engagement', words: 'opened the app active users today 7 days 30 days', tab: 'overview', overview: 'status' },
-  { label: 'User directory', words: 'people search name email person account', tab: 'people' },
-  { label: 'Organizations', words: 'orgs members roles labels company', tab: 'people' },
-  { label: 'Signup alerts', words: 'new user sign up push', tab: 'people' },
+  { label: 'Needs you', words: 'waiting to do', tab: 'home' },
+  { label: 'Engagement', words: 'opened the app active users today 7 days 30 days', tab: 'home' },
+  { label: 'User directory', words: 'people search name email person account', tab: 'people', pill: 'directory' },
+  { label: 'Organizations', words: 'orgs members roles labels company', tab: 'people', pill: 'directory' },
+  { label: 'Signup alerts', words: 'new user sign up push', tab: 'people', pill: 'growth' },
   { label: 'Global challenges', words: 'new global run it again calendar live ended starting soon announce power users', tab: 'publish', publish: 'challenges' },
   { label: 'Globals in the yard', words: 'featured driveway prop today', tab: 'publish', publish: 'challenges' },
   { label: 'Chase labels', words: 'hunt chaser fox out zombie', tab: 'publish', publish: 'challenges' },
   { label: 'Sponsors', words: 'campaign put on game report price', tab: 'publish', publish: 'sponsors' },
-  { label: 'The Hound Game', words: 'hound-game separate app legends players signed in', tab: 'overview', overview: 'hgame', hgame: 'players' },
-  { label: 'Hound Game · Players', words: 'hound-game legends versions update what gets played usage saved games saves opening legends from hound', tab: 'overview', overview: 'hgame', hgame: 'players' },
-  { label: 'Hound Game · Puzzles', words: 'hound-game legends puzzle bridge match level free play battle add a puzzle', tab: 'overview', overview: 'hgame', hgame: 'puzzles' },
-  { label: 'Hound Game · Valley', words: 'hound-game legends valley level xp bigger battle points ids neighbors errands tansy badger world boss old thunder', tab: 'overview', overview: 'hgame', hgame: 'valley' },
-  { label: 'Hound Game · Rewards', words: 'hound-game legends paw coins trading post shop trade-in battle gear helmet boots bell', tab: 'overview', overview: 'hgame', hgame: 'rewards' },
-  { label: 'Hound Game · Social', words: 'hound-game legends game invites invite codes brought in calls friends push notifications gifts walking together live', tab: 'overview', overview: 'hgame', hgame: 'social' },
+  { label: 'The Hound Game', words: 'hound-game separate app legends players signed in', tab: 'legends', hgame: 'players' },
+  { label: 'Hound Game · Players', words: 'hound-game legends versions update what gets played usage saved games saves opening legends from hound', tab: 'legends', hgame: 'players' },
+  { label: 'Hound Game · Puzzles', words: 'hound-game legends puzzle bridge match level free play battle add a puzzle', tab: 'legends', hgame: 'puzzles' },
+  { label: 'Hound Game · Valley', words: 'hound-game legends valley level xp bigger battle points ids neighbors errands tansy badger world boss old thunder', tab: 'legends', hgame: 'valley' },
+  { label: 'Hound Game · Rewards', words: 'hound-game legends paw coins trading post shop trade-in battle gear helmet boots bell', tab: 'legends', hgame: 'rewards' },
+  { label: 'Hound Game · Social', words: 'hound-game legends game invites invite codes brought in calls friends push notifications gifts walking together live', tab: 'legends', hgame: 'social' },
   { label: 'Daily reasons to open Hound', words: 'move board check-in collect pushes', tab: 'publish', publish: 'daily' },
   { label: "Today as your hound's yard", words: 'yard customize today tour switch', tab: 'publish', publish: 'daily' },
   { label: 'The Daily Sniff', words: 'quiz trivia questions papers drafts', tab: 'publish', publish: 'quiz' },
   { label: 'Ideas for Hound', words: 'approve merge label ship reply monthly question', tab: 'publish', publish: 'ideas' },
   { label: 'Home banner', words: 'banner announcement new version update', tab: 'publish', publish: 'banner' },
-  { label: 'Reported messages', words: 'trash talk reports chat', tab: 'social' },
-  { label: 'Trash talk', words: 'filter words settings', tab: 'social' },
-  { label: 'Community challenges', words: 'feature queue paused reported popular', tab: 'social' },
-  { label: 'Find people', words: 'people you may know suggestions', tab: 'social' },
-  { label: 'Developer tools', words: 'debug test', tab: 'bones' },
-  { label: 'Daily bonus', words: 'bones each day weekly', tab: 'bones' },
-  { label: 'Goal rewards', words: 'bones goal streak', tab: 'bones' },
+  { label: 'Reported messages', words: 'trash talk reports chat', tab: 'people', pill: 'safety' },
+  { label: 'Trash talk', words: 'filter words settings', tab: 'people', pill: 'safety' },
+  { label: 'Community challenges', words: 'feature queue paused reported popular', tab: 'games', pill: 'running' },
+  { label: 'Find people', words: 'people you may know suggestions', tab: 'people', pill: 'growth' },
+  { label: 'Developer tools', words: 'debug test', tab: 'settings' },
+  { label: 'Daily bonus', words: 'bones each day weekly', tab: 'settings' },
+  { label: 'Goal rewards', words: 'bones goal streak', tab: 'settings' },
 ];
 function placeWhere(p: SearchPlace): string {
-  return [TAB_LABEL[p.tab], p.overview && OVERVIEW_LABEL[p.overview], p.publish && PUBLISH_LABEL[p.publish]].filter(Boolean).join(' · ');
+  return [TAB_LABEL[p.tab], pillLabel(p.tab, p.pill), p.publish && PUBLISH_LABEL[p.publish]].filter(Boolean).join(' · ');
 }
 
-// Admin, in five tabs: Overview (what needs you, and the numbers),
-// People (the directory, organizations, signup alerts), Publish (global
-// challenges, the Home banner, Chase labels), Social (reported messages,
-// trash talk, Find people) and Bones (what play pays, ads, unlocks).
+// Admin, by subject: Home (what needs you), People, Games, Fitness, Hound,
+// Legends (the separate game), Publish and Settings (Bones and the server).
 export function AdminScreen({
   onBack,
   onOpenUser,
@@ -410,11 +446,12 @@ export function AdminScreen({
   const { text, colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const [tab, setTab] = useState<AdminTab>('overview');
+  const [tab, setTab] = useState<AdminTab>('home');
   useEffect(() => {
     AsyncStorage.getItem(TAB_KEY)
       .then((t) => {
-        if (t && ADMIN_TABS.includes(t as AdminTab)) setTab(t as AdminTab);
+        const was = t ? (OLD_TAB[t] ?? t) : null;
+        if (was && ADMIN_TABS.includes(was as AdminTab)) setTab(was as AdminTab);
       })
       .catch(() => {});
   }, []);
@@ -423,19 +460,32 @@ export function AdminScreen({
     setOpenKey(null);
     AsyncStorage.setItem(TAB_KEY, t).catch(() => {});
   };
-  const [overviewTab, setOverviewTab] = useState<OverviewTab>('status');
+  // Each tab's pill, kept on the phone.
+  const [pills, setPills] = useState<Record<PillTab, string>>({ people: 'directory', games: 'running', fitness: 'move' });
   useEffect(() => {
-    AsyncStorage.getItem(OVERVIEW_TAB_KEY)
-      .then((t) => {
-        if (t && OVERVIEW_TABS.includes(t as OverviewTab)) setOverviewTab(t as OverviewTab);
+    AsyncStorage.getItem(PILL_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw) as Record<string, string>;
+        setPills((cur) => {
+          const next = { ...cur };
+          for (const k of Object.keys(cur) as PillTab[]) if (PILLS[k]?.some((p) => p.id === saved[k])) next[k] = saved[k];
+          return next;
+        });
       })
       .catch(() => {});
   }, []);
-  const chooseOverviewTab = (t: OverviewTab) => {
-    setOverviewTab(t);
+  const pillOf = (t: AdminTab): string => (t in pills ? pills[t as PillTab] : '');
+  const choosePill = (t: AdminTab, p: string) => {
+    if (!(t in pills)) return;
     setOpenKey(null);
-    AsyncStorage.setItem(OVERVIEW_TAB_KEY, t).catch(() => {});
+    setPills((cur) => {
+      const next = { ...cur, [t]: p };
+      AsyncStorage.setItem(PILL_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
   };
+  const at = (t: AdminTab, p: string) => tab === t && pillOf(t) === p;
   const [hgamePill, setHgamePill] = useState<HoundGamePill>('players');
   useEffect(() => {
     AsyncStorage.getItem(HGAME_PILL_KEY)
@@ -591,6 +641,8 @@ export function AdminScreen({
   const [milesLine, setMilesLine] = useState<string | null>(null);
   // Miles checks (0526): days with more miles than steps or workouts explain.
   const [milesCheckLine, setMilesCheckLine] = useState<string | null>(null);
+  // Miles days waiting on a decision, for Needs you and People → Safety's count.
+  const [milesOpen, setMilesOpen] = useState(0);
   const [boutLine, setBoutLine] = useState<string | null>(null);
   const [titleBoutLine, setTitleBoutLine] = useState<string | null>(null);
   const [broadcastLine, setBroadcastLine] = useState<string | null>(null);
@@ -818,7 +870,10 @@ export function AdminScreen({
         .then((o) => o && setMilesLine(milesSummary(o)))
         .catch(() => {});
       getMilesCheck()
-        .then((o) => setMilesCheckLine(milesCheckSummary(o)))
+        .then((o) => {
+          setMilesCheckLine(milesCheckSummary(o));
+          setMilesOpen(o.open);
+        })
         .catch(() => {});
       getBoutOverview()
         .then((o) => setBoutLine(boutSummary(o)))
@@ -1629,12 +1684,35 @@ export function AdminScreen({
 
   const bannerLive =
     currentBanner?.enabled && (!currentBanner.expiresAt || new Date(currentBanner.expiresAt).getTime() > Date.now());
-  const needs: { text: string; action: string; good?: boolean; onPress: () => void }[] = [];
+  const needs: { text: string; action: string; good?: boolean; urgent?: boolean; onPress: () => void }[] = [];
+  const openPill = (t: AdminTab, p: string) => {
+    chooseTab(t);
+    choosePill(t, p);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+  // Miles days the check cut or flagged, waiting on a decision (0526), the day
+  // they happen, so nobody has to remember to look.
+  if (milesOpen > 0) {
+    needs.push({
+      text: `${milesOpen} ${milesOpen === 1 ? 'day' : 'days'} of miles waiting on you (the miles check)`,
+      action: 'Review',
+      urgent: true,
+      onPress: () => openPill('people', 'safety'),
+    });
+  }
   if (reportCount > 0) {
     needs.push({
       text: `${reportCount} reported ${reportCount === 1 ? 'message' : 'messages'}`,
       action: 'Review',
-      onPress: () => chooseTab('social'),
+      urgent: true,
+      onPress: () => openPill('people', 'safety'),
+    });
+  }
+  if (communityQueue > 0) {
+    needs.push({
+      text: `${communityQueue} community ${communityQueue === 1 ? 'challenge' : 'challenges'} waiting, paused or reported`,
+      action: 'Look',
+      onPress: () => openPill('games', 'running'),
     });
   }
   if (behindCount > 0) {
@@ -1642,7 +1720,7 @@ export function AdminScreen({
       text: `${behindCount} ${behindCount === 1 ? 'person' : 'people'} not on the latest code`,
       action: 'Versions',
       onPress: () => {
-        chooseOverviewTab('status');
+        openPill('people', 'phones');
         setVersionsOpen(true);
         if (versionsY !== null) scrollRef.current?.scrollTo({ y: Math.max(0, versionsY - 12), animated: true });
       },
@@ -1710,8 +1788,8 @@ export function AdminScreen({
   const paneOpen = !!paneGlobal || !!openKey;
 
   const sectionTitle =
-    tab === 'overview'
-      ? `Overview · ${OVERVIEW_LABEL[overviewTab]}`
+    PILLS[tab]
+      ? `${TAB_LABEL[tab]} · ${pillLabel(tab, pillOf(tab)) ?? ''}`
       : tab === 'publish'
         ? `Publish · ${PUBLISH_LABEL[publishTab]}`
         : TAB_LABEL[tab];
@@ -1723,7 +1801,7 @@ export function AdminScreen({
   const goPlace = (p: SearchPlace) => {
     clearSearch();
     chooseTab(p.tab);
-    if (p.overview) chooseOverviewTab(p.overview);
+    if (p.pill) choosePill(p.tab, p.pill);
     if (p.publish) choosePublishTab(p.publish);
     if (p.hgame) chooseHgamePill(p.hgame);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -1768,9 +1846,9 @@ export function AdminScreen({
     const tabs: { label: string; go: () => void; where: string }[] = [];
     for (const t of ADMIN_TABS)
       if (adminMatches(q, TAB_LABEL[t])) tabs.push({ label: TAB_LABEL[t], where: 'Admin tab', go: () => goPlace({ label: '', tab: t }) });
-    for (const o of OVERVIEW_TABS)
-      if (adminMatches(q, OVERVIEW_LABEL[o]))
-        tabs.push({ label: OVERVIEW_LABEL[o], where: 'Overview', go: () => goPlace({ label: '', tab: 'overview', overview: o }) });
+    for (const t of ADMIN_TABS)
+      for (const p of PILLS[t] ?? [])
+        if (adminMatches(q, p.label)) tabs.push({ label: p.label, where: TAB_LABEL[t], go: () => goPlace({ label: '', tab: t, pill: p.id }) });
     for (const pt of PUBLISH_TABS)
       if (adminMatches(q, PUBLISH_LABEL[pt]))
         tabs.push({ label: PUBLISH_LABEL[pt], where: 'Publish', go: () => goPlace({ label: '', tab: 'publish', publish: pt }) });
@@ -1855,6 +1933,13 @@ export function AdminScreen({
     </Pressable>
   );
   const statusBadge = needs.filter((n) => !n.good).length;
+  // The counts on a tab and its pill: what's waiting there.
+  const safetyBadge = milesOpen + reportCount;
+  const pillBadge = (t: AdminTab, p: string): number | undefined =>
+    t === 'people' && p === 'safety' ? safetyBadge || undefined : t === 'games' && p === 'running' ? communityQueue || undefined : undefined;
+  const tabBadge = (t: AdminTab): number | undefined =>
+    t === 'home' ? statusBadge || undefined : t === 'people' ? safetyBadge || undefined : t === 'games' ? communityQueue || undefined : undefined;
+  const pillTabs = (t: AdminTab) => (PILLS[t] ?? []).map((p) => ({ id: p.id, label: p.label, badge: pillBadge(t, p.id) }));
   const sidebar = (
     <View style={styles.sidebar}>
       <Text style={styles.sideBrand}>Hound Admin</Text>
@@ -1869,13 +1954,11 @@ export function AdminScreen({
               chooseTab(t);
             },
             false,
-            t === 'social' ? reportCount + communityQueue : t === 'overview' ? statusBadge : undefined,
+            tabBadge(t),
           )}
-          {!searching && tab === t && t === 'overview' && (
+          {!searching && tab === t && PILLS[t] && (
             <View style={styles.sideSubs}>
-              {OVERVIEW_TABS.map((o) =>
-                sideItem(`o:${o}`, OVERVIEW_LABEL[o], overviewTab === o, () => chooseOverviewTab(o), true, o === 'status' ? statusBadge : undefined),
-              )}
+              {PILLS[t]!.map((p) => sideItem(`p:${t}:${p.id}`, p.label, pillOf(t) === p.id, () => choosePill(t, p.id), true, pillBadge(t, p.id)))}
             </View>
           )}
           {!searching && tab === t && t === 'publish' && (
@@ -1909,58 +1992,209 @@ export function AdminScreen({
             {searching && searchResults}
             {!wide && !searching && (
             <AdminTabs
-              tabs={[
-                { id: 'overview', label: 'Overview' },
-                { id: 'people', label: 'People' },
-                { id: 'publish', label: 'Publish' },
-                { id: 'social', label: 'Social', badge: reportCount + communityQueue },
-                { id: 'bones', label: 'Bones' },
-              ]}
+              tabs={ADMIN_TABS.map((t) => ({ id: t, label: TAB_LABEL[t], badge: tabBadge(t) }))}
               value={tab}
               onChange={chooseTab}
+              wrap
             />
             )}
 
-            {(tab === 'overview' || searching) && (
+            {tab === 'home' && !searching && (
               <>
-                {!wide && !searching && (
-                <AdminTabs
-                  tabs={[
-                    { id: 'status', label: 'Status', badge: needs.filter((n) => !n.good).length },
-                    { id: 'games', label: 'Games' },
-                    { id: 'fitness', label: 'Fitness' },
-                    { id: 'hound', label: 'Hound' },
-                    { id: 'hgame', label: 'Hound Game' },
-                  ]}
-                  value={overviewTab}
-                  onChange={chooseOverviewTab}
-                />
-                )}
-                {(searching || overviewTab === 'status') && (
-                  <AdminGrid group="Overview · Status">
-                  <Card style={{ gap: 6 }} elevated={false}>
-                    <Text style={text.h4}>Needs you</Text>
-                    {needs.length === 0 ? (
-                      <Text style={styles.footNote}>All clear.</Text>
+                <Card style={{ gap: 6 }} elevated={false}>
+                  <Text style={text.h4}>Needs you</Text>
+                  {needs.length === 0 ? (
+                    <Text style={styles.footNote}>All clear.</Text>
+                  ) : (
+                    needs.map((n, i) => (
+                      <Pressable
+                        key={n.text}
+                        onPress={n.onPress}
+                        style={[styles.needRow, i > 0 && styles.needDivider]}
+                        accessibilityRole="button"
+                      >
+                        <View style={[styles.needDot, { backgroundColor: n.good ? colors.green : n.urgent ? URGENT : colors.amber }]} />
+                        <Text style={styles.needText}>{n.text}</Text>
+                        <Text style={styles.needGo}>{n.action} ›</Text>
+                      </Pressable>
+                    ))
+                  )}
+                </Card>
+                <EngagementAdminCard onOpenUser={onOpenUser} />
+              </>
+            )}
+
+            {!wide && !searching && PILLS[tab] && (
+              <AdminTabs tabs={pillTabs(tab)} value={pillOf(tab)} onChange={(p) => choosePill(tab, p)} wrap />
+            )}
+            {(searching || at('people', 'directory')) && (
+              <AdminGrid group="People · Directory">
+                {!searching && (
+                  <>
+                  <Card style={{ gap: 12 }} elevated={false}>
+                    <View style={styles.directoryHeader}>
+                      <Text style={text.h4}>User directory</Text>
+                      {totalUsers !== null && <Text style={styles.footNote}>{totalUsers} registered</Text>}
+                    </View>
+                    <TextField
+                      label="Search"
+                      value={query}
+                      onChangeText={setQuery}
+                      placeholder="Name or email"
+                      icon={<MagnifyingGlassIcon size={16} color={withAlpha(colors.text, 0.5)} />}
+                      autoCapitalize="none"
+                    />
+                    <UserActivityTiles counts={activityCounts} active={activeFilter} onPick={pickActive} searching={!!query.trim()} />
+                    {searchError && <Text style={styles.loadError}>{searchError}</Text>}
+                    {dirSearching && results.length === 0 ? (
+                      <ActivityIndicator color={colors.accent} />
+                    ) : results.length === 0 ? (
+                      <Text style={styles.footNote}>
+                        {activeFilter === 'all' ? 'No users match that search.' : 'Nobody here right now.'}
+                      </Text>
                     ) : (
-                      needs.map((n, i) => (
-                        <Pressable
-                          key={n.text}
-                          onPress={n.onPress}
-                          style={[styles.needRow, i > 0 && styles.needDivider]}
-                          accessibilityRole="button"
-                        >
-                          <View style={[styles.needDot, { backgroundColor: n.good ? colors.green : colors.amber }]} />
-                          <Text style={styles.needText}>{n.text}</Text>
-                          <Text style={styles.needGo}>{n.action} ›</Text>
-                        </Pressable>
-                      ))
+                      // Fixed to roughly 10 rows tall so a long directory doesn't
+                      // push the rest of this screen's cards further and
+                      // further down — scroll within the box to see the rest,
+                      // and the next page loads as you near the end (0232).
+                      <ScrollView
+                        style={styles.directoryScroll}
+                        nestedScrollEnabled
+                        scrollEventThrottle={100}
+                        onScroll={(e) => {
+                          const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+                          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 240) loadMoreUsers();
+                        }}
+                      >
+                        {results.map((u) => (
+                          <Pressable key={u.id} onPress={() => onOpenUser(u)} style={styles.userRow}>
+                            <Avatar
+                              initials={u.displayInitials}
+                              tint={TINT_A}
+                              size={34}
+                              fontSize={12}
+                              frameId={u.frameId}
+                              backgroundId={u.backgroundId}
+                              iconId={u.iconId}
+                            />
+                            <View style={{ flex: 1, gap: 1 }}>
+                              <Text style={styles.userName}>
+                                {u.displayName}
+                                {u.isAdmin ? ' · Admin' : ''}
+                              </Text>
+                              <Text style={styles.footNote} numberOfLines={1}>
+                                {u.email}
+                              </Text>
+                              <Text style={styles.footNote}>{activeAgo(u.lastActiveAt)}</Text>
+                            </View>
+                            <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
+                          </Pressable>
+                        ))}
+                        {moreUsers && (
+                          <Pressable onPress={loadMoreUsers} style={styles.moreUsers} accessibilityRole="button">
+                            <Text style={styles.moreUsersText}>Show more</Text>
+                          </Pressable>
+                        )}
+                      </ScrollView>
                     )}
                   </Card>
-                  <EngagementAdminCard onOpenUser={onOpenUser} />
+  
+                  <Pressable onPress={onOpenOrgs} accessibilityRole="button">
+                    <Card style={styles.linkRow} elevated={false}>
+                      <HandshakeIcon size={18} color={colors.accent} />
+                      <Text style={styles.linkTitle}>Organizations</Text>
+                      <Text style={styles.linkSummary} numberOfLines={1}>
+                        Members, roles and labels
+                      </Text>
+                      <CaretRightIcon size={14} color={withAlpha(colors.text, 0.45)} />
+                    </Card>
+                  </Pressable>
+                  </>
+                )}
+                  <AdminFold title="Admins" summary={adminsLine ?? 'Who has admin, and pausing or removing it'} words="admin pause remove resume owner access">
+                    <AdminsAdminCard onLoaded={(o) => setAdminsLine(adminsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Everyone’s first friend" summary={firstFriendLine ?? 'Every new account’s first friend, and which friends are real'} words="default friend real friends automatic steve">
+                    <FirstFriendAdminCard onLoaded={(o) => setFirstFriendLine(firstFriendSummary(o))} />
+                  </AdminFold>
+              </AdminGrid>
+            )}
+            {(searching || at('people', 'growth')) && (
+              <AdminGrid group="People · Growth">
                   <AdminFold title="Return rates" summary={returnLine ?? 'Of who joined, how many came back on day 1, 7 and 30'} words="retention cohort day 1 day 7 day 30 came back return churn d1 d7 d30">
                     <ReturnRatesAdminCard onOpenUser={onOpenUser} onLoaded={(o) => setReturnLine(returnRatesSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Where people are" summary={whereLine ?? 'Countries, from each phone’s time zone'}>
+                    <WhereAdminCard onChanged={(o) => setWhereLine(whereSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="What people use Hound for" summary={usesLine ?? 'The welcome wizard’s checkboxes'}>
+                    <UsesAdminCard onChanged={(o) => setUsesLine(usesSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Your first week" summary={starterLine ?? 'The starter path for new accounts'}>
+                    <StarterAdminCard onChanged={(o) => setStarterLine(starterSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="New users in Global challenges" summary={autoJoinLine ?? 'Auto-joined, played, left'}>
+                    <AutoJoinAdminCard onChanged={(o) => setAutoJoinLine(autoJoinSummary(o))} />
+                  </AdminFold>
+                  <AdminFold
+                    title="Invites that survive the install"
+                    summary={pasteInviteLine ?? 'Pasted on the welcome screen, or a link tapped signed out'}
+                    words="paste invite link clipboard sign up fast lane connected"
+                  >
+                    <PasteInviteAdminCard onLoaded={(d) => setPasteInviteLine(pasteInviteSummary(d))} />
+                  </AdminFold>
+                {!searching && <SignupAlertsCard />}
+                {!searching && <FindPeopleAdminCard />}
+              </AdminGrid>
+            )}
+            {(searching || at('people', 'inapp')) && (
+              <AdminGrid group="People · In the app">
+                  <AdminFold title="Time in Hound" summary={timeInLine ?? 'How long people spend in Hound, and where'}>
+                    <TimeInAppAdminCard onChanged={(o) => setTimeInLine(timeInAppSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Customize Today" summary={todayLine ?? 'Your day and the extras on Today'}>
+                    <TodayAdminCard onChanged={(o) => setTodayLine(todaySummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Your games and ring shortcuts" summary={todayGamesLine ?? 'Hide, pin, your own order, hold menus, tours'}>
+                    <TodayGamesAdminCard onChanged={(o) => setTodayGamesLine(todayGamesSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Up next" summary={upNextLine ?? 'Play your turns and Quiet this one'}>
+                    <UpNextAdminCard onChanged={(o) => setUpNextLine(upNextSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Up next: muting" summary={needsYouLine ?? 'Who mutes it, and for how long'}>
+                    <NeedsYouAdminCard onChanged={(o) => setNeedsYouLine(needsYouSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Try this & your hound" summary={tryThisLine ?? 'Global challenges one at a time, and the hound strip'}>
+                    <TryThisAdminCard onChanged={(o) => setTryThisLine(tryThisSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Today as your hound's yard" summary={yardLine ?? 'Who picks the yard, the tour, what they tap'}>
+                    <YardAdminCard onLoaded={(o) => setYardLine(yardSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound streak" summary={houndStreakLine ?? 'One streak: days kept, freezes, the push, Bones'}>
+                    <HoundStreakAdminCard onLoaded={(o) => setHoundStreakLine(houndStreakSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="2026 in Hound" summary={yearRecapLine ?? 'The year recap: the pop-up, the gift, the card, shares'}>
+                    <YearRecapAdminCard onLoaded={(o) => setYearRecapLine(yearRecapSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Ideas for Hound" summary={ideasLine ?? 'What people suggest and heart; approve and label them on Publish → Ideas'}>
+                    <IdeasAdminCard part="overview" onLoaded={(o) => setIdeasLine(ideasSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Invites and joining" summary={inviteFlagsLine ?? 'Needs you on Today, the Games count, club flags'}>
+                    <InviteFlagsAdminCard onChanged={(o) => setInviteFlagsLine(inviteFlagsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Daily reasons to open Hound" summary={dailyReasonsLine ?? 'The Move board check-in and its pushes'}>
+                    <DailyReasonsAdminCard onChanged={(o) => setDailyReasonsLine(dailyReasonsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Move rank" summary={moveRankLine ?? 'The screen behind Today’s Move rank tile'}>
+                    <MoveRankAdminCard onChanged={(o) => setMoveRankLine(moveRankSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Holiday themes" summary={holidaySummaryLine ?? 'Decorations on Today'}>
+                    <HolidayAdminCard onChanged={(o) => setHolidaySummaryLine(holidaySummary(o))} />
+                  </AdminFold>
+              </AdminGrid>
+            )}
+            {(searching || at('people', 'phones')) && (
+              <AdminGrid group="People · Phones">
                   <View onLayout={(e) => setVersionsY(e.nativeEvent.layout.y)}>
                   <AdminFold
                     title="App versions"
@@ -1971,11 +2205,17 @@ export function AdminScreen({
                     <AppVersionsCard />
                   </AdminFold>
                   </View>
+                  <AdminFold title="Health syncs" summary={healthSyncLine ?? 'Refused Health reads and skipped background syncs'} words="steps synced fresh last arrived nudge 6 PM stopped board tag">
+                    <HealthSyncAdminCard onLine={setHealthSyncLine} />
+                  </AdminFold>
+                  <AdminFold title="Not seeing steps" summary={healthZeroLine ?? 'Phones sending 0 steps for days'}>
+                    <HealthZeroAdminCard onChanged={(o) => setHealthZeroLine(healthZeroSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="App errors" summary={appErrorsLine ?? 'What broke on people\u2019s phones, by message and version'} words="crash crashes bug broken something went wrong stack fatal">
                     <AppErrorsAdminCard onLoaded={(o) => setAppErrorsLine(appErrorsSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Server speed" summary={serverSpeedLine ?? 'How fast the app\u2019s busiest calls are, against before'}>
-                    <ServerSpeedAdminCard onChanged={(d) => setServerSpeedLine(serverSpeedSummary(d))} />
+                  <AdminFold title="Apple Watch & widgets" summary={watchSummaryLine ?? 'Hound on the wrist and the home screen'}>
+                    <WatchAdminCard />
                   </AdminFold>
                   {/* 1.3.0's new native modules: check each works on this phone. */}
                   <AdminFold title="1.3.0 checks" summary={HAS_3D ? '3D (expo-gl) and the camera’s frame processor' : 'Needs 1.3.0 on this phone'}>
@@ -1992,205 +2232,55 @@ export function AdminScreen({
                       <Text style={{ color: colors.text, fontSize: 14 }}>This phone&rsquo;s build doesn&rsquo;t have 1.3.0&rsquo;s native modules. Install 1.3.0 to check.</Text>
                     )}
                   </AdminFold>
-                  <AdminFold title="Your first week" summary={starterLine ?? 'The starter path for new accounts'}>
-                    <StarterAdminCard onChanged={(o) => setStarterLine(starterSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="What people use Hound for" summary={usesLine ?? 'The welcome wizard’s checkboxes'}>
-                    <UsesAdminCard onChanged={(o) => setUsesLine(usesSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Time in Hound" summary={timeInLine ?? 'How long people spend in Hound, and where'}>
-                    <TimeInAppAdminCard onChanged={(o) => setTimeInLine(timeInAppSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Everyone’s first friend" summary={firstFriendLine ?? 'Every new account’s first friend, and which friends are real'} words="default friend real friends automatic steve">
-                    <FirstFriendAdminCard onLoaded={(o) => setFirstFriendLine(firstFriendSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Admins" summary={adminsLine ?? 'Who has admin, and pausing or removing it'} words="admin pause remove resume owner access">
-                    <AdminsAdminCard onLoaded={(o) => setAdminsLine(adminsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'} words="app in review reviewer apple google play store review">
-                    <TestAccountsAdminCard onChanged={(t) => setTestLine(testAccountsSummary(t))} />
-                  </AdminFold>
-                  <AdminFold title="Customize Today" summary={todayLine ?? 'Your day and the extras on Today'}>
-                    <TodayAdminCard onChanged={(o) => setTodayLine(todaySummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Try this & your hound" summary={tryThisLine ?? 'Global challenges one at a time, and the hound strip'}>
-                    <TryThisAdminCard onChanged={(o) => setTryThisLine(tryThisSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Up next" summary={upNextLine ?? 'Play your turns and Quiet this one'}>
-                    <UpNextAdminCard onChanged={(o) => setUpNextLine(upNextSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Up next: muting" summary={needsYouLine ?? 'Who mutes it, and for how long'}>
-                    <NeedsYouAdminCard onChanged={(o) => setNeedsYouLine(needsYouSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Maintenance" summary={maintenanceLine ?? 'Before changing the server'}>
-                    <MaintenanceAdminCard onChanged={(o) => setMaintenanceLine(maintenanceSummary(o))} />
-                  </AdminFold>
                   <AdminFold title="Offline mode" summary={offlineLine ?? 'Working without a connection, and syncing after'}>
                     <OfflineAdminCard onChanged={(o) => setOfflineLine(offlineSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Daily reasons to open Hound" summary={dailyReasonsLine ?? 'The Move board check-in and its pushes'}>
-                    <DailyReasonsAdminCard onChanged={(o) => setDailyReasonsLine(dailyReasonsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Today as your hound's yard" summary={yardLine ?? 'Who picks the yard, the tour, what they tap'}>
-                    <YardAdminCard onLoaded={(o) => setYardLine(yardSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Hound streak" summary={houndStreakLine ?? 'One streak: days kept, freezes, the push, Bones'}>
-                    <HoundStreakAdminCard onLoaded={(o) => setHoundStreakLine(houndStreakSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="2026 in Hound" summary={yearRecapLine ?? 'The year recap: the pop-up, the gift, the card, shares'}>
-                    <YearRecapAdminCard onLoaded={(o) => setYearRecapLine(yearRecapSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Ideas for Hound" summary={ideasLine ?? 'What people suggest and heart; approve and label them on Publish → Ideas'}>
-                    <IdeasAdminCard part="overview" onLoaded={(o) => setIdeasLine(ideasSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Emails" summary={emailLine ?? 'What Resend sends, what the rules hold back, bounced addresses'}>
-                    <EmailAdminCard onLoaded={(o) => setEmailLine(emailSummary(o))} />
+              </AdminGrid>
+            )}
+            {(searching || at('people', 'reach')) && (
+              <AdminGrid group="People · Reach">
+                  <AdminFold title="Push reach" summary="Who pushes can reach">
+                    <PushReachCard />
                   </AdminFold>
                   <AdminFold title="Asking for notifications" summary={pushAskLine ?? 'Who pushes reach, and each place Hound asks'}>
                     <PushAskAdminCard onChanged={(o) => setPushAskLine(pushAskSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Invites and joining" summary={inviteFlagsLine ?? 'Needs you on Today, the Games count, club flags'}>
-                    <InviteFlagsAdminCard onChanged={(o) => setInviteFlagsLine(inviteFlagsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold
-                    title="Invites that survive the install"
-                    summary={pasteInviteLine ?? 'Pasted on the welcome screen, or a link tapped signed out'}
-                    words="paste invite link clipboard sign up fast lane connected"
-                  >
-                    <PasteInviteAdminCard onLoaded={(d) => setPasteInviteLine(pasteInviteSummary(d))} />
-                  </AdminFold>
-                  <AdminFold title="Push reach" summary="Who pushes can reach">
-                    <PushReachCard />
+                  <AdminFold title="Emails" summary={emailLine ?? 'What Resend sends, what the rules hold back, bounced addresses'}>
+                    <EmailAdminCard onLoaded={(o) => setEmailLine(emailSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Send a push" summary={broadcastLine ?? 'One push to everyone, or an invite to a Global challenge'}>
                     <BroadcastAdminCard onChanged={(o) => setBroadcastLine(broadcastSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Apple Watch & widgets" summary={watchSummaryLine ?? 'Hound on the wrist and the home screen'}>
-                    <WatchAdminCard />
+              </AdminGrid>
+            )}
+            {(searching || at('people', 'safety')) && (
+              <AdminGrid group="People · Safety">
+                  <AdminFold title="Miles checks" summary={milesCheckLine ?? 'Miles their steps or workouts don’t explain'} words="fake miles cheat distance cut flagged health connect steps">
+                    <MilesCheckAdminCard onChanged={(o) => setMilesCheckLine(milesCheckSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Holiday themes" summary={holidaySummaryLine ?? 'Decorations on Today'}>
-                    <HolidayAdminCard onChanged={(o) => setHolidaySummaryLine(holidaySummary(o))} />
+                  <AdminFold title="Test accounts" summary={testLine ?? 'Google Play’s pre-launch robots, out of the counts'} words="app in review reviewer apple google play store review">
+                    <TestAccountsAdminCard onChanged={(t) => setTestLine(testAccountsSummary(t))} />
                   </AdminFold>
-                  <AdminFold title="Not seeing steps" summary={healthZeroLine ?? 'Phones sending 0 steps for days'}>
-                    <HealthZeroAdminCard onChanged={(o) => setHealthZeroLine(healthZeroSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Health syncs" summary={healthSyncLine ?? 'Refused Health reads and skipped background syncs'} words="steps synced fresh last arrived nudge 6 PM stopped board tag">
-                    <HealthSyncAdminCard onLine={setHealthSyncLine} />
-                  </AdminFold>
-                  <AdminFold title="New users in Global challenges" summary={autoJoinLine ?? 'Auto-joined, played, left'}>
-                    <AutoJoinAdminCard onChanged={(o) => setAutoJoinLine(autoJoinSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Where people are" summary={whereLine ?? 'Countries, from each phone’s time zone'}>
-                    <WhereAdminCard onChanged={(o) => setWhereLine(whereSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Move rank" summary={moveRankLine ?? 'The screen behind Today’s Move rank tile'}>
-                    <MoveRankAdminCard onChanged={(o) => setMoveRankLine(moveRankSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Your games and ring shortcuts" summary={todayGamesLine ?? 'Hide, pin, your own order, hold menus, tours'}>
-                    <TodayGamesAdminCard onChanged={(o) => setTodayGamesLine(todayGamesSummary(o))} />
-                  </AdminFold>
-                  </AdminGrid>
-                )}
-                {(searching || overviewTab === 'games') && (
-                  <AdminGrid group="Overview · Games">
+                {!searching && <TrashTalkAdminCard part="reports" onReportsChange={setReportCount} />}
+                {!searching && <TrashTalkAdminCard part="settings" />}
+              </AdminGrid>
+            )}
+            {(searching || at('games', 'running')) && (
+              <AdminGrid group="Games · Running now">
                   <AdminFold title="Challenges" summary={challengesSummary ?? 'What’s running, by game'}>
                     <ChallengesAdminCard />
                   </AdminFold>
                   <AdminFold title="Power users" summary={powerLine ?? 'Added to Global challenges, and who stayed'}>
                     <PowerUsersAdminCard onChanged={(o) => setPowerLine(powerSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Hound Chess" summary={chessLine ?? 'Games, the bot, and the puzzle of the day'}>
-                    <ChessAdminCard onChanged={(o) => setChessLine(chessSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Hound Roulette" summary={rouletteLine ?? 'Spins, stakes, Raids and Duels'}>
-                    <RouletteAdminCard onChanged={(o) => setRouletteLine(rouletteSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Paw Slots" summary={slotsLine ?? 'Presses, lines and bets, spins bought, Bones paid'}>
-                    <SlotsAdminCard onChanged={(o) => setSlotsLine(slotsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Bullseye" summary={bullseyeLine ?? 'Archers, arrows and golds by target, bows, Robin Hoods, balloons'}>
-                    <BullseyeAdminCard onChanged={(o) => setBullseyeLine(bullseyeSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Long Shot" summary={longshotLine ?? 'Shooters, rounds and hits by plate, rifles, gold plates'}>
-                    <LongShotAdminCard onChanged={(o) => setLongshotLine(longshotSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Cricket" summary={cricketLine ?? 'Matches, and balls batted and bowled by hand'}>
-                    <CricketAdminCard onChanged={(o) => setCricketLine(cricketSummary(o))} />
+                  <AdminFold title="Globals in the yard" summary={yardGlobalsLine ?? 'Featured Globals on the driveway: seen, tapped, joined'}>
+                    <YardGlobalsAdminCard onLoaded={(o) => setYardGlobalsLine(yardGlobalsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Step challenges" summary={stepStoryLine ?? 'The race, rivals, bounties and the finish'}>
                     <StepStoryAdminCard onChanged={(o) => setStepStoryLine(stepStorySummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Game levels" summary={gameLevelsLine ?? 'Who can start each game, by Hound level'}>
-                    <GameLevelsAdminCard onChanged={(o) => setGameLevelsLine(gameLevelsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Game unlocks (Bones)" summary={gameUnlocksLine ?? 'Who has earned each locked game, for when levels are off'}>
-                    <ChallengeUnlocksAdminCard />
-                  </AdminFold>
-                  <AdminFold title="Pack Wars" summary={packsSummary ?? 'Packs, votes and the map'}>
-                    <PacksAdminCard />
-                  </AdminFold>
-                  <AdminFold title="Game of Tag" summary={tagSummary ?? 'Daily chases, tags and head starts'}>
-                    <TagAdminCard />
-                  </AdminFold>
-                  <AdminFold title="Daily Doors" summary={doorsSummary ?? 'Doors opened and done'}>
-                    <DoorsAdminCard />
-                  </AdminFold>
-                  <AdminFold title="Baseball" summary={baseballSummary ?? 'Games, picks and plays'}>
-                    <BaseballAdminCard />
-                  </AdminFold>
-                  <AdminFold title="Hoops & H-O-R-S-E" summary={hoopsLine ?? 'Games, shots and Bones'}>
-                    <HoopsAdminCard onChanged={(o) => setHoopsLine(hoopsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Golf" summary={golfLine ?? 'Rounds, shots and birdies'}>
-                    <GolfAdminCard onChanged={(o) => setGolfLine(golfSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Home Run Derby" summary={derbyLine ?? 'Swings, home runs and golden balls'}>
-                    <DerbyAdminCard onChanged={(o) => setDerbyLine(derbySummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Hound Shootout" summary={shootoutLine ?? 'Kicks, goals and top bins'}>
-                    <ShootoutAdminCard onChanged={(o) => setShootoutLine(shootoutSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Punt, Pass & Kick" summary={footballLine ?? 'Tries, Breakaway runs and touchdowns'}>
-                    <FootballAdminCard onChanged={(o) => setFootballLine(footballSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Kennel Lanes" summary={lanesLine ?? 'Games bowled, strikes and the high game'}>
-                    <LanesAdminCard onChanged={(o) => setLanesLine(lanesSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Ramp Roll" summary={rampLine ?? 'Balls rolled, 100 pockets and Paw Coins'}>
-                    <RampAdminCard onChanged={(o) => setRampLine(rampSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Hound Pinball" summary={pinballLine ?? 'Balls played, Jackpots and the replays'}>
-                    <PinballAdminCard onChanged={(o) => setPinballLine(pinballSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Hound Range" summary={rangeLine ?? 'Buckets hit, the games, the rings and bays'}>
-                    <RangeAdminCard onChanged={(o) => setRangeLine(rangeAdminLine(o))} />
-                  </AdminFold>
-                  <AdminFold title="Who swings in 3D golf" summary={golferLine ?? 'Hound, man or woman, and the skin tones'}>
-                    <GolferAdminCard onChanged={(o) => setGolferLine(golferSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
-                    <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
-                  </AdminFold>
                   <AdminFold title="Move races: the chase" summary={chaseLine ?? 'Most steps races in 3D: who picked a chase, catches, holds, Bones'} words="steps race rival tag chase 3D trail">
                     <RaceChaseAdminCard onLoaded={(o) => setChaseLine(chaseSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Breakaway" summary={bkLine ?? 'Runs, touchdowns and how the tacklers were beaten'}>
-                    <BreakawayAdminCard onChanged={(o) => setBkLine(bkSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Cricket Nets" summary={netsLine ?? 'Overs, lessons, Training and who went on to a match'}>
-                    <NetsAdminCard onChanged={(o) => setNetsLine(netsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="3-Point Contest" summary={threePtLine ?? 'Rounds, makes, money racks and the sponsor’s deep ball'}>
-                    <ThreePtAdminCard onChanged={(o) => setThreePtLine(threePtSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Hound Dunk" summary={dunkLine ?? 'Rounds, each dunk made, the dunk of the day and the sponsor’s car'}>
-                    <DunkAdminCard onChanged={(o) => setDunkLine(dunkSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Hound Craps" summary={crapsLine ?? 'Rolls, every bet won and lost, levels and where the chips came from'}>
-                    <CrapsAdminCard onChanged={(o) => setCrapsLine(crapsSummary(o))} />
-                  </AdminFold>
-                  <AdminFold title="Globals in the yard" summary={yardGlobalsLine ?? 'Featured Globals on the driveway: seen, tapped, joined'}>
-                    <YardGlobalsAdminCard onLoaded={(o) => setYardGlobalsLine(yardGlobalsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Walk Around the World" summary={worldLine ?? 'The pack round the globe, laps and records'}>
                     <WorldAdminCard onChanged={(o) => setWorldLine(worldSummary(o))} />
@@ -2198,18 +2288,115 @@ export function AdminScreen({
                   <AdminFold title="Miles challenges" summary={milesLine ?? 'A goal each, and miles added by hand'}>
                     <MilesAdminCard onChanged={(o) => setMilesLine(milesSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Miles checks" summary={milesCheckLine ?? 'Miles their steps or workouts don’t explain'} words="fake miles cheat distance cut flagged health connect steps">
-                    <MilesCheckAdminCard onChanged={(o) => setMilesCheckLine(milesCheckSummary(o))} />
+                  <AdminFold title="Extended distance" summary={extendedLine ?? 'Long miles challenges with goals each: on pace, late joiners, finishers'}>
+                    <ExtendedAdminCard onLoaded={(d) => setExtendedLine(extendedSummary(d))} />
+                  </AdminFold>
+                {!searching && <CommunityAdminCard onQueueChange={setCommunityQueue} />}
+              </AdminGrid>
+            )}
+            {(searching || at('games', 'each')) && (
+              <AdminGrid group="Games · Each game">
+                  <AdminFold title="3-Point Contest" summary={threePtLine ?? 'Rounds, makes, money racks and the sponsor’s deep ball'}>
+                    <ThreePtAdminCard onChanged={(o) => setThreePtLine(threePtSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Baseball" summary={baseballSummary ?? 'Games, picks and plays'}>
+                    <BaseballAdminCard />
                   </AdminFold>
                   <AdminFold title="Hound Bout" summary={boutLine ?? 'Fights, punches, slips and knockdowns'}>
                     <BoutAdminCard onChanged={(o) => setBoutLine(boutSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Breakaway" summary={bkLine ?? 'Runs, touchdowns and how the tacklers were beaten'}>
+                    <BreakawayAdminCard onChanged={(o) => setBkLine(bkSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Bullseye" summary={bullseyeLine ?? 'Archers, arrows and golds by target, bows, Robin Hoods, balloons'}>
+                    <BullseyeAdminCard onChanged={(o) => setBullseyeLine(bullseyeSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Chess" summary={chessLine ?? 'Games, the bot, and the puzzle of the day'}>
+                    <ChessAdminCard onChanged={(o) => setChessLine(chessSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Craps" summary={crapsLine ?? 'Rolls, every bet won and lost, levels and where the chips came from'}>
+                    <CrapsAdminCard onChanged={(o) => setCrapsLine(crapsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Cricket" summary={cricketLine ?? 'Matches, and balls batted and bowled by hand'}>
+                    <CricketAdminCard onChanged={(o) => setCricketLine(cricketSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Cricket Nets" summary={netsLine ?? 'Overs, lessons, Training and who went on to a match'}>
+                    <NetsAdminCard onChanged={(o) => setNetsLine(netsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Daily Doors" summary={doorsSummary ?? 'Doors opened and done'}>
+                    <DoorsAdminCard />
+                  </AdminFold>
+                  <AdminFold title="Hound Dunk" summary={dunkLine ?? 'Rounds, each dunk made, the dunk of the day and the sponsor’s car'}>
+                    <DunkAdminCard onChanged={(o) => setDunkLine(dunkSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Game of Tag" summary={tagSummary ?? 'Daily chases, tags and head starts'}>
+                    <TagAdminCard />
+                  </AdminFold>
+                  <AdminFold title="Golf" summary={golfLine ?? 'Rounds, shots and birdies'}>
+                    <GolfAdminCard onChanged={(o) => setGolfLine(golfSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Home Run Derby" summary={derbyLine ?? 'Swings, home runs and golden balls'}>
+                    <DerbyAdminCard onChanged={(o) => setDerbyLine(derbySummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hoops & H-O-R-S-E" summary={hoopsLine ?? 'Games, shots and Bones'}>
+                    <HoopsAdminCard onChanged={(o) => setHoopsLine(hoopsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Kennel Lanes" summary={lanesLine ?? 'Games bowled, strikes and the high game'}>
+                    <LanesAdminCard onChanged={(o) => setLanesLine(lanesSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Long Shot" summary={longshotLine ?? 'Shooters, rounds and hits by plate, rifles, gold plates'}>
+                    <LongShotAdminCard onChanged={(o) => setLongshotLine(longshotSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Pack Wars" summary={packsSummary ?? 'Packs, votes and the map'}>
+                    <PacksAdminCard />
+                  </AdminFold>
+                  <AdminFold title="Paw Slots" summary={slotsLine ?? 'Presses, lines and bets, spins bought, Bones paid'}>
+                    <SlotsAdminCard onChanged={(o) => setSlotsLine(slotsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Pinball" summary={pinballLine ?? 'Balls played, Jackpots and the replays'}>
+                    <PinballAdminCard onChanged={(o) => setPinballLine(pinballSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Punt, Pass & Kick" summary={footballLine ?? 'Tries, Breakaway runs and touchdowns'}>
+                    <FootballAdminCard onChanged={(o) => setFootballLine(footballSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
+                    <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Ramp Roll" summary={rampLine ?? 'Balls rolled, 100 pockets and Paw Coins'}>
+                    <RampAdminCard onChanged={(o) => setRampLine(rampSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Range" summary={rangeLine ?? 'Buckets hit, the games, the rings and bays'}>
+                    <RangeAdminCard onChanged={(o) => setRangeLine(rangeAdminLine(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Roulette" summary={rouletteLine ?? 'Spins, stakes, Raids and Duels'}>
+                    <RouletteAdminCard onChanged={(o) => setRouletteLine(rouletteSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Hound Shootout" summary={shootoutLine ?? 'Kicks, goals and top bins'}>
+                    <ShootoutAdminCard onChanged={(o) => setShootoutLine(shootoutSummary(o))} />
+                  </AdminFold>
                   <AdminFold title="Title Bout" summary={titleBoutLine ?? 'The ladder, the title fight, picks and the belt'}>
                     <TitleBoutAdminCard onChanged={(o) => setTitleBoutLine(titleBoutSummary(o))} />
+                  </AdminFold>
+              </AdminGrid>
+            )}
+            {(searching || at('games', 'rules')) && (
+              <AdminGrid group="Games · Rules">
+                  <AdminFold title="Game levels" summary={gameLevelsLine ?? 'Who can start each game, by Hound level'}>
+                    <GameLevelsAdminCard onChanged={(o) => setGameLevelsLine(gameLevelsSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Game unlocks (Bones)" summary={gameUnlocksLine ?? 'Who has earned each locked game, for when levels are off'}>
+                    <ChallengeUnlocksAdminCard />
                   </AdminFold>
                   <AdminFold title="Sports bonuses" summary={sportBonusLine ?? 'Strength workouts and game days in the sports games'}>
                     <SportBonusAdminCard onChanged={(o) => setSportBonusLine(sportBonusSummary(o))} />
                   </AdminFold>
+                  <AdminFold title="Who swings in 3D golf" summary={golferLine ?? 'Hound, man or woman, and the skin tones'}>
+                    <GolferAdminCard onChanged={(o) => setGolferLine(golferSummary(o))} />
+                  </AdminFold>
+              </AdminGrid>
+            )}
+            {(searching || at('games', 'sponsors')) && (
+              <AdminGrid group="Games · Sponsors">
                   <AdminFold title="Sponsor reports" summary={
                       sponsorIndex
                         ? `${sponsorReportsSummary(sponsorIndex)}${sponsorMoney && sponsorMoney.totals.booked > 0 ? ` · ${money(sponsorMoney.totals.booked, sponsorMoney.currency)} booked, ${money(sponsorMoney.totals.owed, sponsorMoney.currency)} owed` : ''}`
@@ -2220,10 +2407,13 @@ export function AdminScreen({
                   <AdminFold title="Sponsor prizes" summary={prizesSummary(sponsorPrizes)}>
                     <SponsorPrizesAdminCard onChanged={setSponsorPrizes} />
                   </AdminFold>
-                  </AdminGrid>
-                )}
-                {(searching || overviewTab === 'fitness') && (
-                  <AdminGrid group="Overview · Fitness">
+              </AdminGrid>
+            )}
+            {(searching || at('fitness', 'move')) && (
+              <AdminGrid group="Fitness · Move">
+                  <AdminFold title="Move points" summary={moveLine ?? 'Routines, strength logs and every kind of movement'}>
+                    <MoveAdminCard onLoaded={(d) => setMoveLine(moveSummary(d))} />
+                  </AdminFold>
                   <AdminFold title="Goals" summary="Who sets goals and hits them">
                     <GoalsAdminCard />
                   </AdminFold>
@@ -2239,6 +2429,15 @@ export function AdminScreen({
                   <AdminFold title="Workout share card" summary={shareLine ?? 'Sharing a recorded walk or run'} words="share card track sticker photo social instagram">
                     <WorkoutShareAdminCard onLoaded={(d) => setShareLine(workoutShareSummary(d))} />
                   </AdminFold>
+                  <AdminFold title="Logged workouts" summary={workoutLogLine ?? 'Workouts logged by hand, for people without a watch'}>
+                    <LoggedWorkoutsAdminCard onChanged={(o) => setWorkoutLogLine(workoutLogSummary(o))} />
+                  </AdminFold>
+                  <AdminFold title="Training for a race" summary={raceLine ?? 'Race plans, their runs, finishers and club race groups'}>
+                    <RaceAdminCard onLoaded={(d) => setRaceLine(raceSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="AI plan check" summary={raceCheckLine ?? 'Your hound checks race plans, and a Monday check-in'}>
+                    <RaceCheckAdminCard onLoaded={(d) => setRaceCheckLine(raceCheckSummary(d))} />
+                  </AdminFold>
                   <AdminFold title="Recover" summary={stretchLine ?? 'Stretching: by sport, Just stretch, cool-downs'} words="stretch stretching recovery cool down mobility">
                     <StretchAdminCard onLoaded={(d) => setStretchLine(stretchAdminLine(d))} />
                   </AdminFold>
@@ -2248,15 +2447,23 @@ export function AdminScreen({
                   <AdminFold title="Be still" summary={stillLine ?? 'Wind down and sleep: sessions, voices, sounds, timers'} words="be still sleep wind down meditation body scan rain night">
                     <BeStillAdminCard onLoaded={(d) => setStillLine(stillAdminLine(d))} />
                   </AdminFold>
-                  <AdminFold title="Training for a race" summary={raceLine ?? 'Race plans, their runs, finishers and club race groups'}>
-                    <RaceAdminCard onLoaded={(d) => setRaceLine(raceSummary(d))} />
+              </AdminGrid>
+            )}
+            {(searching || at('fitness', 'fasting')) && (
+              <AdminGrid group="Fitness · Fasting">
+                  <AdminFold title="Fasting" summary={fastingLine ?? 'Who fasts, how long, and together'}>
+                    <FastingAdminCard onLoaded={(d) => setFastingLine(fastingSummary(d))} />
                   </AdminFold>
-                  <AdminFold title="AI plan check" summary={raceCheckLine ?? 'Your hound checks race plans, and a Monday check-in'}>
-                    <RaceCheckAdminCard onLoaded={(d) => setRaceCheckLine(raceCheckSummary(d))} />
+                  <AdminFold title="Fasting streaks" summary={fastingStreakLine ?? 'Milestones, the multiplier and the nudge'}>
+                    <FastingStreakAdminCard onLoaded={(d) => setFastingStreakLine(fastingStreakSummary(d))} />
                   </AdminFold>
-                  <AdminFold title="Extended distance" summary={extendedLine ?? 'Long miles challenges with goals each: on pace, late joiners, finishers'}>
-                    <ExtendedAdminCard onLoaded={(d) => setExtendedLine(extendedSummary(d))} />
+                  <AdminFold title="Fasting games" summary={fastingGamesLine ?? 'The phase games and Fast Points'}>
+                    <FastingGamesAdminCard onLoaded={(d) => setFastingGamesLine(fastingGamesSummary(d))} />
                   </AdminFold>
+              </AdminGrid>
+            )}
+            {(searching || at('fitness', 'together')) && (
+              <AdminGrid group="Fitness · Together">
                   <AdminFold title="Together: feed and chats" summary={socialLine ?? 'Friends\' recordings, cheers, comments and chats; sharing and reports'}>
                     <SocialAdminCard onLoaded={(d) => setTogetherLine(socialSummary(d))} />
                   </AdminFold>
@@ -2273,24 +2480,13 @@ export function AdminScreen({
                       onOpen={(rivalryId) => navigation.navigate('Rivalry', { rivalryId })}
                     />
                   </AdminFold>
-                  <AdminFold title="Fasting" summary={fastingLine ?? 'Who fasts, how long, and together'}>
-                    <FastingAdminCard onLoaded={(d) => setFastingLine(fastingSummary(d))} />
-                  </AdminFold>
-                  <AdminFold title="Fasting streaks" summary={fastingStreakLine ?? 'Milestones, the multiplier and the nudge'}>
-                    <FastingStreakAdminCard onLoaded={(d) => setFastingStreakLine(fastingStreakSummary(d))} />
-                  </AdminFold>
-                  <AdminFold title="Fasting games" summary={fastingGamesLine ?? 'The phase games and Fast Points'}>
-                    <FastingGamesAdminCard onLoaded={(d) => setFastingGamesLine(fastingGamesSummary(d))} />
-                  </AdminFold>
-                  <AdminFold title="Move points" summary={moveLine ?? 'Routines, strength logs and every kind of movement'}>
-                    <MoveAdminCard onLoaded={(d) => setMoveLine(moveSummary(d))} />
-                  </AdminFold>
-                  <AdminFold title="Logged workouts" summary={workoutLogLine ?? 'Workouts logged by hand, for people without a watch'}>
-                    <LoggedWorkoutsAdminCard onChanged={(o) => setWorkoutLogLine(workoutLogSummary(o))} />
-                  </AdminFold>
                   <AdminFold title="Pack Activities" summary={packFunLine ?? 'Live sessions, Bones and the daily cap'}>
                     <PackFunAdminCard onChanged={(o) => setPackFunLine(packFunSummary(o))} />
                   </AdminFold>
+              </AdminGrid>
+            )}
+            {(searching || at('fitness', 'clubs')) && (
+              <AdminGrid group="Fitness · Clubs">
                   <AdminFold title="Clubs" summary={clubsSummaryLine ?? 'Run clubs, cycling clubs and who’s in them'}>
                     <ClubsAdminCard onChanged={(o) => setClubsSummaryLine(clubsSummary(o))} />
                   </AdminFold>
@@ -2303,10 +2499,10 @@ export function AdminScreen({
                   <AdminFold title="Together tab" summary={clubsTabLine ?? 'Pinned clubs, Something new, Your clubs and new public clubs'}>
                     <ClubsTabAdminCard onChanged={(o) => setClubsTabLine(clubsTabSummary(o))} />
                   </AdminFold>
-                  </AdminGrid>
-                )}
-                {(searching || overviewTab === 'hound') && (
-                  <AdminGrid group="Overview · Hound">
+              </AdminGrid>
+            )}
+            {(searching || tab === 'hound') && (
+              <AdminGrid group="Hound">
                   <AdminFold title="Fetch Trail" summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
                     <FetchTrailAdminCard onLoaded={(o) => setFetchLine(fetchSummary(o))} />
                   </AdminFold>
@@ -2367,96 +2563,20 @@ export function AdminScreen({
                   <AdminFold title="Bones given" summary={bonesGivenLine ?? 'Bones admins gave members'}>
                     <BonesGivenAdminCard />
                   </AdminFold>
-                  </AdminGrid>
-                )}
-                {/* The hound game, the separate app: its own subtab, the card open
-                    (players, Paw Coins, levels). Search finds it by SEARCH_PLACES. */}
-                {!searching && overviewTab === 'hgame' && <HoundGameAdminCard onOpenUser={onOpenUser} pill={hgamePill} onPill={chooseHgamePill} />}
-              </>
+              </AdminGrid>
             )}
-
-            {tab === 'people' && !searching && (
-              <>
-                <Card style={{ gap: 12 }} elevated={false}>
-                  <View style={styles.directoryHeader}>
-                    <Text style={text.h4}>User directory</Text>
-                    {totalUsers !== null && <Text style={styles.footNote}>{totalUsers} registered</Text>}
-                  </View>
-                  <TextField
-                    label="Search"
-                    value={query}
-                    onChangeText={setQuery}
-                    placeholder="Name or email"
-                    icon={<MagnifyingGlassIcon size={16} color={withAlpha(colors.text, 0.5)} />}
-                    autoCapitalize="none"
-                  />
-                  <UserActivityTiles counts={activityCounts} active={activeFilter} onPick={pickActive} searching={!!query.trim()} />
-                  {searchError && <Text style={styles.loadError}>{searchError}</Text>}
-                  {dirSearching && results.length === 0 ? (
-                    <ActivityIndicator color={colors.accent} />
-                  ) : results.length === 0 ? (
-                    <Text style={styles.footNote}>
-                      {activeFilter === 'all' ? 'No users match that search.' : 'Nobody here right now.'}
-                    </Text>
-                  ) : (
-                    // Fixed to roughly 10 rows tall so a long directory doesn't
-                    // push the rest of this screen's cards further and
-                    // further down — scroll within the box to see the rest,
-                    // and the next page loads as you near the end (0232).
-                    <ScrollView
-                      style={styles.directoryScroll}
-                      nestedScrollEnabled
-                      scrollEventThrottle={100}
-                      onScroll={(e) => {
-                        const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-                        if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 240) loadMoreUsers();
-                      }}
-                    >
-                      {results.map((u) => (
-                        <Pressable key={u.id} onPress={() => onOpenUser(u)} style={styles.userRow}>
-                          <Avatar
-                            initials={u.displayInitials}
-                            tint={TINT_A}
-                            size={34}
-                            fontSize={12}
-                            frameId={u.frameId}
-                            backgroundId={u.backgroundId}
-                            iconId={u.iconId}
-                          />
-                          <View style={{ flex: 1, gap: 1 }}>
-                            <Text style={styles.userName}>
-                              {u.displayName}
-                              {u.isAdmin ? ' · Admin' : ''}
-                            </Text>
-                            <Text style={styles.footNote} numberOfLines={1}>
-                              {u.email}
-                            </Text>
-                            <Text style={styles.footNote}>{activeAgo(u.lastActiveAt)}</Text>
-                          </View>
-                          <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
-                        </Pressable>
-                      ))}
-                      {moreUsers && (
-                        <Pressable onPress={loadMoreUsers} style={styles.moreUsers} accessibilityRole="button">
-                          <Text style={styles.moreUsersText}>Show more</Text>
-                        </Pressable>
-                      )}
-                    </ScrollView>
-                  )}
-                </Card>
-
-                <Pressable onPress={onOpenOrgs} accessibilityRole="button">
-                  <Card style={styles.linkRow} elevated={false}>
-                    <HandshakeIcon size={18} color={colors.accent} />
-                    <Text style={styles.linkTitle}>Organizations</Text>
-                    <Text style={styles.linkSummary} numberOfLines={1}>
-                      Members, roles and labels
-                    </Text>
-                    <CaretRightIcon size={14} color={withAlpha(colors.text, 0.45)} />
-                  </Card>
-                </Pressable>
-                <SignupAlertsCard />
-              </>
+            {/* Hound Legends, the separate app: its own tab, the card open with its
+                pills (players, Paw Coins, levels). Search finds it by SEARCH_PLACES. */}
+            {!searching && tab === 'legends' && <HoundGameAdminCard onOpenUser={onOpenUser} pill={hgamePill} onPill={chooseHgamePill} />}
+            {(searching || tab === 'settings') && (
+              <AdminGrid group="Settings · Server">
+                  <AdminFold title="Server speed" summary={serverSpeedLine ?? 'How fast the app\u2019s busiest calls are, against before'}>
+                    <ServerSpeedAdminCard onChanged={(d) => setServerSpeedLine(serverSpeedSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Maintenance" summary={maintenanceLine ?? 'Before changing the server'}>
+                    <MaintenanceAdminCard onChanged={(o) => setMaintenanceLine(maintenanceSummary(o))} />
+                  </AdminFold>
+              </AdminGrid>
             )}
 
             {tab === 'publish' && !searching && (
@@ -2658,17 +2778,9 @@ export function AdminScreen({
               </>
             )}
 
-            {tab === 'social' && !searching && (
-              <>
-                <TrashTalkAdminCard part="reports" onReportsChange={setReportCount} />
-                <TrashTalkAdminCard part="settings" />
-                <CommunityAdminCard onQueueChange={setCommunityQueue} />
-                <FindPeopleAdminCard />
-              </>
-            )}
 
-            {(tab === 'bones' || searching) && (
-              <AdminGrid group="Bones" grid={false}>
+            {(tab === 'settings' || searching) && (
+              <AdminGrid group="Settings · Bones" grid={false}>
                 <DeveloperToolsCard />
                 <Card style={{ gap: 12 }} elevated={false}>
                   <Text style={text.h4}>Daily bonus</Text>
