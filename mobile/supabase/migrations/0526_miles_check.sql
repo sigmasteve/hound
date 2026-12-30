@@ -510,3 +510,25 @@ begin
       and greatest(0, ps.distance_mi - coalesce(ps.hand_mi, 0)) > coalesce(ps.raw_steps, ps.steps, 0)::numeric / 1300;
   perform set_config('hound.miles_recheck', '', true);
 end $$;
+
+-- The two reviewer accounts, set up as they are now: each store's switch
+-- starts on when its account isn't marked a test account today, so running
+-- this changes no one's access (Apple's review of 1.4.1 is under way).
+do $$
+declare
+  r record;
+begin
+  for r in
+    select u.id, v.platform
+      from (values ('applereview@houndchallenge.net', 'ios'),
+                   ('googlereview@houndchallenge.net', 'android')) v(email, platform)
+      join auth.users u on lower(u.email) = v.email
+  loop
+    insert into public.review_accounts (user_id, platform) values (r.id, r.platform)
+      on conflict (user_id) do nothing;
+    update public.review_mode m
+      set on_now = not coalesce((select p.is_test from public.profiles p where p.id = r.id), false),
+          changed_at = now()
+      where m.platform = r.platform;
+  end loop;
+end $$;

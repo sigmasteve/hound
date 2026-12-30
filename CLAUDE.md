@@ -3367,7 +3367,9 @@ row of Admin → Status → Test accounts) are test accounts except while their
 store's switch is on (`review_mode`, `admin_set_review_mode`): on unmarks
 them, so they can join Globals; off marks them again, which takes them out of
 running Globals (`review_apply` over `admin_set_test_account`). Their miles
-go through the miles check like anyone's.
+go through the miles check like anyone's. 0526 adds applereview@ and googlereview@houndchallenge.net as they are, each
+store's switch on when its account wasn't marked a test account, so running it
+changes no one's access.
 
 ## Time in Hound
 
