@@ -1,7 +1,7 @@
 -- 0530: in a miles challenge that counts workouts, typed miles stand in for
 -- the walks that were missing when they were typed (started before, reached
 -- Hound after; the higher counts), and every other walk counts on top.
-select plan(16);
+select plan(17);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Bob') as bob \gset
@@ -85,7 +85,7 @@ reset role;
 select is((select distance_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a2' and user_id = :'ann' and day = :'today'),
   8.1, 'Every mile: 5.0 + 3.1, as before');
 
--- Bob typed 5, and only a 1-mile walk from before the typing synced.
+-- Bob typed 5, and only a 1-mile walk from before the typing synced later.
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, distance_mi, duration_min, synced_at) values
   (:'bob', 'b-1', 'Walking', :'t1'::timestamptz, 'healthkit', 1.0, 20, :'t1'::timestamptz + interval '3 hours');
 select tests.sign_in(:'bob');
@@ -100,20 +100,40 @@ insert into public.progress_snapshots (challenge_id, user_id, day, steps, distan
   on conflict (challenge_id, user_id, day) do update set steps = excluded.steps, distance_mi = excluded.distance_mi;
 reset role;
 select is((select distance_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'bob' and day = :'today'),
-  5.0, 'The typed 5 stands: never fewer than typed');
+  5.0, 'The typed 5 stands: never fewer than typed, a 1-mile walk inside it');
 select is((select hand_overlap_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'bob' and day = :'today'),
   1.0, '... the walk inside it');
 
--- Bob's next walk syncs much later and is bigger than what he typed.
+-- Then a 4.5-mile walk from before the typing syncs: walks of 5.5 beat it.
 insert into public.workout_history (user_id, source_id, name, occurred_at, source, distance_mi, duration_min, synced_at) values
-  (:'bob', 'b-0', 'Walking', :'t1'::timestamptz + interval '1 hour', 'healthkit', 6.0, 90, :'t1'::timestamptz + interval '8 hours');
+  (:'bob', 'b-0', 'Walking', :'t1'::timestamptz + interval '1 hour', 'healthkit', 4.5, 90, :'t1'::timestamptz + interval '8 hours');
 select tests.sign_in(:'bob');
 set local role authenticated;
-update public.progress_snapshots set distance_mi = 7.0
+update public.progress_snapshots set distance_mi = 5.5
   where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'bob' and day = :'today';
 reset role;
 select is((select distance_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'bob' and day = :'today'),
-  7.0, 'Walks of 7.0 beat the typed 5: never fewer than the walks');
+  5.5, 'Walks of 5.5 beat the typed 5: never fewer than the walks');
+
+-- Dee's walks sync every day; she typed 0.5 for her walk from the car, and
+-- the walk she recorded that morning only reached Hound later: both count.
+select tests.new_user('Dee') as dee \gset
+update public.profiles set time_zone = 'UTC' where id = :'dee';
+insert into public.challenge_participants (challenge_id, user_id) values ('00000000-0000-0000-0000-0000000052a1', :'dee');
+insert into public.workout_history (user_id, source_id, name, occurred_at, source, distance_mi, duration_min, synced_at) values
+  (:'dee', 'd-old', 'Walking', now() - interval '2 days', 'healthkit', 3.0, 60, :'t1'::timestamptz - interval '1 day'),
+  (:'dee', 'd-1', 'Walking', :'t1'::timestamptz, 'healthkit', 0.58, 12, :'t1'::timestamptz + interval '6 hours');
+select tests.sign_in(:'dee');
+set local role authenticated;
+select public.add_hand_miles('00000000-0000-0000-0000-0000000052a1', :'today', 'walk', 0.5);
+insert into public.progress_snapshots (challenge_id, user_id, day, steps, distance_mi)
+  values ('00000000-0000-0000-0000-0000000052a1', :'dee', :'today', 0, 0.58)
+  on conflict (challenge_id, user_id, day) do update set steps = excluded.steps, distance_mi = excluded.distance_mi;
+reset role;
+update public.hand_miles set created_at = :'t1'::timestamptz + interval '2 hours' where user_id = :'dee';
+select public.hand_miles_refresh('00000000-0000-0000-0000-0000000052a1', :'dee', :'today');
+select is((select distance_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'dee' and day = :'today'),
+  1.08, 'Walks syncing when she typed: the typed miles were another walk, both count');
 
 -- Cat's watch walk (6.83) was already in Hound when she typed 1.25 more:
 -- the typed miles are extra, so both count.
@@ -132,6 +152,6 @@ select is((select distance_mi from public.progress_snapshots where challenge_id 
 select is((select hand_overlap_mi from public.progress_snapshots where challenge_id = '00000000-0000-0000-0000-0000000052a1' and user_id = :'cat' and day = :'today'),
   0::numeric, '... nothing taken off');
 
-select is((select count(*)::int from public.miles_flags where user_id in (:'ann', :'bob', :'cat')), 0, 'No miles check flags');
+select is((select count(*)::int from public.miles_flags where user_id in (:'ann', :'bob', :'cat', :'dee')), 0, 'No miles check flags');
 
 select * from finish();

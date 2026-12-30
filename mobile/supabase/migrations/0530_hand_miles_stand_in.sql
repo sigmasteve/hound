@@ -20,7 +20,12 @@
 -- watch and then I did more and add 1.25 afterwards"), and a walk that
 -- started after the typing can't have been typed. Both count in full. Of two
 -- apps' copies of one walk only the one that counts is looked at
--- (move_dup_of). So nobody ends up with fewer miles than they typed, nor
+-- (move_dup_of). And only for someone whose walks weren't reaching Hound
+-- when they typed (nothing with miles synced in the 7 days before;
+-- hand_miles_walks_syncing). Someone whose walks sync every day typed miles
+-- for another walk (Steve, Dec 30: Draeesq walks from his car to work, types
+-- it, and records a different walk), so both count.
+-- So nobody ends up with fewer miles than they typed, nor
 -- fewer than their walks.
 --
 -- The phone's own miles (raw_distance_mi) stay what the phone counted
@@ -55,6 +60,20 @@ as $$
       from public.challenges c where c.id = p_challenge), false);
 $$;
 revoke execute on function public.hand_miles_stand_in_applies(uuid) from public, anon, authenticated;
+
+-- Whether walks with miles were reaching Hound for this person in the 7
+-- days before p_at (from Health or a watch, not typed).
+create or replace function public.hand_miles_walks_syncing(p_user uuid, p_at timestamptz)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+  select exists (select 1 from public.workout_history w
+                 where w.user_id = p_user and w.source <> 'manual' and coalesce(w.distance_mi, 0) > 0
+                   and w.synced_at < p_at and w.synced_at >= p_at - interval '7 days');
+$$;
+revoke execute on function public.hand_miles_walks_syncing(uuid, timestamptz) from public, anon, authenticated;
 
 -- Walk miles Hound has on the person's own day that started before p_before
 -- and first reached Hound after it (missing when the miles were typed), one
@@ -144,7 +163,12 @@ begin
   typed := coalesce(typed, 0);
   if typed > 0 and raw > 0 and public.hand_miles_stand_in_applies(new.challenge_id) then
     before_mi := public.hand_miles_walks_before(new.challenge_id, new.user_id, new.day, typed_at);
-    overlap := least(typed, raw, before_mi);
+    -- Only for someone whose walks weren't reaching Hound when they typed:
+    -- nothing with miles had synced in the 7 days before. Someone whose walks
+    -- sync typed the miles for another walk, so both count.
+    if not public.hand_miles_walks_syncing(new.user_id, typed_at) then
+      overlap := least(typed, raw, before_mi);
+    end if;
   end if;
   new.raw_distance_mi := raw;
   new.hand_typed_mi := typed;
