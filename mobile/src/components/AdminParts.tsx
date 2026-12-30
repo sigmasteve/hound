@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { GameGlanceStrip } from './GamesGlanceCard';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { CaretDownIcon, CaretRightIcon, XIcon } from 'phosphor-react-native';
@@ -178,6 +179,7 @@ export function AdminFold({
   icon,
   summary,
   words: _words,
+  glance,
   open: openProp,
   onOpenChange,
   children,
@@ -186,6 +188,9 @@ export function AdminFold({
   icon?: React.ReactNode;
   summary?: string | null;
   words?: string;
+  // A game's card: its play tables (0528's game ids), so the card opens with
+  // At a glance's four numbers.
+  glance?: string[];
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
@@ -254,6 +259,7 @@ export function AdminFold({
                   <XIcon size={16} color={withAlpha(colors.text, 0.7)} />
                 </Pressable>
               </View>
+              {glance && <GameGlanceStrip games={glance} />}
               {children}
             </View>
           </AdminPortal>
@@ -289,6 +295,7 @@ export function AdminFold({
           )}
         </Card>
       </Pressable>
+      {open && glance && <GameGlanceStrip games={glance} />}
       {open && children}
     </View>
   );

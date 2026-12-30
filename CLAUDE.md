@@ -66,7 +66,10 @@ now, and how. Build it in the same PR as the feature:
   return rates, where people are, first week), In the app (Today, time in
   Hound, streaks, tours, ideas), Phones (versions, Health syncs, errors,
   the Watch, offline), Reach (pushes, emails) or Safety (Miles checks,
-  reports, test accounts); Games → Running now (Globals, step and distance
+  reports, test accounts); Games → At a glance (every game from its play
+  table, 0528's `admin_games_glance`: this week against last, new, came back
+  on 2+ days, ever, where they played; a new game's play table joins its list
+  and 0458's), Running now (Globals, step and distance
   challenges, community), Each game (one fold a game, A–Z), Rules (levels,
   unlocks, bonuses) or Sponsors; Fitness → Move, Fasting, Together or
   Clubs; Hound (the Kennel's games, walks, garden, care, the shop); Legends
@@ -76,6 +79,8 @@ now, and how. Build it in the same PR as the feature:
   "Overview → Hound" Hound, "Overview → Hound Game" Legends, Social is
   People → Safety and Bones is Settings. Something waiting on an admin (a
   report, a miles day) is a row in Home's Needs you that opens its pill.
+  A game's fold takes `glance` (its 0528 game ids), so it opens with the same
+  four numbers (`GameGlanceStrip`); a new game's fold does too.
 
 Admin on a computer (Steve, Dec 2026: "Widen admin, sponsor reports and
 challenge page", "Sidebar as drawn", "Search across all of Admin now"; W1-W2

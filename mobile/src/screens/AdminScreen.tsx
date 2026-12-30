@@ -273,6 +273,7 @@ import { EngagementAdminCard } from '../components/EngagementAdminCard';
 import { AdsAdminCard } from '../components/AdsAdminCard';
 import { ChecklistAdminCard } from '../components/ChecklistAdminCard';
 import { HoundopolyAdminCard } from '../components/HoundopolyAdminCard';
+import { GamesGlanceCard } from '../components/GamesGlanceCard';
 import { endChallengeEarly } from '../challenges/supabaseChallenges';
 import { PushReachCard } from '../components/PushReachCard';
 import { BroadcastAdminCard } from '../components/BroadcastAdminCard';
@@ -341,6 +342,7 @@ const PILLS: Partial<Record<AdminTab, { id: string; label: string }[]>> = {
     { id: 'safety', label: 'Safety' },
   ],
   games: [
+    { id: 'glance', label: 'At a glance' },
     { id: 'running', label: 'Running now' },
     { id: 'each', label: 'Each game' },
     { id: 'rules', label: 'Rules' },
@@ -415,6 +417,7 @@ const SEARCH_PLACES: SearchPlace[] = [
   { label: 'Home banner', words: 'banner announcement new version update', tab: 'publish', publish: 'banner' },
   { label: 'Reported messages', words: 'trash talk reports chat', tab: 'people', pill: 'safety' },
   { label: 'Trash talk', words: 'filter words settings', tab: 'people', pill: 'safety' },
+  { label: 'Games at a glance', words: 'engagement players weekly trend popular quiet new came back', tab: 'games', pill: 'glance' },
   { label: 'Community challenges', words: 'feature queue paused reported popular', tab: 'games', pill: 'running' },
   { label: 'Find people', words: 'people you may know suggestions', tab: 'people', pill: 'growth' },
   { label: 'Developer tools', words: 'debug test', tab: 'settings' },
@@ -461,7 +464,7 @@ export function AdminScreen({
     AsyncStorage.setItem(TAB_KEY, t).catch(() => {});
   };
   // Each tab's pill, kept on the phone.
-  const [pills, setPills] = useState<Record<PillTab, string>>({ people: 'directory', games: 'running', fitness: 'move' });
+  const [pills, setPills] = useState<Record<PillTab, string>>({ people: 'directory', games: 'glance', fitness: 'move' });
   useEffect(() => {
     AsyncStorage.getItem(PILL_KEY)
       .then((raw) => {
@@ -2265,6 +2268,9 @@ export function AdminScreen({
                 {!searching && <TrashTalkAdminCard part="settings" />}
               </AdminGrid>
             )}
+            {!searching && at('games', 'glance') && (
+              <GamesGlanceCard onPick={setQuery} />
+            )}
             {(searching || at('games', 'running')) && (
               <AdminGrid group="Games · Running now">
                   <AdminFold title="Challenges" summary={challengesSummary ?? 'What’s running, by game'}>
@@ -2296,85 +2302,85 @@ export function AdminScreen({
             )}
             {(searching || at('games', 'each')) && (
               <AdminGrid group="Games · Each game">
-                  <AdminFold title="3-Point Contest" summary={threePtLine ?? 'Rounds, makes, money racks and the sponsor’s deep ball'}>
+                  <AdminFold title="3-Point Contest" glance={['threept']} summary={threePtLine ?? 'Rounds, makes, money racks and the sponsor’s deep ball'}>
                     <ThreePtAdminCard onChanged={(o) => setThreePtLine(threePtSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Baseball" summary={baseballSummary ?? 'Games, picks and plays'}>
                     <BaseballAdminCard />
                   </AdminFold>
-                  <AdminFold title="Hound Bout" summary={boutLine ?? 'Fights, punches, slips and knockdowns'}>
+                  <AdminFold title="Hound Bout" glance={['bout']} summary={boutLine ?? 'Fights, punches, slips and knockdowns'}>
                     <BoutAdminCard onChanged={(o) => setBoutLine(boutSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Breakaway" summary={bkLine ?? 'Runs, touchdowns and how the tacklers were beaten'}>
+                  <AdminFold title="Breakaway" glance={['breakaway']} summary={bkLine ?? 'Runs, touchdowns and how the tacklers were beaten'}>
                     <BreakawayAdminCard onChanged={(o) => setBkLine(bkSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Bullseye" summary={bullseyeLine ?? 'Archers, arrows and golds by target, bows, Robin Hoods, balloons'}>
+                  <AdminFold title="Bullseye" glance={['bullseye']} summary={bullseyeLine ?? 'Archers, arrows and golds by target, bows, Robin Hoods, balloons'}>
                     <BullseyeAdminCard onChanged={(o) => setBullseyeLine(bullseyeSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Hound Chess" summary={chessLine ?? 'Games, the bot, and the puzzle of the day'}>
+                  <AdminFold title="Hound Chess" glance={['chess']} summary={chessLine ?? 'Games, the bot, and the puzzle of the day'}>
                     <ChessAdminCard onChanged={(o) => setChessLine(chessSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Hound Craps" summary={crapsLine ?? 'Rolls, every bet won and lost, levels and where the chips came from'}>
+                  <AdminFold title="Hound Craps" glance={['craps']} summary={crapsLine ?? 'Rolls, every bet won and lost, levels and where the chips came from'}>
                     <CrapsAdminCard onChanged={(o) => setCrapsLine(crapsSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Cricket" summary={cricketLine ?? 'Matches, and balls batted and bowled by hand'}>
+                  <AdminFold title="Cricket" glance={['cricket']} summary={cricketLine ?? 'Matches, and balls batted and bowled by hand'}>
                     <CricketAdminCard onChanged={(o) => setCricketLine(cricketSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Cricket Nets" summary={netsLine ?? 'Overs, lessons, Training and who went on to a match'}>
+                  <AdminFold title="Cricket Nets" glance={['nets']} summary={netsLine ?? 'Overs, lessons, Training and who went on to a match'}>
                     <NetsAdminCard onChanged={(o) => setNetsLine(netsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Daily Doors" summary={doorsSummary ?? 'Doors opened and done'}>
                     <DoorsAdminCard />
                   </AdminFold>
-                  <AdminFold title="Hound Dunk" summary={dunkLine ?? 'Rounds, each dunk made, the dunk of the day and the sponsor’s car'}>
+                  <AdminFold title="Hound Dunk" glance={['dunk']} summary={dunkLine ?? 'Rounds, each dunk made, the dunk of the day and the sponsor’s car'}>
                     <DunkAdminCard onChanged={(o) => setDunkLine(dunkSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Game of Tag" summary={tagSummary ?? 'Daily chases, tags and head starts'}>
                     <TagAdminCard />
                   </AdminFold>
-                  <AdminFold title="Golf" summary={golfLine ?? 'Rounds, shots and birdies'}>
+                  <AdminFold title="Golf" glance={['golf']} summary={golfLine ?? 'Rounds, shots and birdies'}>
                     <GolfAdminCard onChanged={(o) => setGolfLine(golfSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Home Run Derby" summary={derbyLine ?? 'Swings, home runs and golden balls'}>
+                  <AdminFold title="Home Run Derby" glance={['derby']} summary={derbyLine ?? 'Swings, home runs and golden balls'}>
                     <DerbyAdminCard onChanged={(o) => setDerbyLine(derbySummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Hoops & H-O-R-S-E" summary={hoopsLine ?? 'Games, shots and Bones'}>
+                  <AdminFold title="Hoops & H-O-R-S-E" glance={['hoops', 'horse']} summary={hoopsLine ?? 'Games, shots and Bones'}>
                     <HoopsAdminCard onChanged={(o) => setHoopsLine(hoopsSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Kennel Lanes" summary={lanesLine ?? 'Games bowled, strikes and the high game'}>
+                  <AdminFold title="Kennel Lanes" glance={['bowling']} summary={lanesLine ?? 'Games bowled, strikes and the high game'}>
                     <LanesAdminCard onChanged={(o) => setLanesLine(lanesSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Long Shot" summary={longshotLine ?? 'Shooters, rounds and hits by plate, rifles, gold plates'}>
+                  <AdminFold title="Long Shot" glance={['longshot']} summary={longshotLine ?? 'Shooters, rounds and hits by plate, rifles, gold plates'}>
                     <LongShotAdminCard onChanged={(o) => setLongshotLine(longshotSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Pack Wars" summary={packsSummary ?? 'Packs, votes and the map'}>
                     <PacksAdminCard />
                   </AdminFold>
-                  <AdminFold title="Paw Slots" summary={slotsLine ?? 'Presses, lines and bets, spins bought, Bones paid'}>
+                  <AdminFold title="Paw Slots" glance={['slots']} summary={slotsLine ?? 'Presses, lines and bets, spins bought, Bones paid'}>
                     <SlotsAdminCard onChanged={(o) => setSlotsLine(slotsSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Hound Pinball" summary={pinballLine ?? 'Balls played, Jackpots and the replays'}>
+                  <AdminFold title="Hound Pinball" glance={['pinball']} summary={pinballLine ?? 'Balls played, Jackpots and the replays'}>
                     <PinballAdminCard onChanged={(o) => setPinballLine(pinballSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Punt, Pass & Kick" summary={footballLine ?? 'Tries, Breakaway runs and touchdowns'}>
+                  <AdminFold title="Punt, Pass & Kick" glance={['football', 'football_run']} summary={footballLine ?? 'Tries, Breakaway runs and touchdowns'}>
                     <FootballAdminCard onChanged={(o) => setFootballLine(footballSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Putt-Putt" summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
+                  <AdminFold title="Putt-Putt" glance={['puttputt']} summary={puttLine ?? 'Holes putted, holes in one and the hardest hole'}>
                     <PuttAdminCard onChanged={(o) => setPuttLine(puttSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Ramp Roll" summary={rampLine ?? 'Balls rolled, 100 pockets and Paw Coins'}>
+                  <AdminFold title="Ramp Roll" glance={['ramproll']} summary={rampLine ?? 'Balls rolled, 100 pockets and Paw Coins'}>
                     <RampAdminCard onChanged={(o) => setRampLine(rampSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Hound Range" summary={rangeLine ?? 'Buckets hit, the games, the rings and bays'}>
+                  <AdminFold title="Hound Range" glance={['range']} summary={rangeLine ?? 'Buckets hit, the games, the rings and bays'}>
                     <RangeAdminCard onChanged={(o) => setRangeLine(rangeAdminLine(o))} />
                   </AdminFold>
-                  <AdminFold title="Hound Roulette" summary={rouletteLine ?? 'Spins, stakes, Raids and Duels'}>
+                  <AdminFold title="Hound Roulette" glance={['roulette']} summary={rouletteLine ?? 'Spins, stakes, Raids and Duels'}>
                     <RouletteAdminCard onChanged={(o) => setRouletteLine(rouletteSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Hound Shootout" summary={shootoutLine ?? 'Kicks, goals and top bins'}>
+                  <AdminFold title="Hound Shootout" glance={['shootout']} summary={shootoutLine ?? 'Kicks, goals and top bins'}>
                     <ShootoutAdminCard onChanged={(o) => setShootoutLine(shootoutSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Title Bout" summary={titleBoutLine ?? 'The ladder, the title fight, picks and the belt'}>
+                  <AdminFold title="Title Bout" glance={['title_bout']} summary={titleBoutLine ?? 'The ladder, the title fight, picks and the belt'}>
                     <TitleBoutAdminCard onChanged={(o) => setTitleBoutLine(titleBoutSummary(o))} />
                   </AdminFold>
               </AdminGrid>
@@ -2503,16 +2509,16 @@ export function AdminScreen({
             )}
             {(searching || tab === 'hound') && (
               <AdminGrid group="Hound">
-                  <AdminFold title="Fetch Trail" summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
+                  <AdminFold title="Fetch Trail" glance={['fetch_trail']} summary={fetchLine ?? 'Runs, gear, Golden Bones and the Trail shop'}>
                     <FetchTrailAdminCard onLoaded={(o) => setFetchLine(fetchSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Bone Pile" summary={boneLine ?? 'The tile game: players, piles cleared, friends, pack piles'}>
+                  <AdminFold title="Bone Pile" glance={['bone_pile']} summary={boneLine ?? 'The tile game: players, piles cleared, friends, pack piles'}>
                     <BonePileAdminCard onLoaded={(o) => setBoneLine(boneSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Pup Up" summary={pupLine ?? 'The merge-tile game: testers, the switch, players'}>
+                  <AdminFold title="Pup Up" glance={['pup_up']} summary={pupLine ?? 'The merge-tile game: testers, the switch, players'}>
                     <PupUpAdminCard onLoaded={(o) => setPupLine(pupSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="The Daily Sniff" summary={sniffLine ?? 'The daily quiz: who reads the paper, scores, the question store'}>
+                  <AdminFold title="The Daily Sniff" glance={['daily_sniff']} summary={sniffLine ?? 'The daily quiz: who reads the paper, scores, the question store'}>
                     <DailySniffAdminCard part="overview" onLoaded={(o) => setSniffLine(sniffSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Meeting your hound" summary={houndIntroLine ?? 'New accounts name and feed their hound after sign-up'} words="name first meal kennel onboarding wizard">
