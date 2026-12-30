@@ -59,7 +59,7 @@ export function MilesAdminCard({ onChanged }: { onChanged?: (o: MilesOverview) =
             {milesText(data.handByActivity7d.run)} mi. {data.backfilled7d} entries caught up an earlier day, {data.edited7d} were changed.
           </Text>
           <View style={styles.grid}>
-            {stat('workouts: on foot · rides too', `${data.onFootLive} · ${data.ridesLive}`)}
+            {stat('workouts: on foot · rides too · rides only', `${data.onFootLive} · ${data.ridesLive} · ${data.ridesOnlyLive}`)}
             {stat('left out a workout (ever)', String(data.skipPeopleEver))}
             {stat('left out this week', String(data.skips7d))}
           </View>

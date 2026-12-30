@@ -11,7 +11,7 @@ import { useHealthProvider } from '../health/HealthContext';
 import type { WorkoutSample } from '../health/types';
 import { getChallengeDays, localDayKey, workoutCounts } from '../challenges/challengeDays';
 import { syncChallengeProgressFromDevice } from '../challenges/deviceSync';
-import { hasMilesChoices, milesCount, mphText, onFootWhy } from '../challenges/milesCount';
+import { hasMilesChoices, milesCount, milesModeOf, mphText, onFootWhy, type MilesMode } from '../challenges/milesCount';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import { toUnit, unitLong, useDistanceUnit } from '../units/distance';
@@ -22,7 +22,7 @@ import {
   getWorkoutSkips,
   MILES_ACTIVITIES,
   milesText,
-  setMilesOnFoot,
+  setMilesCounts,
   skipWorkout,
   type HandMilesEntry,
   type HandMilesState,
@@ -38,7 +38,7 @@ import { AroundYou, RulesFold } from './picture/PictureFirst';
 //   are marked ✎ on the bars.
 // - Counting logged workouts (0307): your phone's workouts in it, which
 //   count, and Don't count / Count again on each; the creator picks on
-//   foot (walks, runs, hikes) or rides too. After a change the phone
+//   foot (walks, runs, hikes), rides only (0525) or both. After a change the phone
 //   counts again and the page reads the board.
 // Picture first (components/picture/PictureFirst.tsx): the bars around you,
 // one short line a part, and the explanations in one fold at the end.
@@ -99,8 +99,8 @@ export function MilesCard({
   const health = useHealthProvider();
   const choices = hasMilesChoices(challenge);
   const isCreator = !!userId && challenge.createdBy === userId;
-  const [onFoot, setOnFoot] = useState(challenge.milesOnFoot !== false);
-  useEffect(() => setOnFoot(challenge.milesOnFoot !== false), [challenge.milesOnFoot]);
+  const [mode, setMode] = useState<MilesMode>(milesModeOf(challenge));
+  useEffect(() => setMode(milesModeOf(challenge)), [challenge.milesOnFoot, challenge.milesRidesOnly]);
   const [workouts, setWorkouts] = useState<WorkoutSample[] | null>(null);
   const [skips, setSkips] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
@@ -122,31 +122,31 @@ export function MilesCard({
   }, [choices, joined, challenge, health]);
 
   // Count again on the phone with the new choices, then read the board.
-  const recount = async (foot: boolean) => {
-    await syncChallengeProgressFromDevice({ ...challenge, milesOnFoot: foot }, health);
+  const recount = async (m: MilesMode) => {
+    await syncChallengeProgressFromDevice({ ...challenge, milesOnFoot: m === 'foot', milesRidesOnly: m === 'rides' }, health);
     onChanged();
   };
   const toggle = async (w: WorkoutSample, skip: boolean) => {
     setBusy(w.id);
     try {
       setSkips(await skipWorkout(challenge.id, w.id, skip));
-      await recount(onFoot);
+      await recount(mode);
     } catch (e) {
       Alert.alert('That didn’t save', (e as Error).message);
     } finally {
       setBusy(null);
     }
   };
-  const pickFoot = async (foot: boolean) => {
-    if (foot === onFoot) return;
-    const was = onFoot;
-    setOnFoot(foot);
+  const pickMode = async (m: MilesMode) => {
+    if (m === mode) return;
+    const was = mode;
+    setMode(m);
     setBusy('foot');
     try {
-      await setMilesOnFoot(challenge.id, foot);
-      await recount(foot);
+      await setMilesCounts(challenge.id, m);
+      await recount(m);
     } catch (e) {
-      setOnFoot(was);
+      setMode(was);
       Alert.alert('That didn’t save', (e as Error).message);
     } finally {
       setBusy(null);
@@ -180,7 +180,7 @@ export function MilesCard({
       : []),
     ...(showCounting
       ? [
-          `${onFoot ? 'Walks, runs and hikes count. Rides and other workouts don’t.' : km ? 'Every workout’s distance counts, rides too.' : 'Every workout’s miles count, rides too.'}${
+          `${mode === 'foot' ? 'Walks, runs and hikes count. Rides and other workouts don’t.' : mode === 'rides' ? 'Only bike rides count: Cycling, Spin and Peloton rides. Walks, runs and other workouts don’t.' : km ? 'Every workout’s distance counts, rides too.' : 'Every workout’s miles count, rides too.'}${
             isCreator ? ' You pick what counts, for everyone.' : ''
           } Leave out any of yours that shouldn’t count.`,
         ]
@@ -285,21 +285,24 @@ export function MilesCard({
               <SegmentedControl
                 options={[
                   { value: 'foot' as const, label: 'On foot' },
-                  { value: 'rides' as const, label: 'Rides too' },
+                  { value: 'rides' as const, label: 'Rides only' },
+                  { value: 'both' as const, label: 'Both' },
                 ]}
-                value={onFoot ? 'foot' : 'rides'}
-                onChange={(v) => void pickFoot(v === 'foot')}
+                value={mode}
+                onChange={(v) => void pickMode(v)}
               />
             </View>
           ) : null}
-          <Text style={styles.note}>{onFoot ? 'Walks, runs and hikes count.' : 'Rides count too.'}</Text>
+          <Text style={styles.note}>
+            {mode === 'foot' ? 'Walks, runs and hikes count.' : mode === 'rides' ? 'Only bike rides count.' : 'Walks, runs, hikes and rides count.'}
+          </Text>
           {workouts == null ? (
             <ActivityIndicator color={colors.accent} />
           ) : workouts.length === 0 ? (
             <Text style={styles.note}>No workouts with {km ? 'a distance' : 'miles'} yet.</Text>
           ) : (
             listed.map((w) => {
-              const how = milesCount({ milesOnFoot: onFoot }, w, skips);
+              const how = milesCount({ milesOnFoot: mode === 'foot', milesRidesOnly: mode === 'rides' }, w, skips);
               const day = dayLabel(localDayKey(w.when));
               return (
                 <View key={w.id} style={[styles.entry, how !== 'counts' && { opacity: 0.6 }]}>
@@ -309,11 +312,17 @@ export function MilesCard({
                     </Text>
                     <Text style={styles.wDay}>
                       {day}
-                      {how === 'counts' ? ' · counts' : how === 'left_out' ? ' · left out' : ' · not on foot, doesn’t count'}
+                      {how === 'counts'
+                        ? ' · counts'
+                        : how === 'left_out'
+                          ? ' · left out'
+                          : how === 'not_ride'
+                            ? ' · not a ride, doesn’t count'
+                            : ' · not on foot, doesn’t count'}
                       {speedNote(w)}
                     </Text>
                   </View>
-                  {how !== 'not_on_foot' &&
+                  {how !== 'not_on_foot' && how !== 'not_ride' &&
                     (busy === w.id ? (
                       <ActivityIndicator size="small" color={colors.accent} />
                     ) : (

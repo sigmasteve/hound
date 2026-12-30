@@ -2281,6 +2281,15 @@ and `MilesCard` share `milesCount`); a day it read workouts on but none
 counted goes through `set_my_miles_days`, since an app write of 0 keeps
 the old number (0115).
 
+Rides only (0525; Steve, Dec 2026: "2027 bike miles, 2027 workout miles
+(runs/walks/hikes), and 2027 miles (all step activities)"): the third choice
+beside On foot and Both (`challenges.miles_rides_only`, `set_miles_counts`
+'foot' | 'rides' | 'both'; 0307's `set_miles_on_foot` clears it), counting
+`isRide` in `milesCount.ts` (Cycling, Spin, a Peloton workout past the Tread's
+speed). An every-mile challenge on Android takes a day's ride miles off Health
+Connect's Distance (`androidRideMiles` in deviceSync.ts), since that is every
+app's; iPhone's walking + running distance has none.
+
 Telling a Peloton tread bootcamp from a bike one (both reach Health as
 "Cross Training" with walking + running miles; a workout's
 `steps_during` only shows whether a watch was on): 0308 saves what Health

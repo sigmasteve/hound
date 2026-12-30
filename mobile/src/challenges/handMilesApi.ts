@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import type { MilesMode } from './milesCount';
 
 // Miles challenges (0304_miles_each_and_by_hand.sql): a goal for each person,
 // and miles added by hand when the creator allows it, up to the creator's
@@ -126,6 +127,11 @@ export async function setMilesOnFoot(challengeId: string, on: boolean): Promise<
   return !!(await rpc<boolean>('set_miles_on_foot', { p_challenge: challengeId, p_on: on }));
 }
 
+// 0525: walks, runs and hikes / rides only / both, for everyone.
+export async function setMilesCounts(challengeId: string, mode: MilesMode): Promise<MilesMode> {
+  return ((await rpc<string>('set_miles_counts', { p_challenge: challengeId, p_mode: mode })) ?? mode) as MilesMode;
+}
+
 export async function setMyMilesDays(challengeId: string, days: { day: string; mi: number }[]): Promise<void> {
   if (days.length === 0) return;
   await rpc('set_my_miles_days', { p_challenge: challengeId, p_days: days });
@@ -148,6 +154,7 @@ export interface MilesOverview {
   inEnded: number;
   onFootLive: number;
   ridesLive: number;
+  ridesOnlyLive: number;
   switchedEver: number;
   skipPeopleEver: number;
   skips7d: number;
@@ -174,6 +181,7 @@ export async function getMilesOverview(): Promise<MilesOverview | null> {
     inEnded: num(d.in_ended),
     onFootLive: num(d.on_foot_live),
     ridesLive: num(d.rides_live),
+    ridesOnlyLive: num(d.rides_only_live),
     switchedEver: num(d.switched_ever),
     skipPeopleEver: num(d.skip_people_ever),
     skips7d: num(d.skips_7d),
