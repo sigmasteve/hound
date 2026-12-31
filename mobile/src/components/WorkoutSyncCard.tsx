@@ -36,7 +36,8 @@ export function WorkoutSyncCard({ health }: { health: HealthProvider }) {
   }, []);
 
   const syncNow = useCallback(async () => {
-    if (!user?.id) return;
+    // Never the sample workouts of a phone with no usable Health.
+    if (!user?.id || health.platform === 'mock') return;
     setBusy(true);
     setProblem(null);
     try {

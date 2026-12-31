@@ -84,7 +84,7 @@ export function sharedHealthReads(health: HealthProvider, challenges: Challenge[
 // who joined but never opened it individually stayed at 0 forever
 // despite their device logging real steps the whole time.
 export async function syncChallengeProgressFromDevice(challenge: Challenge, health: HealthProvider): Promise<void> {
-  if (WEB) return;
+  if (WEB || health.platform === 'mock') return; // never sample data
   if (!usesDeviceSteps(challenge) && !usesWorkoutDistance(challenge)) return;
   try {
     // The challenge's calendar days, the same for everyone in their own
@@ -231,7 +231,7 @@ async function androidRideMiles(challenge: Challenge, health: HealthProvider, st
 // (ChallengeDetailScreen's syncFromDevice, HomeScreen's per-active-
 // challenge sync loop).
 export async function syncBingoProgressFromDevice(challenge: Challenge, health: HealthProvider): Promise<void> {
-  if (WEB) return;
+  if (WEB || health.platform === 'mock') return; // never sample data
   if (challenge.kind !== 'bingo') return;
   if (isHoundCard(challenge)) return syncHoundBingo(challenge, health);
   try {
@@ -341,7 +341,7 @@ async function syncHoundBingo(challenge: Challenge, health: HealthProvider): Pro
 // setSelfReportCheckin (seventyFiveApi.ts) ever writes those columns, so
 // this function's upserts can never clobber them.
 export async function syncSeventyFiveFromDevice(challenge: Challenge, health: HealthProvider): Promise<void> {
-  if (WEB) return;
+  if (WEB || health.platform === 'mock') return; // never sample data
   if (challenge.kind !== 'seventyfive') return;
   try {
     const days = await getChallengeDays(challenge);
@@ -406,7 +406,7 @@ async function tickSeventyFiveWater(challengeId: string, firstDay: string, lastD
 // tap is never overwritten. Only the shared list has these kinds; a
 // personal line is always a plain tap.
 export async function syncChecklistFromDevice(challenge: Challenge, health: HealthProvider): Promise<void> {
-  if (WEB) return;
+  if (WEB || health.platform === 'mock') return; // never sample data
   if (challenge.kind !== 'checklist') return;
   try {
     const items = (await listChecklistItems(challenge.id)).filter((i) => i.ownerId === null && i.kind !== 'manual');
