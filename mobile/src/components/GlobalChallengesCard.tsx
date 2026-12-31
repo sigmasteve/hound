@@ -10,6 +10,7 @@ import { color, font, withAlpha, type Palette } from '../theme/tokens';
 import { CHALLENGE_TYPES } from '../data/sampleData';
 import { canJoin, globalTimingLine, joinDeadlineLine, recordSponsorViews, type GlobalChallenge } from '../challenges/globalChallenges';
 import { SponsorLine } from './SponsorLine';
+import { distanceKindLabel } from '../challenges/scoring';
 
 // Today's "Global Hound Challenges" — challenges an admin published to
 // everyone (0075_global_challenges.sql). Each row is either joinable
@@ -169,7 +170,7 @@ export function GlobalChallengesCard({
     return (
     <View style={{ gap: 8 }}>
       {list.map((c, i) => {
-        const typeName = CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge';
+        const typeName = distanceKindLabel({ kind: c.kind, distancePerPerson: c.perPerson, distanceGoalUnit: c.distanceGoalUnit }, CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge');
         const joinable = canJoin(c);
         const deadline = joinable ? joinDeadlineLine(c) : null;
         const body = (

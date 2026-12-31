@@ -589,6 +589,13 @@ export async function listGlobalChallenges(includeEnded = false): Promise<Global
   });
 }
 
+// A goal each in Move points (the year challenge): Join opens the challenge,
+// where the goal is picked first (YM2), rather than joining on the default
+// (Steve, Dec 2026: Join on Try this skipped the four choices).
+export function picksGoalFirst(c: Pick<GlobalChallenge, 'kind' | 'perPerson' | 'distanceGoalUnit'>): boolean {
+  return c.kind === 'distance' && !!c.perPerson && c.distanceGoalUnit === 'steps';
+}
+
 // The one line under a Global's name on Today's cards: the game's own
 // line, unless it's a goal each, where the group line would be wrong.
 export function globalDescLine(c: GlobalChallenge, typeDesc: string | undefined): string {

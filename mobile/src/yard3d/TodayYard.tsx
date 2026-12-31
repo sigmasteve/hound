@@ -143,6 +143,8 @@ export interface TodayYardProps {
   // away; one you aren't opens a sheet with Join (true once joined).
   onOpenChallenge: (id: string) => void;
   onJoinGlobal: (id: string) => Promise<boolean>;
+  // A goal each: Join opens the challenge to pick the goal first.
+  joinOpensPage?: (id: string) => boolean;
 }
 
 type Action = { key: string; title: string; sub?: string | null; label: string; onPress: () => void };
@@ -665,6 +667,11 @@ export function TodayYard(p: TodayYardProps) {
           }}
           onJoin={async () => {
             const id = globalSheet.id;
+            if (p.joinOpensPage?.(id)) {
+              setGlobalSheet(null);
+              p.onOpenChallenge(id);
+              return true;
+            }
             const ok = await p.onJoinGlobal(id);
             if (ok) {
               noteYardGlobal(id, 'join');
