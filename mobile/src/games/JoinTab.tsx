@@ -9,7 +9,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { sectionCard, sectionColor, type SectionKind } from '../home/sections';
 import { CHALLENGE_TYPES } from '../data/sampleData';
-import { canJoin, joinGlobalChallenge, listGlobalChallenges, type GlobalChallenge } from '../challenges/globalChallenges';
+import { canJoin, joinGlobalChallenge, picksGoalFirst, listGlobalChallenges, type GlobalChallenge } from '../challenges/globalChallenges';
 import { joinByCode } from '../challenges/communityApi';
 import {
   acceptClubInvite,
@@ -228,7 +228,7 @@ export function JoinTab({
       busy={busy === c.id}
       onPress={() =>
         // Paw Slots shows what you're about to do first (0242): open it.
-        c.kind === 'slots' ? onOpenChallenge(c.id) : void run(c.id, 'join_games', () => joinGlobalChallenge(c.id), () => onOpenChallenge(c.id))
+        c.kind === 'slots' || picksGoalFirst(c) ? onOpenChallenge(c.id) : void run(c.id, 'join_games', () => joinGlobalChallenge(c.id), () => onOpenChallenge(c.id))
       }
     />
   ));

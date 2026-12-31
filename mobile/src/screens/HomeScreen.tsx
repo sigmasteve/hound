@@ -268,6 +268,7 @@ import {
   canJoin,
   joinGlobalChallenge,
   listGlobalChallenges,
+  picksGoalFirst,
   type GlobalChallenge,
   globalTimingLine,
 } from '../challenges/globalChallenges';
@@ -2424,6 +2425,7 @@ export function HomeScreen({
   // to Joined and the challenge counts include it.
   const askUsernameHere = useUsernameAsk();
   const joinGlobal = (c: GlobalChallenge) => {
+    if (picksGoalFirst(c)) return onOpenChallenge(c.id);
     setJoiningGlobalId(c.id);
     joinGlobalChallenge(c.id)
       .then(() => onOpenChallenge(c.id))
@@ -4633,6 +4635,10 @@ export function HomeScreen({
         onRecord={() => onOpenAction(['Record', undefined])}
         onMoreNeeds={() => setOpenTile('needs')}
         onOpenChallenge={onOpenChallenge}
+        joinOpensPage={(id) => {
+          const g = globalChallenges.find((x) => x.id === id);
+          return !!g && picksGoalFirst(g);
+        }}
         onJoinGlobal={(id) =>
           joinGlobalChallenge(id)
             .then(() => {

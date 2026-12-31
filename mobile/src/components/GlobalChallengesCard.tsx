@@ -170,7 +170,7 @@ export function GlobalChallengesCard({
     return (
     <View style={{ gap: 8 }}>
       {list.map((c, i) => {
-        const typeName = distanceKindLabel(c, CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge');
+        const typeName = distanceKindLabel({ kind: c.kind, distancePerPerson: c.perPerson, distanceGoalUnit: c.distanceGoalUnit }, CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge');
         const joinable = canJoin(c);
         const deadline = joinable ? joinDeadlineLine(c) : null;
         const body = (

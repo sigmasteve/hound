@@ -15,7 +15,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { CHALLENGE_TYPES, type ChallengeKind } from '../data/sampleData';
 import { CHALLENGE_KIND_ICON } from '../data/challengeIcons';
-import { canJoin, globalTimingLine, joinGlobalChallenge, listGlobalChallenges, type GlobalChallenge } from '../challenges/globalChallenges';
+import { canJoin, globalTimingLine, joinGlobalChallenge, listGlobalChallenges, picksGoalFirst, type GlobalChallenge } from '../challenges/globalChallenges';
 import { SlotsJoinSheet } from '../components/SlotsJoinSheet';
 import { lockOf, nextLevelGames, noteGameLevel, useGameLevels, type GameLock } from '../challenges/gameLevels';
 import { NextGamesCard } from '../components/NextGamesCard';
@@ -154,6 +154,7 @@ export function DiscoverContent({
     });
 
   const join = (c: GlobalChallenge) => {
+    if (picksGoalFirst(c)) return onOpenChallenge(c.id);
     setJoiningId(c.id);
     joinGlobalChallenge(c.id)
       .then(() => onOpenChallenge(c.id))

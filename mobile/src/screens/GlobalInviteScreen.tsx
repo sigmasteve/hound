@@ -8,7 +8,7 @@ import { Card } from '../components/Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { CHALLENGE_TYPES } from '../data/sampleData';
-import { canJoin, globalTimingLine, joinDeadlineLine, joinGlobalChallenge, listGlobalChallenges, type GlobalChallenge } from '../challenges/globalChallenges';
+import { canJoin, globalTimingLine, joinDeadlineLine, joinGlobalChallenge, listGlobalChallenges, picksGoalFirst, type GlobalChallenge } from '../challenges/globalChallenges';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import { SlotsHowItWorks, SlotsMachinePicture } from '../components/SlotsPromo';
 
@@ -45,6 +45,7 @@ export function GlobalInviteScreen({
 
   const join = () => {
     if (!c) return;
+    if (picksGoalFirst(c)) return onOpen(c.id);
     setJoining(true);
     joinGlobalChallenge(c.id)
       .then(() => onOpen(c.id))
