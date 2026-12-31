@@ -275,25 +275,20 @@ export function ExtendedDistanceCard({
         return (
           <View style={styles.pick}>
             <Text style={styles.label}>PICK YOUR GOAL</Text>
-            <View style={styles.pickRow}>
-              {EXT_POINT_GOALS.map((g) => {
-                const on = chosen === g;
-                const perDay = Math.round(g / Math.max(1, s.days)).toLocaleString();
-                return (
-                  <Pressable
-                    key={g}
-                    disabled={busy}
-                    onPress={() => setWant(g)}
-                    style={[styles.pickChip, on && { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) }]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={`${shortPoints(g)}, ${perDay} a day`}
-                  >
-                    <Text style={[styles.pickBig, on && { color: colors.accentActive }]}>{shortPoints(g)}</Text>
-                    <Text style={styles.pickSmall}>{perDay}/day</Text>
-                  </Pressable>
-                );
-              })}
+            <View style={styles.pickList}>
+              {EXT_POINT_GOALS.map((g) => (
+                <GoalRow
+                  key={g}
+                  styles={styles}
+                  colors={colors}
+                  goal={g}
+                  amount={g}
+                  perDay={Math.round(g / Math.max(1, s.days))}
+                  on={chosen === g}
+                  disabled={busy}
+                  onPress={() => setWant(g)}
+                />
+              ))}
             </View>
             <Text style={styles.small}>You can change it in your first week, then a month after you start.</Text>
             <Pressable
@@ -316,23 +311,21 @@ export function ExtendedDistanceCard({
               ? 'CHANGE YOUR GOAL'
               : `PICK YOUR GOAL${s.pickUntil ? ` · BY ${dayDate(s.pickUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase()}` : ''}`}
           </Text>
-          <View style={styles.pickRow}>
+          <View style={styles.pickList}>
             {EXT_POINT_GOALS.map((g) => {
-              const on = picked === g;
               const mine = Math.round(g * share);
               return (
-                <Pressable
+                <GoalRow
                   key={g}
-                  disabled={busy || on}
+                  styles={styles}
+                  colors={colors}
+                  goal={g}
+                  amount={mine}
+                  perDay={Math.round(mine / Math.max(1, myDays))}
+                  on={picked === g}
+                  disabled={busy || picked === g}
                   onPress={() => void pickPoints(g)}
-                  style={[styles.pickChip, on && { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${shortPoints(g)}, ${Math.round(mine / Math.max(1, myDays)).toLocaleString()} a day`}
-                >
-                  <Text style={[styles.pickBig, on && { color: colors.accentActive }]}>{shortPoints(g)}</Text>
-                  <Text style={styles.pickSmall}>{Math.round(mine / Math.max(1, myDays)).toLocaleString()}/day</Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -493,6 +486,68 @@ export function ExtendedDistanceCard({
   );
 }
 
+// One goal as a whole row (YM2; Steve, Dec 2026: "Entire row, explaining
+// what the options are is amazing"): the number, what it takes, and a day's worth.
+const GOAL_WORDS: Record<number, string> = {
+  1000000: 'An easy walk most days',
+  2000000: 'A good walk every day',
+  3000000: 'A walk plus a workout most days',
+  4000000: 'A big walk and a workout every day',
+};
+// A day's Move points as time moving (Steve, Dec 2026: "new users won't
+// understand 5,479/day"): a brisk walk is about 100 a minute (board_walk).
+function moveTime(perDay: number): string {
+  const min = Math.max(5, Math.round(perDay / 100 / 5) * 5);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+function roundDay(perDay: number): string {
+  return (Math.round(perDay / 100) * 100).toLocaleString();
+}
+function GoalRow({
+  styles,
+  colors,
+  goal,
+  amount,
+  perDay,
+  on,
+  disabled,
+  onPress,
+}: {
+  styles: ReturnType<typeof makeStyles>;
+  colors: Palette;
+  goal: number;
+  amount: number;
+  perDay: number;
+  on: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const words = GOAL_WORDS[goal];
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.goalRow, on && { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) }]}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on, checked: on }}
+      accessibilityLabel={`${amount.toLocaleString()}${words ? `, ${words}` : ''}, about ${moveTime(perDay)} of moving a day`}
+    >
+      <View style={[styles.radio, on && { borderColor: colors.accent }]}>{on && <View style={[styles.radioDot, { backgroundColor: colors.accent }]} />}</View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[styles.goalBig, on && { color: colors.accentActive }]}>{amount.toLocaleString()}</Text>
+        {words && <Text style={styles.pickSmall}>{words}</Text>}
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <Text style={[styles.goalDay, { color: colors.accentActive }]}>{moveTime(perDay)} a day</Text>
+        <Text style={styles.pickSmall}>{roundDay(perDay)} Move points</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 function Tile({ styles, value, label }: { styles: ReturnType<typeof makeStyles>; value: string; label: string }) {
   return (
     <View style={styles.tile}>
@@ -596,6 +651,12 @@ function makeStyles(colors: Palette) {
     stopLabel: { fontSize: 9.5, color: withAlpha(colors.text, 0.55) },
     pick: { gap: 8, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.06) },
     pickRow: { flexDirection: 'row', gap: 6 },
+    pickList: { gap: 8 },
+    goalRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 2, borderColor: withAlpha(colors.text, 0.12), backgroundColor: colors.surface },
+    radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: withAlpha(colors.text, 0.3), alignItems: 'center', justifyContent: 'center' },
+    radioDot: { width: 10, height: 10, borderRadius: 5 },
+    goalBig: { fontSize: 17, fontFamily: font.headingSemibold, color: colors.text },
+    goalDay: { fontSize: 13, fontFamily: font.headingSemibold },
     pickChip: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: withAlpha(colors.text, 0.12), alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: colors.surface },
     pickBig: { fontSize: 16, fontFamily: font.headingSemibold, color: colors.text },
     pickSmall: { fontSize: 10.5, color: withAlpha(colors.text, 0.6) },
