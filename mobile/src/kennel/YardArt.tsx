@@ -48,6 +48,8 @@ const HOUND_AT: Record<'zoomies' | 'house' | 'bed' | 'bowl', { x: number; y: num
   bed: { x: 268, y: 264 },
   bowl: { x: 318, y: 266 },
 };
+// How long a tap or the toy keeps a napping hound up in the day.
+const WAKE_MS = 10 * 60 * 1000;
 const HOUND_SIZE = [92, 100, 108, 116, 124];
 export const GUEST_AT = { x: 358, y: 264 };
 // The garden bed's middle, on the ground between the house and the trophies.
@@ -254,9 +256,22 @@ export function YardScene({
     };
   }, [bathN, suds]);
 
+  // A Sleepy hound naps through the day, but a tap or the toy wakes it
+  // for WAKE_MS (Steve, Dec 2026: a friend threw the rope and his hound
+  // caught it asleep). Only the picture; at night it stays asleep.
+  const [wokeAt, setWokeAt] = useState(0);
+  const roused = !night && hound.mood === 'sleepy' && wokeAt > 0;
+  useEffect(() => {
+    if (!wokeAt) return;
+    const id = setTimeout(() => setWokeAt(0), Math.max(0, wokeAt + WAKE_MS - Date.now()));
+    return () => clearTimeout(id);
+  }, [wokeAt]);
+  const napping = !night && hound.mood === 'sleepy' && !roused;
+  const wake = () => setWokeAt(Date.now());
+  const mood: HoundMood = roused ? 'okay' : hound.mood;
   const pose: keyof typeof HOUND_AT =
-    night || hound.mood === 'sleepy' ? 'bed' : hound.mood === 'hungry' ? 'bowl' : hound.mood === 'happy' ? 'zoomies' : 'house';
-  const artMood: HoundMood = night ? 'sleepy' : hound.mood;
+    night || mood === 'sleepy' ? 'bed' : mood === 'hungry' ? 'bowl' : mood === 'happy' ? 'zoomies' : 'house';
+  const artMood: HoundMood = night ? 'sleepy' : mood;
   const houndW = HOUND_SIZE[size] * k * (stage === 'puppy' ? 0.8 : stage === 'young' ? 0.9 : 1);
   // 4 is how it moved before fitness; 1 a little slower, 10 much livelier.
   const fit = Math.max(1, Math.min(10, fitness ?? 4));
@@ -402,6 +417,11 @@ export function YardScene({
     ]).start();
     // At night it's asleep whatever its mood.
     const say = night && lines && lines.length > 0 ? ['Zzz…', 'It’s bedtime. See you in the morning!'] : lines;
+    if (napping) {
+      wake();
+      sayNow(line ?? '*Yawn* Okay, I’m up!');
+      return;
+    }
     if (line) {
       sayNow(line);
     } else if (say && say.length > 0) {
@@ -475,6 +495,13 @@ export function YardScene({
     if (fetchingRef.current || !toyId) return;
     if (night) {
       sayNow('Zzz… fetch in the morning.');
+      return;
+    }
+    // Napping in the day: the toy wakes it, and the next throw is fetched
+    // (it's still in bed this render, so it mustn't run from there).
+    if (napping) {
+      wake();
+      sayNow('*Yawn* Throw it again!');
       return;
     }
     fetchingRef.current = true;
