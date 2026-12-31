@@ -52,24 +52,61 @@
     return;
   }
 
+  var joinHint = '<p class="section-sub">Open Hound and look under <b>Games</b> → <b>Join</b> for what’s on now.</p>';
+
+  // No row: the id isn't a Global that's still on. The read can't tell an
+  // ended one from a wrong id (or one made in a test copy of Hound), so it
+  // never says "ended".
   function notFound() {
     render(
-      '<h2 class="section-title">This challenge has ended</h2>' +
-      '<p class="section-sub">Open Hound and look under <b>Games</b> → <b>Join</b> for what’s on now.</p>' +
+      '<h2 class="section-title">We can’t find this challenge</h2>' +
+      '<p class="section-sub">It may have ended, or the link isn’t complete.</p>' + joinHint +
       '<p><a class="btn btn-secondary btn-block" href="/get">Get Hound</a></p>'
     );
   }
 
-  client.rpc('global_challenge_public', { p_id: id })
-    .then(function (res) {
-      var row = res.data && res.data[0];
-      if (res.error || !row) {
-        notFound();
-        return;
-      }
-      show(row);
-    })
-    .catch(notFound);
+  // The server doesn't have the link's read yet (0543 not run there).
+  function notReady() {
+    render(
+      '<h2 class="section-title">This link isn’t ready yet</h2>' +
+      '<p class="section-sub">Try again in a little while.</p>' + joinHint +
+      '<p><a class="btn btn-primary btn-block" href="" id="retry">Try again</a></p>'
+    );
+    hookRetry();
+  }
+
+  // No connection, or something else went wrong.
+  function failed() {
+    render(
+      '<h2 class="section-title">Couldn’t load this challenge</h2>' +
+      '<p class="section-sub">Check your connection and try again.</p>' +
+      '<p><a class="btn btn-primary btn-block" href="" id="retry">Try again</a></p>'
+    );
+    hookRetry();
+  }
+
+  function hookRetry() {
+    var b = document.getElementById('retry');
+    if (b) b.addEventListener('click', function (e) { e.preventDefault(); load(); });
+  }
+
+  function load() {
+    render('<p class="section-sub">Loading…</p>');
+    client.rpc('global_challenge_public', { p_id: id })
+      .then(function (res) {
+        if (res.error) {
+          var missing = res.error.code === 'PGRST202' || res.status === 404;
+          if (missing) notReady(); else failed();
+          return;
+        }
+        var row = res.data && res.data[0];
+        if (!row) notFound();
+        else show(row);
+      })
+      .catch(failed);
+  }
+
+  load();
 
   function show(row) {
     var starts = new Date(row.starts_at);

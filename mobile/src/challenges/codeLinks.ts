@@ -1,3 +1,4 @@
+import { isStagingApp } from '../lib/appVersion';
 import { getActiveRecording } from '../record/recorder';
 import { noteRecordingLive } from '../record/recordApi';
 import { openOverToday } from '../navigation/openOverToday';
@@ -133,6 +134,10 @@ function noteWidgetTap(kind: 'fasting' | 'activity') {
 }
 
 // The link to share for a Global (Admin → a Global → Share an invite link).
+// houndchallenge.net reads production, so a staging copy's challenge isn't
+// there: the staging app shares a hound-staging:// link instead, which opens
+// only in Hound Staging.
 export function globalInviteLink(challengeId: string): string {
+  if (isStagingApp()) return `hound-staging://g/${challengeId}`;
   return `https://houndchallenge.net/g/${challengeId}`;
 }
