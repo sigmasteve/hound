@@ -15,7 +15,7 @@ import { color, font, TINT_A, withAlpha, type Palette } from '../theme/tokens';
 import { getHeadToHeadRecord, type HeadToHeadRecord } from '../friends/friendStats';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 import { KUDOS_LIMIT_MESSAGE, type KudosCounts } from '../friends/types';
-import { listAchievements, listEarnedAchievements, type Achievement } from '../achievements/achievementsApi';
+import { listAchievements, listEarnedAchievements, visibleAchievements, type Achievement } from '../achievements/achievementsApi';
 import { achievementIcon } from '../achievements/achievementIcons';
 import { myRecentNudges, nudgeAgainLabel, sendNudge } from '../social/social';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -148,7 +148,7 @@ export function FriendDetailScreen({
 
   useEffect(() => {
     Promise.all([listAchievements(), listEarnedAchievements(friendUserId)])
-      .then(([all, theirs]) => setFriendBadges({ earned: all.filter((a) => theirs.has(a.id)), total: all.length }))
+      .then(([all, theirs]) => setFriendBadges({ earned: all.filter((a) => theirs.has(a.id)), total: visibleAchievements(all, theirs).length }))
       .catch(() => setFriendBadges(null));
   }, [friendUserId]);
   const [givingKudos, setGivingKudos] = useState(false);

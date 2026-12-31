@@ -4,7 +4,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Text } from './Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { getExtendedOverview, setExtendedConfig, type ExtendedOverview } from '../challenges/extendedApi';
+import {
+  getExtendedMarksOverview,
+  getExtendedOverview,
+  setExtendedConfig,
+  setExtendedMarks,
+  type ExtendedMarksOverview,
+  type ExtendedOverview,
+} from '../challenges/extendedApi';
 
 // Admin → Overview → Fitness → Extended distance (0423): the long miles
 // challenges with goals each: who's in, who's on pace, late joiners and who
@@ -18,8 +25,11 @@ export function ExtendedAdminCard({ onLoaded }: { onLoaded?: (o: ExtendedOvervie
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [o, setO] = useState<ExtendedOverview | null | undefined>(undefined);
+  // 0538: the badges on the way.
+  const [m, setM] = useState<ExtendedMarksOverview | null>(null);
   useFocusEffect(
     useCallback(() => {
+      getExtendedMarksOverview().then(setM);
       getExtendedOverview().then((d) => {
         setO(d);
         if (d) onLoaded?.(d);
@@ -82,6 +92,22 @@ export function ExtendedAdminCard({ onLoaded }: { onLoaded?: (o: ExtendedOvervie
       <Text style={styles.note}>
         {o.miles.toLocaleString()} miles in all · {o.bonesPaid.toLocaleString()} Bones paid to finishers · monthly push sent {o.monthPushes}, opened {o.monthOpened}
       </Text>
+      {m && (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.sub}>Badges on the way (10K, 25K, 50K, 100K, then every 250K; miles 10 … 250)</Text>
+          <View style={styles.grid}>
+            {stat('badges earned', m.badges)}
+            {stat('people', m.people)}
+            {stat('this week', m.week)}
+          </View>
+          <Text style={styles.note}>
+            {m.bones.toLocaleString()} Bones paid · {m.markBones} a mark from 250K, {m.millionBones} more a million · {m.seen} of {m.badges} seen
+          </Text>
+          {sw('Badges and Bones for marks', m.on, (v) => {
+            setExtendedMarks({ on: v }).then((d) => d && setM(d)).catch((e) => Alert.alert('That didn’t save', (e as Error).message));
+          })}
+        </View>
+      )}
       {o.challenges.length > 0 && (
         <View style={{ gap: 4 }}>
           <Text style={styles.sub}>Challenges (people · on pace · finished · late)</Text>
