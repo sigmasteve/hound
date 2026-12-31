@@ -4105,7 +4105,14 @@ Globals Today's first open would have joined (`auto_join_candidates`,
 0222's choice), ticked, with the hound's bubble; keep the ones you like
 (`welcome_join_globals`), and Today neither sweeps more in nor shows
 "You're in". "Not now" keeps none. Admin → Overview → Status → New users
-in Global challenges counts what was kept and unticked, and the tour. The
+in Global challenges counts what was kept and unticked, and the tour. Since 0539 (Steve,
+Dec 31 2026: "prioritize the Move challenge as the first one new and existing
+users see") the page also offers the yard's featured Global (Admin → Publish →
+Challenges → In the yard, the first in its order not among the three;
+`welcome_offer_global`, `welcome_pick_globals`' `offer`), first, in gold and
+never ticked (a Move points year: "You vs you · from 25 min a day", the
+smallest goal as time, `goalMoveTime`); ticking it joins with no goal picked,
+so its page asks for one; `welcome_offers` keeps it for Admin. The
 checkboxes (`src/onboarding/UsesStep.tsx`), five since Dec 2026 (Steve: "I
 want a 5 choice list ... Strength can be added with Steps & workouts. The
 days-a-week, can be asked much later"; "The onboarding wizard must get users

@@ -17,6 +17,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { SponsorLine } from '../components/SponsorLine';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/ThemeContext';
+import { EXT_POINT_GOALS, goalMoveTime } from '../challenges/extendedApi';
 import { font, radius, withAlpha, type Palette } from '../theme/tokens';
 import { useAuth } from '../auth/AuthContext';
 import { useHealthProvider } from '../health/HealthContext';
@@ -60,6 +61,7 @@ import {
   joinWelcomePicks,
   type HoundUse,
   type WelcomePick,
+  type WelcomePicks,
 } from './welcomeApi';
 
 // Five pages at most (November 2026: ten was too many). Daily goals and
@@ -112,7 +114,7 @@ export function SetupWizardScreen({
   // Global challenges still open to join when the wizard opened.
   const [openGlobals, setOpenGlobals] = useState<GlobalChallenge[]>([]);
   // A new account's 3 Globals, ticked (0349); null falls back to Jump in.
-  const [picks, setPicks] = useState<{ picks: WelcomePick[]; more: number } | null>(null);
+  const [picks, setPicks] = useState<WelcomePicks | null>(null);
   // The fast lane's team, for the strip over the steps.
   const [team, setTeam] = useState<{ side: string; rivalry: string; color: string } | null>(null);
   const [joinedTeam, setJoinedTeam] = useState<string | undefined>(undefined);
@@ -172,7 +174,7 @@ export function SetupWizardScreen({
       if (!resume || saved.length === 0) steps.push('uses');
       // A new account's first games (0349: the 3 Today would have put
       // them in, ticked), or else Jump in: any challenge open to everyone.
-      const firstGames = offered && offered.picks.length > 0 ? offered : null;
+      const firstGames = offered && (offered.picks.length > 0 || offered.offer) ? offered : null;
       setPicks(firstGames);
       if (firstGames || joinable.length > 0) steps.push('jump');
       // A new account answers both on one page (Dec 2026, "Connected in 30
@@ -315,6 +317,7 @@ export function SetupWizardScreen({
           styles={styles}
           initialUses={uses}
           picks={picks.picks}
+          offer={picks.offer}
           more={picks.more}
           onNext={(u) => {
             setUses(u);
@@ -324,7 +327,7 @@ export function SetupWizardScreen({
       )}
       {step === 'jump' &&
         (picks ? (
-          <FirstGamesStep styles={styles} picks={picks.picks} more={picks.more} onNext={next} />
+          <FirstGamesStep styles={styles} picks={picks.picks} offer={picks.offer} more={picks.more} onNext={next} />
         ) : (
           <JumpInStep styles={styles} initialGlobals={sortForUses(openGlobals, uses)} onNext={next} />
         ))}
@@ -806,12 +809,14 @@ function StartStep({
   styles,
   initialUses,
   picks,
+  offer,
   more,
   onNext,
 }: {
   styles: Styles;
   initialUses: HoundUse[];
   picks: WelcomePick[];
+  offer: WelcomePick | null;
   more: number;
   onNext: (uses: HoundUse[]) => void;
 }) {
@@ -857,8 +862,8 @@ function StartStep({
     >
       <UsesPicker picked={picked} onToggle={toggle} />
       <Text style={[styles.title, { fontSize: 18, marginTop: 8 }]}>Your first games</Text>
-      <Text style={styles.body}>Hound picked these. Keep the ones you like.</Text>
-      <FirstGamesList styles={styles} picks={picks} keep={keep} setKeep={setKeep} />
+      <Text style={styles.body}>{picks.length ? 'Hound picked these. Keep the ones you like.' : 'Tap to join.'}</Text>
+      <FirstGamesList styles={styles} picks={picks} offer={offer} keep={keep} setKeep={setKeep} />
       {more > 0 && <Text style={[styles.optionDetail, { textAlign: 'center' }]}>+ {more} more in Games, any time</Text>}
     </StepPage>
   );
@@ -877,7 +882,7 @@ function sortForUses(list: GlobalChallenge[], uses: HoundUse[]): GlobalChallenge
 // join, then Today said "you're already in"): the 3 Globals Hound picked,
 // ticked. Keep the ones you like; you're in only those, and Today doesn't
 // add any or show "You're in".
-function FirstGamesStep({ styles, picks, more, onNext }: { styles: Styles; picks: WelcomePick[]; more: number; onNext: () => void }) {
+function FirstGamesStep({ styles, picks, offer, more, onNext }: { styles: Styles; picks: WelcomePick[]; offer: WelcomePick | null; more: number; onNext: () => void }) {
   const { colors } = useTheme();
   const [keep, setKeep] = useState<Set<string>>(new Set(picks.map((p) => p.id)));
   const [busy, setBusy] = useState(false);
@@ -901,11 +906,13 @@ function FirstGamesStep({ styles, picks, more, onNext }: { styles: Styles; picks
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <HoundArt rank="pup" mood="happy" size={84} animate={false} variant="avatar" ears={kennel?.ears} coatId={kennel?.coatId} />
           <View style={[styles.firstBubble, { backgroundColor: colors.surface }]}>
-            <Text style={styles.firstBubbleText}>I picked {picks.length === 1 ? 'a game' : `${picks.length} games`} everyone’s playing. Keep the ones you like!</Text>
+            <Text style={styles.firstBubbleText}>
+              {picks.length === 0 ? 'Here’s the one everyone’s talking about. Want in?' : `I picked ${picks.length === 1 ? 'a game' : `${picks.length} games`} everyone’s playing. Keep the ones you like!`}
+            </Text>
           </View>
         </View>
         <Text style={styles.title}>Your first games</Text>
-        <FirstGamesList styles={styles} picks={picks} keep={keep} setKeep={setKeep} />
+        <FirstGamesList styles={styles} picks={picks} offer={offer} keep={keep} setKeep={setKeep} />
         {more > 0 && <Text style={[styles.optionDetail, { textAlign: 'center' }]}>+ {more} more on Challenges, any time</Text>}
       </ScrollView>
       <View style={styles.footer}>
@@ -915,57 +922,86 @@ function FirstGamesStep({ styles, picks, more, onNext }: { styles: Styles; picks
   );
 }
 
-// The first games, each a row to tick.
+// The first games, each a row to tick. The offer (0539, the Global Admin has
+// in the yard) comes first in gold, never ticked for them (Steve, Dec 31 2026:
+// shown and offered, never joined for them).
 function FirstGamesList({
   styles,
   picks,
+  offer,
   keep,
   setKeep,
 }: {
   styles: Styles;
   picks: WelcomePick[];
+  offer?: WelcomePick | null;
   keep: Set<string>;
   setKeep: React.Dispatch<React.SetStateAction<Set<string>>>;
 }) {
   const { colors } = useTheme();
+  const rows: { p: WelcomePick; featured: boolean }[] = [...(offer ? [{ p: offer, featured: true }] : []), ...picks.map((p) => ({ p, featured: false }))];
   return (
     <>
-  {picks.map((p) => {
-    const on = keep.has(p.id);
-    const Icon = kindIcon(p.kind);
-    const line = KIND_INFO.find((k) => k.kind === p.kind)?.summary ?? '';
-    return (
-      <Pressable
-        key={p.id}
-        onPress={() =>
-          setKeep((cur) => {
-            const next = new Set(cur);
-            if (next.has(p.id)) next.delete(p.id);
-            else next.add(p.id);
-            return next;
-          })
-        }
-        style={[styles.firstRow, { borderColor: on ? colors.accent : 'transparent', backgroundColor: on ? withAlpha(colors.accent, 0.12) : colors.surface }]}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: on }}
-      >
-        <View style={[styles.firstIcon, { backgroundColor: withAlpha(colors.text, 0.08) }]}>
-          <Icon size={24} color={colors.text} weight="bold" />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.optionName}>{p.name}</Text>
-          {!!line && (
-            <Text style={styles.optionDetail} numberOfLines={1}>
-              {line}
-            </Text>
-          )}
-        </View>
-        <View style={[styles.firstTick, { borderColor: on ? colors.accent : withAlpha(colors.text, 0.35), backgroundColor: on ? colors.accent : 'transparent' }]}>
-          {on && <Text style={{ color: '#fff', fontFamily: font.headingSemibold }}>✓</Text>}
-        </View>
-      </Pressable>
-    );
-  })}
+      {rows.map(({ p, featured }) => {
+        const on = keep.has(p.id);
+        const Icon = kindIcon(p.kind);
+        // A Move points year says its smallest goal as time a day, the way its
+        // goal rows do (Steve: millions of Move points mean nothing yet).
+        const days = Math.max(1, Math.round((new Date(p.endsAt).getTime() - new Date(p.startsAt).getTime()) / 86_400_000));
+        const line = featured && p.points
+          ? `You vs you · from ${goalMoveTime(EXT_POINT_GOALS[0], days)} a day`
+          : featured && p.extended
+            ? 'You vs you · pick your own goal'
+            : (KIND_INFO.find((k) => k.kind === p.kind)?.summary ?? '');
+        const startNote =
+          featured && on && p.points ? 'You’ll pick your goal when you open it.' : null;
+        const tint = featured ? colors.gold : colors.accent;
+        return (
+          <Pressable
+            key={p.id}
+            onPress={() =>
+              setKeep((cur) => {
+                const next = new Set(cur);
+                if (next.has(p.id)) next.delete(p.id);
+                else next.add(p.id);
+                return next;
+              })
+            }
+            style={[
+              styles.firstRow,
+              featured && { flexWrap: 'wrap', rowGap: 8 },
+              {
+                borderColor: featured || on ? tint : 'transparent',
+                backgroundColor: on ? withAlpha(tint, 0.12) : featured ? withAlpha(tint, 0.06) : colors.surface,
+              },
+            ]}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            accessibilityHint={featured ? 'Not ticked for you. Tap to join.' : undefined}
+          >
+            {featured && (
+              <Text style={[styles.optionDetail, { width: '100%', color: tint, fontFamily: font.headingSemibold, letterSpacing: 0.5 }]}>
+                ⭐ {p.extended ? 'THIS YEAR’S CHALLENGE' : 'FEATURED'}
+              </Text>
+            )}
+            <View style={[styles.firstIcon, { backgroundColor: withAlpha(colors.text, 0.08) }]}>
+              <Icon size={24} color={colors.text} weight="bold" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.optionName}>{p.name}</Text>
+              {!!line && (
+                <Text style={styles.optionDetail} numberOfLines={1}>
+                  {line}
+                </Text>
+              )}
+            </View>
+            <View style={[styles.firstTick, { borderColor: on ? tint : withAlpha(colors.text, 0.35), backgroundColor: on ? tint : 'transparent' }]}>
+              {on && <Text style={{ color: '#fff', fontFamily: font.headingSemibold }}>✓</Text>}
+            </View>
+            {!!startNote && <Text style={[styles.optionDetail, { width: '100%' }]}>{startNote}</Text>}
+          </Pressable>
+        );
+      })}
     </>
   );
 }
