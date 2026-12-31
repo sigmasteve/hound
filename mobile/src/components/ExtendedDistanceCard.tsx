@@ -36,6 +36,7 @@ import {
 // finish once, over the page. MilesCard below keeps Add miles and the
 // workouts. In the person's unit; stored in miles.
 
+const DASHES = [0, 1, 2, 3];
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
 export function ExtendedDistanceCard({
@@ -60,6 +61,7 @@ export function ExtendedDistanceCard({
   const [moment, setMoment] = useState(false);
   const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<ShareContent | null>(null);
+  const [stopsW, setStopsW] = useState(0);
 
   const load = useCallback(() => {
     getExtendedState(challengeId).then((x) => {
@@ -84,7 +86,8 @@ export function ExtendedDistanceCard({
   const thisMonth = s.today.slice(0, 7);
   const pastMonths = months.filter((m) => m < thisMonth && (!s.myFirst || m >= s.myFirst.slice(0, 7)));
   const onPaceMonths = pastMonths.filter((m) => (byMonth.get(m) ?? 0) >= monthTarget(s, m) * 0.999).length;
-  const maxBar = Math.max(1, ...months.map((m) => Math.max(byMonth.get(m) ?? 0, monthTarget(s, m))));
+  // A little headroom, so a 31-day month's share isn't on the box's top edge.
+  const maxBar = Math.max(1, ...months.map((m) => Math.max(byMonth.get(m) ?? 0, monthTarget(s, m)))) * 1.1;
   const unit = pts ? (s.counts === 'move' ? 'Move points' : 'steps') : unitLong(undefined, u);
   // In a points year the short unit is the long one ("Move points").
   const uu = pts ? unit : u;
@@ -199,28 +202,40 @@ export function ExtendedDistanceCard({
             <Text style={styles.label}>{stops} STOPS</Text>
             <Text style={styles.small}>every {stopEvery.toLocaleString()}</Text>
           </View>
-          <View style={styles.stops}>
+          <View style={styles.stops} onLayout={(e) => setStopsW(e.nativeEvent.layout.width)}>
             {Array.from({ length: stops }, (_, i) => {
               const at = Math.min(goal, (i + 1) * stopEvery);
               const passed = s.myTotal >= at;
               const isNext = !passed && (i === 0 || s.myTotal >= i * stopEvery);
-              const half = stops >= 4 && i + 1 === Math.round(stops / 2);
               const last = i === stops - 1;
+              // Gold on every million (YM1: gold at 1M), the trophy at the goal.
+              const gold = !last && at % 1_000_000 === 0;
+              const big = gold || last;
+              // Each stop fits its share of the row, so 12 or 16 never touch.
+              const col = stopsW > 0 ? stopsW / stops : 26;
+              const size = Math.max(12, Math.min(big ? 26 : 22, Math.floor(col) - (big ? 1 : 3)));
               return (
                 <View key={i} style={styles.stopCol}>
-                  <View
-                    style={[
-                      styles.stop,
-                      (half || last) && styles.stopBig,
-                      { borderColor: passed ? colors.green : isNext ? colors.accent : half || last ? '#d9a32b' : withAlpha(colors.text, 0.2) },
-                      passed && { backgroundColor: colors.green },
-                    ]}
-                  >
-                    {last ? (
-                      <TrophyIcon size={13} color={passed ? '#fff' : '#d9a32b'} weight="fill" />
-                    ) : (
-                      <Text style={[styles.stopNum, { color: passed ? '#fff' : isNext ? colors.accentActive : withAlpha(colors.text, 0.45) }]}>{passed ? '✓' : i + 1}</Text>
-                    )}
+                  <View style={styles.stopSlot}>
+                    <View
+                      style={[
+                        styles.stop,
+                        { width: size, height: size, borderRadius: size / 2, borderWidth: size < 18 ? 1.5 : 2 },
+                        { borderColor: passed ? colors.green : isNext ? colors.accent : big ? '#d9a32b' : withAlpha(colors.text, 0.2) },
+                        passed && { backgroundColor: colors.green },
+                      ]}
+                    >
+                      {last ? (
+                        <TrophyIcon size={Math.round(size * 0.5)} color={passed ? '#fff' : '#d9a32b'} weight="fill" />
+                      ) : (
+                        <Text
+                          allowFontScaling={false}
+                          style={[styles.stopNum, { fontSize: size < 20 ? Math.max(7, size * 0.45) : 10.5 }, { color: passed ? '#fff' : isNext ? colors.accentActive : withAlpha(colors.text, 0.45) }]}
+                        >
+                          {passed ? '✓' : i + 1}
+                        </Text>
+                      )}
+                    </View>
                   </View>
                   {stops <= 10 && <Text style={[styles.stopLabel, isNext && { color: colors.text, fontFamily: font.headingSemibold }]}>{shortPoints(at)}</Text>}
                 </View>
@@ -294,7 +309,13 @@ export function ExtendedDistanceCard({
               return (
                 <View key={m} style={styles.barCol}>
                   <View style={styles.barBox}>
-                    {t > 0 && <View style={[styles.target, { bottom: `${(t / maxBar) * 100}%` }]} />}
+                    {t > 0 && (
+                      <View style={[styles.target, { bottom: `${(t / maxBar) * 100}%` }]}>
+                        {DASHES.map((d) => (
+                          <View key={d} style={styles.dash} />
+                        ))}
+                      </View>
+                    )}
                     <View style={[styles.bar, { height: `${Math.max(mi > 0 ? 4 : 2, (mi / maxBar) * 100)}%`, backgroundColor: color }]} />
                   </View>
                   <Text style={[styles.month, m === thisMonth && { fontFamily: font.headingSemibold, color: colors.text }]}>
@@ -496,12 +517,15 @@ function makeStyles(colors: Palette) {
     barCol: { flex: 1, alignItems: 'center', gap: 3 },
     barBox: { height: 80, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
     bar: { width: '70%', borderTopLeftRadius: 4, borderTopRightRadius: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
-    target: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: withAlpha(colors.text, 0.35) },
+    // Drawn as small solid dashes: a one-sided dashed border on a view with no
+    // height doesn't draw on an iPhone at some heights (the 30-day months).
+    target: { position: 'absolute', left: 1, right: 1, height: 1.5, flexDirection: 'row', justifyContent: 'space-between' },
+    dash: { width: '22%', height: 1.5, backgroundColor: withAlpha(colors.text, 0.4) },
     month: { fontSize: 10, color: withAlpha(colors.text, 0.55) },
     stops: { flexDirection: 'row' },
     stopCol: { flex: 1, alignItems: 'center', gap: 3 },
-    stop: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-    stopBig: { width: 26, height: 26, borderRadius: 13 },
+    stopSlot: { height: 26, alignItems: 'center', justifyContent: 'center' },
+    stop: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     stopNum: { fontSize: 10.5, fontFamily: font.headingSemibold },
     stopLabel: { fontSize: 9.5, color: withAlpha(colors.text, 0.55) },
     pick: { gap: 8, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.06) },
