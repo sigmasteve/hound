@@ -11,6 +11,10 @@ import { clubCodeFrom } from '../clubs/ClubJoinCard';
 import { supabase } from '../lib/supabase';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 import { globalIdFrom, keepInvite } from '../invites/pendingInvite';
+import { holdForInvite } from '../home/dailySlot';
+
+// A friend's, challenge's, club's or Global's link.
+const INVITE_LINK = /(^hound(-staging)?:\/\/[fcg]\/|houndchallenge\.net\/[fcg]\/)/i;
 
 // A community challenge link (K-04) opens Hound on that challenge's Join
 // card: hound://c/<code> from the website's "Open in Hound" button, and
@@ -35,16 +39,21 @@ export function useChallengeCodeLinks(
   const handled = useRef(0);
 
   useEffect(() => {
+    const arrive = (u: string) => {
+      // An invite comes before Today's pop-ups and tours (dailySlot.ts).
+      if (INVITE_LINK.test(u)) holdForInvite();
+      setLink((l) => ({ url: u, n: (l?.n ?? 0) + 1 }));
+    };
     Linking.getInitialURL()
-      .then((u) => u && setLink((l) => ({ url: u, n: (l?.n ?? 0) + 1 })))
+      .then((u) => u && arrive(u))
       .catch(() => {});
-    const sub = Linking.addEventListener('url', (e) => setLink((l) => ({ url: e.url, n: (l?.n ?? 0) + 1 })));
+    const sub = Linking.addEventListener('url', (e) => arrive(e.url));
     return () => sub.remove();
   }, []);
 
   useEffect(() => {
     if (!link || !signedOut || handled.current >= link.n) return;
-    if (!/(^hound(-staging)?:\/\/[fcg]\/|houndchallenge\.net\/[fcg]\/)/i.test(link.url)) return;
+    if (!INVITE_LINK.test(link.url)) return;
     handled.current = link.n;
     void keepInvite(link.url, 'link');
   }, [link, signedOut]);
