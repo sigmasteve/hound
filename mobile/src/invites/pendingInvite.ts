@@ -14,7 +14,9 @@ import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 // challenge or club joined. Only what was pasted or tapped: Hound never
 // matches a phone to an invite any other way.
 
-export type InviteKind = 'friend' | 'challenge' | 'club';
+// 'global' (0543): a Global's link, opened on its page rather than joined,
+// so a goal each still asks for the goal first.
+export type InviteKind = 'friend' | 'challenge' | 'club' | 'global';
 export type InviteHow = 'paste' | 'link';
 export interface PendingInvite {
   kind: InviteKind;
@@ -66,6 +68,8 @@ export function inviteFrom(text: string): { kind: InviteKind; code: string } | n
     const code = /^[A-Za-z0-9_-]{4,32}$/.test(last) ? last : null;
     return code ? { kind: 'friend', code } : null;
   }
+  const global = url ? globalIdFrom(url) : null;
+  if (global) return { kind: 'global', code: global };
   if (url && !/(?:\/\/|\.net\/)c\//i.test(url)) return null;
   const src = url ?? t;
   const challenge = codeFrom(src);
@@ -78,6 +82,12 @@ export function inviteFrom(text: string): { kind: InviteKind; code: string } | n
 // 0019, 0152, 0185). Null when the code doesn't work.
 async function previewName(kind: InviteKind, code: string): Promise<string | null | undefined> {
   if (!supabase) return undefined;
+  if (kind === 'global') {
+    const { data, error } = await supabase.rpc('global_challenge_public', { p_id: code });
+    if (error) return undefined;
+    const row = Array.isArray(data) ? data[0] : null;
+    return row?.name ?? null;
+  }
   if (kind === 'friend') {
     const { data, error } = await supabase.rpc('friend_code_owner_name', { code });
     if (error) return undefined;
@@ -127,6 +137,7 @@ export async function redeemInvite(lane: boolean): Promise<UsedInvite | null> {
     let id: string | null = null;
     if (p.kind === 'friend') await supabaseFriendsProvider.addFriendByCode(p.code);
     else if (p.kind === 'challenge') id = await joinByCode(p.code);
+    else if (p.kind === 'global') id = p.code;
     else id = await joinClubByCode(p.code);
     notePaste(p, 'used', lane);
     return { kind: p.kind, name: p.name, id };
@@ -138,7 +149,7 @@ export async function redeemInvite(lane: boolean): Promise<UsedInvite | null> {
 
 function notePaste(p: PendingInvite, result: 'used' | 'failed', lane: boolean) {
   supabase
-    ?.rpc('note_paste_invite', { p_kind: p.kind, p_how: p.how, p_result: result, p_lane: lane })
+    ?.rpc('note_paste_invite', { p_kind: p.kind === 'global' ? 'challenge' : p.kind, p_how: p.how, p_result: result, p_lane: lane })
     .then(
       () => {},
       () => {},
@@ -163,3 +174,10 @@ export async function getPasteInviteOverview(): Promise<PasteInviteOverview | nu
   if (error) throw new Error(error.message);
   return (data ?? null) as PasteInviteOverview | null;
 }
+// The challenge id in a Global's link: hound://g/<id> or
+// houndchallenge.net/g/<id>, a messaging app's query left off.
+export function globalIdFrom(url: string): string | null {
+  const m = /(?:^hound(?:-staging)?:\/\/|houndchallenge\.net\/)g\/([0-9a-f-]{36})(?:[/?#]|$)/i.exec((url ?? '').trim());
+  return m ? m[1].toLowerCase() : null;
+}
+

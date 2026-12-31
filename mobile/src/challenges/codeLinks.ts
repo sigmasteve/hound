@@ -9,7 +9,7 @@ import { codeFrom } from './communityApi';
 import { clubCodeFrom } from '../clubs/ClubJoinCard';
 import { supabase } from '../lib/supabase';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
-import { keepInvite } from '../invites/pendingInvite';
+import { globalIdFrom, keepInvite } from '../invites/pendingInvite';
 
 // A community challenge link (K-04) opens Hound on that challenge's Join
 // card: hound://c/<code> from the website's "Open in Hound" button, and
@@ -43,7 +43,7 @@ export function useChallengeCodeLinks(
 
   useEffect(() => {
     if (!link || !signedOut || handled.current >= link.n) return;
-    if (!/(^hound(-staging)?:\/\/[fc]\/|houndchallenge\.net\/[fc]\/)/i.test(link.url)) return;
+    if (!/(^hound(-staging)?:\/\/[fcg]\/|houndchallenge\.net\/[fcg]\/)/i.test(link.url)) return;
     handled.current = link.n;
     void keepInvite(link.url, 'link');
   }, [link, signedOut]);
@@ -77,6 +77,13 @@ export function useChallengeCodeLinks(
     if (/(^hound(-staging)?:\/\/f\/|houndchallenge\.net\/f\/)/i.test(url)) {
       const code = friendCodeFrom(url);
       if (code) void askToAddFriend(code);
+      return;
+    }
+    // A Global's link (0543, houndchallenge.net/g/<id>): its invite with
+    // Join, which goes straight on to the page's goal pick for a goal each.
+    const global = globalIdFrom(url);
+    if (global) {
+      openOverToday(navigationRef, 'GlobalInvite', { challengeId: global });
       return;
     }
     if (!/(^hound(-staging)?:\/\/c\/|houndchallenge\.net\/c\/)/i.test(url)) return;
@@ -123,4 +130,9 @@ async function askToAddFriend(code: string) {
 function noteWidgetTap(kind: 'fasting' | 'activity') {
   if (!supabase) return;
   Promise.resolve(supabase.rpc('note_widget_tap', { p_kind: kind })).catch(() => {});
+}
+
+// The link to share for a Global (Admin → a Global → Share an invite link).
+export function globalInviteLink(challengeId: string): string {
+  return `https://houndchallenge.net/g/${challengeId}`;
 }

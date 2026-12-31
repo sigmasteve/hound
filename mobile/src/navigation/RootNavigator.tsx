@@ -190,7 +190,8 @@ export function RootNavigator() {
   }, [openRivalry, status, connectGate, navReady, navigationRef]);
   useEffect(() => {
     if (!openInvite || status !== 'signedIn' || connectGate !== 'hide' || !navReady || !navigationRef.isReady()) return;
-    if (openInvite.id && openInvite.kind === 'challenge') openOverToday(navigationRef, 'ChallengeDetail', { challengeId: openInvite.id });
+    if (openInvite.id && openInvite.kind === 'global') openOverToday(navigationRef, 'GlobalInvite', { challengeId: openInvite.id });
+    else if (openInvite.id && openInvite.kind === 'challenge') openOverToday(navigationRef, 'ChallengeDetail', { challengeId: openInvite.id });
     else if (openInvite.id && openInvite.kind === 'club') openOverToday(navigationRef, 'Club', { clubId: openInvite.id });
     else if (openInvite.kind === 'friend') inviteDoneAlert(openInvite);
     setOpenInvite(null);
@@ -703,7 +704,9 @@ export function RootNavigator() {
                     navigation.reset(
                       rid
                         ? { index: 1, routes: [{ name: 'Main' }, { name: 'Rivalry', params: { rivalryId: rid } }] }
-                        : inv?.id && inv.kind === 'challenge'
+                        : inv?.id && inv.kind === 'global'
+                          ? { index: 1, routes: [{ name: 'Main' }, { name: 'GlobalInvite', params: { challengeId: inv.id } }] }
+                          : inv?.id && inv.kind === 'challenge'
                           ? { index: 1, routes: [{ name: 'Main' }, { name: 'ChallengeDetail', params: { challengeId: inv.id } }] }
                           : inv?.id && inv.kind === 'club'
                             ? { index: 1, routes: [{ name: 'Main' }, { name: 'Club', params: { clubId: inv.id } }] }

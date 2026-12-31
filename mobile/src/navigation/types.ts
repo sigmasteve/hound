@@ -223,7 +223,7 @@ export type RootStackParamList = {
     | {
         resume?: boolean;
         rivalryId?: string;
-        invite?: { kind: 'friend' | 'challenge' | 'club'; id: string | null; name: string | null };
+        invite?: { kind: 'friend' | 'challenge' | 'club' | 'global'; id: string | null; name: string | null };
       }
     | undefined;
 };

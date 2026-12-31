@@ -36,7 +36,8 @@ export function GlobalInviteScreen({
     listGlobalChallenges(true)
       .then((all) => {
         const found = all.find((x) => x.id === challengeId) ?? null;
-        if (found?.joined) onOpen(challengeId);
+        // In it, or a goal each (the goal pick and Join are on its page): the page.
+        if (found && (found.joined || picksGoalFirst(found))) onOpen(challengeId);
         else setC(found);
       })
       .catch(() => setC(null));

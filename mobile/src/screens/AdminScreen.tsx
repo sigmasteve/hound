@@ -1,7 +1,8 @@
 import { BackRow } from '../components/HomeButton';
 import { canCountMove } from '../challenges/scoring';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { globalInviteLink } from '../challenges/codeLinks';
 import { Text } from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -1335,6 +1336,11 @@ export function AdminScreen({
                 announced.get(c.id) ? announceLine(announced.get(c.id)!) : 'A push to everyone not in it · not sent yet',
                 () => setAnnounceFor(announceFor === c.id ? null : c.id),
               )}
+            {joinOpen &&
+              globalAction('link', 'Share an invite link', 'For a text or a group chat: opens Hound on it, with Join', () => {
+                const url = globalInviteLink(c.id);
+                Share.share({ message: `Join me in ${c.name} on Hound: ${url}` }).catch(() => {});
+              })}
             {announceFor === c.id && joinOpen && (
               <AnnounceGlobalPanel
                 challenge={c}
