@@ -2932,6 +2932,8 @@ export function ChallengeDetailScreen({
               onJoined={() => void load().catch(() => {})}
               onPerson={togglePerson}
               personActions={(id, name) => renderPersonActions(id, name, false, 0)}
+              friendIds={new Set(friends.filter((f) => f.status === 'accepted').map((f) => f.userId))}
+              country={countryBoard}
             />
           )}
 

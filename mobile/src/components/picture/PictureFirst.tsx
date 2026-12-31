@@ -170,6 +170,8 @@ export function AroundYou<T>({
   render,
   top = 3,
   each = 1,
+  onSeeAll,
+  showSeeAll,
 }: {
   rows: T[];
   me?: T | null;
@@ -178,6 +180,10 @@ export function AroundYou<T>({
   render: (r: T) => React.ReactNode;
   top?: number;
   each?: number;
+  // The caller shows everyone its own way (with tabs): See all hands it over.
+  onSeeAll?: () => void;
+  // Offer See all even when everyone already shows (its tabs are worth a tap).
+  showSeeAll?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -198,8 +204,8 @@ export function AroundYou<T>({
           {render(list[i])}
         </React.Fragment>
       ))}
-      {(hidden > 0 || all) && list.length > keep.size + 1 && (
-        <Pressable onPress={() => setAll((a) => !a)} hitSlop={8} accessibilityRole="button">
+      {(showSeeAll || ((hidden > 0 || all) && list.length > keep.size + 1)) && (
+        <Pressable onPress={() => (onSeeAll ? onSeeAll() : setAll((a) => !a))} hitSlop={8} accessibilityRole="button">
           <Text style={styles.seeAll}>{all ? 'Show less' : `See all ${list.length}`}</Text>
         </Pressable>
       )}
