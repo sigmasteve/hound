@@ -25,6 +25,8 @@ export interface BoardEntry {
   iconId: string | null;
   // Level badge on the avatar (ranks.ts); none for bots.
   level?: number | null;
+  // Their own goal in a goal-each challenge (Participant.goalMi).
+  goalMi?: number | null;
 }
 
 // Merges real participants (joined with whatever they've actually logged)
@@ -78,6 +80,7 @@ export function buildBoard(
         backgroundId: p.backgroundId,
         iconId: p.iconId,
         level: p.level ?? null,
+        goalMi: p.goalMi ?? null,
       };
     }),
     ...bots.map((b) => ({
@@ -349,4 +352,17 @@ export function isChallengeFinished(challenge: Challenge, board: BoardEntry[]): 
   if (tagGroupGoalMet(challenge, board)) return true;
   if (journeyCourseFinished(challenge, board)) return true;
   return new Date(challenge.endsAt).getTime() <= Date.now();
+}
+
+// A goal each (0304, 0534): how many real people reached their own goal.
+export function reachedOwnGoal(
+  challenge: { distanceGoalUnit?: string | null; distanceGoalMi?: number | null; distanceGoalSteps?: number | null },
+  board: BoardEntry[],
+): number {
+  const pts = challenge.distanceGoalUnit === 'steps';
+  const base = (pts ? challenge.distanceGoalSteps : challenge.distanceGoalMi) ?? 0;
+  return board.filter((r) => {
+    const goal = r.goalMi ?? base;
+    return !r.isBot && goal > 0 && (pts ? r.totalSteps : r.totalDistanceMi) >= goal;
+  }).length;
 }

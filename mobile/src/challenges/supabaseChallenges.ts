@@ -257,7 +257,7 @@ export const supabaseChallengesProvider: ChallengesProvider = {
       // embed means and returns a 300 "multiple relationships" error on
       // every challenge, not just a 'tag' one, without this hint.
       .select(
-        'user_id, role, highlighted, profiles!user_id(name, initials, username, use_username, equipped_frame_id, equipped_background_id, equipped_icon_id, xp_total)',
+        'user_id, role, highlighted, goal_mi, profiles!user_id(name, initials, username, use_username, equipped_frame_id, equipped_background_id, equipped_icon_id, xp_total)',
       )
       .eq('challenge_id', challengeId);
     if (error) throw new Error(error.message);
@@ -276,6 +276,7 @@ export const supabaseChallengesProvider: ChallengesProvider = {
         backgroundId: profile?.equipped_background_id ?? null,
         iconId: profile?.equipped_icon_id ?? null,
         level: levelForXp(profile?.xp_total),
+        goalMi: row.goal_mi == null ? null : Number(row.goal_mi),
       };
     });
   },

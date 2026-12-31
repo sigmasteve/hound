@@ -207,6 +207,9 @@ export interface Participant {
   // Their level, from profiles.xp_total (ranks.ts), for the badge on
   // their avatar.
   level?: number | null;
+  // Their own goal in a goal-each challenge (challenge_participants.goal_mi,
+  // 0423; points in a Move points one, 0534). Null: the challenge's own.
+  goalMi?: number | null;
 }
 
 // A bot never signs in and never calls recordProgress() — its steps are

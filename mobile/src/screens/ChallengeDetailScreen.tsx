@@ -69,6 +69,7 @@ import {
   isChallengeFinished,
   isHuntConcluded,
   journeyCourseFinished,
+  reachedOwnGoal,
   withHuntCatches,
 } from '../challenges/board';
 import type { MapPerson } from '../journeys/JourneyMap';
@@ -3697,8 +3698,8 @@ export function ChallengeDetailScreen({
                     ? isHuntConcluded(board)
                       ? 'The chase is over — nobody’s left to catch.'
                       : 'The chase’s clock ran out.'
-                    : challenge.kind === 'distance' && challenge.distancePerPerson && challenge.distanceGoalMi
-                      ? `${board.filter((r) => !r.isBot && r.totalDistanceMi >= (challenge.distanceGoalMi ?? 0)).length} of ${board.filter((r) => !r.isBot).length} reached ${formatMiles(challenge.distanceGoalMi)} ${unitLong()}.`
+                    : challenge.kind === 'distance' && challenge.distancePerPerson
+                      ? `${reachedOwnGoal(challenge, board)} of ${board.filter((r) => !r.isBot).length} reached their goal.`
                     : challenge.kind === 'distance'
                       ? goalMet
                         ? 'The group hit its target — this pool is complete.'
@@ -4063,7 +4064,9 @@ export function ChallengeDetailScreen({
             ) : (
               <Text style={styles.footNote}>
                 {challenge.kind === 'distance' && challenge.distancePerPerson
-                  ? `Everyone has their own ${fmtDist(challenge.distanceGoalMi ?? 100, { whole: true, long: true })} to cover. Yours count only toward your own, and the board ranks the furthest.`
+                  ? challenge.distanceGoalUnit === 'steps'
+                    ? 'Everyone picks their own Move points goal. Yours count only toward your own.'
+                    : `Everyone has their own ${fmtDist(challenge.distanceGoalMi ?? 100, { whole: true, long: true })} to cover. Yours count only toward your own, and the board ranks the furthest.`
                   : typeDef?.desc}
               </Text>
             )}
