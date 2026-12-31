@@ -49,8 +49,14 @@ export function ExtendedDistanceCard({
   onState,
   canJoin = false,
   onJoined,
+  onPerson,
+  personActions,
 }: {
   challengeId: string;
+  // The page's own Leaderboard steps aside for this list (Steve, Dec 2026: one
+  // board under the goal line), so a row still opens its cheers and nudge.
+  onPerson?: (userId: string) => void;
+  personActions?: (userId: string, name: string) => React.ReactNode;
   refreshKey?: number;
   // A Global you're not in yet: the goal pick and Join on the card (YM2).
   canJoin?: boolean;
@@ -399,27 +405,28 @@ export function ExtendedDistanceCard({
         </View>
       )}
 
-      <View style={styles.rowBetween}>
-        <Text style={styles.together}>
-          {n(s.together)} {uu} together
-        </Text>
+      {s.people > 1 && (
+        // A goal each: no group total (Steve, Dec 2026: "Why does it say
+        // 'Move points TOGETHER'?"), only how many are on pace.
         <Text style={styles.small}>
-          {s.people > 0 ? `${s.onPace} of ${s.people} on pace` : 'Be the first in'}{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
+          {s.onPace} of {s.people} on pace{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
         </Text>
-      </View>
+      )}
 
       {s.board.length > 0 && (
         <View style={{ gap: 6 }}>
-          <Text style={styles.label}>AROUND YOU · TO EACH ONE’S GOAL</Text>
+          <Text style={styles.label}>LEADERBOARD · TO EACH ONE’S GOAL</Text>
           <AroundYou<ExtendedRow>
             rows={s.board}
             isMe={(r) => r.me}
             keyOf={(r) => r.userId}
+            top={2}
+            each={1}
             render={(r) => {
               const p = r.goal > 0 ? Math.min(1, r.total / r.goal) : 0;
               const tick = r.goal > 0 ? Math.min(1, r.pace / r.goal) : 0;
               const good = r.done || r.total >= r.pace;
-              return (
+              const row = (
                 <View style={styles.person}>
                   <Text style={[styles.name, r.me && { color: colors.accentActive }]} numberOfLines={1}>
                     {r.me ? 'You' : r.name}
@@ -435,6 +442,15 @@ export function ExtendedDistanceCard({
                   )}
                 </View>
               );
+              if (r.me || !onPerson) return row;
+              return (
+                <View>
+                  <Pressable onPress={() => onPerson(r.userId)} accessibilityRole="button" accessibilityLabel={r.name}>
+                    {row}
+                  </Pressable>
+                  {personActions?.(r.userId, r.name)}
+                </View>
+              );
             }}
           />
         </View>
@@ -445,11 +461,7 @@ export function ExtendedDistanceCard({
       {s.joined && !done && s.day > 0 && (
         <View style={styles.tiles}>
           <Tile styles={styles} value={d1(perDayToGo(s))} label={pts ? 'a day to go' : `${u} a day to go`} />
-          {nextMarkD != null && nextStop != null && nextStop < goal ? (
-            <Tile styles={styles} value={n(nextStop - s.myTotal)} label={`to ${markText(nextMarkD)}`} />
-          ) : (
-            <Tile styles={styles} value={`${onPaceMonths} of ${pastMonths.length}`} label="months on pace" />
-          )}
+          {pastMonths.length > 0 && <Tile styles={styles} value={`${onPaceMonths} of ${pastMonths.length}`} label="months on pace" />}
           <Tile styles={styles} value={n(Math.max(0, goal - s.myTotal))} label={pts ? 'left' : `${u} left`} />
         </View>
       )}
@@ -771,7 +783,6 @@ function makeStyles(colors: Palette) {
     pickChip: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: withAlpha(colors.text, 0.12), alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: colors.surface },
     pickBig: { fontSize: 16, fontFamily: font.headingSemibold, color: colors.text },
     pickSmall: { fontSize: 10.5, color: withAlpha(colors.text, 0.6) },
-    together: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
     person: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     name: { width: 72, fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     track: { flex: 1, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08) },
