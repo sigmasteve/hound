@@ -375,14 +375,15 @@ export function ExtendedDistanceCard({
           accessibilityRole="button"
           accessibilityLabel={`Your goal ${goal.toLocaleString()}, about ${moveTime(goal / Math.max(1, myDays))} a day`}
         >
-          <Text style={styles.goalLineText} numberOfLines={1}>
-            Your goal <Text style={styles.goalLineBold}>{shortPoints(goal)}</Text> · {moveTime(goal / Math.max(1, myDays))} a day
-          </Text>
-          {s.canPick && (
-            <Text style={styles.goalLineLink}>
-              {s.pickPhase === 'start' && s.pickUntil ? `Change by ${dayDate(s.pickUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ›` : 'Change ›'}
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={styles.goalLineText}>
+              Your goal <Text style={styles.goalLineBold}>{shortPoints(goal)}</Text> · {moveTime(goal / Math.max(1, myDays))} a day
             </Text>
-          )}
+            {s.canPick && s.pickPhase === 'start' && s.pickUntil && (
+              <Text style={styles.small}>You can change it until {dayDate(s.pickUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
+            )}
+          </View>
+          {s.canPick && <Text style={styles.goalLineLink}>Change ›</Text>}
         </Pressable>
       ))}
 
@@ -755,10 +756,10 @@ function makeStyles(colors: Palette) {
     pickRow: { flexDirection: 'row', gap: 6 },
     pickList: { gap: 8 },
     pickTitle: { fontSize: 17, fontFamily: font.headingSemibold, color: colors.text },
-    goalLine: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.08) },
-    goalLineText: { flex: 1, fontSize: 14, color: withAlpha(colors.text, 0.75) },
+    goalLine: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.08) },
+    goalLineText: { fontSize: 14, color: withAlpha(colors.text, 0.75) },
     goalLineBold: { fontFamily: font.headingSemibold, color: colors.text },
-    goalLineLink: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accent },
+    goalLineLink: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accent, flexShrink: 0 },
     marks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
     mark: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: withAlpha(colors.text, 0.18) },
     markText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.7) },
