@@ -54,6 +54,7 @@
     if (PAGE[p]) return PAGE[p];
     if (/^\/f\//.test(p) || p === '/f.html') return 'site-invite';
     if (/^\/c\//.test(p) || p === '/c.html') return 'site-challenge';
+    if (/^\/g\//.test(p) || p === '/g.html') return 'site-global';
     if (/^\/[jr]\//.test(p) || p === '/j.html') return 'site-rivalry';
     return 'site-other';
   }

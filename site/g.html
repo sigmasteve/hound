@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a Hound challenge</title>
+<meta name="description" content="You’re invited to a challenge on Hound.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/media/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <a class="brand-lockup" href="/" aria-label="Hound home"><img class="lockup" src="/media/hound-lockup.svg" alt="Hound"></a>
+  </header>
+
+  <div class="card" id="invite-card">
+    <p class="section-sub">Loading…</p>
+  </div>
+
+</div>
+
+<!-- Absolute paths, not relative — the browser's visible URL here is
+     /g/<id> (see vercel.json's rewrite to this file), so a relative
+     "config.js" would resolve against /f/ and get caught by that same
+     rewrite rule instead of actually loading the script. -->
+<script src="/vendor/supabase-js/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/open-app.js"></script>
+<script src="/g.js"></script>
+<script src="/store-links.js"></script>
+</body>
+</html>

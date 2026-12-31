@@ -96,7 +96,7 @@ export function SetupWizardScreen({
   rivalryId?: string;
   // An invite pasted or tapped before signing in, already used (0484): the
   // same fast lane, then the game, the club or Today.
-  invite?: { kind: 'friend' | 'challenge' | 'club'; id: string | null; name: string | null };
+  invite?: { kind: 'friend' | 'challenge' | 'club' | 'global'; id: string | null; name: string | null };
   // Unused since daily goals moved to Today; kept so callers needn't change.
   onOpenGoals?: () => void;
   // Unused since Jump in only offers challenges open to everyone.
@@ -282,6 +282,10 @@ export function SetupWizardScreen({
             {invite.kind === 'friend' ? (
               <>
                 You and <Text style={{ fontFamily: font.headingSemibold }}>{invite.name ?? 'your friend'}</Text> are friends
+              </>
+            ) : invite.kind === 'global' ? (
+              <>
+                Next: <Text style={{ fontFamily: font.headingSemibold }}>{invite.name ?? 'your challenge'}</Text>
               </>
             ) : (
               <>
