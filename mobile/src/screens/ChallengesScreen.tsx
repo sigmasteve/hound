@@ -54,6 +54,7 @@ import { ACT_ORANGE, InvitedCard, useJoinable } from '../games/JoinRows';
 import { JoinTab } from '../games/JoinTab';
 import { ord, useDailySniff } from '../dailySniff/useDailySniff';
 import { loadJoinable } from '../games/joinable';
+import { useGamesBadge } from '../games/gamesBadge';
 
 // A minimal, fetch-free stand-in for a challenge whose schedule has
 // already ended — used until (and unless) "Finished" is actually
@@ -141,7 +142,7 @@ export function ChallengesScreen({
   // leaderboard"): a row at the top of Playing, always there, read or not.
   onOpenSniff?: () => void;
   // Open Join on its Community chip (an old Together → Community link, 0434).
-  openJoin?: 'community' | null;
+  openJoin?: 'community' | 'games' | null;
   onJoinOpened?: () => void;
   // Make your own community challenge (Join's Community section).
   onMakeCommunity?: () => void;
@@ -210,7 +211,7 @@ export function ChallengesScreen({
   // chip by the title (Dec 2026, Inv2 and Inv5 on the design canvas). Opens
   // on Playing.
   const [tab, setTab] = useState<ChallengesTab>(openJoin ? 'join' : 'active');
-  const [joinKind, setJoinKind] = useState<'community' | null>(openJoin ?? null);
+  const [joinKind, setJoinKind] = useState<'community' | 'games' | null>(openJoin ?? null);
   useEffect(() => {
     if (!openJoin) return;
     setTab('join');
@@ -232,6 +233,7 @@ export function ChallengesScreen({
   // Global Hound Challenges you could still join (0075), for the dot on
   // Join; the tab itself lists them.
   const [openToJoin, setOpenToJoin] = useState(0);
+  const gamesBadge = useGamesBadge().total;
   const [groupById, setGroupById] = useState<Map<string, ChallengeGroup>>(
     cachedChallengesState?.groupById ?? new Map(),
   );
@@ -573,7 +575,8 @@ export function ChallengesScreen({
                 // Start before Join (Steve, Dec 2026: "Join should be 3rd ...
                 // since it has the least actions").
                 { id: 'start', label: 'Start' },
-                { id: 'join', label: 'Join', dot: openToJoin > 0 },
+                // The Games tab's red count, the same number (games/gamesBadge.ts).
+                { id: 'join', label: 'Join', dot: openToJoin > 0, badge: gamesBadge },
               ]}
               styles={styles}
             />
@@ -752,7 +755,7 @@ function ChallengeTabs({
   onChange,
   styles,
 }: {
-  tabs: { id: ChallengesTab; label: string; count?: number; dot?: boolean }[];
+  tabs: { id: ChallengesTab; label: string; count?: number; dot?: boolean; badge?: number }[];
   value: ChallengesTab;
   onChange: (t: ChallengesTab) => void;
   styles: ChallengesStyles;
@@ -768,13 +771,19 @@ function ChallengeTabs({
             style={[styles.tab, on && styles.tabOn]}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={`${t.label}${t.count !== undefined ? `, ${t.count}` : ''}${t.dot ? ', new to join' : ''}`}
+            accessibilityLabel={`${t.label}${t.count !== undefined ? `, ${t.count}` : ''}${t.badge ? `, ${t.badge} new to join` : t.dot ? ', new to join' : ''}`}
           >
             <Text style={[styles.tabLabel, on && styles.tabLabelOn]} numberOfLines={1}>
               {t.label}
             </Text>
             {t.count !== undefined && <Text style={[styles.tabCount, on && styles.tabCountOn]}>{t.count}</Text>}
-            {t.dot && <View style={styles.tabDot} />}
+            {t.badge ? (
+              <View style={styles.tabBadge}>
+                <Text style={styles.tabBadgeText}>{t.badge > 9 ? '9+' : t.badge}</Text>
+              </View>
+            ) : (
+              t.dot && <View style={styles.tabDot} />
+            )}
           </Pressable>
         );
       })}
@@ -962,6 +971,8 @@ function makeStyles(colors: Palette) {
     tabLabelOn: { fontFamily: font.headingSemibold, color: colors.text },
     tabCount: { fontSize: 13, color: withAlpha(colors.text, 0.45), fontVariant: ['tabular-nums'] },
     tabCountOn: { color: colors.accentActive },
+    tabBadge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: '#e5484d', alignItems: 'center', justifyContent: 'center' },
+    tabBadgeText: { color: '#ffffff', fontSize: 10, fontFamily: font.headingSemibold },
     tabDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
     empty: { alignItems: 'center', gap: 6, paddingVertical: 16 },
     // K-01: opens Discover.

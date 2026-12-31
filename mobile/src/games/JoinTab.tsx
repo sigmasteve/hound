@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { CaretRightIcon, KeyIcon, MagnifyingGlassIcon, MegaphoneIcon, PersonSimpleHikeIcon } from 'phosphor-react-native';
-import { seeCommunity, seeGlobals, useCommunityNew, useGlobalNew } from './communityNew';
+import { seeCommunity, seeGlobals } from './communityNew';
+import { useGamesBadge } from './gamesBadge';
 import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/ThemeContext';
@@ -84,9 +85,9 @@ export function JoinTab({
   }, [initialKind]);
   // Community challenges live here (0434): new ones are flagged on Games and
   // this chip until it's opened.
-  const communityNew = useCommunityNew();
-  // New Globals (0481) the same way, on the Games chip.
-  const globalNew = useGlobalNew();
+  // New Globals (0481) the same way, on the Games chip. Both as the Games
+  // tab counts them (games/gamesBadge.ts: none on a new account's quiet day).
+  const { communityNew, globalNew } = useGamesBadge();
   useEffect(() => {
     if (kind === 'community') seeCommunity();
     if (kind === 'games') seeGlobals();

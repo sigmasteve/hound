@@ -405,7 +405,7 @@ const SEARCH_PLACES: SearchPlace[] = [
   { label: 'Organizations', words: 'orgs members roles labels company', tab: 'people', pill: 'directory' },
   { label: 'Signup alerts', words: 'new user sign up push', tab: 'people', pill: 'growth' },
   { label: 'Global challenges', words: 'new global run it again calendar live ended starting soon announce power users', tab: 'publish', publish: 'challenges' },
-  { label: 'Globals in the yard', words: 'featured driveway prop today', tab: 'publish', publish: 'challenges' },
+  { label: 'Globals on Today', words: 'featured driveway prop today yard try this show hide flag', tab: 'publish', publish: 'challenges' },
   { label: 'Chase labels', words: 'hunt chaser fox out zombie', tab: 'publish', publish: 'challenges' },
   { label: 'Sponsors', words: 'campaign put on game report price', tab: 'publish', publish: 'sponsors' },
   { label: 'The Hound Game', words: 'hound-game separate app legends players signed in', tab: 'legends', hgame: 'players' },
@@ -2295,7 +2295,7 @@ export function AdminScreen({
                   <AdminFold title="Power users" summary={powerLine ?? 'Added to Global challenges, and who stayed'}>
                     <PowerUsersAdminCard onChanged={(o) => setPowerLine(powerSummary(o))} />
                   </AdminFold>
-                  <AdminFold title="Globals in the yard" summary={yardGlobalsLine ?? 'Featured Globals on the driveway: seen, tapped, joined'}>
+                  <AdminFold title="Globals on Today" words="yard driveway prop try this show hide" summary={yardGlobalsLine ?? 'The Globals offered on Today: seen, tapped, joined'}>
                     <YardGlobalsAdminCard onLoaded={(o) => setYardGlobalsLine(yardGlobalsSummary(o))} />
                   </AdminFold>
                   <AdminFold title="Step challenges" summary={stepStoryLine ?? 'The race, rivals, bounties and the finish'}>

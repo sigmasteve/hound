@@ -1831,7 +1831,17 @@ export function HomeScreen({
   const trySeen = useRef<string | null>(null);
   // The Globals Admin features in the yard (0448): first in Try this too.
   const [yardGlobals, setYardGlobals] = useState<YardGlobal[]>(cachedYardGlobals() ?? []);
-  useEffect(() => onYardGlobals(setYardGlobals), []);
+  // Whether this server answered which Globals are On Today (0448's
+  // yard_globals): until it has, Try this works as before.
+  const [yardKnown, setYardKnown] = useState(cachedYardGlobals() !== null);
+  useEffect(
+    () =>
+      onYardGlobals((s) => {
+        setYardGlobals(s);
+        setYardKnown(true);
+      }),
+    [],
+  );
   const loadGlobalChallenges = useCallback(() => {
     if (!isSupabaseConfigured || !user?.id) return;
     getTryThis()
@@ -3639,7 +3649,16 @@ export function HomeScreen({
   // A Global Admin features in the yard comes first and never steps aside
   // (0448): Classic's way to the same Globals.
   const featuredIds = new Set(yardGlobals.map((g) => g.id));
-  const tryPool = inGlobals < 2 ? tryCandidates : tryCandidates.filter((c) => isNewGlobal(c, nowMs) || featuredIds.has(c.id));
+  // On Today (Steve, Dec 31 2026: "If I do 3 or 4 challenges, it tends to
+  // inundate people"; T1-T3): Admin's yard switch is the On Today switch.
+  // Only those are offered here; the new ones among the rest are the Games
+  // tab's red count (0481's my_global_new, Steve: "a flag on the Games tab").
+  // Globals you're in aren't touched (Your games).
+  const tryPool = yardKnown
+    ? tryCandidates.filter((c) => featuredIds.has(c.id))
+    : inGlobals < 2
+      ? tryCandidates
+      : tryCandidates.filter((c) => isNewGlobal(c, nowMs) || featuredIds.has(c.id));
   const tryOrdered = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
   const tryList = [
     ...yardGlobals.map((g) => tryOrdered.find((c) => c.id === g.id)).filter((c): c is GlobalChallenge => !!c),

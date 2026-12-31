@@ -5,14 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { GameControllerIcon, HouseIcon, PawPrintIcon, SneakerMoveIcon, UsersThreeIcon } from 'phosphor-react-native';
 import { getClubsBadge, onClubsBadgeChanged } from '../clubs/clubsApi';
-import { joinableCount, loadJoinable, noteJoin, onJoinableChanged, peekJoinable } from '../games/joinable';
+import { loadJoinable, noteJoin } from '../games/joinable';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { tabColor } from '../tabs/tabColors';
 import { setTabRect } from '../tabs/tabRects';
 import type { MainTab } from '../navigation/types';
 import { useUnreadChats } from '../together/chatBadge';
-import { useCommunityNew, useGlobalNew } from '../games/communityNew';
+import { useGamesBadge } from '../games/gamesBadge';
 import { useAuth } from '../auth/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 
@@ -59,8 +59,6 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
   // The Games count (Dec 2026, Inv2): invites and new games in your clubs you
   // could join, until each is joined or declined (games/joinable.ts). Read
   // with the clubs badge; any screen that answers one updates it at once.
-  const [joinable, setJoinable] = useState(joinableCount(peekJoinable()));
-  useEffect(() => onJoinableChanged((j) => setJoinable(joinableCount(j))), []);
   const refreshJoinable = useCallback(() => {
     if (!isSupabaseConfigured || !user?.id) return;
     loadJoinable().catch(() => {});
@@ -83,11 +81,9 @@ export function TabBar({ active, onSelect }: { active: MainTab; onSelect: (tab: 
 
   // Unread chats (together/chatBadge.ts), kept fresh there.
   const chatsUnread = useUnreadChats();
-  // New community challenges (0434): they live in Games → Join now.
-  const communityNew = useCommunityNew();
-  // New Globals you could join (0481), the same way.
-  const globalNew = useGlobalNew();
-  const gamesN = joinable + communityNew + globalNew;
+  // Games: invites, club games, new community challenges and new Globals to
+  // join (games/gamesBadge.ts; the Join pill shows the same number).
+  const gamesN = useGamesBadge().total;
   const togetherN = clubsNew + chatsUnread;
 
   // Where each tab is in the window, for the five tabs' What's new tour.
