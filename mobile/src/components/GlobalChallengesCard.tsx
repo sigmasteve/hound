@@ -188,7 +188,7 @@ export function GlobalChallengesCard({
                 <View style={styles.metaRow}>
                   <TrophyIcon size={12} color={color.amber} weight="fill" />
                   <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1}>
-                    Top 3 win {c.prizes.filter((b) => b > 0).join(' / ')} {currencyName}
+                    Top 3 win {c.prizes.filter((b) => b > 0).map((b) => b.toLocaleString()).join(' / ')} {currencyName}
                   </Text>
                 </View>
               )}

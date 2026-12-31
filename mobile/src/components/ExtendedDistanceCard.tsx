@@ -11,6 +11,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { toUnit, unitLong, useDistanceUnit } from '../units/distance';
 import { milesText } from '../challenges/handMilesApi';
+import { joinGlobalChallenge } from '../challenges/globalChallenges';
 import {
   dayDate,
   daysBetween,
@@ -43,9 +44,14 @@ export function ExtendedDistanceCard({
   challengeId,
   refreshKey,
   onState,
+  canJoin = false,
+  onJoined,
 }: {
   challengeId: string;
   refreshKey?: number;
+  // A Global you're not in yet: the goal pick and Join on the card (YM2).
+  canJoin?: boolean;
+  onJoined?: () => void;
   // Whether it's Extended distance (so MilesCard leaves the goals to it).
   onState?: (extended: boolean) => void;
 }) {
@@ -115,6 +121,23 @@ export function ExtendedDistanceCard({
     try {
       const x = await pickExtendedGoal(challengeId, g);
       if (x) setS(x);
+    } catch (e) {
+      setPickErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // YM2: pick a goal, then Join; the pick is saved right after joining.
+  const [want, setWant] = useState<number | null>(null);
+  const joinWith = async (g: number) => {
+    setBusy(true);
+    setPickErr(null);
+    try {
+      await joinGlobalChallenge(challengeId);
+      const x = await pickExtendedGoal(challengeId, g).catch(() => null);
+      if (x) setS(x);
+      else load();
+      onJoined?.();
     } catch (e) {
       setPickErr((e as Error).message);
     } finally {
@@ -245,6 +268,45 @@ export function ExtendedDistanceCard({
         </View>
       )}
 
+      {pts && !s.joined && canJoin && !s.ended && (() => {
+        const chosen = want ?? (EXT_POINT_GOALS.includes(s.goal) ? s.goal : EXT_POINT_GOALS[1]);
+        return (
+          <View style={styles.pick}>
+            <Text style={styles.label}>PICK YOUR GOAL</Text>
+            <View style={styles.pickRow}>
+              {EXT_POINT_GOALS.map((g) => {
+                const on = chosen === g;
+                const perDay = Math.round(g / Math.max(1, s.days)).toLocaleString();
+                return (
+                  <Pressable
+                    key={g}
+                    disabled={busy}
+                    onPress={() => setWant(g)}
+                    style={[styles.pickChip, on && { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${shortPoints(g)}, ${perDay} a day`}
+                  >
+                    <Text style={[styles.pickBig, on && { color: colors.accentActive }]}>{shortPoints(g)}</Text>
+                    <Text style={styles.pickSmall}>{perDay}/day</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.small}>You can change it in your first week, then a month after you start.</Text>
+            <Pressable
+              disabled={busy}
+              onPress={() => void joinWith(chosen)}
+              style={[styles.joinBtn, { backgroundColor: colors.accent, opacity: busy ? 0.6 : 1 }]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.joinText}>Join with {shortPoints(chosen)}</Text>
+            </Pressable>
+            {pickErr && <Text style={[styles.small, { color: colors.amber }]}>{pickErr}</Text>}
+          </View>
+        );
+      })()}
+
       {pts && s.canPick && !done && (
         <View style={styles.pick}>
           <Text style={styles.label}>
@@ -333,7 +395,7 @@ export function ExtendedDistanceCard({
           {n(s.together)} {uu} together
         </Text>
         <Text style={styles.small}>
-          {s.onPace} of {s.people} on pace{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
+          {s.people > 0 ? `${s.onPace} of ${s.people} on pace` : 'Be the first in'}{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
         </Text>
       </View>
 
@@ -524,6 +586,8 @@ function makeStyles(colors: Palette) {
     month: { fontSize: 10, color: withAlpha(colors.text, 0.55) },
     stops: { flexDirection: 'row' },
     stopCol: { flex: 1, alignItems: 'center', gap: 3 },
+    joinBtn: { borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginTop: 2 },
+    joinText: { color: '#fff', fontFamily: font.headingSemibold, fontSize: 15 },
     stopSlot: { height: 26, alignItems: 'center', justifyContent: 'center' },
     stop: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     stopNum: { fontSize: 10.5, fontFamily: font.headingSemibold },
