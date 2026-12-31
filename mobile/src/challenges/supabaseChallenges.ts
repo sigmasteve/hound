@@ -821,6 +821,10 @@ async function fetchChallengeBoards(challenges: Challenge[]): Promise<Map<string
   if (data === undefined) return null;
   const boards = new Map<string, BoardInputs>();
   const rows = (data ?? []) as { challenge_id: string; participants: BoardParticipantRow[]; bots: any[] }[];
+  // challenge_boards (0110) has no goal_mi, so a goal-each challenge's own
+  // goals (0423/0534) come in one more read, or every row would show the
+  // challenge's default instead of the person's own goal.
+  const goals = await ownGoals(challenges.filter((c) => c.distancePerPerson).map((c) => c.id));
   const communityIds = new Set(
     (await Promise.all(rows.map(async (r) => ((await isCommunityChallenge(r.challenge_id)) ? r.challenge_id : null)))).filter(
       (id): id is string => id !== null,
@@ -846,6 +850,7 @@ async function fetchChallengeBoards(challenges: Challenge[]): Promise<Map<string
         backgroundId: p.background_id ?? null,
         iconId: p.icon_id ?? null,
         level: levelForXp(p.xp_total),
+        goalMi: goals.get(`${row.challenge_id}:${p.user_id}`) ?? null,
       });
       // Like getLeaderboard: only people with logged progress have a row.
       if (p.steps != null) {
@@ -873,6 +878,24 @@ async function fetchChallengeBoards(challenges: Challenge[]): Promise<Map<string
     boards.set(row.challenge_id, { participants, leaderboard, bots, headStartLeaderboard });
   }
   return boards;
+}
+
+// Each person's own goal in goal-each challenges, keyed challenge:user.
+async function ownGoals(ids: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (ids.length === 0) return out;
+  const client = requireClient();
+  const rows = await cachedRead(`ch:goals:${ids.join(',')}`, async () => {
+    const { data, error } = await client
+      .from('challenge_participants')
+      .select('challenge_id, user_id, goal_mi')
+      .in('challenge_id', ids)
+      .not('goal_mi', 'is', null);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  }).catch(() => [] as any[]);
+  for (const r of rows as any[]) out.set(`${r.challenge_id}:${r.user_id}`, Number(r.goal_mi));
+  return out;
 }
 
 // One challenge the old way: three or four requests.
