@@ -1648,6 +1648,14 @@ chip bottom left and Fed / Feed a small chip bottom right, so none sit on the
 sun, the hound or the props along the bottom. A new hound game joins the games
 row.
 
+The hound's mood (`kennel_view`): Happy with today's goals done or 4+ points
+(a point a goal day this week, 2 for a treat or meal today), Okay at 2-3, and
+since 0533 Okay too after a Kennel walk or a workout of 10+ minutes today
+(`kennel_moved_today`; Steve, Dec 2026: a friend worked out and his hound slept
+all day), else Sleepy. Sleepy naps in its bed through the day, and a tap or the
+toy wakes it for 10 minutes (`WAKE_MS` in YardArt.tsx); at night (8 PM to 6 AM)
+it stays asleep.
+
 ## Hound Legends from the yard and the Kennel
 
 Opening the game from Hound (0511; Steve, Dec 2026: "an icon on the Today screen
