@@ -7,6 +7,7 @@ import { CheckCircleIcon, MedalIcon, TrophyIcon } from 'phosphor-react-native';
 import { Text } from './Text';
 import { Card } from './Card';
 import { AroundYou, RulesFold } from './picture/PictureFirst';
+import { flagOf } from '../regional/countries';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { toUnit, unitLong, useDistanceUnit } from '../units/distance';
@@ -49,8 +50,21 @@ export function ExtendedDistanceCard({
   onState,
   canJoin = false,
   onJoined,
+  onPerson,
+  personActions,
+  friendIds,
+  country,
 }: {
   challengeId: string;
+  // The page's own Leaderboard steps aside for this list (Steve, Dec 2026: one
+  // board under the goal line), so a row still opens its cheers and nudge.
+  onPerson?: (userId: string) => void;
+  personActions?: (userId: string, name: string) => React.ReactNode;
+  // See all's tabs (Steve, Dec 2026: "clicking See all, should be able to
+  // showcase the countries and friends"): your friends, and your country once
+  // 5 of the players are in it (challenge_country_board), as the old board had.
+  friendIds?: Set<string>;
+  country?: { code: string; name: string; members: Set<string> } | null;
   refreshKey?: number;
   // A Global you're not in yet: the goal pick and Join on the card (YM2).
   canJoin?: boolean;
@@ -62,6 +76,8 @@ export function ExtendedDistanceCard({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const u = useDistanceUnit();
   const [s, setS] = useState<ExtendedState | null>(null);
+  const [seeAll, setSeeAll] = useState(false);
+  const [scope, setScope] = useState<'all' | 'friends' | 'country'>('all');
   // 0534: a points year (steps + Move points), not miles.
   const pts = s?.unit === 'points';
   const n = (mi: number) => (pts ? Math.round(mi) : Math.round(toUnit(mi, u))).toLocaleString();
@@ -110,6 +126,56 @@ export function ExtendedDistanceCard({
   // The ladder (YM4): fixed marks (points, or miles shown in your unit), the
   // goal last; the server's badges are the same marks (0538).
   const markText = (m: number) => (pts ? shortPoints(m) : `${n(m)} ${u}`);
+  const boardRow = (r: ExtendedRow) => {
+    const p = r.goal > 0 ? Math.min(1, r.total / r.goal) : 0;
+    const tick = r.goal > 0 ? Math.min(1, r.pace / r.goal) : 0;
+    const good = r.done || r.total >= r.pace;
+    const row = (
+      <View style={styles.person}>
+        <Text style={[styles.name, r.me && { color: colors.accentActive }]} numberOfLines={1}>
+          {r.me ? 'You' : r.name}
+        </Text>
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${p * 100}%`, backgroundColor: good ? colors.green : colors.accent }]} />
+          {!r.done && <View style={[styles.tick, { left: `${tick * 100}%`, backgroundColor: colors.text }]} />}
+        </View>
+        {/* The goal on every row: the list ranks by share of each
+            one's own goal, so 9,000 of 1M sits above 14,241 of 4M. */}
+        <View style={styles.score}>
+          {r.done ? (
+            <CheckCircleIcon size={15} color={colors.green} weight="fill" />
+          ) : (
+            <Text style={styles.miles} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              {n(r.total)}
+            </Text>
+          )}
+          <Text style={styles.ofGoal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            of {pts ? shortPoints(r.goal) : n(r.goal)}
+          </Text>
+        </View>
+      </View>
+    );
+    if (r.me || !onPerson) return row;
+    return (
+      <View>
+        <Pressable onPress={() => onPerson(r.userId)} accessibilityRole="button" accessibilityLabel={r.name}>
+          {row}
+        </Pressable>
+        {personActions?.(r.userId, r.name)}
+      </View>
+    );
+  };
+  const scopes: ('all' | 'friends' | 'country')[] = [
+    'all',
+    ...(friendIds && s.board.some((r) => !r.me && friendIds.has(r.userId)) ? ['friends' as const] : []),
+    ...(country ? ['country' as const] : []),
+  ];
+  const scopedRows =
+    scope === 'friends' && friendIds
+      ? s.board.filter((r) => r.me || friendIds.has(r.userId))
+      : scope === 'country' && country
+        ? s.board.filter((r) => country.members.has(r.userId))
+        : s.board;
   const marks = ladderMarks(goal, pts);
   const nextStop = marks.find((m) => s.myTotal < m) ?? null;
   const nextMarkD = nextStop;
@@ -399,44 +465,53 @@ export function ExtendedDistanceCard({
         </View>
       )}
 
-      <View style={styles.rowBetween}>
-        <Text style={styles.together}>
-          {n(s.together)} {uu} together
-        </Text>
+      {s.people > 1 && (
+        // A goal each: no group total (Steve, Dec 2026: "Why does it say
+        // 'Move points TOGETHER'?"), only how many are on pace.
         <Text style={styles.small}>
-          {s.people > 0 ? `${s.onPace} of ${s.people} on pace` : 'Be the first in'}{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
+          {s.onPace} of {s.people} on pace{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
         </Text>
-      </View>
+      )}
 
       {s.board.length > 0 && (
         <View style={{ gap: 6 }}>
-          <Text style={styles.label}>AROUND YOU · TO EACH ONE’S GOAL</Text>
+          <Text style={styles.label}>LEADERBOARD · TO EACH ONE’S GOAL</Text>
+          {seeAll && (
+            <View style={styles.scopes}>
+              {scopes.map((sc) => (
+                <Pressable
+                  key={sc}
+                  onPress={() => setScope(sc)}
+                  style={[styles.scopeChip, scope === sc && styles.scopeChipOn]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: scope === sc }}
+                >
+                  <Text style={[styles.scopeText, scope === sc && styles.scopeTextOn]}>
+                    {sc === 'all' ? 'Everyone' : sc === 'friends' ? 'Friends' : `${flagOf(country?.code ?? '')} ${country?.name ?? ''}`}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {seeAll ? (
+            <>
+              {scopedRows.map((r) => <React.Fragment key={r.userId}>{boardRow(r)}</React.Fragment>)}
+              <Pressable onPress={() => { setSeeAll(false); setScope('all'); }} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.seeLess}>Show less</Text>
+              </Pressable>
+            </>
+          ) : (
           <AroundYou<ExtendedRow>
             rows={s.board}
             isMe={(r) => r.me}
             keyOf={(r) => r.userId}
-            render={(r) => {
-              const p = r.goal > 0 ? Math.min(1, r.total / r.goal) : 0;
-              const tick = r.goal > 0 ? Math.min(1, r.pace / r.goal) : 0;
-              const good = r.done || r.total >= r.pace;
-              return (
-                <View style={styles.person}>
-                  <Text style={[styles.name, r.me && { color: colors.accentActive }]} numberOfLines={1}>
-                    {r.me ? 'You' : r.name}
-                  </Text>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${p * 100}%`, backgroundColor: good ? colors.green : colors.accent }]} />
-                    {!r.done && <View style={[styles.tick, { left: `${tick * 100}%`, backgroundColor: colors.text }]} />}
-                  </View>
-                  {r.done ? (
-                    <CheckCircleIcon size={15} color={colors.green} weight="fill" />
-                  ) : (
-                    <Text style={styles.miles}>{n(r.total)}</Text>
-                  )}
-                </View>
-              );
-            }}
+            top={2}
+            each={1}
+            onSeeAll={() => setSeeAll(true)}
+            showSeeAll={scopes.length > 1}
+            render={(r) => boardRow(r)}
           />
+          )}
         </View>
       )}
 
@@ -445,11 +520,7 @@ export function ExtendedDistanceCard({
       {s.joined && !done && s.day > 0 && (
         <View style={styles.tiles}>
           <Tile styles={styles} value={d1(perDayToGo(s))} label={pts ? 'a day to go' : `${u} a day to go`} />
-          {nextMarkD != null && nextStop != null && nextStop < goal ? (
-            <Tile styles={styles} value={n(nextStop - s.myTotal)} label={`to ${markText(nextMarkD)}`} />
-          ) : (
-            <Tile styles={styles} value={`${onPaceMonths} of ${pastMonths.length}`} label="months on pace" />
-          )}
+          {pastMonths.length > 0 && <Tile styles={styles} value={`${onPaceMonths} of ${pastMonths.length}`} label="months on pace" />}
           <Tile styles={styles} value={n(Math.max(0, goal - s.myTotal))} label={pts ? 'left' : `${u} left`} />
         </View>
       )}
@@ -771,13 +842,20 @@ function makeStyles(colors: Palette) {
     pickChip: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: withAlpha(colors.text, 0.12), alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: colors.surface },
     pickBig: { fontSize: 16, fontFamily: font.headingSemibold, color: colors.text },
     pickSmall: { fontSize: 10.5, color: withAlpha(colors.text, 0.6) },
-    together: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
     person: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     name: { width: 72, fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     track: { flex: 1, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08) },
     fill: { height: '100%', borderRadius: 4 },
     tick: { position: 'absolute', top: -3, width: 2, height: 13, borderRadius: 1, marginLeft: -1 },
-    miles: { width: 48, textAlign: 'right', fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
+    score: { width: 64, alignItems: 'flex-end' },
+    scopes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    scopeChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: withAlpha(colors.text, 0.18) },
+    scopeChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    scopeText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    scopeTextOn: { color: '#fff' },
+    seeLess: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
+    miles: { textAlign: 'right', fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
+    ofGoal: { textAlign: 'right', fontSize: 11, color: withAlpha(colors.text, 0.6) },
     scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
     moment: { width: '100%', maxWidth: 360, borderRadius: 20, padding: 22, backgroundColor: '#1f1b3d', alignItems: 'center', gap: 10 },
     momentDay: { fontSize: 11, letterSpacing: 1, color: 'rgba(255,255,255,0.7)', fontFamily: font.headingSemibold },

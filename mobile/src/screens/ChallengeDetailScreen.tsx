@@ -2930,6 +2930,10 @@ export function ChallengeDetailScreen({
               onState={(on) => setExtendedOn(on ? challenge.id : null)}
               canJoin={isGlobal}
               onJoined={() => void load().catch(() => {})}
+              onPerson={togglePerson}
+              personActions={(id, name) => renderPersonActions(id, name, false, 0)}
+              friendIds={new Set(friends.filter((f) => f.status === 'accepted').map((f) => f.userId))}
+              country={countryBoard}
             />
           )}
 
@@ -3670,7 +3674,9 @@ export function ChallengeDetailScreen({
             />
           )}
 
-          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'puttputt' && challenge.kind !== 'pinball' && challenge.kind !== 'range' && challenge.kind !== 'dunk' && challenge.kind !== 'craps' && challenge.kind !== 'breakaway' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && (
+          {challenge.kind !== 'tictacgo' && challenge.kind !== 'seventyfive' && challenge.kind !== 'checklist' && challenge.kind !== 'houndopoly' && challenge.kind !== 'doors' && challenge.kind !== 'packs' && challenge.kind !== 'derby' && challenge.kind !== 'shootout' && challenge.kind !== 'football' && challenge.kind !== 'bowling' && challenge.kind !== 'ramproll' && challenge.kind !== 'puttputt' && challenge.kind !== 'pinball' && challenge.kind !== 'range' && challenge.kind !== 'dunk' && challenge.kind !== 'craps' && challenge.kind !== 'breakaway' && challenge.kind !== 'bout' && challenge.kind !== 'titlebout' && challenge.kind !== 'roulette' && challenge.kind !== 'longshot' && challenge.kind !== 'bullseye' && challenge.kind !== 'chess' && challenge.kind !== 'slots' && extendedOn !== challenge.id && (
+            // A goal each (Extended distance) has its one board on its own card.
+            
             <Card style={{ gap: 12 }} elevated={false}>
               <View style={styles.leaderboardHeader}>
                 <TrophyIcon size={16} color={colors.accent} />
