@@ -2923,7 +2923,7 @@ export function ChallengeDetailScreen({
           {/* Extended distance (0423): you against your goal and the pace, a bar a
               month, everyone against their own goal. It reads the server and
               shows nothing for any other challenge. */}
-          {challenge.kind === 'distance' && challenge.distanceGoalUnit !== 'steps' && challenge.distancePerPerson && (
+          {challenge.kind === 'distance' && challenge.distancePerPerson && (
             <ExtendedDistanceCard challengeId={challenge.id} refreshKey={board.length} onState={(on) => setExtendedOn(on ? challenge.id : null)} />
           )}
 

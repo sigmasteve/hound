@@ -13,9 +13,14 @@ import { toUnit, unitLong, useDistanceUnit } from '../units/distance';
 import { milesText } from '../challenges/handMilesApi';
 import {
   dayDate,
+  daysBetween,
+  dayKey,
   finishDayAtPace,
+  EXT_POINT_GOALS,
   getExtendedState,
   monthsOf,
+  pickExtendedGoal,
+  shortPoints,
   monthTarget,
   paceToday,
   perDayToGo,
@@ -46,9 +51,12 @@ export function ExtendedDistanceCard({
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const u = useDistanceUnit();
-  const n = (mi: number) => Math.round(toUnit(mi, u)).toLocaleString();
-  const d1 = (mi: number) => milesText(Math.round(toUnit(mi, u) * 10) / 10);
   const [s, setS] = useState<ExtendedState | null>(null);
+  // 0534: a points year (steps + Move points), not miles.
+  const pts = s?.unit === 'points';
+  const n = (mi: number) => (pts ? Math.round(mi) : Math.round(toUnit(mi, u))).toLocaleString();
+  const d1 = (mi: number) => (pts ? Math.round(mi).toLocaleString() : milesText(Math.round(toUnit(mi, u) * 10) / 10));
+  const [pickErr, setPickErr] = useState<string | null>(null);
   const [moment, setMoment] = useState(false);
   const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<ShareContent | null>(null);
@@ -77,9 +85,39 @@ export function ExtendedDistanceCard({
   const pastMonths = months.filter((m) => m < thisMonth && (!s.myFirst || m >= s.myFirst.slice(0, 7)));
   const onPaceMonths = pastMonths.filter((m) => (byMonth.get(m) ?? 0) >= monthTarget(s, m) * 0.999).length;
   const maxBar = Math.max(1, ...months.map((m) => Math.max(byMonth.get(m) ?? 0, monthTarget(s, m))));
-  const unit = unitLong(undefined, u);
+  const unit = pts ? (s.counts === 'move' ? 'Move points' : 'steps') : unitLong(undefined, u);
+  // In a points year the short unit is the long one ("Move points").
+  const uu = pts ? unit : u;
+  const stopEvery = pts && s.stopEvery ? s.stopEvery : null;
+  const stops = stopEvery && goal > 0 ? Math.min(16, Math.max(1, Math.ceil(goal / stopEvery))) : 0;
+  const nextStop = stopEvery ? Math.min(goal, (Math.floor(s.myTotal / stopEvery) + 1) * stopEvery) : null;
+  const nextStopAt = (() => {
+    if (!nextStop || !s.myFirst || s.myTotal <= 0 || s.myTotal >= goal) return null;
+    const perDay = s.myTotal / Math.max(1, daysBetween(s.myFirst, s.today) + 1);
+    const d = dayDate(s.today);
+    d.setDate(d.getDate() + Math.ceil((nextStop - s.myTotal) / perDay));
+    const k = dayKey(d);
+    return k <= s.lastDay ? k : null;
+  })();
+  // The goal you picked, for the whole challenge (a late joiner's is scaled).
+  const share = s.myFirst ? (daysBetween(s.myFirst, s.lastDay) + 1) / Math.max(1, s.days) : 1;
+  const pickedFull = s.myGoal ? s.myGoal / Math.max(0.0001, share) : s.goal;
+  const picked = EXT_POINT_GOALS.reduce((a, g) => (Math.abs(g - pickedFull) < Math.abs(a - pickedFull) ? g : a), EXT_POINT_GOALS[0]);
+  const myDays = s.myFirst ? daysBetween(s.myFirst, s.lastDay) + 1 : s.days;
   const lastLabel = dayDate(s.lastDay).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
+  const pickPoints = async (g: number) => {
+    setBusy(true);
+    setPickErr(null);
+    try {
+      const x = await pickExtendedGoal(challengeId, g);
+      if (x) setS(x);
+    } catch (e) {
+      setPickErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const pickGoal = async (full: boolean) => {
     setBusy(true);
     try {
@@ -98,10 +136,10 @@ export function ExtendedDistanceCard({
     <Card style={{ gap: 12 }} elevated={false}>
       {s.joined && (
         <View style={styles.hero}>
-          <Ring pct={pct} pacePct={done ? null : pacePct} color={colors.green} track={withAlpha(colors.text, 0.1)} tick={colors.text}>
-            <Text style={styles.big}>{n(s.myTotal)}</Text>
+          <Ring pct={pct} pacePct={done ? null : pacePct} color={colors.green} track={withAlpha(colors.text, 0.1)} tick={colors.text} stops={stops} stopTick={withAlpha(colors.text, 0.35)} stopDone={colors.surface}>
+            <Text style={[styles.big, pts && s.myTotal >= 1_000_000 && { fontSize: 20 }]}>{n(s.myTotal)}</Text>
             <Text style={styles.small}>
-              of {n(goal)} {u}
+              of {pts ? shortPoints(goal) : n(goal)} {pts ? '' : u}
             </Text>
           </Ring>
           <View style={{ flex: 1, gap: 4 }}>
@@ -109,27 +147,32 @@ export function ExtendedDistanceCard({
               <>
                 <Text style={[styles.status, { color: colors.green }]}>Goal reached!</Text>
                 <Text style={styles.note}>
-                  {dayDate(s.finished!.on).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}. Every {u === 'km' ? 'kilometre' : 'mile'} after still counts for everyone.
+                  {dayDate(s.finished!.on).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}. Every {pts ? 'point' : u === 'km' ? 'kilometre' : 'mile'} after still counts for everyone.
                 </Text>
               </>
             ) : s.day <= 0 ? (
               <>
                 <Text style={styles.status}>Starts {dayDate(s.startDay).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
                 <Text style={styles.note}>
-                  {d1(goal / Math.max(1, s.days))} {u} a day gets you there.
+                  {d1(goal / Math.max(1, s.days))} {uu} a day gets you there.
                 </Text>
               </>
             ) : (
               <>
                 <Text style={styles.note}>Pace today {n(pace)}</Text>
                 <Text style={[styles.status, { color: ahead >= 0 ? colors.green : colors.amber }]}>
-                  {ahead >= 0 ? `+${n(ahead)} ${u} ahead` : `${n(-ahead)} ${u} behind`}
+                  {ahead >= 0 ? `+${n(ahead)} ${pts ? '' : `${u} `}ahead` : `${n(-ahead)} ${pts ? '' : `${u} `}behind`}
                 </Text>
-                {finishAt && (
+                {pts && nextStop != null && nextStop < goal ? (
+                  <Text style={styles.note}>
+                    Next stop {shortPoints(nextStop)}
+                    {nextStopAt ? ` around ${dayDate(nextStopAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} at your pace` : ''}
+                  </Text>
+                ) : finishAt && (
                   <Text style={styles.note}>
                     {finishAt <= s.lastDay
                       ? `Finish by ${dayDate(finishAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} at your pace`
-                      : `${d1(perDayToGo(s))} ${u} a day finishes by ${lastLabel}`}
+                      : `${d1(perDayToGo(s))} ${uu} a day finishes by ${lastLabel}`}
                   </Text>
                 )}
               </>
@@ -140,13 +183,91 @@ export function ExtendedDistanceCard({
 
       {s.joined && !done && s.day > 0 && (
         <View style={styles.tiles}>
-          <Tile styles={styles} value={d1(perDayToGo(s))} label={`${u} a day to go`} />
-          <Tile styles={styles} value={`${onPaceMonths} of ${pastMonths.length}`} label="months on pace" />
-          <Tile styles={styles} value={n(Math.max(0, goal - s.myTotal))} label={`${u} left`} />
+          <Tile styles={styles} value={d1(perDayToGo(s))} label={pts ? 'a day to go' : `${u} a day to go`} />
+          {pts && nextStop != null && nextStop < goal ? (
+            <Tile styles={styles} value={n(nextStop - s.myTotal)} label={`to ${shortPoints(nextStop)}`} />
+          ) : (
+            <Tile styles={styles} value={`${onPaceMonths} of ${pastMonths.length}`} label="months on pace" />
+          )}
+          <Tile styles={styles} value={n(Math.max(0, goal - s.myTotal))} label={pts ? 'left' : `${u} left`} />
         </View>
       )}
 
-      {s.joined && s.late && !done && s.fullShare != null && (
+      {pts && s.joined && stopEvery != null && stops > 1 && (
+        <View style={{ gap: 6 }}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>{stops} STOPS</Text>
+            <Text style={styles.small}>every {stopEvery.toLocaleString()}</Text>
+          </View>
+          <View style={styles.stops}>
+            {Array.from({ length: stops }, (_, i) => {
+              const at = Math.min(goal, (i + 1) * stopEvery);
+              const passed = s.myTotal >= at;
+              const isNext = !passed && (i === 0 || s.myTotal >= i * stopEvery);
+              const half = stops >= 4 && i + 1 === Math.round(stops / 2);
+              const last = i === stops - 1;
+              return (
+                <View key={i} style={styles.stopCol}>
+                  <View
+                    style={[
+                      styles.stop,
+                      (half || last) && styles.stopBig,
+                      { borderColor: passed ? colors.green : isNext ? colors.accent : half || last ? '#d9a32b' : withAlpha(colors.text, 0.2) },
+                      passed && { backgroundColor: colors.green },
+                    ]}
+                  >
+                    {last ? (
+                      <TrophyIcon size={13} color={passed ? '#fff' : '#d9a32b'} weight="fill" />
+                    ) : (
+                      <Text style={[styles.stopNum, { color: passed ? '#fff' : isNext ? colors.accentActive : withAlpha(colors.text, 0.45) }]}>{passed ? '✓' : i + 1}</Text>
+                    )}
+                  </View>
+                  {stops <= 10 && <Text style={[styles.stopLabel, isNext && { color: colors.text, fontFamily: font.headingSemibold }]}>{shortPoints(at)}</Text>}
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {pts && s.canPick && !done && (
+        <View style={styles.pick}>
+          <Text style={styles.label}>
+            {s.pickPhase === 'change'
+              ? 'CHANGE YOUR GOAL'
+              : `PICK YOUR GOAL${s.pickUntil ? ` · BY ${dayDate(s.pickUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase()}` : ''}`}
+          </Text>
+          <View style={styles.pickRow}>
+            {EXT_POINT_GOALS.map((g) => {
+              const on = picked === g;
+              const mine = Math.round(g * share);
+              return (
+                <Pressable
+                  key={g}
+                  disabled={busy || on}
+                  onPress={() => void pickPoints(g)}
+                  style={[styles.pickChip, on && { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${shortPoints(g)}, ${Math.round(mine / Math.max(1, myDays)).toLocaleString()} a day`}
+                >
+                  <Text style={[styles.pickBig, on && { color: colors.accentActive }]}>{shortPoints(g)}</Text>
+                  <Text style={styles.pickSmall}>{Math.round(mine / Math.max(1, myDays)).toLocaleString()}/day</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {s.late && <Text style={styles.small}>You joined later, so each is scaled to your days ({myDays} of {s.days}).</Text>}
+          {s.pickPhase === 'start' && s.repickFrom && (
+            <Text style={styles.small}>
+              Then it's set until {dayDate(s.repickFrom).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, when you can change it.
+            </Text>
+          )}
+          {pickErr && <Text style={[styles.small, { color: colors.amber }]}>{pickErr}</Text>}
+        </View>
+      )}
+
+      {!pts && s.joined && s.late && !done && s.fullShare != null && (
         <View style={styles.goalRow}>
           <Text style={[styles.note, { flex: 1 }]}>
             You joined on day {Math.max(1, (s.myFirst ? Math.round((dayDate(s.myFirst).getTime() - dayDate(s.startDay).getTime()) / 86_400_000) : 0) + 1)}, so your goal is{' '}
@@ -188,7 +309,7 @@ export function ExtendedDistanceCard({
 
       <View style={styles.rowBetween}>
         <Text style={styles.together}>
-          {n(s.together)} {u} together
+          {n(s.together)} {uu} together
         </Text>
         <Text style={styles.small}>
           {s.onPace} of {s.people} on pace{s.finishers > 0 ? ` · ${s.finishers} finished` : ''}
@@ -228,9 +349,15 @@ export function ExtendedDistanceCard({
       )}
 
       <RulesFold>
-        {`Everyone has their own goal and the time to the last day, ${lastLabel}. The black tick is where the pace is today: your goal spread evenly over your days. Someone who joins later gets the ${unit} left in the time left, or can take on the whole goal. Reaching your goal is the Distance Finisher badge${
-          s.finished?.bones ? ` and ${s.finished.bones} Bones` : ' and Bones'
-        }, and on the 1st of each month Hound tells you how last month went.`}
+        {pts
+          ? `Everyone has their own goal and the time to the last day, ${lastLabel}. ${
+              s.counts === 'move' ? 'Your steps count, and every workout adds its Move points. ' : ''
+            }The black tick is where the pace is today: your goal spread evenly over your days. The marks round the ring are the stops, one every ${(stopEvery ?? 250000).toLocaleString()}. Pick 1, 2, 3 or 4 million in your first week; it's set for a month after you start, then you can change it. Someone who joins later gets it scaled to the days left. Reaching your goal is the Distance Finisher badge${
+              s.finished?.bones ? ` and ${s.finished.bones} Bones` : ' and Bones'
+            }, and on the 1st of each month Hound tells you how last month went.`
+          : `Everyone has their own goal and the time to the last day, ${lastLabel}. The black tick is where the pace is today: your goal spread evenly over your days. Someone who joins later gets the ${unit} left in the time left, or can take on the whole goal. Reaching your goal is the Distance Finisher badge${
+              s.finished?.bones ? ` and ${s.finished.bones} Bones` : ' and Bones'
+            }, and on the 1st of each month Hound tells you how last month went.`}
       </RulesFold>
 
       <Modal visible={moment} transparent animationType="fade" onRequestClose={closeMoment}>
@@ -239,7 +366,7 @@ export function ExtendedDistanceCard({
             <Text style={styles.momentDay}>{s.finished ? dayDate(s.finished.on).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() : ''}</Text>
             <Text style={styles.momentBig}>{n(s.finished?.goal ?? goal)}</Text>
             <Text style={styles.momentLine}>
-              You covered {n(s.finished?.goal ?? goal)} {unit} in {s.name}
+              {pts ? `You reached ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name}` : `You covered ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name}`}
             </Text>
             <View style={styles.medalRow}>
               <View style={styles.medal}>
@@ -262,7 +389,7 @@ export function ExtendedDistanceCard({
                     sub: s.name,
                     stats: s.finished?.bones ? [{ v: `+${s.finished.bones.toLocaleString()}`, l: 'Bones', color: '#e0b84f' }] : [],
                     celebrate: true,
-                    line: `I covered ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name} on Hound!`,
+                    line: pts ? `I reached ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name} on Hound!` : `I covered ${n(s.finished?.goal ?? goal)} ${unit} in ${s.name} on Hound!`,
                   })
                 }
                 accessibilityRole="button"
@@ -297,6 +424,9 @@ function Ring({
   color,
   track,
   tick,
+  stops = 0,
+  stopTick,
+  stopDone,
   children,
 }: {
   pct: number;
@@ -304,6 +434,10 @@ function Ring({
   color: string;
   track: string;
   tick: string;
+  // 0534: marks round the ring, one a stop (the last is the goal itself).
+  stops?: number;
+  stopTick?: string;
+  stopDone?: string;
   children: React.ReactNode;
 }) {
   const size = 118;
@@ -315,6 +449,22 @@ function Ring({
       <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
         <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} />
+        {Array.from({ length: Math.max(0, stops - 1) }, (_, i) => {
+          const at = (i + 1) / stops;
+          return (
+            <Circle
+              key={i}
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke={at <= pct ? (stopDone ?? '#fff') : (stopTick ?? track)}
+              strokeWidth={stroke}
+              strokeDasharray={`2 ${c}`}
+              strokeDashoffset={-c * at}
+            />
+          );
+        })}
         {pacePct != null && (
           <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tick} strokeWidth={stroke + 5} strokeDasharray={`2.5 ${c}`} strokeDashoffset={-c * pacePct} />
         )}
@@ -348,6 +498,17 @@ function makeStyles(colors: Palette) {
     bar: { width: '70%', borderTopLeftRadius: 4, borderTopRightRadius: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
     target: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: withAlpha(colors.text, 0.35) },
     month: { fontSize: 10, color: withAlpha(colors.text, 0.55) },
+    stops: { flexDirection: 'row' },
+    stopCol: { flex: 1, alignItems: 'center', gap: 3 },
+    stop: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+    stopBig: { width: 26, height: 26, borderRadius: 13 },
+    stopNum: { fontSize: 10.5, fontFamily: font.headingSemibold },
+    stopLabel: { fontSize: 9.5, color: withAlpha(colors.text, 0.55) },
+    pick: { gap: 8, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.06) },
+    pickRow: { flexDirection: 'row', gap: 6 },
+    pickChip: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: withAlpha(colors.text, 0.12), alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: colors.surface },
+    pickBig: { fontSize: 16, fontFamily: font.headingSemibold, color: colors.text },
+    pickSmall: { fontSize: 10.5, color: withAlpha(colors.text, 0.6) },
     together: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text },
     person: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     name: { width: 72, fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
