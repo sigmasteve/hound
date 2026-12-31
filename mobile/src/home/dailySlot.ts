@@ -59,7 +59,22 @@ let openedAt = Date.now();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
+// An invite link opened Hound (a Global's, a challenge's, a club's or a
+// friend's): Today's pop-ups and tours stay out of the way for the rest of
+// this visit, so the invite is the first thing seen (Steve, Dec 31 2026: his
+// wife's tap landed on Today's pop-up first). Nothing is used up: what didn't
+// show waits for the next open, as when the slot is taken. Ends when Hound
+// goes to the background.
+let inviteHold = false;
+export function holdForInvite(): void {
+  inviteHold = true;
+}
+export function heldForInvite(): boolean {
+  return inviteHold;
+}
+
 AppState.addEventListener('change', (s) => {
+  if (s === 'background') inviteHold = false;
   if (s === 'active') {
     openedAt = Date.now();
     notify();
@@ -132,7 +147,7 @@ function decide() {
   const best = pick(asks.map((a) => a.kind));
   let given = false;
   for (const a of asks) {
-    const ok = !given && a.kind === best && takeSlot(a.kind);
+    const ok = !inviteHold && !given && a.kind === best && takeSlot(a.kind);
     if (ok) given = true;
     a.resolve(ok);
   }
@@ -143,7 +158,7 @@ function decide() {
 // too, then the highest gets the day's slot. Never on a new account's quiet
 // first day.
 export async function requestPopup(kind: SlotKind): Promise<boolean> {
-  if (isFreshStart()) return false;
+  if (isFreshStart() || inviteHold) return false;
   if (loading) await loading;
   if (!slotFree(kind)) return false;
   if (holdsSlot(kind)) return true;
@@ -156,6 +171,7 @@ export async function requestPopup(kind: SlotKind): Promise<boolean> {
 // For tours and the notifications card on Today: free once this open's
 // pop-ups have had their chance (or already theirs today).
 export function slotLate(id: string): boolean {
+  if (inviteHold) return false;
   if (holdsSlot(id)) return true;
   return slotFree(id) && pending.length === 0 && Date.now() - openedAt >= LATE_MS;
 }

@@ -112,6 +112,7 @@ import { loadDistanceUnit } from '../units/distance';
 import { openOverToday } from './openOverToday';
 import { redeemPending } from '../rivalries/rivalriesApi';
 import { redeemInvite, type UsedInvite } from '../invites/pendingInvite';
+import { holdForInvite } from '../home/dailySlot';
 import { useRivalryLinks } from '../rivalries/rivalryLinks';
 import { RivalryScreen } from '../rivalries/RivalryScreen';
 import { RivalryCreateScreen } from '../rivalries/RivalryCreateScreen';
@@ -228,6 +229,7 @@ export function RootNavigator() {
       const lane = await redeemPending().catch(() => null);
       const invite = await redeemInvite(!!welcome?.show && !lane?.rivalryId).catch(() => null);
       if (cancelled) return;
+      if (invite && !invite.error) holdForInvite();
       if (invite?.error) Alert.alert('Couldn’t use the invite', invite.error);
       else if (invite && !lane?.rivalryId) {
         if (welcome?.show) setInviteLane(invite);
