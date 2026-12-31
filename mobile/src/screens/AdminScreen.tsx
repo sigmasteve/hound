@@ -1,3 +1,4 @@
+import { isStagingApp } from '../lib/appVersion';
 import { BackRow } from '../components/HomeButton';
 import { canCountMove } from '../challenges/scoring';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1337,9 +1338,12 @@ export function AdminScreen({
                 () => setAnnounceFor(announceFor === c.id ? null : c.id),
               )}
             {joinOpen &&
-              globalAction('link', 'Share an invite link', 'For a text or a group chat: opens Hound on it, with Join', () => {
+              globalAction('link', 'Share an invite link', isStagingApp() ? 'Staging link: opens only in Hound Staging, not the website' : 'For a text or a group chat: opens Hound on it, with Join', () => {
                 const url = globalInviteLink(c.id);
-                Share.share({ message: `Join me in ${c.name} on Hound: ${url}` }).catch(() => {});
+                const message = isStagingApp()
+                  ? `Staging test link (Hound Staging only): ${c.name} ${url}`
+                  : `Join me in ${c.name} on Hound: ${url}`;
+                Share.share({ message }).catch(() => {});
               })}
             {announceFor === c.id && joinOpen && (
               <AnnounceGlobalPanel
