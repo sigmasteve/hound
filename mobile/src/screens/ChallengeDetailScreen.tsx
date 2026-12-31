@@ -2924,7 +2924,13 @@ export function ChallengeDetailScreen({
               month, everyone against their own goal. It reads the server and
               shows nothing for any other challenge. */}
           {challenge.kind === 'distance' && challenge.distancePerPerson && (
-            <ExtendedDistanceCard challengeId={challenge.id} refreshKey={board.length} onState={(on) => setExtendedOn(on ? challenge.id : null)} />
+            <ExtendedDistanceCard
+              challengeId={challenge.id}
+              refreshKey={board.length}
+              onState={(on) => setExtendedOn(on ? challenge.id : null)}
+              canJoin={isGlobal}
+              onJoined={() => void load().catch(() => {})}
+            />
           )}
 
           {/* A miles challenge (0304): a goal for each person, and miles by hand. */}

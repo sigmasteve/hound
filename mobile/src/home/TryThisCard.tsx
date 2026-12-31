@@ -7,7 +7,7 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { CHALLENGE_TYPES } from '../data/sampleData';
 import { CHALLENGE_KIND_ICON, DEFAULT_CHALLENGE_ICON } from '../data/challengeIcons';
 import { useCurrencyName } from '../organizations/useCurrencyName';
-import { globalTimingLine, joinDeadlineLine, recordSponsorViews, type GlobalChallenge } from '../challenges/globalChallenges';
+import { globalDescLine, globalTimingLine, joinDeadlineLine, recordSponsorViews, type GlobalChallenge } from '../challenges/globalChallenges';
 
 // Try this (0281): one Global challenge at a time on Today, as an
 // invitation: what it is, how many are playing, See it and Join. Swipe
@@ -92,7 +92,7 @@ export function TryThisCard({
                       {c.name}
                     </Text>
                     <Text style={styles.desc} numberOfLines={2}>
-                      {type?.desc ?? ''}
+                      {globalDescLine(c, type?.desc)}
                     </Text>
                   </View>
                 </Pressable>
@@ -100,7 +100,7 @@ export function TryThisCard({
                   {c.participantCount > 0 ? `${c.participantCount.toLocaleString()} playing · ` : ''}
                   {globalTimingLine(c)}
                   {c.countsMove ? ' · Counts Move points' : ''}
-                  {prizes.length > 0 ? ` · Top ${prizes.length} win ${prizes.join(' / ')} ${currencyName}` : ''}
+                  {prizes.length > 0 ? ` · Top ${prizes.length} win ${prizes.map((b) => b.toLocaleString()).join(' / ')} ${currencyName}` : ''}
                 </Text>
                 {deadline && <Text style={styles.deadline}>{deadline}</Text>}
                 {c.sponsor && <SponsorLine challengeId={c.id} sponsor={c.sponsor} compact />}

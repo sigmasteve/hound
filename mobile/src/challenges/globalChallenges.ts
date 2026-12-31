@@ -425,6 +425,8 @@ export interface GlobalChallenge {
   participantCount: number;
   // Bones for 1st, 2nd and 3rd (0107_challenge_pot.sql), or null for none.
   prizes: [number, number, number] | null;
+  // A goal each (0304; the Move points year, 0534).
+  perPerson?: boolean;
   // Who sponsors it (0111_sponsored_challenges.sql), or null.
   sponsor: ChallengeSponsor | null;
   joined: boolean;
@@ -563,7 +565,7 @@ export async function listGlobalChallenges(includeEnded = false): Promise<Global
   // challenge's row). Missing before 0107 has run: no prizes shown.
   const { data: prizeRows } = await requireClient()
     .from('challenges')
-    .select('id, prize_bones, counts')
+    .select('id, prize_bones, counts, distance_per_person')
     .in(
       'id',
       list.map((c) => c.id),
@@ -571,6 +573,7 @@ export async function listGlobalChallenges(includeEnded = false): Promise<Global
   const prizes = new Map(((prizeRows ?? []) as { id: string; prize_bones: number[] | null }[]).map((r) => [r.id, r.prize_bones]));
   // Counts Move points (0289).
   const moveIds = new Set(((prizeRows ?? []) as { id: string; counts?: string | null }[]).filter((r) => r.counts === 'move').map((r) => r.id));
+  const perPersonIds = new Set(((prizeRows ?? []) as { id: string; distance_per_person?: boolean | null }[]).filter((r) => r.distance_per_person).map((r) => r.id));
   // And their sponsors, in a read of their own so the prizes still show
   // before 0111 has run.
   const sponsors = await readSponsors(list.map((c) => c.id));
@@ -581,8 +584,20 @@ export async function listGlobalChallenges(includeEnded = false): Promise<Global
       prizes: p && p.length === 3 ? [p[0], p[1], p[2]] : null,
       sponsor: sponsors.get(c.id) ?? null,
       countsMove: moveIds.has(c.id),
+      perPerson: perPersonIds.has(c.id),
     };
   });
+}
+
+// The one line under a Global's name on Today's cards: the game's own
+// line, unless it's a goal each, where the group line would be wrong.
+export function globalDescLine(c: GlobalChallenge, typeDesc: string | undefined): string {
+  if (c.kind === 'distance' && c.perPerson) {
+    return c.distanceGoalUnit === 'steps'
+      ? 'Pick your own Move points goal and see your progress to it.'
+      : 'Everyone has their own miles goal to reach.';
+  }
+  return typeDesc ?? '';
 }
 
 const SPONSOR_V2_COLUMNS =
