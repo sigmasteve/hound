@@ -28,8 +28,24 @@ export interface ExtendedRow {
   done: boolean;
 }
 
+// 0534: the goals a person picks from in a points year (Steve, Dec 2026:
+// "folks can select 1, 2, 3 or 4 million points").
+export const EXT_POINT_GOALS = [1_000_000, 2_000_000, 3_000_000, 4_000_000];
+
 export interface ExtendedState {
   name: string;
+  // 0534: 'points' for a steps Distance (steps + Move points with counts
+  // 'move'), else 'miles'. A server before 0534 sends none: miles.
+  unit: 'points' | 'miles';
+  counts: 'steps' | 'move';
+  // A stop every this many points (points only).
+  stopEvery: number | null;
+  // Whether you may still pick your own goal, and until when.
+  canPick: boolean;
+  // 'start' in your first days, 'change' from a month after your first day.
+  pickPhase: 'start' | 'change' | null;
+  pickUntil: string | null;
+  repickFrom: string | null;
   goal: number;
   days: number;
   startDay: string;
@@ -63,6 +79,13 @@ function toState(d: any): ExtendedState | null {
   if (!d) return null;
   return {
     name: String(d.name ?? ''),
+    unit: d.unit === 'points' ? 'points' : 'miles',
+    counts: d.counts === 'move' ? 'move' : 'steps',
+    stopEvery: d.stop_every == null ? null : num(d.stop_every),
+    canPick: !!d.can_pick,
+    pickPhase: d.pick_phase === 'start' || d.pick_phase === 'change' ? d.pick_phase : null,
+    pickUntil: d.pick_until ?? null,
+    repickFrom: d.repick_from ?? null,
     goal: num(d.goal),
     days: num(d.days),
     startDay: String(d.start_day ?? ''),
@@ -114,6 +137,19 @@ export async function extendedSetup(challengeId: string, days: number, goalMi: n
 // A late joiner: the miles left in the time left, or the whole goal.
 export async function setMyExtendedGoal(challengeId: string, full: boolean): Promise<ExtendedState | null> {
   return toState(await rpc('extended_set_my_goal', { p_challenge: challengeId, p_full: full }));
+}
+
+// 0534: pick your own goal in a points year (the whole challenge's number;
+// the server scales it for a late joiner). Throws the server's words.
+export async function pickExtendedGoal(challengeId: string, goal: number): Promise<ExtendedState | null> {
+  return toState(await rpc('extended_pick_goal', { p_challenge: challengeId, p_goal: goal }));
+}
+
+// "2M", "1.5M", "250K", "900"
+export function shortPoints(v: number): string {
+  if (v >= 1_000_000) return `${Math.round(v / 100_000) / 10}M`;
+  if (v >= 1_000) return `${Math.round(v / 1_000)}K`;
+  return String(Math.round(v));
 }
 
 export async function seenExtendedFinish(challengeId: string): Promise<void> {
@@ -246,6 +282,9 @@ export interface ExtendedOverview {
   finished: number;
   bonesPaid: number;
   miles: number;
+  // 0534: points in points years, and how many started on each goal.
+  points: number;
+  goals: { goal: number; people: number }[];
   handShare: number;
   monthPushes: number;
   monthOpened: number;
@@ -267,6 +306,10 @@ function toOverview(d: any): ExtendedOverview | null {
     finished: num(d.finished),
     bonesPaid: num(d.bones_paid),
     miles: num(d.miles),
+    points: num(d.points),
+    goals: Object.entries(d.goals ?? {})
+      .map(([g, n]) => ({ goal: Number(g), people: num(n) }))
+      .sort((a, b) => a.goal - b.goal),
     handShare: num(d.hand_share),
     monthPushes: num(d.month_pushes),
     monthOpened: num(d.month_opened),

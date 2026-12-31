@@ -74,6 +74,11 @@ export function ExtendedAdminCard({ onLoaded }: { onLoaded?: (o: ExtendedOvervie
         {stat('took the whole goal', o.lateFull)}
         {stat('miles by hand', `${o.handShare}%`)}
       </View>
+      {o.points > 0 && (
+        <Text style={styles.note}>
+          {o.points.toLocaleString()} points in Move points years · started on {o.goals.map((g) => `${g.goal.toLocaleString()}: ${g.people}`).join(' · ') || 'none yet'}
+        </Text>
+      )}
       <Text style={styles.note}>
         {o.miles.toLocaleString()} miles in all · {o.bonesPaid.toLocaleString()} Bones paid to finishers · monthly push sent {o.monthPushes}, opened {o.monthOpened}
       </Text>
