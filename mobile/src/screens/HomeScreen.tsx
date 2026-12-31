@@ -94,6 +94,7 @@ import {
   huntEffectiveMetric,
   isChallengeFinished,
   pickPrimaryChallenge,
+  reachedOwnGoal,
   withHuntCatches,
   type BoardEntry,
 } from '../challenges/board';
@@ -927,15 +928,14 @@ function heroCopy(
   // game. A finished pool never gets "X won" framing here either,
   // whether or not the group actually reached its target.
   // A goal for each person (0304): how many reached it, not the group's total.
-  if (challenge.kind === 'distance' && finished && challenge.distancePerPerson && challenge.distanceGoalMi) {
-    const goalMi = challenge.distanceGoalMi;
-    const reached = board.filter((r) => r.totalDistanceMi >= goalMi).length;
+  if (challenge.kind === 'distance' && finished && challenge.distancePerPerson) {
+    const reached = reachedOwnGoal(challenge, board);
     return {
       eyebrow,
       headline:
         reached > 0
-          ? `${challenge.name} wrapped up: ${reached} of ${board.length} reached ${fmtDist(goalMi, { whole: true, long: true })}.`
-          : `${challenge.name} wrapped up. Nobody reached ${fmtDist(goalMi, { whole: true, long: true })} this time.`,
+          ? `${challenge.name} wrapped up: ${reached} of ${board.length} reached their goal.`
+          : `${challenge.name} wrapped up. Nobody reached their goal this time.`,
     };
   }
   if (challenge.kind === 'distance' && finished) {

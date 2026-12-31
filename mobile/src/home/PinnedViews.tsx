@@ -10,6 +10,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import type { Challenge } from '../challenges/types';
 import type { BoardEntry } from '../challenges/board';
+import { compactNumber } from '../challenges/present';
 import { challengeDayNumber, localDayKey } from '../challenges/challengeDays';
 import { ChaseTrack, type TrackRunner } from '../components/ChaseTrack';
 import { RaceCourse, raceSceneFor } from '../components/RaceCourse';
@@ -231,7 +232,7 @@ export function TagPinned({ challenge, userId, onOpen }: PinnedProps) {
 
 export function DistancePinned(props: PinnedProps) {
   // A goal for each person (0304) is your own ring, not the group's.
-  if (props.challenge.distancePerPerson && props.challenge.distanceGoalUnit !== 'steps') return <MilesEachPinned {...props} />;
+  if (props.challenge.distancePerPerson) return <MilesEachPinned {...props} />;
   return <GroupDistancePinned {...props} />;
 }
 
@@ -240,16 +241,23 @@ export function DistancePinned(props: PinnedProps) {
 function MilesEachPinned({ challenge, board, userId, onOpen }: PinnedProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const goal = challenge.distanceGoalMi ?? 0;
+  // Miles, or Move points (0534); each person against their own goal.
+  const pts = challenge.distanceGoalUnit === 'steps';
+  const base = (pts ? challenge.distanceGoalSteps : challenge.distanceGoalMi) ?? 0;
+  const of = (r: BoardEntry) => (pts ? r.totalSteps : r.totalDistanceMi);
+  const goalOf = (r?: BoardEntry) => r?.goalMi ?? base;
+  const fmt = (v: number) => (pts ? compactNumber(Math.round(v)) : formatMiles(v));
+  const unit = pts ? '' : ` ${unitShort()}`;
   const people = board.filter((r) => !r.isBot);
-  const sorted = [...people].sort((a, b) => b.totalDistanceMi - a.totalDistanceMi);
+  const sorted = [...people].sort((a, b) => of(b) / Math.max(1, goalOf(b)) - of(a) / Math.max(1, goalOf(a)));
   const mine = userId ? sorted.find((r) => r.userId === userId) : undefined;
-  const have = mine?.totalDistanceMi ?? 0;
+  const goal = goalOf(mine);
+  const have = mine ? of(mine) : 0;
   const share = goal > 0 ? Math.min(1, have / goal) : 0;
   const day = challengeDayNumber(challenge);
   const left = Math.max(0, challenge.durationDays - day + 1);
   const need = goal > have && left > 0 ? (goal - have) / left : 0;
-  const reached = goal > 0 ? people.filter((r) => r.totalDistanceMi >= goal).length : 0;
+  const reached = people.filter((r) => goalOf(r) > 0 && of(r) >= goalOf(r)).length;
   const R = 50;
   const C = 2 * Math.PI * R;
   const top = sorted.slice(0, 5);
@@ -271,17 +279,17 @@ function MilesEachPinned({ challenge, board, userId, onOpen }: PinnedProps) {
             transform="rotate(-90 62 62)"
           />
           <SvgText x={62} y={60} textAnchor="middle" fontSize={22} fontFamily={font.headingSemibold} fill={colors.text}>
-            {formatMiles(have)}
+            {fmt(have)}
           </SvgText>
           <SvgText x={62} y={80} textAnchor="middle" fontSize={11} fontFamily={font.body} fill={withAlpha(colors.text, 0.6)}>
-            {`of ${formatMiles(goal)} ${unitShort()}`}
+            {`of ${fmt(goal)}${unit}`}
           </SvgText>
         </Svg>
         <View style={{ flex: 1, gap: 6 }}>
-          <Text style={styles.big}>{have >= goal ? 'You made it!' : `${formatMiles(goal - have)} ${unitShort()} to go`}</Text>
+          <Text style={styles.big}>{have >= goal ? 'You made it!' : `${fmt(goal - have)}${unit} to go`}</Text>
           {have < goal && need > 0 && (
             <Text style={styles.note}>
-              {formatMiles(need)} {unitShort()} a day to finish. Everyone has their own {formatMiles(goal)}.
+              {pts ? Math.round(need).toLocaleString() : formatMiles(need)}{unit} a day to finish. Everyone has their own goal.
             </Text>
           )}
         </View>
@@ -293,16 +301,16 @@ function MilesEachPinned({ challenge, board, userId, onOpen }: PinnedProps) {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={[styles.small, r.userId === userId && styles.bold]}>{r.userId === userId ? 'You' : first(r.name)}</Text>
                 <Text style={[styles.small, r.userId === userId && styles.bold]}>
-                  {formatMiles(r.totalDistanceMi)} / {formatMiles(goal)} {unitShort()}
+                  {fmt(of(r))} of {fmt(goalOf(r))}{unit}
                 </Text>
               </View>
               <View style={{ height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: withAlpha(colors.text, 0.1) }}>
                 <View
                   style={{
-                    width: `${goal > 0 ? Math.min(100, (r.totalDistanceMi / goal) * 100) : 0}%`,
+                    width: `${goalOf(r) > 0 ? Math.min(100, (of(r) / goalOf(r)) * 100) : 0}%`,
                     height: '100%',
                     borderRadius: 3,
-                    backgroundColor: r.totalDistanceMi >= goal ? colors.green : r.userId === userId ? colors.accent : withAlpha(colors.accent, 0.5),
+                    backgroundColor: goalOf(r) > 0 && of(r) >= goalOf(r) ? colors.green : r.userId === userId ? colors.accent : withAlpha(colors.accent, 0.5),
                   }}
                 />
               </View>

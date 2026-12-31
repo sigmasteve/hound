@@ -286,12 +286,27 @@ export function toChallengeCard(
   } else if (challenge.kind === 'distance' && challenge.distancePerPerson && distanceGoal) {
     // A goal for each person (0304): your own miles against it, not the
     // group's added up.
+    // Your own goal (picked, or the challenge's), never the default for
+    // someone who picked another; a Move points one in points, not miles.
+    const pts = challenge.distanceGoalUnit === 'steps';
+    const me = currentUserId ? participants.find((p) => p.userId === currentUserId) : undefined;
     const mine = currentUserId ? allLeaderboard.find((p) => p.userId === currentUserId) : undefined;
-    if (mine) {
-      stat = `${Math.floor((mine.totalDistanceMi / distanceGoal) * 100)}%`;
-      statLabel = `of ${compactNumber(Math.round(toUnit(distanceGoal)))} ${unitShort()} · ${toUnit(mine.totalDistanceMi).toFixed(1)} so far`;
+    const myGoal = me?.goalMi ?? distanceGoal;
+    const goalText = pts ? compactNumber(Math.round(myGoal)) : `${compactNumber(Math.round(toUnit(myGoal)))} ${unitShort()}`;
+    if (me && mine && hasStarted(challenge)) {
+      const done = pts ? mine.totalSteps : mine.totalDistanceMi;
+      stat = `${Math.floor((done / myGoal) * 100)}%`;
+      statLabel = pts
+        ? `of ${goalText} · ${Math.round(done).toLocaleString()} so far`
+        : `of ${goalText} · ${toUnit(done).toFixed(1)} so far`;
+    } else if (me) {
+      stat = goalText;
+      statLabel = 'your goal';
+    } else if (pts && challenge.extended) {
+      stat = '1M–4M';
+      statLabel = 'pick a goal';
     } else {
-      stat = `${compactNumber(Math.round(toUnit(distanceGoal)))} ${unitShort()}`;
+      stat = goalText;
       statLabel = `each · ${peopleLabel}`;
     }
   } else if (distanceGoal) {
