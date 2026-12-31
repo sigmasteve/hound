@@ -54,6 +54,8 @@ export function AutoJoinAdminCard({ onChanged }: { onChanged?: (o: AutoJoinOverv
         ...(guide
           ? ([
               ['Wizard’s first games this week', `${guide.wizardPeople7d} people · kept ${guide.kept7d} of ${guide.offered7d} offered (${pct(guide.kept7d, guide.offered7d)}) · ${guide.keptNone7d} kept none`],
+              // 0539: the yard's Global, offered unticked.
+              ['Offered unticked (the yard’s Global)', guide.offer7d.length ? guide.offer7d.slice(0, 3).map((o) => `${o.name}: ${o.joined} of ${o.offered} ticked it`).join(' · ') : 'None this week'],
               ['Unticked most', guide.unticked7d.filter((u) => u.unticked > 0).length ? guide.unticked7d.filter((u) => u.unticked > 0).slice(0, 4).map((u) => `${u.name} ${u.unticked} of ${u.offered}`).join(' · ') : 'None'],
               [
                 'Today’s tour this week',

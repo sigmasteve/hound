@@ -32,6 +32,24 @@ export interface ExtendedRow {
 // "folks can select 1, 2, 3 or 4 million points").
 export const EXT_POINT_GOALS = [1_000_000, 2_000_000, 3_000_000, 4_000_000];
 
+// A day's Move points as time moving (Steve, Dec 2026: "new users won't
+// understand 5,479/day"): a brisk walk is about 100 a minute (board_walk).
+// ExtendedDistanceCard's goal rows have the same rule; keep them together.
+export function moveTime(perDay: number): string {
+  const min = Math.max(5, Math.round(perDay / 100 / 5) * 5);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+// A goal's day as time moving over a challenge of so many days: the goal rows
+// and the wizard's offer (0539) say it the same way.
+export function goalMoveTime(goal: number, days: number): string {
+  return moveTime(Math.round(goal / Math.max(1, days)));
+}
+
+
 export interface ExtendedState {
   name: string;
   // 0534: 'points' for a steps Distance (steps + Move points with counts

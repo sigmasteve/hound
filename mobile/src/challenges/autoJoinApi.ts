@@ -124,6 +124,7 @@ export interface NewUserGuideOverview {
   tourShown7d: number;
   tourDone7d: number;
   tourSkipped7d: Record<string, number>;
+  offer7d: { name: string; offered: number; joined: number }[];
 }
 
 export async function getNewUserGuideOverview(): Promise<NewUserGuideOverview | null> {
@@ -137,6 +138,7 @@ export async function getNewUserGuideOverview(): Promise<NewUserGuideOverview | 
       unticked7d: ((d?.unticked_7d ?? []) as any[]).map((r) => ({ name: String(r.name ?? 'A challenge'), offered: num(r.offered), unticked: num(r.unticked) })),
       tourShown7d: num(d?.tour_shown_7d),
       tourDone7d: num(d?.tour_done_7d),
+      offer7d: ((d?.offer_7d ?? []) as any[]).map((r) => ({ name: String(r.name ?? 'A challenge'), offered: num(r.offered), joined: num(r.joined) })),
       tourSkipped7d: Object.fromEntries(Object.entries<any>(d?.tour_skipped_7d ?? {}).map(([k, v]) => [k, num(v)])),
     };
   } catch {

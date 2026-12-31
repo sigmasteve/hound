@@ -42,7 +42,8 @@ export async function finishWelcome(): Promise<void> {
 // ── New users: in, then guided (0349) ──
 
 // The wizard's games page: the 3 Globals Today's first open would have
-// joined, ticked; the person keeps the ones they want. Null when it can't
+// joined, ticked; the person keeps the ones they want. Plus, since 0539, one
+// offer (the Global Admin has in the yard), first and unticked. Null when it can't
 // tell (0349 not run, or offline): the wizard falls back to Jump in.
 export interface WelcomePick {
   id: string;
@@ -50,15 +51,25 @@ export interface WelcomePick {
   kind: import('../data/sampleData').ChallengeKind;
   startsAt: string;
   endsAt: string;
+  // The offer only (0539): a year-long Extended distance challenge.
+  extended?: boolean;
+  // A Move points year, and the goal they'd start on.
+  points?: boolean;
+  goal?: number | null;
 }
-export async function getWelcomePicks(): Promise<{ picks: WelcomePick[]; more: number } | null> {
+export type WelcomePicks = { picks: WelcomePick[]; more: number; offer: WelcomePick | null };
+export async function getWelcomePicks(): Promise<WelcomePicks | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.rpc('welcome_pick_globals');
   if (error || !data) return null;
-  const d = data as { picks?: any[]; more?: number };
+  const d = data as { picks?: any[]; more?: number; offer?: any };
+  const o = d.offer;
   return {
     picks: (d.picks ?? []).map((p) => ({ id: String(p.id), name: String(p.name), kind: p.kind, startsAt: String(p.starts_at), endsAt: String(p.ends_at) })),
     more: Number(d.more ?? 0),
+    // 0539: the yard's featured Global, shown first and never ticked for them.
+    // Null before 0539 or when there's none to offer.
+    offer: o && o.id ? { id: String(o.id), name: String(o.name), kind: o.kind, startsAt: String(o.starts_at), endsAt: String(o.ends_at), extended: o.extended === true, points: o.points === true, goal: o.goal == null ? null : Number(o.goal) } : null,
   };
 }
 
