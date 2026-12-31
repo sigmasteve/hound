@@ -43,6 +43,8 @@ export function useHealthZero(): { show: boolean; why: Why; dismiss: () => void;
       try {
         const dismissed = await AsyncStorage.getItem(DISMISS_KEY).catch(() => null);
         if (dismissed === dayKey(new Date())) return done(null);
+        // No Health Connect at all: HealthConnectCard says so instead.
+        if (health.missing) return done(null);
         if (health.canReadNow && !(await health.canReadNow())) {
           // No answer from Apple Health: say so. Otherwise a locked phone
           // can't read at all, which isn't the same thing.

@@ -6,9 +6,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 // up. Inside a NoticeSlot only the most important one that wants to show
 // does; when it goes, the next one takes its place. Outside a NoticeSlot
 // (the offline strip on other screens) each shows as before.
-export type NoticeId = 'offline' | 'maintenance' | 'update' | 'health' | 'announcement';
+export type NoticeId = 'offline' | 'maintenance' | 'update' | 'healthconnect' | 'health' | 'announcement';
 
-const ORDER: NoticeId[] = ['offline', 'maintenance', 'update', 'health', 'announcement'];
+const ORDER: NoticeId[] = ['offline', 'maintenance', 'update', 'healthconnect', 'health', 'announcement'];
 
 interface Slot {
   wanting: Set<NoticeId>;

@@ -82,7 +82,11 @@ export function ConnectScreen({
       onDone();
     } else {
       setStatus(
-        health.platform === 'mock'
+        health.missing === 'get'
+          ? 'This phone needs Health Connect first. Install it from Google Play, then come back.'
+          : health.missing === 'unsupported'
+            ? 'This phone can’t run Health Connect, so Hound can’t read its steps.'
+            : health.platform === 'mock'
           ? 'Running on sample data — build a dev client to connect a real device.'
           : `Health access ${result}. You can grant it from your device Settings and try again.`,
       );
