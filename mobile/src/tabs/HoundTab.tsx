@@ -31,7 +31,7 @@ import { getKennel, moodLine, type Kennel } from '../kennel/kennelApi';
 import { getMyHoundScore, type HoundScore } from '../challenges/scoreApi';
 import { levelProgressForXp } from '../challenges/leveling';
 import { rankForLevel } from '../challenges/ranks';
-import { listAchievements, listEarnedAchievements } from '../achievements/achievementsApi';
+import { listAchievements, listEarnedAchievements, visibleAchievements } from '../achievements/achievementsApi';
 import { getMyFasting, hoursSince, type MyFasting } from '../fasting/fastingApi';
 import { clockText } from '../fasting/fasting';
 import { getMyMove } from '../move/moveApi';
@@ -118,7 +118,7 @@ export function HoundTab({
         .then((m) => setMovePts(m ? m.pts : null))
         .catch(() => {});
       Promise.all([listAchievements(), listEarnedAchievements(id)])
-        .then(([all, mine]) => setBadges({ earned: all.filter((a) => mine.has(a.id)).length, total: all.length }))
+        .then(([all, mine]) => setBadges({ earned: all.filter((a) => mine.has(a.id)).length, total: visibleAchievements(all, mine).length }))
         .catch(() => {});
       myRivalries().then(setRivalries).catch(() => {});
       getMyPrizes()

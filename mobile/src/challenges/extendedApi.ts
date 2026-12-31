@@ -40,6 +40,13 @@ export interface ExtendedState {
   counts: 'steps' | 'move';
   // A stop every this many points (points only).
   stopEvery: number | null;
+  // 0538: the ladder's marks whose badge you have (null: a server before it).
+  earned: number[] | null;
+  // Badges not shown yet (one moment for all of them), and what a mark pays:
+  // markBones from 250K / 250 miles, millionBones more on each million / 1,000.
+  marksNew: { mark: number; bones: number }[];
+  markBones: number;
+  millionBones: number;
   // Whether you may still pick your own goal, and until when.
   canPick: boolean;
   // 'start' in your first days, 'change' from a month after your first day.
@@ -82,6 +89,10 @@ function toState(d: any): ExtendedState | null {
     unit: d.unit === 'points' ? 'points' : 'miles',
     counts: d.counts === 'move' ? 'move' : 'steps',
     stopEvery: d.stop_every == null ? null : num(d.stop_every),
+    earned: Array.isArray(d.marks_earned) ? d.marks_earned.map(num) : null,
+    marksNew: Array.isArray(d.marks_new) ? d.marks_new.map((x: any) => ({ mark: num(x.mark), bones: num(x.bones) })) : [],
+    markBones: num(d.mark_bones),
+    millionBones: num(d.million_bones),
     canPick: !!d.can_pick,
     pickPhase: d.pick_phase === 'start' || d.pick_phase === 'change' ? d.pick_phase : null,
     pickUntil: d.pick_until ?? null,
@@ -150,6 +161,16 @@ export function shortPoints(v: number): string {
   if (v >= 1_000_000) return `${Math.round(v / 100_000) / 10}M`;
   if (v >= 1_000) return `${Math.round(v / 1_000)}K`;
   return String(Math.round(v));
+}
+
+export async function seenExtendedMarks(challengeId: string): Promise<void> {
+  await rpc('extended_seen_marks', { p_challenge: challengeId }).catch(() => {});
+}
+
+// What a mark pays (0538's extended_mark_bones): nothing before 250K / 250.
+export function markBonesOf(s: Pick<ExtendedState, 'markBones' | 'millionBones'>, mark: number, points: boolean): number {
+  if (mark < (points ? 250_000 : 250)) return 0;
+  return s.markBones + (mark % (points ? 1_000_000 : 1_000) === 0 ? s.millionBones : 0);
 }
 
 export async function seenExtendedFinish(challengeId: string): Promise<void> {
@@ -346,4 +367,55 @@ export async function setExtendedConfig(p: { enabled?: boolean; finishBones?: nu
 export function extendedSummary(o: ExtendedOverview): string {
   if (o.ever === 0) return 'None yet';
   return `${o.livePeople} going · ${o.livePeople ? Math.round((100 * o.onPace) / o.livePeople) : 0}% on pace · ${o.finished} finished`;
+}
+
+// The ladder of marks on the way to a goal (YM4; Steve, Dec 2026: "a build up
+// to the 250K ... 10 miles, 25 miles, 50, 100, 250, 500, 750, 1000"). Fixed
+// for everyone, in the unit shown: Move points 10K, 25K, 50K, 100K, then every
+// 250K; miles (or km) 10, 25, 50, 100, then every 250. Only marks short of the
+// goal, then the goal itself.
+export function ladderMarks(goal: number, points: boolean): number[] {
+  if (!(goal > 0)) return [];
+  const early = points ? [10_000, 25_000, 50_000, 100_000] : [10, 25, 50, 100];
+  const every = points ? 250_000 : 250;
+  const out = early.filter((m) => m < goal);
+  for (let m = every; m < goal; m += every) out.push(m);
+  out.push(goal);
+  return out;
+}
+
+// 0538: Admin's line for the badges on the way.
+export interface ExtendedMarksOverview {
+  on: boolean;
+  markBones: number;
+  millionBones: number;
+  badges: number;
+  people: number;
+  bones: number;
+  week: number;
+  seen: number;
+}
+
+export async function getExtendedMarksOverview(): Promise<ExtendedMarksOverview | null> {
+  try {
+    const d: any = await rpc('admin_extended_marks_overview', {});
+    if (!d) return null;
+    return {
+      on: !!d.on,
+      markBones: num(d.mark_bones),
+      millionBones: num(d.million_bones),
+      badges: num(d.badges),
+      people: num(d.people),
+      bones: num(d.bones),
+      week: num(d.week),
+      seen: num(d.seen),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function setExtendedMarks(p: { on?: boolean; markBones?: number; millionBones?: number }): Promise<ExtendedMarksOverview | null> {
+  await rpc('admin_set_extended_marks', { p_on: p.on ?? null, p_mark_bones: p.markBones ?? null, p_million_bones: p.millionBones ?? null });
+  return getExtendedMarksOverview();
 }

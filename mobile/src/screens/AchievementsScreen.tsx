@@ -19,6 +19,7 @@ import {
   getFinishProgress,
   listAchievements,
   listEarnedAchievements,
+  visibleAchievements,
   type Achievement,
 } from '../achievements/achievementsApi';
 import { ShareSheet } from '../share/ShareSheet';
@@ -46,7 +47,7 @@ export function AchievementsScreen({ onBack }: { onBack: () => void }) {
       if (!user?.id) return;
       Promise.all([listAchievements(), listEarnedAchievements(user.id)])
         .then(([all, mine]) => {
-          setCatalog(all);
+          setCatalog(visibleAchievements(all, mine));
           setEarned(mine);
           setLoadError(null);
         })

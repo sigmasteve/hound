@@ -70,6 +70,12 @@ export async function listAchievements(): Promise<Achievement[]> {
   return (data ?? []) as Achievement[];
 }
 
+// The year challenges' badges on the way (0538: ext_pts_10000, ext_mi_250 ...)
+// are many, so Badges lists them only once they're earned.
+export function visibleAchievements<T extends { id: string }>(all: T[], earned: Map<string, string>): T[] {
+  return all.filter((a) => !a.id.startsWith('ext_') || earned.has(a.id));
+}
+
 // Achievement id -> when it was earned. Works for the viewer's own id and
 // for an accepted friend's (0072's select policy); anyone else reads empty.
 export async function listEarnedAchievements(userId: string): Promise<Map<string, string>> {
