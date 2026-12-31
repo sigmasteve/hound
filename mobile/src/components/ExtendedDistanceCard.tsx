@@ -530,7 +530,7 @@ function GoalRow({
     <Pressable
       disabled={disabled}
       onPress={onPress}
-      style={[styles.goalRow, on && { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) }]}
+      style={[styles.goalPick, on && { borderColor: colors.accent, backgroundColor: withAlpha(colors.accent, 0.12) }]}
       accessibilityRole="radio"
       accessibilityState={{ selected: on, checked: on }}
       accessibilityLabel={`${amount.toLocaleString()}${words ? `, ${words}` : ''}, about ${moveTime(perDay)} of moving a day`}
@@ -652,7 +652,7 @@ function makeStyles(colors: Palette) {
     pick: { gap: 8, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.accent, 0.06) },
     pickRow: { flexDirection: 'row', gap: 6 },
     pickList: { gap: 8 },
-    goalRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 2, borderColor: withAlpha(colors.text, 0.12), backgroundColor: colors.surface },
+    goalPick: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 2, borderColor: withAlpha(colors.text, 0.12), backgroundColor: colors.surface },
     radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: withAlpha(colors.text, 0.3), alignItems: 'center', justifyContent: 'center' },
     radioDot: { width: 10, height: 10, borderRadius: 5 },
     goalBig: { fontSize: 17, fontFamily: font.headingSemibold, color: colors.text },
