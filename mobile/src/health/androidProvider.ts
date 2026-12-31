@@ -238,6 +238,13 @@ async function dayTotalsBack(
   }
 }
 
+// Health Connect's own answer: 3 available, 2 needs installing or updating
+// from Google Play, 1 not on this phone. Throws when the native module
+// isn't linked.
+export async function healthConnectStatus(): Promise<number> {
+  return getSdkStatus();
+}
+
 export const androidHealthProvider: HealthProvider = {
   platform: 'android',
   platformLabel: 'Health Connect',

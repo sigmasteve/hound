@@ -8,6 +8,7 @@ import { Card } from './Card';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import type { HealthProvider } from '../health/types';
+import { openHealthConnectInPlay } from '../health/noHealthConnect';
 import { ANDROID_SETUP_CHECKLIST, diagnose, type DataSourcesReport } from '../health/dataSources';
 
 const DAYS = 7;
@@ -53,7 +54,20 @@ export function DataSourcesCard({ health }: { health: HealthProvider }) {
         can&rsquo;t reach your challenges.
       </Text>
 
-      {failed ? (
+      {health.missing ? (
+        // No Health Connect on this phone (IHC3): nothing to list, and how to
+        // get it, never the sample data's sources.
+        <View style={{ gap: 10 }}>
+          <Text style={styles.warnText}>
+            {health.missing === 'get'
+              ? 'This phone needs Health Connect before any app can share steps with Hound.'
+              : 'This phone can’t run Health Connect, so no app can share steps with Hound.'}
+          </Text>
+          {health.missing === 'get' && (
+            <Button label="Open Google Play" variant="primary" block onPress={openHealthConnectInPlay} />
+          )}
+        </View>
+      ) : failed ? (
         <Text style={styles.warnText}>Couldn&rsquo;t read Health Connect just now. Check Hound&rsquo;s permissions, then refresh.</Text>
       ) : !report ? (
         <ActivityIndicator color={colors.accent} />

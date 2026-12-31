@@ -66,6 +66,7 @@ import { UpdateReadyBanner } from '../components/UpdateReadyBanner';
 import { OfflineStrip } from '../offline/OfflineStrip';
 import { MaintenanceHeadsUp } from '../maintenance/MaintenanceHeadsUp';
 import { HealthZeroBanner } from '../health/HealthZeroBanner';
+import { HealthConnectCard } from '../health/HealthConnectCard';
 import { ShareSheet } from '../share/ShareSheet';
 import { WidgetHound } from '../widgets/WidgetHound';
 import { Confetti } from '../celebrate/Confetti';
@@ -4344,7 +4345,8 @@ export function HomeScreen({
                 progress={goalProgress}
                 // The goal streak is retired (0458): the Hound streak is in the top bar.
                 streak={null}
-                steps={snap ? snap.stepsToday : null}
+                // No Health Connect (IHC1): "—", never a 0 that looks real.
+                steps={snap && !health.missing ? snap.stepsToday : null}
                 workouts={workoutsToday}
                 fasting={fasting}
                 now={fastNow}
@@ -4676,6 +4678,8 @@ export function HomeScreen({
       <MaintenanceHeadsUp />
       {/* Health has shown no steps for days: Hound probably can't read
           them (Steps off for Hound in Health). Says how to fix it. */}
+      {/* An Android phone without Health Connect (IHC1): how to get it. */}
+      <HealthConnectCard />
       <HealthZeroBanner />
       <NoticeTurn id="announcement" show={!!announcementBar}>
         {announcementBar}

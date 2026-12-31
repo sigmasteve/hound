@@ -28,10 +28,14 @@ async function resolvePlatformProvider(): Promise<HealthProvider> {
       if (available) return iosHealthProvider;
       console.warn('[health] iosHealthProvider.isAvailable() returned false — using mock data.');
     } else if (Platform.OS === 'android') {
-      const { androidHealthProvider } = await import('./androidProvider');
-      const available = await androidHealthProvider.isAvailable();
-      if (available) return androidHealthProvider;
-      console.warn('[health] androidHealthProvider.isAvailable() returned false — using mock data.');
+      const { androidHealthProvider, healthConnectStatus } = await import('./androidProvider');
+      const status = await healthConnectStatus();
+      if (status === 3) return androidHealthProvider;
+      // A real phone without a usable Health Connect: no numbers and the way
+      // to get it, never the sample data (Dec 2026: an Android 12 phone had
+      // the sample's 8,432 steps as its count every day).
+      const { noHealthConnectProvider } = await import('./noHealthConnect');
+      return noHealthConnectProvider(status === 2 ? 'get' : 'unsupported');
     }
   } catch (e) {
     // Most commonly: the native module isn't linked (Expo Go, web, or a

@@ -97,6 +97,11 @@ export type HealthAuthStatus = 'unavailable' | 'not-determined' | 'denied' | 'au
 export interface HealthProvider {
   readonly platform: 'ios' | 'android' | 'mock';
   readonly platformLabel: string; // "Apple Health" | "Health Connect" | "Sample data"
+  // An Android phone where Health Connect isn't usable (Dec 2026): 'get'
+  // when it can be installed or updated from Google Play, 'unsupported'
+  // when this phone can't have it. Hound shows no numbers then
+  // (health/noHealthConnect.ts), never the sample data's.
+  readonly missing?: 'get' | 'unsupported';
 
   isAvailable(): Promise<boolean>;
   getAuthorizationStatus(): Promise<HealthAuthStatus>;
