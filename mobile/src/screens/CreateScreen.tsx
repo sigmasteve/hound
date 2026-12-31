@@ -143,7 +143,7 @@ import {
 } from '../challenges/checklist';
 import { addChecklistItems, getChecklistMaxItems, type NewChecklistItem } from '../challenges/checklistApi';
 import { DEFAULT_HOUNDOPOLY_DAYS } from '../challenges/houndopoly';
-import { DEFAULT_GLOBAL_PRIZES, POT_CHOICES, POT_KINDS, setChallengePot, setGlobalPrizes } from '../challenges/potApi';
+import { DEFAULT_GLOBAL_PRIZES, GLOBAL_PRIZE_MAX, POT_CHOICES, POT_KINDS, setChallengePot, setGlobalPrizes } from '../challenges/potApi';
 import type { DistanceGoalUnit, DistanceSource, HuntRole, ScoringMethod } from '../challenges/types';
 import { setMilesCounts } from '../challenges/handMilesApi';
 import { milesModeOf, type MilesMode } from '../challenges/milesCount';
@@ -592,7 +592,11 @@ export function CreateScreen({
   const [prizeText, setPrizeText] = useState<[string, string, string]>(
     DEFAULT_GLOBAL_PRIZES.map(String) as [string, string, string],
   );
-  const prizes = prizeText.map((t) => Math.max(0, Math.min(1000, Math.round(Number(t.replace(/[^0-9]/g, '')) || 0)))) as [
+  // Up to 10,000 each (0535; it was 1,000 and cut quietly). Over it, the
+  // field says so rather than lowering what was typed without a word.
+  const prizeTyped = prizeText.map((t) => Math.round(Number(t.replace(/[^0-9]/g, '')) || 0));
+  const prizesOver = prizeTyped.some((v) => v > GLOBAL_PRIZE_MAX);
+  const prizes = prizeTyped.map((v) => Math.max(0, Math.min(GLOBAL_PRIZE_MAX, v))) as [
     number,
     number,
     number,
@@ -4287,11 +4291,16 @@ export function CreateScreen({
                         setPrizeText((cur) => cur.map((v, j) => (j === i ? t : v)) as [string, string, string])
                       }
                       keyboardType="number-pad"
-                      maxLength={4}
+                      maxLength={5}
                     />
                   </View>
                 ))}
               </View>
+              {prizesOver && (
+                <Text style={[styles.footNote, { color: colors.amber }]}>
+                  A place's prize is 10,000 at most, so anything over it is saved as 10,000.
+                </Text>
+              )}
               <Text style={styles.footNote}>
                 {draftType === 'golf'
                   ? 'Lowest score wins. Ties share the Bones of the places they cover'
@@ -4336,7 +4345,7 @@ export function CreateScreen({
                       : draftType === 'distance' && distanceGoalUnit === 'miles'
                         ? 'Most miles wins'
                         : 'Most steps wins'}
-                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway' || draftType === 'nets' || draftType === 'threept' || draftType === 'dunk' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 1,000 each.
+                {draftType === 'golf' || draftType === 'derby' || draftType === 'shootout' || draftType === 'football' || draftType === 'bowling' || draftType === 'ramproll' || draftType === 'puttputt' || draftType === 'pinball' || draftType === 'range' || draftType === 'breakaway' || draftType === 'nets' || draftType === 'threept' || draftType === 'dunk' || draftType === 'titlebout' ? '' : '. Ties share a place'}. 0 means no prize for that place; up to 10,000 each.
               </Text>
               {draftType === 'derby' && (
                 <>

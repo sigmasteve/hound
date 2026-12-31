@@ -12,6 +12,9 @@ export const POT_CHOICES = [10, 25, 50, 100];
 export const POT_KINDS = ['steps', 'tictacgo', 'bingo'];
 
 // What the admin's prize fields start at for a new global challenge.
+// The most a place's prize can be (0535's set_global_prizes).
+export const GLOBAL_PRIZE_MAX = 10000;
+
 export const DEFAULT_GLOBAL_PRIZES: [number, number, number] = [100, 50, 25];
 
 export interface ChallengePot {
