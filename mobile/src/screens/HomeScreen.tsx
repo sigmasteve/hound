@@ -250,7 +250,7 @@ import { cachedPairs, getPairs, goalLine, matchLine, onPairs, respondPair, type 
 import { TodayLine } from '../home/TodayLine';
 import { useHoundSaysIt, type LineInput, type LineLink } from '../home/todayLine';
 import { claimStarter, skipStarterStep, STARTER_TEXT, starterLeft, type StarterPath, type StarterStepId } from '../home/starterPath';
-import { getTryThis, isNewGlobal, tryThisNotNow, tryThisOrder, type TryThisState } from '../home/tryThis';
+import { getTryThis, tryThisNotNow, type TryThisState } from '../home/tryThis';
 import { HoundStrip, houndStripOnTop } from '../home/HoundStrip';
 import { FetchTrailToday } from '../fetchTrail/FetchTrailToday';
 import { useFetchTrailState } from '../fetchTrail/useFetchTrailOpen';
@@ -308,7 +308,7 @@ import { noteTodayTap, setTodayExtra, useTodayExtras, type TodayTap } from '../h
 import { StepsArrivedPill } from '../home/StepsArrivedPill';
 import { YourDayCard } from '../home/YourDayCard';
 import { TodayYard, type YardRing } from '../yard3d/TodayYard';
-import { cachedYardGlobals, getYardGlobals, onYardGlobals, type YardGlobal } from '../yard3d/yardGlobals';
+import { cachedYardGlobals, getYardGlobals, onYardGlobals, todaySlots, type YardGlobal } from '../yard3d/yardGlobals';
 import { YardTour } from '../yard3d/YardTour';
 import { requestPopup, slotLate, takeSlot, useDailySlot } from '../home/dailySlot';
 import { setTodayView, setYardLook, useTodayView } from '../yard3d/todayView';
@@ -1829,19 +1829,10 @@ export function HomeScreen({
     AsyncStorage.getItem(TRY_NOT_NOW_KEY).then(setTryNotNowDay).catch(() => {});
   }, []);
   const trySeen = useRef<string | null>(null);
-  // The Globals Admin features in the yard (0448): first in Try this too.
+  // Admin's two On Today slots (0448's yard_globals): the only Globals Try this
+  // offers. Until they've loaded, or if they can't be, Try this shows nothing.
   const [yardGlobals, setYardGlobals] = useState<YardGlobal[]>(cachedYardGlobals() ?? []);
-  // Whether this server answered which Globals are On Today (0448's
-  // yard_globals): until it has, Try this works as before.
-  const [yardKnown, setYardKnown] = useState(cachedYardGlobals() !== null);
-  useEffect(
-    () =>
-      onYardGlobals((s) => {
-        setYardGlobals(s);
-        setYardKnown(true);
-      }),
-    [],
-  );
+  useEffect(() => onYardGlobals(setYardGlobals), []);
   const loadGlobalChallenges = useCallback(() => {
     if (!isSupabaseConfigured || !user?.id) return;
     getTryThis()
@@ -3641,29 +3632,15 @@ export function HomeScreen({
   const joinableGlobals = globalChallenges.filter((c) => !c.joined && nowMs >= new Date(c.startsAt).getTime());
   const upcomingGlobals = globalChallenges.filter((c) => !c.joined && nowMs < new Date(c.startsAt).getTime());
   const openPrimary = primary ? () => onOpenChallenge(primary.challenge.id) : () => onGoTab('games');
-  const inGlobals = globalChallenges.filter((c) => c.joined && nowMs < new Date(c.endsAt).getTime()).length;
-  // In two running Globals, Try this steps aside, except for a Global
-  // published in the last 3 days (Steve, Nov 2026: "how would folks know
-  // to join it"): those still show, once, to people already playing.
   const tryCandidates = [...upcomingGlobals, ...joinableGlobals];
-  // A Global Admin features in the yard comes first and never steps aside
-  // (0448): Classic's way to the same Globals.
-  const featuredIds = new Set(yardGlobals.map((g) => g.id));
-  // On Today (Steve, Dec 31 2026: "If I do 3 or 4 challenges, it tends to
-  // inundate people"; T1-T3): Admin's yard switch is the On Today switch.
-  // Only those are offered here; the new ones among the rest are the Games
-  // tab's red count (0481's my_global_new, Steve: "a flag on the Games tab").
-  // Globals you're in aren't touched (Your games).
-  const tryPool = yardKnown
-    ? tryCandidates.filter((c) => featuredIds.has(c.id))
-    : inGlobals < 2
-      ? tryCandidates
-      : tryCandidates.filter((c) => isNewGlobal(c, nowMs) || featuredIds.has(c.id));
-  const tryOrdered = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
-  const tryList = [
-    ...yardGlobals.map((g) => tryOrdered.find((c) => c.id === g.id)).filter((c): c is GlobalChallenge => !!c),
-    ...tryOrdered.filter((c) => !featuredIds.has(c.id)),
-  ];
+  // Try this is Admin's two On Today slots, in their order, and nothing else
+  // (Steve, Dec 31 2026: "I Need to have full control of what appears in TRY
+  // THIS... Not an algorithm", "one or two things max"; TS1-TS5): a slot the
+  // person is in, or can't join, is left out. No rotating, no picking by kind,
+  // no filling in. Globals they're in stay in Your games.
+  const tryList = todaySlots(yardGlobals)
+    .map((g) => tryCandidates.find((c) => c.id === g.id))
+    .filter((c): c is GlobalChallenge => !!c);
   // A new account's first day (freshStart.ts): the wizard just picked their
   // Globals, and nothing new comes in yet.
   const freshStart = quietDay;
@@ -4540,6 +4517,7 @@ export function HomeScreen({
     const firstTurn = turnGroups[0];
     return (
       <TodayYard
+        quiet={quietDay}
         stepsPill={<StepsArrivedPill compact />}
         view={todayView.look}
         onView={(v) => setYardLook(v).catch(() => {})}

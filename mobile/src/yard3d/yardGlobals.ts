@@ -2,8 +2,8 @@ import { supabase } from '../lib/supabase';
 
 // Global challenges in the yard (0448; Steve, Dec 2026: "I want to be able to
 // put a different global challenge on the yard to make it easier to get to";
-// the design canvas's FG1-5). An admin features up to 3; the yard shows one a
-// day as a prop at the driveway: a garden globe, a putting green, a ball cart
+// the design canvas's FG1-5). An admin puts up to 2 On Today (todaySlots); the
+// yard shows one as a prop at the driveway: a garden globe, a putting green, a ball cart
 // or a yard sign, by the game's kind unless Admin picked one. Everyone who can
 // see it gets it, in it or not (Steve: "the prop HAS to show people already in
 // it ... They would have no indicator that they're in one").
@@ -97,17 +97,32 @@ export function noteYardGlobal(id: string, action: 'seen' | 'tap' | 'open' | 'jo
   );
 }
 
-const dayNumber = (d: Date) => Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86_400_000);
 
-// The one the yard shows today: one you're in and haven't opened first (Steve
-// adds power users straight in), then one you could join, then one you're in;
-// among those, a different one each day, in Admin's order.
-export function pickYardGlobal(list: YardGlobal[], now = new Date()): YardGlobal | null {
-  const groups = [list.filter((g) => g.joined && !g.opened), list.filter((g) => !g.joined && g.canJoin), list.filter((g) => g.joined)];
-  const top = groups.find((g) => g.length);
-  if (!top) return null;
-  const sorted = [...top].sort((a, b) => a.order - b.order);
-  return sorted[dayNumber(now) % sorted.length];
+// Admin's On Today slots (Steve, Dec 31 2026: "one or two things max"):
+// the first two in Admin's order. Admin keeps it to two; a third left on from
+// before is never shown.
+export const TODAY_SLOTS = 2;
+export function todaySlots(list: YardGlobal[]): YardGlobal[] {
+  return [...list].sort((a, b) => a.order - b.order).slice(0, TODAY_SLOTS);
+}
+
+// What the yard's prop shows, from the two slots only, never by the day:
+// - 'new': a slot they were put in and haven't opened ("You're in!": Steve
+//   adds power users straight in);
+// - 'try': the first slot they could join, with how many there are to try
+//   (the sheet has the other one);
+// - 'yours': in both, the first slot, a shortcut to it;
+// nothing with no slots. On a new account's quiet first day, no invitation.
+export type YardPick = { g: YardGlobal; mode: 'new' | 'try' | 'yours'; tries: YardGlobal[] };
+export function pickYardGlobal(list: YardGlobal[], quiet = false): YardPick | null {
+  const slots = todaySlots(list);
+  const tries = slots.filter((g) => !g.joined && g.canJoin);
+  const unopened = slots.find((g) => g.joined && !g.opened);
+  if (unopened) return { g: unopened, mode: 'new', tries };
+  if (tries.length && !quiet) return { g: tries[0], mode: 'try', tries };
+  const mine = slots.find((g) => g.joined);
+  if (mine) return { g: mine, mode: 'yours', tries: [] };
+  return null;
 }
 
 // The day of the Global, for the sheet: "Day 3 of 30".
