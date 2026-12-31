@@ -167,7 +167,9 @@ export function ExtendedDistanceCard({
   };
   const scopes: ('all' | 'friends' | 'country')[] = [
     'all',
-    ...(friendIds && s.board.some((r) => !r.me && friendIds.has(r.userId)) ? ['friends' as const] : []),
+    // Friends always (Steve, Dec 2026: friends and countries "super important
+    // ... as a part of each thing"), even before a friend has joined.
+    ...(friendIds ? ['friends' as const] : []),
     ...(country ? ['country' as const] : []),
   ];
   const scopedRows =
@@ -496,6 +498,9 @@ export function ExtendedDistanceCard({
           {seeAll ? (
             <>
               {scopedRows.map((r) => <React.Fragment key={r.userId}>{boardRow(r)}</React.Fragment>)}
+              {scope === 'friends' && scopedRows.every((r) => r.me) && (
+                <Text style={styles.small}>None of your friends are in yet.</Text>
+              )}
               <Pressable onPress={() => { setSeeAll(false); setScope('all'); }} hitSlop={8} accessibilityRole="button">
                 <Text style={styles.seeLess}>Show less</Text>
               </Pressable>
@@ -508,7 +513,7 @@ export function ExtendedDistanceCard({
             top={2}
             each={1}
             onSeeAll={() => setSeeAll(true)}
-            showSeeAll={scopes.length > 1}
+            showSeeAll={s.board.length >= 2}
             render={(r) => boardRow(r)}
           />
           )}
@@ -843,7 +848,7 @@ function makeStyles(colors: Palette) {
     pickBig: { fontSize: 16, fontFamily: font.headingSemibold, color: colors.text },
     pickSmall: { fontSize: 10.5, color: withAlpha(colors.text, 0.6) },
     person: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    name: { width: 72, fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    name: { width: '32%', fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     track: { flex: 1, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08) },
     fill: { height: '100%', borderRadius: 4 },
     tick: { position: 'absolute', top: -3, width: 2, height: 13, borderRadius: 1, marginLeft: -1 },
