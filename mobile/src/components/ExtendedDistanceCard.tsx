@@ -68,6 +68,9 @@ export function ExtendedDistanceCard({
   const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<ShareContent | null>(null);
   const [stopsW, setStopsW] = useState(0);
+  // The goal picked before joining (YM2). Every hook stays above the
+  // early return below: a hook after it crashed the not-joined page.
+  const [want, setWant] = useState<number | null>(null);
 
   const load = useCallback(() => {
     getExtendedState(challengeId).then((x) => {
@@ -128,7 +131,6 @@ export function ExtendedDistanceCard({
     }
   };
   // YM2: pick a goal, then Join; the pick is saved right after joining.
-  const [want, setWant] = useState<number | null>(null);
   const joinWith = async (g: number) => {
     setBusy(true);
     setPickErr(null);
