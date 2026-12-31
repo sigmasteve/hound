@@ -4167,7 +4167,14 @@ export function CreateScreen({
                 : new Date(endsAt.getTime() - 86_400_000); // ends_at is the midnight after the last day.
               const rows: [string, string][] = [
                 ['Name', draftName.trim()],
-                ['Game', CHALLENGE_TYPES.find((t) => t.id === draftType)?.name ?? draftType],
+                // A goal each isn't a group target (Steve, Dec 2026: Review said
+                // "Group Distance Target" for the 2027 Move points year).
+                [
+                  'Game',
+                  draftType === 'distance' && ((milesOnly && milesEach) || extActive)
+                    ? distanceGoalUnit === 'miles' ? 'Miles each' : 'A goal each'
+                    : (CHALLENGE_TYPES.find((t) => t.id === draftType)?.name ?? draftType),
+                ],
                 ['Starts', fmt(firstDay)],
                 ['Last day', fmt(lastDay)],
                 ['Joining closes', effectiveJoinWindow === 'end' ? 'When it ends' : fmt(globalJoinClosesAt)],

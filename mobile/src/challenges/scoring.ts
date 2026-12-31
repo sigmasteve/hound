@@ -174,7 +174,10 @@ export function boardSortFor(challenge: Challenge): 'steps' | 'distance' {
 // (0304) is "Miles each"; otherwise the type's own name.
 // A goal each in steps or Move points (0534's Move points year) is "A goal
 // each": the "Move points" chip beside it says which.
-export function distanceKindLabel(challenge: Pick<Challenge, 'kind' | 'distancePerPerson' | 'distanceGoalUnit'>, fallback: string): string {
+export function distanceKindLabel(
+  challenge: { kind: string; distancePerPerson?: boolean | null; distanceGoalUnit?: string | null },
+  fallback: string,
+): string {
   if (challenge.kind !== 'distance' || !challenge.distancePerPerson) return fallback;
   return challenge.distanceGoalUnit === 'steps' ? 'A goal each' : 'Miles each';
 }

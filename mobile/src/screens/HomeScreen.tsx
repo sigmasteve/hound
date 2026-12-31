@@ -102,7 +102,7 @@ import { getMyEquippedCosmetics, type EquippedCosmetics } from '../cosmetics/cos
 import { readTodayCache, writeTodayCache } from '../home/todayCache';
 import { daysElapsedFraction } from '../challenges/botSimulation';
 import { onAppSynced, syncAllChallenges } from '../challenges/appSync';
-import { boardSortFor, stepsWord } from '../challenges/scoring';
+import { boardSortFor, distanceKindLabel, stepsWord } from '../challenges/scoring';
 import { huntKindName, ordinal } from '../challenges/present';
 import { getTagRound } from '../challenges/tagApi';
 import { computePendingActions, needsManualEntry, type PendingAction } from '../challenges/pendingActions';
@@ -355,6 +355,9 @@ interface OtherActiveChallenge {
   endsAt: string;
   rank: number | null;
   total: number;
+  // "A goal each" / "Miles each" rather than the Distance type's group name.
+  distancePerPerson?: boolean;
+  distanceGoalUnit?: Challenge['distanceGoalUnit'];
 }
 
 // What Today saves of its challenge section for the next open: only
@@ -720,7 +723,7 @@ function heroCopy(
 ): { eyebrow: string; headline: string } {
   const { challenge, board } = primary;
   const daysElapsed = challengeDayNumber(challenge);
-  const kindLabel = challenge.kind === 'hunt' ? huntKindName() : CHALLENGE_TYPES.find((t) => t.id === challenge.kind)?.name ?? challenge.kind;
+  const kindLabel = challenge.kind === 'hunt' ? huntKindName() : distanceKindLabel(challenge, CHALLENGE_TYPES.find((t) => t.id === challenge.kind)?.name ?? challenge.kind);
   const eyebrow = `DAY ${daysElapsed} OF ${challenge.durationDays} · ${kindLabel.toUpperCase()}`;
 
   // Bingo's own progress isn't steps/distance at all (board is always
@@ -2596,6 +2599,8 @@ export function HomeScreen({
               name: r.challenge.name,
               kind: r.challenge.kind,
               endsAt: r.challenge.endsAt,
+              distancePerPerson: r.challenge.distancePerPerson,
+              distanceGoalUnit: r.challenge.distanceGoalUnit,
               // Only where a place means something: Tag isn't ranked,
               // Tic-Tac-Go is one-on-one, 75 Day is everyone on their own.
               rank:
@@ -5613,7 +5618,7 @@ export function HomeScreen({
                 const isGlobal = globalIds.has(c.id);
                 const KindIcon = isGlobal ? GlobeHemisphereWestIcon : CHALLENGE_KIND_ICON[c.kind] ?? DEFAULT_CHALLENGE_ICON;
                 const typeName =
-                  c.kind === 'hunt' ? huntKindName() : CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge';
+                  c.kind === 'hunt' ? huntKindName() : distanceKindLabel(c, CHALLENGE_TYPES.find((t) => t.id === c.kind)?.name ?? 'Challenge');
                 return (
                   <Pressable
                     style={({ pressed }) => [styles.yoursRow, pressed && { opacity: 0.7 }]}
