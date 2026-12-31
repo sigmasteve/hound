@@ -4529,7 +4529,8 @@ board's blue.
   a ball cart (the ball games) or a yard sign with the game's name, by the kind
   (`propFor` in `yard3d/yardGlobals.ts`) unless Admin picked one; never loose
   balls (the hoop's ball means Your games) and no sponsor's name yet. Everyone
-  who can see it gets it, in it or not (Steve: "the prop HAS to show people
+  who can see it gets it, from 3 days before it starts (0542; Steve, Dec 31 2026:
+  the year's challenge didn't show the day before), in it or not (Steve: "the prop HAS to show people
   already in it, especially because I tend to add power users directly"):
   `yard_globals()`, and `pickYardGlobal` takes one you're in and never opened
   first ("YOU'RE IN!" on its tag, a purple glow), then one you could join, then
