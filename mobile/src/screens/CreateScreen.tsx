@@ -744,7 +744,6 @@ export function CreateScreen({
       {global && <Text style={styles.footNote}>The top 10 also get Paw Coins for the Prize Counter (Admin’s numbers). Chips never come from Bones or money.</Text>}
     </View>
   );
-  const canHavePrizes = global && draftType !== 'seventyfive' && draftType !== 'checklist' && draftType !== 'slots' && draftType !== 'longshot' && draftType !== 'bullseye';
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -1239,6 +1238,9 @@ export function CreateScreen({
   // points (steps + Move points with Move points on).
   const extAllowed = draftType === 'distance';
   const extActive = extAllowed && extOn;
+  // No top-three prizes where each person chases their own goal (0537;
+  // Steve, Dec 2026: "You vs You"). Reaching it pays instead (0423).
+  const canHavePrizes = global && draftType !== 'seventyfive' && draftType !== 'checklist' && draftType !== 'slots' && draftType !== 'longshot' && draftType !== 'bullseye' && !extActive;
   const extPoints = extActive && distanceGoalUnit === 'steps';
   const extStart = crowd ? globalStartsAt : startsAtFor(startOption);
   const extSpan = extendedSpan(extLength, extStart, extPickDays);
@@ -4188,6 +4190,7 @@ export function CreateScreen({
               if (draftType === 'bingo') rows.push(['Card', bingoCardLabel(bingoSize)]);
               if (draftType === 'journey') rows.push(['Course', `${course.name} · ${formatMiles(course.miles)} ${unitShort()}`]);
               if (draftType === 'checklist') rows.push(['List', `${checklistItems.length} item${checklistItems.length === 1 ? '' : 's'} a day`]);
+              if (global && extActive) rows.push(['Prizes', 'None: you against your own goal']);
               if (canHavePrizes)
                 rows.push([
                   'Prizes',
