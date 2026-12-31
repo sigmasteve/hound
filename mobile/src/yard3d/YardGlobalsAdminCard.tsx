@@ -15,7 +15,7 @@ import { PROP_NAMES, adminSetYardGlobal, adminYardGlobals, propFor, type YardGlo
 
 export function yardGlobalsSummary(o: YardGlobalsOverview): string {
   const on = o.globals.filter((g) => g.on).length;
-  return `${on} in the yard · ${o.week.seen.toLocaleString()} saw one this week · ${o.week.joined} joined from it`;
+  return `${on} on Today · ${o.week.seen.toLocaleString()} saw one this week · ${o.week.joined} joined from it`;
 }
 
 const PROPS: (YardProp | null)[] = [null, 'globe', 'green', 'cart', 'sign'];
@@ -79,10 +79,11 @@ export function YardGlobalsAdminCard({ editable, onLoaded }: { editable?: boolea
     const rest = o.globals.filter((g) => live(g) && !g.on);
     return (
       <View style={[styles.card, { backgroundColor: colors.surface }]}>
-        <Text style={styles.h}>In the yard</Text>
+        <Text style={styles.h}>On Today</Text>
         <Text style={styles.sub}>
-          Up to {o.max} Globals at once. The yard shows one a day on the driveway: one someone is in and hasn’t opened first (“You’re in!”), then one they
-          could join. Classic’s Try this puts them first too.
+          Up to {o.max} Globals at once. Only these are offered on Today: in Try this, and one a day as a prop on the yard’s driveway. Globals left off
+          are one flag on Today with a count of the new ones to join, which opens Games → Join. Anyone already in a Global keeps it in Your games either
+          way.
         </Text>
         {[...onList, ...rest].map((g) => {
           const i = onList.indexOf(g);
@@ -153,7 +154,7 @@ export function YardGlobalsAdminCard({ editable, onLoaded }: { editable?: boolea
   const shown = o.globals.filter((g) => g.on || g.seen > 0);
   return (
     <View style={{ gap: 10 }}>
-      <Text style={styles.sub}>Switches and props on Publish → Challenges → In the yard.</Text>
+      <Text style={styles.sub}>Switches and props on Publish → Challenges → On Today.</Text>
       <Text style={styles.h}>This week</Text>
       <View style={styles.stats}>
         {stat(o.week.seen, 'saw one')}

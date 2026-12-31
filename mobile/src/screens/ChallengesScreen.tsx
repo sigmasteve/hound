@@ -141,7 +141,7 @@ export function ChallengesScreen({
   // leaderboard"): a row at the top of Playing, always there, read or not.
   onOpenSniff?: () => void;
   // Open Join on its Community chip (an old Together → Community link, 0434).
-  openJoin?: 'community' | null;
+  openJoin?: 'community' | 'games' | null;
   onJoinOpened?: () => void;
   // Make your own community challenge (Join's Community section).
   onMakeCommunity?: () => void;
@@ -210,7 +210,7 @@ export function ChallengesScreen({
   // chip by the title (Dec 2026, Inv2 and Inv5 on the design canvas). Opens
   // on Playing.
   const [tab, setTab] = useState<ChallengesTab>(openJoin ? 'join' : 'active');
-  const [joinKind, setJoinKind] = useState<'community' | null>(openJoin ?? null);
+  const [joinKind, setJoinKind] = useState<'community' | 'games' | null>(openJoin ?? null);
   useEffect(() => {
     if (!openJoin) return;
     setTab('join');

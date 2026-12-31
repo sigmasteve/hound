@@ -31,7 +31,7 @@ export function MainScreen({ route, navigation }: Props) {
   const [moveSide, setMoveSideState] = useState<MoveSide>(first.move ?? 'move');
   const [together, setTogetherState] = useState<TogetherPart>(first.together ?? 'friends');
   // Games → Join on a chip, once (an old 'community' link or push).
-  const [joinOpen, setJoinOpen] = useState<'community' | null>(first.join ?? null);
+  const [joinOpen, setJoinOpen] = useState<'community' | 'games' | null>(first.join ?? null);
   const setMoveSide = (s: MoveSide) => {
     setMoveSideState(s);
     AsyncStorage.setItem(MOVE_SIDE_KEY, s).catch(() => {});
@@ -111,6 +111,11 @@ export function MainScreen({ route, navigation }: Props) {
     else if (dest === 'fetchTrail') navigation.navigate('FetchTrail');
     else if (dest === 'bonePile') navigation.navigate('BonePile');
     else if (dest === 'pupUp') navigation.navigate('PupUp');
+    // Globals left off Today (MoreGlobalsFlag): Games → Join, on Games.
+    else if (dest === 'gamesJoin') {
+      setTab('games');
+      setJoinOpen('games');
+    }
     else go(dest);
   };
 
