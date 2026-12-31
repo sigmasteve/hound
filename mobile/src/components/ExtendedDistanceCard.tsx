@@ -394,7 +394,7 @@ export function ExtendedDistanceCard({
         );
       })()}
 
-      {pts && s.joined && !done && (s.canPick && changing ? (
+      {pts && s.joined && !done && (s.canPick && (changing || !s.goalPicked) ? (
         <View style={styles.pick}>
           <View style={styles.rowBetween}>
           <Text style={styles.label}>
@@ -402,9 +402,13 @@ export function ExtendedDistanceCard({
               ? 'CHANGE YOUR GOAL'
               : `PICK YOUR GOAL${s.pickUntil ? ` · BY ${dayDate(s.pickUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase()}` : ''}`}
           </Text>
-            <Pressable onPress={() => setChanging(false)} hitSlop={10} accessibilityRole="button">
-              <Text style={styles.goalLineLink}>Done</Text>
-            </Pressable>
+            {/* Joined on the default with no pick yet (Steve, Dec 2026: Join on
+                Try this skipped the four choices): open until one is tapped. */}
+            {s.goalPicked && (
+              <Pressable onPress={() => setChanging(false)} hitSlop={10} accessibilityRole="button">
+                <Text style={styles.goalLineLink}>Done</Text>
+              </Pressable>
+            )}
           </View>
           <View style={styles.pickList}>
             {EXT_POINT_GOALS.map((g) => {
@@ -417,8 +421,8 @@ export function ExtendedDistanceCard({
                   goal={g}
                   amount={mine}
                   perDay={Math.round(mine / Math.max(1, myDays))}
-                  on={picked === g}
-                  disabled={busy || picked === g}
+                  on={s.goalPicked && picked === g}
+                  disabled={busy || (s.goalPicked && picked === g)}
                   onPress={() => void pickPoints(g)}
                 />
               );

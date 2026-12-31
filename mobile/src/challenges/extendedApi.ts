@@ -65,6 +65,9 @@ export interface ExtendedState {
   marksNew: { mark: number; bones: number }[];
   markBones: number;
   millionBones: number;
+  // 0540: a goal really picked; joining alone is the default, not a pick.
+  // A server before 0540 says nothing: taken as picked.
+  goalPicked: boolean;
   // Whether you may still pick your own goal, and until when.
   canPick: boolean;
   // 'start' in your first days, 'change' from a month after your first day.
@@ -111,6 +114,7 @@ function toState(d: any): ExtendedState | null {
     marksNew: Array.isArray(d.marks_new) ? d.marks_new.map((x: any) => ({ mark: num(x.mark), bones: num(x.bones) })) : [],
     markBones: num(d.mark_bones),
     millionBones: num(d.million_bones),
+    goalPicked: d.picked !== false,
     canPick: !!d.can_pick,
     pickPhase: d.pick_phase === 'start' || d.pick_phase === 'change' ? d.pick_phase : null,
     pickUntil: d.pick_until ?? null,
