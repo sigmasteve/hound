@@ -7,14 +7,18 @@
 // doghouses N E S W, the collars red green gold, the seasons spring summer
 // autumn winter, the treats biscuit cheese carrot apple. The seasons' and
 // treats' frames are coloured, so a player sees they're the ones that match
-// any of their kind.
+// any of their kind. Each face has a tint behind it by kind (bg: the suits
+// amber, lavender, mint) and the number and picture fill most of the face, so
+// a tile reads at about 28 points wide on a small phone (Steve, Dec 2026, BP3
+// on the design canvas: players found the tiles hard to see); the shapes still
+// tell the suits apart without the colour.
 
 import { FACE_COUNT, faceInfo } from './rules';
 
 export type Sdf = (x: number, y: number) => number;
 export type Part = { d: Sdf; col: string; shadow?: boolean };
 // The frame round the face: its colour and how strong.
-export type FaceArt = { parts: Part[]; frame?: { col: string; a: number; w: number } };
+export type FaceArt = { parts: Part[]; frame?: { col: string; a: number; w: number }; bg?: string };
 
 export const circ = (cx: number, cy: number, r: number): Sdf => (x, y) => Math.hypot(x - cx, y - cy) - r;
 export const ell =
@@ -90,7 +94,8 @@ function boneShape(): Sdf {
   return union(line([A[0], A[1], B[0], B[1]], 1.3), k(A, -1, 1), k(A, -1, -1), k(B, 1, 1), k(B, 1, -1));
 }
 const SUIT_COL = { bones: '#c98a3a', paws: '#6b5fd6', balls: '#2fa36b' } as const;
-const NUM_COL = { bones: '#9a5f1c', paws: '#4c40b8', balls: '#1d7a4e' } as const;
+const NUM_COL = { bones: '#8a4a0c', paws: '#3b2db0', balls: '#0f6a3e' } as const;
+const BG_COL = { bones: '#f5d39e', paws: '#d9d1fa', balls: '#bfe9d0' } as const;
 function suitIcon(suit: 'bones' | 'paws' | 'balls'): Part[] {
   if (suit === 'bones') return [{ d: boneShape(), col: SUIT_COL.bones, shadow: true }];
   if (suit === 'paws')
@@ -236,26 +241,28 @@ export function faceArt(f: number): FaceArt {
   switch (info.kind) {
     case 'suit':
       return {
-        parts: [{ d: digit(info.n, 8.6, -1.6, 6.8, 9.6, 1.05), col: NUM_COL[info.suit] }, ...placed(suitIcon(info.suit), 0.62, 12, 17.6)],
+        bg: BG_COL[info.suit],
+        parts: [{ d: digit(info.n, 6.2, -2.4, 11.6, 12.6, 1.75), col: NUM_COL[info.suit] }, ...placed(suitIcon(info.suit), 1.0, 12, 19.4)],
       };
     case 'house':
-      return { parts: [{ d: letter(info.dir, 8.6, -1.4, 6.8, 9, 1.0), col: '#2c2a3a' }, ...placed(houseIcon(), 0.75, 12, 17)] };
+      return { bg: '#fbe1dc', parts: [{ d: letter(info.dir, 6.2, -2.4, 11.6, 11, 1.7), col: '#2c2a3a' }, ...placed(houseIcon(), 1.0, 12, 19.4)] };
     case 'collar': {
       const col = { red: '#d1423a', green: '#2fa36b', gold: '#d9a020' }[info.color];
       return {
-        parts: [
+        bg: '#ece9f2',
+        parts: placed([
           { d: (x, y) => Math.abs(Math.hypot((x - 12) / 8.5, (y - 10) / 6.2) - 1) * 6.2 - 1.6, col, shadow: true },
           { d: union(circ(6, 7.6, 0.55), circ(9.5, 4.6, 0.55), circ(14.5, 4.6, 0.55), circ(18, 7.6, 0.55)), col: '#f4e7c8' },
           { d: line([12, 16.2, 12, 18.2], 0.45), col: '#9a9aa8' },
           { d: circ(12, 21, 3), col: '#e8c04a', shadow: true },
           { d: petals(12, 21.2, 0.95, 0.55, 4), col: '#a8801c' },
-        ],
+        ], 1.05, 12, 12),
       };
     }
     case 'season':
-      return { parts: seasonArt(info.which), frame: { col: '#2a9d8f', a: 0.75, w: 1.6 } };
+      return { bg: '#d4f0ec', parts: placed(seasonArt(info.which), 1.08, 12, 12), frame: { col: '#2a9d8f', a: 0.9, w: 2.6 } };
     case 'treat':
-      return { parts: treatArt(info.which), frame: { col: '#d65a96', a: 0.7, w: 1.6 } };
+      return { bg: '#fadbe8', parts: placed(treatArt(info.which), 1.15, 12, 12), frame: { col: '#d65a96', a: 0.9, w: 2.6 } };
   }
 }
 

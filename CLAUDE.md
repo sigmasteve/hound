@@ -1570,7 +1570,11 @@ any season, any treat any treat (`matchGroup` in rules.ts, the server's
 pile 2 from 18 (Bones and Paws), pile 3 and free play from all 36 groups
 (`bone_config.types_1` / `_2` / `_3`, Admin's). The faces are drawn in
 `bonePile/faces.ts` and painted into a 7 x 6 atlas (`ATLAS_COLS` /
-`ATLAS_ROWS` in boneWorld.ts). `bone_start` takes `p_set` (2): an app from
+`ATLAS_ROWS` in boneWorld.ts); each face is a big number or letter over a big
+picture on a tint by kind (bones amber, paws lavender, balls mint), and a tile
+that isn't free is drawn dark (`ivoryDim` / `faceDim`), so the free ones stand
+out (Steve, Dec 2026: players found the tiles hard to see; BP3 on the design
+canvas). The shapes tell the suits apart too, for colour-blind players. `bone_start` takes `p_set` (2): an app from
 before 0395 is asked to update, and `bone_runs.tile_set` keeps which set a run
 was dealt from. Three piles a day (0393;
 Steve, Dec 2026: "3 a day, with increasing difficulty ... the same 3 a day to

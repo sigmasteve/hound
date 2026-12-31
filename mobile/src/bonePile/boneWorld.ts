@@ -34,11 +34,12 @@ const SHAKE_S = 0.4;
 
 const C = {
   ivory: new THREE.Color('#fbf5e8'),
-  ivoryDim: new THREE.Color('#d2c8b3'),
+  // A tile that isn't free is drawn dark, so the free ones stand out (BP3).
+  ivoryDim: new THREE.Color('#8c867c'),
   ivorySel: new THREE.Color('#ffd9a6'),
   ivoryBad: new THREE.Color('#ffb9ab'),
   face: new THREE.Color('#ffffff'),
-  faceDim: new THREE.Color('#c2b9a6'),
+  faceDim: new THREE.Color('#7f7a72'),
   faceSel: new THREE.Color('#fff0d8'),
   faceBad: new THREE.Color('#ffc2b6'),
 };
@@ -118,6 +119,10 @@ export function paintFaceAtlas(): Uint8Array {
   ALL_FACES().forEach((art, f) => {
     const sx = (f % ATLAS_COLS) * SW;
     const sy = Math.floor(f / ATLAS_COLS) * SH;
+    if (art.bg) {
+      const [br, bgc, bb] = rgb(art.bg);
+      for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) blend(data, ((sy + y) * AW + sx + x) * 4, br, bgc, bb, 0.9);
+    }
     // A soft engraved frame; the seasons' and treats' in their colour.
     const fi = 9;
     const fw = 3 * (art.frame?.w ?? 1);
