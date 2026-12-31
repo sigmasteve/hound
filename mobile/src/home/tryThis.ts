@@ -3,13 +3,11 @@ import type { ChallengeKind } from '../challenges/types';
 import type { GlobalChallenge } from '../challenges/globalChallenges';
 import { localDayKey } from '../fasting/fasting';
 
-// Try this (0281, the streamlining's third part): Global challenges are
-// there to show what Hound can do, so Today shows one at a time as an
-// invitation, kinds you've never played first, rotating each day. Not now
-// three times and it steps aside for a week; in two Globals already, it
-// steps aside too, except for a Global published in the last 3 days
-// (isNewGlobal), so people already playing still hear about a new one.
-// The full list is on Challenges → Join, grouped.
+// Try this (0281, the streamlining's third part): an invitation on Today to a
+// Global challenge. Since Dec 31 2026 it's only Admin's two On Today slots, in
+// their order (Steve: "full control ... Not an algorithm"; todaySlots in
+// yard3d/yardGlobals.ts). Not now hides it for the day, and three times for a
+// week. The full list is on Games → Join, grouped.
 
 export type GlobalGroup = 'races' | 'sports' | 'games' | 'habits';
 
@@ -85,30 +83,4 @@ export async function tryThisNotNow(): Promise<{ hiddenUntil: string | null }> {
   const { data, error } = await supabase.rpc('try_this_not_now');
   if (error) throw new Error(error.message);
   return { hiddenUntil: (data as { hidden_until: string | null } | null)?.hidden_until ?? null };
-}
-
-// Published in the last 3 days: Try this shows it even to people already
-// in two running Globals.
-export const NEW_GLOBAL_DAYS = 3;
-export function isNewGlobal(c: Pick<GlobalChallenge, 'createdAt'>, now: number = Date.now()): boolean {
-  const at = new Date(c.createdAt).getTime();
-  return Number.isFinite(at) && now - at < NEW_GLOBAL_DAYS * 86_400_000;
-}
-
-function dayNumber(key: string): number {
-  const [y, m, d] = key.split('-').map(Number);
-  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-}
-
-// What to show, in order: kinds you've never played first (then the
-// rest), and within those, a different one first each day.
-export function tryThisOrder(open: GlobalChallenge[], playedKinds: string[], day = localDayKey()): GlobalChallenge[] {
-  const fresh = open.filter((c) => !playedKinds.includes(c.kind));
-  const seen = open.filter((c) => playedKinds.includes(c.kind));
-  const turn = (list: GlobalChallenge[]) => {
-    if (list.length < 2) return list;
-    const k = dayNumber(day) % list.length;
-    return [...list.slice(k), ...list.slice(0, k)];
-  };
-  return [...turn(fresh), ...turn(seen)];
 }

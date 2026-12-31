@@ -5,12 +5,13 @@ import { CaretDownIcon, CaretUpIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
-import { PROP_NAMES, adminSetYardGlobal, adminYardGlobals, propFor, type YardGlobalAdmin, type YardGlobalsOverview, type YardProp } from './yardGlobals';
+import { PROP_NAMES, TODAY_SLOTS, adminSetYardGlobal, adminYardGlobals, propFor, type YardGlobalAdmin, type YardGlobalsOverview, type YardProp } from './yardGlobals';
 
-// Global challenges in the yard (0448) on Admin. Publish → Challenges → In the
-// yard: a switch on each running or coming Global (up to 3 at once), its prop
-// (Auto, by the game's kind, or one picked) and the order the yard takes them
-// in. Overview → Games has the numbers: who saw it, tapped it, joined from it,
+// Global challenges On Today (0448) on Admin. Publish → Challenges → On Today:
+// two slots (Steve, Dec 31 2026: "one or two things max"; TS1), a switch on
+// each running or coming Global, its prop (Auto, by the game's kind, or one
+// picked) and which slot it's in. Turning one on with both slots full asks
+// which to replace. Overview → Games has the numbers: who saw it, tapped it, joined from it,
 // and who's in one they never opened (added straight in and not found yet).
 
 export function yardGlobalsSummary(o: YardGlobalsOverview): string {
@@ -75,15 +76,35 @@ export function YardGlobalsAdminCard({ editable, onLoaded }: { editable?: boolea
     }
   };
 
+  // Turn one on: into the next empty slot, or, with both full, in place of the
+  // one picked (it takes that slot's place in the order).
+  const turnOn = (g: YardGlobalAdmin) => {
+    if (onList.length < TODAY_SLOTS) return set(g, true, g.prop);
+    const replace = async (old: YardGlobalAdmin) => {
+      setBusy(g.id);
+      try {
+        await adminSetYardGlobal(old.id, false, old.prop);
+        take(await adminSetYardGlobal(g.id, true, g.prop, old.order));
+      } catch (e) {
+        Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
+      } finally {
+        setBusy(null);
+      }
+    };
+    Alert.alert('Both slots are full', `Put “${g.name}” in place of:`, [
+      ...onList.slice(0, TODAY_SLOTS).map((old, i) => ({ text: `Slot ${i + 1}: ${old.name}`, onPress: () => void replace(old) })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
+
   if (editable) {
     const rest = o.globals.filter((g) => live(g) && !g.on);
     return (
       <View style={[styles.card, { backgroundColor: colors.surface }]}>
         <Text style={styles.h}>On Today</Text>
         <Text style={styles.sub}>
-          Up to {o.max} Globals at once. Only these are offered on Today: in Try this, and one a day as a prop on the yard’s driveway. Globals left off
-          are one flag on Today with a count of the new ones to join, which opens Games → Join. Anyone already in a Global keeps it in Your games either
-          way.
+          Two slots. Slot 1 is offered first, in Try this and as the prop on the yard’s driveway, then slot 2 to anyone already in slot 1. Nothing
+          else is ever added. Globals left off show only in the Games tab’s red count. Anyone already in a Global keeps it in Your games either way.
         </Text>
         {[...onList, ...rest].map((g) => {
           const i = onList.indexOf(g);
@@ -95,6 +116,11 @@ export function YardGlobalsAdminCard({ editable, onLoaded }: { editable?: boolea
                   <Text style={styles.label} numberOfLines={1}>
                     {g.name}
                   </Text>
+                  {g.on && i >= 0 ? (
+                    <Text style={[styles.slot, i >= TODAY_SLOTS && { color: colors.amber }]}>
+                      {i < TODAY_SLOTS ? `SLOT ${i + 1}` : 'NOT SHOWN: ONLY 2 SLOTS, TURN ONE OFF'}
+                    </Text>
+                  ) : null}
                   <Text style={styles.sub}>
                     {g.players.toLocaleString()} players{new Date(g.startsAt).getTime() > Date.now() ? ' · not started' : ''}
                   </Text>
@@ -112,7 +138,7 @@ export function YardGlobalsAdminCard({ editable, onLoaded }: { editable?: boolea
                 <Switch
                   value={g.on}
                   disabled={busy === g.id}
-                  onValueChange={(v) => set(g, v, g.prop)}
+                  onValueChange={(v) => (v ? turnOn(g) : set(g, false, g.prop))}
                   trackColor={{ false: withAlpha(colors.text, 0.3), true: colors.accent }}
                   ios_backgroundColor={withAlpha(colors.text, 0.3)}
                 />
@@ -186,6 +212,7 @@ function makeStyles(colors: Palette) {
     err: { color: colors.amber, fontSize: 13 },
     h: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text, marginTop: 4 },
     label: { fontSize: 14, color: colors.text, fontFamily: font.headingSemibold },
+    slot: { fontSize: 10.5, letterSpacing: 0.8, color: '#7a5cc7', fontFamily: font.headingSemibold },
     sub: { fontSize: 12.5, lineHeight: 17, color: withAlpha(colors.text, 0.7) },
     stats: { flexDirection: 'row', gap: 8 },
     stat: { flex: 1, padding: 10, borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.05) },

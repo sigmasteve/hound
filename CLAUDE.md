@@ -4519,8 +4519,8 @@ board's blue.
   `hound.today.view`).
 - Globals in the yard (0448; Steve, Dec 2026: "I want to be able to put a
   different global challenge on the yard to make it easier to get to"; FG1-5 on
-  the design canvas, "Build it as mocked"): Admin features up to 3 Globals
-  (Publish → Challenges → In the yard, `YardGlobalsAdminCard editable`,
+  the design canvas, "Build it as mocked"): Admin puts up to 2 Globals On Today
+  (Publish → Challenges → On Today, `YardGlobalsAdminCard editable`,
   `admin_set_yard_global`: a switch each, the prop, the order;
   `challenges.yard_on` / `yard_prop` / `yard_order`), and the yard shows one a
   day as a prop at the near end of the driveway (`yard3d/globalProps.ts`,
@@ -4532,14 +4532,24 @@ board's blue.
   who can see it gets it, from 3 days before it starts (0542; Steve, Dec 31 2026:
   the year's challenge didn't show the day before), in it or not (Steve: "the prop HAS to show people
   already in it, especially because I tend to add power users directly"):
-  `yard_globals()`, and `pickYardGlobal` takes one you're in and never opened
-  first ("YOU'RE IN!" on its tag, a purple glow), then one you could join, then
-  yours, a different one each day. A tap on yours opens it; on one you're not
-  in, `GlobalYardSheet` (Day x of y, players, friends in it, Join, See the
-  challenge). Opening any Global's page notes it opened
+  `yard_globals()`. Two slots, never an algorithm (Steve, Dec 31 2026: "I Need
+  to have full control of what appears in TRY THIS... Not an algorithm", "one
+  or two things max"; TS1-TS5 and Y1-Y8, `/mnt/project-files/try-this-slots/`):
+  `todaySlots` is the first two in Admin's order (Admin's card says Slot 1 /
+  Slot 2, and turning a third on asks which to replace; a third left on is
+  never shown), and `pickYardGlobal` shows a slot you're in and never opened
+  first ("YOU'RE IN!", a purple glow), then the first slot you could join
+  ("TRY THIS · 1 OF 2"), then, in both, slot 1 as "YOURS" with your share of
+  your goal for a goal each ("My 2027 · 41%"); no slots, no prop, and on a new
+  account's quiet first day no invitation. Nothing rotates by the day. A tap on
+  yours opens it; on one you're not in, `GlobalYardSheet` (Day x of y, players,
+  friends in it, Join, See the challenge, and "Also try" with the other slot).
+  Classic's Try this is the same slots you're not in and can join, in order,
+  with Not now (a day, three times a week) and the quiet first day; nothing
+  else fills it, and when the slots can't load it shows nothing. Opening any Global's page notes it opened
   (`note_yard_global(..., 'open')` in ChallengeDetailScreen). On Today (Steve, Dec 31 2026: "If I do 3 or 4 challenges, it
   tends to inundate people"; T1-T3, `/mnt/project-files/today-globals/`): the
-  yard switch is Admin's "On Today" switch. Try this offers only those, and
+  yard switch is Admin's "On Today" switch. Try this offers only those slots, and
   the new ones among the rest are the Games tab's red count, not a row on Today
   (Steve: "a flag on the 'Games' tab ... also in Yard Today"; 0481's
   `my_global_new`, with invites, club games and new community challenges:
@@ -5072,14 +5082,10 @@ Inside the scroll, in order:
    challenges it was put in (up to 3, once, on the first open after the
    welcome wizard), each with what to do now and Leave / Undo, until
    Got it. After that, in the same spot, Try this (`home/TryThisCard.tsx`,
-   0281, the streamlining's third part): the Global challenges you can
-   still join one at a time (swipe; See it, Join), kinds you've never
-   played first and a different one first each day (`tryThisOrder` in
-   `home/tryThis.ts`). Not now hides it for the day on the phone and three
-   of them step it aside for a week (`try_this_not_now`); it also steps
-   aside while you're in two running Globals, except for a Global
-   published in the last 3 days (`isNewGlobal`), so people already
-   playing still hear about a new one. Admin → Publish → a Global's
+   0281, the streamlining's third part): Admin's two On Today slots you
+   can still join, in their order (swipe; See it, Join; `todaySlots`, see
+   Globals in the yard), and nothing else. Not now hides it for the day on
+   the phone and three of them step it aside for a week (`try_this_not_now`). Admin → Publish → a Global's
    megaphone announces it: Send a push (0228), filled in for it and sent
    to everyone not in it (`AnnounceGlobalPanel`; its row shows sent,
    opened and joined). The full list is Challenges

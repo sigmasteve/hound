@@ -26,6 +26,7 @@ import type { HoundOutfit } from './outfit';
 import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
 import { cachedYardGlobals, getYardGlobals, markYardGlobalOpened, noteYardGlobal, onYardGlobals, pickYardGlobal, type YardGlobal } from './yardGlobals';
 import { GlobalYardSheet } from './GlobalYardSheet';
+import { getExtendedState } from '../challenges/extendedApi';
 import { useSniffLeads } from '../dailySniff/sniffLead';
 import { kindShort } from '../data/challengeIcons';
 import type { ChallengeKind } from '../data/sampleData';
@@ -145,6 +146,8 @@ export interface TodayYardProps {
   onJoinGlobal: (id: string) => Promise<boolean>;
   // A goal each: Join opens the challenge to pick the goal first.
   joinOpensPage?: (id: string) => boolean;
+  // A new account's quiet first day (freshStart.ts): no Global to join.
+  quiet?: boolean;
 }
 
 type Action = { key: string; title: string; sub?: string | null; label: string; onPress: () => void };
@@ -238,9 +241,29 @@ export function TodayYard(p: TodayYardProps) {
           ? `Rest · next ${plan.next.title}`
           : 'Rest day';
 
-  // The featured Global the yard shows today (Steve: "the prop HAS to show
-  // people already in it"): yours and never opened first, then one to join.
-  const featured = pickYardGlobal(globals ?? []);
+  // The On Today Global the prop shows, from Admin's two slots only (Steve,
+  // Dec 31 2026: "Not an algorithm"): one they were put in and haven't opened
+  // first ("the prop HAS to show people already in it"), then the first they
+  // could join, then theirs. No invitation on a new account's quiet day.
+  const pick = pickYardGlobal(globals ?? [], !!p.quiet);
+  const featured = pick?.g ?? null;
+  // In both slots, the prop is theirs with their progress (Steve, Dec 31 2026:
+  // "yes" to "My 2027 · 41%"): a goal each's share of their own goal.
+  const [progress, setProgress] = useState<{ id: string; pct: number } | null>(null);
+  const yoursId = pick?.mode === 'yours' ? pick.g.id : null;
+  useEffect(() => {
+    if (!yoursId) return;
+    let live = true;
+    getExtendedState(yoursId)
+      .then((st) => {
+        if (live && st && st.myGoal && st.myGoal > 0) setProgress({ id: yoursId, pct: Math.min(100, Math.floor((st.myTotal / st.myGoal) * 100)) });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [yoursId]);
+  const yoursPct = progress && progress.id === yoursId ? progress.pct : null;
   const featuredNew = !!featured && (!featured.joined || !featured.opened);
   const featuredName = featured ? kindShort(featured.kind as ChallengeKind, featured.name) : '';
   useEffect(() => {
@@ -387,8 +410,16 @@ export function TodayYard(p: TodayYardProps) {
     paper: { kicker: 'DAILY TRIVIA', line: p.paper ? (p.paper.bonus ? 'Bonus 5 open' : 'Daily trivia') : '' },
     // "You're in!" until it's opened (Steve adds power users straight in).
     global: {
-      kicker: !featured ? '' : featured.joined ? (featured.opened ? 'YOUR GLOBAL' : "YOU'RE IN!") : 'GLOBAL · JOIN',
-      line: !featured ? '' : featured.joined && !featured.opened ? `${featuredName} · tap to see` : featured.name.length > 22 ? featuredName : featured.name,
+      kicker: !pick ? '' : pick.mode === 'new' ? "YOU'RE IN!" : pick.mode === 'yours' ? 'YOURS' : pick.tries.length > 1 ? `TRY THIS · 1 OF ${pick.tries.length}` : 'TRY THIS',
+      line: !featured
+        ? ''
+        : featured.joined && !featured.opened
+          ? `${featuredName} · tap to see`
+          : yoursPct != null
+            ? `${featuredName} · ${yoursPct}%`
+            : featured.name.length > 22
+              ? featuredName
+              : featured.name,
       hot: !!featured && featured.joined && !featured.opened,
     },
   };
@@ -659,6 +690,12 @@ export function TodayYard(p: TodayYardProps) {
       {globalSheet ? (
         <GlobalYardSheet
           g={globalSheet}
+          slot={{ n: (pick?.tries ?? []).findIndex((x) => x.id === globalSheet.id) + 1, of: pick?.tries.length ?? 0 }}
+          next={(pick?.tries ?? []).find((x) => x.id !== globalSheet.id) ?? null}
+          onNext={(n) => {
+            noteYardGlobal(n.id, 'seen');
+            setGlobalSheet(n);
+          }}
           onClose={() => setGlobalSheet(null)}
           onSee={() => {
             const id = globalSheet.id;
