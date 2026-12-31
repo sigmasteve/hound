@@ -111,11 +111,6 @@ export function MainScreen({ route, navigation }: Props) {
     else if (dest === 'fetchTrail') navigation.navigate('FetchTrail');
     else if (dest === 'bonePile') navigation.navigate('BonePile');
     else if (dest === 'pupUp') navigation.navigate('PupUp');
-    // Globals left off Today (MoreGlobalsFlag): Games → Join, on Games.
-    else if (dest === 'gamesJoin') {
-      setTab('games');
-      setJoinOpen('games');
-    }
     else go(dest);
   };
 

@@ -4540,9 +4540,12 @@ board's blue.
   (`note_yard_global(..., 'open')` in ChallengeDetailScreen). On Today (Steve, Dec 31 2026: "If I do 3 or 4 challenges, it
   tends to inundate people"; T1-T3, `/mnt/project-files/today-globals/`): the
   yard switch is Admin's "On Today" switch. Try this offers only those, and
-  every other Global you could join is one flag under it, "More Globals to join
-  · N new" (`home/MoreGlobalsFlag.tsx`; new = not yet seen on the flag, kept on
-  the phone per account), which opens Games → Join on Games and clears. Never
+  the new ones among the rest are the Games tab's red count, not a row on Today
+  (Steve: "a flag on the 'Games' tab ... also in Yard Today"; 0481's
+  `my_global_new`, with invites, club games and new community challenges:
+  `games/gamesBadge.ts`, the same number in red on Games' Join pill; cleared by
+  opening Join's Games chip or joining; never a Global you made or a test
+  account's, and not on a new account's quiet first day). Never
   Globals someone is in (Steve: "I only mean to JOIN, the Games/challenges
   should NOT CHANGE"): Your games, the prop's "You're in!" and turns are as
   before. A server without yard_globals keeps the old Try this. Admin → Overview →

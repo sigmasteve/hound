@@ -241,7 +241,6 @@ import { checkAchievements, listAchievements, type NewlyEarnedAchievement } from
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import { WeeklyRecapCard } from '../components/WeeklyRecapCard';
 import { TryThisCard } from '../home/TryThisCard';
-import { MoreGlobalsFlag } from '../home/MoreGlobalsFlag';
 import { StarterCard } from '../home/StarterCard';
 import { TrainingToday } from '../train/TrainingToday';
 import { RivalryToday } from '../rivalries/RivalryToday';
@@ -1016,8 +1015,6 @@ function timeLeftLabel(endsAt: string, now: number = Date.now()): string {
 const GET_STARTED_ON = false as boolean;
 const NEEDS_YOU_LIMIT = 3;
 const TRY_NOT_NOW_KEY = 'today:try-not-now';
-// Globals left off Today that this phone's person has seen on the flag.
-const GLOBALS_SEEN_KEY = 'today:globals-seen:';
 
 // A club game's second line in Needs you (0252): the game, how long,
 // who's in, and when joining closes.
@@ -1033,7 +1030,7 @@ function clubGameSub(w: ClubWaiting): string {
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
 // now opens from You.
-export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile' | 'pupUp' | 'gamesJoin';
+export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile' | 'pupUp';
 
 // The last day the Goals card was counted as showing (0287).
 let goalsCardSeenDay: string | null = null;
@@ -1835,7 +1832,7 @@ export function HomeScreen({
   // The Globals Admin features in the yard (0448): first in Try this too.
   const [yardGlobals, setYardGlobals] = useState<YardGlobal[]>(cachedYardGlobals() ?? []);
   // Whether this server answered which Globals are On Today (0448's
-  // yard_globals): until it has, Try this works as before and there's no flag.
+  // yard_globals): until it has, Try this works as before.
   const [yardKnown, setYardKnown] = useState(cachedYardGlobals() !== null);
   useEffect(
     () =>
@@ -1845,13 +1842,6 @@ export function HomeScreen({
       }),
     [],
   );
-  const [globalsSeen, setGlobalsSeen] = useState<string[] | null>(null);
-  useEffect(() => {
-    if (!user?.id) return;
-    AsyncStorage.getItem(GLOBALS_SEEN_KEY + user.id)
-      .then((v) => setGlobalsSeen(v ? (JSON.parse(v) as string[]) : []))
-      .catch(() => setGlobalsSeen([]));
-  }, [user?.id]);
   const loadGlobalChallenges = useCallback(() => {
     if (!isSupabaseConfigured || !user?.id) return;
     getTryThis()
@@ -3661,21 +3651,14 @@ export function HomeScreen({
   const featuredIds = new Set(yardGlobals.map((g) => g.id));
   // On Today (Steve, Dec 31 2026: "If I do 3 or 4 challenges, it tends to
   // inundate people"; T1-T3): Admin's yard switch is the On Today switch.
-  // Only those are offered here; the rest you could join are one flag with a
-  // count of the new ones. Globals you're in aren't touched (Your games).
+  // Only those are offered here; the new ones among the rest are the Games
+  // tab's red count (0481's my_global_new, Steve: "a flag on the Games tab").
+  // Globals you're in aren't touched (Your games).
   const tryPool = yardKnown
     ? tryCandidates.filter((c) => featuredIds.has(c.id))
     : inGlobals < 2
       ? tryCandidates
       : tryCandidates.filter((c) => isNewGlobal(c, nowMs) || featuredIds.has(c.id));
-  const offToday = yardKnown ? tryCandidates.filter((c) => !featuredIds.has(c.id)) : [];
-  const newOffToday = globalsSeen ? offToday.filter((c) => !globalsSeen.includes(c.id)) : [];
-  const openMoreGlobals = () => {
-    const ids = [...new Set([...(globalsSeen ?? []), ...offToday.map((c) => c.id)])].slice(-200);
-    setGlobalsSeen(ids);
-    if (user?.id) AsyncStorage.setItem(GLOBALS_SEEN_KEY + user.id, JSON.stringify(ids)).catch(() => {});
-    onGoTab('gamesJoin');
-  };
   const tryOrdered = tryThisOrder(tryPool, tryThis?.playedKinds ?? []);
   const tryList = [
     ...yardGlobals.map((g) => tryOrdered.find((c) => c.id === g.id)).filter((c): c is GlobalChallenge => !!c),
@@ -4807,8 +4790,6 @@ export function HomeScreen({
           }}
         />
       )}
-      {/* Globals left off Today (T2): one flag with the new ones to join. */}
-      {!freshStart && newOffToday.length > 0 && <MoreGlobalsFlag count={newOffToday.length} onPress={openMoreGlobals} />}
       {slotsPreview && (
         <SlotsJoinSheet
           challengeId={slotsPreview.id}
