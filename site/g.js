@@ -85,6 +85,7 @@
       '<h2 class="section-title">' + escapeHtml(row.name) + '</h2>' +
       '<p class="section-sub">' + escapeHtml(joined) + '. ' + escapeHtml(how) + '</p>' +
       openApp(id) +
+      '<p class="section-sub" style="font-size:13px">Hound opened but not on this challenge? Update Hound in the App Store or Google Play and tap again, or find it in <b>Games</b> → <b>Join</b>.</p>' +
       '<div class="notes">' +
         '<p class="section-sub" style="margin:0 0 8px">No Hound yet? Getting it here copies this invite: tap <b>Paste</b> under <b>Got an invite?</b> on Hound’s first screen and it opens right here once you’re in.</p>' +
         '<p><a class="btn btn-secondary btn-block" href="/get">Get Hound</a></p>' +
