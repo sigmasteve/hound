@@ -435,11 +435,20 @@ export function ExtendedDistanceCard({
                     <View style={[styles.fill, { width: `${p * 100}%`, backgroundColor: good ? colors.green : colors.accent }]} />
                     {!r.done && <View style={[styles.tick, { left: `${tick * 100}%`, backgroundColor: colors.text }]} />}
                   </View>
-                  {r.done ? (
-                    <CheckCircleIcon size={15} color={colors.green} weight="fill" />
-                  ) : (
-                    <Text style={styles.miles}>{n(r.total)}</Text>
-                  )}
+                  {/* The goal on every row: the list ranks by share of each
+                      one's own goal, so 9,000 of 1M sits above 14,241 of 4M. */}
+                  <View style={styles.score}>
+                    {r.done ? (
+                      <CheckCircleIcon size={15} color={colors.green} weight="fill" />
+                    ) : (
+                      <Text style={styles.miles} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                        {n(r.total)}
+                      </Text>
+                    )}
+                    <Text style={styles.ofGoal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                      of {pts ? shortPoints(r.goal) : n(r.goal)}
+                    </Text>
+                  </View>
                 </View>
               );
               if (r.me || !onPerson) return row;
@@ -788,7 +797,9 @@ function makeStyles(colors: Palette) {
     track: { flex: 1, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08) },
     fill: { height: '100%', borderRadius: 4 },
     tick: { position: 'absolute', top: -3, width: 2, height: 13, borderRadius: 1, marginLeft: -1 },
-    miles: { width: 48, textAlign: 'right', fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
+    score: { width: 64, alignItems: 'flex-end' },
+    miles: { textAlign: 'right', fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text },
+    ofGoal: { textAlign: 'right', fontSize: 11, color: withAlpha(colors.text, 0.6) },
     scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
     moment: { width: '100%', maxWidth: 360, borderRadius: 20, padding: 22, backgroundColor: '#1f1b3d', alignItems: 'center', gap: 10 },
     momentDay: { fontSize: 11, letterSpacing: 1, color: 'rgba(255,255,255,0.7)', fontFamily: font.headingSemibold },
