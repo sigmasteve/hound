@@ -7,6 +7,7 @@ import {
   isHealthDataAvailableAsync,
   queryCategorySamples,
   queryQuantitySamples,
+  querySources,
   queryStatisticsCollectionForQuantity,
   queryWorkoutSamples,
   requestAuthorization,
@@ -30,6 +31,7 @@ import { HAS_HEALTH_WRITE } from './nativeBuild';
 import { activeKcal } from '../record/calories';
 import { appLabel, HOUND_WATCH_APP, pickSessions } from './dedupeWorkouts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { minuteSources } from './minuteSources';
 
 // Routes of Hound's Watch recordings (1.4.1): asked for once, on the first.
 const ROUTE_TYPE = 'HKWorkoutRouteTypeIdentifier' as const;
@@ -614,17 +616,26 @@ export const iosHealthProvider: HealthProvider = {
     return Math.round(sum);
   },
 
-  async getStepBuckets(start: Date, end: Date, minutes = 15): Promise<StepBucket[]> {
+  async getStepBuckets(start: Date, end: Date, minutes = 15, opts?: { minuteSources?: boolean }): Promise<StepBucket[]> {
     // The same statistics query as the day totals, in 15-minute buckets
     // (or `minutes`) anchored at `start`, so a watch and a phone counting
     // the same steps are counted once.
-    const buckets = await orDefault(
+    const date = { startDate: start, endDate: end };
+    const read = (filter: Parameters<typeof queryQuantitySamples>[1]['filter']) =>
       queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], start, { minute: minutes }, {
-        filter: { date: { startDate: start, endDate: end } },
+        filter,
         unit: 'count',
-      }),
-      [],
-    );
+      });
+    // A workout's minutes leave out sources that write long records (a
+    // WHOOP's day of steps), which would otherwise replace the watch's
+    // minutes with a few steps each (minuteSources.ts). If that read fails,
+    // every source is read, as before.
+    let buckets: Awaited<ReturnType<typeof read>> | null = null;
+    if (opts?.minuteSources) {
+      const pick = await stepMinuteSources(start, end);
+      if (pick.mode === 'some') buckets = await read({ date, sources: pick.sources }).catch(() => null);
+    }
+    if (buckets === null) buckets = await orDefault(read({ date }), []);
     const out: StepBucket[] = [];
     for (const b of buckets) {
       if (!b.startDate || b.startDate.getTime() < start.getTime()) continue;
@@ -829,6 +840,33 @@ function dateKey(d: Date): string {
 
 // A speed in a workout's metadata ({quantity, unit}, or that as text) in
 // m/s, or undefined when there's none or the unit isn't a speed.
+// The step sources to read a workout's minutes from: every source, unless
+// one wrote a record over 30 minutes long in the window (minuteSources.ts).
+// Anything that fails reads every source, as before.
+type SourceProxies = NonNullable<NonNullable<Parameters<typeof queryQuantitySamples>[1]['filter']>['sources']>;
+async function stepMinuteSources(
+  start: Date,
+  end: Date,
+): Promise<{ mode: 'all' } | { mode: 'some'; sources: SourceProxies }> {
+  try {
+    const filter = { date: { startDate: start, endDate: end } };
+    const [samples, sources] = await Promise.all([
+      queryQuantitySamples('HKQuantityTypeIdentifierStepCount', { limit: 0, ascending: true, unit: 'count', filter }),
+      querySources('HKQuantityTypeIdentifierStepCount', filter),
+    ]);
+    const pick = minuteSources(
+      samples.map((x) => ({ start: x.startDate.getTime(), end: x.endDate.getTime(), bundle: x.sourceRevision?.source?.bundleIdentifier ?? '' })),
+      sources.map((x) => x.bundleIdentifier),
+    );
+    if (pick.mode !== 'some') return { mode: 'all' };
+    const keep = new Set(pick.bundles);
+    const kept = sources.filter((x) => keep.has(x.bundleIdentifier));
+    return kept.length > 0 ? { mode: 'some', sources: kept } : { mode: 'all' };
+  } catch {
+    return { mode: 'all' };
+  }
+}
+
 export function speedMps(v: unknown): number | undefined {
   let x: unknown = v;
   if (typeof x === 'string') {

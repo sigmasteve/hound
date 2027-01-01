@@ -231,10 +231,13 @@ export async function undoLoggedWorkout(sourceId: string): Promise<void> {
 
 // The phone's steps over a workout's time, when Health can read a window
 // (sent with a walk or run so Admin can spot one with almost no steps).
-export async function phoneStepsBetween(health: HealthProvider, start: Date, end: Date): Promise<number | null> {
+// `minuteSources`: leave out long records, as a workout's minutes do.
+export async function phoneStepsBetween(
+  health: HealthProvider, start: Date, end: Date, opts?: { minuteSources?: boolean },
+): Promise<number | null> {
   if (!health.getStepBuckets || health.platform === 'mock') return null;
   try {
-    const buckets = await health.getStepBuckets(start, end);
+    const buckets = await health.getStepBuckets(start, end, 15, opts);
     return Math.round(buckets.reduce((s, b) => s + (b.steps || 0), 0));
   } catch {
     return null;

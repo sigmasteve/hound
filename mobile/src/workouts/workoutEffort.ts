@@ -33,7 +33,7 @@ export async function workoutEffort(
   const end = start + minutes * 60_000;
   const [hr, buckets] = await Promise.all([
     health.getHeartRateSamples(new Date(start), new Date(end)).catch(() => []),
-    health.getStepBuckets(new Date(start), new Date(end), 1).catch(() => []),
+    health.getStepBuckets(new Date(start), new Date(end), 1, { minuteSources: true }).catch(() => []),
   ]);
   // No heart rate at all (no watch, or not allowed): leave it to the rate.
   if (hr.length === 0) return null;

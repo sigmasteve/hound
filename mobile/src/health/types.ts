@@ -129,7 +129,9 @@ export interface HealthProvider {
   // Steps in 15-minute buckets (or `minutes`) from `start` to `end`,
   // oldest first, for spotting walks (0161_hound_walks.sql) and, a minute
   // at a time, scoring a workout (0280). Empty buckets may be left out.
-  getStepBuckets?(start: Date, end: Date, minutes?: number): Promise<StepBucket[]>;
+  // minuteSources (iPhone): a workout's steps, leaving out sources that
+  // write long records such as a WHOOP's day (minuteSources.ts).
+  getStepBuckets?(start: Date, end: Date, minutes?: number, opts?: { minuteSources?: boolean }): Promise<StepBucket[]>;
   // Heart rate readings between two moments, oldest first (0280: a
   // workout with no type is scored by heart rate; 0315: breathless
   // minutes). iPhone, and Android from the 1.3.0 build (HAS_HEART_RATE).

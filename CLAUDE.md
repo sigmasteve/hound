@@ -2590,7 +2590,13 @@ heart rate instead: the phone reads Health a minute at a time
 Connect's heart rate) and sends `workout_history.effort`; a minute with
 `move_config.hr_walk_spm` steps is walking (nothing more, its steps
 count), any other earns `hr_bands` by bpm above resting (Admin → Bones →
-Move points), a minute with no heart rate the 'other' rate. Unlike rates,
+Move points), a minute with no heart rate the 'other' rate. A workout's minute
+steps (and its `steps_during`) leave out any source that wrote a step record
+over 30 minutes long in that window, never Apple's own (`com.apple.health...`:
+the watch, the phone, steps typed into Health) (`health/minuteSources.ts`; Jan 2027: a
+WHOOP above the watch in Health's source order wrote a day as one record,
+so treadmill minutes read ~7 steps each); with only such sources, or if the
+filtered read fails, every source is read as before. Day totals still read every source. Unlike rates,
 the levels apply to every recent workout when the phone next syncs. "Resting" is a steady baseline of Health's resting heart rate readings
 before the workout started (`workouts/restingBaseline.ts`, `restingFor`):
 the lower of the last 14 days' median and, with 3 readings, the last 3
