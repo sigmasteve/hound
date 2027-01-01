@@ -148,6 +148,11 @@ async function walkStepsPerMinute(client: ReturnType<typeof requireClient>): Pro
 
 const STEPS_DAYS = 3;
 
+// A workout's own steps are read the way its minutes are: leaving out
+// sources that write long records (a WHOOP's day), so the steps taken off
+// match the minutes counted as walking (health/minuteSources.ts).
+const MINUTES = { minuteSources: true };
+
 // The workout's steps while it was going: its pauses left out (by hand or
 // auto-pause), so steps taken in a pause stay the day's, not the walk's.
 async function stepsMoving(
@@ -158,14 +163,14 @@ async function stepsMoving(
   for (const p of [...(paused ?? [])].sort((a, b) => a.start.getTime() - b.start.getTime())) {
     if (p.end <= from || p.start >= end) continue;
     if (p.start > from) {
-      const n = await phoneStepsBetween(health, from, p.start);
+      const n = await phoneStepsBetween(health, from, p.start, MINUTES);
       if (n === null) return null;
       total += n;
     }
     if (p.end > from) from = p.end;
   }
   if (end > from) {
-    const n = await phoneStepsBetween(health, from, end);
+    const n = await phoneStepsBetween(health, from, end, MINUTES);
     if (n === null) return null;
     total += n;
   }
