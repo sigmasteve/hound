@@ -113,3 +113,16 @@ export function runTitle(kind: Recording['kind'], startedAt: string): string {
   const what = { walk: 'walk', run: 'run', hike: 'hike', ride: 'ride' }[kind];
   return `${when} ${what}`;
 }
+
+// The Stats card and the number sticker put a name over each number (Time,
+// Pace ...), so the unit goes with the number: "31 min", "9:59 /mi".
+export function namedMetric(key: MetricKey, m: MetricValue): MetricValue {
+  const name = METRICS.find((x) => x.key === key)?.name ?? m.l;
+  if (key === 'time') return { l: name, v: m.l === 'min' ? `${m.v} min` : m.v };
+  if (key === 'pace') {
+    if (m.l.startsWith('per ')) return { l: name, v: `${m.v} /${m.l === 'per km' ? 'km' : 'mi'}` };
+    return { l: 'Speed', v: `${m.v} ${m.l}` };
+  }
+  if (key === 'laps') return { l: 'Laps', v: m.v };
+  return { l: name, v: m.v };
+}

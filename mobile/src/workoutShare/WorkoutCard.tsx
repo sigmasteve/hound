@@ -4,7 +4,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Text } from '../components/Text';
 import { font } from '../theme/tokens';
 import { HoundMark } from '../brand/HoundMark';
-import type { MetricKey, MetricValue } from './metrics';
+import { namedMetric, type MetricKey, type MetricValue } from './metrics';
 import type { SharePicture, ShareSize } from './workoutShareApi';
 import type { Sky } from './weather';
 
@@ -136,16 +136,19 @@ export function WorkoutCard(p: WorkoutCardProps) {
               </Text>
             ) : null}
             <View style={styles.stats}>
-              {p.metrics.map((m) => (
-                <View key={m.key} style={[styles.stat, styles.statHalf, { gap: 2 }]}>
-                  <Text style={styles.statL} numberOfLines={1}>
-                    {m.value.l}
-                  </Text>
-                  <Text style={[styles.statV, { fontSize: square ? 24 : 30 }]} numberOfLines={1} adjustsFontSizeToFit>
-                    {m.value.v}
-                  </Text>
-                </View>
-              ))}
+              {p.metrics.map((m) => {
+                const x = namedMetric(m.key, m.value);
+                return (
+                  <View key={m.key} style={[styles.stat, styles.statHalf, { gap: 2 }]}>
+                    <Text style={styles.statL} numberOfLines={1}>
+                      {x.l}
+                    </Text>
+                    <Text style={[styles.statV, { fontSize: square ? 24 : 30 }]} numberOfLines={1} adjustsFontSizeToFit>
+                      {x.v}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           </View>
           {brand}
@@ -163,7 +166,7 @@ export function WorkoutCard(p: WorkoutCardProps) {
           <Text style={[styles.kicker, { color: '#ffffff', marginTop: 4 }]} numberOfLines={1}>
             {p.title.toUpperCase()} · {p.dateText}
           </Text>
-          {[...(p.distance ? [{ k: 'distance', l: 'Distance', v: `${p.distance.v} ${p.distance.u}` }] : []), ...p.metrics.map((m) => ({ k: m.key, l: m.value.l, v: m.value.v }))].map((x) => (
+          {[...(p.distance ? [{ k: 'distance', l: 'Distance', v: `${p.distance.v} ${p.distance.u}` }] : []), ...p.metrics.map((m) => ({ k: m.key, ...namedMetric(m.key, m.value) }))].map((x) => (
             <View key={x.k} style={styles.listRow}>
               <Text style={styles.listL}>{x.l}</Text>
               <Text style={styles.listV} numberOfLines={1}>
