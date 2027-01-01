@@ -19,6 +19,9 @@ import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from './shareImage';
 // with Share to open the phone's share sheet. Your hound and your friend
 // code (the "challenge me" link) are read when it opens; without them the
 // card still works, with the Hound logo and the website instead.
+// As wide as the phone allows: sized to what was in it, the sheet came out too
+// narrow for the pictures' row (Steve's phone, Jan 2027).
+const SHEET_MAX = 400;
 const FOOTER_KEY = 'hound:share-footer';
 
 // extra: rows under the picture's row that change what's on the card (the Move
@@ -36,7 +39,7 @@ export function ShareSheet({
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const cardRef = useRef<View>(null);
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
@@ -105,7 +108,7 @@ export function ShareSheet({
       <View style={styles.backdrop}>
         {/* Behind the sheet, so a tap outside closes it without stealing the sheet's scrolling. */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { width: Math.min(width - 40, SHEET_MAX) }]}>
           {coded ? (
           <View style={{ alignSelf: 'stretch' }}>
             <SegmentedControl
