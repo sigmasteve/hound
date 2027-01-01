@@ -5,10 +5,13 @@ import { Text } from './Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import {
+  getExtendedChangesOverview,
   getExtendedMarksOverview,
   getExtendedOverview,
   setExtendedConfig,
+  setExtendedFiveM,
   setExtendedMarks,
+  type ExtendedChangesOverview,
   type ExtendedMarksOverview,
   type ExtendedOverview,
 } from '../challenges/extendedApi';
@@ -27,9 +30,12 @@ export function ExtendedAdminCard({ onLoaded }: { onLoaded?: (o: ExtendedOvervie
   const [o, setO] = useState<ExtendedOverview | null | undefined>(undefined);
   // 0538: the badges on the way.
   const [m, setM] = useState<ExtendedMarksOverview | null>(null);
+  // 0544: raised / adjusted goals and the 5 million choice.
+  const [ch, setCh] = useState<ExtendedChangesOverview | null>(null);
   useFocusEffect(
     useCallback(() => {
       getExtendedMarksOverview().then(setM);
+      getExtendedChangesOverview().then(setCh);
       getExtendedOverview().then((d) => {
         setO(d);
         if (d) onLoaded?.(d);
@@ -105,6 +111,20 @@ export function ExtendedAdminCard({ onLoaded }: { onLoaded?: (o: ExtendedOvervie
           </Text>
           {sw('Badges and Bones for marks', m.on, (v) => {
             setExtendedMarks({ on: v }).then((d) => d && setM(d)).catch((e) => Alert.alert('That didn’t save', (e as Error).message));
+          })}
+        </View>
+      )}
+      {ch && (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.sub}>Goal changes in Move points years</Text>
+          <View style={styles.grid}>
+            {stat('raised their goal', ch.raised)}
+            {stat('adjusted down', ch.adjusted)}
+            {stat('on 5M', ch.fiveMPicked)}
+          </View>
+          <Text style={styles.note}>A raise shows an arrow and a cheer to everyone; a lower goal only a small pencil, with no numbers.</Text>
+          {sw('Offer 5 million as a goal', ch.fiveM, (v) => {
+            setExtendedFiveM(v).then((d) => d && setCh(d)).catch((e) => Alert.alert('That didn’t save', (e as Error).message));
           })}
         </View>
       )}

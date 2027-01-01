@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { ShareSheet } from '../share/ShareSheet';
 import type { ShareContent } from '../share/ShareCard';
 import Svg, { Circle } from 'react-native-svg';
-import { CheckCircleIcon, MedalIcon, TrophyIcon } from 'phosphor-react-native';
+import { ArrowUpIcon, CheckCircleIcon, MedalIcon, PencilSimpleIcon, TrophyIcon } from 'phosphor-react-native';
 import { Text } from './Text';
 import { Card } from './Card';
 import { AroundYou, RulesFold } from './picture/PictureFirst';
@@ -18,7 +18,6 @@ import {
   daysBetween,
   dayKey,
   finishDayAtPace,
-  EXT_POINT_GOALS,
   ladderMarks,
   getExtendedState,
   monthsOf,
@@ -132,9 +131,22 @@ export function ExtendedDistanceCard({
     const good = r.done || r.total >= r.pace;
     const row = (
       <View style={styles.person}>
-        <Text style={[styles.name, r.me && { color: colors.accentActive }]} numberOfLines={1}>
-          {r.me ? 'You' : r.name}
-        </Text>
+        <View style={styles.nameCell}>
+          <Text style={[styles.nameText, r.me && { color: colors.accentActive }]} numberOfLines={1}>
+            {r.me ? 'You' : r.name}
+          </Text>
+          {/* 0544: a raise is bright for everyone; a lowered goal only a
+              small, quiet pencil (Steve: "not to stigmatize"). */}
+          {s.changes[r.userId]?.dir === 'up' ? (
+            <View style={[styles.upMark, { backgroundColor: withAlpha(colors.green, 0.18) }]} accessibilityLabel="Raised their goal">
+              <ArrowUpIcon size={11} color={colors.green} weight="bold" />
+            </View>
+          ) : s.changes[r.userId]?.dir === 'adjusted' ? (
+            <View accessibilityLabel="Adjusted their goal">
+              <PencilSimpleIcon size={11} color={withAlpha(colors.text, 0.4)} />
+            </View>
+          ) : null}
+        </View>
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${p * 100}%`, backgroundColor: good ? colors.green : colors.accent }]} />
           {!r.done && <View style={[styles.tick, { left: `${tick * 100}%`, backgroundColor: colors.text }]} />}
@@ -203,7 +215,8 @@ export function ExtendedDistanceCard({
   // The goal you picked, for the whole challenge (a late joiner's is scaled).
   const share = s.myFirst ? (daysBetween(s.myFirst, s.lastDay) + 1) / Math.max(1, s.days) : 1;
   const pickedFull = s.myGoal ? s.myGoal / Math.max(0.0001, share) : s.goal;
-  const picked = EXT_POINT_GOALS.reduce((a, g) => (Math.abs(g - pickedFull) < Math.abs(a - pickedFull) ? g : a), EXT_POINT_GOALS[0]);
+  const choices = s.goalChoices;
+  const picked = choices.reduce((a, g) => (Math.abs(g - pickedFull) < Math.abs(a - pickedFull) ? g : a), choices[0]);
   const myDays = s.myFirst ? daysBetween(s.myFirst, s.lastDay) + 1 : s.days;
   const lastLabel = dayDate(s.lastDay).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -357,7 +370,7 @@ export function ExtendedDistanceCard({
       )}
 
       {pts && !s.joined && canJoin && !s.ended && (() => {
-        const chosen = want ?? (EXT_POINT_GOALS.includes(s.goal) ? s.goal : EXT_POINT_GOALS[1]);
+        const chosen = want ?? (choices.includes(s.goal) ? s.goal : choices[1]);
         return (
           <View style={styles.pick}>
             <Text style={styles.pickTitle}>Pick your goal for {dayDate(s.startDay).getFullYear()}</Text>
@@ -365,7 +378,7 @@ export function ExtendedDistanceCard({
               {s.counts === 'move' ? 'Steps and every workout count. ' : 'Your steps count. '}Pick in your first week; then it's set for a month, and you can change it after that.
             </Text>
             <View style={styles.pickList}>
-              {EXT_POINT_GOALS.map((g) => (
+              {choices.map((g) => (
                 <GoalRow
                   key={g}
                   styles={styles}
@@ -411,7 +424,7 @@ export function ExtendedDistanceCard({
             )}
           </View>
           <View style={styles.pickList}>
-            {EXT_POINT_GOALS.map((g) => {
+            {choices.map((g) => {
               const mine = Math.round(g * share);
               return (
                 <GoalRow
@@ -451,6 +464,11 @@ export function ExtendedDistanceCard({
             <Text style={styles.goalLineText}>
               Your goal <Text style={styles.goalLineBold}>{shortPoints(goal)}</Text> · {moveTime(goal / Math.max(1, myDays))} a day
             </Text>
+            {s.myChange?.prevFull != null && (
+              <Text style={styles.small}>
+                {s.myChange.dir === 'up' ? 'Raised' : 'Adjusted'} from {shortPoints(s.myChange.prevFull)}
+              </Text>
+            )}
             {s.canPick && s.pickPhase === 'start' && s.pickUntil && (
               <Text style={styles.small}>You can change it until {dayDate(s.pickUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
             )}
@@ -482,6 +500,15 @@ export function ExtendedDistanceCard({
       {s.board.length > 0 && (
         <View style={{ gap: 6 }}>
           <Text style={styles.label}>LEADERBOARD · TO EACH ONE’S GOAL</Text>
+          {s.cheers.slice(0, 2).map((c) => (
+            <View key={c.userId} style={[styles.cheer, { backgroundColor: withAlpha(colors.green, 0.12) }]}>
+              <ArrowUpIcon size={14} color={colors.green} weight="bold" />
+              <Text style={styles.cheerText} numberOfLines={1}>
+                <Text style={{ fontFamily: font.headingSemibold }}>{c.name === 'You' ? 'You' : c.name}</Text> raised the goal to{' '}
+                {shortPoints(c.full)} 🎉
+              </Text>
+            </View>
+          ))}
           {seeAll && (
             <View style={styles.scopes}>
               {scopes.map((sc) => (
@@ -852,7 +879,11 @@ function makeStyles(colors: Palette) {
     pickBig: { fontSize: 16, fontFamily: font.headingSemibold, color: colors.text },
     pickSmall: { fontSize: 10.5, color: withAlpha(colors.text, 0.6) },
     person: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    name: { width: '32%', fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    nameCell: { width: '32%', flexDirection: 'row', alignItems: 'center', gap: 4 },
+    nameText: { flexShrink: 1, fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
+    upMark: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    cheer: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10 },
+    cheerText: { flex: 1, fontSize: 13, color: colors.text },
     track: { flex: 1, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08) },
     fill: { height: '100%', borderRadius: 4 },
     tick: { position: 'absolute', top: -3, width: 2, height: 13, borderRadius: 1, marginLeft: -1 },

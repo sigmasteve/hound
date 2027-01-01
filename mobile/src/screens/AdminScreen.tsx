@@ -249,6 +249,7 @@ import { todayGamesSummary } from '../home/todayGames';
 import { moveRankSummary } from '../rank/moveRankApi';
 import { whereSummary } from '../admin/whereOverview';
 import { PowerUsersPanel } from '../components/PowerUsersPanel';
+import { GlobalPrizesPanel } from '../components/GlobalPrizesPanel';
 import { GlobalMembersPanel } from '../components/GlobalMembersPanel';
 import { AnnounceGlobalPanel, announceLine } from '../components/AnnounceGlobalPanel';
 import { PowerUsersAdminCard } from '../components/PowerUsersAdminCard';
@@ -1089,6 +1090,7 @@ export function AdminScreen({
   // Its sponsor (0111_sponsored_challenges.sql), edited in place: one
   // challenge at a time. A blank name takes the sponsor off.
   const [sponsorFor, setSponsorFor] = useState<string | null>(null);
+  const [prizesFor, setPrizesFor] = useState<string | null>(null);
   // The Global challenge whose members list is open (0296).
   const [membersFor, setMembersFor] = useState<string | null>(null);
   // The Global challenge whose Add power users panel is open (0288).
@@ -1251,6 +1253,7 @@ export function AdminScreen({
     setAnnounceFor(null);
     setPowerFor(null);
     setSponsorFor(null);
+    setPrizesFor(null);
   };
 
   const renderGlobal = (c: GlobalChallenge) => {
@@ -1387,6 +1390,25 @@ export function AdminScreen({
                   />
                 </View>
               </View>
+            )}
+            {!ended &&
+              !c.perPerson &&
+              globalAction(
+                'prizes',
+                'Prizes',
+                c.prizes && c.prizes.some((n) => n > 0) ? c.prizes.map((n) => n.toLocaleString()).join(' / ') + ' Bones' : 'None · set Bones for 1st, 2nd and 3rd',
+                () => setPrizesFor(prizesFor === c.id ? null : c.id),
+              )}
+            {prizesFor === c.id && !ended && (
+              <GlobalPrizesPanel
+                challengeId={c.id}
+                prizes={c.prizes}
+                onCancel={() => setPrizesFor(null)}
+                onSaved={() => {
+                  setPrizesFor(null);
+                  loadGlobal();
+                }}
+              />
             )}
             {c.sponsor?.sponsorId &&
               globalAction('report', `${c.sponsor.name}’s report`, c.sponsor.url ? sponsorClicksLine(sponsorClicks.get(c.id)) : null, () =>
