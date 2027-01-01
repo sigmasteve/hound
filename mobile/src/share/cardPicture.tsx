@@ -36,6 +36,7 @@ export type CardPicture = 'stats' | 'yard3d' | 'yard2d' | 'hound' | 'hound3d' | 
 const HOUND_PICTURES: CardPicture[] = ['yard3d', 'yard2d', 'hound', 'hound3d'];
 export const PIC_W = 304;
 export const PIC_H = 190;
+const PICS_GAP = 8;
 
 // The 3D stills, loaded only on a 3D build (three is a lazy require).
 let Still3D: React.ComponentType<YardStill3DProps> | null = null;
@@ -119,6 +120,9 @@ export function useCardPicture({
   const [pic, setPic] = useState<CardPicture | null>(null);
   // The yard and garden reads answered (either way), so a still has your house.
   const [tried, setTried] = useState(0);
+  // The row's real width: five tiles at thumbW don't fit a narrow sheet, and a
+  // fixed size drew them over each other (Steve's phone, Jan 2027).
+  const [rowW, setRowW] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -190,16 +194,22 @@ export function useCardPicture({
       </View>
     ) : null;
 
+  // Never wider than its share of the row.
+  const tileW = rowW > 0 ? Math.min(thumbW, Math.floor((rowW - PICS_GAP * (offered.length - 1)) / offered.length)) : 0;
+
   const picker =
     offered.length > 1 ? (
       <View style={{ alignSelf: 'stretch', gap: 6 }}>
         <Text style={[styles.label, { color: withAlpha(tint.text, 0.62) }]}>Picture</Text>
-        <View style={styles.pics}>
-          {offered.map((k) => {
+        <View style={styles.pics} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
+          {(tileW > 0 ? offered : []).map((k) => {
             const on = k === shown;
             const r3 = ready(k);
             const name =
               k === 'stats' ? 'Stats' : k === 'card' ? 'Picture' : k === 'yard3d' ? 'Yard 3D' : k === 'yard2d' ? 'Yard' : k === 'hound' ? (kennel?.name ?? 'Hound') : `${kennel?.name ?? 'Hound'} 3D`;
+            // The 3D ones say so on the picture, so the name under it has the tile's width.
+            const is3d = k === 'yard3d' || k === 'hound3d';
+            const short = is3d ? name.slice(0, -3) : name;
             return (
               <Pressable
                 key={k}
@@ -213,7 +223,7 @@ export function useCardPicture({
                 <View
                   style={[
                     styles.thumb,
-                    { width: thumbW, height: thumbH, borderColor: withAlpha(tint.text, 0.18), backgroundColor: withAlpha(tint.text, 0.04) },
+                    { width: tileW, height: thumbH, borderColor: withAlpha(tint.text, 0.18), backgroundColor: withAlpha(tint.text, 0.04) },
                     on && { borderWidth: 2, borderColor: tint.accent, backgroundColor: withAlpha(tint.accent, 0.18) },
                   ]}
                 >
@@ -224,20 +234,25 @@ export function useCardPicture({
                   ) : k === 'card' ? (
                     <ImageSquareIcon size={Math.round(thumbH * 0.55)} color={on ? tint.text : withAlpha(tint.text, 0.7)} />
                   ) : k === 'yard2d' ? (
-                    yard2d(thumbW, thumbH)
+                    yard2d(tileW, thumbH)
                   ) : k === 'hound' ? (
                     kennel ? (
                       <Hound2D k={kennel} size={Math.round(thumbH * 0.75)} />
                     ) : null
                   ) : (
-                    <Image source={{ uri: stills[k]! }} style={{ width: thumbW, height: thumbH }} />
+                    <Image source={{ uri: stills[k]! }} style={{ width: tileW, height: thumbH }} />
                   )}
+                  {is3d ? (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>3D</Text>
+                    </View>
+                  ) : null}
                 </View>
                 <Text
                   style={[styles.picName, { color: on ? tint.text : withAlpha(tint.text, 0.6) }, on && { fontFamily: font.headingSemibold }]}
                   numberOfLines={1}
                 >
-                  {name}
+                  {short}
                 </Text>
               </Pressable>
             );
@@ -253,8 +268,8 @@ const styles = StyleSheet.create({
   pic: { width: PIC_W, height: PIC_H, borderRadius: 16 },
   offstage: { position: 'absolute', left: 0, top: 0, opacity: 0 },
   label: { fontSize: 12.5 },
-  pics: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
-  picOpt: { flex: 1, alignItems: 'center', gap: 4 },
+  pics: { flexDirection: 'row', gap: PICS_GAP, alignSelf: 'stretch' },
+  picOpt: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 },
   thumb: {
     borderRadius: 10,
     borderWidth: 1,
@@ -262,6 +277,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  badge: { position: 'absolute', right: 3, bottom: 3, borderRadius: 5, paddingHorizontal: 4, backgroundColor: 'rgba(22,24,38,0.78)' },
+  badgeText: { fontFamily: font.headingSemibold, fontSize: 9, lineHeight: 13, color: '#ffffff' },
   picName: { fontFamily: font.body, fontSize: 12 },
   statsThumb: { fontFamily: font.headingSemibold, letterSpacing: -0.5 },
 });
