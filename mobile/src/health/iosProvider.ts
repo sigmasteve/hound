@@ -621,22 +621,21 @@ export const iosHealthProvider: HealthProvider = {
     // (or `minutes`) anchored at `start`, so a watch and a phone counting
     // the same steps are counted once.
     const date = { startDate: start, endDate: end };
-    let filter: Parameters<typeof queryQuantitySamples>[1]['filter'] = { date };
-    // A workout's minutes leave out sources that write long records (a
-    // WHOOP's day of steps), which would otherwise replace the watch's
-    // minutes with a few steps each (minuteSources.ts).
-    if (opts?.minuteSources) {
-      const pick = await stepMinuteSources(start, end);
-      if (pick.mode === 'none') return [];
-      if (pick.mode === 'some') filter = { date, sources: pick.sources };
-    }
-    const buckets = await orDefault(
+    const read = (filter: Parameters<typeof queryQuantitySamples>[1]['filter']) =>
       queryStatisticsCollectionForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], start, { minute: minutes }, {
         filter,
         unit: 'count',
-      }),
-      [],
-    );
+      });
+    // A workout's minutes leave out sources that write long records (a
+    // WHOOP's day of steps), which would otherwise replace the watch's
+    // minutes with a few steps each (minuteSources.ts). If that read fails,
+    // every source is read, as before.
+    let buckets: Awaited<ReturnType<typeof read>> | null = null;
+    if (opts?.minuteSources) {
+      const pick = await stepMinuteSources(start, end);
+      if (pick.mode === 'some') buckets = await read({ date, sources: pick.sources }).catch(() => null);
+    }
+    if (buckets === null) buckets = await orDefault(read({ date }), []);
     const out: StepBucket[] = [];
     for (const b of buckets) {
       if (!b.startDate || b.startDate.getTime() < start.getTime()) continue;
@@ -848,7 +847,7 @@ type SourceProxies = NonNullable<NonNullable<Parameters<typeof queryQuantitySamp
 async function stepMinuteSources(
   start: Date,
   end: Date,
-): Promise<{ mode: 'all' } | { mode: 'some'; sources: SourceProxies } | { mode: 'none' }> {
+): Promise<{ mode: 'all' } | { mode: 'some'; sources: SourceProxies }> {
   try {
     const filter = { date: { startDate: start, endDate: end } };
     const [samples, sources] = await Promise.all([
@@ -859,7 +858,7 @@ async function stepMinuteSources(
       samples.map((x) => ({ start: x.startDate.getTime(), end: x.endDate.getTime(), bundle: x.sourceRevision?.source?.bundleIdentifier ?? '' })),
       sources.map((x) => x.bundleIdentifier),
     );
-    if (pick.mode !== 'some') return pick;
+    if (pick.mode !== 'some') return { mode: 'all' };
     const keep = new Set(pick.bundles);
     const kept = sources.filter((x) => keep.has(x.bundleIdentifier));
     return kept.length > 0 ? { mode: 'some', sources: kept } : { mode: 'all' };

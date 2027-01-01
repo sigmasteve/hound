@@ -14,8 +14,13 @@
 // record's whole count is still in the day, it just can't say which minute.
 //   'all':  no long records in the window, read as before
 //   'some': read only these sources (by bundle id)
-//   'none': every source here writes long records, so no minute can be
-//           placed: the minutes are scored by heart rate or the flat rate
+//   'none': every source here writes long records: read as before (their
+//           few steps a minute are under the walking line, so the minutes
+//           go by heart rate or the flat rate, as they always have)
+//
+// Apple's own sources (the watch, the phone, steps typed into the Health
+// app, all com.apple.health...) are never left out, however long a record:
+// losing them would be worse than the bug.
 
 // A record longer than this can't say which minute its steps were in. A
 // watch or phone writes records of a few minutes at most.
@@ -27,12 +32,16 @@ export interface StepRecord {
   bundle: string;
 }
 
+export function isAppleSource(bundle: string): boolean {
+  return /^com\.apple\.health/i.test(bundle);
+}
+
 export type MinuteSources = { mode: 'all' } | { mode: 'some'; bundles: string[] } | { mode: 'none' };
 
 export function minuteSources(records: StepRecord[], allBundles: string[]): MinuteSources {
   const long = new Set<string>();
   for (const r of records) {
-    if (r.bundle && r.end - r.start > LONG_RECORD_MIN * 60_000) long.add(r.bundle);
+    if (r.bundle && !isAppleSource(r.bundle) && r.end - r.start > LONG_RECORD_MIN * 60_000) long.add(r.bundle);
   }
   if (long.size === 0) return { mode: 'all' };
   // Every source that wrote steps here, whether or not a record of theirs

@@ -38,6 +38,14 @@ test('a short record from the same source as a long one still leaves it out', ()
   assert.deepEqual(minuteSources(recs, [WATCH, WHOOP]), { mode: 'some', bundles: [WATCH] });
 });
 
+test("Apple's own sources are never left out, however long a record", () => {
+  const typed = { start: min(-600), end: min(840), bundle: 'com.apple.Health' };
+  const longWatch = { start: min(0), end: min(60), bundle: WATCH };
+  assert.deepEqual(minuteSources([typed, longWatch], ['com.apple.Health', WATCH]), { mode: 'all' });
+  const day = { start: min(-600), end: min(840), bundle: WHOOP };
+  assert.deepEqual(minuteSources([typed, day, ...watch], ['com.apple.Health', WATCH, WHOOP]), { mode: 'some', bundles: ['com.apple.Health', WATCH].sort() });
+});
+
 test('a 30-minute record is not long', () => {
   assert.deepEqual(minuteSources([{ start: min(0), end: min(30), bundle: PHONE }], [PHONE]), { mode: 'all' });
 });
