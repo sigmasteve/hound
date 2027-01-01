@@ -21,7 +21,19 @@ import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from './shareImage';
 // card still works, with the Hound logo and the website instead.
 const FOOTER_KEY = 'hound:share-footer';
 
-export function ShareSheet({ content, onClose, onShared }: { content: ShareContent; onClose: () => void; onShared?: () => void }) {
+// extra: rows under the picture's row that change what's on the card (the Move
+// card's health switches). onShared hears which picture went out.
+export function ShareSheet({
+  content,
+  onClose,
+  onShared,
+  extra,
+}: {
+  content: ShareContent;
+  onClose: () => void;
+  onShared?: (picture: string) => void;
+  extra?: React.ReactNode;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { height } = useWindowDimensions();
@@ -69,7 +81,7 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
   const coded = hasCode(content);
   // The card is always laid out full size (that's what gets saved) and
   // shrunk to fit here, a little smaller with the picture's row under it.
-  const scale = Math.min(1, (height * (withPicture ? 0.48 : 0.56)) / CARD_HEIGHT, 300 / CARD_WIDTH);
+  const scale = Math.min(1, (height * (extra ? 0.42 : withPicture ? 0.48 : 0.56)) / CARD_HEIGHT, 300 / CARD_WIDTH);
   const pick = (v: string) => {
     const f = v === 'stores' ? 'stores' : 'qr';
     setFooter(f);
@@ -80,7 +92,7 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
     setSharing(true);
     try {
       await shareCardImage(cardRef, shareText(content, inviteUrl));
-      onShared?.();
+      onShared?.(picture.shown);
     } catch (e) {
       Alert.alert("Couldn't share", e instanceof Error ? e.message : 'Try again.');
     } finally {
@@ -128,6 +140,7 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
           </View>
           {withPicture ? picture.picker : null}
           {houndPicture ? picture.offstage : null}
+          {extra}
           <Text style={styles.note}>Only your own numbers are on it.</Text>
           <View style={styles.buttons}>
             <Button label="Cancel" variant="ghost" onPress={onClose} />

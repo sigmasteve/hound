@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon, MoonStarsIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, ShareNetworkIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon, MoonStarsIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -44,6 +44,8 @@ import { raceTitle, todayTraining } from '../train/trainView';
 import { getMyRecordings, getPastRecordings, type Recording } from '../record/recordApi';
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
 import { WorkoutShareSheet } from '../workoutShare/WorkoutShareSheet';
+import { MoveShareSheet } from './MoveShareSheet';
+import type { MoveShareWorkout } from '../share/ShareCard';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { fmtDist } from '../units/distance';
 
@@ -166,6 +168,7 @@ export function MoveScreen({
   // Your hound, to stand at the end of a recorded route; and a share open.
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [sharing, setSharing] = useState<Recording | null>(null);
+  const [sharingDay, setSharingDay] = useState(false);
   // Whether there's any recording at all, for Your walks & rides.
   const [hasPast, setHasPast] = useState(false);
   // The race plan, if any (0404): its week on the Train row.
@@ -346,6 +349,28 @@ export function MoveScreen({
     { label: 'Other activity', pts: otherPts, color: colors.amber },
   ].filter((p) => p.pts > 0);
   const g = me?.strength;
+  // Today's workouts for the share card (MV6-MV7): the recordings and the rest,
+  // each counted once (a 'dup' is another app's copy of a session that counts).
+  const shareWorkouts: MoveShareWorkout[] = [
+    ...recordings.map((r) => ({ name: RECORDING_NAME[r.kind], minutes: r.minutes, pts: r.pts, app: null, steps: r.kind !== 'ride', strength: false })),
+    ...items
+      .filter((i) => i.kind !== 'dup' && i.kind !== 'covered' && i.activity !== 'steps')
+      .map((i) => ({
+        name: i.ref
+          ? (routineById(i.ref)?.name ?? TEMPLATES.find((t) => t.id === i.ref)?.name ?? ACTIVITY_LABEL[i.activity] ?? i.name)
+          : i.kind === 'device'
+            ? i.name
+            : (ACTIVITY_LABEL[i.activity] ?? i.name),
+        minutes: i.minutes,
+        pts: i.pts,
+        app: i.kind === 'device' ? i.app : null,
+        steps: false,
+        strength: isStrength(i.activity),
+      })),
+    ...items
+      .filter((i) => i.kind !== 'dup' && i.kind !== 'covered' && i.activity === 'steps')
+      .map((i) => ({ name: i.name || 'Walk', minutes: i.minutes, pts: i.pts, app: i.kind === 'device' ? i.app : null, steps: true, strength: false })),
+  ];
 
   return (
     <SafeAreaView style={styles.root} edges={embedded ? [] : ['top', 'bottom']}>
@@ -427,9 +452,18 @@ export function MoveScreen({
                   </Text>
                 )}
               </View>
-              <Text style={styles.big}>
-                {fmtPts(total)} <Text style={styles.bigUnit}>Move points</Text>
-              </Text>
+              <View style={styles.bigRow}>
+                <Text style={[styles.big, { flex: 1 }]}>
+                  {fmtPts(total)} <Text style={styles.bigUnit}>Move points</Text>
+                </Text>
+                {/* Share today (MV1): only once today has something to show. */}
+                {total > 0 && (
+                  <Pressable onPress={() => setSharingDay(true)} style={styles.sharePill} accessibilityRole="button" accessibilityLabel="Share today's Move points">
+                    <ShareNetworkIcon size={15} color={colors.accentActive} weight="bold" />
+                    <Text style={styles.shareText}>Share</Text>
+                  </Pressable>
+                )}
+              </View>
               {total > 0 && (
                 <>
                   <View style={styles.stack}>
@@ -888,6 +922,16 @@ export function MoveScreen({
         }}
       />
       {sharing && <WorkoutShareSheet recording={sharing} onClose={() => setSharing(null)} />}
+      {sharingDay && (
+        <MoveShareSheet
+          total={total}
+          parts={parts}
+          workouts={shareWorkouts}
+          strength={g ? { done: g.thisWeek, target: g.target } : null}
+          resting={resting?.bpm ?? null}
+          onClose={() => setSharingDay(false)}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -914,6 +958,18 @@ function makeStyles(colors: Palette) {
     label: { fontSize: 11, letterSpacing: 0.7, color: withAlpha(colors.text, 0.55), fontFamily: font.headingSemibold },
     big: { fontSize: 34, lineHeight: 40, fontFamily: font.headingSemibold, color: colors.text, fontVariant: ['tabular-nums'] },
     bigUnit: { fontSize: 14, fontFamily: font.body, color: withAlpha(colors.text, 0.6) },
+    bigRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    sharePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 36,
+      paddingHorizontal: 12,
+      borderRadius: 18,
+      borderWidth: 1.5,
+      borderColor: colors.accentActive,
+    },
+    shareText: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.accentActive },
     stack: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: withAlpha(colors.text, 0.06), gap: 2 },
     key: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     keyItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
