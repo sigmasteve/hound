@@ -23,7 +23,6 @@ export function buildMoveCard(p: {
   total: number;
   parts: { label: string; pts: number; color: string }[];
   workouts: MoveShareWorkout[];
-  strength: { done: number; target: number } | null;
   resting: number | null;
   breathless: number | null;
 }): MoveCard {

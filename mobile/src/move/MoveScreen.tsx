@@ -45,6 +45,8 @@ import { getMyRecordings, getPastRecordings, type Recording } from '../record/re
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
 import { WorkoutShareSheet } from '../workoutShare/WorkoutShareSheet';
 import { MoveShareSheet } from './MoveShareSheet';
+import { WhatWasThisSheet } from './WhatWasThisSheet';
+import { askWhatItWas, saidName } from './workoutLabels';
 import type { MoveShareWorkout } from '../share/ShareCard';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { fmtDist } from '../units/distance';
@@ -169,6 +171,8 @@ export function MoveScreen({
   const [kennel, setKennel] = useState<Kennel | null>(null);
   const [sharing, setSharing] = useState<Recording | null>(null);
   const [sharingDay, setSharingDay] = useState(false);
+  // The Other you're saying what it was (0547).
+  const [naming, setNaming] = useState<MoveItem | null>(null);
   // Whether there's any recording at all, for Your walks & rides.
   const [hasPast, setHasPast] = useState(false);
   // The race plan, if any (0404): its week on the Train row.
@@ -359,7 +363,7 @@ export function MoveScreen({
         name: i.ref
           ? (routineById(i.ref)?.name ?? TEMPLATES.find((t) => t.id === i.ref)?.name ?? ACTIVITY_LABEL[i.activity] ?? i.name)
           : i.kind === 'device'
-            ? i.name
+            ? saidName(i)
             : (ACTIVITY_LABEL[i.activity] ?? i.name),
         minutes: i.minutes,
         pts: i.pts,
@@ -550,7 +554,7 @@ export function MoveScreen({
                 const title = i.ref
                   ? (routineById(i.ref)?.name ?? TEMPLATES.find((t) => t.id === i.ref)?.name ?? ACTIVITY_LABEL[i.activity])
                   : fromHealth
-                    ? i.name
+                    ? saidName(i)
                     : (ACTIVITY_LABEL[i.activity] ?? i.name);
                 const how =
                   i.kind === 'dup'
@@ -562,7 +566,7 @@ export function MoveScreen({
                             : ''
                         }`
                       : fromHealth || i.kind === 'hand'
-                        ? `Scored as ${ACTIVITY_LABEL[i.activity] ?? 'Workout'}${i.steps > 0 ? ` · ${fmtPts(i.steps)} steps already counted` : ''}`
+                        ? `Scored as ${(i.labelKind ? null : ACTIVITY_LABEL[i.activity]) ?? 'Workout'}${i.steps > 0 ? ` · ${fmtPts(i.steps)} steps already counted` : ''}`
                         : null;
                 return (
                   <View key={i.sourceId} style={[styles.row, i.kind === 'dup' && { opacity: 0.55 }]}>
@@ -583,6 +587,19 @@ export function MoveScreen({
                         <Text style={styles.small} numberOfLines={2}>
                           {how}
                         </Text>
+                      )}
+                      {/* Health sent it as "Other": ask once, and a small Edit after (0547). */}
+                      {askWhatItWas(i) ? (
+                        <Pressable onPress={() => setNaming(i)} hitSlop={6} style={styles.askPill} accessibilityRole="button" accessibilityLabel={`What was this? ${i.name}, ${i.minutes} minutes`}>
+                          <Text style={styles.shareText}>What was this? ›</Text>
+                        </Pressable>
+                      ) : (
+                        (i.label || i.labelKind) &&
+                        i.canLabel && (
+                          <Pressable onPress={() => setNaming(i)} hitSlop={8} style={{ alignSelf: 'flex-start' }} accessibilityRole="button" accessibilityLabel={`Change what ${title} was`}>
+                            <Text style={[styles.small, { color: colors.accentActive }]}>Edit</Text>
+                          </Pressable>
+                        )
                       )}
                     </View>
                     <Text style={styles.pts}>{fmtPts(i.pts)}</Text>
@@ -922,12 +939,12 @@ export function MoveScreen({
         }}
       />
       {sharing && <WorkoutShareSheet recording={sharing} onClose={() => setSharing(null)} />}
+      {naming && <WhatWasThisSheet item={naming} recent={me?.labels ?? []} onClose={() => setNaming(null)} onSaved={load} />}
       {sharingDay && (
         <MoveShareSheet
           total={total}
           parts={parts}
           workouts={shareWorkouts}
-          strength={g ? { done: g.thisWeek, target: g.target } : null}
           resting={resting?.bpm ?? null}
           onClose={() => setSharingDay(false)}
         />
@@ -968,6 +985,15 @@ function makeStyles(colors: Palette) {
       borderRadius: 18,
       borderWidth: 1.5,
       borderColor: colors.accentActive,
+    },
+    askPill: {
+      alignSelf: 'flex-start',
+      marginTop: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: withAlpha(colors.accent, 0.5),
+      paddingVertical: 5,
+      paddingHorizontal: 12,
     },
     shareText: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.accentActive },
     stack: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: withAlpha(colors.text, 0.06), gap: 2 },

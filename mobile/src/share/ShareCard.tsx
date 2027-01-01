@@ -98,15 +98,14 @@ export type ShareContent =
   // Today on Move (Jan 2027; Steve: "a share card of today's Move screen,
   // with options to include resting heart rate and breathless minutes"; MV1-MV8
   // on the design canvas): the day's total (steps + Move points, Move's own
-  // number), its split, the workouts biggest first, this week's strength and,
-  // only when switched on in the sheet, resting heart rate and breathless minutes.
+  // number), its split, the workouts biggest first and, only
+  // when switched on in the sheet, resting heart rate and breathless minutes.
   | {
       kind: 'move';
       day: string;
       total: number;
       parts: { label: string; pts: number; color: string }[];
       workouts: MoveShareWorkout[];
-      strength: { done: number; target: number } | null;
       resting: number | null;
       breathless: number | null;
       line: string;
@@ -236,7 +235,7 @@ function plainText(content: Exclude<ShareContent, { kind: 'invite' } | { kind: '
 }
 
 // Up to three numbers under the Move card's total when it's drawn with your
-// hound: the health numbers switched on first, then the workouts and strength.
+// hound: the health numbers switched on first, then the workouts.
 export function moveStats(c: Extract<ShareContent, { kind: 'move' }>): ShareStat[] {
   const out: ShareStat[] = [];
   if (c.resting != null) out.push({ v: `${c.resting}`, l: 'Resting bpm' });
@@ -245,7 +244,6 @@ export function moveStats(c: Extract<ShareContent, { kind: 'move' }>): ShareStat
     const min = c.workouts.reduce((a, w) => a + w.minutes, 0);
     out.push({ v: `${min} min`, l: c.workouts.length === 1 ? c.workouts[0].name : `${c.workouts.length} workouts` });
   }
-  if (c.strength && c.strength.done > 0) out.push({ v: `${c.strength.done} of ${c.strength.target}`, l: 'Strength this week' });
   if (out.length < 3) {
     for (const p of c.parts) if (out.length < 3 && p.pts > 0) out.push({ v: p.pts.toLocaleString(), l: p.label });
   }
