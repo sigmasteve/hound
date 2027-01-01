@@ -50,6 +50,11 @@ export interface MoveItem {
   // minutes (their steps count) and the minutes scored by heart rate.
   // rest: the resting heart rate it was scored against (0398; null before).
   effort: { walk: number; hr: number; rest: number | null } | null;
+  // 0547: whether you can say what it was (it came with no type), the name you
+  // gave it and the kind you picked (workoutLabels.ts).
+  canLabel: boolean;
+  label: string | null;
+  labelKind: string | null;
 }
 
 export interface StrengthWeek {
@@ -71,6 +76,8 @@ export interface MyMove {
   handCapMin: number;
   handMin: number;
   items: MoveItem[];
+  // Names you've given an Other lately, to pick again (0547).
+  labels: { name: string; kind: string | null }[];
   strength: StrengthGoal;
 }
 
@@ -86,7 +93,7 @@ function strength(d: any): StrengthGoal {
 
 // Nothing yet: for opening Move offline with no copy kept (0271).
 export function emptyMove(): MyMove {
-  return { pts: 0, handCapMin: 120, handMin: 0, items: [], strength: { target: 2, thisWeek: 0, streak: 0, weeks: [], set: false } };
+  return { pts: 0, handCapMin: 120, handMin: 0, items: [], labels: [], strength: { target: 2, thisWeek: 0, streak: 0, weeks: [], set: false } };
 }
 
 // Null before 0270 is run.
@@ -115,7 +122,11 @@ export async function getMyMove(now = new Date()): Promise<MyMove | null> {
         reps: i.reps == null ? null : num(i.reps),
         steps: num(i.steps),
         effort: i.effort ? { walk: num(i.effort.walk), hr: num(i.effort.hr), rest: i.effort.rest == null ? null : num(i.effort.rest) || null } : null,
+        canLabel: !!i.can_label,
+        label: i.label ?? null,
+        labelKind: i.label_kind ?? null,
       })),
+      labels: (d?.labels ?? []).map((l: any) => ({ name: String(l.name), kind: l.kind ?? null })),
       strength: strength(d?.strength),
     };
   } catch (e) {

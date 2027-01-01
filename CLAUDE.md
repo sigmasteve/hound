@@ -3112,6 +3112,24 @@ and have today's heart rate), and both off every time the sheet opens
 offered and on, how many workouts); Admin → Fitness → Today's Move card
 (`MoveShareAdminCard`, `admin_move_share_overview`).
 
+What was this? (0547; Steve, Jan 1 2027, after 111 minutes of digging a bunker
+came from Apple Health as "Other": "Is there a way to select what other is? Type
+it in or select from a list"; he picked "No, build it as drawn" on whether the
+kind should change the points): a workout from Health with no type (named Other,
+Workout or Other Workout, `askWhatItWas`) has a "What was this?" pill on Move's
+list, opening `WhatWasThisSheet`: a name (40), a kind from Log an activity's list
+plus Cross training (`LABEL_KINDS`, the server's `workout_kind_activity`: change
+them together; no walk or run, whose miles and steps come from Health), or both,
+and names used before to tap again. The points never move: `move_day_items`
+scores by what Health sent and only lists it under the kind's activity, so it
+takes the kind's colour, its place in the strength / other split, the strength
+goal, a race plan's strength day and the games' strength perks. Kept in
+`workout_labels`, apart from `workout_history`, which every sync writes again. The
+name shows on Move and the share card, never to friends or on Admin. Admin →
+Fitness → Named workouts (`WorkoutLabelsAdminCard`,
+`admin_workout_labels_overview`). Anything new that asks whether a workout was
+strength reads `workout_activity_said`.
+
 ## Training for a race
 
 Race plans (0404; Steve, Dec 2026: "Let's workshop 'training for a race'

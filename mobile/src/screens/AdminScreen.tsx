@@ -72,6 +72,7 @@ import { BreathlessAdminCard } from '../components/BreathlessAdminCard';
 import { RecordRepsAdminCard } from '../components/RecordRepsAdminCard';
 import { WorkoutShareAdminCard, workoutShareSummary } from '../components/WorkoutShareAdminCard';
 import { MoveShareAdminCard, moveShareSummary } from '../components/MoveShareAdminCard';
+import { WorkoutLabelsAdminCard, workoutLabelsSummary } from '../components/WorkoutLabelsAdminCard';
 import { getWorkoutShareOverview } from '../workoutShare/workoutShareApi';
 import { StretchAdminCard, stretchAdminLine } from '../components/StretchAdminCard';
 import { BreatheAdminCard } from '../components/BreatheAdminCard';
@@ -577,6 +578,7 @@ export function AdminScreen({
   const [recordLine, setRecordLine] = useState<string | null>(null);
   const [shareLine, setShareLine] = useState<string | null>(null);
   const [moveShareLine, setMoveShareLine] = useState<string | null>(null);
+  const [workoutLabelsLine, setWorkoutLabelsLine] = useState<string | null>(null);
   const [stretchLine, setStretchLine] = useState<string | null>(null);
   const [breathLine, setBreathLine] = useState<string | null>(null);
   const [stillLine, setStillLine] = useState<string | null>(null);
@@ -2477,6 +2479,9 @@ export function AdminScreen({
                   </AdminFold>
                   <AdminFold title="Today's Move card" summary={moveShareLine ?? "Sharing the day from Move's Today card"} words="share card move points resting heart rate breathless">
                     <MoveShareAdminCard onLoaded={(d) => setMoveShareLine(moveShareSummary(d))} />
+                  </AdminFold>
+                  <AdminFold title="Named workouts" summary={workoutLabelsLine ?? 'What people say an Other from Health was'} words="other what was this name label kind apple health">
+                    <WorkoutLabelsAdminCard onLoaded={(d) => setWorkoutLabelsLine(workoutLabelsSummary(d))} />
                   </AdminFold>
                   <AdminFold title="Logged workouts" summary={workoutLogLine ?? 'Workouts logged by hand, for people without a watch'}>
                     <LoggedWorkoutsAdminCard onChanged={(o) => setWorkoutLogLine(workoutLogSummary(o))} />
