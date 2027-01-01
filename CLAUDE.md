@@ -2775,6 +2775,23 @@ before your usual start, only when the next fast reaches a stop that pays).
 `note_fasting_streak` counts the ladder, the pill, the nudge and the moment;
 Admin → Overview → Fitness → Fasting streaks (`admin_fasting_streak_overview`).
 
+## The Fasting page
+
+Streamlined (Steve, Jan 1 2027: "I want the Fasting to be more streamlined";
+FP1-FP5 on the design canvas, "Build as drawn"; the first of his "clean up many
+of the pages"). Start or the dial comes first: between fasts a ready card (the
+plan's ring, which opens the plan sheet, and "Stopped eating now · Change");
+while fasting "Started · Fix" is inside the dial. Then the streak as one line
+(`StreakLine` in `fasting/StreakLadder.tsx`: the days, the multiplier, a bar to
+the next stop, this fast's Bones; it opens the ladder, which has Share), then
+one "Fasting games" card (`FastingGamesStrip`: a tile a phase, tap to play,
+Fast Points and Boards in its header, locked previews before a first fast, and
+after a fast an orange "N to play · close at <time>" so the 12 hours aren't
+missed). Never "Fast games" (Steve: "Fast, again, talks about speed"). No plan
+chips on the page (the pinned Plan button is the one), rest days and who sees
+you in a sheet ("Rest days & who sees you fasting"), Breaking your fast's tips
+in a sheet, and Share this fast pinned beside Done.
+
 ## Fast together with a club
 
 A pack fast can be a club's (0507; Steve, Dec 2026: "I want to start a fast

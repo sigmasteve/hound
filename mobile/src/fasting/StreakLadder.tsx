@@ -194,8 +194,82 @@ export function FastBonesLine({ me, goalHours }: { me: MyFasting; goalHours: num
   );
 }
 
+// The streak in one line (Steve, Jan 2027, FP1-5 on the design canvas: the
+// ladder took a quarter of the Fasting page): the days and the multiplier, a
+// bar to the next stop with what it pays, and while you fast what this fast
+// pays. The whole ladder, its NEW stops and Share are in All (StreakLadderList).
+export function StreakLine({
+  me,
+  extra,
+  goalHours,
+  onAll,
+}: {
+  me: MyFasting;
+  extra: MyStreakExtra | null;
+  // On a fast now: this fast's Bones on the right.
+  goalHours?: number;
+  onAll: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const c = me.config;
+  const streak = me.numbers.streak;
+  const stops = streakStops(c, streak);
+  const next = nextStreakBonus(streak, c);
+  const mult = streakMult(streak, c);
+  const prev = [...stops].reverse().find((s) => s.day <= streak)?.day ?? 0;
+  const fill = next ? Math.max(0, Math.min(1, (streak - prev) / Math.max(1, next.at - prev))) : 1;
+  const left = next ? next.at - streak : 0;
+  let pay: number | null = null;
+  if (goalHours != null && !me.paidToday) {
+    const h = Math.min(Math.max(goalHours, 12), 20);
+    pay = multiplied(bonesForHours(h, c), mult);
+  }
+  return (
+    <Pressable
+      onPress={onAll}
+      style={[styles.card, styles.row, { gap: 10 }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${streak > 0 ? `${streak}-day streak` : 'No streak yet'}${next ? `. ${left} more days for ${next.bones} Bones` : ''}. See every milestone`}
+    >
+      <Text style={[{ fontSize: 22 }, streak === 0 && { opacity: 0.45 }]}>🔥</Text>
+      <View style={{ flex: 1, gap: 5 }}>
+        <View style={[styles.row, { justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }]}>
+          <Text style={styles.strong}>
+            {streak > 0 ? `${streak} ${streak === 1 ? 'day' : 'days'}` : 'Start a streak'}
+            {mult > 100 ? <Text style={[styles.strong, { color: colors.green }]}>{`  ${multText(mult)} Bones`}</Text> : null}
+          </Text>
+          {goalHours != null ? (
+            <Text style={styles.small}>
+              {pay != null ? 'This fast: ' : 'Today’s Bones '}
+              <Text style={[styles.strong, { color: colors.amber }]}>{pay != null ? `+${pay}` : '✓'}</Text>
+            </Text>
+          ) : (
+            <Text style={styles.link}>All ›</Text>
+          )}
+        </View>
+        {next && (
+          <View style={[styles.row, { gap: 8 }]}>
+            <View style={{ flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: withAlpha(colors.text, 0.1) }}>
+              <View style={{ width: `${fill * 100}%`, height: '100%', backgroundColor: GOLD }} />
+            </View>
+            <Text style={[styles.small, { color: colors.amber, fontFamily: font.headingSemibold }]} numberOfLines={1}>
+              🦴 {next.at}d +{next.bones.toLocaleString()} · {left} {left === 1 ? 'day' : 'days'}
+            </Text>
+          </View>
+        )}
+        {extra?.freezeDay && streak > 0 && (
+          <Text style={styles.small} numberOfLines={2}>
+            Your free miss covered {weekdayOf(extra.freezeDay)}, so it held.
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 // Every milestone and the multiplier, for the "All" sheet.
-export function StreakLadderList({ me, extra }: { me: MyFasting; extra: MyStreakExtra | null }) {
+export function StreakLadderList({ me, extra, onShare }: { me: MyFasting; extra: MyStreakExtra | null; onShare?: (c: ShareContent) => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const c = me.config;
@@ -208,11 +282,20 @@ export function StreakLadderList({ me, extra }: { me: MyFasting; extra: MyStreak
     ...((c.mult30 ?? 100) > 100 ? [{ label: 'Day 30 on', pct: c.mult30!, on: streak >= 30 }] : []),
   ];
   const base16 = bonesForHours(16, c);
+  const passedStop = [...stops].reverse().find((s) => s.day <= streak) ?? null;
   return (
     <View style={{ gap: 12 }}>
       <Text style={styles.small}>
         {streak > 0 ? `${streak} days now` : 'No streak yet'} · longest {me.numbers.bestStreak}. Any fast of 12 h or more counts for every day it covers.
       </Text>
+      {onShare && passedStop && (
+        <Button
+          label={`Share my ${streak}-day streak`}
+          block
+          icon={<ShareNetworkIcon size={16} color={colors.text} />}
+          onPress={() => onShare(fastingShare(streak, passedStop.bones, streakMult(streak, c)))}
+        />
+      )}
       <View style={[styles.card, { gap: 0 }]}>
         <Text style={styles.label}>MILESTONES</Text>
         {stops

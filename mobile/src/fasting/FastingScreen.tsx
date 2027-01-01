@@ -73,7 +73,7 @@ import { FastDial, FastRing, LongestText, PersonAvatar, StageIcon } from './Fast
 import { FastingGamesStrip } from './FastingGamesStrip';
 import type { GameSlot } from './fastingGames';
 import { scheduleFastingReminders } from './fastingReminders';
-import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, fastShare, fastingShare } from './StreakLadder';
+import { StreakLadderList, StreakLine, StreakMomentModal, fastShare, fastingShare } from './StreakLadder';
 import { getHoundClubs, type HoundClub } from '../clubs/clubsApi';
 import { ClubBadge } from '../clubs/clubLook';
 
@@ -83,7 +83,7 @@ import { ClubBadge } from '../clubs/clubLook';
 // result when you end, then your week, the friends board and settings.
 // The main action (Start fast / End fast) is pinned at the bottom.
 
-type Sheet = 'ladder' | 'drinks' | 'stages' | 'together' | 'end' | 'start-when' | 'plan' | 'fix' | { compare: string } | null;
+type Sheet = 'ladder' | 'settings' | 'breakfast' | 'drinks' | 'stages' | 'together' | 'end' | 'start-when' | 'plan' | 'fix' | { compare: string } | null;
 
 // A fast whose times are being fixed (0286): the one you're on (start
 // only) or one that ended in the last 7 days.
@@ -359,7 +359,12 @@ export function FastingScreen({
   // ── The result after ending ──
   // The fast's phase games (0269), under the dial and on the done card.
   const games = onPlayGame && onOpenGamesBoard && me?.age === 'ok' && (
-    <FastingGamesStrip refreshKey={`${open?.id ?? '-'}:${result?.fastId ?? '-'}`} onPlay={onPlayGame} onOpenBoard={onOpenGamesBoard} />
+    <FastingGamesStrip
+      refreshKey={`${open?.id ?? '-'}:${result?.fastId ?? '-'}`}
+      onPlay={onPlayGame}
+      onOpenBoard={onOpenGamesBoard}
+      preview={{ goal: open?.goalHours ?? result?.goalHours ?? chosenPlan }}
+    />
   );
 
   const resultCard = result && (
@@ -372,37 +377,12 @@ export function FastingScreen({
           </Text>
         </FastRing>
       </View>
-      {games}
       <View style={styles.statRow}>
         <Stat value={result.bones > 0 ? `+${result.bones}` : '0'} label={(result.mult ?? 100) > 100 && result.bones > 0 ? `Bones · ×${(result.mult ?? 100) / 100} streak` : 'Bones'} color={colors.amber} />
         <Stat value={`🔥 ${result.streak}`} label="Day streak" />
         <Stat value={<LongestText hours={result.longest} style={styles.statValue} />} label={result.newLongest ? 'New longest!' : 'Longest'} />
       </View>
-      {!result.pending && result.hours >= 1 && (
-        <Pressable
-          onPress={() =>
-            openShare(
-              fastShare({
-                hours: result.hours,
-                goalHours: result.goalHours,
-                onPlan: result.onPlan,
-                plan: planLabel(result.goalHours),
-                longest: result.longest,
-                newLongest: !!result.newLongest,
-                streak: result.streak,
-                bones: result.bones,
-                mult: result.mult,
-              }),
-            )
-          }
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 }}
-          accessibilityRole="button"
-          hitSlop={6}
-        >
-          <ShareNetworkIcon size={16} color={colors.accent} />
-          <Text style={styles.link}>Share this fast</Text>
-        </Pressable>
-      )}
+      {games}
       {result.pending && (
         <Text style={styles.small}>Saved on your phone with no connection. Bones and your streak update when you’re back online.</Text>
       )}
@@ -445,10 +425,6 @@ export function FastingScreen({
         </View>
       )}
       <View style={styles.card}>
-        <Text style={styles.label}>BREAKING YOUR FAST</Text>
-        <Text style={styles.body}>{BREAK_FAST_TIP}</Text>
-      </View>
-      <View style={styles.card}>
         <Text style={styles.label}>HOW DID IT FEEL?</Text>
         <View style={styles.chips}>
           {FEELS.map((f) => (
@@ -470,14 +446,52 @@ export function FastingScreen({
           ))}
         </View>
       </View>
+      <Pressable style={[styles.card, styles.rowBetween]} onPress={() => setSheet('breakfast')} accessibilityRole="button">
+        <Text style={styles.strong}>Breaking your fast</Text>
+        <Text style={styles.link}>Tips ›</Text>
+      </Pressable>
     </View>
   );
 
   // ── Starting ──
+  // ── Ready for the next fast (Steve, Jan 2027, FP1: starting comes first) ──
+  const doneAt = new Date(now - backMin * 60000 + chosenPlan * 3600000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const readyCard = me && (
+    <View style={[styles.card, styles.row, { gap: 14 }]}>
+      <Pressable
+        onPress={() => setSheet('plan')}
+        style={[styles.readyRing, { borderColor: withAlpha(colors.accent, 0.35) }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Plan ${planLabel(chosenPlan)}. Change it`}
+      >
+        <Text style={styles.readyPlan} numberOfLines={1} adjustsFontSizeToFit>
+          {planLabel(chosenPlan)}
+        </Text>
+        <Text style={styles.small}>plan ▾</Text>
+      </Pressable>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={styles.strong}>{me.startedAny ? 'Ready for your next fast' : 'Your first fast'}</Text>
+        {!me.startedAny && <Text style={styles.small}>Press Start when you finish eating, End when you eat.</Text>}
+        <Pressable onPress={() => setSheet('start-when')} accessibilityRole="button" accessibilityLabel="Change when you stopped eating" hitSlop={4}>
+          <Text style={styles.small}>
+            Stopped eating{' '}
+            <Text style={styles.strong}>
+              {backMin === 0 ? `now, ${new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : agoLabel(backMin)}
+            </Text>
+            {' · '}
+            <Text style={styles.link}>Change</Text>
+          </Text>
+        </Pressable>
+        <Text style={styles.small}>
+          Done <Text style={styles.strong}>{doneAt}</Text>
+        </Text>
+      </View>
+    </View>
+  );
+
   const startView = me && me.age === 'ok' && !open && !result && (
     <View style={{ gap: 12 }}>
-      {me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={openShare} />}
-      {games}
+      {readyCard}
       {invites.map((inv) => (
         <View key={inv.packId} style={[styles.card, { borderWidth: 1.5, borderColor: colors.accent }]}>
           <View style={styles.row}>
@@ -508,35 +522,8 @@ export function FastingScreen({
           </View>
         </View>
       ))}
-      <View style={styles.card}>
-        <Text style={styles.label}>YOUR PLAN</Text>
-        <View style={styles.chips}>
-          {PLANS.map((p) => (
-            <Chip key={p.hours} label={p.label} on={chosenPlan === p.hours} onPress={() => setPlan(p.hours)} />
-          ))}
-        </View>
-        <Text style={styles.small}>
-          {PLANS.find((p) => p.hours === chosenPlan)?.note} Done{' '}
-          {new Date(Date.now() - backMin * 60000 + chosenPlan * 3600000).toLocaleString([], {
-            weekday: 'short',
-            hour: 'numeric',
-            minute: '2-digit',
-          })}
-          .
-        </Text>
-      </View>
-      <Pressable style={styles.card} onPress={() => setSheet('start-when')} accessibilityRole="button">
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>I STOPPED EATING</Text>
-          <Text style={styles.link}>Change</Text>
-        </View>
-        <Text style={styles.strong}>
-          {backMin === 0
-            ? `Now, ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-            : `${timeAgo(backMin)}, ${agoLabel(backMin)}`}
-        </Text>
-      </Pressable>
-      {!me.startedAny && <StreakLadderCard me={me} extra={extra} fasting={false} onAll={openLadderSheet} onShare={openShare} />}
+      <StreakLine me={me} extra={extra} onAll={openLadderSheet} />
+      {games}
     </View>
   );
 
@@ -575,10 +562,20 @@ export function FastingScreen({
               ? 'End it when you eat'
               : `ends ${new Date(new Date(open.startedAt).getTime() + open.goalHours * 3600000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
           </Text>
+          <Pressable
+            onPress={() => openFix({ id: open.id, goalHours: open.goalHours, startedAt: open.startedAt, endedAt: null })}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Started ${whenText(new Date(open.startedAt))}. Fix when this fast started`}
+          >
+            <Text style={[styles.small, styles.ringLine]}>
+              Started {new Date(open.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · <Text style={styles.link}>Fix</Text>
+            </Text>
+          </Pressable>
         </FastDial>
       </View>
-      <StreakLadderCard me={me} extra={extra} fasting onAll={openLadderSheet} onShare={openShare} />
-      <FastBonesLine me={me} goalHours={open.goalHours} />
+      <StreakLine me={me} extra={extra} goalHours={open.goalHours} onAll={openLadderSheet} />
+      {games}
       {onBreathe && hours >= 12 && hours < open.goalHours && (
         <Pressable style={[styles.card, styles.rowBetween]} onPress={onBreathe} accessibilityRole="button">
           <View style={{ flex: 1 }}>
@@ -588,19 +585,6 @@ export function FastingScreen({
           <Text style={styles.link}>Breathe</Text>
         </Pressable>
       )}
-      <Pressable
-        style={[styles.card, styles.rowBetween]}
-        onPress={() => openFix({ id: open.id, goalHours: open.goalHours, startedAt: open.startedAt, endedAt: null })}
-        accessibilityRole="button"
-        accessibilityLabel="Fix when this fast started"
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={styles.label}>STARTED</Text>
-          <Text style={styles.strong}>{whenText(new Date(open.startedAt))}</Text>
-        </View>
-        <Text style={styles.link}>Fix</Text>
-      </Pressable>
-      {games}
       {hours >= 36 && (
         <View style={[styles.card, { borderWidth: 1.5, borderColor: colors.amber }]}>
           <Text style={styles.strong}>Still fasting? How do you feel?</Text>
@@ -813,7 +797,7 @@ export function FastingScreen({
 
   // ── Settings ──
   const settings = me && me.age === 'ok' && (
-    <View style={styles.card}>
+    <View style={{ gap: 8 }}>
       <Text style={styles.label}>REST DAYS (UP TO 3)</Text>
       <View style={styles.chips}>
         {WEEKDAYS.map((d) => {
@@ -871,7 +855,36 @@ export function FastingScreen({
       </View>
     );
   } else if (result) {
-    pinned = <Button label="Done" variant="primary" block onPress={() => setResult(null)} />;
+    const canShare = !result.pending && result.hours >= 1;
+    const done = <Button label="Done" variant="primary" block style={canShare ? { flex: 1 } : undefined} onPress={() => setResult(null)} />;
+    pinned = canShare ? (
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button
+          label="Share this fast"
+          block
+          style={{ flex: 1 }}
+          icon={<ShareNetworkIcon size={16} color={colors.text} />}
+          onPress={() =>
+            openShare(
+              fastShare({
+                hours: result.hours,
+                goalHours: result.goalHours,
+                onPlan: result.onPlan,
+                plan: planLabel(result.goalHours),
+                longest: result.longest,
+                newLongest: !!result.newLongest,
+                streak: result.streak,
+                bones: result.bones,
+                mult: result.mult,
+              }),
+            )
+          }
+        />
+        {done}
+      </View>
+    ) : (
+      done
+    );
   } else if (me && me.age === 'ok' && open) {
     // Change the goal, and in the first 15 minutes cancel a fast started
     // by mistake (0273: in view, not under the fold).
@@ -933,16 +946,7 @@ export function FastingScreen({
             <ArrowLeftIcon size={20} color={colors.accentActive} />
           </Pressable>
           <Text style={[text.h4, { flex: 1, textAlign: 'center' }]}>Fasting</Text>
-          <Pressable onPress={() => setSheet('plan')} disabled={!open} hitSlop={10} accessibilityRole={open ? 'button' : undefined}>
-            <Text style={[styles.small, { minWidth: 20, textAlign: 'right' }, open && { color: colors.accentActive }]}>{open ? planLabel(open.goalHours) : ''}</Text>
-          </Pressable>
           <HomeButton />
-        </View>
-      ) : open ? (
-        <View style={[styles.top, { justifyContent: 'flex-end', paddingVertical: 0 }]}>
-          <Pressable onPress={() => setSheet('plan')} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Plan ${planLabel(open.goalHours)}. Change it`}>
-            <Text style={[styles.small, { color: colors.accentActive }]}>Plan {planLabel(open.goalHours)} ›</Text>
-          </Pressable>
         </View>
       ) : null}
       <OfflineStrip cacheKeys={['fasting:my']} />
@@ -959,18 +963,36 @@ export function FastingScreen({
         {!result && weekView}
         {!result && me?.age === 'ok' && recentView}
         {!result && board}
-        {!result && !open && settings}
         {me?.age === 'ok' && !result && (
-          <Pressable onPress={() => setSheet('drinks')} accessibilityRole="button">
-            <Text style={styles.link}>What can I drink while fasting? ›</Text>
-          </Pressable>
+          <View style={{ gap: 8 }}>
+            {!open && (
+              <Pressable style={[styles.card, styles.rowBetween]} onPress={() => setSheet('drinks')} accessibilityRole="button">
+                <Text style={styles.strong}>What can I drink?</Text>
+                <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
+              </Pressable>
+            )}
+            <Pressable style={[styles.card, styles.rowBetween]} onPress={() => setSheet('settings')} accessibilityRole="button">
+              <Text style={styles.strong}>Rest days & who sees you fasting</Text>
+              <CaretRightIcon size={14} color={withAlpha(colors.text, 0.4)} />
+            </Pressable>
+          </View>
         )}
       </ScrollView>
       {pinned && <View style={styles.pinned}>{pinned}</View>}
 
       {sheet === 'ladder' && me && me.age === 'ok' && (
         <TileSheet title="Your fasting streak" onClose={() => setSheet(null)}>
-          <StreakLadderList me={me} extra={extra} />
+          <StreakLadderList me={me} extra={extra} onShare={openShare} />
+        </TileSheet>
+      )}
+      {sheet === 'settings' && me && me.age === 'ok' && (
+        <TileSheet title="Rest days & who sees you" onClose={() => setSheet(null)}>
+          {settings}
+        </TileSheet>
+      )}
+      {sheet === 'breakfast' && (
+        <TileSheet title="Breaking your fast" onClose={() => setSheet(null)}>
+          <Text style={styles.body}>{BREAK_FAST_TIP}</Text>
         </TileSheet>
       )}
       {shareCard && <ShareSheet content={shareCard} onClose={() => setShareCard(null)} />}
@@ -1410,7 +1432,9 @@ function makeStyles(colors: Palette) {
     chipOn: { backgroundColor: withAlpha(colors.accent, 0.22), borderColor: colors.accent },
     chipText: { fontSize: 13, color: colors.text, fontFamily: font.headingSemibold },
     chipTextOn: { color: colors.accentActive },
-    ringLine: { textAlign: 'center', maxWidth: 160 },
+    ringLine: { textAlign: 'center', maxWidth: 190 },
+    readyRing: { width: 84, height: 84, borderRadius: 42, borderWidth: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+    readyPlan: { fontSize: 19, fontFamily: font.headingSemibold, color: colors.text },
     dialStage: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     stageDot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
     nextUp: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, marginTop: 2 },
