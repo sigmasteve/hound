@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import type { ShareContent } from '../share/ShareCard';
 
 // One Hound streak (0458): a day counts with any one of the day's Move points
 // floor, a fast finished or a play in any game; freezes are earned, never
@@ -138,4 +139,34 @@ export async function setStreakPushEnabled(enabled: boolean): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.rpc('note_hound_streak', { p_what: enabled ? 'push_on' : 'push_off' });
   if (error) throw new Error(error.message);
+}
+
+// The Hound streak as a share card (Steve, Jan 2027: "share workouts, fasts,
+// streaks, without the Hound itself as the centerpiece"): it opens on Stats,
+// this week's days as dots, a freeze in blue.
+export function streakShare(s: HoundStreak): ShareContent {
+  const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const at = (day: string) => {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const week = s.week.map((w) => ({
+    label: letters[at(w.day).getDay()],
+    state: w.state === 'kept' ? ('on' as const) : w.state === 'freeze' ? ('freeze' as const) : w.state === 'today' ? ('today' as const) : ('off' as const),
+  }));
+  let since: string | null = null;
+  if (s.streak > 0 && s.today) {
+    const start = at(s.today);
+    start.setDate(start.getDate() - (s.streak - (s.keptToday ? 1 : 0)));
+    since = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  return {
+    kind: 'streak',
+    streak: s.streak,
+    best: s.best,
+    nextStop: s.nextStop.days,
+    since,
+    week,
+    line: `${s.streak} ${s.streak === 1 ? 'day' : 'days in a row'} on Hound.`,
+  };
 }

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { CheckIcon } from 'phosphor-react-native';
 import { Text } from '../components/Text';
@@ -6,7 +6,8 @@ import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { PawFlame, STREAK_ORANGE } from './PawFlame';
 import { freezeEarnLine } from './HoundStreakSheet';
-import type { HoundStreak } from './houndStreakApi';
+import { noteHoundStreak, streakShare, type HoundStreak } from './houndStreakApi';
+import { ShareSheet } from '../share/ShareSheet';
 
 // Today's one pop-up for the Hound streak: a stop reached (HS4), or, once, the
 // launch (HS5): where your streak starts, counted back, and what changed.
@@ -40,6 +41,7 @@ export function HoundStreakMoment({
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const ink = mode === 'dark' ? '#161826' : '#ffffff';
+  const [sharing, setSharing] = useState(false);
 
   if (kind === 'stop' && s.moment) {
     const m = s.moment;
@@ -60,11 +62,24 @@ export function HoundStreakMoment({
             <Text style={styles.small}>
               Next stop: {s.nextStop.days} days{s.nextStop.bones > 0 ? ` · ${s.nextStop.bones.toLocaleString()} Bones` : ''}
             </Text>
-            <Pressable style={styles.primary} onPress={onClose} accessibilityRole="button">
-              <Text style={styles.primaryText}>Nice</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+              <Pressable
+                style={[styles.primary, styles.secondary]}
+                onPress={() => {
+                  noteHoundStreak('share');
+                  setSharing(true);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.primaryText, { color: colors.text }]}>Share</Text>
+              </Pressable>
+              <Pressable style={[styles.primary, { flex: 1 }]} onPress={onClose} accessibilityRole="button">
+                <Text style={styles.primaryText}>Nice</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
+        {sharing && <ShareSheet content={streakShare(s)} onClose={() => setSharing(false)} />}
       </Modal>
     );
   }
@@ -121,6 +136,7 @@ function makeStyles(colors: Palette) {
     newPill: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: withAlpha(colors.accent, 0.18) },
     newText: { fontSize: 11, fontFamily: font.headingSemibold, color: colors.accent },
     primary: { alignSelf: 'stretch', height: 46, borderRadius: 23, backgroundColor: STREAK_ORANGE, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+    secondary: { flex: 1, backgroundColor: 'transparent', borderWidth: 1.5, borderColor: withAlpha(STREAK_ORANGE, 0.6) },
     primaryText: { fontFamily: font.headingSemibold, fontSize: 15, color: '#2a1200' },
   });
 }

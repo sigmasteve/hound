@@ -354,7 +354,33 @@ export function fastingShare(streak: number, bones: number, mult = 100): ShareCo
     streak,
     bones,
     mult,
-    line: `🔥 ${streak} days of fasting in a row on Hound. +${bones.toLocaleString()} Bones${mult > 100 ? ` and ${multText(mult)} on every fast now` : ''}.`,
+    line: `🌙 ${streak} days of fasting in a row on Hound. +${bones.toLocaleString()} Bones${mult > 100 ? ` and ${multText(mult)} on every fast now` : ''}.`,
+  };
+}
+
+// A fast just ended, from its result (Steve, Jan 2027: "share workouts, fasts,
+// streaks"): Stats first, with the fast, the streak and the longest.
+export function fastShare(r: {
+  hours: number;
+  goalHours: number;
+  onPlan: boolean;
+  plan: string;
+  longest: number;
+  newLongest: boolean;
+  streak: number;
+  bones: number;
+  mult?: number | null;
+}): ShareContent {
+  const h = Math.floor(r.hours);
+  const m = Math.round((r.hours - h) * 60);
+  const clock = m === 60 ? `${h + 1}:00` : `${h}:${String(m).padStart(2, '0')}`;
+  return {
+    kind: 'fasting',
+    streak: r.streak,
+    bones: r.bones,
+    mult: r.mult ?? 100,
+    fast: { hours: r.hours, goalHours: r.goalHours, onPlan: r.onPlan, plan: r.plan, longest: r.longest, newLongest: r.newLongest },
+    line: `${clock} fast on Hound${r.onPlan ? ` (${r.plan} done)` : ''}${r.streak >= 2 ? ` · 🌙 ${r.streak} days in a row` : ''}.`,
   };
 }
 

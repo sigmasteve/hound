@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { CaretLeftIcon, CheckIcon, HourglassMediumIcon, LightningIcon, SnowflakeIcon, TrophyIcon, WindIcon, XIcon } from 'phosphor-react-native';
+import { CaretLeftIcon, CheckIcon, HourglassMediumIcon, LightningIcon, ShareNetworkIcon, SnowflakeIcon, TrophyIcon, WindIcon, XIcon } from 'phosphor-react-native';
+import { ShareSheet } from '../share/ShareSheet';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { PawFlame, STREAK_ORANGE } from './PawFlame';
-import { noteHoundStreak, type HoundStreak, type StreakDayState } from './houndStreakApi';
+import { noteHoundStreak, streakShare, type HoundStreak, type StreakDayState } from './houndStreakApi';
 import { patchHoundStreak } from './useHoundStreak';
 import { PactCard } from '../pacts/PactCard';
 import { usePact } from '../pacts/pactApi';
@@ -51,6 +52,7 @@ export function HoundStreakSheet({
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [freezeInfo, setFreezeInfo] = useState(startOnFreeze);
+  const [sharing, setSharing] = useState(false);
   const ink = mode === 'dark' ? '#161826' : '#ffffff';
   // A pact on now (0519, the New Year pact first): its badges and paws.
   const { pact } = usePact();
@@ -172,6 +174,20 @@ export function HoundStreakSheet({
                 {s.freezeSaved && (
                   <Text style={[styles.sub, { color: ICE }]}>A freeze saved your streak on {weekdayLong(s.freezeSaved)}.</Text>
                 )}
+                {s.streak >= 2 && (
+                  <Pressable
+                    onPress={() => {
+                      noteHoundStreak('share');
+                      setSharing(true);
+                    }}
+                    style={styles.shareLink}
+                    accessibilityRole="button"
+                    hitSlop={6}
+                  >
+                    <ShareNetworkIcon size={15} color={colors.accent} />
+                    <Text style={[styles.small, { color: colors.accent, fontFamily: font.headingSemibold }]}>Share my streak</Text>
+                  </Pressable>
+                )}
               </View>
 
               {pact && <PactCard pact={pact} onMakePact={() => go('pairs')} />}
@@ -262,6 +278,7 @@ export function HoundStreakSheet({
           )}
         </View>
       </View>
+      {sharing && <ShareSheet content={streakShare(s)} onClose={() => setSharing(false)} />}
     </Modal>
   );
 }
@@ -300,6 +317,7 @@ function Row({
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+    shareLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingTop: 2 },
     sheet: {
       backgroundColor: colors.surface,
       borderTopLeftRadius: 22,

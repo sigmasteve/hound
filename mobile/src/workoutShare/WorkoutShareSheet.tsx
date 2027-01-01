@@ -43,8 +43,9 @@ import type { StillMode } from './trackScene';
 // 2026: "have my Hound run the purple line").
 
 const PREFS_KEY = 'hound.workoutShare.prefs';
+// The picture isn't kept: the sheet opens on Stats every time (Steve, Jan 2027:
+// "Open on stats"), since who it's for changes each time.
 interface Prefs {
-  picture?: SharePicture;
   size?: ShareSize;
   metrics?: MetricKey[];
 }
@@ -72,6 +73,9 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   const [prefs, setPrefs] = useState<Prefs>({});
   const [skyPick, setSkyPick] = useState<SkyPick>('auto');
   const [photo, setPhoto] = useState<string | null>(null);
+  const [picture, setPicture] = useState<SharePicture>('stats');
+  // Your hound in the corner of your own photo: off unless you add it.
+  const [photoHound, setPhotoHound] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState<'share' | 'copy' | null>(null);
   // Each 3D still by what it draws: undefined while drawing, null if this phone couldn't.
@@ -117,8 +121,9 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   // picture or video.
   const trimmed = useMemo(() => trimRoute(r.points), [r.points]);
   const hasRoute = trimmed.length >= 2;
-  const pictures: SharePicture[] = [...(HAS_3D ? (['track'] as const) : []), ...(hasRoute ? (['route'] as const) : []), 'photo', 'sticker'];
-  const picture: SharePicture = prefs.picture && pictures.includes(prefs.picture) ? prefs.picture : pictures[0];
+  const pictures: SharePicture[] = ['stats', ...(HAS_3D ? (['track'] as const) : []), ...(hasRoute ? (['route'] as const) : []), 'photo', 'sticker'];
+  const sticker = picture === 'sticker' || picture === 'numbers';
+  const chipOf = (p: SharePicture): SharePicture => (p === 'numbers' ? 'sticker' : p);
   const size: ShareSize = prefs.size ?? 'story';
   const picks = prefs.metrics ?? DEFAULT_METRICS;
   const values = useMemo(() => metricValues(r, { weightKg, weather: weather ?? null, u }), [r, weightKg, weather, u]);
@@ -130,7 +135,16 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
   const precip = skyPick === 'auto' ? (weather?.precip ?? null) : null;
 
   // What the 3D picture needs right now.
-  const mode: StillMode | null = !HAS_3D || !kennel ? null : picture === 'track' ? 'track' : picture === 'route' ? 'route' : picture === 'sticker' ? 'sticker' : 'hound';
+  const mode: StillMode | null =
+    !HAS_3D || !kennel || picture === 'stats' || picture === 'numbers' || (picture === 'photo' && !photoHound)
+      ? null
+      : picture === 'track'
+        ? 'track'
+        : picture === 'route'
+          ? 'route'
+          : picture === 'sticker'
+            ? 'sticker'
+            : 'hound';
   const stillKey = mode ? `${mode}|${mode === 'track' || mode === 'route' ? `${sky}|${precip ?? ''}` : ''}` : null;
   const route = useMemo(() => (hasRoute ? flatRoute(trimmed) : []), [trimmed, hasRoute]);
   const lap = ((r.distanceMi * 1609.344) / 400) % 1 || 1;
@@ -171,7 +185,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
     ) : null;
 
   const drawing = stillKey != null && stills[stillKey] === undefined;
-  const art = still ? (
+  const art = picture === 'stats' || picture === 'numbers' || (picture === 'photo' && !photoHound) ? null : still ? (
     <Image source={{ uri: still }} style={mode === 'hound' ? { width: CORNER, height: CORNER } : { width: ART_W, height: '100%' }} resizeMode={mode === 'hound' || mode === 'sticker' ? 'contain' : 'cover'} />
   ) : drawing ? null : picture === 'route' ? (
     <View style={{ width: ART_W - 44, alignSelf: 'center' }}>
@@ -210,7 +224,8 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
     }
   };
   const choosePicture = (p: SharePicture) => {
-    savePrefs({ ...prefs, picture: p });
+    // Sticker opens on the numbers alone; With track is one more tap.
+    setPicture(p === 'sticker' ? 'numbers' : p);
     if (p === 'photo' && !photo) pickPhoto();
   };
 
@@ -310,7 +325,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
     </Pressable>
   );
-  const PIC_NAME: Record<SharePicture, string> = { track: 'Track', route: 'Route', photo: 'Photo', sticker: 'Sticker' };
+  const PIC_NAME: Record<SharePicture, string> = { stats: 'Stats', track: 'Track', route: 'Route', photo: 'Photo', sticker: 'Sticker', numbers: 'Sticker' };
   const SKY_NAME: Record<Sky, string> = { dawn: 'Dawn', day: 'Day', night: 'Night' };
 
   return (
@@ -319,19 +334,28 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.sheet, { maxHeight: height * 0.92 }]}>
           <View
-            style={[styles.preview, { width: CARD_W * scale, height: cardH * scale }, picture === 'sticker' && styles.checker]}
+            style={[styles.preview, { width: CARD_W * scale, height: cardH * scale }, sticker && styles.checker]}
             accessible
             accessibilityLabel="Preview of the picture you'll share"
           >
             <View style={{ position: 'absolute', left: (CARD_W * scale - CARD_W) / 2, top: (cardH * scale - cardH) / 2, transform: [{ scale }] }}>{card}</View>
           </View>
           <ScrollView style={{ alignSelf: 'stretch' }} contentContainerStyle={{ gap: 10 }}>
-            <View style={styles.row}>{pictures.map((p) => chip(p === picture, PIC_NAME[p], () => choosePicture(p), p))}</View>
+            <View style={styles.row}>{pictures.map((p) => chip(p === chipOf(picture), PIC_NAME[p], () => choosePicture(p), p))}</View>
             {picture === 'photo' ? (
-              <Pressable onPress={pickPhoto} style={styles.link} accessibilityRole="button">
-                <ImageIcon size={16} color={colors.accent} />
-                <Text style={styles.linkText}>{photo ? 'Change the photo' : 'Pick a photo'}</Text>
-              </Pressable>
+              <View style={styles.row}>
+                <Pressable onPress={pickPhoto} style={[styles.link, { marginRight: 8 }]} accessibilityRole="button">
+                  <ImageIcon size={16} color={colors.accent} />
+                  <Text style={styles.linkText}>{photo ? 'Change the photo' : 'Pick a photo'}</Text>
+                </Pressable>
+                {kennel ? chip(photoHound, `${kennel.name} in the corner`, () => setPhotoHound((x) => !x), 'corner') : null}
+              </View>
+            ) : null}
+            {sticker ? (
+              <View style={styles.row}>
+                {chip(picture === 'numbers', 'Numbers', () => setPicture('numbers'), 'numbers')}
+                {chip(picture === 'sticker', HAS_3D && kennel ? 'With track' : `With ${kennel?.name ?? 'your hound'}`, () => setPicture('sticker'), 'withtrack')}
+              </View>
             ) : null}
             {picture === 'track' || picture === 'route' ? (
               <View style={styles.row}>
@@ -374,7 +398,7 @@ export function WorkoutShareSheet({ recording: r, onClose }: { recording: Record
           </ScrollView>
           <View style={styles.buttons}>
             <Button label="Cancel" variant="ghost" onPress={onClose} />
-            {picture === 'sticker' && Platform.OS !== 'web' ? (
+            {sticker && Platform.OS !== 'web' ? (
               <Button
                 label={busy === 'copy' ? 'Copying…' : 'Copy sticker'}
                 variant="ghost"

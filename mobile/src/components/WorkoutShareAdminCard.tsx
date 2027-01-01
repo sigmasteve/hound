@@ -48,7 +48,7 @@ export function WorkoutShareAdminCard({ onLoaded }: { onLoaded?: (d: WorkoutShar
             ? 'Run 0518_workout_share_video.sql to see these.'
             : `${data.video_people_7d ?? 0} people · ${data.videos_7d} shared · ${data.video_failed_7d ?? 0} failed · ${data.video_make_s != null ? `${data.video_make_s} s to make` : '–'} · ${data.video_tried ?? 0} ever`,
         ],
-        ['Picture, last 7 days', list(data.pictures, { track: 'Track', route: 'Route', photo: 'Photo', sticker: 'Sticker', video: 'Video' })],
+        ['Picture, last 7 days', list(data.pictures, { stats: 'Stats', numbers: 'Number sticker', track: 'Track', route: 'Route', photo: 'Photo', sticker: 'Sticker', video: 'Video' })],
         ['Size', list(data.sizes, { story: 'Story', post: 'Post', square: 'Square' })],
         ['Sky', `${list(data.skies, { auto: 'Auto', dawn: 'Dawn', day: 'Day', night: 'Night' })} · picked their own ${data.sky_changed_7d} · rain or snow ${data.weather_7d}`],
         ['Numbers on the card', (data.metrics ?? []).map((m) => `${metricName[m.metric] ?? m.metric} ${m.count}`).join(' · ') || '–'],

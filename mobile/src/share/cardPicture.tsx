@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
+import { ImageSquareIcon } from 'phosphor-react-native';
 import { color as C, font, withAlpha } from '../theme/tokens';
 import { HoundArt } from '../kennel/HoundArt';
 import type { Kennel } from '../kennel/kennelApi';
@@ -26,8 +27,13 @@ import { rankForLevel } from '../challenges/ranks';
 // or their pawprints, the rivalry flag or a Global. The year card and the share
 // sheet both use this.
 
-export type CardPicture = 'yard3d' | 'yard2d' | 'hound' | 'hound3d';
-const PICTURES: CardPicture[] = ['yard3d', 'yard2d', 'hound', 'hound3d'];
+// 'stats' (Jan 2027; Steve: "a default one to be with the details of the
+// activity, without a picture of the Yard or Hound") comes first and is where
+// every sheet opens, every time (Steve: "Open on stats"): share/StatsCard.
+// 'card' is a card's own picture (a game's court, a podium, last week's hound)
+// for cards that don't take the yard.
+export type CardPicture = 'stats' | 'yard3d' | 'yard2d' | 'hound' | 'hound3d' | 'card';
+const HOUND_PICTURES: CardPicture[] = ['yard3d', 'yard2d', 'hound', 'hound3d'];
 export const PIC_W = 304;
 export const PIC_H = 190;
 
@@ -89,6 +95,8 @@ export function useCardPicture({
   thumbW = 72,
   thumbH = 48,
   tint = { text: C.text, accent: C.accent300 },
+  stats = false,
+  own = false,
 }: {
   kennel: Kennel | null;
   // Start drawing the 3D stills (once the card is on screen).
@@ -97,6 +105,10 @@ export function useCardPicture({
   thumbH?: number;
   // The picker's colours: the year recap is always dark, the share sheet follows the theme.
   tint?: { text: string; accent: string };
+  // Offer the Stats picture first, and open on it.
+  stats?: boolean;
+  // The card has a picture of its own instead of the yard and hound choices.
+  own?: boolean;
 }): CardPictureState {
   const { user } = useAuth();
   const todayView = useTodayView(user?.id);
@@ -126,15 +138,18 @@ export function useCardPicture({
   // What can go on the card: the 3D ones once drawn (and not on a phone that
   // couldn't), the yard once it's read.
   const ready = (k: CardPicture): boolean | 'drawing' => {
-    if (k === 'hound') return true;
+    if (k === 'hound' || k === 'stats' || k === 'card') return true;
     if (k === 'yard2d') return !!yard && !!kennel;
     const st = stills[k];
     return st === undefined ? (kennel ? 'drawing' : false) : !!st;
   };
-  const offered = PICTURES.filter((k) => ready(k) !== false);
-  // It starts on the one that matches your Today: the yard as you see it, else your hound.
-  const preferred: CardPicture = todayView.view === 'yard' ? (todayView.look === '2d' ? 'yard2d' : 'yard3d') : 'hound';
-  const shown: CardPicture = pic && ready(pic) === true ? pic : ready(preferred) === true ? preferred : 'hound';
+  const pictures: CardPicture[] = [...(stats ? (['stats'] as const) : []), ...(own ? (['card'] as const) : HOUND_PICTURES)];
+  const offered = pictures.filter((k) => ready(k) !== false);
+  // It starts on Stats; without it, on the one that matches your Today: the
+  // yard as you see it, else your hound.
+  const fallback: CardPicture = own ? 'card' : 'hound';
+  const preferred: CardPicture = stats ? 'stats' : own ? 'card' : todayView.view === 'yard' ? (todayView.look === '2d' ? 'yard2d' : 'yard3d') : 'hound';
+  const shown: CardPicture = pic && pictures.includes(pic) && ready(pic) === true ? pic : ready(preferred) === true ? preferred : fallback;
 
   // Your own yard only: no visitors, their pawprints or a friend over.
   const ownYard = yard ? { ...yard, visitors: [], guest: null, pawprints: 0, mine: null } : null;
@@ -154,7 +169,7 @@ export function useCardPicture({
       <Image source={{ uri: stills[shown]! }} style={styles.pic} accessibilityLabel={shown === 'yard3d' ? 'Your yard in 3D' : 'Your hound in 3D'} />
     ) : undefined;
 
-  const drawing = HAS_3D && active && !!kennel && tried >= 2 && (stills.yard3d === undefined || stills.hound3d === undefined);
+  const drawing = HAS_3D && active && !own && !!kennel && tried >= 2 && (stills.yard3d === undefined || stills.hound3d === undefined);
   if (drawing && !Still3D) Still3D = require('../yearRecap/YardStill3D').YardStill3D as React.ComponentType<YardStill3DProps>;
   const StillView = Still3D;
   const offstage =
@@ -183,7 +198,8 @@ export function useCardPicture({
           {offered.map((k) => {
             const on = k === shown;
             const r3 = ready(k);
-            const name = k === 'yard3d' ? 'Yard 3D' : k === 'yard2d' ? 'Yard' : k === 'hound' ? (kennel?.name ?? 'Hound') : `${kennel?.name ?? 'Hound'} 3D`;
+            const name =
+              k === 'stats' ? 'Stats' : k === 'card' ? 'Picture' : k === 'yard3d' ? 'Yard 3D' : k === 'yard2d' ? 'Yard' : k === 'hound' ? (kennel?.name ?? 'Hound') : `${kennel?.name ?? 'Hound'} 3D`;
             return (
               <Pressable
                 key={k}
@@ -203,6 +219,10 @@ export function useCardPicture({
                 >
                   {r3 === 'drawing' ? (
                     <ActivityIndicator color={tint.accent} />
+                  ) : k === 'stats' ? (
+                    <Text style={[styles.statsThumb, { color: on ? tint.text : withAlpha(tint.text, 0.7), fontSize: Math.round(thumbH * 0.42) }]}>123</Text>
+                  ) : k === 'card' ? (
+                    <ImageSquareIcon size={Math.round(thumbH * 0.55)} color={on ? tint.text : withAlpha(tint.text, 0.7)} />
                   ) : k === 'yard2d' ? (
                     yard2d(thumbW, thumbH)
                   ) : k === 'hound' ? (
@@ -243,4 +263,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   picName: { fontFamily: font.body, fontSize: 12 },
+  statsThumb: { fontFamily: font.headingSemibold, letterSpacing: -0.5 },
 });

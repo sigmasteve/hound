@@ -10,7 +10,8 @@ import { font, withAlpha, type Palette } from '../theme/tokens';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
 import { friendCodeUrl } from '../friends/types';
-import { ShareCard, shareText, takesPicture, type ShareContent, type ShareFooter } from './ShareCard';
+import { ShareCard, hasCode, shareText, takesPicture, type ShareContent, type ShareFooter } from './ShareCard';
+import { StatsCard, statsOf } from './StatsCard';
 import { useCardPicture } from './cardPicture';
 import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from './shareImage';
 
@@ -49,9 +50,23 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
     };
   }, []);
 
-  // Yard 3D, Yard, your hound or your hound 3D, for a card whose picture is your hound.
-  const withPicture = takesPicture(content);
-  const picture = useCardPicture({ kennel, active: withPicture, thumbW: 60, thumbH: 40, tint: { text: colors.text, accent: colors.accent } });
+  // Stats first (Jan 2027), then Yard 3D, Yard, your hound or your hound 3D for
+  // a card whose picture is your hound, or the card's own picture for the rest.
+  const houndPicture = takesPicture(content);
+  const withStats = !!statsOf(content);
+  const withPicture = houndPicture || withStats;
+  const picture = useCardPicture({
+    kennel,
+    active: houndPicture,
+    thumbW: 60,
+    thumbH: 40,
+    tint: { text: colors.text, accent: colors.accent },
+    stats: withStats,
+    own: !houndPicture,
+  });
+  const stats = withStats && picture.shown === 'stats';
+  // Only an invite or a team code has a code at its foot (Steve, Jan 2027: the QR code comes off).
+  const coded = hasCode(content);
   // The card is always laid out full size (that's what gets saved) and
   // shrunk to fit here, a little smaller with the picture's row under it.
   const scale = Math.min(1, (height * (withPicture ? 0.48 : 0.56)) / CARD_HEIGHT, 300 / CARD_WIDTH);
@@ -79,6 +94,7 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
         {/* Behind the sheet, so a tap outside closes it without stealing the sheet's scrolling. */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.sheet}>
+          {coded ? (
           <View style={{ alignSelf: 'stretch' }}>
             <SegmentedControl
               options={[
@@ -89,6 +105,7 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
               onChange={pick}
             />
           </View>
+          ) : null}
           <View
             style={[styles.preview, { width: CARD_WIDTH * scale, height: CARD_HEIGHT * scale }]}
             accessible
@@ -102,11 +119,15 @@ export function ShareSheet({ content, onClose, onShared }: { content: ShareConte
                 transform: [{ scale }],
               }}
             >
-              <ShareCard content={content} kennel={kennel} inviteUrl={inviteUrl} cardRef={cardRef} footer={footer} hero={withPicture ? picture.hero : undefined} />
+              {stats ? (
+                <StatsCard content={content} cardRef={cardRef} />
+              ) : (
+                <ShareCard content={content} kennel={kennel} inviteUrl={inviteUrl} cardRef={cardRef} footer={footer} hero={houndPicture ? picture.hero : undefined} />
+              )}
             </View>
           </View>
           {withPicture ? picture.picker : null}
-          {withPicture ? picture.offstage : null}
+          {houndPicture ? picture.offstage : null}
           <Text style={styles.note}>Only your own numbers are on it.</Text>
           <View style={styles.buttons}>
             <Button label="Cancel" variant="ghost" onPress={onClose} />

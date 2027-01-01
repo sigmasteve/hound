@@ -156,7 +156,9 @@ export type YearRecapAction =
   | 'pic_yard3d'
   | 'pic_yard2d'
   | 'pic_hound'
-  | 'pic_hound3d';
+  | 'pic_hound3d'
+  | 'pic_stats'
+  | 'pic_card';
 
 export function noteYearRecap(action: YearRecapAction, page?: number): void {
   if (cachedState) {

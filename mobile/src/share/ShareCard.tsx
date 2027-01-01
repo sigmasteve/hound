@@ -9,6 +9,7 @@ import {
   GooglePlayLogoIcon,
   CheckCircleIcon,
   FireIcon,
+  MoonIcon,
   FlagCheckeredIcon,
   FootprintsIcon,
   PathIcon,
@@ -69,7 +70,26 @@ export type ShareContent =
   // page, and the months as bars.
   // A fasting streak milestone (0415): the days in a row, the stop's Bones
   // and the multiplier every fast pays now.
-  | { kind: 'fasting'; streak: number; bones: number; mult: number; line: string }
+  // fast: the fast just ended, when it's shared from its result (Jan 2027).
+  | {
+      kind: 'fasting';
+      streak: number;
+      bones: number;
+      mult: number;
+      line: string;
+      fast?: { hours: number; goalHours: number; onPlan: boolean; plan: string; longest: number; newLongest: boolean };
+    }
+  // The Hound streak (0458; Steve, Jan 2027: "share ... streaks"): the days in
+  // a row, this week's days (Monday first) and the next stop.
+  | {
+      kind: 'streak';
+      streak: number;
+      best: number;
+      nextStop: number;
+      since: string | null;
+      week: { label: string; state: 'on' | 'off' | 'freeze' | 'today' }[];
+      line: string;
+    }
   // Any other moment worth sharing (a league week, a world-tour stop, a
   // finish, an idea shipped, a walk diary): a short title, up to three
   // numbers, your hound above. eyebrow is the card's label ("LEAGUE").
@@ -121,6 +141,7 @@ const EYEBROW: Record<Exclude<ShareContent['kind'], 'moment'>, string> = {
   rivalry: 'RIVALRY',
   year: 'MY YEAR',
   fasting: 'FASTING STREAK',
+  streak: 'HOUND STREAK',
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -133,7 +154,7 @@ const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
 const MEDALS = [C.gold, C.silver, C.bronze];
 
 // "Oct 12 – 18", or "Sep 28 – Oct 4" across a month.
-function weekRange(weekKey: string): string {
+export function weekRange(weekKey: string): string {
   const [y, m, d] = weekKey.split('-').map(Number);
   const start = new Date(y, m - 1, d);
   const end = new Date(y, m - 1, d + 6);
@@ -143,7 +164,7 @@ function weekRange(weekKey: string): string {
     : `${month(start)} ${start.getDate()} – ${month(end)} ${end.getDate()}`;
 }
 
-function goalsHeadline(progress: GoalProgress[]): string {
+export function goalsHeadline(progress: GoalProgress[]): string {
   const done = progress.filter((p) => p.done).length;
   if (done === progress.length) return progress.length === 1 ? 'Goal done.' : `All ${progress.length} goals done.`;
   return `${done} of ${progress.length} goals done`;
@@ -152,40 +173,43 @@ function goalsHeadline(progress: GoalProgress[]): string {
 // The words that go with the picture, and the whole share where a picture
 // can't go (web): the same numbers, then the invite link.
 export function shareText(content: ShareContent, inviteUrl: string | null): string {
+  // No link or store line with a card for any audience (Steve, Jan 2027: "I
+  // don't want everyone to think I'm selling to them"): only an invite or a
+  // rivalry's team code carries one. The card says Hound: Fitness with Friends.
+  if (content.kind !== 'invite' && content.kind !== 'rivalry') return plainText(content);
+  if (content.kind === 'invite')
+    return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
+  return content.code
+    ? `${content.line} Join ${content.side ?? 'my team'} on Hound: ${rivalryLink(content.code)} (or tap "Got a team code?" and enter ${formatCode(content.code)})`
+    : shareMessage(content.line, inviteUrl);
+}
+
+// The words with a card for any audience: its own line, no link.
+function plainText(content: Exclude<ShareContent, { kind: 'invite' } | { kind: 'rivalry' }>): string {
   switch (content.kind) {
     case 'week': {
       const r = content.recap;
       const parts: string[] = [];
       if (r.stepsLastWeek !== null) parts.push(`${r.stepsLastWeek.toLocaleString()} steps`);
-      if (r.challengesFinished > 0)
-        parts.push(`${r.challengesFinished} ${r.challengesFinished === 1 ? 'challenge' : 'challenges'} finished`);
+      if (r.challengesFinished > 0) parts.push(`${r.challengesFinished} ${r.challengesFinished === 1 ? 'challenge' : 'challenges'} finished`);
       parts.push(`+${r.scoreGained.toLocaleString()} Hound Score`);
-      return shareMessage(`My week on Hound: ${parts.join(', ')}.`, inviteUrl);
+      return `My week on Hound: ${parts.join(', ')}.`;
     }
     case 'goals': {
       const streak = content.streak && content.streak.streak > 1 ? ` (${content.streak.streak}-day streak 🔥)` : '';
-      return shareMessage(`${goalsHeadline(content.progress)} today on Hound${streak}`, inviteUrl);
+      return `${goalsHeadline(content.progress)} today on Hound${streak}`;
     }
-    case 'challenge':
-      return shareMessage(content.line, inviteUrl);
-    case 'route':
-      return shareMessage(content.line, inviteUrl);
-    case 'rivalry':
-      return content.code
-        ? `${content.line} Join ${content.side ?? 'my team'} on Hound: ${rivalryLink(content.code)} (or tap "Got a team code?" and enter ${formatCode(content.code)})`
-        : shareMessage(content.line, inviteUrl);
-    case 'year':
-    case 'fasting':
-    case 'moment':
-      return shareMessage(content.line, inviteUrl);
-    case 'invite':
-      return `Join my challenge "${content.name}" on Hound: ${codeLink(content.code)} (or enter code ${formatCode(content.code)} under Challenges)`;
     case 'badge':
-      return shareMessage(
-        `I earned the ${content.name} badge on Hound${content.description ? `: ${content.description.replace(/\.$/, '')}` : ''} 🏅`,
-        inviteUrl,
-      );
+      return `I earned the ${content.name} badge on Hound${content.description ? `: ${content.description.replace(/\.$/, '')}` : ''} 🏅`;
+    default:
+      return content.line;
   }
+}
+
+// Whether the card's bottom has a code: an invite's, or a rivalry's team code.
+// Every other card has none (Steve, Jan 2027: the QR code comes off).
+export function hasCode(c: ShareContent): boolean {
+  return c.kind === 'invite' || (c.kind === 'rivalry' && !!c.code);
 }
 
 // The picture itself, 360×640, always in the app icon's dark look so it
@@ -199,7 +223,7 @@ export const STORE_NAME = 'Hound: Fitness with Friends';
 // your hound, your hound 3D: share/cardPicture). The year card picks its own.
 export function takesPicture(c: ShareContent): boolean {
   if (c.kind === 'challenge') return !c.visual && !podiumSteps(c.podium);
-  return c.kind === 'fasting' || c.kind === 'moment';
+  return c.kind === 'fasting' || c.kind === 'moment' || c.kind === 'streak';
 }
 
 // The card's bottom: the QR code and link, or where to download it.
@@ -225,6 +249,7 @@ export function ShareCard({
     (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) ||
     content.kind === 'badge' ||
     content.kind === 'fasting' ||
+    content.kind === 'streak' ||
     (content.kind === 'moment' && !!content.celebrate);
   // An invite carries its own link: the challenge, not your friend code;
   // a rivalry its team's page.
@@ -358,7 +383,7 @@ export function ShareCard({
           <View style={{ gap: 12 }}>
             <View>
               <View style={styles.row}>
-                <FireIcon size={40} color={C.amber} weight="fill" />
+                <MoonIcon size={40} color="#b3a9f3" weight="fill" />
                 <Text style={styles.bigNumber}>{content.streak}</Text>
               </View>
               <Text style={styles.bigLabel}>days of fasting in a row</Text>
@@ -376,6 +401,27 @@ export function ShareCard({
                   <Text style={styles.routeL}>on every fast now</Text>
                 </View>
               )}
+            </View>
+          </View>
+        )}
+        {content.kind === 'streak' && (
+          <View style={{ gap: 12 }}>
+            <View>
+              <View style={styles.row}>
+                <FireIcon size={40} color={C.amber} weight="fill" />
+                <Text style={styles.bigNumber}>{content.streak}</Text>
+              </View>
+              <Text style={styles.bigLabel}>{content.streak === 1 ? 'day' : 'days in a row'} on Hound</Text>
+            </View>
+            <View style={styles.routeStats}>
+              <View style={styles.routeStat}>
+                <Text style={styles.routeV}>{Math.max(content.best, content.streak)}</Text>
+                <Text style={styles.routeL}>Best ever</Text>
+              </View>
+              <View style={styles.routeStat}>
+                <Text style={styles.routeV}>{content.nextStop}</Text>
+                <Text style={styles.routeL}>Next stop</Text>
+              </View>
             </View>
           </View>
         )}
@@ -428,7 +474,7 @@ export function ShareCard({
           picture, so the QR code carries it too: a phone camera opens it
           (the website's /f/ page for a friend code). Dark on white, which
           every scanner reads. */}
-      {footer === 'stores' ? (
+      {!hasCode(content) ? null : footer === 'stores' ? (
         <View style={styles.footer}>
           <View style={{ flex: 1, gap: 2 }}>
             {content.kind === 'invite' || (content.kind === 'rivalry' && content.code) ? (
