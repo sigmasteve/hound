@@ -1,4 +1,4 @@
--- 0544: share cards open on Stats (Steve, Jan 2027: "I want a default one to be
+-- 0545: share cards open on Stats (Steve, Jan 2027: "I want a default one to be
 -- with the details of the activity, without a picture of the Yard or Hound";
 -- S1-S5 in project files share-stats/stats-first-mock.png). The cards are drawn
 -- on the phone; the server only counts which picture went out:

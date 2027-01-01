@@ -1,4 +1,4 @@
--- 0544: the Stats picture and the number sticker are counted.
+-- 0545: the Stats picture and the number sticker are counted.
 select plan(4);
 
 select tests.new_user('Ann') as ann \gset
