@@ -99,6 +99,14 @@ export interface ExtendedState {
   onPace: number;
   finishers: number;
   board: ExtendedRow[];
+  // 0544: the goals on offer (5M once Admin turns it on), each person's change
+  // from the goal they first picked ('up' carries the new goal, 'adjusted'
+  // nothing: Steve, "not to stigmatize"), mine with both numbers, and the last
+  // 7 days' raises. A server before 0544 sends none: the four, no marks.
+  goalChoices: number[];
+  changes: Record<string, { dir: 'up' | 'adjusted'; full: number | null }>;
+  myChange: { dir: 'up' | 'adjusted'; full: number | null; prevFull: number | null } | null;
+  cheers: { userId: string; name: string; full: number }[];
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -139,6 +147,23 @@ function toState(d: any): ExtendedState | null {
     people: num(d.people),
     onPace: num(d.on_pace),
     finishers: num(d.finishers),
+    goalChoices: Array.isArray(d.goal_choices) && d.goal_choices.length > 0 ? d.goal_choices.map(num) : EXT_POINT_GOALS,
+    changes: Object.fromEntries(
+      Object.entries(d.changes ?? {}).map(([k, v]: [string, any]) => [
+        k,
+        { dir: v?.dir === 'up' ? 'up' : 'adjusted', full: v?.full == null ? null : num(v.full) } as const,
+      ]),
+    ),
+    myChange: d.my_change
+      ? {
+          dir: d.my_change.dir === 'up' ? 'up' : 'adjusted',
+          full: d.my_change.full == null ? null : num(d.my_change.full),
+          prevFull: d.my_change.prev_full == null ? null : num(d.my_change.prev_full),
+        }
+      : null,
+    cheers: Array.isArray(d.cheers)
+      ? d.cheers.map((c: any) => ({ userId: String(c.user_id), name: String(c.name ?? ''), full: num(c.full) }))
+      : [],
     board: (d.board ?? []).map((r: any) => ({
       userId: String(r.user_id),
       name: String(r.name ?? ''),
@@ -384,6 +409,31 @@ export async function setExtendedConfig(p: { enabled?: boolean; finishBones?: nu
       p_month_push: p.monthPush ?? null,
     }),
   );
+}
+
+// 0544: raised and adjusted goals in Move points years, and the 5M switch.
+export interface ExtendedChangesOverview {
+  fiveM: boolean;
+  raised: number;
+  adjusted: number;
+  fiveMPicked: number;
+}
+
+function toChanges(d: any): ExtendedChangesOverview | null {
+  if (!d) return null;
+  return { fiveM: !!d.five_m, raised: num(d.raised), adjusted: num(d.adjusted), fiveMPicked: num(d.five_m_picked) };
+}
+
+export async function getExtendedChangesOverview(): Promise<ExtendedChangesOverview | null> {
+  try {
+    return toChanges(await rpc('admin_extended_changes_overview'));
+  } catch {
+    return null;
+  }
+}
+
+export async function setExtendedFiveM(on: boolean): Promise<ExtendedChangesOverview | null> {
+  return toChanges(await rpc('admin_set_extended_five_m', { p_on: on }));
 }
 
 export function extendedSummary(o: ExtendedOverview): string {
