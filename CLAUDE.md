@@ -3103,7 +3103,7 @@ the usual ShareSheet (Stats first; its `extra` slot and `onShared`) with ShareCa
 'move' kind: the total as "Move points" (Move's own number, steps + Move
 points), Move's steps / strength / other bar, one workout in the line under the
 day or up to 3 rows by points and "+N more" (a copy counted once shows once,
-`moveShare.ts`), then strength this week, and resting heart rate and breathless
+`moveShare.ts`), then resting heart rate and breathless
 minutes under "Add to the card": each switch only where there's a number
 (resting from Health's readings, breathless only for people who turned it on
 and have today's heart rate), and both off every time the sheet opens

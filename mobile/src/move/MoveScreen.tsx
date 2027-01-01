@@ -927,7 +927,6 @@ export function MoveScreen({
           total={total}
           parts={parts}
           workouts={shareWorkouts}
-          strength={g ? { done: g.thisWeek, target: g.target } : null}
           resting={resting?.bpm ?? null}
           onClose={() => setSharingDay(false)}
         />

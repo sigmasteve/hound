@@ -31,8 +31,6 @@ export interface StatsSpec {
   // The year's months as bars.
   bars?: number[];
   dotColor?: string;
-  // Three across in place of two a row (the Move card's strength and health numbers).
-  gridCols?: 2 | 3;
   // A day's split as one bar with its key (the Move card: steps, strength, other).
   split?: { label: string; v: string; color: string; share: number }[];
   // A short list (the Move card's workouts), biggest first, and a line after it.
@@ -159,7 +157,6 @@ export function statsOf(c: ShareContent): StatsSpec | null {
       const rest = c.workouts.slice(3);
       const restMin = rest.reduce((a, w) => a + w.minutes, 0);
       const grid: ShareStat[] = [];
-      if (c.strength && c.strength.done > 0) grid.push({ v: `${c.strength.done} of ${c.strength.target}`, l: 'Strength this week' });
       if (c.resting != null) grid.push({ v: `${c.resting} bpm`, l: 'Resting heart rate' });
       if (c.breathless != null) grid.push({ v: `${c.breathless} min`, l: 'Breathless minutes', color: BREATHLESS });
       const sum = c.parts.reduce((a, p) => a + p.pts, 0);
@@ -175,7 +172,6 @@ export function statsOf(c: ShareContent): StatsSpec | null {
             ? `+${rest.length} more · ${rest.length <= 2 ? `${rest.map((w) => w.name).join(', ')} · ` : ''}${restMin} min`
             : null,
         grid,
-        gridCols: grid.length === 3 ? 3 : 2,
       };
     }
     default:
@@ -191,7 +187,8 @@ export function StatsCard({ content, cardRef }: { content: ShareContent; cardRef
   const s = statsOf(content);
   if (!s) return null;
   // A long number puts its unit underneath, so the number keeps the whole width.
-  const stacked = !!s.big && s.big.v.length >= 6;
+  // The Move card always does: "9,123" and "Move points" don't fit on one line.
+  const stacked = !!s.big && (s.big.v.length >= 6 || !!s.split);
   const listed = !!s.rows?.length;
   // A list under it takes some of the number's room.
   const bigSize = s.big ? Math.min(listed ? 64 : 96, s.big.v.length <= 4 ? 96 : s.big.v.length <= 7 ? 76 : 58) : 0;
@@ -303,11 +300,11 @@ export function StatsCard({ content, cardRef }: { content: ShareContent; cardRef
         {s.grid.length > 0 ? (
           <View style={styles.grid}>
             {s.grid.map((x) => (
-              <View key={x.l} style={[styles.cell, s.gridCols === 3 && styles.cell3]}>
-                <Text style={[styles.cellL, s.gridCols === 3 && styles.cellL3]} numberOfLines={s.gridCols === 3 ? 2 : 1}>
+              <View key={x.l} style={styles.cell}>
+                <Text style={styles.cellL} numberOfLines={1}>
                   {x.l}
                 </Text>
-                <Text style={[styles.cellV, s.gridCols === 3 && styles.cellV3, x.color ? { color: x.color } : null]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={[styles.cellV, x.color ? { color: x.color } : null]} numberOfLines={1} adjustsFontSizeToFit>
                   {x.v}
                 </Text>
               </View>
@@ -381,9 +378,6 @@ const styles = StyleSheet.create({
   cellL: { fontSize: 13, color: withAlpha(C.text, 0.6) },
   cellV: { fontFamily: font.headingSemibold, fontSize: 30, lineHeight: 36, color: C.text, letterSpacing: -0.5 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 52 },
-  cell3: { width: '33.33%', paddingRight: 6 },
-  cellL3: { fontSize: 12, lineHeight: 15, minHeight: 30 },
-  cellV3: { fontSize: 24, lineHeight: 30 },
   splitBar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 3 },
   splitKey: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   splitItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },

@@ -19,14 +19,12 @@ export function MoveShareSheet({
   total,
   parts,
   workouts,
-  strength,
   resting,
   onClose,
 }: {
   total: number;
   parts: { label: string; pts: number; color: string }[];
   workouts: MoveShareWorkout[];
-  strength: { done: number; target: number } | null;
   resting: number | null;
   onClose: () => void;
 }) {
@@ -46,11 +44,10 @@ export function MoveShareSheet({
         total,
         parts,
         workouts,
-        strength,
         resting: withResting && resting != null ? resting : null,
         breathless: withBreathless && breathless != null ? breathless : null,
       }),
-    [day, total, parts, workouts, strength, resting, breathless, withResting, withBreathless],
+    [day, total, parts, workouts, resting, breathless, withResting, withBreathless],
   );
 
   useEffect(() => {
