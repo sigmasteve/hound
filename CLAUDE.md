@@ -3095,6 +3095,23 @@ social aspect"). Share a fast (Fasting's result, `fastShare`) and Share my
 streak (the Hound streak sheet and its stop moment, `streakShare`, kind
 'streak'). A new share card gets a `statsOf` case.
 
+Share today's Move (0546; Steve, Jan 1 2027, via Duet: "a share card of
+today's Move screen, with options to include resting heart rate and breathless
+minutes"; MV1-MV8 on the design canvas, "Perfect. Build it"): a Share pill
+beside the number on Move's Today card (only above 0) opens `MoveShareSheet`,
+the usual ShareSheet (Stats first; its `extra` slot and `onShared`) with ShareCard's
+'move' kind: the total as "Move points" (Move's own number, steps + Move
+points), Move's steps / strength / other bar, one workout in the line under the
+day or up to 3 rows by points and "+N more" (a copy counted once shows once,
+`moveShare.ts`), then strength this week, and resting heart rate and breathless
+minutes under "Add to the card": each switch only where there's a number
+(resting from Health's readings, breathless only for people who turned it on
+and have today's heart rate), and both off every time the sheet opens
+(Steve: heart rate is personal, the right card depends on who's watching).
+`note_move_share` counts opens and shares (the picture, which switches were
+offered and on, how many workouts); Admin → Fitness → Today's Move card
+(`MoveShareAdminCard`, `admin_move_share_overview`).
+
 ## Training for a race
 
 Race plans (0404; Steve, Dec 2026: "Let's workshop 'training for a race'

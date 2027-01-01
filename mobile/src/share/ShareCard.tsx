@@ -94,7 +94,35 @@ export type ShareContent =
   // finish, an idea shipped, a walk diary): a short title, up to three
   // numbers, your hound above. eyebrow is the card's label ("LEAGUE").
   | { kind: 'moment'; eyebrow: string; emoji?: string; title: string; sub?: string; stats?: ShareStat[]; line: string; celebrate?: boolean }
-  | { kind: 'year'; year: number; title: string; since: string | null; through?: string | null; stats: { v: string; l: string }[]; months: number[]; line: string };
+  | { kind: 'year'; year: number; title: string; since: string | null; through?: string | null; stats: { v: string; l: string }[]; months: number[]; line: string }
+  // Today on Move (Jan 2027; Steve: "a share card of today's Move screen,
+  // with options to include resting heart rate and breathless minutes"; MV1-MV8
+  // on the design canvas): the day's total (steps + Move points, Move's own
+  // number), its split, the workouts biggest first, this week's strength and,
+  // only when switched on in the sheet, resting heart rate and breathless minutes.
+  | {
+      kind: 'move';
+      day: string;
+      total: number;
+      parts: { label: string; pts: number; color: string }[];
+      workouts: MoveShareWorkout[];
+      strength: { done: number; target: number } | null;
+      resting: number | null;
+      breathless: number | null;
+      line: string;
+    };
+
+// A workout on the Move card: its name, minutes and points. steps: a walk, run
+// or hike whose points are its steps (already in the day's steps), so it says
+// "steps" rather than 0.
+export interface MoveShareWorkout {
+  name: string;
+  minutes: number;
+  pts: number;
+  app: string | null;
+  steps: boolean;
+  strength: boolean;
+}
 
 // A number on a moment card: "+500" over "Bones", gold for Bones.
 export interface ShareStat {
@@ -142,6 +170,7 @@ const EYEBROW: Record<Exclude<ShareContent['kind'], 'moment'>, string> = {
   year: 'MY YEAR',
   fasting: 'FASTING STREAK',
   streak: 'HOUND STREAK',
+  move: 'MOVE · TODAY',
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -206,6 +235,23 @@ function plainText(content: Exclude<ShareContent, { kind: 'invite' } | { kind: '
   }
 }
 
+// Up to three numbers under the Move card's total when it's drawn with your
+// hound: the health numbers switched on first, then the workouts and strength.
+export function moveStats(c: Extract<ShareContent, { kind: 'move' }>): ShareStat[] {
+  const out: ShareStat[] = [];
+  if (c.resting != null) out.push({ v: `${c.resting}`, l: 'Resting bpm' });
+  if (c.breathless != null) out.push({ v: `${c.breathless}`, l: 'Breathless min', color: '#ff8a8a' });
+  if (c.workouts.length > 0) {
+    const min = c.workouts.reduce((a, w) => a + w.minutes, 0);
+    out.push({ v: `${min} min`, l: c.workouts.length === 1 ? c.workouts[0].name : `${c.workouts.length} workouts` });
+  }
+  if (c.strength && c.strength.done > 0) out.push({ v: `${c.strength.done} of ${c.strength.target}`, l: 'Strength this week' });
+  if (out.length < 3) {
+    for (const p of c.parts) if (out.length < 3 && p.pts > 0) out.push({ v: p.pts.toLocaleString(), l: p.label });
+  }
+  return out.slice(0, 3);
+}
+
 // Whether the card's bottom has a code: an invite's, or a rivalry's team code.
 // Every other card has none (Steve, Jan 2027: the QR code comes off).
 export function hasCode(c: ShareContent): boolean {
@@ -223,7 +269,7 @@ export const STORE_NAME = 'Hound: Fitness with Friends';
 // your hound, your hound 3D: share/cardPicture). The year card picks its own.
 export function takesPicture(c: ShareContent): boolean {
   if (c.kind === 'challenge') return !c.visual && !podiumSteps(c.podium);
-  return c.kind === 'fasting' || c.kind === 'moment' || c.kind === 'streak';
+  return c.kind === 'fasting' || c.kind === 'moment' || c.kind === 'streak' || c.kind === 'move';
 }
 
 // The card's bottom: the QR code and link, or where to download it.
@@ -422,6 +468,28 @@ export function ShareCard({
                 <Text style={styles.routeV}>{content.nextStop}</Text>
                 <Text style={styles.routeL}>Next stop</Text>
               </View>
+            </View>
+          </View>
+        )}
+        {content.kind === 'move' && (
+          <View style={{ gap: 12 }}>
+            <View>
+              <Text style={styles.bigNumber} numberOfLines={1} adjustsFontSizeToFit>
+                {content.total.toLocaleString()}
+              </Text>
+              <Text style={styles.bigLabel}>Move points today</Text>
+            </View>
+            <View style={styles.routeStats}>
+              {moveStats(content).map((x) => (
+                <View key={x.l} style={styles.routeStat}>
+                  <Text style={[styles.routeV, x.color ? { color: x.color } : null]} numberOfLines={1} adjustsFontSizeToFit>
+                    {x.v}
+                  </Text>
+                  <Text style={styles.routeL} numberOfLines={1}>
+                    {x.l}
+                  </Text>
+                </View>
+              ))}
             </View>
           </View>
         )}
