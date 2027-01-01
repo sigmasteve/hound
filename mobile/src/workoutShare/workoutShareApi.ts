@@ -3,7 +3,9 @@ import { noteRecordingShare } from '../record/recordApi';
 
 // The workout share card's counts (0504): what was shared, never the picture.
 
-export type SharePicture = 'track' | 'route' | 'photo' | 'sticker';
+// 'stats' (Jan 2027) is the numbers big with no hound, where the sheet opens;
+// 'numbers' the see-through sticker with only the numbers.
+export type SharePicture = 'stats' | 'track' | 'route' | 'photo' | 'sticker' | 'numbers';
 export type ShareSize = 'story' | 'post' | 'square';
 export type SkyPick = 'auto' | 'dawn' | 'day' | 'night';
 

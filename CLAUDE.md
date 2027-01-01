@@ -3070,6 +3070,25 @@ Friends" and the paw H, never a QR code or store links.
   26.6), free, on any PR touching native code or by hand: run it before paying
   for an EAS iOS build.
 
+## Share cards open on Stats
+
+Every share sheet opens on Stats (0544; Steve, Jan 1 2027: "a default one ...
+with the details of the activity, without a picture of the Yard or Hound ...
+sometimes, I do want the Hound to be the centerpiece (it all depends on the
+audience)"; S1-S5, `/mnt/project-files/share-stats/`): `share/StatsCard.tsx`
+(`statsOf`: the year, a fast, a moment, the Hound streak, the week, goals, a
+challenge) is the first picture in `useCardPicture` (`stats`), with the yard
+and hound pictures after it, or Picture for cards that have their own
+(`own`). The workout sheet opens on Stats every time too (not kept), with the
+Sticker's Numbers (a see-through list) and the hound on a Photo optional. No
+card carries a QR code, store buttons or a link in its share text, the hound
+ones included ("I don't want everyone to think I'm selling to them"); only an
+invite and a rivalry's team code keep theirs (`hasCode`). The brand line is
+always the full "Hound: Fitness with Friends" (Steve: "it highlights the
+social aspect"). Share a fast (Fasting's result, `fastShare`) and Share my
+streak (the Hound streak sheet and its stop moment, `streakShare`, kind
+'streak'). A new share card gets a `statsOf` case.
+
 ## Training for a race
 
 Race plans (0404; Steve, Dec 2026: "Let's workshop 'training for a race'

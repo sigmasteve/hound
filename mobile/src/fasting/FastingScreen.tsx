@@ -73,7 +73,7 @@ import { FastDial, FastRing, LongestText, PersonAvatar, StageIcon } from './Fast
 import { FastingGamesStrip } from './FastingGamesStrip';
 import type { GameSlot } from './fastingGames';
 import { scheduleFastingReminders } from './fastingReminders';
-import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, fastingShare } from './StreakLadder';
+import { FastBonesLine, StreakLadderCard, StreakLadderList, StreakMomentModal, fastShare, fastingShare } from './StreakLadder';
 import { getHoundClubs, type HoundClub } from '../clubs/clubsApi';
 import { ClubBadge } from '../clubs/clubLook';
 
@@ -378,6 +378,31 @@ export function FastingScreen({
         <Stat value={`🔥 ${result.streak}`} label="Day streak" />
         <Stat value={<LongestText hours={result.longest} style={styles.statValue} />} label={result.newLongest ? 'New longest!' : 'Longest'} />
       </View>
+      {!result.pending && result.hours >= 1 && (
+        <Pressable
+          onPress={() =>
+            openShare(
+              fastShare({
+                hours: result.hours,
+                goalHours: result.goalHours,
+                onPlan: result.onPlan,
+                plan: planLabel(result.goalHours),
+                longest: result.longest,
+                newLongest: !!result.newLongest,
+                streak: result.streak,
+                bones: result.bones,
+                mult: result.mult,
+              }),
+            )
+          }
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 }}
+          accessibilityRole="button"
+          hitSlop={6}
+        >
+          <ShareNetworkIcon size={16} color={colors.accent} />
+          <Text style={styles.link}>Share this fast</Text>
+        </Pressable>
+      )}
       {result.pending && (
         <Text style={styles.small}>Saved on your phone with no connection. Bones and your streak update when you’re back online.</Text>
       )}

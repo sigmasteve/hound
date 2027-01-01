@@ -26,6 +26,7 @@ import { rankForLevel } from '../challenges/ranks';
 import { CHALLENGE_TYPES } from '../data/sampleData';
 import { fmtDist, toUnit, unitShort } from '../units/distance';
 import { ShareCard, shareText, type ShareContent } from '../share/ShareCard';
+import { StatsCard } from '../share/StatsCard';
 import { useCardPicture } from '../share/cardPicture';
 import { CARD_HEIGHT, CARD_WIDTH, shareCardImage } from '../share/shareImage';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -170,7 +171,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
       }
     : null;
 
-  const { shown, hero, picker, offstage } = useCardPicture({ kennel, active: page === 3 });
+  const { shown, hero, picker, offstage } = useCardPicture({ kennel, active: page === 3, stats: true });
 
   const next = () => setPage((p) => Math.min(PAGES.length - 1, p + 1));
   const prev = () => setPage((p) => Math.max(0, p - 1));
@@ -273,7 +274,7 @@ export function YearRecapScreen({ from, onClose }: { from: YearRecapFrom; onClos
                     transform: [{ scale }],
                   }}
                 >
-                  {share && <ShareCard content={share} kennel={kennel} inviteUrl={inviteUrl ?? SITE} cardRef={cardRef} hero={hero} />}
+                  {share && (shown === 'stats' ? <StatsCard content={share} cardRef={cardRef} /> : <ShareCard content={share} kennel={kennel} inviteUrl={inviteUrl ?? SITE} cardRef={cardRef} hero={hero} />)}
                 </View>
               </View>
               {picker}
