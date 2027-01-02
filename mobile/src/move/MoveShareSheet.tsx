@@ -78,6 +78,7 @@ export function MoveShareSheet({
         seconds: recordingSeconds(r, moving),
         distanceMi: r.distanceMi,
         pts: r.kind === 'ride' ? r.pts : 0,
+        recorded: true,
       })),
       ...workItems.map((w) => (w.distanceMi == null && healthMi[w.id] != null ? { ...w, distanceMi: healthMi[w.id] } : w)),
     ];

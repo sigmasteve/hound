@@ -38,6 +38,8 @@ export interface WorkPart {
   seconds: number;
   distanceMi: number | null;
   pts: number;
+  // Recorded in Hound (Record): its copies in Move's list are left out.
+  recorded?: boolean;
 }
 
 export interface WorkRow {
@@ -124,8 +126,26 @@ export function labelOf(p: WorkPart, i: number, parts: WorkPart[], u: DistanceUn
   return p.kind === 'other' ? p.name : KIND_WORD[p.kind];
 }
 
+// A copy of a Hound recording: Health's own copy of it (Move lists it as
+// "Running · Hound", Steve's 5K on Jan 2 2027) or another app's (WHOOP), so
+// anything not recorded that shares half its time with a recording.
+const span = (p: WorkPart) => {
+  const a = new Date(p.startedAt).getTime();
+  return [a, a + p.seconds * 1000] as const;
+};
+export function isRecordingCopy(p: WorkPart, all: WorkPart[]): boolean {
+  if (p.recorded) return false;
+  const [a0, a1] = span(p);
+  return all.some((r) => {
+    if (!r.recorded) return false;
+    const [b0, b1] = span(r);
+    const shared = Math.min(a1, b1) - Math.max(a0, b0);
+    return shared > 0 && shared >= 0.5 * Math.min(a1 - a0, b1 - b0);
+  });
+}
+
 export function buildWorkCard(input: WorkPart[], u: DistanceUnit, day: string): WorkCard | null {
-  const parts = [...input].filter((p) => p.seconds > 0).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const parts = [...input].filter((p) => p.seconds > 0 && !isRecordingCopy(p, input)).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   if (parts.length === 0) return null;
   const has = (k: WorkKind) => parts.some((p) => p.kind === k);
   // The headline parts: the runs; with none, the rides and hikes; with none of

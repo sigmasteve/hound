@@ -87,3 +87,15 @@ test('clock and kinds', () => {
   assert.equal(workKindOf('cycling', 'Outdoor Cycling'), 'ride');
   assert.equal(workKindOf('strength_light', 'Strength'), 'other');
 });
+
+// Jan 2 2027: Steve's 5K recorded in Hound also came back from Health as
+// "Running · Hound · 34 min" (and WHOOP writes one too): one 5K, not two runs.
+test("A recording's copies from Health or another app count once", () => {
+  const rec = part('rec', 'run', at(6, 26), 34 * 60, 3.1, { recorded: true });
+  const healthCopy = part('hk', 'run', at(6, 26), 34 * 60, 3.1);
+  const whoop = part('wh', 'other', at(6, 27), 32 * 60, null, { name: 'Running', pts: 0 });
+  const laterWalk = part('w', 'walk', at(7, 5), 15 * 60, 0.8);
+  const c = buildWorkCard([healthCopy, rec, whoop, laterWalk], 'mi', 'Saturday, Jan 2');
+  assert.deepEqual(c.big, { v: '5K', u: null });
+  assert.deepEqual(c.rows.map((r) => [r.id, r.label]), [['rec', '5K run'], ['w', 'Cooldown']]);
+});
