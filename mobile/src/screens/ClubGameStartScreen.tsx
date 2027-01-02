@@ -238,9 +238,10 @@ export function ClubGameStartScreen({
               variant="primary"
               disabled={busy || name.trim().length < 2}
               onPress={() => void start()}
+              block
             />
           ) : (
-            <Button label={`Set up ${clubGameName(kind)}`} variant="primary" onPress={() => onCreate(kind)} />
+            <Button label={`Set up ${clubGameName(kind)}`} variant="primary" onPress={() => onCreate(kind)} block />
           )}
         </View>
       )}
