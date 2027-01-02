@@ -2827,6 +2827,20 @@ Fasting card first, the members row without the miles, and its pinned Start a
 fast; someone not in the club keeps Join the club where the row is. A new thing
 on a club's page is a tile or a sheet, not another card.
 
+## Settings is a list
+
+One list of rows like the phone's own Settings (Steve, Jan 2 2027, "All three
+as drawn", the page cleanup; `/mnt/project-files/page-cleanup/settings-*`):
+Account & profile, Notifications, Your look (opens the avatar sheet), What you
+use Hound for, Today & celebrations, Together & privacy, Text size & distance,
+Apple Watch (iPhone only) and Organization, each its own page in
+`src/settings/` with the switches and words it had, then Delete my account as
+a quiet line. Notifications shows every alert (no Advanced fold). Each row
+pushes the Settings route with `{ page, fromList }`, so Back returns to the
+list; anything that opens Settings at a place passes `page` (Customize Today's
+What you use Hound for: `'uses'`). A new setting joins the page it belongs to,
+so the list stays short.
+
 ## Fast together with a club
 
 A pack fast can be a club's (0507; Steve, Dec 2026: "I want to start a fast
