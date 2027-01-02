@@ -64,7 +64,6 @@ import { fmtDist } from '../units/distance';
 type Sheet = null | 'routine' | 'strength' | 'goal' | 'friends' | 'snacks' | 'log';
 
 // Today's list shows this many rows, then See all (an Other still to be named always shows).
-const LIST_MAX = 3;
 
 // A page of Move's own (Goals, Stats & records, Journeys, Health data), a tile on Move.
 export type MoveLink = { key: string; label: string; sub?: string; Icon: React.ComponentType<{ size?: number; color?: string; weight?: 'bold' }>; onPress: () => void };
@@ -375,11 +374,19 @@ export function MoveScreen({
   // The tiles the same way: four across, three, or two, so a name stays whole.
   const eff = win.width / Math.max(1, win.fontScale);
   const tileW = { width: eff >= 340 ? '25%' : eff >= 250 ? '33.33%' : '50%' } as const;
-  // Today's list: the first LIST_MAX rows, then See all; an Other still to be
-  // named always shows, so "What was this?" is never hidden.
+  // Today's list: recordings, Steps, then the workouts.
   const listOrder = [...recordings.map((r) => `r:${r.id}`), 'steps', ...items.map((i) => `i:${i.sourceId}`)];
-  const mustShow = new Set([...items.filter((i) => askWhatItWas(i)).map((i) => `i:${i.sourceId}`), ...(openRec ? [`r:${openRec}`] : [])]);
-  const visibleRows = new Set(allRows ? listOrder : [...listOrder.slice(0, LIST_MAX), ...listOrder.slice(LIST_MAX).filter((k) => mustShow.has(k))]);
+  // What earned points shows; rows worth 0 (a copy counted once, a walk's
+  // steps already in Steps) wait behind See all (Steve, Jan 2 2027). An
+  // unnamed Other, a recording and Steps always show, and when every workout
+  // is worth 0 they show with their reasons rather than hiding everything.
+  const earning = items.filter((i) => i.pts > 0);
+  const mustShow = new Set([
+    'steps',
+    ...recordings.map((r) => `r:${r.id}`),
+    ...items.filter((i) => askWhatItWas(i) || (earning.length === 0 && i.pts <= 0) || i.pts > 0).map((i) => `i:${i.sourceId}`),
+  ]);
+  const visibleRows = new Set(allRows ? listOrder : listOrder.filter((k) => mustShow.has(k)));
   const hiddenRows = listOrder.length - visibleRows.size;
   // How Move points are counted, and today's limit by hand (the ⓘ by TODAY).
   const explainRules = () =>
@@ -396,7 +403,7 @@ export function MoveScreen({
           {
             key: 'train',
             label: training ? training.title : 'Race plan',
-            sub: training ? training.badge : '5K to marathon',
+            sub: training ? training.badge : undefined,
             Icon: FlagCheckeredIcon,
             on: !!training,
             a11y: training ? `${training.badge}: ${training.title}. ${trainLine ?? ''}` : 'Train for a race',
@@ -404,13 +411,13 @@ export function MoveScreen({
           },
         ]
       : []),
-    ...(hasPast ? [{ key: 'past', label: 'Walks & rides', sub: 'See or share', Icon: MapTrifoldIcon, a11y: 'Your walks and rides, to see or share one', onPress: onPastRecordings }] : []),
+    ...(hasPast ? [{ key: 'past', label: 'Walks & rides', Icon: MapTrifoldIcon, a11y: 'Your walks and rides, to see or share one', onPress: onPastRecordings }] : []),
     ...(snacks
       ? [
           {
             key: 'snacks',
             label: 'Snacks',
-            sub: snacks.enabled && snacks.windows.length > 0 ? `${snacks.today.paid} of ${snacks.maxDay} today` : snacks.bones > 0 ? `+${snacks.bones} Bones` : 'Short walks',
+            sub: snacks.enabled && snacks.windows.length > 0 ? `${snacks.today.paid}/${snacks.maxDay} today` : snacks.bones > 0 ? `+${snacks.bones} Bones` : undefined,
             Icon: FootprintsIcon,
             a11y: 'Movement snacks',
             onPress: () => setSheet('snacks'),
@@ -666,7 +673,7 @@ export function MoveScreen({
                   </View>
                 );
               })}
-              {(hiddenRows > 0 || allRows) && listOrder.length > LIST_MAX && (
+              {(hiddenRows > 0 || (allRows && listOrder.length > mustShow.size)) && (
                 <Pressable onPress={() => setAllRows((v) => !v)} style={styles.seeAll} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded: allRows }}>
                   <Text style={styles.link}>{allRows ? 'Show less' : `See all ${listOrder.length}`}</Text>
                   <CaretDownIcon size={13} color={colors.accentActive} weight="bold" style={{ transform: [{ rotate: allRows ? '180deg' : '0deg' }] }} />

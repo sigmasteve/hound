@@ -77,9 +77,9 @@ export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSid
           onTrain={() => nav.navigate(cachedRaceState()?.plan ? 'Train' : 'TrainSetup')}
           links={[
             { key: 'goals', label: 'Goals', sub: `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`, Icon: TargetIcon, onPress: () => nav.navigate('Goals') },
-            { key: 'stats', label: 'Stats', sub: 'Bests', Icon: ChartLineUpIcon, onPress: () => nav.navigate('Stats') },
-            { key: 'journeys', label: 'Journeys', sub: 'Famous courses', Icon: CompassIcon, onPress: () => nav.navigate('Journey') },
-            { key: 'health', label: 'Health data', sub: 'What synced', Icon: HeartbeatIcon, onPress: () => nav.navigate('HealthData') },
+            { key: 'stats', label: 'Stats', Icon: ChartLineUpIcon, onPress: () => nav.navigate('Stats') },
+            { key: 'journeys', label: 'Journeys', Icon: CompassIcon, onPress: () => nav.navigate('Journey') },
+            { key: 'health', label: 'Health data', Icon: HeartbeatIcon, onPress: () => nav.navigate('HealthData') },
           ]}
         />
       )}
