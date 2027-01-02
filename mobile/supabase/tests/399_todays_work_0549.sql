@@ -1,5 +1,5 @@
 -- 0549: Today's work shares are counted with their picture.
-select plan(3);
+select plan(4);
 
 select tests.new_user('Ann') as ann \gset
 select tests.new_user('Ada') as ada \gset
@@ -18,6 +18,7 @@ select is((select count(*)::int from public.move_shares where user_id = :'ann' a
 select tests.sign_in(:'ada');
 set local role authenticated;
 select is((public.admin_move_share_overview() -> 'pictures' ->> 'work')::int, 1, 'Admin: by picture, Today''s work');
+select is((public.admin_move_share_overview() -> 'pictures' ->> 'other')::int, 1, 'Admin: a share with no picture is other, not an error');
 reset role;
 
 select * from finish();
