@@ -1,22 +1,19 @@
 import { BackRow } from '../components/HomeButton';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import QRCode from 'react-native-qrcode-svg';
-import { ArrowLeftIcon, BellIcon, BellSlashIcon, DotsThreeIcon, LockSimpleIcon, MapPinIcon, PawPrintIcon } from 'phosphor-react-native';
+import { BellIcon, BellSlashIcon, DotsThreeIcon, FlagCheckeredIcon, FlagIcon, LockSimpleIcon, MapPinIcon, PlusIcon, UsersThreeIcon, UserPlusIcon } from 'phosphor-react-native';
 import { useAuth } from '../auth/AuthContext';
 import type { ClubFasting } from '../fasting/fastingApi';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Avatar } from '../components/Avatar';
-import { Tag } from '../components/Tag';
 import { useTheme } from '../theme/ThemeContext';
 import { font, TINT_A, TINT_N, withAlpha, type Palette } from '../theme/tokens';
-import { CHALLENGE_TYPES } from '../data/sampleData';
 import { localDayKey } from '../water/water';
-import { codeLink, confirmCommunityAge } from '../challenges/communityApi';
+import { confirmCommunityAge } from '../challenges/communityApi';
 import {
   getClubPage,
   joinClub,
@@ -38,8 +35,8 @@ import { ClubGamesCard } from '../clubs/ClubGamesCard';
 import { ClubRaceGroupCard } from '../train/ClubRaceGroupCard';
 import type { RaceDistance } from '../train/plan';
 import type { ChallengeKind } from '../challenges/types';
-import { formatClubCode } from '../clubs/ClubJoinCard';
-import { ClubInviteFriends } from '../clubs/ClubInviteFriends';
+import { AddGameSheet, ClubSheet, InviteSheet, MembersSheet } from '../clubs/ClubPageSheets';
+import { getClubRaceGroup } from '../train/trainApi';
 import { CLUB_USERNAME_WHY, useUsernameAsk } from '../profiles/UsernameAsk';
 import { PackActivitiesCard } from '../packFun/PackActivitiesCard';
 import { FastingClubCard } from '../fasting/FastingClubCard';
@@ -98,6 +95,9 @@ export function ClubScreen({
   onOpenPlan?: () => void;
 }) {
   const { colors, text, mode } = useTheme();
+  // A small phone (or larger text on one): the row's three buttons drop
+  // Chat's and Invite's icons so the words fit.
+  const compact = useWindowDimensions().width < 360;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [openingChat, setOpeningChat] = useState(false);
@@ -115,7 +115,11 @@ export function ClubScreen({
   const [club, setClub] = useState<ClubPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  // The sheets the page opens (Jan 2027 cleanup), and the long description.
+  const [sheet, setSheet] = useState<'add' | 'invite' | 'members' | 'race' | 'meet' | null>(null);
+  const [descOpen, setDescOpen] = useState(false);
+  // Whether the club has a race group (0404): its tile shows only then.
+  const [raceOn, setRaceOn] = useState<{ people: number } | null>(null);
   const askUsername = useUsernameAsk();
   const { user } = useAuth();
   // A Fasting club (0262): what its Fasting card loaded, for the pinned
@@ -134,6 +138,11 @@ export function ClubScreen({
       .then((c) => {
         setClub(c);
         setError(null);
+        if (c.role) {
+          getClubRaceGroup(clubId)
+            .then((g) => setRaceOn(g && (g.race_group || g.people.length > 0) ? { people: g.people.length } : null))
+            .catch(() => setRaceOn(null));
+        } else setRaceOn(null);
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load the club.'));
   }, [clubId]);
@@ -194,13 +203,6 @@ export function ClubScreen({
     const next = !club.muted;
     setClub({ ...club, muted: next });
     setClubMuted(clubId, next).catch(() => setClub({ ...club, muted: !next }));
-  };
-
-  const shareInvite = () => {
-    if (!club?.code) return;
-    Share.share({
-      message: `Join ${club.name} on Hound: ${codeLink(club.code)} (or enter club code ${formatClubCode(club.code)} on Together → Clubs)`,
-    }).catch(() => {});
   };
 
   const more = () => {
@@ -304,6 +306,38 @@ export function ClubScreen({
     ]);
   };
 
+  const tiles: { key: string; title: string; line: string; icon: React.ReactNode; color: string; onPress: () => void }[] = [];
+  if (member && raceOn && onStartPlan && onOpenPlan) {
+    tiles.push({
+      key: 'race',
+      title: 'Race group',
+      line: raceOn.people > 0 ? `${raceOn.people} training` : 'Start a plan',
+      icon: <FlagCheckeredIcon size={22} color={colors.green} weight="bold" />,
+      color: colors.green,
+      onPress: () => setSheet('race'),
+    });
+  }
+  if (member && onStartPackFun && onOpenPackFun) {
+    tiles.push({
+      key: 'meet',
+      title: 'Meet ups',
+      line: packActivities.length > 0 ? `${packActivities.length} coming up` : 'Plan one',
+      icon: <UsersThreeIcon size={22} color={tabColor('together', mode)} weight="fill" />,
+      color: tabColor('together', mode),
+      onPress: () => (packActivities.length > 0 ? setSheet('meet') : onStartPackFun()),
+    });
+  }
+  if (organizer && onStartRivalry) {
+    tiles.push({
+      key: 'rivalry',
+      title: 'Rivalry',
+      line: 'Take on a club',
+      icon: <FlagIcon size={22} color="#e5484d" weight="fill" />,
+      color: '#e5484d',
+      onPress: onStartRivalry,
+    });
+  }
+
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <View style={styles.bar}>
@@ -338,6 +372,8 @@ export function ClubScreen({
                 {club.city ? <MapPinIcon size={12} color={withAlpha(colors.text, 0.55)} /> : null}
                 <Text style={styles.meta}>
                   {[sportName(club.sport), club.city, `${club.members} ${club.members === 1 ? 'member' : 'members'}`].filter(Boolean).join(' · ')}
+                  {/* A Hound club (0262): open to everyone. */}
+                  {club.hound ? <Text style={{ color: colors.accentActive }}> · 🐾 open to all</Text> : null}
                 </Text>
               </View>
               {!club.isPublic && (
@@ -346,15 +382,16 @@ export function ClubScreen({
                   <Text style={styles.meta}>Private: joined with its code</Text>
                 </View>
               )}
-              {club.hound && (
-                <View style={styles.metaRow}>
-                  <PawPrintIcon size={12} color={colors.accentActive} weight="fill" />
-                  <Text style={[styles.meta, { color: colors.accentActive }]}>Hound club: open to everyone</Text>
-                </View>
-              )}
             </View>
           </View>
-          {club.description ? <Text style={styles.desc}>{club.description}</Text> : null}
+          {club.description ? (
+            <Pressable onPress={() => setDescOpen((o) => !o)} disabled={club.description.length < 90} accessibilityRole="button">
+              <Text style={styles.desc} numberOfLines={descOpen ? undefined : 2}>
+                {club.description}
+              </Text>
+              {club.description.length >= 90 && !descOpen && <Text style={styles.more}>more</Text>}
+            </Pressable>
+          ) : null}
 
           {/* A Fasting club leads with Fasting, joined or not (0262). */}
           {club.sport === 'fasting' && onOpenFasting && (
@@ -378,188 +415,110 @@ export function ClubScreen({
               {club.problem && club.problem !== 'age' && club.problem !== 'username' ? (
                 <Text style={styles.warn}>{club.problem}</Text>
               ) : (
-                <Button label={busy === 'join' ? 'Joining…' : 'Join the club'} variant="primary" disabled={busy === 'join'} onPress={join} />
+                <Button label={busy === 'join' ? 'Joining…' : 'Join the club'} variant="primary" block disabled={busy === 'join'} onPress={join} />
               )}
             </Card>
           ) : (
+            // One row (Jan 2027 cleanup): + Add a game (it was Post a
+            // challenge and Start a game for the club), the club's chat
+            // (0433) and Invite, which opens a sheet.
             <View style={styles.actions}>
-              <View style={{ flex: 1 }}>
-                <Button label="Post a challenge" variant="primary" small block onPress={onPostChallenge} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button label={inviteOpen ? 'Hide invite' : 'Invite'} variant="secondary" small block onPress={() => setInviteOpen((o) => !o)} />
-              </View>
-            </View>
-          )}
-          {/* Chats (0433): the club's own chat, for its members. */}
-          {member && (
-            <Button
-              label={openingChat ? 'Opening…' : 'Club chat'}
-              variant="secondary"
-              small
-              block
-              disabled={openingChat}
-              icon={<ChatsCircleIcon size={16} color={tabColor('together', mode)} weight="fill" />}
-              onPress={openChat}
-            />
-          )}
-
-          {/* Clubs for games (0386): the club's games first, and Start a game. */}
-          {onStartGame && (
-            <ClubGamesCard
-              clubId={clubId}
-              member={member}
-              canEdit={club.role === 'owner' || club.role === 'organizer'}
-              onStart={onStartGame}
-              onOpenChallenge={onOpenChallenge}
-              onEdit={onEdit}
-            />
-          )}
-
-          {/* A race group (0404): members training for a race together. */}
-          {onStartPlan && onOpenPlan && (
-            <ClubRaceGroupCard
-              clubId={clubId}
-              clubName={club.name}
-              member={member}
-              organizer={club.role === 'owner' || club.role === 'organizer'}
-              onStartPlan={(d) => onStartPlan(club.name, d)}
-              onOpenPlan={onOpenPlan}
-            />
-          )}
-
-          {/* Rivalries (0411): the club against another, by average Move points. */}
-          {onStartRivalry && organizer && (
-            <Card style={styles.invite} elevated={false}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={styles.kicker}>RIVALRY</Text>
-                <Text style={{ fontSize: 14, color: colors.text }}>Take on another club, school or company. Each side scores its average Move points a member.</Text>
-              </View>
-              <Button label="Start one" small onPress={onStartRivalry} />
-            </Card>
-          )}
-
-          {member && inviteOpen && club.code && (
-            <Card style={styles.invite} elevated={false}>
-              <View style={styles.qr}>
-                <QRCode value={codeLink(club.code)} size={96} color="#161826" backgroundColor="#ffffff" quietZone={0} />
-              </View>
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text style={styles.kicker}>CLUB CODE</Text>
-                <Text style={styles.code}>{formatClubCode(club.code)}</Text>
-                <Text style={styles.note}>Scan it, or enter it on the Clubs tab.</Text>
-                <Button label="Share the link" variant="secondary" small onPress={shareInvite} />
-              </View>
-            </Card>
-          )}
-          {/* 0187: straight from your friends list, private clubs too. */}
-          {member && inviteOpen && <ClubInviteFriends clubId={club.id} clubName={club.name} />}
-
-          {/* Miles together: not for a Fasting club, whose board is above. */}
-          {club.sport !== 'fasting' && (
-          <Card style={{ gap: 8 }} elevated={false}>
-            <View style={styles.head}>
-              <Text style={styles.kicker}>THIS WEEK TOGETHER</Text>
-              <Text style={styles.side}>Last week {mi(club.week.lastMi)}</Text>
-            </View>
-            <Text style={styles.big}>{mi(club.week.mi)}</Text>
-            <Text style={styles.meta}>
-              by {club.week.people} {club.week.people === 1 ? 'member' : 'members'}
-              {club.week.lastMi > 0 ? ` · ${club.week.mi >= club.week.lastMi ? 'up' : 'down'} ${Math.round((Math.abs(club.week.mi - club.week.lastMi) / club.week.lastMi) * 100)}% on last week` : ''}
-            </Text>
-            <View style={styles.meter}>
-              <View
-                style={[
-                  styles.meterFill,
-                  { width: `${Math.min(100, club.week.lastMi > 0 ? (club.week.mi / club.week.lastMi) * 100 : club.week.mi > 0 ? 100 : 0)}%`, backgroundColor: CLUB_COLORS[club.color] },
-                ]}
-              />
-            </View>
-            {member && club.top.length > 0 && (
-              <Text style={styles.meta}>Most this week: {club.top.map((t) => `${t.me ? 'You' : t.name} ${toUnit(t.mi).toFixed(1)}`).join(' · ')}</Text>
-            )}
-          </Card>
-          )}
-
-          {member && (
-            <Card style={{ gap: 0 }} elevated={false}>
-              <Text style={styles.kicker}>OPEN CHALLENGES</Text>
-              {club.challenges.length === 0 ? (
-                <Text style={[styles.note, { paddingTop: 8 }]}>
-                  Nothing posted yet. Start a challenge and share it with the club (or tap Post a challenge).
+              <Pressable onPress={() => setSheet('add')} style={({ pressed }) => [styles.act, styles.actHot, compact && { flex: 1.6, gap: 4 }, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel="Add a game">
+                {!compact && <PlusIcon size={15} color="#fff" weight="bold" />}
+                <Text style={[styles.actText, { color: '#fff' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {compact ? 'Add game' : 'Add a game'}
                 </Text>
-              ) : (
-                club.challenges.map((c) => {
-                  const type = CHALLENGE_TYPES.find((t) => t.id === c.kind);
-                  const starts = new Date(c.startsAt);
-                  return (
-                    <Pressable key={c.id} onLongPress={() => takeDown(c)} onPress={() => c.joined && onOpenChallenge(c.id)} style={styles.row}>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <View style={styles.nameRow}>
-                          <Text style={styles.rowName}>{c.name}</Text>
-                          <Tag label={type?.name ?? c.kind} />
-                        </View>
-                        <Text style={styles.meta}>
-                          {c.durationDays} days · {starts > new Date() ? `starts ${starts.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'on now'}
-                        </Text>
-                        <View style={styles.nameRow}>
-                          <View style={{ flexDirection: 'row' }}>
-                            {c.faces.map((f, i) => (
-                              <View key={i} style={[styles.face, i > 0 && { marginLeft: -6 }]}>
-                                <Avatar initials={f.initials} tint={TINT_N} size={20} fontSize={8} frameId={f.frameId} backgroundId={f.backgroundId} iconId={f.iconId} />
-                              </View>
-                            ))}
-                          </View>
-                          <Text style={styles.sub}>
-                            {c.clubPlayers} from the club · {c.players} in all{c.postedBy ? ` · posted by ${c.postedByMe ? 'you' : c.postedBy}` : ''}
-                          </Text>
-                        </View>
+              </Pressable>
+              <Pressable onPress={openChat} disabled={openingChat} style={({ pressed }) => [styles.act, pressed && { opacity: 0.85 }, openingChat && { opacity: 0.5 }]} accessibilityRole="button" accessibilityLabel="Club chat">
+                {!compact && <ChatsCircleIcon size={16} color={tabColor('together', mode)} weight="fill" />}
+                <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  Chat
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => setSheet('invite')} style={({ pressed }) => [styles.act, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel="Invite">
+                {!compact && <UserPlusIcon size={15} color={colors.text} weight="bold" />}
+                <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  Invite
+                </Text>
+              </Pressable>
+            </View>
+          )}
+
+          {/* Every game once: running, new ones to join, the club's games (0386). */}
+          <ClubGamesCard
+            clubId={clubId}
+            member={member}
+            canEdit={organizer}
+            posted={member ? club.challenges : []}
+            onStart={(k) => (onStartGame ? onStartGame(k) : onPostChallenge())}
+            onOpenChallenge={onOpenChallenge}
+            onEdit={onEdit}
+            onTakeDown={takeDown}
+          />
+
+          {/* The week and the people together. A Fasting club's board is its
+              Fasting card, so it keeps only the people. */}
+          {(club.sport !== 'fasting' || member) && (
+            <Card style={{ gap: 8 }} elevated={false}>
+              {club.sport !== 'fasting' && (
+                <>
+                  <View style={styles.head}>
+                    <Text style={styles.kicker}>THIS WEEK TOGETHER</Text>
+                    <Text style={styles.side}>Last week {mi(club.week.lastMi)}</Text>
+                  </View>
+                  <Text style={styles.big}>{mi(club.week.mi)}</Text>
+                  <Text style={styles.meta}>
+                    by {club.week.people} {club.week.people === 1 ? 'member' : 'members'}
+                    {club.week.lastMi > 0 ? ` · ${club.week.mi >= club.week.lastMi ? 'up' : 'down'} ${Math.round((Math.abs(club.week.mi - club.week.lastMi) / club.week.lastMi) * 100)}% on last week` : ''}
+                  </Text>
+                  <View style={styles.meter}>
+                    <View
+                      style={[
+                        styles.meterFill,
+                        { width: `${Math.min(100, club.week.lastMi > 0 ? (club.week.mi / club.week.lastMi) * 100 : club.week.mi > 0 ? 100 : 0)}%`, backgroundColor: CLUB_COLORS[club.color] },
+                      ]}
+                    />
+                  </View>
+                </>
+              )}
+              {member && club.sport !== 'fasting' && club.top.length > 0 && (
+                <Text style={styles.meta}>Most this week: {club.top.map((t) => `${t.me ? 'You' : t.name} ${toUnit(t.mi).toFixed(1)}`).join(' · ')}</Text>
+              )}
+              {member && (
+                <Pressable onPress={() => setSheet('members')} style={styles.people} accessibilityRole="button" accessibilityLabel={`${club.members} members`}>
+                  <View style={{ flexDirection: 'row' }}>
+                    {club.memberList.slice(0, 4).map((m, i) => (
+                      <View key={m.userId} style={[styles.face, i > 0 && { marginLeft: -5 }]}>
+                        <Avatar initials={m.initials} tint={m.me ? TINT_A : TINT_N} size={28} fontSize={10} frameId={m.frameId} backgroundId={m.backgroundId} iconId={m.iconId} />
                       </View>
-                      {c.joined ? (
-                        <Text style={styles.joined}>Joined</Text>
-                      ) : (
-                        <Pressable onPress={() => joinChallenge(c)} disabled={busy === c.id} style={({ pressed }) => [styles.join, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel={`Join ${c.name}`}>
-                          {busy === c.id ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.joinText}>Join</Text>}
-                        </Pressable>
-                      )}
-                    </Pressable>
-                  );
-                })
+                    ))}
+                  </View>
+                  <View style={{ flex: 1 }} />
+                  <Text style={styles.link}>
+                    {club.members} {club.members === 1 ? 'member' : 'members'} ›
+                  </Text>
+                </Pressable>
               )}
             </Card>
           )}
 
-          {member && (
-            <Card style={{ gap: 10 }} elevated={false}>
-              <View style={styles.head}>
-                <Text style={styles.kicker}>MEMBERS</Text>
-                <Text style={styles.side}>{club.members}</Text>
-              </View>
-              <View style={styles.members}>
-                {club.memberList.map((m) => (
-                  <Pressable key={m.userId} onPress={() => memberActions(m)} style={styles.member} accessibilityRole="button" accessibilityLabel={m.name}>
-                    <Avatar initials={m.initials} tint={m.me ? TINT_A : TINT_N} size={34} fontSize={11} frameId={m.frameId} backgroundId={m.backgroundId} iconId={m.iconId} />
-                    <Text style={styles.memberName} numberOfLines={1}>
-                      {m.me ? 'You' : m.name}
-                    </Text>
-                    {m.role !== 'member' && <Text style={styles.role}>{m.role === 'owner' ? 'Owner' : 'Organizer'}</Text>}
-                  </Pressable>
-                ))}
-              </View>
-              {organizer && <Text style={styles.sub}>Tap someone to make them an organizer or remove them.</Text>}
-            </Card>
-          )}
-
-          {/* Pack Activities last (Steve, Nov 2026: too prominent up top). */}
-          {member && onStartPackFun && onOpenPackFun && (
-            <PackActivitiesCard
-              list={packActivities}
-              onOpen={onOpenPackFun}
-              onStart={onStartPackFun}
-              startLabel="Start one with the club"
-              showClub={false}
-              emptyNote="Heading out together? Start a Pack Activity for the club: everyone gets a push to join."
-            />
+          {/* The extras as tiles, only the ones that apply: a race group once
+              it's on (0404), Meet ups (Pack Activities), a rivalry for
+              organizers (0411). */}
+          {tiles.length > 0 && (
+            <View style={styles.tiles}>
+              {tiles.map((t) => (
+                <Pressable key={t.key} onPress={t.onPress} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={`${t.title}: ${t.line}`}>
+                  <View style={[styles.tileIcon, { backgroundColor: withAlpha(t.color, 0.18) }]}>{t.icon}</View>
+                  <Text style={styles.tileTitle} numberOfLines={2}>
+                    {t.title}
+                  </Text>
+                  <Text style={styles.tileLine} numberOfLines={2}>
+                    {t.line}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           )}
         </ScrollView>
       )}
@@ -581,6 +540,47 @@ export function ClubScreen({
             </View>
           )}
         </SafeAreaView>
+      )}
+      {club && sheet === 'add' && <AddGameSheet onStartGame={onStartGame ? () => onStartGame() : undefined} onPostChallenge={onPostChallenge} onClose={() => setSheet(null)} />}
+      {club && sheet === 'invite' && <InviteSheet clubId={club.id} clubName={club.name} code={club.code} onClose={() => setSheet(null)} />}
+      {club && sheet === 'members' && (
+        <MembersSheet count={club.members} members={club.memberList} organizer={organizer} onTap={memberActions} onClose={() => setSheet(null)} />
+      )}
+      {club && sheet === 'race' && onStartPlan && onOpenPlan && (
+        <ClubSheet title="Race group" onClose={() => setSheet(null)}>
+          <ClubRaceGroupCard
+            clubId={clubId}
+            clubName={club.name}
+            member={member}
+            organizer={organizer}
+            onStartPlan={(d) => {
+              setSheet(null);
+              onStartPlan(club.name, d);
+            }}
+            onOpenPlan={() => {
+              setSheet(null);
+              onOpenPlan();
+            }}
+          />
+        </ClubSheet>
+      )}
+      {club && sheet === 'meet' && onStartPackFun && onOpenPackFun && (
+        <ClubSheet title="Meet ups" onClose={() => setSheet(null)}>
+          <PackActivitiesCard
+            list={packActivities}
+            onOpen={(id) => {
+              setSheet(null);
+              onOpenPackFun(id);
+            }}
+            onStart={() => {
+              setSheet(null);
+              onStartPackFun();
+            }}
+            startLabel="Plan one with the club"
+            showClub={false}
+            emptyNote={null}
+          />
+        </ClubSheet>
       )}
       {clubFast && (
         <ClubFastSheet clubId={clubId} onClose={() => setClubFast(false)} onOpenPack={(packId) => navigation.navigate('FastingPack', { packId })} />
@@ -609,6 +609,29 @@ function makeStyles(colors: Palette) {
     note: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
     warn: { fontSize: 13, color: colors.amber },
     actions: { flexDirection: 'row', gap: 8 },
+    act: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      minHeight: 42,
+      paddingHorizontal: 6,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.divider,
+      backgroundColor: colors.surface,
+    },
+    actHot: { flex: 1.3, backgroundColor: '#f08a24', borderColor: '#f08a24' },
+    actText: { fontFamily: font.heading, fontSize: 14, color: colors.text, flexShrink: 1 },
+    more: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive, marginTop: 2 },
+    link: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
+    people: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4 },
+    tiles: { flexDirection: 'row', gap: 10 },
+    tile: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 14, paddingHorizontal: 6, borderRadius: 16, backgroundColor: colors.surface },
+    tileIcon: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    tileTitle: { fontFamily: font.headingSemibold, fontSize: 14, color: colors.text, textAlign: 'center' },
+    tileLine: { fontSize: 12, color: withAlpha(colors.text, 0.6), textAlign: 'center' },
     invite: { flexDirection: 'row', gap: 14, alignItems: 'center' },
     qr: { padding: 8, borderRadius: 12, backgroundColor: '#ffffff' },
     code: { fontFamily: font.heading, fontSize: 22, letterSpacing: 2, color: colors.text },
