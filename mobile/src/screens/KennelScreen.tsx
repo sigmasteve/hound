@@ -66,7 +66,7 @@ import { PorchScene, porchFocusPoint } from '../kennel/PorchArt';
 import { RoomScene, RoomThumb, roomFocusPoint } from '../kennel/RoomArt';
 import { PrizeCounterTab } from '../kennel/PrizeCounterTab';
 import { ROOM_ITEMS } from '../kennel/roomItems';
-import { CareTab } from '../care/CareTab';
+import { CareCard } from '../care/CareCard';
 import { BathScene } from '../care/BathScene';
 import { useCare } from '../care/useCare';
 import { useTogether } from '../together/useTogether';
@@ -1362,18 +1362,15 @@ export function KennelScreen({
             together={together}
             myHound={shownHound}
             onOpenFriend={onOpenFriend}
-            kitchen={
-              open.kitchen ? (
-                <CareTab only="kitchen" state={careState} houndName={kennel.name} balance={kennel.bonesBalance} currencyName={currencyName} onShort={offerMore} />
-              ) : null
-            }
             care={
-              <>
-                <CareTab only="bath" state={careState} houndName={kennel.name} balance={kennel.bonesBalance} currencyName={currencyName} onShort={offerMore} />
-                {open.kitchen && (
-                  <CareTab only="pantry" state={careState} houndName={kennel.name} balance={kennel.bonesBalance} currencyName={currencyName} onShort={offerMore} />
-                )}
-              </>
+              <CareCard
+                state={careState}
+                houndName={kennel.name}
+                balance={kennel.bonesBalance}
+                currencyName={currencyName}
+                onShort={offerMore}
+                kitchenOpen={open.kitchen}
+              />
             }
           />
         )}
