@@ -1,10 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Avatar } from '../components/Avatar';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
 import { useTheme } from '../theme/ThemeContext';
-import { font, withAlpha, type Palette } from '../theme/tokens';
+import { font, TINT_N, withAlpha, type Palette } from '../theme/tokens';
 import { kindIcon } from '../data/challengeIcons';
 import { getClubGames, joinClubChallenge, type ClubChallenge, type ClubGames } from './clubsApi';
 import { clubGameName } from './ClubGamesPicker';
@@ -173,6 +174,25 @@ export function ClubGamesCard({
                 {fresh && <Text style={styles.newTag}>NEW</Text>}
               </View>
               <Text style={styles.line}>{bits.join(' · ')}</Text>
+              {/* Who's playing from the club, and who posted it (0185). */}
+              {r.posted && (r.posted.faces.length > 0 || r.posted.postedBy) ? (
+                <View style={styles.whoRow}>
+                  {r.posted.faces.length > 0 && (
+                    <View style={{ flexDirection: 'row' }}>
+                      {r.posted.faces.slice(0, 5).map((f, i) => (
+                        <View key={i} style={[styles.face, i > 0 && { marginLeft: -6 }]}>
+                          <Avatar initials={f.initials} tint={TINT_N} size={18} fontSize={7} frameId={f.frameId} backgroundId={f.backgroundId} iconId={f.iconId} />
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                  {r.posted.postedBy ? (
+                    <Text style={[styles.line, { flexShrink: 1 }]} numberOfLines={1}>
+                      posted by {r.posted.postedByMe ? 'you' : r.posted.postedBy}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
             {member &&
               (label === 'Closed' ? (
@@ -254,6 +274,8 @@ function makeStyles(colors: Palette) {
     btn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, minWidth: 60, alignItems: 'center' },
     btnHot: { backgroundColor: '#f08a24' },
     btnText: { fontSize: 13, fontFamily: font.headingSemibold },
+    whoRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+    face: { borderRadius: 10, borderWidth: 1.5, borderColor: colors.surface },
     closed: { fontSize: 12.5, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.5) },
   });
 }

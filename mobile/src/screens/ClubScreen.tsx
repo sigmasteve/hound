@@ -116,7 +116,7 @@ export function ClubScreen({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // The sheets the page opens (Jan 2027 cleanup), and the long description.
-  const [sheet, setSheet] = useState<'add' | 'invite' | 'members' | 'race' | 'meet' | null>(null);
+  const [sheet, setSheet] = useState<'add' | 'invite' | 'members' | 'race' | 'meet' | 'rivalry' | null>(null);
   const [descOpen, setDescOpen] = useState(false);
   // Whether the club has a race group (0404): its tile shows only then.
   const [raceOn, setRaceOn] = useState<{ people: number } | null>(null);
@@ -324,7 +324,7 @@ export function ClubScreen({
       line: packActivities.length > 0 ? `${packActivities.length} coming up` : 'Plan one',
       icon: <UsersThreeIcon size={22} color={tabColor('together', mode)} weight="fill" />,
       color: tabColor('together', mode),
-      onPress: () => (packActivities.length > 0 ? setSheet('meet') : onStartPackFun()),
+      onPress: () => setSheet('meet'),
     });
   }
   if (organizer && onStartRivalry) {
@@ -334,7 +334,7 @@ export function ClubScreen({
       line: 'Take on a club',
       icon: <FlagIcon size={22} color="#e5484d" weight="fill" />,
       color: '#e5484d',
-      onPress: onStartRivalry,
+      onPress: () => setSheet('rivalry'),
     });
   }
 
@@ -576,9 +576,23 @@ export function ClubScreen({
               setSheet(null);
               onStartPackFun();
             }}
-            startLabel="Plan one with the club"
+            startLabel="Start one with the club"
             showClub={false}
-            emptyNote={null}
+            emptyNote="Heading out together? Start a Pack Activity for the club: everyone gets a push to join."
+          />
+        </ClubSheet>
+      )}
+      {club && sheet === 'rivalry' && onStartRivalry && (
+        <ClubSheet title="Rivalry" onClose={() => setSheet(null)}>
+          <Text style={styles.desc}>Take on another club, school or company. Each side scores its average Move points a member.</Text>
+          <Button
+            label="Start one"
+            variant="primary"
+            block
+            onPress={() => {
+              setSheet(null);
+              onStartRivalry();
+            }}
           />
         </ClubSheet>
       )}
