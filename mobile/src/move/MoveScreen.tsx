@@ -377,14 +377,14 @@ export function MoveScreen({
   // Today's list: recordings, Steps, then the workouts.
   const listOrder = [...recordings.map((r) => `r:${r.id}`), 'steps', ...items.map((i) => `i:${i.sourceId}`)];
   // What earned points shows; rows worth 0 (a copy counted once, a walk's
-  // steps already in Steps) wait behind See all (Steve, Jan 2 2027). An
-  // unnamed Other, a recording and Steps always show, and when every workout
-  // is worth 0 they show with their reasons rather than hiding everything.
+  // steps already in Steps) wait behind See all (Steve, Jan 2 2027), an
+  // unnamed Other that's a copy too. A recording and Steps always show, and
+  // when every workout is worth 0 they show with their reasons.
   const earning = items.filter((i) => i.pts > 0);
   const mustShow = new Set([
     'steps',
     ...recordings.map((r) => `r:${r.id}`),
-    ...items.filter((i) => askWhatItWas(i) || (earning.length === 0 && i.pts <= 0) || i.pts > 0).map((i) => `i:${i.sourceId}`),
+    ...items.filter((i) => i.pts > 0 || earning.length === 0).map((i) => `i:${i.sourceId}`),
   ]);
   const visibleRows = new Set(allRows ? listOrder : listOrder.filter((k) => mustShow.has(k)));
   const hiddenRows = listOrder.length - visibleRows.size;
