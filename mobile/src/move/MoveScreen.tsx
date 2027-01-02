@@ -379,8 +379,27 @@ export function MoveScreen({
   // Watch (1.4.1, saved to Health and read back like any watch workout). A
   // walk's points are its steps, so a Watch walk scores 0 and must still show.
   const byHound = (i: MoveItem) => i.kind === 'hound' || i.kind === 'covered' || (i.kind === 'device' && isHoundApp(i.app));
+  // Hound saves a phone recording to Health, and the phone reads that copy back
+  // as a workout of its own with its own id, so the recording's id doesn't
+  // catch it (Steve, Jan 2027: one run showed twice). A watch or Health workout
+  // that shares at least half its time with a recording is that recording: the
+  // share card's rule (todaysWork.ts's isRecordingCopy), so a short walk right
+  // after a run still shows.
+  const recSpans = recordings.map((r) => {
+    const a = Date.parse(r.startedAt);
+    return [a, a + r.minutes * 60_000] as const;
+  });
+  const copyOfRecording = (i: MoveItem) => {
+    if (i.kind !== 'device') return false;
+    const a0 = Date.parse(i.occurredAt);
+    const a1 = a0 + i.minutes * 60_000;
+    return recSpans.some(([b0, b1]) => {
+      const shared = Math.min(a1, b1) - Math.max(a0, b0);
+      return shared > 0 && shared >= 0.5 * Math.min(a1 - a0, b1 - b0);
+    });
+  };
   const items = (me?.items ?? []).filter(
-    (i) => !recorded.has(i.sourceId) && !(byHound(i) && i.ref && RECORD_REFS.has(i.ref)) && (i.activity !== 'steps' || i.pts > 0 || byHound(i)),
+    (i) => !recorded.has(i.sourceId) && !copyOfRecording(i) && !(byHound(i) && i.ref && RECORD_REFS.has(i.ref)) && (i.activity !== 'steps' || i.pts > 0 || byHound(i)),
   );
   const strengthPts = items.filter((i) => isStrength(i.activity)).reduce((a, i) => a + i.pts, 0);
   const otherPts = (me?.pts ?? 0) - strengthPts;
@@ -478,6 +497,31 @@ export function MoveScreen({
       .map((i) => ({ name: i.name || 'Walk', minutes: i.minutes, pts: i.pts, app: i.kind === 'device' ? i.app : null, steps: true, strength: false })),
   ];
 
+  // On the Move tab the app's tab bar sat under this one and the two took a
+  // fifth of the screen, so there it's one thin row under Today's card, not
+  // pinned (Steve, Jan 2027: "A's slim, in B's location"); opened over the
+  // tabs it's the screen's bottom bar as before.
+  const slim = embedded && !barRows2;
+  const inPage = embedded;
+  const actS = slim ? { minHeight: 40, flexDirection: 'row' as const, gap: 5, paddingHorizontal: 4 } : null;
+  const actionButtons = (
+    <>
+          {/* Every way to start, in one bar (Record and Count reps were at the top, the rest here). */}
+          <Pressable style={[styles.act, actW, actS]} onPress={onRecord} accessibilityRole="button" accessibilityLabel="Record a walk, run, hike or ride">
+            <RecordIcon size={slim ? 16 : 20} color={colors.accentActive} weight="fill" />
+            <Text style={styles.actText} numberOfLines={2}>Record</Text>
+          </Pressable>
+          <Pressable style={[styles.act, actW, actS]} onPress={onReps} accessibilityRole="button" accessibilityLabel="Count reps">
+            <HashIcon size={slim ? 16 : 20} color={colors.accentActive} weight="bold" />
+            <Text style={styles.actText} numberOfLines={2}>{slim ? 'Reps' : 'Count reps'}</Text>
+          </Pressable>
+          <SessionAct styles={styles} colors={colors} actW={actS ? { ...(actW ?? {}), ...actS } : actW} onStart={() => setSheet('routine')} onOpen={() => onStartRoutine(STRETCH_OPEN)} />
+          <Pressable style={[styles.act, actW, actS]} onPress={() => setSheet('log')} accessibilityRole="button" accessibilityLabel="Log an activity or strength">
+            <PlusIcon size={slim ? 16 : 20} color={colors.accentActive} weight="bold" />
+            <Text style={styles.actText} numberOfLines={2}>Log</Text>
+          </Pressable>
+    </>
+  );
   return (
     <SafeAreaView style={styles.root} edges={embedded ? [] : ['top', 'bottom']}>
       {!embedded && (
@@ -593,8 +637,7 @@ export function MoveScreen({
                 </Pressable>
               )}
             </View>
-
-
+            {inPage && <View style={[styles.inPageBar, barRows2 && { flexWrap: 'wrap' }]}>{actionButtons}</View>}
 
             <View style={[styles.card, { paddingVertical: 4 }]}>
               {/* Recorded in Hound (0320): a row each, like the workouts under
@@ -708,7 +751,7 @@ export function MoveScreen({
                   <CaretDownIcon size={13} color={colors.accentActive} weight="bold" style={{ transform: [{ rotate: allRows ? '180deg' : '0deg' }] }} />
                 </Pressable>
               )}
-              {items.length === 0 && <Text style={[styles.small, { paddingVertical: 10 }]}>No workouts yet today. Record, count reps, start a session or log one below.</Text>}
+              {items.length === 0 && recordings.length === 0 && <Text style={[styles.small, { paddingVertical: 10 }]}>No workouts yet today. Record, count reps, start a session or log one {inPage ? 'above' : 'below'}.</Text>}
             </View>
 
             {/* Everything else on Move, one card of tiles (it was five rows and cards,
@@ -736,22 +779,9 @@ export function MoveScreen({
         )}
         {footer}
       </ScrollView>
-      {me && (
+      {me && !inPage && (
         <View style={[styles.pinned, barRows2 && { flexWrap: 'wrap' }]}>
-          {/* Every way to start, in one bar (Record and Count reps were at the top, the rest here). */}
-          <Pressable style={[styles.act, actW]} onPress={onRecord} accessibilityRole="button" accessibilityLabel="Record a walk, run, hike or ride">
-            <RecordIcon size={20} color={colors.accentActive} weight="fill" />
-            <Text style={styles.actText} numberOfLines={2}>Record</Text>
-          </Pressable>
-          <Pressable style={[styles.act, actW]} onPress={onReps} accessibilityRole="button">
-            <HashIcon size={20} color={colors.accentActive} weight="bold" />
-            <Text style={styles.actText} numberOfLines={2}>Count reps</Text>
-          </Pressable>
-          <SessionAct styles={styles} colors={colors} actW={actW} onStart={() => setSheet('routine')} onOpen={() => onStartRoutine(STRETCH_OPEN)} />
-          <Pressable style={[styles.act, actW]} onPress={() => setSheet('log')} accessibilityRole="button" accessibilityLabel="Log an activity or strength">
-            <PlusIcon size={20} color={colors.accentActive} weight="bold" />
-            <Text style={styles.actText} numberOfLines={2}>Log</Text>
-          </Pressable>
+          {actionButtons}
         </View>
       )}
       {sheet === 'log' && (
@@ -1132,6 +1162,7 @@ function makeStyles(colors: Palette) {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: withAlpha(colors.text, 0.1),
     },
+    inPageBar: { flexDirection: 'row', gap: 6 },
     act: { flex: 1, minHeight: 64, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 },
     act2: { flexBasis: '45%', flexDirection: 'row', minHeight: 48, gap: 8 },
     actText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text, textAlign: 'center' },
