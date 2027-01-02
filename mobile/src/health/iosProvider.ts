@@ -821,15 +821,13 @@ export const iosHealthProvider: HealthProvider = {
   async getRestingHeartRates(days: number): Promise<{ at: number; bpm: number; app?: string }[]> {
     const endDate = new Date();
     const startDate = new Date(endDate.getTime() - days * 86400000);
-    const samples = await orDefault(
-      queryQuantitySamples('HKQuantityTypeIdentifierRestingHeartRate', {
-        limit: 0,
-        ascending: true,
-        unit: 'count/min',
-        filter: { date: { startDate, endDate } },
-      }),
-      [],
-    );
+    // A refused read throws: no readings isn't the same as not knowing.
+    const samples = await queryQuantitySamples('HKQuantityTypeIdentifierRestingHeartRate', {
+      limit: 0,
+      ascending: true,
+      unit: 'count/min',
+      filter: { date: { startDate, endDate } },
+    });
     return samples.map((s) => ({ at: s.startDate.getTime(), bpm: s.quantity, app: appLabel(s.sourceRevision?.source?.name) }));
   },
 };

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import type { HealthProvider, WorkoutSample } from '../health/types';
 import { phoneStepsBetween } from './loggedWorkouts';
 import { wantsEffort, workoutEffort, type WorkoutEffort } from './workoutEffort';
-import { REST_LONG_DAYS, restingFor } from './restingBaseline';
+import { REST_LONG_DAYS, restingFor, savedRest } from './restingBaseline';
 import { wantsSignals } from '../health/workoutSignals';
 import { isHoundApp } from '../health/dedupeWorkouts';
 import { noteWorkoutSync } from './workoutSyncLog';
@@ -82,24 +82,30 @@ export async function recordWorkoutHistory(userId: string, workouts: WorkoutSamp
   if (health) {
     const since = Date.now() - STEPS_DAYS * 86400000;
     const recent = workouts.filter((w) => w.when.getTime() >= since && !!w.durationMin);
-    // Each workout's resting heart rate is a steady baseline of the
-    // readings before it started (restingBaseline.ts), not the latest one,
-    // so a new reading from a WHOOP or a watch doesn't move its points.
-    const scoring = recent.some(wantsEffort);
-    const readings = scoring && health.getRestingHeartRates
-      ? await health.getRestingHeartRates(REST_LONG_DAYS + STEPS_DAYS + 1).catch(() => [])
+    // A workout keeps the resting heart rate it was first scored against
+    // (Steve, Jan 2027: a rate that moved by 1 took points off two finished
+    // workouts); a new one's is the steady baseline of the days before it
+    // (restingBaseline.ts). Without the saved rates, or when Health refuses
+    // the readings, nothing is scored this time rather than scored on a guess.
+    const scoring = recent.filter(wantsEffort);
+    const saved = scoring.length > 0 ? await savedRests(client, userId, scoring.map((w) => w.id)) : null;
+    const fresh = !!saved && scoring.some((w) => !saved.has(w.id));
+    const readings = fresh && health.getRestingHeartRates
+      ? await health.getRestingHeartRates(REST_LONG_DAYS + STEPS_DAYS + 2).catch(() => null)
       : [];
-    const latest = scoring && readings.length === 0 && health.getRestingHeartRate
+    const latest = fresh && readings?.length === 0 && health.getRestingHeartRate
       ? await health.getRestingHeartRate().catch(() => null)
       : null;
-    const walkSpm = scoring && (readings.length > 0 || latest) ? await walkStepsPerMinute(client) : 60;
+    const walkSpm = saved && (saved.size > 0 || readings?.length || latest) ? await walkStepsPerMinute(client) : 60;
     for (const w of recent) {
       const e: Extra = {};
       const end = w.endedAt && w.endedAt.getTime() > w.when.getTime() ? w.endedAt : new Date(w.when.getTime() + w.durationMin! * 60000);
       const n = await stepsMoving(health, w.when, end, w.paused);
       if (n !== null) e.steps_during = n;
-      const rest = wantsEffort(w) ? (readings.length > 0 ? restingFor(readings, w.when.getTime()) : latest) : null;
-      if (rest && wantsEffort(w)) {
+      const rest = saved && wantsEffort(w)
+        ? saved.get(w.id) ?? (readings?.length ? restingFor(readings, w.when.getTime()) : latest)
+        : null;
+      if (rest) {
         const effort = await workoutEffort(health, w, rest, walkSpm).catch(() => null);
         if (effort) e.effort = effort;
       }
@@ -144,6 +150,19 @@ async function walkStepsPerMinute(client: ReturnType<typeof requireClient>): Pro
   const { data, error } = await client.from('move_config').select('hr_walk_spm').eq('id', true).maybeSingle();
   const n = Number((data as { hr_walk_spm?: number } | null)?.hr_walk_spm);
   return !error && Number.isFinite(n) && n > 0 ? n : 60;
+}
+
+// The resting heart rate each of these was first scored against, by id, for
+// the ones already scored; null when it couldn't be read.
+async function savedRests(client: ReturnType<typeof requireClient>, userId: string, ids: string[]): Promise<Map<string, number> | null> {
+  const { data, error } = await client.from('workout_history').select('source_id, effort').eq('user_id', userId).in('source_id', ids);
+  if (error) return null;
+  const out = new Map<string, number>();
+  for (const r of (data ?? []) as { source_id: string; effort: unknown }[]) {
+    const rest = savedRest(r.effort);
+    if (rest !== null) out.set(r.source_id, rest);
+  }
+  return out;
 }
 
 const STEPS_DAYS = 3;

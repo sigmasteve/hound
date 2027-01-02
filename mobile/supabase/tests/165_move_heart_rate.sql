@@ -25,7 +25,7 @@ select is((select steps from public.move_day_items(:'ann', :'today') where sourc
 update public.workout_history set effort = '{"rest": 55, "walk": 0, "nohr": 10, "idle": {}}' where source_id = 'hk-labor' and user_id = :'ann';
 select is(public.move_points_day(:'ann', :'today'), 1000, 'No heart rate: 10 × 100');
 -- Junk in the summary counts as nothing.
-update public.workout_history set effort = '{"idle": {"x": 5, "40": "lots"}, "nohr": -3}' where source_id = 'hk-labor' and user_id = :'ann';
+update public.workout_history set effort = '{"rest": 55, "idle": {"x": 5, "40": "lots"}, "nohr": -3}' where source_id = 'hk-labor' and user_id = :'ann';
 select is(public.move_points_day(:'ann', :'today'), 0, 'Junk counts as nothing');
 
 -- A workout with a type keeps its rate, summary or not.
