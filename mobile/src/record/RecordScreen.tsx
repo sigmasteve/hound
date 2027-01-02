@@ -32,10 +32,14 @@ import {
   resumeRecording,
   setRecordingAutoPause,
   checkStepsMoving,
+  keepGoingPastTarget,
   type ActiveRecording,
   type FinishedRecording,
 } from './recorder';
 import { toUnit, unitLong, unitShort } from '../units/distance';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FlagCheckeredIcon } from 'phosphor-react-native';
+import { progressLine, shareDone, targetById, targetChoices } from './target';
 import { CoachPickBanner, RunCoach } from '../train/RunCoach';
 import { getRaceState, setCoachWorkout } from '../train/trainApi';
 
@@ -59,6 +63,7 @@ const AUTO_ROWS: { kind: RecordKind; line: string }[] = [
 ];
 const kindName = (k: RecordKind) => KINDS.find((x) => x.kind === k)?.name ?? 'Walk';
 const DOING: Record<RecordKind, string> = { walk: 'Walking', run: 'Running', hike: 'Hiking', ride: 'Riding' };
+const TARGET_KEY = 'hound.record.targets';
 const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
 
 export function RecordScreen({ onBack, onCoolDown }: { onBack: () => void; onCoolDown?: (routineId: string) => void }) {
@@ -108,6 +113,21 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
   useEffect(() => {
     getAutoPausePrefs().then(setAuto).catch(() => {});
   }, []);
+  // Stop at a distance (target.ts), kept on the phone for each activity, so
+  // runs can stop at 5K and walks not.
+  const [targets, setTargets] = useState<Partial<Record<RecordKind, string | null>>>({});
+  useEffect(() => {
+    AsyncStorage.getItem(TARGET_KEY)
+      .then((raw) => raw && setTargets(JSON.parse(raw)))
+      .catch(() => {});
+  }, []);
+  const pickTarget = (id: string | null) =>
+    setTargets((t) => {
+      const next = { ...t, [kind]: id };
+      AsyncStorage.setItem(TARGET_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  const target = targetById(targets[kind]);
 
   useEffect(() => {
     const m = packFunModules();
@@ -140,7 +160,7 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
   const start = async () => {
     setBusy(true);
     try {
-      await beginRecording(kind, toHealth && healthOk, auto[kind]);
+      await beginRecording(kind, toHealth && healthOk, auto[kind], target ? { id: target.id, m: target.m } : null);
     } catch (e) {
       Alert.alert('Couldn’t start', e instanceof Error ? e.message : 'Try again.');
     } finally {
@@ -183,6 +203,29 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
           </View>
         </View>
         <View style={styles.card}>
+          <Text style={styles.label}>STOP AT</Text>
+          <View style={styles.targetRow}>
+            {[null, ...targetChoices(unitShort())].map((t) => {
+              const on = (target?.id ?? null) === (t?.id ?? null);
+              return (
+                <Pressable
+                  key={t?.id ?? 'none'}
+                  onPress={() => pickTarget(t?.id ?? null)}
+                  style={[styles.targetChip, on && styles.targetChipOn]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={t ? `Stop at ${t.label}` : 'No distance to stop at'}
+                >
+                  <Text style={[styles.targetChipText, on && { color: '#fff' }]}>{t?.label ?? 'None'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.small}>
+            {target ? `Hound pauses your ${kindName(kind).toLowerCase()} at ${target.label} and tells you, phone locked too. Then save it or keep going.` : 'Pick a distance and Hound stops you there.'}
+          </Text>
+        </View>
+        <View style={styles.card}>
           <Text style={styles.label}>AUTO-PAUSE AT STOPS</Text>
           {AUTO_ROWS.map((row) => (
             <View key={row.kind} style={styles.switchRow}>
@@ -217,7 +260,7 @@ function Pick({ styles, colors, health, onBack }: P & { health: ReturnType<typeo
       </ScrollView>
       <View style={styles.bottom}>
         <Pressable onPress={start} disabled={busy || !canRecord()} style={[styles.primary, (busy || !canRecord()) && { opacity: 0.5 }]} accessibilityRole="button">
-          <Text style={styles.primaryText}>{busy ? 'Starting…' : `Start ${kindName(kind).toLowerCase()}`}</Text>
+          <Text style={styles.primaryText}>{busy ? 'Starting…' : `Start ${kindName(kind).toLowerCase()}${target ? ` · stop at ${target.label}` : ''}`}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -288,6 +331,9 @@ function Recording({
   const autoSince = autoStopSince(r, now);
   const paused = r.pausedAt != null || autoSince != null;
   const pace = paceText(r.kind, r.track.distanceM, ms);
+  // Stop at a distance: the target, and whether it's been reached (paused there).
+  const target = r.targetM ? targetById(r.targetId) : null;
+  const reached = r.targetHitAt != null;
 
   const finish = async () => {
     setSaving(true);
@@ -340,7 +386,7 @@ function Recording({
           </Pressable>
           <View style={styles.chip}>
             <View style={[styles.dot, { backgroundColor: paused ? colors.amber : '#d6453d' }]} />
-            <Text style={styles.chipText}>{autoSince != null ? 'Auto-paused' : paused ? 'Paused' : DOING[r.kind]}</Text>
+            <Text style={styles.chipText}>{reached ? `${target?.label ?? 'Distance'} done` : autoSince != null ? 'Auto-paused' : paused ? 'Paused' : DOING[r.kind]}</Text>
           </View>
           <View style={{ flex: 1 }} />
           <Pressable
@@ -356,7 +402,18 @@ function Recording({
         </SafeAreaView>
       </View>
       <ScrollView contentContainerStyle={styles.liveBody}>
-        {autoSince != null ? (
+        {reached && (
+          <View style={[styles.cardRow, { borderWidth: 1.5, borderColor: colors.green, backgroundColor: withAlpha(colors.green, 0.14) }]}>
+            <FlagCheckeredIcon size={28} color={colors.green} weight="fill" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.strong, { color: colors.green }]}>
+                {target?.label ?? 'Distance'} done · {clock(ms)}
+              </Text>
+              <Text style={styles.small}>Paused right at {target?.label ?? 'it'}. Save it, or keep going and the rest counts too.</Text>
+            </View>
+          </View>
+        )}
+        {reached ? null : autoSince != null ? (
           <View style={[styles.cardRow, { borderWidth: 1.5, borderColor: colors.amber, backgroundColor: withAlpha(colors.amber, 0.12) }]}>
             <PawPrintIcon size={24} color={colors.amber} weight="fill" />
             <View style={{ flex: 1 }}>
@@ -403,6 +460,18 @@ function Recording({
           <Stat styles={styles} label="Climb" value={climbText(r.track.climbM).value} unit={climbText(r.track.climbM).unit} />
           <Stat styles={styles} label={pace.label} value={pace.value} unit={pace.unit} />
         </View>
+        {target && !reached && (
+          <View style={styles.card}>
+            <View style={styles.cardRow0}>
+              <FlagCheckeredIcon size={18} color={colors.accentActive} weight="bold" />
+              <Text style={[styles.body, { flex: 1 }]}>{progressLine(r.track.distanceM, target, unitShort())}</Text>
+              <Text style={styles.small}>stops there</Text>
+            </View>
+            <View style={styles.targetTrack}>
+              <View style={[styles.targetBar, { width: `${Math.round(shareDone(r.track.distanceM, target) * 100)}%` }]} />
+            </View>
+          </View>
+        )}
         <RunCoach startedAt={r.startedAt} ms={ms} distanceM={r.track.distanceM} />
         {steps != null && (
           <View style={styles.cardRow}>
@@ -416,6 +485,16 @@ function Recording({
         {r.track.points.length === 0 && <Text style={[styles.small, { textAlign: 'center' }]}>Waiting for the GPS… step outside if you’re in.</Text>}
         {problem && <Text style={[styles.small, { color: colors.amber, textAlign: 'center' }]}>{problem}</Text>}
       </ScrollView>
+      {reached ? (
+        <View style={[styles.bottom, styles.two]}>
+          <Pressable onPress={() => keepGoingPastTarget()} style={styles.secondary} accessibilityRole="button" disabled={saving}>
+            <Text style={styles.secondaryText}>Keep going</Text>
+          </Pressable>
+          <Pressable onPress={finish} style={[styles.dark, { backgroundColor: colors.green }]} accessibilityRole="button" disabled={saving}>
+            <Text style={styles.primaryText}>{saving ? 'Saving…' : 'Save it'}</Text>
+          </Pressable>
+        </View>
+      ) : (
       <View style={[styles.bottom, styles.two]}>
         <Pressable
           onPress={() => (paused ? resumeRecording() : pauseRecording())}
@@ -438,6 +517,7 @@ function Recording({
           <Text style={styles.primaryText}>{saving ? 'Saving…' : holding ? 'Keep holding…' : 'Hold to finish'}</Text>
         </Pressable>
       </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -615,6 +695,12 @@ function makeStyles(colors: Palette) {
     stats: { flexDirection: 'row', gap: 8 },
     stat: { flex: 1, borderRadius: 16, padding: 12, gap: 2, backgroundColor: colors.surface },
     statValue: { fontFamily: font.headingSemibold, fontSize: 22, color: colors.text },
+    targetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    targetChip: { minHeight: 40, minWidth: 56, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.07) },
+    targetChipOn: { backgroundColor: colors.accent },
+    targetChipText: { fontFamily: font.headingSemibold, fontSize: 15, color: colors.text },
+    targetTrack: { height: 8, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.1), overflow: 'hidden' },
+    targetBar: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
     splitRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     splitLabel: { width: 52, fontSize: 13, color: colors.text },
     splitTrack: { flex: 1, height: 8 },

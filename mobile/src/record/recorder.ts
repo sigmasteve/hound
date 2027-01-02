@@ -10,6 +10,8 @@ import { announceSplit, newSplit, type Split } from './pacePings';
 import { autoStep, autoStopSince, getAutoPausePrefs, nextTrail, STOP_MS } from './autoPause';
 import { stepsSayMoving, stopRecordingSteps, walkedThrough, watchRecordingSteps } from './stepMotion';
 import { autoPauseCue } from './autoPauseCue';
+import { crossedAt } from './target';
+import { announceTarget } from './targetCue';
 
 // A walk, run, hike or ride being recorded (0317). Kept on the phone so the
 // background location task (recordTask.ts) and the screen share it, and so
@@ -44,6 +46,11 @@ export interface ActiveRecording {
   trail?: { at: number; lat: number; lng: number }[];
   autoCount?: number;
   autoMs?: number;
+  // Stop at a distance (target.ts): its id and metres, and when it was
+  // reached (the recording paused itself then). Keep going clears it.
+  targetId?: string | null;
+  targetM?: number | null;
+  targetHitAt?: number | null;
 }
 
 let cache: ActiveRecording | null | undefined;
@@ -207,7 +214,7 @@ async function stopLocation(): Promise<void> {
   }
 }
 
-export async function beginRecording(kind: RecordKind, saveToHealth: boolean, autoPause?: boolean): Promise<ActiveRecording> {
+export async function beginRecording(kind: RecordKind, saveToHealth: boolean, autoPause?: boolean, target?: { id: string; m: number } | null): Promise<ActiveRecording> {
   const auto = autoPause ?? (await getAutoPausePrefs())[kind];
   const ok = await startLocation(kind, auto);
   if (!ok) throw new Error('Hound needs your location to record. Allow it in Settings, then try again.');
@@ -228,6 +235,9 @@ export async function beginRecording(kind: RecordKind, saveToHealth: boolean, au
     saveToHealth: saveToHealth && HAS_HEALTH_WRITE,
     track: emptyTrack(),
     autoPause: auto,
+    targetId: target?.id ?? null,
+    targetM: target?.m ?? null,
+    targetHitAt: null,
   };
   r.lastMoveAt = r.startedAt;
   watchRecordingSteps();
@@ -240,6 +250,7 @@ export async function beginRecording(kind: RecordKind, saveToHealth: boolean, au
 export async function addFixes(points: RoutePoint[]): Promise<ActiveRecording | null> {
   let said: Split | null = null;
   let cue: 'down' | 'up' | null = null;
+  let hit = false as boolean;
   // The step counter (stepMotion.ts): walking now is moving, whatever the GPS says.
   const { stepping, walkedStop } = await stepsNow().catch(() => ({ stepping: false, walkedStop: null }));
   const out = update((r0) => {
@@ -275,8 +286,20 @@ export async function addFixes(points: RoutePoint[]): Promise<ActiveRecording | 
         r = { ...r, lastMoveAt: p.at, lastFix: { at: p.at, lat: p.lat, lng: p.lng }, trail };
       }
       const before = track.points.length;
+      const prevM = track.distanceM;
+      const prevAt = track.points[before - 1]?.at ?? p.at;
       track = addPoint(track, p, r.kind, gap);
       if (track.points.length > before) gap = false;
+      // Stop at a distance: paused from the moment it was crossed, the
+      // distance exactly the target, and the fixes after it left out.
+      const at = r.targetM && r.targetHitAt == null ? crossedAt(prevM, prevAt, track.distanceM, p.at, r.targetM) : null;
+      if (at != null && r.targetM) {
+        track = { ...track, distanceM: r.targetM };
+        r = { ...r, pausedAt: at, autoPausedAt: null, targetHitAt: at };
+        hit = true;
+        cue = null;
+        break;
+      }
     }
     // A new mile (or km): its pace ping, once (the count is kept with the
     // recording, so the screen and the background task can't both say it).
@@ -290,6 +313,10 @@ export async function addFixes(points: RoutePoint[]): Promise<ActiveRecording | 
     return { ...r, track, resumeGap: gap, ...(s ? { splitsSaid: s.n, lastSplit: s } : {}) };
   });
   return out.then((r) => {
+    if (hit && r) {
+      announceTarget(r.kind, r.targetId ?? null, movingMs(r)).catch(() => {});
+      return r;
+    }
     if (said) announceSplit(said).catch(() => {});
     if (cue && r) autoPauseCue(cue, r.kind).catch(() => {});
     return r;
@@ -324,7 +351,9 @@ export function resumeRecording(quiet = false): Promise<ActiveRecording | null> 
       return since != null ? endStop(r, since, now) : r;
     }
     cue = true;
-    return { ...r, pausedMs: r.pausedMs + (now - r.pausedAt), pausedAt: null, resumeGap: true, autoPausedAt: null, lastMoveAt: now };
+    // Resumed past a target (Keep going, or the lock screen's Resume): it's done with.
+    const past = r.targetHitAt != null ? { targetId: null, targetM: null, targetHitAt: null } : {};
+    return { ...r, ...past, pausedMs: r.pausedMs + (now - r.pausedAt), pausedAt: null, resumeGap: true, autoPausedAt: null, lastMoveAt: now };
   }).then((r) => {
     if (cue && !quiet && r) autoPauseCue('up', r.kind).catch(() => {});
     return r;
@@ -336,6 +365,12 @@ export function resumeRecording(quiet = false): Promise<ActiveRecording | null> 
 // The GPS's rate follows it (Steve, Dec 2026: auto-pause turned off mid-run
 // kept the fix-a-second rate it started with, and the climb kept adding up):
 // off, a fix every 5 m as for a recording without it; on, one every second.
+// Past the target, carry on (Keep going on Record): the target's cleared and
+// the clock runs again, with its cue ("Run resumed").
+export function keepGoingPastTarget(): Promise<ActiveRecording | null> {
+  return resumeRecording();
+}
+
 export function setRecordingAutoPause(on: boolean): Promise<ActiveRecording | null> {
   let changed = false;
   return update((r) => {
@@ -395,7 +430,9 @@ export interface FinishedRecording extends RecordFinish {
 export async function finishActiveRecording(health: HealthProvider): Promise<FinishedRecording> {
   const r0 = await getActiveRecording();
   if (!r0) throw new Error('Nothing is being recorded.');
-  const r = r0.pausedAt != null ? ((await resumeRecording(true)) ?? r0) : r0;
+  // Stopped at its target: saved as it stands (no resume, so no fix can add
+  // past the target before the GPS stops).
+  const r = r0.pausedAt != null && r0.targetHitAt == null ? ((await resumeRecording(true)) ?? r0) : r0;
   await stopLocation();
   stopRecordingSteps();
   const endedAt = Date.now();
