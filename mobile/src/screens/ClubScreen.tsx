@@ -3,7 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { BellIcon, BellSlashIcon, DotsThreeIcon, FlagCheckeredIcon, FlagIcon, LockSimpleIcon, MapPinIcon, PlusIcon, UsersThreeIcon, UserPlusIcon } from 'phosphor-react-native';
+import { BellIcon, BellSlashIcon, DotsThreeIcon, FlagCheckeredIcon, FlagIcon, LockSimpleIcon, MapPinIcon, PencilSimpleIcon, PlusIcon, UsersThreeIcon, UserPlusIcon } from 'phosphor-react-native';
 import { useAuth } from '../auth/AuthContext';
 import type { ClubFasting } from '../fasting/fastingApi';
 import { Text } from '../components/Text';
@@ -225,7 +225,6 @@ export function ClubScreen({
       return;
     }
     if (organizer) {
-      buttons.push({ text: 'Edit the club', onPress: onEdit });
       buttons.push({
         text: 'Get a new code',
         onPress: () =>
@@ -383,6 +382,14 @@ export function ClubScreen({
                 </View>
               )}
             </View>
+            {/* Across from the name, so it's plainly the club's (Steve, Jan
+                2027: in the games box it read as editing a game). */}
+            {organizer && (
+              <Pressable onPress={onEdit} hitSlop={8} style={({ pressed }) => [styles.edit, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel="Edit the club">
+                <PencilSimpleIcon size={14} color={colors.text} weight="bold" />
+                <Text style={styles.editText}>Edit</Text>
+              </Pressable>
+            )}
           </View>
           {club.description ? (
             <Pressable onPress={() => setDescOpen((o) => !o)} disabled={club.description.length < 90} accessibilityRole="button">
@@ -448,11 +455,9 @@ export function ClubScreen({
           <ClubGamesCard
             clubId={clubId}
             member={member}
-            canEdit={organizer}
             posted={member ? club.challenges : []}
             onStart={(k) => (onStartGame ? onStartGame(k) : onPostChallenge())}
             onOpenChallenge={onOpenChallenge}
-            onEdit={onEdit}
             onTakeDown={takeDown}
           />
 
@@ -617,6 +622,8 @@ function makeStyles(colors: Palette) {
     barIcon: { padding: 6 },
     container: { padding: 16, gap: 14, paddingBottom: 48 },
     hero: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    edit: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.divider },
+    editText: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.text },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     meta: { fontSize: 12.5, color: withAlpha(colors.text, 0.62) },
     desc: { fontSize: 14, lineHeight: 20, color: withAlpha(colors.text, 0.8) },

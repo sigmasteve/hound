@@ -95,7 +95,7 @@ export function StartClubScreen({
   };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <BackRow label="Back" onBack={onBack} />
         <View style={styles.hero}>
@@ -190,16 +190,20 @@ export function StartClubScreen({
         )}
 
         <Text style={styles.small}>Clubs show usernames. Names, cities and descriptions are checked for links, phone numbers and bad words.</Text>
-        {error && <Text style={styles.error}>{error}</Text>}
-        <Button label={saving ? 'Saving…' : clubId ? 'Save' : 'Start the club'} variant="primary" disabled={saving || name.trim().length < 2} onPress={save} />
       </ScrollView>
+      {/* Pinned: it was under the whole list of games. */}
+      <View style={styles.footer}>
+        {error && <Text style={styles.error}>{error}</Text>}
+        <Button label={saving ? 'Saving…' : clubId ? 'Save the club' : 'Start the club'} variant="primary" block disabled={saving || name.trim().length < 2} onPress={save} />
+      </View>
     </SafeAreaView>
   );
 }
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    container: { padding: 16, gap: 14, paddingBottom: 60 },
+    container: { padding: 16, gap: 14, paddingBottom: 24 },
+    footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     hero: { flexDirection: 'row', gap: 12, alignItems: 'center' },
     headRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
     note: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },

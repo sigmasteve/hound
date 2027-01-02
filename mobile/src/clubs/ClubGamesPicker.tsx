@@ -33,10 +33,10 @@ export function ClubGamesPicker({ value, onChange }: { value: ChallengeKind[]; o
   return (
     <View style={{ gap: 8 }}>
       <View style={styles.head}>
-        <Text style={styles.label}>The club&rsquo;s games</Text>
+        <Text style={styles.label}>Games on the club&rsquo;s page</Text>
         <Text style={styles.small}>{value.length > 0 ? `${value.length} picked · optional` : 'Optional'}</Text>
       </View>
-      <Text style={styles.small}>They head the club&rsquo;s page, and anyone in the club can start one.</Text>
+      <Text style={styles.small}>Ticking a game only lists it there. To play it, tap Start on the club&rsquo;s page.</Text>
       <TextInput value={q} onChangeText={setQ} placeholder="Search games" placeholderTextColor={withAlpha(colors.text, 0.45)} style={styles.search} accessibilityLabel="Search games" />
       <View style={styles.grid}>
         {list.map((k) => {

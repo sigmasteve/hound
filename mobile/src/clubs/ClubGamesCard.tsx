@@ -55,20 +55,16 @@ function when(r: Row): string {
 export function ClubGamesCard({
   clubId,
   member,
-  canEdit,
   posted,
   onStart,
   onOpenChallenge,
-  onEdit,
   onTakeDown,
 }: {
   clubId: string;
   member: boolean;
-  canEdit: boolean;
   posted: ClubChallenge[];
   onStart: (kind?: ChallengeKind) => void;
   onOpenChallenge: (id: string) => void;
-  onEdit: () => void;
   onTakeDown: (c: ClubChallenge) => void;
 }) {
   const { colors } = useTheme();
@@ -137,11 +133,6 @@ export function ClubGamesCard({
     <Card style={{ gap: 0 }} elevated={false}>
       <View style={styles.head}>
         <Text style={styles.kicker}>GAMES IN THE CLUB</Text>
-        {canEdit && (
-          <Pressable onPress={onEdit} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.link}>Pick games</Text>
-          </Pressable>
-        )}
       </View>
       {rows.length === 0 && idle.length === 0 && (
         <Text style={[styles.note, { paddingTop: 8 }]}>Nothing on yet. Tap + Add a game to start one for the club.</Text>
@@ -222,9 +213,9 @@ export function ClubGamesCard({
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.name, { color: withAlpha(colors.text, 0.85) }]} numberOfLines={2}>
-                Our game: {clubGameName(k)}
+                {clubGameName(k)}
               </Text>
-              <Text style={styles.line}>Nothing running</Text>
+              <Text style={styles.line}>Not running now</Text>
             </View>
             {member && (
               <Pressable
@@ -262,7 +253,6 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 4 },
     kicker: { fontSize: 11.5, letterSpacing: 0.8, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
-    link: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
     note: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.1) },
