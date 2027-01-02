@@ -59,7 +59,7 @@ export function CareCard({
     : pantry.length > 0
       ? `${pantry.length} waiting`
       : 'None yet';
-  const kitchenWord = ready > 0 ? `${ready} ready` : firstMissing ? `Needs ${firstMissing}` : 'Bake treats';
+  const kitchenWord = ready > 0 ? `${ready} ready` : firstMissing ? 'Needs finds' : 'Bake treats';
 
   const onBath = () => {
     if (bathNow && !state.busy) void state.bath();
@@ -187,7 +187,8 @@ function Tile({
       <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
-      <Text style={[styles.word, wordColor ? { color: wordColor } : null]} numberOfLines={1}>
+      {/* Two lines, so larger text on a small phone wraps rather than cuts off. */}
+      <Text style={[styles.word, wordColor ? { color: wordColor } : null]} numberOfLines={2}>
         {word}
       </Text>
       {button ? (
@@ -197,7 +198,7 @@ function Tile({
           accessibilityRole="button"
           accessibilityLabel={button}
         >
-          <Text style={[styles.btnText, primary && need && styles.btnTextNeed]} numberOfLines={1}>
+          <Text style={[styles.btnText, primary && need && styles.btnTextNeed]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {button}
           </Text>
         </Pressable>
@@ -232,13 +233,13 @@ function makeStyles(colors: Palette) {
     tileNeed: { borderColor: ORANGE, backgroundColor: withAlpha(ORANGE, 0.08) },
     pic: { height: 38, alignItems: 'center', justifyContent: 'center' },
     title: { fontFamily: font.heading, fontSize: 13.5, color: colors.text },
-    word: { fontSize: 11.5, color: withAlpha(colors.text, 0.6), marginBottom: 4 },
-    btn: { alignSelf: 'stretch', borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
+    word: { fontSize: 11.5, color: withAlpha(colors.text, 0.6), marginBottom: 4, textAlign: 'center' },
+    btn: { alignSelf: 'stretch', borderRadius: 10, paddingVertical: 6, paddingHorizontal: 2, alignItems: 'center', marginTop: 'auto' },
     btnNeed: { backgroundColor: ORANGE },
     btnSoft: { backgroundColor: withAlpha(colors.accent, 0.14) },
     btnText: { fontFamily: font.heading, fontSize: 12.5, color: colors.accentActive },
     btnTextNeed: { color: '#ffffff' },
-    btnSpace: { height: 28 },
+    btnSpace: { height: 28, marginTop: 'auto' },
     close: { alignSelf: 'flex-end', marginBottom: -8 },
     small: { fontSize: 12, color: withAlpha(colors.text, 0.6) },
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
