@@ -1,3 +1,4 @@
+import { ChartLineUpIcon, CompassIcon, HeartbeatIcon, TargetIcon } from 'phosphor-react-native';
 import { noteRoute, useTimeInApp } from '../usage/timeInApp';
 import { frameForRoute } from '../web/wideFrame';
 import { markFreshStart } from '../onboarding/freshStart';
@@ -1000,6 +1001,12 @@ export function RootNavigator() {
                   onReps={() => navigation.navigate('Reps')}
                   onPastRecordings={() => navigation.navigate('Recordings')}
                   onTrain={() => navigation.navigate(cachedRaceState()?.plan ? 'Train' : 'TrainSetup')}
+                  links={[
+                    { key: 'goals', label: 'Goals', Icon: TargetIcon, onPress: () => navigation.navigate('Goals') },
+                    { key: 'stats', label: 'Stats', sub: 'Bests', Icon: ChartLineUpIcon, onPress: () => navigation.navigate('Stats') },
+                    { key: 'journeys', label: 'Journeys', sub: 'Famous courses', Icon: CompassIcon, onPress: () => navigation.navigate('Journey') },
+                    { key: 'health', label: 'Health data', sub: 'What synced', Icon: HeartbeatIcon, onPress: () => navigation.navigate('HealthData') },
+                  ]}
                 />
               )}
             </Stack.Screen>
