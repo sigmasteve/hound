@@ -36,6 +36,8 @@ export function rivalryLink(code: string): string {
   return `https://houndchallenge.net/r/${code}`;
 }
 import { RouteMap } from '../record/RouteMap';
+import { WorkShareCard } from './WorkShareCard';
+import type { WorkCard } from '../move/todaysWork';
 
 // What can be shared as a picture (ShareSheet): last week, today's goals,
 // how a challenge ended, or a badge (K-06).
@@ -109,7 +111,10 @@ export type ShareContent =
       resting: number | null;
       breathless: number | null;
       line: string;
-    };
+    }
+  // Today's work (Jan 2027, TW B): the day's runs and walks in order
+  // (move/todaysWork.ts), drawn by WorkShareCard.
+  | { kind: 'work'; card: WorkCard; line: string };
 
 // A workout on the Move card: its name, minutes and points. steps: a walk, run
 // or hike whose points are its steps (already in the day's steps), so it says
@@ -170,6 +175,7 @@ const EYEBROW: Record<Exclude<ShareContent['kind'], 'moment'>, string> = {
   fasting: 'FASTING STREAK',
   streak: 'HOUND STREAK',
   move: 'MOVE · TODAY',
+  work: "TODAY'S WORK",
 };
 
 const GOAL_ICONS: Record<GoalMetric, React.ComponentType<any>> = {
@@ -289,6 +295,7 @@ export function ShareCard({
   // In place of the hound: the year card's picture (your yard, 2D or 3D).
   hero?: React.ReactNode;
 }) {
+  if (content.kind === 'work') return <WorkShareCard card={content.card} cardRef={cardRef} />;
   const celebrate =
     (content.kind === 'challenge' && (isWin(content.outcome) || !!podiumSteps(content.podium))) ||
     content.kind === 'badge' ||

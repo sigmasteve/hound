@@ -8,6 +8,11 @@ import { useHealthProvider } from '../health/HealthContext';
 import { useBreathless } from '../breathless/useBreathless';
 import { buildMoveCard, dayLabel, noteMoveShare } from './moveShare';
 import type { MoveShareWorkout } from '../share/ShareCard';
+import { SegmentedControl } from '../components/SegmentedControl';
+import type { Recording } from '../record/recordApi';
+import { getMovingTimes, recordingSeconds } from '../record/movingTimes';
+import { useDistanceUnit } from '../units/distance';
+import { buildWorkCard, type WorkPart } from './todaysWork';
 
 // The share sheet for today on Move (MV2): the usual sheet, opening on Stats,
 // with "Add to the card": resting heart rate and breathless minutes, both off
@@ -19,12 +24,17 @@ export function MoveShareSheet({
   total,
   parts,
   workouts,
+  recordings = [],
+  workItems = [],
   resting,
   onClose,
 }: {
   total: number;
   parts: { label: string; pts: number; color: string }[];
   workouts: MoveShareWorkout[];
+  // Today's work (TW B): today's recordings and the rest of Move's list.
+  recordings?: Recording[];
+  workItems?: WorkPart[];
   resting: number | null;
   onClose: () => void;
 }) {
@@ -36,6 +46,47 @@ export function MoveShareSheet({
   const [withResting, setWithResting] = useState(false);
   const [withBreathless, setWithBreathless] = useState(false);
   const day = useRef(new Date()).current;
+  const u = useDistanceUnit();
+  const [moving, setMoving] = useState<Record<string, number>>({});
+  // A watch's walks and runs: their miles from Health (Move's list has none).
+  const [healthMi, setHealthMi] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let cancelled = false;
+    getMovingTimes().then((m) => !cancelled && setMoving(m));
+    if (workItems.some((w) => w.kind !== 'other'))
+      health
+        .getRecentWorkouts(30)
+        .then((ws) => {
+          if (cancelled) return;
+          const o: Record<string, number> = {};
+          for (const w of ws) if (w.distanceMi != null && w.distanceMi > 0) o[w.id] = w.distanceMi;
+          setHealthMi(o);
+        })
+        .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // Once an open.
+  }, []);
+  const work = useMemo(() => {
+    const ps: WorkPart[] = [
+      ...recordings.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        name: r.kind,
+        startedAt: r.startedAt,
+        seconds: recordingSeconds(r, moving),
+        distanceMi: r.distanceMi,
+        pts: r.kind === 'ride' ? r.pts : 0,
+      })),
+      ...workItems.map((w) => (w.distanceMi == null && healthMi[w.id] != null ? { ...w, distanceMi: healthMi[w.id] } : w)),
+    ];
+    return buildWorkCard(ps, u, dayLabel(day));
+  }, [recordings, workItems, moving, healthMi, u, day]);
+  // Today's work first on a day with a run, or two or more parts (Steve's
+  // session: 5K, walk, 5K, walk, 5K, cooldown); Move points one tap away.
+  const workFirst = !!work && (work.rows.some((r) => r.kind === 'run') || work.rows.length >= 2);
+  const [tab, setTab] = useState<'work' | 'move'>(workFirst ? 'work' : 'move');
 
   const content = useMemo(
     () =>
@@ -81,20 +132,33 @@ export function MoveShareSheet({
       </View>
     ) : undefined;
 
+  const showWork = tab === 'work' && !!work;
+  const top = work ? (
+    <SegmentedControl
+      options={[
+        { value: 'work', label: "Today's work" },
+        { value: 'move', label: 'Move points' },
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+  ) : undefined;
+
   return (
     <ShareSheet
-      content={content}
+      content={showWork ? { kind: 'work', card: work!, line: work!.line } : content}
       onClose={onClose}
-      extra={extra}
+      top={top}
+      extra={showWork ? undefined : extra}
       onShared={(picture) =>
         noteMoveShare({
           action: 'share',
           picture,
-          resting: content.resting != null,
-          breathless: content.breathless != null,
+          resting: !showWork && content.resting != null,
+          breathless: !showWork && content.breathless != null,
           canResting: resting != null,
           canBreathless: breathless != null,
-          workouts: workouts.length,
+          workouts: showWork ? work!.rows.length : workouts.length,
         })
       }
     />

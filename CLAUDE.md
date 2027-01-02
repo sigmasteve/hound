@@ -3180,6 +3180,20 @@ and have today's heart rate), and both off every time the sheet opens
 offered and on, how many workouts); Admin → Fitness → Today's Move card
 (`MoveShareAdminCard`, `admin_move_share_overview`).
 
+Today's work (0549; Steve, Jan 2 2027, training for a race of six 5Ks: "a card
+... that has the runs and walks ... work that Steve did today"; he picked B,
+"Runs first", of TW A-C, `/mnt/project-files/todays-work/`): Move's Share sheet
+has Today's work | Move points over the card (ShareSheet's `top`), opening on
+Today's work on a day with a run or 2+ parts. ShareCard's 'work' kind, drawn by
+`share/WorkShareCard.tsx` from `move/todaysWork.ts` (pure, node tests in CI): the
+day's recordings and Move's list in order, each counted once, runs as tiles with
+time and pace ("3 × 5K" when they're all one race), walks as thin lines, the last
+walk after a run the cooldown; no runs, rides and hikes are the tiles, no
+distance, the workouts with their minutes and Move points. A watch's walks and
+runs take their miles from Health by id. A recording's seconds are the phone's
+own moving time (`record/movingTimes.ts`, saved at finish), else start to finish
+when it matches the minutes, else the minutes. Counted as 0546's picture 'work'.
+
 What was this? (0547; Steve, Jan 1 2027, after 111 minutes of digging a bunker
 came from Apple Health as "Other": "Is there a way to select what other is? Type
 it in or select from a list"; he picked "No, build it as drawn" on whether the

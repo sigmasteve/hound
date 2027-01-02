@@ -31,11 +31,14 @@ export function ShareSheet({
   onClose,
   onShared,
   extra,
+  top,
 }: {
   content: ShareContent;
   onClose: () => void;
   onShared?: (picture: string) => void;
   extra?: React.ReactNode;
+  // Over the card: a switch between cards (Move's Today's work | Move points).
+  top?: React.ReactNode;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -84,7 +87,7 @@ export function ShareSheet({
   const coded = hasCode(content);
   // The card is always laid out full size (that's what gets saved) and
   // shrunk to fit here, a little smaller with the picture's row under it.
-  const scale = Math.min(1, (height * (extra ? 0.42 : withPicture ? 0.48 : 0.56)) / CARD_HEIGHT, 300 / CARD_WIDTH);
+  const scale = Math.min(1, (height * (extra || top ? 0.42 : withPicture ? 0.48 : 0.56)) / CARD_HEIGHT, 300 / CARD_WIDTH);
   const pick = (v: string) => {
     const f = v === 'stores' ? 'stores' : 'qr';
     setFooter(f);
@@ -95,7 +98,7 @@ export function ShareSheet({
     setSharing(true);
     try {
       await shareCardImage(cardRef, shareText(content, inviteUrl));
-      onShared?.(picture.shown);
+      onShared?.(content.kind === 'work' ? 'work' : picture.shown);
     } catch (e) {
       Alert.alert("Couldn't share", e instanceof Error ? e.message : 'Try again.');
     } finally {
@@ -109,6 +112,7 @@ export function ShareSheet({
         {/* Behind the sheet, so a tap outside closes it without stealing the sheet's scrolling. */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.sheet, { width: Math.min(width - 40, SHEET_MAX) }]}>
+          {top ? <View style={{ alignSelf: 'stretch' }}>{top}</View> : null}
           {coded ? (
           <View style={{ alignSelf: 'stretch' }}>
             <SegmentedControl
