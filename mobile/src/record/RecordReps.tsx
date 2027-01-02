@@ -13,7 +13,9 @@ import { fmtDist } from '../units/distance';
 
 const DOING = { walk: 'walk', run: 'run', hike: 'hike', ride: 'ride' } as const;
 
-export function RecordReps({ onRecord, onReps }: { onRecord: () => void; onReps: () => void }) {
+// liveOnly (Move, Jan 2027): only the recording that's going; Record and
+// Count reps are in Move's bottom bar.
+export function RecordReps({ onRecord, onReps, liveOnly = false }: { onRecord: () => void; onReps: () => void; liveOnly?: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [active, setActive] = useState<ActiveRecording | null>(null);
@@ -44,6 +46,8 @@ export function RecordReps({ onRecord, onReps }: { onRecord: () => void; onReps:
       </Pressable>
     );
   }
+  if (liveOnly) return null;
+
   return (
     <View style={styles.row}>
       <Pressable onPress={onRecord} style={styles.tile} accessibilityRole="button">

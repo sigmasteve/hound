@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ChartLineUpIcon, HeartbeatIcon, MapTrifoldIcon, SneakerMoveIcon, TargetIcon, TimerIcon } from 'phosphor-react-native';
+import { ChartLineUpIcon, CompassIcon, HeartbeatIcon, SneakerMoveIcon, TargetIcon, TimerIcon } from 'phosphor-react-native';
 import { MoveScreen } from '../move/MoveScreen';
 import { FastingScreen } from '../fasting/FastingScreen';
 import { cachedRaceState } from '../train/trainApi';
@@ -12,7 +12,6 @@ import { useTheme } from '../theme/ThemeContext';
 import { useGoals } from '../goals/GoalsContext';
 import type { MoveSide, RootStackParamList } from '../navigation/types';
 import { TabSwitch } from './TabSwitch';
-import { LinkRows } from './LinkRows';
 import { tabColor } from './tabColors';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -21,8 +20,8 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 // Move and Fasting are its two sides, a switch at the top ("Fasting", not
 // "Fast": beside Move it read as moving fast; Steve, Dec 2026). Move is the Move
 // screen (today's total, Record, Count reps, Log, routines, strength, the
-// race plan, snacks) with the steps pages under it that were on You (Goals,
-// Stats & records, Journeys, Health data); Fast is the Fasting screen. The
+// race plan, snacks) with the steps pages that were on You (Goals, Stats &
+// records, Journeys, Health data) as tiles in its one card; Fast is the Fasting screen. The
 // Fasting screen's first open asks the age question; an under-16 has no
 // Fast side at all.
 export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSide: (s: MoveSide) => void }) {
@@ -76,18 +75,12 @@ export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSid
           onReps={() => nav.navigate('Reps')}
           onPastRecordings={() => nav.navigate('Recordings')}
           onTrain={() => nav.navigate(cachedRaceState()?.plan ? 'Train' : 'TrainSetup')}
-          footer={
-            <LinkRows
-              title="Your steps"
-              tint={green}
-              rows={[
-                { label: 'Goals', Icon: TargetIcon, detail: `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`, onPress: () => nav.navigate('Goals') },
-                { label: 'Stats & records', Icon: ChartLineUpIcon, detail: 'Steps, miles, bests', onPress: () => nav.navigate('Stats') },
-                { label: 'Journeys', Icon: MapTrifoldIcon, detail: 'Walk a famous course', onPress: () => nav.navigate('Journey') },
-                { label: 'Health data', Icon: HeartbeatIcon, detail: 'What synced, and from where', onPress: () => nav.navigate('HealthData') },
-              ]}
-            />
-          }
+          links={[
+            { key: 'goals', label: 'Goals', sub: `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`, Icon: TargetIcon, onPress: () => nav.navigate('Goals') },
+            { key: 'stats', label: 'Stats', sub: 'Bests', Icon: ChartLineUpIcon, onPress: () => nav.navigate('Stats') },
+            { key: 'journeys', label: 'Journeys', sub: 'Famous courses', Icon: CompassIcon, onPress: () => nav.navigate('Journey') },
+            { key: 'health', label: 'Health data', sub: 'What synced', Icon: HeartbeatIcon, onPress: () => nav.navigate('HealthData') },
+          ]}
         />
       )}
     </View>

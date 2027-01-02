@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeftIcon, BarbellIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, ShareNetworkIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon, MoonStarsIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BarbellIcon, ChartLineUpIcon, CompassIcon, HashIcon, InfoIcon, RecordIcon, TargetIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, ShareNetworkIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon, MoonStarsIcon } from 'phosphor-react-native';
 import { Avatar } from '../components/Avatar';
 import { FriendPickList } from '../components/FriendPickList';
 import { supabaseFriendsProvider } from '../friends/supabaseFriends';
@@ -52,13 +52,22 @@ import { getKennel, type Kennel } from '../kennel/kennelApi';
 import { fmtDist } from '../units/distance';
 
 // Move (0270): today's Move points by where they came from (your phone's
-// steps, workouts from a watch, logged by hand, timed in Hound), what's
-// left of the 2 hours by hand, your strength goal, and the three ways in,
-// pinned: Start a routine, Log strength, Log an activity.
+// steps, workouts from a watch, logged by hand, timed in Hound), then one
+// card of tiles for the rest (the race plan, past walks, snacks, Move's own
+// pages), and every way in pinned: Record, Count reps, Session, Log.
+// Streamlined (Steve, Jan 2027: "clean up many of the pages"; the Move
+// before/after in /mnt/project-files/page-cleanup/): the strength goal is a
+// chip on Today's card, the rules sit behind the ⓘ by TODAY.
 
 // 'friends': picking who to move with (Move together, 0275); 'snacks':
 // Movement snacks' settings.
-type Sheet = null | 'routine' | 'strength' | 'goal' | 'friends' | 'snacks';
+type Sheet = null | 'routine' | 'strength' | 'goal' | 'friends' | 'snacks' | 'log';
+
+// Today's list shows this many rows, then See all (an Other still to be named always shows).
+const LIST_MAX = 3;
+
+// A page of Move's own (Goals, Stats & records, Journeys, Health data), a tile on Move.
+export type MoveLink = { key: string; label: string; sub?: string; Icon: React.ComponentType<{ size?: number; color?: string; weight?: 'bold' }>; onPress: () => void };
 
 // A recording's session ref (0317): its own card, not a row.
 const RECORD_REFS = new Set(['walk', 'run', 'hike', 'ride']);
@@ -101,6 +110,7 @@ export function MoveScreen({
   openStill = false,
   embedded = false,
   footer,
+  links = [],
 }: {
   onBack: () => void;
   onStartRoutine: (routineId: string) => void;
@@ -130,6 +140,8 @@ export function MoveScreen({
   // top bar are there), and the tab's own rows under the list.
   embedded?: boolean;
   footer?: React.ReactNode;
+  // Goals, Stats & records, Journeys and Health data: tiles in Move's one card.
+  links?: MoveLink[];
 }) {
   const { colors, text } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -229,6 +241,8 @@ export function MoveScreen({
     if (openLog) setLogOpen(true);
   }, [openLog]);
   const [goalPick, setGoalPick] = useState(2);
+  // Today's list past its first rows (See all).
+  const [allRows, setAllRows] = useState(false);
   const [saving, setSaving] = useState(false);
   // Movement snacks (0275): null before 0275 is run.
   const [snacks, setSnacks] = useState<MySnacks | null>(null);
@@ -353,6 +367,50 @@ export function MoveScreen({
     { label: 'Other activity', pts: otherPts, color: colors.amber },
   ].filter((p) => p.pts > 0);
   const g = me?.strength;
+  // Today's list: the first LIST_MAX rows, then See all; an Other still to be
+  // named always shows, so "What was this?" is never hidden.
+  const listOrder = [...recordings.map((r) => `r:${r.id}`), 'steps', ...items.map((i) => `i:${i.sourceId}`)];
+  const mustShow = new Set([...items.filter((i) => askWhatItWas(i)).map((i) => `i:${i.sourceId}`), ...(openRec ? [`r:${openRec}`] : [])]);
+  const visibleRows = new Set(allRows ? listOrder : [...listOrder.slice(0, LIST_MAX), ...listOrder.slice(LIST_MAX).filter((k) => mustShow.has(k))]);
+  const hiddenRows = listOrder.length - visibleRows.size;
+  // How Move points are counted, and today's limit by hand (the ⓘ by TODAY).
+  const explainRules = () =>
+    Alert.alert(
+      'How Move points count',
+      `Workouts earn points by how hard they are (Help explains). Walks and runs earn their steps. Timed in Hound, or from a watch, counts in full; by hand, up to ${me?.handCapMin ?? 60} minutes a day.${
+        me ? `\n\nLogged by hand today: ${Math.min(me.handMin, me.handCapMin)} of ${me.handCapMin} min count.` : ''
+      }`,
+    );
+  // The rest of Move, one card of tiles: the race plan, past walks, snacks, then Move's own pages.
+  const tiles: (MoveLink & { on?: boolean; a11y?: string })[] = [
+    ...(onTrain
+      ? [
+          {
+            key: 'train',
+            label: training ? training.title : 'Race plan',
+            sub: training ? training.badge : '5K to marathon',
+            Icon: FlagCheckeredIcon,
+            on: !!training,
+            a11y: training ? `${training.badge}: ${training.title}. ${trainLine ?? ''}` : 'Train for a race',
+            onPress: onTrain,
+          },
+        ]
+      : []),
+    ...(hasPast ? [{ key: 'past', label: 'Walks & rides', sub: 'See or share', Icon: MapTrifoldIcon, a11y: 'Your walks and rides, to see or share one', onPress: onPastRecordings }] : []),
+    ...(snacks
+      ? [
+          {
+            key: 'snacks',
+            label: 'Snacks',
+            sub: snacks.enabled && snacks.windows.length > 0 ? `${snacks.today.paid} of ${snacks.maxDay} today` : snacks.bones > 0 ? `+${snacks.bones} Bones` : 'Short walks',
+            Icon: FootprintsIcon,
+            a11y: 'Movement snacks',
+            onPress: () => setSheet('snacks'),
+          },
+        ]
+      : []),
+    ...links,
+  ];
   // Today's workouts for the share card (MV6-MV7): the recordings and the rest,
   // each counted once (a 'dup' is another app's copy of a session that counts).
   const shareWorkouts: MoveShareWorkout[] = [
@@ -401,33 +459,7 @@ export function MoveScreen({
           </View>
         )}
         <StretchLiveCard onOpen={() => onStartRoutine(STRETCH_OPEN)} />
-        <RecordReps onRecord={onRecord} onReps={onReps} />
-        {onTrain && (
-          <Pressable
-            onPress={onTrain}
-            style={[styles.pastRow, training && { borderWidth: 1.5, borderColor: colors.green, backgroundColor: withAlpha(colors.green, 0.1) }]}
-            accessibilityRole="button"
-            accessibilityLabel={training ? `${training.badge}: ${training.title}` : 'Train for a race'}
-          >
-            <FlagCheckeredIcon size={18} color={training ? colors.green : colors.accentActive} weight="bold" />
-            <View style={{ flex: 1, gap: 2, paddingVertical: training ? 8 : 0 }}>
-              {training && (
-                <View style={[styles.trainBadge, { backgroundColor: colors.green }]}>
-                  <Text style={styles.trainBadgeText}>{training.badge.toUpperCase()}</Text>
-                </View>
-              )}
-              <Text style={styles.strong} numberOfLines={1}>{training ? training.title : 'Train for a race'}</Text>
-            </View>
-            <Text style={styles.small}>{trainLine ?? '5K to marathon ›'}</Text>
-          </Pressable>
-        )}
-        {hasPast && (
-          <Pressable onPress={onPastRecordings} style={styles.pastRow} accessibilityRole="button" accessibilityLabel="Your walks and rides, to see or share one">
-            <MapTrifoldIcon size={18} color={colors.accentActive} weight="bold" />
-            <Text style={[styles.strong, { flex: 1 }]}>Your walks & rides</Text>
-            <Text style={styles.small}>See or share ›</Text>
-          </Pressable>
-        )}
+        <RecordReps onRecord={onRecord} onReps={onReps} liveOnly />
         {me === undefined && !error && <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />}
         {error && <Text style={styles.small}>{error}</Text>}
         {noCopy && (
@@ -449,11 +481,28 @@ export function MoveScreen({
           <>
             <View style={styles.card}>
               <View style={styles.between}>
-                <Text style={styles.label}>TODAY</Text>
+                {/* The rules (how workouts score, the daily limit by hand) behind the ⓘ: they were two paragraphs on the page (Steve, Jan 2027: "clean up many of the pages"). */}
+                <Pressable onPress={explainRules} hitSlop={8} style={styles.todayLabel} accessibilityRole="button" accessibilityLabel="Today. How Move points are counted">
+                  <Text style={styles.label}>TODAY</Text>
+                  <InfoIcon size={13} color={withAlpha(colors.text, 0.55)} weight="bold" />
+                </Pressable>
+                {/* The strength goal as one chip (it was a card of its own and this line too); the sheet has the weeks. */}
                 {g && (
-                  <Text style={[styles.small, { color: colors.amber, fontFamily: font.headingSemibold }]}>
-                    🔥 {g.thisWeek} of {g.target} strength this week
-                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      setGoalPick(g.target);
+                      setSheet('goal');
+                    }}
+                    hitSlop={6}
+                    style={styles.goalChip}
+                    accessibilityRole="button"
+                    accessibilityLabel={g.set || g.thisWeek > 0 ? `Strength goal: ${g.thisWeek} of ${g.target} this week. Change it` : 'Set a strength goal'}
+                  >
+                    <BarbellIcon size={13} color={colors.amber} weight="bold" />
+                    <Text style={[styles.small, { color: colors.amber, fontFamily: font.headingSemibold }]}>
+                      {g.set || g.thisWeek > 0 ? `${g.thisWeek} of ${g.target} this week ›` : 'Strength goal ›'}
+                    </Text>
+                  </Pressable>
                 )}
               </View>
               <View style={styles.bigRow}>
@@ -502,12 +551,13 @@ export function MoveScreen({
             </View>
 
 
+
             <View style={[styles.card, { paddingVertical: 4 }]}>
               {/* Recorded in Hound (0320): a row each, like the workouts under
                   them; a tap opens its route, numbers and Share (Steve, Dec
                   2026: "list the activities and then clicking on it, expands
                   the details. This view takes up a lot of permanent space"). */}
-              {recordings.map((r) => {
+              {recordings.filter((r) => visibleRows.has(`r:${r.id}`)).map((r) => {
                 const open = openRec === r.id;
                 const time = new Date(r.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
                 return (
@@ -538,15 +588,17 @@ export function MoveScreen({
                   </View>
                 );
               })}
+              {visibleRows.has('steps') && (
               <View style={styles.row}>
-                <ActivityIcon activity="steps" />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.strong}>Steps</Text>
-                  <Text style={styles.small}>{steps === null ? 'Health isn’t connected' : 'From your phone or watch'}</Text>
+                  <ActivityIcon activity="steps" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.strong}>Steps</Text>
+                    <Text style={styles.small}>{steps === null ? 'Health isn’t connected' : 'From your phone or watch'}</Text>
+                  </View>
+                  <Text style={styles.pts}>{steps === null ? '—' : fmtPts(steps)}</Text>
                 </View>
-                <Text style={styles.pts}>{steps === null ? '—' : fmtPts(steps)}</Text>
-              </View>
-              {items.map((i) => {
+              )}
+              {items.filter((i) => visibleRows.has(`i:${i.sourceId}`)).map((i) => {
                 // A watch or Health workout goes by its own name and the app
                 // that recorded it ("Cross Training · Peloton"), and says how
                 // it was scored on its own line, so nothing's cut off (0293).
@@ -606,74 +658,82 @@ export function MoveScreen({
                   </View>
                 );
               })}
-              {items.length === 0 && <Text style={[styles.small, { paddingVertical: 10 }]}>No workouts yet today. Start a session or log one below.</Text>}
-            </View>
-
-            <View style={{ gap: 4, paddingHorizontal: 4 }}>
-              <Text style={styles.small}>
-                Logged by hand today: {Math.min(me.handMin, me.handCapMin)} of {me.handCapMin} min count
-              </Text>
-              <View style={styles.bar}>
-                <View style={{ width: `${Math.min(100, (me.handMin / Math.max(me.handCapMin, 1)) * 100)}%`, backgroundColor: colors.amber, borderRadius: 4 }} />
-              </View>
-            </View>
-
-            {g && (
-              <Pressable
-                style={styles.card}
-                onPress={() => {
-                  setGoalPick(g.target);
-                  setSheet('goal');
-                }}
-                accessibilityRole="button"
-              >
-                <View style={styles.between}>
-                  <Text style={styles.strong}>Your strength goal</Text>
-                  <Text style={styles.link}>{g.target} a week ›</Text>
-                </View>
-                <StrengthWeeks goal={g} />
-                <Text style={styles.small}>
-                  {g.streak > 0 ? `Week streak: ${g.streak}. ` : ''}
-                  {g.thisWeek >= g.target ? 'This week’s done. ' : `${g.target - g.thisWeek} to go this week. `}A week counts when you reach your goal.
-                </Text>
-              </Pressable>
-            )}
-            {/* Movement snacks at the bottom (Steve, Dec 2026: "I haven't seen anyone use it yet"). */}
-            {snacks && (
-              <View style={[styles.card, styles.snack]}>
-                <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => setSheet('snacks')} accessibilityRole="button">
-                  <FootprintsIcon size={22} color={colors.accentActive} weight="fill" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.strong}>Movement snacks</Text>
-                    <Text style={styles.small} numberOfLines={1}>
-                      {snacks.enabled && snacks.windows.length > 0
-                        ? `${snacks.windows.map((w) => SNACK_WINDOWS.find((x) => x.id === w)?.label).join(', ')} · ${snacks.today.paid} of ${snacks.maxDay} today`
-                        : `${snacks.steps} steps in ${snacks.minutes} min, +${snacks.bones} Bones · nudges off`}
-                    </Text>
-                  </View>
+              {(hiddenRows > 0 || allRows) && listOrder.length > LIST_MAX && (
+                <Pressable onPress={() => setAllRows((v) => !v)} style={styles.seeAll} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded: allRows }}>
+                  <Text style={styles.link}>{allRows ? 'Show less' : `See all ${listOrder.length}`}</Text>
+                  <CaretDownIcon size={13} color={colors.accentActive} weight="bold" style={{ transform: [{ rotate: allRows ? '180deg' : '0deg' }] }} />
                 </Pressable>
-                <Button label="Take one" small variant="primary" onPress={onSnack} />
+              )}
+              {items.length === 0 && <Text style={[styles.small, { paddingVertical: 10 }]}>No workouts yet today. Record, count reps, start a session or log one below.</Text>}
+            </View>
+
+            {/* Everything else on Move, one card of tiles (it was five rows and cards,
+                and Your steps' four under them). */}
+            {tiles.length > 0 && (
+              <View style={[styles.card, styles.tiles]}>
+                {tiles.map((t) => (
+                  <Pressable key={t.key} onPress={t.onPress} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={t.a11y ?? t.label}>
+                    <View style={[styles.tileIcon, t.on && { backgroundColor: withAlpha(colors.green, 0.22), borderWidth: 1.5, borderColor: colors.green }]}>
+                      <t.Icon size={20} color={t.on ? colors.green : colors.accentActive} weight="bold" />
+                    </View>
+                    <Text style={styles.tileText} numberOfLines={2}>
+                      {t.label}
+                    </Text>
+                    {t.sub ? (
+                      <Text style={[styles.tileSub, t.on && { color: colors.green }]} numberOfLines={1}>
+                        {t.sub}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                ))}
               </View>
             )}
-            <Text style={[styles.small, { paddingHorizontal: 4 }]}>
-              Workouts earn points by how hard they are (Help explains). Walks and runs earn their steps. Timed in Hound, or from a watch, counts in full; by hand, up to {me.handCapMin} minutes a day.
-            </Text>
           </>
         )}
         {footer}
       </ScrollView>
       {me && (
         <View style={styles.pinned}>
-          <SessionAct styles={styles} colors={colors} onStart={() => setSheet('routine')} onOpen={() => onStartRoutine(STRETCH_OPEN)} />
-          <Pressable style={styles.act} onPress={() => setSheet('strength')} accessibilityRole="button">
-            <BarbellIcon size={20} color={colors.accentActive} weight="bold" />
-            <Text style={styles.actText}>Log strength</Text>
+          {/* Every way to start, in one bar (Record and Count reps were at the top, the rest here). */}
+          <Pressable style={styles.act} onPress={onRecord} accessibilityRole="button" accessibilityLabel="Record a walk, run, hike or ride">
+            <RecordIcon size={20} color={colors.accentActive} weight="fill" />
+            <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Record</Text>
           </Pressable>
-          <Pressable style={styles.act} onPress={() => setLogOpen(true)} accessibilityRole="button">
+          <Pressable style={styles.act} onPress={onReps} accessibilityRole="button">
+            <HashIcon size={20} color={colors.accentActive} weight="bold" />
+            <Text style={styles.actText} numberOfLines={2}>Count reps</Text>
+          </Pressable>
+          <SessionAct styles={styles} colors={colors} onStart={() => setSheet('routine')} onOpen={() => onStartRoutine(STRETCH_OPEN)} />
+          <Pressable style={styles.act} onPress={() => setSheet('log')} accessibilityRole="button" accessibilityLabel="Log an activity or strength">
             <PlusIcon size={20} color={colors.accentActive} weight="bold" />
-            <Text style={styles.actText}>Log an activity</Text>
+            <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Log</Text>
           </Pressable>
         </View>
+      )}
+      {sheet === 'log' && (
+        <TileSheet title="Log" onClose={() => setSheet(null)}>
+          <Pressable
+            style={styles.pick}
+            onPress={() => {
+              setSheet(null);
+              setLogOpen(true);
+            }}
+            accessibilityRole="button"
+          >
+            <ActivityIcon activity="other" size={38} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.strong}>Log an activity</Text>
+              <Text style={styles.small}>A class, a game, a ride without a watch</Text>
+            </View>
+          </Pressable>
+          <Pressable style={styles.pick} onPress={() => setSheet('strength')} accessibilityRole="button">
+            <ActivityIcon activity="strength_light" size={38} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.strong}>Log strength</Text>
+              <Text style={styles.small}>Sets and weights, timed while it’s open</Text>
+            </View>
+          </Pressable>
+        </TileSheet>
       )}
 
       {sheet === 'routine' && (
@@ -893,6 +953,15 @@ export function MoveScreen({
       )}
       {sheet === 'goal' && (
         <TileSheet title="Your strength goal" onClose={() => setSheet(null)}>
+          {g && (
+            <View style={{ gap: 6 }}>
+              <StrengthWeeks goal={g} />
+              <Text style={styles.small}>
+                {g.streak > 0 ? `Week streak: ${g.streak}. ` : ''}
+                {g.thisWeek >= g.target ? 'This week’s done. ' : `${g.target - g.thisWeek} to go this week. `}A week counts when you reach your goal.
+              </Text>
+            </View>
+          )}
           <Text style={styles.label}>STRENGTH SESSIONS A WEEK</Text>
           <Text style={[styles.big, { textAlign: 'center', fontSize: 52, lineHeight: 58 }]}>{goalPick}</Text>
           <Text style={[styles.small, { textAlign: 'center' }]}>{GOAL_NOTES[goalPick]}</Text>
@@ -960,9 +1029,6 @@ function makeStyles(colors: Palette) {
     body: { padding: 16, gap: 12, paddingBottom: 24 },
     healthWarn: { gap: 6, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: colors.amber, backgroundColor: withAlpha(colors.amber, 0.1), alignItems: 'flex-start' },
     card: { borderRadius: 16, backgroundColor: colors.surface, padding: 12, gap: 6 },
-    trainBadge: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
-    trainBadgeText: { color: '#fff', fontSize: 10.5, letterSpacing: 0.6, fontFamily: font.headingSemibold },
-    pastRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.surface },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     row: {
       flexDirection: 'row',
@@ -1004,7 +1070,14 @@ function makeStyles(colors: Palette) {
     strong: { fontSize: 14.5, fontFamily: font.headingSemibold, color: colors.text },
     small: { fontSize: 12.5, lineHeight: 17, color: withAlpha(colors.text, 0.6) },
     pts: { fontSize: 15, fontFamily: font.headingSemibold, color: colors.text, fontVariant: ['tabular-nums'] },
-    bar: { height: 8, borderRadius: 4, backgroundColor: withAlpha(colors.text, 0.08), overflow: 'hidden', flexDirection: 'row' },
+    todayLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    goalChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, backgroundColor: withAlpha(colors.amber, 0.12) },
+    seeAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
+    tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, columnGap: 0, paddingVertical: 14, paddingHorizontal: 4 },
+    tile: { width: '25%', alignItems: 'center', gap: 4, paddingHorizontal: 2 },
+    tileIcon: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.accent, 0.14) },
+    tileText: { fontSize: 12.5, lineHeight: 16, fontFamily: font.headingSemibold, color: colors.text, textAlign: 'center' },
+    tileSub: { fontSize: 11, color: withAlpha(colors.text, 0.55), textAlign: 'center' },
     link: { fontSize: 13.5, fontFamily: font.headingSemibold, color: colors.accentActive },
     pinned: {
       flexDirection: 'row',
@@ -1017,7 +1090,6 @@ function makeStyles(colors: Palette) {
     },
     act: { flex: 1, minHeight: 64, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 },
     actText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text, textAlign: 'center' },
-    snack: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
     tseg: { flexDirection: 'row', borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.06), padding: 3, gap: 3 },
     tsegBtn: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingVertical: 8 },
     tsegOn: { backgroundColor: colors.accent },
@@ -1059,7 +1131,7 @@ function SessionAct({ styles, colors, onStart, onOpen }: { styles: ReturnType<ty
   return (
     <Pressable style={styles.act} onPress={onStart} accessibilityRole="button">
       <PlayIcon size={20} color={colors.accentActive} weight="fill" />
-      <Text style={styles.actText}>Start a session</Text>
+      <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Session</Text>
     </Pressable>
   );
 }
