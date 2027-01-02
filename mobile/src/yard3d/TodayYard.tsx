@@ -52,6 +52,7 @@ import { boardPlace, type BoardToday } from '../rank/boardPlace';
 // Only on a 3D build: the world is loaded by a lazy require behind HAS_3D.
 
 let Yard3DView: React.ComponentType<Yard3DProps> | null = null;
+const READY_WAIT_MS = 4000;
 
 export interface YardRing {
   label: string;
@@ -77,6 +78,10 @@ export interface TodayYardProps {
   stepsPill?: React.ReactNode;
   // The Kennel's hound for the 2D yard (null until read).
   kennelHound: YardHound | null;
+  // The hound's look, name and outfit above are the person's own (the live
+  // Kennel, or this phone's copy from last time). Until then the yard waits,
+  // so a stand-in hound never shows first (Jan 2027).
+  houndKnown?: boolean;
   // The yard drawn in 3D or 2D (0447), and the chip that switches it.
   view: YardLook;
   onView: (v: YardLook) => void;
@@ -273,6 +278,15 @@ export function TodayYard(p: TodayYardProps) {
   }, [featured?.id]);
 
   const kennelYard = useKennelYard();
+  // Draw once the hound and its house are known. On a first ever open that's
+  // the live reads; if they never come (no connection), the stand-ins after
+  // READY_WAIT_MS rather than an empty yard.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), READY_WAIT_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const ready = waited || ((p.houndKnown ?? true) && kennelYard.known);
   const life = useHoundLife({
     time,
     steps: p.steps,
@@ -531,7 +545,9 @@ export function TodayYard(p: TodayYardProps) {
   return (
     <View style={{ gap: 12 }}>
       <View style={[styles.box, { width: w, height: h }]}>
-        {p.view === '2d' ? (
+        {!ready ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: time === 'night' ? '#1a1f35' : time === 'evening' ? '#f3c9a6' : '#cfe6f7' }]} />
+        ) : p.view === '2d' ? (
           <Yard2D
             w={w}
             h={h}
