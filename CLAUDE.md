@@ -2817,7 +2817,9 @@ challenge and Start a game for the club), Chat and Invite (a sheet: the code,
 the QR and your friends); then "Games in the club" (`clubs/ClubGamesCard.tsx`),
 each game once, Our games and Open challenges merged by id: a NEW one to join
 first, what you're in, the rest running, then the club's picked games with
-nothing running (Start, or its level); a long press on a posted one still takes
+nothing running (Start, or its level: a game with options of its own, like Golf,
+opens New challenge at Set the rules with the club set; a quick one opens Start
+a game for the club; the organizers' link is Pick games, which only picks them); a long press on a posted one still takes
 it off. Then This week together with the top three, faces and "N members ›" (the
 full list in a sheet, where organizers tap someone). Then tiles, only those that
 apply: Race group (once it's on or someone trains with the club; its card opens

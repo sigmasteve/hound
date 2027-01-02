@@ -1,3 +1,4 @@
+import { CLUB_QUICK_KINDS } from '../clubs/clubsApi';
 import { ChartLineUpIcon, CompassIcon, HeartbeatIcon, TargetIcon } from 'phosphor-react-native';
 import { noteRoute, useTimeInApp } from '../usage/timeInApp';
 import { frameForRoute } from '../web/wideFrame';
@@ -408,7 +409,7 @@ export function RootNavigator() {
                   startPinballDuel={route.params?.pinballDuel}
                   onOpenChallenge={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
                   onCancel={() =>
-                    route.params?.global || route.params?.fromSetup
+                    route.params?.global || route.params?.fromSetup || route.params?.clubId
                       ? navigation.goBack()
                       : navigation.popTo('Main', { tab: 'games' })
                   }
@@ -741,7 +742,13 @@ export function RootNavigator() {
                   onStartPackFun={() => navigation.navigate('PackFunStart', { clubId: route.params.clubId })}
                   onOpenPackFun={(packId) => navigation.navigate('PackFun', { packId })}
                   onOpenFasting={() => navigation.navigate('Fasting')}
-                  onStartGame={(kind) => navigation.navigate('ClubGameStart', { clubId: route.params.clubId, kind })}
+                  // A picked game with options of its own (Golf, Putt-Putt ...) opens
+                  // its wizard at Set the rules, the club set; a quick one starts here.
+                  onStartGame={(kind) =>
+                    kind && !CLUB_QUICK_KINDS.includes(kind)
+                      ? navigation.navigate('Create', { clubId: route.params.clubId, kind, startAtRules: true })
+                      : navigation.navigate('ClubGameStart', { clubId: route.params.clubId, kind })
+                  }
                   onStartPlan={(clubName, distance) => navigation.navigate('TrainSetup', { clubId: route.params.clubId, clubName, distance: distance ?? undefined })}
                   onStartRivalry={() => navigation.navigate('RivalryCreate', { clubId: route.params.clubId })}
                   onOpenPlan={() => navigation.navigate('Train')}
@@ -758,7 +765,7 @@ export function RootNavigator() {
                   days={route.params.days}
                   onBack={() => navigation.goBack()}
                   onStarted={(challengeId) => navigation.replace('ChallengeDetail', { challengeId })}
-                  onCreate={(kind) => navigation.replace('Create', { clubId: route.params.clubId, kind })}
+                  onCreate={(kind) => navigation.replace('Create', { clubId: route.params.clubId, kind, startAtRules: true })}
                 />
               )}
             </Stack.Screen>

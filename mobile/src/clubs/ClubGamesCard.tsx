@@ -139,7 +139,7 @@ export function ClubGamesCard({
         <Text style={styles.kicker}>GAMES IN THE CLUB</Text>
         {canEdit && (
           <Pressable onPress={onEdit} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.link}>{g.games.length > 0 ? 'Edit' : 'Pick games'}</Text>
+            <Text style={styles.link}>Pick games</Text>
           </Pressable>
         )}
       </View>
