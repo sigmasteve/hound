@@ -1,3 +1,4 @@
+import type { SettingsPage } from '../settings/pages';
 import type { HorseLiveShot } from '../challenges/horseApi';
 import type { RematchDraft } from '../challenges/rematch';
 import type { GlobalAgain } from '../challenges/globalChallenges';
@@ -212,7 +213,9 @@ export type RootStackParamList = {
   ClubGameStart: { clubId: string; kind?: ChallengeKind; name?: string; days?: number };
   // Opened from the You tab (they used to be tabs or the top bar).
   Stats: undefined;
-  Settings: undefined;
+  // page: one of Settings' pages (src/settings/pages.ts); without it, the list.
+  // fromList: pushed from the list, so Back says Settings.
+  Settings: { page?: SettingsPage; fromList?: boolean } | undefined;
   Goals: undefined;
   HealthData: undefined;
   // The setup wizard (src/onboarding/SetupWizardScreen.tsx). resume: from

@@ -156,7 +156,7 @@ export function SocialRecordingScreen({ sessionId, focusComment, onBack }: { ses
               <Text style={[styles.note, { flex: 1 }]}>
                 {state.shareRecordings
                   ? 'Only your friends see this.'
-                  : "Your friends can't see this one: sharing is off. Settings → Share my walks and runs"}
+                  : "Your friends can't see this one: sharing is off. Settings → Together & privacy"}
               </Text>
             </View>
           )}
