@@ -22,7 +22,7 @@ export function useRestingHeartRate(): RestingNow | null {
       return;
     }
     health
-      .getRestingHeartRates(REST_LONG_DAYS + 1)
+      .getRestingHeartRates(REST_LONG_DAYS + 2)
       .then((rs) => {
         if (!live) return;
         const bpm = restingFor(rs, Date.now());
@@ -44,8 +44,8 @@ export function useRestingHeartRate(): RestingNow | null {
 export function restingExplained(r: RestingNow): string {
   return (
     `Rides and workouts with no type earn Move points by how far your heart rate is above ${r.bpm} bpm.\n\n` +
-    `It's the middle of your resting heart rate readings from the last 14 days, or the last 3 days when that's lower, ` +
-    `so one new reading doesn't move it.` +
+    `It's the middle of your resting heart rate readings from the 14 days before today, or the last 3 when that's lower. ` +
+    `A workout keeps the one it was first scored with.` +
     (r.apps.length ? ` They come from ${listApps(r.apps)}.` : '') +
     ` Your latest reading is ${r.latest}${r.latestApp && r.apps.length > 1 ? `, from ${r.latestApp}` : ''}.`
   );

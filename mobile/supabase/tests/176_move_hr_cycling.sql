@@ -28,7 +28,8 @@ update public.workout_history set effort = '{"rest": 58, "walk": 0, "nohr": 0, "
   where user_id = :'ann' and source_id = 'hk-ride';
 select is(public.move_points_day(:'ann', :'today'), 5 * 50 + 20 * 200 + 5 * 240, 'A hard ride earns more: 5,450');
 
--- Minutes with no heart rate keep the rate; walking minutes earn nothing more.
+-- Minutes with no heart rate keep the rate (before 0548's average); walking minutes earn nothing more.
+update public.move_config set hr_fill_from = null where id;
 update public.workout_history set effort = '{"rest": 58, "walk": 3, "nohr": 2, "idle": {"60": 25}}'
   where user_id = :'ann' and source_id = 'hk-ride';
 select is(public.move_points_day(:'ann', :'today'), 25 * 150 + 2 * public.move_rate_of('cycling'), 'No heart rate: the rate; walking: nothing more');

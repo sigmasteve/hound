@@ -704,9 +704,10 @@ export const androidHealthProvider: HealthProvider = {
     if (!HAS_HEART_RATE || !(await ensureInitialized())) return [];
     const end = new Date();
     const start = new Date(end.getTime() - days * 86400000);
-    const { records } = await orEmpty(
-      readRecords('RestingHeartRate', { timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() } }),
-    );
+    // A refused read throws: no readings isn't the same as not knowing.
+    const { records } = await readRecords('RestingHeartRate', {
+      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
+    });
     return records
       .map((r) => ({
         at: new Date(r.time).getTime(),

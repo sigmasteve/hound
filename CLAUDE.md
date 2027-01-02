@@ -2590,7 +2590,10 @@ heart rate instead: the phone reads Health a minute at a time
 Connect's heart rate) and sends `workout_history.effort`; a minute with
 `move_config.hr_walk_spm` steps is walking (nothing more, its steps
 count), any other earns `hr_bands` by bpm above resting (Admin → Bones →
-Move points), a minute with no heart rate the 'other' rate. A workout's minute
+Move points), a minute with no heart rate the workout's own average once at
+least half its minutes that weren't walking have readings (0548,
+`move_effort_missing_rate`, workouts from `move_config.hr_fill_from` on), else
+the 'other' rate. A workout's minute
 steps (and its `steps_during`) leave out any source that wrote a step record
 over 30 minutes long in that window, never Apple's own (`com.apple.health...`:
 the watch, the phone, steps typed into Health) (`health/minuteSources.ts`; Jan 2027: a
@@ -2598,12 +2601,16 @@ WHOOP above the watch in Health's source order wrote a day as one record,
 so treadmill minutes read ~7 steps each); with only such sources, or if the
 filtered read fails, every source is read as before. Day totals still read every source. Unlike rates,
 the levels apply to every recent workout when the phone next syncs. "Resting" is a steady baseline of Health's resting heart rate readings
-before the workout started (`workouts/restingBaseline.ts`, `restingFor`):
+from the days before the workout's own (a brand-new watch: that day's; `workouts/restingBaseline.ts`, `restingFor`):
 the lower of the last 14 days' median and, with 3 readings, the last 3
 days' median, never the latest reading (Steve, Dec 2026: WHOOP wrote 58,
 the watch 52, and whichever arrived last moved a ride 480 points; a week of
 high readings on vacation doesn't take points off, and back home it's
-normal again in about 3 days). It's kept in `effort.rest`, and shown
+normal again in about 3 days). It's kept in `effort.rest`, and a workout keeps
+the one it was first scored against (0548; Steve, Jan 2027: 53 became 54 in the
+evening and two finished workouts lost 250 points): the phone reads it back
+(`savedRest`) and the server refuses another (`workout_history_rest_lock`), so
+only late heart rate moves a finished score. It's shown
 (Steve: "add the resting HR somewhere visible"): Move's Today card ("Resting
 heart rate 55 bpm ⓘ", today's baseline, `useRestingHeartRate`), each row
 scored by heart rate ("By heart rate above 55 bpm", 0398's `rest` in

@@ -157,6 +157,7 @@ export interface HealthProvider {
   // each with the app it came from as Hound names it (appLabel), when
   // Health says. Rides are scored against a steady baseline of these
   // (workouts/restingBaseline.ts), not the latest one.
+  // Throws when Health refuses, unlike the reads above it.
   getRestingHeartRates?(days: number): Promise<{ at: number; bpm: number; app?: string }[]>;
   // What Health knows about these workouts beyond name, miles and minutes
   // (0308, a diagnostic; see workoutSignals.ts), by workout id.
