@@ -41,7 +41,7 @@ export function MoveShareAdminCard({ onLoaded }: { onLoaded?: (d: MoveShareOverv
     ? [
         ['Shared it, ever', `${data.tried}`],
         ['Last 7 days', `${data.people_7d} people · ${data.shares_7d} shares · ${data.opens_7d} opened the sheet`],
-        ['Picture', list(data.pictures, { stats: 'Stats', yard3d: 'Yard 3D', yard2d: 'Yard', hound: 'Hound', hound3d: 'Hound 3D' })],
+        ['Picture', list(data.pictures, { work: "Today's work", stats: 'Stats', yard3d: 'Yard 3D', yard2d: 'Yard', hound: 'Hound', hound3d: 'Hound 3D' })],
         ['Resting heart rate', `on ${data.resting_on_7d} of the ${data.resting_offered_7d} shares that could add it`],
         ['Breathless minutes', `on ${data.breathless_on_7d} of the ${data.breathless_offered_7d} shares that could add it`],
         ['Workouts on the card', list(data.workouts, { '0': 'None', '1': 'One', '2': 'Two', '3+': 'Three or more' })],

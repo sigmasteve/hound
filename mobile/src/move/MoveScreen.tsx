@@ -45,6 +45,7 @@ import { getMyRecordings, getPastRecordings, type Recording } from '../record/re
 import { HoundBadge, RECORDING_NAME, RecordingCard } from '../record/RecordingCard';
 import { WorkoutShareSheet } from '../workoutShare/WorkoutShareSheet';
 import { MoveShareSheet } from './MoveShareSheet';
+import { workKindOf, type WorkPart } from './todaysWork';
 import { WhatWasThisSheet } from './WhatWasThisSheet';
 import { askWhatItWas, saidName } from './workoutLabels';
 import type { MoveShareWorkout } from '../share/ShareCard';
@@ -455,6 +456,24 @@ export function MoveScreen({
       : []),
     ...links,
   ];
+  // Today's work (TW B): everything today that isn't a Hound recording (the
+  // sheet adds those with their seconds), walks and runs from a watch too,
+  // each counted once.
+  const workItems: WorkPart[] = (me?.items ?? [])
+    .filter((i) => i.kind !== 'dup' && i.kind !== 'covered' && !recorded.has(i.sourceId) && !(byHound(i) && i.ref && RECORD_REFS.has(i.ref)) && i.minutes > 0)
+    .map((i) => {
+      const said = i.kind === 'device' ? saidName(i) : (ACTIVITY_LABEL[i.activity] ?? i.name);
+      const kind = workKindOf(i.activity, `${i.name} ${said}`);
+      return {
+        id: i.sourceId,
+        kind,
+        name: i.ref ? (routineById(i.ref)?.name ?? TEMPLATES.find((t) => t.id === i.ref)?.name ?? said) : said,
+        startedAt: i.occurredAt,
+        seconds: i.minutes * 60,
+        distanceMi: null,
+        pts: i.activity === 'steps' ? 0 : i.pts,
+      };
+    });
   // Today's workouts for the share card (MV6-MV7): the recordings and the rest,
   // each counted once (a 'dup' is another app's copy of a session that counts).
   const shareWorkouts: MoveShareWorkout[] = [
@@ -1058,6 +1077,8 @@ export function MoveScreen({
           total={total}
           parts={parts}
           workouts={shareWorkouts}
+          recordings={recordings}
+          workItems={workItems}
           resting={resting?.bpm ?? null}
           onClose={() => setSharingDay(false)}
         />

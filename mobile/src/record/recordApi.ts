@@ -239,6 +239,8 @@ export interface Recording {
   sourceId: string | null;
   kind: RecordKind;
   startedAt: string;
+  // When it finished (0320's finished_at); with no pauses, the exact time.
+  finishedAt: string | null;
   minutes: number;
   distanceMi: number;
   climbFt: number | null;
@@ -254,6 +256,7 @@ function toRecording(r: any): Recording {
     sourceId: r.source_id ?? null,
     kind: r.kind as RecordKind,
     startedAt: String(r.started_at),
+    finishedAt: r.finished_at ? String(r.finished_at) : null,
     minutes: num(r.minutes),
     distanceMi: num(r.distance_mi),
     climbFt: r.climb_ft == null ? null : num(r.climb_ft),

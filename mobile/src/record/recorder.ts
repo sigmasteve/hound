@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveMovingTime } from './movingTimes';
 import { Platform } from 'react-native';
 import type { HealthProvider, RoutePoint } from '../health/types';
 import { packFunModules, pedometerStepsSince } from '../packFun/packFunSensors';
@@ -463,6 +464,8 @@ export async function finishActiveRecording(health: HealthProvider): Promise<Fin
     route: thin(r.track.points).map((p) => [Math.round(p.lat * 1e5) / 1e5, Math.round(p.lng * 1e5) / 1e5] as [number, number]),
     healthSaved,
   });
+  // Today's work shows it to the second.
+  saveMovingTime(r.sessionId, moving).catch(() => {});
   // For Admin (0426): auto-pause on or off, and its stops.
   noteAutoPause(r.sessionId, !!r.autoPause, autoCount, autoMs).catch(() => {});
   await update(() => null);

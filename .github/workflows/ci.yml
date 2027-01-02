@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit -p .
       - name: Pure logic checks
-        run: node --experimental-strip-types --test src/workoutShare/*.test.mjs src/health/*.test.mjs src/workouts/*.test.mjs src/record/*.test.mjs
+        run: node --experimental-strip-types --test src/workoutShare/*.test.mjs src/health/*.test.mjs src/workouts/*.test.mjs src/record/*.test.mjs src/move/*.test.mjs
 
   functions:
     name: Edge functions typecheck
