@@ -315,6 +315,7 @@ import { setTodayView, setYardLook, useTodayView } from '../yard3d/todayView';
 import type { YardKey } from '../yard3d/yardWorld';
 import { houndLookOf } from '../fetchTrail/houndLook';
 import { outfitOf } from '../yard3d/outfit';
+import { rememberKennel, useYardMemory } from '../yard3d/yardMemory';
 import { tierOf } from '../leagues/leaguesApi';
 import { hoursSince } from '../fasting/fastingApi';
 import { leftText } from '../fasting/fasting';
@@ -2165,6 +2166,16 @@ export function HomeScreen({
   const { intro: houndIntro, reload: reloadHoundIntro } = useHoundIntro();
   const firstMeal = introHungry(houndIntro);
   const kennel = useMemo(() => (kennelRaw && firstMeal ? { ...kennelRaw, mood: 'hungry' as const } : kennelRaw), [kennelRaw, firstMeal]);
+  // The yard draws your hound from this phone's copy of last time's Kennel
+  // until the live one lands (yardMemory.ts), so Alfie is there from the first
+  // frame, not a stand-in. Only the yard reads it: names, moods and the rest
+  // of Today wait for the server.
+  const yardMemory = useYardMemory(user?.id);
+  const yardKennel = useMemo(() => {
+    const k = kennelRaw ?? yardMemory.memory.kennel;
+    return k && firstMeal ? { ...k, mood: 'hungry' as const } : k;
+  }, [kennelRaw, yardMemory.memory.kennel, firstMeal]);
+  const yardHoundKnown = !!kennelRaw || (yardMemory.loaded && !!yardMemory.memory.kennel);
   const [namingHound, setNamingHound] = useState(false);
   // A hound already called something other than Scout was named (the
   // wizard's Meet your hound page set the name without telling 0483, so
@@ -2250,10 +2261,13 @@ export function HomeScreen({
   const reloadKennelRef = useRef<(() => void) | null>(null);
   const reloadKennel = useCallback(() => {
     getKennel()
-      .then(setKennel)
+      .then((k) => {
+        setKennel(k);
+        if (user?.id) rememberKennel(user.id, k);
+      })
       .catch(() => {});
     reloadHoundIntro();
-  }, [reloadHoundIntro]);
+  }, [reloadHoundIntro, user?.id]);
   reloadKennelRef.current = reloadKennel;
   useEffect(() => {
     if (!isSupabaseConfigured || !user?.id) return;
@@ -4521,28 +4535,29 @@ export function HomeScreen({
         stepsPill={<StepsArrivedPill compact />}
         view={todayView.look}
         onView={(v) => setYardLook(v).catch(() => {})}
+        houndKnown={yardHoundKnown}
         kennelHound={
-          kennel
+          yardKennel
             ? {
-                name: kennel.name,
-                rank: rankForLevel(levelProgressForXp(kennel.xpTotal ?? 0).level).id,
-                mood: kennel.mood,
-                neckId: kennel.neckId,
-                headId: kennel.headId,
-                faceId: kennel.faceId,
-                coatId: kennel.coatId,
-                breedId: kennel.breedId,
-                bodyId: kennel.bodyId,
-                feetId: kennel.feetId,
-                ears: kennel.ears,
-                tail: kennel.tail,
-                markings: kennel.markings,
+                name: yardKennel.name,
+                rank: rankForLevel(levelProgressForXp(yardKennel.xpTotal ?? 0).level).id,
+                mood: yardKennel.mood,
+                neckId: yardKennel.neckId,
+                headId: yardKennel.headId,
+                faceId: yardKennel.faceId,
+                coatId: yardKennel.coatId,
+                breedId: yardKennel.breedId,
+                bodyId: yardKennel.bodyId,
+                feetId: yardKennel.feetId,
+                ears: yardKennel.ears,
+                tail: yardKennel.tail,
+                markings: yardKennel.markings,
               }
             : null
         }
-        look={houndLookOf(kennel)}
-        outfit={kennel ? outfitOf(kennel) : null}
-        name={kennel?.name ?? 'Your hound'}
+        look={houndLookOf(yardKennel)}
+        outfit={yardKennel ? outfitOf(yardKennel) : null}
+        name={yardKennel?.name ?? 'Your hound'}
         mood={moodWord}
         hungry={kennel?.mood === 'hungry'}
         steps={steps0}
