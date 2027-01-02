@@ -1652,6 +1652,15 @@ chip bottom left and Fed / Feed a small chip bottom right, so none sit on the
 sun, the hound or the props along the bottom. A new hound game joins the games
 row.
 
+The Today tab under the tabs (Steve, Jan 2027, the page cleanup: "Build it as
+drawn"; /mnt/project-files/page-cleanup/kennel-before-after.png): one Care card
+first (`care/CareCard.tsx`: Bath, Treats and Kitchen, a picture each with how it
+is and its one button, ringed in orange while the hound needs it now; Treats and
+Kitchen open a sheet holding CareTab's pantry and kitchen cards as they were;
+below the kitchen's level only Bath shows, since locked things in the Kennel are
+hidden), then Today's walks with the finds as its last row (Book › opens the
+collection book), then the diary under More.
+
 The hound's mood (`kennel_view`): Happy with today's goals done or 4+ points
 (a point a goal day this week, 2 for a treat or meal today), Okay at 2-3, and
 since 0533 Okay too after a Kennel walk or a workout of 10+ minutes today

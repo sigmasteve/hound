@@ -39,9 +39,8 @@ interface Props {
   // Your hound, for the park once you've walked.
   myHound?: YardHound;
   onOpenFriend?: (h: ParkHound) => void;
-  // The kitchen, next to the finds, and care (bath, pantry) after them,
-  // from the Kennel (0169).
-  kitchen?: React.ReactNode;
+  // Care (bath day, treats, the kitchen: care/CareCard.tsx), from the
+  // Kennel, first on the tab so what the hound needs now is on screen.
   care?: React.ReactNode;
 }
 
@@ -55,7 +54,6 @@ export function WalksTab({
   waterByDay,
   together,
   myHound,
-  kitchen,
   care,
 }: Props) {
   const { colors, text } = useTheme();
@@ -145,10 +143,13 @@ export function WalksTab({
 
   if (!walks.available) {
     return (
-      <Card style={{ gap: 6 }} elevated={false}>
-        <Text style={text.h4}>Walks</Text>
-        <Text style={styles.note}>Walks are on their way. Check back after the next update.</Text>
-      </Card>
+      <>
+        {care}
+        <Card style={{ gap: 6 }} elevated={false}>
+          <Text style={text.h4}>Walks</Text>
+          <Text style={styles.note}>Walks are on their way. Check back after the next update.</Text>
+        </Card>
+      </>
     );
   }
 
@@ -162,6 +163,8 @@ export function WalksTab({
           </Text>
         </View>
       )}
+      {care}
+
       <Card style={{ gap: 10 }} elevated={false}>
         <View style={styles.header}>
           <Text style={text.h4}>Today&rsquo;s walks</Text>
@@ -189,42 +192,42 @@ export function WalksTab({
             />
           ))
         )}
-      </Card>
-
-      {data && (
-        <Card style={{ gap: 10 }} elevated={false}>
-          <View style={styles.header}>
-            <Text style={text.h4}>Finds</Text>
-            <Text style={styles.headerNote}>
-              {foundKinds.length} of {data.kinds.length} found
-            </Text>
-          </View>
-          {foundKinds.length === 0 ? (
-            <Text style={styles.note}>Every walk brings something home. Longer walks find rarer things.</Text>
-          ) : (
-            <View style={styles.previewRow}>
-              {foundKinds.slice(0, 8).map((k) => (
-                <View key={k.id} style={styles.previewTile}>
-                  <FindArt id={k.id} size={34} />
-                </View>
-              ))}
-            </View>
-          )}
-          <Button
-            label="Open the collection book"
-            variant="secondary"
-            small
-            icon={<BookOpenIcon size={15} color={colors.accent} />}
+        {/* Every find comes from a walk, so the finds are a row here; the
+            collection book opens from it. */}
+        {data && (
+          <Pressable
             onPress={() => {
               logWalkEvent('book_open');
               setBookOpen(true);
             }}
-          />
-        </Card>
-      )}
+            style={[styles.findsRow, todays.length > 0 && styles.rowRule]}
+            accessibilityRole="button"
+            accessibilityLabel={`Finds: ${foundKinds.length} of ${data.kinds.length} found. Open the collection book`}
+          >
+            <View style={styles.findsIcon}>
+              <BookOpenIcon size={20} color={colors.accent} weight="fill" />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.walkName}>
+                Finds · {foundKinds.length} of {data.kinds.length}
+              </Text>
+              {foundKinds.length === 0 ? (
+                <Text style={styles.walkStats}>Every walk brings something home.</Text>
+              ) : (
+                <View style={styles.previewRow}>
+                  {foundKinds.slice(0, 5).map((k) => (
+                    <View key={k.id} style={styles.previewTile}>
+                      <FindArt id={k.id} size={22} />
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+            <Text style={styles.bookLink}>Book ›</Text>
+          </Pressable>
+        )}
+      </Card>
 
-      {kitchen}
-      {care}
 
       {more ? (
         <>
@@ -491,15 +494,25 @@ function makeStyles(colors: Palette) {
     diaryDay: { fontFamily: font.headingSemibold, fontSize: 12.5, color: withAlpha(colors.text, 0.5) },
     diaryLine: { fontSize: 14.5, color: withAlpha(colors.text, 0.85), lineHeight: 20 },
     diaryToday: { color: colors.text },
-    previewRow: { flexDirection: 'row', gap: 8, overflow: 'hidden' },
+    previewRow: { flexDirection: 'row', gap: 6, overflow: 'hidden' },
     previewTile: {
-      width: 44,
-      height: 44,
-      borderRadius: 12,
+      width: 30,
+      height: 30,
+      borderRadius: 9,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: withAlpha(colors.text, 0.06),
     },
+    findsRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+    findsIcon: {
+      width: 50,
+      height: 50,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: withAlpha(colors.accent, 0.12),
+    },
+    bookLink: { fontFamily: font.headingSemibold, fontSize: 13, color: colors.accentActive },
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: colors.surface,
