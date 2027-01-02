@@ -1,6 +1,6 @@
 import { HomeButton } from '../components/HomeButton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { ArrowLeftIcon, BarbellIcon, ChartLineUpIcon, CompassIcon, HashIcon, InfoIcon, RecordIcon, TargetIcon, CaretDownIcon, HeartbeatIcon, CheckSquareIcon, FootprintsIcon, MapTrifoldIcon, PlayIcon, ShareNetworkIcon, PlusIcon, SquareIcon, UsersThreeIcon, FlagCheckeredIcon, WindIcon, MoonStarsIcon } from 'phosphor-react-native';
@@ -64,7 +64,6 @@ import { fmtDist } from '../units/distance';
 type Sheet = null | 'routine' | 'strength' | 'goal' | 'friends' | 'snacks' | 'log';
 
 // Today's list shows this many rows, then See all (an Other still to be named always shows).
-const LIST_MAX = 3;
 
 // A page of Move's own (Goals, Stats & records, Journeys, Health data), a tile on Move.
 export type MoveLink = { key: string; label: string; sub?: string; Icon: React.ComponentType<{ size?: number; color?: string; weight?: 'bold' }>; onPress: () => void };
@@ -367,11 +366,27 @@ export function MoveScreen({
     { label: 'Other activity', pts: otherPts, color: colors.amber },
   ].filter((p) => p.pts > 0);
   const g = me?.strength;
-  // Today's list: the first LIST_MAX rows, then See all; an Other still to be
-  // named always shows, so "What was this?" is never hidden.
+  // The bottom bar: four across, or two rows of two when the words wouldn't
+  // fit whole (a small phone, or larger text), so a label never gets cut.
+  const win = useWindowDimensions();
+  const barRows2 = win.width / Math.max(1, win.fontScale) < 340;
+  const actW = barRows2 ? styles.act2 : null;
+  // The tiles the same way: four across, three, or two, so a name stays whole.
+  const eff = win.width / Math.max(1, win.fontScale);
+  const tileW = { width: eff >= 340 ? '25%' : eff >= 250 ? '33.33%' : '50%' } as const;
+  // Today's list: recordings, Steps, then the workouts.
   const listOrder = [...recordings.map((r) => `r:${r.id}`), 'steps', ...items.map((i) => `i:${i.sourceId}`)];
-  const mustShow = new Set([...items.filter((i) => askWhatItWas(i)).map((i) => `i:${i.sourceId}`), ...(openRec ? [`r:${openRec}`] : [])]);
-  const visibleRows = new Set(allRows ? listOrder : [...listOrder.slice(0, LIST_MAX), ...listOrder.slice(LIST_MAX).filter((k) => mustShow.has(k))]);
+  // What earned points shows; rows worth 0 (a copy counted once, a walk's
+  // steps already in Steps) wait behind See all (Steve, Jan 2 2027), an
+  // unnamed Other that's a copy too. A recording and Steps always show, and
+  // when every workout is worth 0 they show with their reasons.
+  const earning = items.filter((i) => i.pts > 0);
+  const mustShow = new Set([
+    'steps',
+    ...recordings.map((r) => `r:${r.id}`),
+    ...items.filter((i) => i.pts > 0 || earning.length === 0).map((i) => `i:${i.sourceId}`),
+  ]);
+  const visibleRows = new Set(allRows ? listOrder : listOrder.filter((k) => mustShow.has(k)));
   const hiddenRows = listOrder.length - visibleRows.size;
   // How Move points are counted, and today's limit by hand (the ⓘ by TODAY).
   const explainRules = () =>
@@ -388,7 +403,7 @@ export function MoveScreen({
           {
             key: 'train',
             label: training ? training.title : 'Race plan',
-            sub: training ? training.badge : '5K to marathon',
+            sub: training ? training.badge : undefined,
             Icon: FlagCheckeredIcon,
             on: !!training,
             a11y: training ? `${training.badge}: ${training.title}. ${trainLine ?? ''}` : 'Train for a race',
@@ -396,13 +411,13 @@ export function MoveScreen({
           },
         ]
       : []),
-    ...(hasPast ? [{ key: 'past', label: 'Walks & rides', sub: 'See or share', Icon: MapTrifoldIcon, a11y: 'Your walks and rides, to see or share one', onPress: onPastRecordings }] : []),
+    ...(hasPast ? [{ key: 'past', label: 'Walks & rides', Icon: MapTrifoldIcon, a11y: 'Your walks and rides, to see or share one', onPress: onPastRecordings }] : []),
     ...(snacks
       ? [
           {
             key: 'snacks',
             label: 'Snacks',
-            sub: snacks.enabled && snacks.windows.length > 0 ? `${snacks.today.paid} of ${snacks.maxDay} today` : snacks.bones > 0 ? `+${snacks.bones} Bones` : 'Short walks',
+            sub: snacks.enabled && snacks.windows.length > 0 ? `${snacks.today.paid}/${snacks.maxDay} today` : snacks.bones > 0 ? `+${snacks.bones} Bones` : undefined,
             Icon: FootprintsIcon,
             a11y: 'Movement snacks',
             onPress: () => setSheet('snacks'),
@@ -658,7 +673,7 @@ export function MoveScreen({
                   </View>
                 );
               })}
-              {(hiddenRows > 0 || allRows) && listOrder.length > LIST_MAX && (
+              {(hiddenRows > 0 || (allRows && listOrder.length > mustShow.size)) && (
                 <Pressable onPress={() => setAllRows((v) => !v)} style={styles.seeAll} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded: allRows }}>
                   <Text style={styles.link}>{allRows ? 'Show less' : `See all ${listOrder.length}`}</Text>
                   <CaretDownIcon size={13} color={colors.accentActive} weight="bold" style={{ transform: [{ rotate: allRows ? '180deg' : '0deg' }] }} />
@@ -672,7 +687,7 @@ export function MoveScreen({
             {tiles.length > 0 && (
               <View style={[styles.card, styles.tiles]}>
                 {tiles.map((t) => (
-                  <Pressable key={t.key} onPress={t.onPress} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={t.a11y ?? t.label}>
+                  <Pressable key={t.key} onPress={t.onPress} style={({ pressed }) => [styles.tile, tileW, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={t.a11y ?? t.label}>
                     <View style={[styles.tileIcon, t.on && { backgroundColor: withAlpha(colors.green, 0.22), borderWidth: 1.5, borderColor: colors.green }]}>
                       <t.Icon size={20} color={t.on ? colors.green : colors.accentActive} weight="bold" />
                     </View>
@@ -693,20 +708,20 @@ export function MoveScreen({
         {footer}
       </ScrollView>
       {me && (
-        <View style={styles.pinned}>
+        <View style={[styles.pinned, barRows2 && { flexWrap: 'wrap' }]}>
           {/* Every way to start, in one bar (Record and Count reps were at the top, the rest here). */}
-          <Pressable style={styles.act} onPress={onRecord} accessibilityRole="button" accessibilityLabel="Record a walk, run, hike or ride">
+          <Pressable style={[styles.act, actW]} onPress={onRecord} accessibilityRole="button" accessibilityLabel="Record a walk, run, hike or ride">
             <RecordIcon size={20} color={colors.accentActive} weight="fill" />
-            <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Record</Text>
+            <Text style={styles.actText} numberOfLines={2}>Record</Text>
           </Pressable>
-          <Pressable style={styles.act} onPress={onReps} accessibilityRole="button">
+          <Pressable style={[styles.act, actW]} onPress={onReps} accessibilityRole="button">
             <HashIcon size={20} color={colors.accentActive} weight="bold" />
             <Text style={styles.actText} numberOfLines={2}>Count reps</Text>
           </Pressable>
-          <SessionAct styles={styles} colors={colors} onStart={() => setSheet('routine')} onOpen={() => onStartRoutine(STRETCH_OPEN)} />
-          <Pressable style={styles.act} onPress={() => setSheet('log')} accessibilityRole="button" accessibilityLabel="Log an activity or strength">
+          <SessionAct styles={styles} colors={colors} actW={actW} onStart={() => setSheet('routine')} onOpen={() => onStartRoutine(STRETCH_OPEN)} />
+          <Pressable style={[styles.act, actW]} onPress={() => setSheet('log')} accessibilityRole="button" accessibilityLabel="Log an activity or strength">
             <PlusIcon size={20} color={colors.accentActive} weight="bold" />
-            <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Log</Text>
+            <Text style={styles.actText} numberOfLines={2}>Log</Text>
           </Pressable>
         </View>
       )}
@@ -1089,6 +1104,7 @@ function makeStyles(colors: Palette) {
       borderTopColor: withAlpha(colors.text, 0.1),
     },
     act: { flex: 1, minHeight: 64, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 },
+    act2: { flexBasis: '45%', flexDirection: 'row', minHeight: 48, gap: 8 },
     actText: { fontSize: 12.5, fontFamily: font.headingSemibold, color: colors.text, textAlign: 'center' },
     tseg: { flexDirection: 'row', borderRadius: 12, backgroundColor: withAlpha(colors.text, 0.06), padding: 3, gap: 3 },
     tsegBtn: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingVertical: 8 },
@@ -1117,21 +1133,21 @@ function makeStyles(colors: Palette) {
 
 // Start a session, pinned at the bottom: while Just stretch goes it says
 // so, with the clock, and goes back to it rather than offering another.
-function SessionAct({ styles, colors, onStart, onOpen }: { styles: ReturnType<typeof makeStyles>; colors: Palette; onStart: () => void; onOpen: () => void }) {
+function SessionAct({ styles, colors, actW, onStart, onOpen }: { styles: ReturnType<typeof makeStyles>; colors: Palette; actW: object | null; onStart: () => void; onOpen: () => void }) {
   const live = useLiveSession();
   const s = live?.kind === 'stretch' ? live : null;
   const secs = useLiveClock(s);
   if (s)
     return (
-      <Pressable style={[styles.act, { backgroundColor: withAlpha(colors.amber, 0.16), borderWidth: 1.5, borderColor: colors.amber }]} onPress={onOpen} accessibilityRole="button">
+      <Pressable style={[styles.act, actW, { backgroundColor: withAlpha(colors.amber, 0.16), borderWidth: 1.5, borderColor: colors.amber }]} onPress={onOpen} accessibilityRole="button">
         <Text style={[styles.actText, { fontVariant: ['tabular-nums'] }]}>{liveClock(secs)}</Text>
         <Text style={styles.actText}>{s.paused ? 'Stretch paused' : 'Back to stretch'}</Text>
       </Pressable>
     );
   return (
-    <Pressable style={styles.act} onPress={onStart} accessibilityRole="button">
+    <Pressable style={[styles.act, actW]} onPress={onStart} accessibilityRole="button">
       <PlayIcon size={20} color={colors.accentActive} weight="fill" />
-      <Text style={styles.actText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Session</Text>
+      <Text style={styles.actText} numberOfLines={2}>Session</Text>
     </Pressable>
   );
 }

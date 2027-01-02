@@ -1003,9 +1003,9 @@ export function RootNavigator() {
                   onTrain={() => navigation.navigate(cachedRaceState()?.plan ? 'Train' : 'TrainSetup')}
                   links={[
                     { key: 'goals', label: 'Goals', Icon: TargetIcon, onPress: () => navigation.navigate('Goals') },
-                    { key: 'stats', label: 'Stats', sub: 'Bests', Icon: ChartLineUpIcon, onPress: () => navigation.navigate('Stats') },
-                    { key: 'journeys', label: 'Journeys', sub: 'Famous courses', Icon: CompassIcon, onPress: () => navigation.navigate('Journey') },
-                    { key: 'health', label: 'Health data', sub: 'What synced', Icon: HeartbeatIcon, onPress: () => navigation.navigate('HealthData') },
+                    { key: 'stats', label: 'Stats', Icon: ChartLineUpIcon, onPress: () => navigation.navigate('Stats') },
+                    { key: 'journeys', label: 'Journeys', Icon: CompassIcon, onPress: () => navigation.navigate('Journey') },
+                    { key: 'health', label: 'Health data', Icon: HeartbeatIcon, onPress: () => navigation.navigate('HealthData') },
                   ]}
                 />
               )}
