@@ -2819,7 +2819,7 @@ each game once, Our games and Open challenges merged by id: a NEW one to join
 first, what you're in, the rest running, then the club's picked games with
 nothing running (Start, or its level: a game with options of its own, like Golf,
 opens New challenge at Set the rules with the club set; a quick one opens Start
-a game for the club; the organizers' link is Pick games, which only picks them); a long press on a posted one still takes
+a game for the club; which games are listed is set in Edit, a pill across from the club's name for organizers, never a link in the games box: Steve, Jan 2027, it read as editing the game); a long press on a posted one still takes
 it off. Then This week together with the top three, faces and "N members ›" (the
 full list in a sheet, where organizers tap someone). Then tiles, only those that
 apply: Race group (once it's on or someone trains with the club; its card opens
