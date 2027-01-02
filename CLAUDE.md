@@ -3067,6 +3067,18 @@ top of Move, which becomes "Your walk is recording" while one is going).
   well (Steve: "Can we also add spoken signals"). Ships by update: no new
   build. `note_auto_pause` keeps each recording's switch, stops and seconds on
   `move_sessions`; Record & reps shows them (`admin_auto_pause_overview`).
+- Stop at a distance (Steve, Jan 2027, training for a 6 x 5K race: "click run
+  and have dedicated distances, so Hound can stop me when I get to 5K"): Record's
+  "Stop at" row (None, 1 mi or 1 km, 5K, 10K, Half; `record/target.ts`, kept on
+  the phone for each activity, `hound.record.targets`). When the track crosses
+  it, `addFixes` pauses the recording from the moment it crossed (`crossedAt`,
+  an even pace between the two fixes), the distance exactly the target, so it
+  works from the background task with the phone locked; a chime, a buzz, a
+  notification while Hound isn't on screen and, with speech, "5 K done. 28
+  minutes 46." (`targetCue.ts`, even with the pace pings muted). Record then
+  shows Save it / Keep going (Resume, the lock screen's too, clears the target);
+  a save stopped at its target doesn't resume first, so no fix lands past it.
+  Phone only: the Watch's Record would need a build.
 - Admin → Overview → Fitness → Record & reps (`admin_record_reps_overview`):
   who recorded what, Health saves, sets by method, fixes, problems
   (`rep_events`: the model didn't load, the camera was refused, no pose),
