@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -10,6 +10,8 @@ import { getMyFasting } from '../fasting/fastingApi';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeContext';
 import { useGoals } from '../goals/GoalsContext';
+import { useAuth } from '../auth/AuthContext';
+import { knownUnder16, rememberUnder16 } from '../move/moveMemo';
 import type { MoveSide, RootStackParamList } from '../navigation/types';
 import { TabSwitch } from './TabSwitch';
 import { tabColor } from './tabColors';
@@ -27,12 +29,22 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export function MoveTab({ nav, side, onSide }: { nav: Nav; side: MoveSide; onSide: (s: MoveSide) => void }) {
   const { mode } = useTheme();
   const { goals } = useGoals();
-  const [under16, setUnder16] = useState(false);
+  const { user } = useAuth();
+  const userRef = useRef(user?.id);
+  userRef.current = user?.id;
+  const [under16, setUnder16] = useState(() => knownUnder16(user?.id) ?? false);
   useFocusEffect(
     useCallback(() => {
-      if (!isSupabaseConfigured) return;
+      // Once a session: the age answer hardly changes, and Fasting's own
+      // screen reads it fresh when opened.
+      const id = userRef.current;
+      if (!isSupabaseConfigured || knownUnder16(id) !== null) return;
       getMyFasting()
-        .then((f) => setUnder16(f?.age === 'under'))
+        .then((f) => {
+          const u = f?.age === 'under';
+          if (f?.age) rememberUnder16(id, u);
+          setUnder16(u);
+        })
         .catch(() => {});
     }, []),
   );

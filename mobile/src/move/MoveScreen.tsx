@@ -1,5 +1,5 @@
 import { HomeButton } from '../components/HomeButton';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -49,6 +49,7 @@ import { WhatWasThisSheet } from './WhatWasThisSheet';
 import { askWhatItWas, saidName } from './workoutLabels';
 import type { MoveShareWorkout } from '../share/ShareCard';
 import { getKennel, type Kennel } from '../kennel/kennelApi';
+import { SNACKS_FRESH_MS, moveMemo } from './moveMemo';
 import { fmtDist } from '../units/distance';
 
 // Move (0270): today's Move points by where they came from (your phone's
@@ -154,11 +155,19 @@ export function MoveScreen({
   }, []);
   // A short workout scored by heart rate is capped at a brisk walk (0362):
   // the list says so when the cap is what it earned.
-  const [shortCap, setShortCap] = useState<{ min: number; cap: number } | null>(null);
+  const { user } = useAuth();
+  const memo = moveMemo(user?.id);
+  // The loader reads the memo through a ref, so the account arriving a moment
+  // after the screen doesn't make it read everything twice.
+  const memoRef = useRef(memo);
+  memoRef.current = memo;
+  const [shortCap, setShortCap] = useState<{ min: number; cap: number } | null>(memo.shortCap ?? null);
   useEffect(() => {
+    if (memo.shortCap !== undefined) return;
     getMoveHrConfig()
-      .then((c) => setShortCap(c?.short ?? null))
+      .then((c) => setShortCap((memo.shortCap = c?.short ?? null)))
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const onlyHound = !!syncLog && syncLog.read > 0 && Object.keys(syncLog.byApp).every((a) => isHoundApp(a));
   const [asking, setAsking] = useState(false);
@@ -172,20 +181,19 @@ export function MoveScreen({
   const health = useHealthProvider();
   // Your resting heart rate as rides are scored against it (Steve, Dec 2026).
   const resting = useRestingHeartRate();
-  const { user } = useAuth();
-  const [me, setMe] = useState<MyMove | null | undefined>(undefined);
-  const [steps, setSteps] = useState<number | null>(null);
-  const [recordings, setRecordings] = useState<Recording[]>([]);
+  const [me, setMe] = useState<MyMove | null | undefined>(memo.me);
+  const [steps, setSteps] = useState<number | null>(memo.steps ?? null);
+  const [recordings, setRecordings] = useState<Recording[]>(memo.recordings ?? []);
   // The recording whose details are open (one at a time).
   const [openRec, setOpenRec] = useState<string | null>(null);
   // Your hound, to stand at the end of a recorded route; and a share open.
-  const [kennel, setKennel] = useState<Kennel | null>(null);
+  const [kennel, setKennel] = useState<Kennel | null>(memo.kennel ?? null);
   const [sharing, setSharing] = useState<Recording | null>(null);
   const [sharingDay, setSharingDay] = useState(false);
   // The Other you're saying what it was (0547).
   const [naming, setNaming] = useState<MoveItem | null>(null);
   // Whether there's any recording at all, for Your walks & rides.
-  const [hasPast, setHasPast] = useState(false);
+  const [hasPast, setHasPast] = useState(!!memo.hasPast);
   // The race plan, if any (0404): its week on the Train row.
   // With a plan, the row says so (Steve, Dec 2026: "highlight 'training in
   // progress' or something similar"): the race's name, a badge and the week.
@@ -244,7 +252,7 @@ export function MoveScreen({
   const [allRows, setAllRows] = useState(false);
   const [saving, setSaving] = useState(false);
   // Movement snacks (0275): null before 0275 is run.
-  const [snacks, setSnacks] = useState<MySnacks | null>(null);
+  const [snacks, setSnacks] = useState<MySnacks | null>(memo.snacks ?? null);
   // Move together (0275): routines start with friends; which routine, and who.
   const [together, setTogether] = useState(false);
   const [togetherRoutine, setTogetherRoutine] = useState<string | null>(null);
@@ -263,6 +271,7 @@ export function MoveScreen({
   const saveSnacks = async (enabled: boolean, windows: SnackWindow[]) => {
     if (!snacks) return;
     const next = { ...snacks, enabled, windows };
+    memo.snacks = next;
     setSnacks(next);
     try {
       await setSnackSettings(enabled, windows);
@@ -270,6 +279,7 @@ export function MoveScreen({
       if (enabled && user?.id && (await getPushPermission().catch(() => null)) === 'undetermined') await askForPush(user.id).catch(() => {});
       await saveSnackNudges(next);
     } catch (e) {
+      memo.snacks = snacks;
       setSnacks(snacks);
       Alert.alert('Movement snacks', e instanceof Error ? e.message : 'Could not save that.');
     }
@@ -291,41 +301,60 @@ export function MoveScreen({
     }
   };
 
-  const load = useCallback(() => {
-    getMyMove()
-      .then((m) => {
-        setMe(m);
-        setNoCopy(false);
-        setError(null);
-      })
-      .catch((e) => {
-        // Offline with nothing kept from before (0271): open anyway, so you
-        // can still start a routine, log strength or log an activity.
-        if (offlineEnabled() && isNetworkError(e)) {
-          setMe(emptyMove());
-          setNoCopy(true);
+  // full: on opening Move; after a sync only today's numbers change.
+  const load = useCallback(
+    (full = true) => {
+      getMyMove()
+        .then((m) => {
+          memoRef.current.me = m ?? undefined;
+          setMe(m);
+          setNoCopy(false);
           setError(null);
-        } else setError(e instanceof Error ? e.message : 'Could not load Move.');
+        })
+        .catch((e) => {
+          // Offline with nothing kept from before (0271): open anyway, so you
+          // can still start a routine, log strength or log an activity.
+          if (offlineEnabled() && isNetworkError(e)) {
+            setMe(emptyMove());
+            setNoCopy(true);
+            setError(null);
+          } else setError(e instanceof Error ? e.message : 'Could not load Move.');
+        });
+      getMyRecordings().then((rs) => {
+        memoRef.current.recordings = rs;
+        setRecordings(rs);
+        if (rs.length > 0) {
+          memoRef.current.hasPast = true;
+          setHasPast(true);
+          if (memoRef.current.kennel === undefined)
+            getKennel()
+              .then((k) => setKennel((memoRef.current.kennel = k)))
+              .catch(() => {});
+        }
       });
-    getPastRecordings(null, 1).then((rs) => setHasPast(!!rs && rs.length > 0));
-    getMyRecordings().then((rs) => {
-      setRecordings(rs);
-      if (rs.length > 0)
-        getKennel()
-          .then(setKennel)
+      health
+        .getSnapshot()
+        .then((s) => setSteps((memoRef.current.steps = Math.round(s.stepsToday))))
+        .catch(() => setSteps(null));
+      if (!full) return;
+      if (!memoRef.current.hasPast)
+        getPastRecordings(null, 1).then((rs) => {
+          memoRef.current.hasPast = !!rs && rs.length > 0;
+          setHasPast(memoRef.current.hasPast);
+        });
+      if (memoRef.current.snacksAt === undefined || Date.now() - memoRef.current.snacksAt > SNACKS_FRESH_MS)
+        getMySnacks()
+          .then((m) => {
+            memoRef.current.snacks = m;
+            memoRef.current.snacksAt = Date.now();
+            setSnacks(m);
+            if (m) saveSnackNudges(m).catch(() => {});
+          })
           .catch(() => {});
-    });
-    health
-      .getSnapshot()
-      .then((s) => setSteps(Math.round(s.stepsToday)))
-      .catch(() => setSteps(null));
-    getMySnacks()
-      .then((m) => {
-        setSnacks(m);
-        if (m) saveSnackNudges(m).catch(() => {});
-      })
-      .catch(() => {});
-  }, [health]);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [health],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -337,8 +366,8 @@ export function MoveScreen({
   );
   // Something saved offline just synced (0271), or Health's workouts and
   // steps did: show the real numbers.
-  useEffect(() => onSynced(() => load()), [load]);
-  useEffect(() => onAppSynced(() => load()), [load]);
+  useEffect(() => onSynced(() => load(false)), [load]);
+  useEffect(() => onAppSynced(() => load(false)), [load]);
 
   // Walks, runs and hikes from a watch earn nothing on top of their steps,
   // so they're left out; anything Hound timed or recorded always shows
