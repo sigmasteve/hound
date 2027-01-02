@@ -1,13 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Text } from '../components/Text';
 import { Card } from '../components/Card';
-import { Button } from '../components/Button';
 import { useTheme } from '../theme/ThemeContext';
 import { font, withAlpha, type Palette } from '../theme/tokens';
 import { kindIcon } from '../data/challengeIcons';
-import { getClubGames, joinClubChallenge, type ClubGames } from './clubsApi';
+import { getClubGames, joinClubChallenge, type ClubChallenge, type ClubGames } from './clubsApi';
 import { clubGameName } from './ClubGamesPicker';
 import type { ChallengeKind } from '../challenges/types';
 import { lockOf, noteGameLevel, useGameLevels } from '../challenges/gameLevels';
@@ -15,25 +14,61 @@ import { LockedGameSheet } from '../components/LockedGameSheet';
 import { useCurrencyName } from '../organizations/useCurrencyName';
 import { loadJoinable, noteJoin } from '../games/joinable';
 
-// "Our games" on a club's page (0386; mock-up Club2): each of the club's
-// games, with the club game of it running now (Play, or Join while it's
-// open) or Start one; then Start a game for the club, any game. Members
-// only see the buttons.
+// "Games in the club" on a club's page (Jan 2027, the page cleanup's club
+// mock; it was Our games, 0386, and Open challenges, 0185, which listed a game
+// started for the club twice). One list, each game once: a new one you could
+// join first (NEW, Dec 2026 Inv4, until you join or a week has passed), then
+// what's running, then the club's picked games with nothing running, with
+// Start. Someone not in the club sees the list without the buttons.
+
+const DAY = 86_400_000;
+
+type Row = {
+  id: string;
+  kind: ChallengeKind;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  players: number;
+  clubPlayers: number | null;
+  joined: boolean;
+  open: boolean;
+  // Posted to the club (not started for it): its poster or an organizer can
+  // take it off with a long press.
+  posted: ClubChallenge | null;
+};
+
+function isNew(r: Row): boolean {
+  return !r.joined && r.open && Date.now() - new Date(r.startsAt).getTime() < 7 * DAY;
+}
+
+function when(r: Row): string {
+  const start = new Date(r.startsAt).getTime();
+  const end = new Date(r.endsAt).getTime();
+  if (start > Date.now()) return `starts ${new Date(start).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`;
+  const days = Math.max(1, Math.round((end - start) / DAY));
+  const day = Math.min(days, Math.floor((Date.now() - start) / DAY) + 1);
+  return `Day ${day} of ${days}`;
+}
 
 export function ClubGamesCard({
   clubId,
   member,
   canEdit,
+  posted,
   onStart,
   onOpenChallenge,
   onEdit,
+  onTakeDown,
 }: {
   clubId: string;
   member: boolean;
   canEdit: boolean;
+  posted: ClubChallenge[];
   onStart: (kind?: ChallengeKind) => void;
   onOpenChallenge: (id: string) => void;
   onEdit: () => void;
+  onTakeDown: (c: ClubChallenge) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -46,9 +81,10 @@ export function ClubGamesCard({
   const load = useCallback(() => {
     getClubGames(clubId)
       .then(setG)
-      .catch(() => setG(null));
+      .catch(() => setG({ games: [], running: [], last: [] }));
   }, [clubId]);
   useFocusEffect(load);
+
   // Join first, then open it: a friends' game is only readable by its
   // players, so opening it first showed an error (Steve, Dec 2026; 0389).
   const join = async (id: string) => {
@@ -65,91 +101,129 @@ export function ClubGamesCard({
       setBusy(null);
     }
   };
+
+  const { rows, idle } = useMemo(() => {
+    const byId = new Map<string, Row>();
+    for (const c of posted) {
+      byId.set(c.id, {
+        id: c.id,
+        kind: c.kind,
+        name: c.name,
+        startsAt: c.startsAt,
+        endsAt: c.endsAt,
+        players: c.players,
+        clubPlayers: c.clubPlayers,
+        joined: c.joined,
+        open: c.open,
+        posted: c,
+      });
+    }
+    for (const r of g?.running ?? []) {
+      const had = byId.get(r.id);
+      byId.set(r.id, had ? { ...had, joined: had.joined || r.joined, open: had.open || r.open } : { ...r, clubPlayers: null, posted: null });
+    }
+    const all = [...byId.values()];
+    const rank = (r: Row) => (isNew(r) ? 0 : r.joined ? 1 : r.open ? 2 : 3);
+    all.sort((a, b) => rank(a) - rank(b) || new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
+    const runningKinds = new Set(all.map((r) => r.kind));
+    return { rows: all, idle: (g?.games ?? []).filter((k) => !runningKinds.has(k)) };
+  }, [posted, g]);
+
   if (!g) return null;
-  // Games picked, then any other game running for the club; a new one you
-  // could join first, tagged NEW (Dec 2026, Inv4) until you join or a week
-  // has passed.
-  const isNewRun = (k: ChallengeKind) => {
-    const r = g.running.find((x) => x.kind === k);
-    return !!r && !r.joined && r.open && Date.now() - new Date(r.startsAt).getTime() < 7 * 86_400_000;
-  };
-  const allKinds = [...g.games, ...g.running.map((r) => r.kind).filter((k) => !g.games.includes(k))];
-  const kinds = [...allKinds.filter(isNewRun), ...allKinds.filter((k) => !isNewRun(k))];
-  if (kinds.length === 0 && !member) return null;
+  if (rows.length === 0 && idle.length === 0 && !member) return null;
+
   return (
-    <Card style={{ gap: 10 }} elevated={false}>
+    <Card style={{ gap: 0 }} elevated={false}>
       <View style={styles.head}>
-        <Text style={styles.kicker}>OUR GAMES</Text>
+        <Text style={styles.kicker}>GAMES IN THE CLUB</Text>
         {canEdit && (
           <Pressable onPress={onEdit} hitSlop={8} accessibilityRole="button">
             <Text style={styles.link}>{g.games.length > 0 ? 'Edit' : 'Pick games'}</Text>
           </Pressable>
         )}
       </View>
-      {kinds.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {kinds.map((k) => {
-            const run = g.running.find((r) => r.kind === k);
-            const Icon = kindIcon(k);
-            const live = !!run;
-            // A game that's closed to joining can't be opened by someone not in it.
-            const lock = !run ? lockOf(gameLevels, k) : null;
-            const label = !run
-              ? lock
-                ? 'level' in lock
-                  ? `Start · Lv ${lock.level}`
-                  : 'Start · locked'
-                : 'Start one'
-              : run.joined
-                ? 'Play'
-                : run.open
-                  ? 'Join'
-                  : 'Closed';
-            const line = run
-              ? `${run.name} · ${run.players} in · ends ${new Date(run.endsAt).toLocaleDateString(undefined, { weekday: 'short' })}`
-              : 'None running';
-            return (
-              <View key={k} style={[styles.tile, live && styles.tileLive]}>
-                <View style={[styles.icon, { backgroundColor: live ? '#f08a24' : withAlpha(colors.text, 0.12) }]}>
-                  <Icon size={22} color={live ? '#fff' : colors.text} weight="fill" />
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                  <Text style={styles.name}>{clubGameName(k)}</Text>
-                  {isNewRun(k) && <Text style={styles.newTag}>NEW</Text>}
-                </View>
-                <Text style={styles.line} numberOfLines={2}>
-                  {line}
-                </Text>
-                {member && (
-                  <Pressable
-                    onPress={() => {
-                      if (!run && lock) {
-                        noteGameLevel('locked_tap', k);
-                        setLocked(k);
-                      } else if (!run) onStart(k);
-                      else if (run.joined) onOpenChallenge(run.id);
-                      else if (run.open) void join(run.id);
-                    }}
-                    disabled={(!!run && !run.joined && !run.open) || (!!run && busy === run.id)}
-                    style={[styles.btn, live ? { backgroundColor: '#f08a24' } : { backgroundColor: withAlpha(colors.accent, 0.16) }]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${label}: ${clubGameName(k)}`}
-                  >
-                    {busy && busy === run?.id ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={[styles.btnText, { color: live ? '#fff' : colors.accentActive }]}>{label}</Text>
-                    )}
-                  </Pressable>
-                )}
-              </View>
-            );
-          })}
-        </ScrollView>
-      ) : (
-        <Text style={styles.note}>No games picked yet. Start any game for the club, or pick the club&rsquo;s games so they show here.</Text>
+      {rows.length === 0 && idle.length === 0 && (
+        <Text style={[styles.note, { paddingTop: 8 }]}>Nothing on yet. Tap + Add a game to start one for the club.</Text>
       )}
-      {member && <Button label="Start a game for the club" variant="primary" small onPress={() => onStart()} />}
+      {rows.map((r) => {
+        const Icon = kindIcon(r.kind);
+        const fresh = member && isNew(r);
+        const label = r.joined ? 'Play' : r.open ? 'Join' : 'Closed';
+        const bits = [
+          clubGameName(r.kind),
+          when(r),
+          r.clubPlayers != null ? `${r.clubPlayers} from the club` : `${r.players} in`,
+          r.clubPlayers != null && r.players > r.clubPlayers ? `${r.players} in all` : null,
+        ].filter(Boolean);
+        return (
+          <Pressable
+            key={r.id}
+            onPress={() => member && r.joined && onOpenChallenge(r.id)}
+            onLongPress={r.posted ? () => onTakeDown(r.posted!) : undefined}
+            style={styles.row}
+          >
+            <View style={[styles.icon, r.joined && styles.iconLive]}>
+              <Icon size={20} color={r.joined ? '#fff' : colors.text} weight="fill" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={2}>
+                  {r.name}
+                </Text>
+                {fresh && <Text style={styles.newTag}>NEW</Text>}
+              </View>
+              <Text style={styles.line}>{bits.join(' · ')}</Text>
+            </View>
+            {member &&
+              (label === 'Closed' ? (
+                <Text style={styles.closed}>Closed</Text>
+              ) : (
+                <Pressable
+                  onPress={() => (r.joined ? onOpenChallenge(r.id) : void join(r.id))}
+                  disabled={busy === r.id}
+                  style={({ pressed }) => [styles.btn, styles.btnHot, pressed && { opacity: 0.8 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label}: ${r.name}`}
+                >
+                  {busy === r.id ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[styles.btnText, { color: '#fff' }]}>{label}</Text>}
+                </Pressable>
+              ))}
+          </Pressable>
+        );
+      })}
+      {idle.map((k) => {
+        const Icon = kindIcon(k);
+        const lock = lockOf(gameLevels, k);
+        const label = lock ? ('level' in lock ? `Lv ${lock.level}` : 'Locked') : 'Start';
+        return (
+          <View key={k} style={styles.row}>
+            <View style={styles.icon}>
+              <Icon size={20} color={withAlpha(colors.text, 0.7)} weight="fill" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.name, { color: withAlpha(colors.text, 0.85) }]} numberOfLines={2}>
+                Our game: {clubGameName(k)}
+              </Text>
+              <Text style={styles.line}>Nothing running</Text>
+            </View>
+            {member && (
+              <Pressable
+                onPress={() => {
+                  if (lock) {
+                    noteGameLevel('locked_tap', k);
+                    setLocked(k);
+                  } else onStart(k);
+                }}
+                style={({ pressed }) => [styles.btn, { backgroundColor: withAlpha(colors.accent, 0.16) }, pressed && { opacity: 0.8 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Start ${clubGameName(k)}`}
+              >
+                <Text style={[styles.btnText, { color: colors.accentActive }]}>{label}</Text>
+              </Pressable>
+            )}
+          </View>
+        );
+      })}
       {locked && lockOf(gameLevels, locked) && (
         <LockedGameSheet
           name={clubGameName(locked)}
@@ -166,17 +240,20 @@ export function ClubGamesCard({
 
 function makeStyles(colors: Palette) {
   return StyleSheet.create({
-    head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    kicker: { fontSize: 12, letterSpacing: 1.1, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.6) },
+    head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 4 },
+    kicker: { fontSize: 11.5, letterSpacing: 0.8, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.55) },
     link: { fontSize: 13, fontFamily: font.headingSemibold, color: colors.accentActive },
     note: { fontSize: 13, lineHeight: 18, color: withAlpha(colors.text, 0.65) },
-    tile: { width: 120, gap: 6, padding: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.divider },
-    tileLive: { borderColor: '#f08a24' },
-    icon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-    name: { fontSize: 14, lineHeight: 17, fontFamily: font.headingSemibold, color: colors.text },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+    icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.text, 0.1) },
+    iconLive: { backgroundColor: '#f08a24' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+    name: { fontSize: 15, lineHeight: 19, fontFamily: font.heading, color: colors.text, flexShrink: 1 },
     newTag: { fontSize: 10, fontFamily: font.heading, color: '#fff', backgroundColor: '#e5484d', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5, overflow: 'hidden' },
-    line: { fontSize: 11.5, lineHeight: 15, color: withAlpha(colors.text, 0.6), minHeight: 30 },
-    btn: { alignItems: 'center', paddingVertical: 7, borderRadius: 10 },
+    line: { fontSize: 12, lineHeight: 16, color: withAlpha(colors.text, 0.6) },
+    btn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, minWidth: 60, alignItems: 'center' },
+    btnHot: { backgroundColor: '#f08a24' },
     btnText: { fontSize: 13, fontFamily: font.headingSemibold },
+    closed: { fontSize: 12.5, fontFamily: font.headingSemibold, color: withAlpha(colors.text, 0.5) },
   });
 }

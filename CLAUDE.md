@@ -2808,6 +2808,25 @@ chips on the page (the pinned Plan button is the one), rest days and who sees
 you in a sheet ("Rest days & who sees you fasting"), Breaking your fast's tips
 in a sheet, and Share this fast pinned beside Done.
 
+## A club's page
+
+Streamlined (Steve, Jan 2 2027, "All three as drawn" on the page cleanup's club
+mock, `/mnt/project-files/page-cleanup/club-before-after.png`): one row of + Add
+a game (a sheet: Start a game for the club, or Set up a challenge; it was Post a
+challenge and Start a game for the club), Chat and Invite (a sheet: the code,
+the QR and your friends); then "Games in the club" (`clubs/ClubGamesCard.tsx`),
+each game once, Our games and Open challenges merged by id: a NEW one to join
+first, what you're in, the rest running, then the club's picked games with
+nothing running (Start, or its level); a long press on a posted one still takes
+it off. Then This week together with the top three, faces and "N members ›" (the
+full list in a sheet, where organizers tap someone). Then tiles, only those that
+apply: Race group (once it's on or someone trains with the club; its card opens
+in a sheet), Meet ups (Pack Activities; Plan one starts one) and Rivalry
+(organizers). Sheets are `clubs/ClubPageSheets.tsx`. A Fasting club keeps its
+Fasting card first, the members row without the miles, and its pinned Start a
+fast; someone not in the club keeps Join the club where the row is. A new thing
+on a club's page is a tile or a sheet, not another card.
+
 ## Fast together with a club
 
 A pack fast can be a club's (0507; Steve, Dec 2026: "I want to start a fast
