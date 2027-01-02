@@ -663,10 +663,22 @@ export function RootNavigator() {
                 </StackPage>
               )}
             </Stack.Screen>
+            {/* Settings is a list; each row pushes its page as another
+                Settings screen, so Back returns to the list. A page opened
+                straight from elsewhere (Customize Today's "What you use
+                Hound for") goes Back to where it came from. */}
             <Stack.Screen name="Settings" options={{ animation: 'slide_from_right' }}>
-              {({ navigation }) => (
-                <StackPage onBack={() => navigation.goBack()}>
-                  <SettingsScreen onOpenLocker={() => navigation.navigate('Locker')} />
+              {({ navigation, route }) => (
+                <StackPage
+                  backLabel={route.params?.fromList ? 'Settings' : 'Back'}
+                  onBack={() => navigation.goBack()}
+                >
+                  <SettingsScreen
+                    key={route.params?.page ?? 'list'}
+                    page={route.params?.page}
+                    onOpen={(page) => navigation.push('Settings', { page, fromList: true })}
+                    onOpenLocker={() => navigation.navigate('Locker')}
+                  />
                 </StackPage>
               )}
             </Stack.Screen>

@@ -75,8 +75,10 @@ function makeStyles(colors: Palette) {
     // Label keeps its natural width; note takes whatever's left and wraps
     // instead of overflowing the card when it's a long description (e.g.
     // Appearance's "Light mode") rather than a short paired value (e.g.
-    // Alerts' "Sent to this device").
-    toggleLabel: { flexShrink: 0 },
+    // Alerts' "Sent to this device"). A long label wraps too rather than
+    // pushing the note off the card (a small phone with Larger text, Jan
+    // 2027): the note always keeps at least minWidth.
+    toggleLabel: { flexShrink: 1 },
     checkbox: {
       width: 18,
       height: 18,
@@ -85,6 +87,6 @@ function makeStyles(colors: Palette) {
       borderColor: colors.divider,
     },
     checkboxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-    note: { fontSize: 12, color: withAlpha(colors.text, 0.55), flex: 1, textAlign: 'right' },
+    note: { fontSize: 12, color: withAlpha(colors.text, 0.55), flex: 1, minWidth: 84, textAlign: 'right' },
   });
 }

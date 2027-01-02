@@ -88,7 +88,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         `New here? A short setup walks you through it one step at a time: connect your health app, say how you’ll use Hound, set goals, turn on notifications, add a friend, join a challenge and meet your hound. Connect health, add a friend and join a challenge for a ${currency} reward. Skipped something? Today’s “Finish setting up” picks up where you left off.`,
         'Try this, near the top, shows one Global challenge (open to everyone on Hound) at a time: swipe for the next, See it, or Join. Kinds you haven’t played come first, and it changes each day. Not now hides it for the day; three times and it steps aside for a week. The full list is on Challenges → Join, grouped into step races, sports, board & casino games and fitness habits.',
         'Your hound is the strip at the bottom: how it’s doing and what would cheer it up. Tap it for the Kennel. On its birthday it moves to the top for the day, or keep it there with Customize Today → Your hound at the top.',
-        'Below your challenges list is one featured challenge: the one you’ve pinned with Pin to Today, or otherwise your newest active one. To only feature one you pin, turn off Newest challenge on Today in Settings.',
+        'Below your challenges list is one featured challenge: the one you’ve pinned with Pin to Today, or otherwise your newest active one. To only feature one you pin, turn off Newest challenge on Today in Settings → Today & celebrations.',
         'Up next shows the one game that most needs you now, with its button: games on the clock first (your Chess move, a H-O-R-S-E turn, a Rally shot, a Roulette duel, Tic-Tac-Go, punches to slip), then what goes away tonight. Invites, friend requests, Bone Dig and the like are under “+N more”.',
         'In more than one game? Tap Play your turns: each game opens in turn, and when you come back to Today the next one opens after a 3-second count (Go to skip the wait, Stop to end). After the last one you’re back on Today.',
         'Open Up next to see one row per challenge. Quiet this one leaves a challenge out of Up next and Play your turns; it’s still on the Games tab, and its notifications still come. Unquiet brings it back.',
@@ -1030,7 +1030,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
         'Invite by email: if they’re not on Hound yet, they’ll get an invite and you’ll be connected when they sign up.',
         'From a leaderboard: tap Add next to anyone in a challenge with you.',
       ],
-      tip: 'Rather not be found? Hound → Settings → Show me in Find people.',
+      tip: 'Rather not be found? Hound → Settings → Account & profile → Show me in Find people.',
     },
     {
       id: 'requests',
@@ -1084,7 +1084,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       steps: [
         'Open Hound → Settings → Notifications to turn push and email notifications on or off.',
         'Goal reminders (the Hound) are set under Move → Goals: Gentle, Persistent, Relentless or Off.',
-        'Open Advanced to pick exactly which alerts you get, and how.',
+        'Under Each alert, pick exactly which alerts you get, and how.',
       ],
     },
     {
@@ -1094,7 +1094,8 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       summary: 'Make the app yours.',
       steps: [
         'Dark or light: Hound is dark by default. Pick Light at the top of Customize Today (the link at the bottom of Today) for a bright background.',
-        'Username: save a username, then turn on Use username in challenges to show it instead of your real name on leaderboards and invites.',
+        'Text size and miles or kilometres: Hound → Settings → Text size & distance.',
+        'Username: in Hound → Settings → Account & profile, save a username, then turn on Use username in challenges to show it instead of your real name on leaderboards and invites.',
       ],
     },
     {
@@ -1103,7 +1104,7 @@ export function buildHelpTopics({ currency, labels }: { currency: string; labels
       title: 'Organizations',
       summary: 'For schools and companies using Hound together.',
       steps: [
-        'If you belong to an organization, it appears in Hound → Settings.',
+        'Join or leave an organization in Hound → Settings → Organization.',
         `Your organization may use its own words — for example, calling the Chase roles “${labels.hunter}” and “${labels.hunted}”, or renaming ${currency}.`,
         'Organization admins manage their members from the building icon in the top bar.',
       ],

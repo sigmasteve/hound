@@ -1030,7 +1030,7 @@ function clubGameSub(w: ClubWaiting): string {
 
 // Where Today's links go: a tab, or a screen that used to be a tab and
 // now opens from You.
-export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'fetchTrail' | 'bonePile' | 'pupUp';
+export type HomeDestination = MainTabParam | 'stats' | 'healthData' | 'goals' | 'kennel' | 'setup' | 'journey' | 'settings' | 'settingsUses' | 'fetchTrail' | 'bonePile' | 'pupUp';
 
 // The last day the Goals card was counted as showing (0287).
 let goalsCardSeenDay: string | null = null;
@@ -5047,7 +5047,7 @@ export function HomeScreen({
     )}
     {openTile === 'customize' && (
       <TileSheet title="Customize Today" onClose={closeTile}>
-        <CustomizeTodaySheet onOpenUses={() => sheetGoTab('settings')} />
+        <CustomizeTodaySheet onOpenUses={() => sheetGoTab('settingsUses')} />
       </TileSheet>
     )}
     {openTile === 'water' && water.goal && (
